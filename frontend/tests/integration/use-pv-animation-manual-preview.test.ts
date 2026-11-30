@@ -119,4 +119,23 @@ describe('usePvAnimation — manual-preview state', () => {
     await vi.advanceTimersByTimeAsync(1);
     expect(visible(animation)).toEqual([false, false, false]);
   });
+  it('starts a held manual preview at the first scheduled step of a sequential PV', async () => {
+    vi.useFakeTimers();
+    const config = ref<PvConfig>({ mode: 'sequential', stepDelayMs: 100 });
+    const animation = withSetup(() => usePvAnimation(() => config.value));
+
+    animation.startPv(PV);
+    animation.beginManualPreview();
+
+    expect(animation.manualCursor.value).toBe(1);
+    expect(visible(animation)).toEqual([true, false, false]);
+
+    animation.endManualPreview();
+    await vi.advanceTimersByTimeAsync(100);
+    expect(visible(animation)).toEqual([true, false, false]);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(visible(animation)).toEqual([true, true, false]);
+  });
+
+
 });

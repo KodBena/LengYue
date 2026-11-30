@@ -315,4 +315,42 @@ describe('WizardStepDemoBoard (PV playback) — Shift+wheel manual navigation', 
     expect(pvCircles.every(circle => circle.attributes('style')?.includes('opacity: 1'))).toBe(true);
     wrapper.unmount();
   });
+  it('starts at the end when Shift is already held as the pointer enters an instant PV', async () => {
+    vi.useFakeTimers();
+    store.session.ui.showMoveSuggestions = true;
+    store.session.ui.pvAnimation.mode = 'instant';
+    store.session.ui.pvAnimation.annotation = 'none';
+
+    const wrapper = mount(WizardStepDemoBoard, { global: { plugins: [i18n] } });
+    await nextTick();
+
+    // The keydown predates hover-listener registration; mouseenter carries
+    // the browser's current modifier state into the preview session.
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Shift' }));
+    await wrapper.find('.suggestion-group').trigger('mouseenter', { shiftKey: true });
+
+    const pvCircles = wrapper.findAll('.pv-stone-group circle');
+    expect(pvCircles.length).toBeGreaterThan(1);
+    expect(pvCircles.every(circle => circle.attributes('style')?.includes('opacity: 1'))).toBe(true);
+
+    const wheel = new WheelEvent('wheel', {
+      deltaY: -100,
+      shiftKey: true,
+      bubbles: true,
+      cancelable: true,
+    });
+    wrapper.find('.suggestions-overlay').element.dispatchEvent(wheel);
+    await nextTick();
+
+    expect(wheel.defaultPrevented).toBe(true);
+    expect(pvCircles.slice(0, -1).every(circle => circle.attributes('style')?.includes('opacity: 1'))).toBe(true);
+    expect(pvCircles[pvCircles.length - 1].attributes('style')).toContain('opacity: 0');
+
+    window.dispatchEvent(new KeyboardEvent('keyup', { key: 'Shift', shiftKey: false }));
+    await nextTick();
+    expect(pvCircles.every(circle => circle.attributes('style')?.includes('opacity: 1'))).toBe(true);
+    wrapper.unmount();
+  });
+
+
 });

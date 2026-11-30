@@ -10,13 +10,16 @@
  */
 import { NEXT_TICK_DEFER_MS } from '../../lib/timing';
 
+export type PvAnimationPhase = 'initial-frame' | 'timeline';
+
 export interface PausedPvAction {
   readonly remainingMs: number;
+  readonly phase: PvAnimationPhase;
   readonly action: () => void;
 }
 
 export interface PvAnimationScheduler {
-  schedule(action: () => void, delayMs: number): void;
+  schedule(action: () => void, delayMs: number, phase?: PvAnimationPhase): void;
   clear(): void;
   pause(): PausedPvAction[];
   resume(paused: readonly PausedPvAction[]): void;
@@ -31,20 +34,25 @@ export interface PvWindowSchedule {
 interface PendingPvAction {
   readonly handle: ReturnType<typeof setTimeout>;
   readonly dueAt: number;
+  readonly phase: PvAnimationPhase;
   readonly action: () => void;
 }
 
 export function createPvAnimationScheduler(): PvAnimationScheduler {
   const pending = new Set<PendingPvAction>();
 
-  function schedule(action: () => void, delayMs: number): void {
+  function schedule(
+    action: () => void,
+    delayMs: number,
+    phase: PvAnimationPhase = 'timeline',
+  ): void {
     const dueAt = performance.now() + delayMs;
     let task!: PendingPvAction;
     const handle = setTimeout(() => {
       pending.delete(task);
       action();
     }, delayMs);
-    task = { handle, dueAt, action };
+    task = { handle, dueAt, phase, action };
     pending.add(task);
   }
 
@@ -57,6 +65,7 @@ export function createPvAnimationScheduler(): PvAnimationScheduler {
     const now = performance.now();
     const paused = [...pending].map(task => ({
       remainingMs: Math.max(0, task.dueAt - now),
+      phase: task.phase,
       action: task.action,
     }));
     clear();
@@ -64,7 +73,7 @@ export function createPvAnimationScheduler(): PvAnimationScheduler {
   }
 
   function resume(paused: readonly PausedPvAction[]): void {
-    paused.forEach(({ remainingMs, action }) => schedule(action, remainingMs));
+    paused.forEach(({ remainingMs, phase, action }) => schedule(action, remainingMs, phase));
   }
 
   return { schedule, clear, pause, resume };
@@ -78,7 +87,11 @@ export function schedulePvWindow(
 ): void {
   moveNumbers.forEach((moveNumber, index) => {
     const fadeInAt = settings.stepDelayMs * index + NEXT_TICK_DEFER_MS;
-    scheduler.schedule(() => setVisible(moveNumber, true), fadeInAt);
+    scheduler.schedule(
+      () => setVisible(moveNumber, true),
+      fadeInAt,
+      index === 0 ? 'initial-frame' : 'timeline',
+    );
 
     const fadeOutAt = fadeInAt + settings.windowDurationMs;
     scheduler.schedule(() => setVisible(moveNumber, false), fadeOutAt);

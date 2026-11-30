@@ -185,6 +185,13 @@ export function usePvAnimation(getConfig: () => PvConfig | undefined = () => und
     visible.value = next;
   }
 
+  function pauseAtInitialFrame(): PausedPvAction[] {
+    const paused = scheduler.pause();
+    const initialFrame = paused.filter(action => action.phase === 'initial-frame');
+    initialFrame.forEach(action => action.action());
+    return paused.filter(action => action.phase !== 'initial-frame');
+  }
+
   // ── Public API ─────────────────────────────────────────────────────────────
 
   function startPv(moves: PvMove[]): void {
@@ -217,7 +224,11 @@ export function usePvAnimation(getConfig: () => PvConfig | undefined = () => und
             // Next-tick scheduler — defers visibility flip out of the
             // current synchronous batch so Vue's reactive tracking sees
             // the state change as a separate update cycle.
-            scheduler.schedule(() => setVisible(m.moveNumber, true), NEXT_TICK_DEFER_MS);
+            scheduler.schedule(
+              () => setVisible(m.moveNumber, true),
+              NEXT_TICK_DEFER_MS,
+              'initial-frame',
+            );
           }
         });
         break;
@@ -227,6 +238,7 @@ export function usePvAnimation(getConfig: () => PvConfig | undefined = () => und
           scheduler.schedule(
             () => setVisible(m.moveNumber, true),
             cfg.stepDelayMs * i + NEXT_TICK_DEFER_MS,
+            i === 0 ? 'initial-frame' : 'timeline',
           );
         });
         break;
@@ -246,12 +258,13 @@ export function usePvAnimation(getConfig: () => PvConfig | undefined = () => und
     // replacement animation from its start; releasing Shift resumes that new
     // line rather than reviving callbacks captured against the old PV.
     if (priorManual) {
+      const pausedActions = pauseAtInitialFrame();
       playbackState.value = {
         kind: 'manual',
         cursor: Math.min(priorManual.cursor, moves.length),
         visibleAtStart: new Set(visible.value),
         stepped: priorManual.stepped,
-        pausedActions: scheduler.pause(),
+        pausedActions,
       };
     }
   }
@@ -262,6 +275,7 @@ export function usePvAnimation(getConfig: () => PvConfig | undefined = () => und
     // The cursor is the prefix frontier of the furthest currently visible PV
     // move. Thus 'instant' naturally starts at moves.length; a partly revealed
     // sequential/window preview starts at its furthest currently shown move.
+    const pausedActions = pauseAtInitialFrame();
     const cursor = pvMoves.value.reduce(
       (frontier, move, index) => visible.value.has(move.moveNumber) ? index + 1 : frontier,
       0,
@@ -271,7 +285,7 @@ export function usePvAnimation(getConfig: () => PvConfig | undefined = () => und
       cursor,
       visibleAtStart: new Set(visible.value),
       stepped: false,
-      pausedActions: scheduler.pause(),
+      pausedActions,
     };
   }
 
