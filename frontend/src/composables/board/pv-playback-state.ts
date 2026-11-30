@@ -66,10 +66,11 @@ export function stepManualPvPreview(
   direction: PvPreviewDirection,
   moveCount: number,
 ): ManualPvPreview {
+  const cursor = Math.max(0, Math.min(moveCount, current.cursor + direction));
   return {
     ...current,
-    cursor: Math.max(0, Math.min(moveCount, current.cursor + direction)),
-    stepped: true,
+    cursor,
+    stepped: current.stepped || cursor !== current.cursor,
   };
 }
 

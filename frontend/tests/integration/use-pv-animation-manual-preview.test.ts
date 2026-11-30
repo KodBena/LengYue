@@ -137,5 +137,25 @@ describe('usePvAnimation — manual-preview state', () => {
     expect(visible(animation)).toEqual([true, true, false]);
   });
 
+  it('does not replace a non-prefix window frame when scrolling past the end', async () => {
+    vi.useFakeTimers();
+    const config = ref<PvConfig>({
+      mode: 'window',
+      stepDelayMs: 100,
+      windowDurationMs: 90,
+      cycle: false,
+    });
+    const animation = withSetup(() => usePvAnimation(() => config.value));
+
+    animation.startPv(PV);
+    await vi.advanceTimersByTimeAsync(201);
+    expect(visible(animation)).toEqual([false, false, true]);
+
+    animation.beginManualPreview();
+    expect(animation.manualCursor.value).toBe(3);
+    animation.stepManualPreview(1);
+    expect(visible(animation)).toEqual([false, false, true]);
+  });
+
 
 });
