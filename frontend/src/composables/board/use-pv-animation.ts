@@ -47,88 +47,34 @@
  * License: Public Domain (The Unlicense)
  */
 
-import { computed, onUnmounted, reactive, ref, shallowRef, watchEffect, type ComputedRef } from 'vue';
+import { computed, onUnmounted, reactive, ref, shallowRef, watchEffect } from 'vue';
 import { createPvAnimationScheduler, schedulePvWindow, type PausedPvAction } from './pv-animation-scheduler';
+import {
+  createManualPvPreview,
+  isManualPvMoveVisible,
+  stepManualPvPreview,
+  updateManualPvPreviewSource,
+  type PvPlaybackState,
+  type PvPreviewDirection,
+} from './pv-playback-state';
 import { NEXT_TICK_DEFER_MS } from '../../lib/timing';
-import type { PvVariationMove } from '../../engine/board-geometry';
-
-// ─── Public types ─────────────────────────────────────────────────────────────
-
-export type PvMode       = 'instant' | 'sequential' | 'window';
-export type PvAnnotation = 'none' | 'from1' | 'fromCurrent';
-
-/**
- * Loose construction-time shape — `mode` required, others optional.
- * Used as the prop type on `MoveSuggestions.vue` so a hand-constructed
- * config (e.g., a future review-mode override) can omit fields and let
- * defaults fill in.
- */
-export interface PvConfig {
-  mode: PvMode;
-  stepDelayMs?: number;
-  windowDurationMs?: number;
-  cycle?: boolean;
-  pvOpacity?: number;
-  annotation?: PvAnnotation;
-}
-
-/**
- * Persisted shape — every field required. Stored at
- * `UISession.pvAnimation` and edited via the registry editor; aligned
- * with the registry default and the schemaVersion 9→10 backfill.
- */
-export type PvAnimationSettings = Required<PvConfig>;
-
-/**
- * A single move in a PV sequence, ready for rendering. Re-exported from
- * the engine layer (`board-geometry.ts::PvVariationMove`) rather than
- * declared here — `BoardSnapshot.pv` (the thumbnail-family field this
- * type also now serves) lives in `engine/`, below `composables/` in this
- * codebase's layering, so the shared shape must be engine-owned. Kept
- * under this module's own established name (`PvMove`) so every existing
- * call site (`MoveSuggestions.vue`, `use-move-suggestions.ts`, `App.vue`)
- * is untouched. Used as the displayed move number AND as the Vue v-for
- * key; stable across packet updates of the same PV line so element reuse
- * works for in-place position updates. */
-export type PvMove = PvVariationMove;
-
-/** A PvMove augmented with a resolved opacity in [0, 1] for the current frame. */
-export interface PvStoneDisplay extends PvMove {
-  opacity: number;
-}
-
-/** The typed owner-facing contract for PV playback and manual preview. */
-export interface PvAnimationController {
-  readonly startPv: (moves: PvMove[]) => void;
-  readonly stopPv: () => void;
-  readonly displayStones: ComputedRef<PvStoneDisplay[]>;
-  readonly cfg: Readonly<PvAnimationSettings>;
-  readonly manualCursor: ComputedRef<number | null>;
-  readonly beginManualPreview: () => void;
-  readonly stepManualPreview: (direction: PvPreviewDirection) => void;
-  readonly endManualPreview: () => void;
-}
-
-/** One linear step through the currently previewed PV. */
-export type PvPreviewDirection = -1 | 1;
-
-interface FollowingPvAnimation {
-  readonly kind: 'following';
-}
-
-interface ManualPvPreview {
-  readonly kind: 'manual';
-  /** Number of PV moves currently shown (a prefix length in [0, moves.length]). */
-  readonly cursor: number;
-  /** Exact frame captured on entry; window mode need not be a PV prefix. */
-  readonly visibleAtStart: ReadonlySet<number>;
-  /** False until the first wheel step, so entry itself never changes the frame. */
-  readonly stepped: boolean;
-  /** Remaining animation deadlines, captured when manual navigation began. */
-  readonly pausedActions: readonly PausedPvAction[];
-}
-
-type PvPlaybackState = FollowingPvAnimation | ManualPvPreview;
+export type { PvPreviewDirection } from './pv-playback-state';
+import type {
+  PvAnimationController,
+  PvAnimationSettings,
+  PvConfig,
+  PvMove,
+  PvStoneDisplay,
+} from './pv-animation-types';
+export type {
+  PvAnimationController,
+  PvAnnotation,
+  PvAnimationSettings,
+  PvConfig,
+  PvMode,
+  PvMove,
+  PvStoneDisplay,
+} from './pv-animation-types';
 
 // ─── Defaults ─────────────────────────────────────────────────────────────────
 //
@@ -259,13 +205,12 @@ export function usePvAnimation(getConfig: () => PvConfig | undefined = () => und
     // line rather than reviving callbacks captured against the old PV.
     if (priorManual) {
       const pausedActions = pauseAtInitialFrame();
-      playbackState.value = {
-        kind: 'manual',
-        cursor: Math.min(priorManual.cursor, moves.length),
-        visibleAtStart: new Set(visible.value),
-        stepped: priorManual.stepped,
+      playbackState.value = updateManualPvPreviewSource(
+        priorManual,
+        moves.length,
+        visible.value,
         pausedActions,
-      };
+      );
     }
   }
 
@@ -276,27 +221,17 @@ export function usePvAnimation(getConfig: () => PvConfig | undefined = () => und
     // move. Thus 'instant' naturally starts at moves.length; a partly revealed
     // sequential/window preview starts at its furthest currently shown move.
     const pausedActions = pauseAtInitialFrame();
-    const cursor = pvMoves.value.reduce(
-      (frontier, move, index) => visible.value.has(move.moveNumber) ? index + 1 : frontier,
-      0,
-    );
-    playbackState.value = {
-      kind: 'manual',
-      cursor,
-      visibleAtStart: new Set(visible.value),
-      stepped: false,
+    playbackState.value = createManualPvPreview(
+      pvMoves.value.map(move => move.moveNumber),
+      visible.value,
       pausedActions,
-    };
+    );
   }
 
   function stepManualPreview(direction: PvPreviewDirection): void {
     const current = playbackState.value;
     if (current.kind !== 'manual') return;
-    playbackState.value = {
-      ...current,
-      cursor: Math.max(0, Math.min(pvMoves.value.length, current.cursor + direction)),
-      stepped: true,
-    };
+    playbackState.value = stepManualPvPreview(current, direction, pvMoves.value.length);
   }
 
   function endManualPreview(): void {
@@ -326,7 +261,7 @@ export function usePvAnimation(getConfig: () => PvConfig | undefined = () => und
     const manual = playbackState.value;
     return pvMoves.value.map((move, index) => {
       const shown = manual.kind === 'manual'
-        ? (manual.stepped ? index < manual.cursor : manual.visibleAtStart.has(move.moveNumber))
+        ? isManualPvMoveVisible(manual, move.moveNumber, index)
         : visible.value.has(move.moveNumber);
       return {
         ...move,
