@@ -9,7 +9,7 @@
  */
 import type { ComputedRef } from 'vue';
 import type { PvVariationMove } from '../../engine/board-geometry';
-import type { PvPreviewDirection } from './pv-playback-state';
+import type { PvManualPreviewPort } from './pv-playback-state';
 
 export type PvMode = 'instant' | 'sequential' | 'window';
 export type PvAnnotation = 'none' | 'from1' | 'fromCurrent';
@@ -41,13 +41,9 @@ export interface PvStoneDisplay extends PvMove {
 }
 
 /** Typed owner-facing contract for PV playback and manual preview. */
-export interface PvAnimationController {
+export interface PvAnimationController extends PvManualPreviewPort {
   readonly startPv: (moves: PvMove[]) => void;
   readonly stopPv: () => void;
   readonly displayStones: ComputedRef<PvStoneDisplay[]>;
   readonly cfg: Readonly<PvAnimationSettings>;
-  readonly manualCursor: ComputedRef<number | null>;
-  readonly beginManualPreview: () => void;
-  readonly stepManualPreview: (direction: PvPreviewDirection) => void;
-  readonly endManualPreview: () => void;
 }

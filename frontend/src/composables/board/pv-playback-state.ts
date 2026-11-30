@@ -7,6 +7,7 @@
  *
  * License: Public Domain (The Unlicense)
  */
+import type { ComputedRef } from 'vue';
 import type { PausedPvAction } from './pv-animation-scheduler';
 
 export type PvPreviewDirection = -1 | 1;
@@ -28,6 +29,14 @@ export interface ManualPvPreview {
 }
 
 export type PvPlaybackState = FollowingPvAnimation | ManualPvPreview;
+
+/** Coordinate-independent input port for manual PV navigation. */
+export interface PvManualPreviewPort {
+  readonly manualCursor: ComputedRef<number | null>;
+  beginManualPreview(): void;
+  stepManualPreview(direction: PvPreviewDirection): void;
+  endManualPreview(): void;
+}
 
 export function createManualPvPreview(
   moveNumbers: readonly number[],

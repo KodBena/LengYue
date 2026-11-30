@@ -10,12 +10,7 @@
  * License: Public Domain (The Unlicense)
  */
 import { onUnmounted, type Ref } from 'vue';
-import type { PvAnimationController, PvPreviewDirection } from './use-pv-animation';
-
-export type PvManualPreviewController = Pick<
-  PvAnimationController,
-  'manualCursor' | 'beginManualPreview' | 'stepManualPreview' | 'endManualPreview'
->;
+import type { PvManualPreviewPort, PvPreviewDirection } from './pv-playback-state';
 
 export interface PvManualNavigation {
   onHoverStart(shiftHeld: boolean): void;
@@ -25,7 +20,7 @@ export interface PvManualNavigation {
 
 export function usePvManualNavigation(
   isHovering: Readonly<Ref<boolean>>,
-  controller: PvManualPreviewController,
+  controller: PvManualPreviewPort,
 ): PvManualNavigation {
   let listening = false;
 

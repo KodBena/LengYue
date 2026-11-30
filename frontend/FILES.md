@@ -267,11 +267,11 @@ frontend/src/
 │   │   ├── usePlayFromPosition.ts     [B3]  "Engine plays from here" — looped applyGoMove (or applyPass, for an engine-recommended pass; ledger item engine-pass-throw) against a KataGo URL.
 │   │   ├── useKnownPositionNodes.ts   [B2]  card-position-annotations Stage B: `activeBoardKnownPositionNodeIds` — cache ∩ known-positions Set for the active board, precomputed at the composition layer (mirrors usePlayVsEngine's activeBoardGameHeadIds); no network I/O in the computed itself.
 │   │   ├── usePlayVsEngine.ts         [B3]  Play-vs-engine game-session lifecycle on `BoardState.games`: start (with the engine-turn kick via the injected responder), end, and the green-ring heads set. Extracted from App.vue 2026-06-11.
-│   │   ├── pv-animation-scheduler.ts [B3] Pauseable deadline scheduler and window-mode schedule planner for PV playback.
+│   │   ├── pv-animation-scheduler.ts [B2] Pauseable deadline scheduler and window-mode schedule planner; coordinates no board geometry.
 │   │   ├── pv-animation-types.ts     [B3] Shared PV configuration, move-display, and controller contracts for board preview renderers.
-│   │   ├── pv-playback-state.ts       [B3] Pure manual PV cursor/frame transitions shared by PV preview renderers.
+│   │   ├── pv-playback-state.ts       [B2] Renderer-independent manual PV cursor/frame state and coordinate-free input port.
 │   │   ├── use-pv-animation.ts        [B3]  PV playback state: timed reveal, typed manual cursor, and exact pause/resume.
-│   │   ├── use-pv-manual-navigation.ts [B3] Shift+wheel input adapter for hovered PVs; owns keyup/blur cleanup and prevents board-scroll fallthrough only while manually navigating.
+│   │   ├── use-pv-manual-navigation.ts [B2] Shift+wheel input adapter over the coordinate-independent manual PV port; owns keyup/blur cleanup.
 │   │   ├── useHandicap.ts             [B2]  Handicap affordance (wiki Mechanics #4): module-scope panel-open state (released on resetWorkspace) + selectHandicap(n) — wraps engine/handicap.ts's applyHandicap, writes through updateBoardState (same channel as useSetupTools), invalidates the root thumbnail snapshot, turns HandicapOnStartedGameError into a pushSystemMessage warning.
 │   │   ├── useSetupTools.ts           [B2]  Setup toolkit (ledger rows 603/604): SetupTool selection state (module-scope, released on resetWorkspace) + applyToolAt(x,y) — dispatches to logic.ts's applySetup/applyMarkup, writes through updateBoardState (allowlisted, non-user-move), invalidates the affected thumbnail snapshot(s).
 │   │   └── useVariationPath.ts        [B2]  Full active game-line root → leaf.
