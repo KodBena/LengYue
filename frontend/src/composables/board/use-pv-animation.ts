@@ -58,7 +58,6 @@ import {
   type PvPreviewDirection,
 } from './pv-playback-state';
 import { NEXT_TICK_DEFER_MS } from '../../lib/timing';
-export type { PvPreviewDirection } from './pv-playback-state';
 import type {
   PvAnimationController,
   PvAnimationSettings,
@@ -66,6 +65,7 @@ import type {
   PvMove,
   PvStoneDisplay,
 } from './pv-animation-types';
+export type { PvPreviewDirection } from './pv-playback-state';
 export type {
   PvAnimationController,
   PvAnnotation,
