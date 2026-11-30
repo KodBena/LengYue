@@ -47,7 +47,7 @@
  * License: Public Domain (The Unlicense)
  */
 
-import { computed, onUnmounted, reactive, ref, shallowRef, watchEffect } from 'vue';
+import { computed, onUnmounted, reactive, ref, shallowRef, watchEffect, type ComputedRef } from 'vue';
 import { createPvAnimationScheduler, schedulePvWindow, type PausedPvAction } from './pv-animation-scheduler';
 import { NEXT_TICK_DEFER_MS } from '../../lib/timing';
 import type { PvVariationMove } from '../../engine/board-geometry';
@@ -95,6 +95,18 @@ export type PvMove = PvVariationMove;
 /** A PvMove augmented with a resolved opacity in [0, 1] for the current frame. */
 export interface PvStoneDisplay extends PvMove {
   opacity: number;
+}
+
+/** The typed owner-facing contract for PV playback and manual preview. */
+export interface PvAnimationController {
+  readonly startPv: (moves: PvMove[]) => void;
+  readonly stopPv: () => void;
+  readonly displayStones: ComputedRef<PvStoneDisplay[]>;
+  readonly cfg: Readonly<PvAnimationSettings>;
+  readonly manualCursor: ComputedRef<number | null>;
+  readonly beginManualPreview: () => void;
+  readonly stepManualPreview: (direction: PvPreviewDirection) => void;
+  readonly endManualPreview: () => void;
 }
 
 /** One linear step through the currently previewed PV. */
@@ -145,7 +157,7 @@ export const PV_DEFAULTS: PvAnimationSettings = {
  * meant a registry change required closing/re-opening the board for
  * the new mode to take effect.
  */
-export function usePvAnimation(getConfig: () => PvConfig | undefined = () => undefined) {
+export function usePvAnimation(getConfig: () => PvConfig | undefined = () => undefined): PvAnimationController {
   // Reactive cfg; mirrored from `getConfig()` over `PV_DEFAULTS`
   // every time the getter's reactive dependencies change. We use
   // `reactive` (not `computed`) so consumers can read fields directly

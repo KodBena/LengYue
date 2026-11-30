@@ -104,4 +104,30 @@ describe('usePvManualNavigation', () => {
     expect(controller.stepManualPreview).not.toHaveBeenCalled();
     navigation.onHoverEnd();
   });
+
+  it('keeps manual mode active until the last held Shift key is released', () => {
+    const hovering = ref(true);
+    const cursor = ref<number | null>(null);
+    const controller = {
+      manualCursor: computed(() => cursor.value),
+      beginManualPreview: vi.fn(() => { cursor.value = 1; }),
+      stepManualPreview: vi.fn(),
+      endManualPreview: vi.fn(() => { cursor.value = null; }),
+    };
+    const navigation = withSetup(() =>
+      usePvManualNavigation(hovering, controller),
+    );
+
+    navigation.onHoverStart(false);
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Shift' }));
+    window.dispatchEvent(new KeyboardEvent('keyup', { key: 'Shift', shiftKey: true }));
+    expect(controller.endManualPreview).not.toHaveBeenCalled();
+    expect(cursor.value).toBe(1);
+
+    window.dispatchEvent(new KeyboardEvent('keyup', { key: 'Shift', shiftKey: false }));
+    expect(controller.endManualPreview).toHaveBeenCalledOnce();
+    expect(cursor.value).toBeNull();
+    navigation.onHoverEnd();
+  });
+
 });

@@ -9,15 +9,13 @@
  *
  * License: Public Domain (The Unlicense)
  */
-import { onUnmounted, type ComputedRef, type Ref } from 'vue';
-import type { PvPreviewDirection } from './use-pv-animation';
+import { onUnmounted, type Ref } from 'vue';
+import type { PvAnimationController, PvPreviewDirection } from './use-pv-animation';
 
-export interface PvManualPreviewController {
-  readonly manualCursor: ComputedRef<number | null>;
-  beginManualPreview(): void;
-  stepManualPreview(direction: PvPreviewDirection): void;
-  endManualPreview(): void;
-}
+export type PvManualPreviewController = Pick<
+  PvAnimationController,
+  'manualCursor' | 'beginManualPreview' | 'stepManualPreview' | 'endManualPreview'
+>;
 
 export interface PvManualNavigation {
   onHoverStart(shiftHeld: boolean): void;
@@ -37,7 +35,9 @@ export function usePvManualNavigation(
   }
 
   function onShiftUp(event: KeyboardEvent): void {
-    if (event.key === 'Shift') controller.endManualPreview();
+    // Two physical Shift keys can be held together. Keep the session active
+    // until the browser reports that neither modifier remains pressed.
+    if (event.key === 'Shift' && !event.shiftKey) controller.endManualPreview();
   }
 
   function onWindowBlur(): void {
