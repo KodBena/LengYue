@@ -227,3 +227,92 @@ describe('WizardStepDemoBoard (PV playback) — the merge\'s commissioned proper
     wrapper.unmount();
   });
 });
+
+
+describe('WizardStepDemoBoard (PV playback) — Shift+wheel manual navigation', () => {
+  it('freezes a sequential PV, scrolls its cursor, then restores and resumes the same animation', async () => {
+    vi.useFakeTimers();
+    store.session.ui.showMoveSuggestions = true;
+    store.session.ui.pvAnimation.mode = 'sequential';
+    store.session.ui.pvAnimation.stepDelayMs = 100;
+    store.session.ui.pvAnimation.annotation = 'none';
+
+    const wrapper = mount(WizardStepDemoBoard, { global: { plugins: [i18n] } });
+    await nextTick();
+
+    const suggestion = wrapper.find('.suggestion-group');
+    expect(suggestion.exists()).toBe(true);
+    await suggestion.trigger('mouseenter');
+    await vi.advanceTimersByTimeAsync(1);
+
+    const pvCircles = wrapper.findAll('.pv-stone-group circle');
+    expect(pvCircles.length).toBeGreaterThan(1);
+    expect(pvCircles[0].attributes('style')).toContain('opacity: 1');
+    expect(pvCircles[1].attributes('style')).toContain('opacity: 0');
+
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Shift' }));
+    await vi.advanceTimersByTimeAsync(500);
+    expect(pvCircles[1].attributes('style')).toContain('opacity: 0');
+
+    const wheel = new WheelEvent('wheel', {
+      deltaY: -100,
+      shiftKey: true,
+      bubbles: true,
+      cancelable: true,
+    });
+    wrapper.find('.suggestions-overlay').element.dispatchEvent(wheel);
+    await nextTick();
+    expect(wheel.defaultPrevented).toBe(true);
+    expect(pvCircles.every(circle => circle.attributes('style')?.includes('opacity: 0'))).toBe(true);
+
+    window.dispatchEvent(new KeyboardEvent('keyup', { key: 'Shift' }));
+    await nextTick();
+    // The original frame is restored; its second move still has the same
+    // remaining 100ms deadline rather than a restarted 100ms delay.
+    expect(pvCircles[0].attributes('style')).toContain('opacity: 1');
+    expect(pvCircles[1].attributes('style')).toContain('opacity: 0');
+    await vi.advanceTimersByTimeAsync(99);
+    expect(pvCircles[1].attributes('style')).toContain('opacity: 0');
+    await vi.advanceTimersByTimeAsync(1);
+    expect(pvCircles[1].attributes('style')).toContain('opacity: 1');
+
+    wrapper.unmount();
+  });
+
+  it('instant mode starts manual navigation at the end of the PV without a special case', async () => {
+    vi.useFakeTimers();
+    store.session.ui.showMoveSuggestions = true;
+    store.session.ui.pvAnimation.mode = 'instant';
+    store.session.ui.pvAnimation.annotation = 'none';
+
+    const wrapper = mount(WizardStepDemoBoard, { global: { plugins: [i18n] } });
+    await nextTick();
+    await wrapper.find('.suggestion-group').trigger('mouseenter');
+    await vi.advanceTimersByTimeAsync(1);
+
+    const pvCircles = wrapper.findAll('.pv-stone-group circle');
+    expect(pvCircles.length).toBeGreaterThan(1);
+    expect(pvCircles.every(circle => circle.attributes('style')?.includes('opacity: 1'))).toBe(true);
+
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Shift' }));
+    const wheel = new WheelEvent('wheel', {
+      deltaY: -100,
+      shiftKey: true,
+      bubbles: true,
+      cancelable: true,
+    });
+    wrapper.find('.suggestions-overlay').element.dispatchEvent(wheel);
+    await nextTick();
+
+    // All-at-once starts at the line's final ply, so one upward tick hides
+    // only the final move and there is no forward move to expose past it.
+    expect(wheel.defaultPrevented).toBe(true);
+    expect(pvCircles.slice(0, -1).every(circle => circle.attributes('style')?.includes('opacity: 1'))).toBe(true);
+    expect(pvCircles[pvCircles.length - 1].attributes('style')).toContain('opacity: 0');
+
+    window.dispatchEvent(new KeyboardEvent('keyup', { key: 'Shift' }));
+    await nextTick();
+    expect(pvCircles.every(circle => circle.attributes('style')?.includes('opacity: 1'))).toBe(true);
+    wrapper.unmount();
+  });
+});
