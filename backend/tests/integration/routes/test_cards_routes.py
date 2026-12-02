@@ -26,7 +26,7 @@ from itertools import count
 from uuid import uuid4
 
 import pytest
-from sqlalchemy import insert
+from sqlalchemy import insert, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 # Per-user-id-enumeration design: see test_stats_repository.py's
@@ -411,6 +411,46 @@ async def test_review_response_carries_tags(client, session):
     )
     assert response.status_code == 200
     assert response.json()["tags"] == ["tesuji"]
+
+
+async def test_review_persists_update_after_request_session_closes(
+    client, session, test_db,
+):
+    """
+    A successful review must commit its model update before the
+    request-scoped session closes. Read through a separate session so
+    the response's in-session view cannot disguise a rollback at teardown.
+    """
+    await seed_user(session, user_id=ALICE_ID)
+    card_id = await _seed_card_with_root(session, user_id=ALICE_ID)
+
+    response = await client.post(
+        f"/cards/{card_id}/review",
+        json={"scores": [1.0, 0.8, 0.6, 0.4, 0.2]},
+        headers=auth_header(ALICE_ID),
+    )
+    assert response.status_code == 200
+    returned = response.json()
+
+    # The HTTP request (and its get_db session) has completed. This
+    # independent session observes only data that was actually committed.
+    async with test_db.session() as verification_session:
+        result = await verification_session.execute(
+            select(
+                card.c.alpha,
+                card.c.beta,
+                card.c.t,
+                card.c.num_reviews,
+                card.c.last_reviewed_at,
+            ).where(card.c.id == card_id)
+        )
+        persisted = result.one()
+
+    assert persisted.num_reviews == 1
+    assert persisted.last_reviewed_at is not None
+    assert persisted.alpha == pytest.approx(returned["alpha"])
+    assert persisted.beta == pytest.approx(returned["beta"])
+    assert persisted.t == pytest.approx(returned["t"])
 
 
 # ─── PATCH /cards/{id} — card-metadata inline-edit arc 2 ─────────────────────

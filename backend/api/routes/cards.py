@@ -107,6 +107,7 @@ async def submit_review(
     card_id: int,
     request: ReviewRequest,
     service: ReviewService = Depends(get_review_service),
+    db: AsyncSession = Depends(get_db),
     user_id: UserId = Depends(get_current_user_id),  # Item 13 (active).
 ):
     # ReviewService.process_review returns CardWithRecall directly
@@ -115,8 +116,13 @@ async def submit_review(
     #
     # Item 13: user_id is forwarded to the service, which threads it
     # through all three Port calls (initial fetch, update, re-fetch).
+    # ReviewService writes through CardRepository, whose adapter never
+    # commits. The route owns the transaction boundary, as the other
+    # card-write routes do. FastAPI's per-request dependency cache makes
+    # this the same session used by service.repository via get_card_repo.
     try:
-        return await service.process_review(card_id, request, user_id=user_id)
+        async with db.begin():
+            return await service.process_review(card_id, request, user_id=user_id)
     except NotFoundError as e:
         raise HTTPException(status_code=404, detail=str(e))
     except InvalidInputError as e:
