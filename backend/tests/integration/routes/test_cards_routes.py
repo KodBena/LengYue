@@ -26,7 +26,7 @@ from itertools import count
 from uuid import uuid4
 
 import pytest
-from sqlalchemy import insert, select
+from sqlalchemy import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 # Per-user-id-enumeration design: see test_stats_repository.py's
@@ -414,12 +414,13 @@ async def test_review_response_carries_tags(client, session):
 
 
 async def test_review_persists_update_after_request_session_closes(
-    client, session, test_db,
+    client, session,
 ):
     """
     A successful review must commit its model update before the
-    request-scoped session closes. Read through a separate session so
-    the response's in-session view cannot disguise a rollback at teardown.
+    request-scoped session closes. A second HTTP request reads through
+    a fresh session so the first response's in-session view cannot
+    disguise a rollback at teardown.
     """
     await seed_user(session, user_id=ALICE_ID)
     card_id = await _seed_card_with_root(session, user_id=ALICE_ID)
@@ -432,25 +433,20 @@ async def test_review_persists_update_after_request_session_closes(
     assert response.status_code == 200
     returned = response.json()
 
-    # The HTTP request (and its get_db session) has completed. This
-    # independent session observes only data that was actually committed.
-    async with test_db.session() as verification_session:
-        result = await verification_session.execute(
-            select(
-                card.c.alpha,
-                card.c.beta,
-                card.c.t,
-                card.c.num_reviews,
-                card.c.last_reviewed_at,
-            ).where(card.c.id == card_id)
-        )
-        persisted = result.one()
+    # A second ASGI request runs get_db again and must see the committed
+    # review after the first request's session has been torn down.
+    persisted_response = await client.get(
+        f"/cards/{card_id}",
+        headers=auth_header(ALICE_ID),
+    )
+    assert persisted_response.status_code == 200
+    persisted = persisted_response.json()
 
-    assert persisted.num_reviews == 1
-    assert persisted.last_reviewed_at is not None
-    assert persisted.alpha == pytest.approx(returned["alpha"])
-    assert persisted.beta == pytest.approx(returned["beta"])
-    assert persisted.t == pytest.approx(returned["t"])
+    assert persisted["num_reviews"] == 1
+    assert persisted["last_reviewed_at"] is not None
+    assert persisted["alpha"] == pytest.approx(returned["alpha"])
+    assert persisted["beta"] == pytest.approx(returned["beta"])
+    assert persisted["t"] == pytest.approx(returned["t"])
 
 
 # ─── PATCH /cards/{id} — card-metadata inline-edit arc 2 ─────────────────────
