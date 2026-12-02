@@ -413,6 +413,42 @@ async def test_review_response_carries_tags(client, session):
     assert response.json()["tags"] == ["tesuji"]
 
 
+async def test_review_persists_update_after_request_session_closes(
+    client, session,
+):
+    """
+    A successful review must commit its model update before the
+    request-scoped session closes. A second HTTP request reads through
+    a fresh session so the first response's in-session view cannot
+    disguise a rollback at teardown.
+    """
+    await seed_user(session, user_id=ALICE_ID)
+    card_id = await _seed_card_with_root(session, user_id=ALICE_ID)
+
+    response = await client.post(
+        f"/cards/{card_id}/review",
+        json={"scores": [1.0, 0.8, 0.6, 0.4, 0.2]},
+        headers=auth_header(ALICE_ID),
+    )
+    assert response.status_code == 200
+    returned = response.json()
+
+    # A second ASGI request runs get_db again and must see the committed
+    # review after the first request's session has been torn down.
+    persisted_response = await client.get(
+        f"/cards/{card_id}",
+        headers=auth_header(ALICE_ID),
+    )
+    assert persisted_response.status_code == 200
+    persisted = persisted_response.json()
+
+    assert persisted["num_reviews"] == 1
+    assert persisted["last_reviewed_at"] is not None
+    assert persisted["alpha"] == pytest.approx(returned["alpha"])
+    assert persisted["beta"] == pytest.approx(returned["beta"])
+    assert persisted["t"] == pytest.approx(returned["t"])
+
+
 # ─── PATCH /cards/{id} — card-metadata inline-edit arc 2 ─────────────────────
 
 
