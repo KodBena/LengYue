@@ -47,54 +47,34 @@
  * License: Public Domain (The Unlicense)
  */
 
-import { computed, onUnmounted, reactive, ref, watchEffect } from 'vue';
+import { computed, onUnmounted, reactive, ref, shallowRef, watchEffect } from 'vue';
+import { createPvAnimationScheduler, schedulePvWindow, type PausedPvAction } from './pv-animation-scheduler';
+import {
+  createManualPvPreview,
+  isManualPvMoveVisible,
+  stepManualPvPreview,
+  updateManualPvPreviewSource,
+  type PvPlaybackState,
+  type PvPreviewDirection,
+} from './pv-playback-state';
 import { NEXT_TICK_DEFER_MS } from '../../lib/timing';
-import type { PvVariationMove } from '../../engine/board-geometry';
-
-// ─── Public types ─────────────────────────────────────────────────────────────
-
-export type PvMode       = 'instant' | 'sequential' | 'window';
-export type PvAnnotation = 'none' | 'from1' | 'fromCurrent';
-
-/**
- * Loose construction-time shape — `mode` required, others optional.
- * Used as the prop type on `MoveSuggestions.vue` so a hand-constructed
- * config (e.g., a future review-mode override) can omit fields and let
- * defaults fill in.
- */
-export interface PvConfig {
-  mode: PvMode;
-  stepDelayMs?: number;
-  windowDurationMs?: number;
-  cycle?: boolean;
-  pvOpacity?: number;
-  annotation?: PvAnnotation;
-}
-
-/**
- * Persisted shape — every field required. Stored at
- * `UISession.pvAnimation` and edited via the registry editor; aligned
- * with the registry default and the schemaVersion 9→10 backfill.
- */
-export type PvAnimationSettings = Required<PvConfig>;
-
-/**
- * A single move in a PV sequence, ready for rendering. Re-exported from
- * the engine layer (`board-geometry.ts::PvVariationMove`) rather than
- * declared here — `BoardSnapshot.pv` (the thumbnail-family field this
- * type also now serves) lives in `engine/`, below `composables/` in this
- * codebase's layering, so the shared shape must be engine-owned. Kept
- * under this module's own established name (`PvMove`) so every existing
- * call site (`MoveSuggestions.vue`, `use-move-suggestions.ts`, `App.vue`)
- * is untouched. Used as the displayed move number AND as the Vue v-for
- * key; stable across packet updates of the same PV line so element reuse
- * works for in-place position updates. */
-export type PvMove = PvVariationMove;
-
-/** A PvMove augmented with a resolved opacity in [0, 1] for the current frame. */
-export interface PvStoneDisplay extends PvMove {
-  opacity: number;
-}
+import type {
+  PvAnimationController,
+  PvAnimationSettings,
+  PvConfig,
+  PvMove,
+  PvStoneDisplay,
+} from './pv-animation-types';
+export type { PvPreviewDirection } from './pv-playback-state';
+export type {
+  PvAnimationController,
+  PvAnnotation,
+  PvAnimationSettings,
+  PvConfig,
+  PvMode,
+  PvMove,
+  PvStoneDisplay,
+} from './pv-animation-types';
 
 // ─── Defaults ─────────────────────────────────────────────────────────────────
 //
@@ -123,7 +103,7 @@ export const PV_DEFAULTS: PvAnimationSettings = {
  * meant a registry change required closing/re-opening the board for
  * the new mode to take effect.
  */
-export function usePvAnimation(getConfig: () => PvConfig | undefined = () => undefined) {
+export function usePvAnimation(getConfig: () => PvConfig | undefined = () => undefined): PvAnimationController {
   // Reactive cfg; mirrored from `getConfig()` over `PV_DEFAULTS`
   // every time the getter's reactive dependencies change. We use
   // `reactive` (not `computed`) so consumers can read fields directly
@@ -140,14 +120,10 @@ export function usePvAnimation(getConfig: () => PvConfig | undefined = () => und
   // moveNumber → "should render at opacity 1"; the opacity swap between
   // 0 and 1 is instant (CSS `transition` is banned, ledger row 1506).
   const visible = ref<Set<number>>(new Set());
-  const timers: ReturnType<typeof setTimeout>[] = [];
+  const scheduler = createPvAnimationScheduler();
+  const playbackState = shallowRef<PvPlaybackState>({ kind: 'following' });
 
-  // ── Helpers ────────────────────────────────────────────────────────────────
-
-  function clearTimers(): void {
-    timers.forEach(clearTimeout);
-    timers.length = 0;
-  }
+  // ── Helpers ──────────────────────────────────────────────────────────────────
 
   function setVisible(moveNumber: number, value: boolean): void {
     const next = new Set(visible.value);
@@ -155,45 +131,21 @@ export function usePvAnimation(getConfig: () => PvConfig | undefined = () => und
     visible.value = next;
   }
 
-  function scheduleWindow(moves: PvMove[]): void {
-    moves.forEach((m, i) => {
-      // +1ms epsilon: ensures the initial opacity-0 render commits
-      // before the flip to opacity-1 on first stone of the cycle —
-      // a same-tick 0→1 flip could otherwise coalesce into a single
-      // Vue render pass with no intervening opacity-0 frame.
-      const fadeInAt = cfg.stepDelayMs * i + 1;
-      timers.push(setTimeout(() => setVisible(m.moveNumber, true), fadeInAt));
-
-      const fadeOutAt = fadeInAt + cfg.windowDurationMs;
-      timers.push(setTimeout(() => setVisible(m.moveNumber, false), fadeOutAt));
-    });
-
-    if (cfg.cycle) {
-      const cycleDuration =
-        (moves.length - 1) * cfg.stepDelayMs +
-        cfg.windowDurationMs;
-      if (cycleDuration > 0) {
-        // Replace the timer list at the cycle boundary so it doesn't
-        // grow unboundedly with each iteration. Per-stone fade timers
-        // from this cycle have already fired by then; their references
-        // are no longer needed and the next cycle's scheduling supplies
-        // its own. (The previous implementation appended to `timers`
-        // every cycle without ever clearing fired entries — a leak that
-        // grew with hover duration.)
-        timers.push(
-          setTimeout(() => {
-            timers.length = 0;
-            scheduleWindow(moves);
-          }, cycleDuration)
-        );
-      }
-    }
+  function pauseAtInitialFrame(): PausedPvAction[] {
+    const paused = scheduler.pause();
+    const initialFrame = paused.filter(action => action.phase === 'initial-frame');
+    initialFrame.forEach(action => action.action());
+    return paused.filter(action => action.phase !== 'initial-frame');
   }
 
   // ── Public API ─────────────────────────────────────────────────────────────
 
   function startPv(moves: PvMove[]): void {
-    clearTimers();
+    const priorManual = playbackState.value.kind === 'manual'
+      ? playbackState.value
+      : null;
+    scheduler.clear();
+    playbackState.value = { kind: 'following' };
 
     if (moves.length === 0) {
       stopPv();
@@ -217,29 +169,81 @@ export function usePvAnimation(getConfig: () => PvConfig | undefined = () => und
           if (!retained.has(m.moveNumber)) {
             // Next-tick scheduler — defers visibility flip out of the
             // current synchronous batch so Vue's reactive tracking sees
-            // the state change as a separate update cycle. The next-tick
-            // defer constant from the timing catalog (`lib/timing`).
-            timers.push(setTimeout(() => setVisible(m.moveNumber, true), NEXT_TICK_DEFER_MS));
+            // the state change as a separate update cycle.
+            scheduler.schedule(
+              () => setVisible(m.moveNumber, true),
+              NEXT_TICK_DEFER_MS,
+              'initial-frame',
+            );
           }
         });
         break;
 
       case 'sequential':
         moves.forEach((m, i) => {
-          timers.push(
-            setTimeout(() => setVisible(m.moveNumber, true), cfg.stepDelayMs * i + NEXT_TICK_DEFER_MS)
+          scheduler.schedule(
+            () => setVisible(m.moveNumber, true),
+            cfg.stepDelayMs * i + NEXT_TICK_DEFER_MS,
+            i === 0 ? 'initial-frame' : 'timeline',
           );
         });
         break;
 
       case 'window':
-        scheduleWindow(moves);
+        schedulePvWindow(
+          scheduler,
+          moves.map(move => move.moveNumber),
+          cfg,
+          setVisible,
+        );
         break;
+    }
+
+    // A real-time packet can replace the source line while Shift is held.
+    // Keep the manual cursor (clamped to the replacement line) and pause the
+    // replacement animation from its start; releasing Shift resumes that new
+    // line rather than reviving callbacks captured against the old PV.
+    if (priorManual) {
+      const pausedActions = pauseAtInitialFrame();
+      playbackState.value = updateManualPvPreviewSource(
+        priorManual,
+        moves.length,
+        visible.value,
+        pausedActions,
+      );
     }
   }
 
+  function beginManualPreview(): void {
+    if (pvMoves.value.length === 0 || playbackState.value.kind === 'manual') return;
+
+    // The cursor is the prefix frontier of the furthest currently visible PV
+    // move. Thus 'instant' naturally starts at moves.length; a partly revealed
+    // sequential/window preview starts at its furthest currently shown move.
+    const pausedActions = pauseAtInitialFrame();
+    playbackState.value = createManualPvPreview(
+      pvMoves.value.map(move => move.moveNumber),
+      visible.value,
+      pausedActions,
+    );
+  }
+
+  function stepManualPreview(direction: PvPreviewDirection): void {
+    const current = playbackState.value;
+    if (current.kind !== 'manual') return;
+    playbackState.value = stepManualPvPreview(current, direction, pvMoves.value.length);
+  }
+
+  function endManualPreview(): void {
+    const current = playbackState.value;
+    if (current.kind !== 'manual') return;
+    playbackState.value = { kind: 'following' };
+    scheduler.resume(current.pausedActions);
+  }
+
   function stopPv(): void {
-    clearTimers();
+    scheduler.clear();
+    playbackState.value = { kind: 'following' };
     // Opacity swap to 0 is instant (no CSS transition to wait for), so
     // both the visibility clear and the DOM release happen in the same
     // tick — nothing left to stage across.
@@ -249,14 +253,33 @@ export function usePvAnimation(getConfig: () => PvConfig | undefined = () => und
 
   // ── Derived state ──────────────────────────────────────────────────────────
 
-  const displayStones = computed<PvStoneDisplay[]>(() =>
-    pvMoves.value.map(m => ({
-      ...m,
-      opacity: (visible.value.has(m.moveNumber) ? 1 : 0) * cfg.pvOpacity,
-    }))
+  const manualCursor = computed<number | null>(() =>
+    playbackState.value.kind === 'manual' ? playbackState.value.cursor : null,
   );
 
-  onUnmounted(clearTimers);
+  const displayStones = computed<PvStoneDisplay[]>(() => {
+    const manual = playbackState.value;
+    return pvMoves.value.map((move, index) => {
+      const shown = manual.kind === 'manual'
+        ? isManualPvMoveVisible(manual, move.moveNumber, index)
+        : visible.value.has(move.moveNumber);
+      return {
+        ...move,
+        opacity: (shown ? 1 : 0) * cfg.pvOpacity,
+      };
+    });
+  });
 
-  return { startPv, stopPv, displayStones, cfg };
+  onUnmounted(scheduler.clear);
+
+  return {
+    startPv,
+    stopPv,
+    displayStones,
+    cfg,
+    manualCursor,
+    beginManualPreview,
+    stepManualPreview,
+    endManualPreview,
+  };
 }

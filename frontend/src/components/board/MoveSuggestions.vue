@@ -10,6 +10,7 @@ import { useI18n } from 'vue-i18n';
 import { BOARD_PX, LABEL_BAND, TOTAL_PX, STONE_RADIUS_RATIO } from '../../engine/constants';
 import { useMoveSuggestions } from '../../composables/board/use-move-suggestions';
 import { usePvAnimation, type PvConfig, type PvMove } from '../../composables/board/use-pv-animation';
+import { usePvManualNavigation } from '../../composables/board/use-pv-manual-navigation';
 import { useTransientHint } from '../../composables/useTransientHint';
 import { isPasteClick, isMiddleButtonMousedown, pasteModifierLabel } from '../../utils/modifier-key';
 import type { BoardId, NodeId } from '../../types';
@@ -79,11 +80,22 @@ const { suggestions, packet, buildPvMoves } = useMoveSuggestions(() => props.cur
 // Pass the prop as a getter so registry changes to
 // `session.ui.pvAnimation` (mode / timings / etc.) reach the live
 // composable without requiring a remount of MoveSuggestions.
-const { startPv, stopPv, displayStones, cfg: pvCfg } = usePvAnimation(
-  () => props.pvConfig
-);
+const {
+  startPv,
+  stopPv,
+  displayStones,
+  cfg: pvCfg,
+  manualCursor,
+  beginManualPreview,
+  stepManualPreview,
+  endManualPreview,
+} = usePvAnimation(() => props.pvConfig);
 
 const hoveredIndex = ref<number | null>(null);
+const manualNavigation = usePvManualNavigation(
+  computed(() => hoveredIndex.value !== null),
+  { manualCursor, beginManualPreview, stepManualPreview, endManualPreview },
+);
 
 // Surface "PV preview is up" to the parent so sibling overlays
 // (specifically `BoardWidget`'s game-tree move-number annotation)
@@ -119,7 +131,10 @@ function getAnnotatedPv(moveIndex: number): PvMove[] {
 /**
  * Handles the initial hover event.
  */
-function onDiskEnter(moveIndex: number) {
+function onDiskEnter(moveIndex: number, event: MouseEvent) {
+  // A suggestion hand-off is a new preview session: discard the prior
+  // cursor/frame before installing the new line.
+  manualNavigation.onHoverEnd();
   hoveredIndex.value = moveIndex;
   const pv = getAnnotatedPv(moveIndex);
   // Seed the fingerprint so the packet watcher's first post-hover
@@ -128,6 +143,7 @@ function onDiskEnter(moveIndex: number) {
   // mid-ponder / mid-range-query). See the watcher block below.
   prevPvFingerprint = pvFingerprint(pv);
   startPv(pv);
+  manualNavigation.onHoverStart(event.shiftKey);
   setHint(t('moveSuggestions.pasteHint', { key: pasteModifierLabel() }));
 }
 
@@ -165,6 +181,7 @@ watch(() => props.currentNodeId, () => {
 });
 
 function onLeave(): void {
+  manualNavigation.onHoverEnd();
   hoveredIndex.value = null;
   stopPv();
   clearHint();
@@ -236,6 +253,7 @@ function toSvg(x: number, y: number): { x: number; y: number } {
     :viewBox="`0 0 ${TOTAL_PX} ${TOTAL_PX}`"
     class="suggestions-overlay"
     aria-hidden="true"
+    @wheel="manualNavigation.onWheel"
   >
     <defs>
       <radialGradient :id="`gb-${safeUid}`" cx="35%" cy="30%" r="50%">
@@ -258,7 +276,7 @@ function toSvg(x: number, y: number): { x: number; y: number } {
       v-for="s in suggestions"
       :key="`sugg-${s.x}-${s.y}`"
       class="suggestion-group"
-      @mouseenter="onDiskEnter(s.moveIndex)"
+      @mouseenter="(e) => onDiskEnter(s.moveIndex, e)"
       @mouseleave="onLeave"
       @click="(e) => onSuggestionClick(e, s.x, s.y, s.moveIndex)"
       @mousedown="(e) => onSuggestionMousedown(e, s.moveIndex)"

@@ -141,7 +141,11 @@ as a git submodule).
   PV stone sequence on the board in three configurable modes:
   `instant` (all at once), `sequential` (one move per step),
   `window` (sliding window of N consecutive moves). Timings
-  user-tunable via the registry editor.
+  user-tunable via the registry editor. Hold **Shift** to freeze
+  the current frame and use the mouse wheel to step through the
+  line; release Shift to restore the prior frame and resume its
+  animation. In `instant` mode the cursor naturally starts at
+  the end of the line, so the first manual steps rewind it.
 
 - **Paste PV into the game tree.** **Ctrl+click** (Cmd on Mac)
   or **middle-click** a move suggestion to commit its entire
