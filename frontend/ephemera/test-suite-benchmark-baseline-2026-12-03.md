@@ -151,3 +151,36 @@ npx vitest doctor
 ```
 
 This runs multiple full-suite configurations and, for shared-state isolation, two extra shuffled passes. Keep the current PR open until those measurements and correctness results have been inspected.
+
+
+## Vitest Doctor pool comparison — 2026-12-03
+
+The maintainer ran `npx vitest doctor` against the current `forks` / `isolate: true` configuration. Doctor reported one measured run per candidate:
+
+| Candidate | Wall time | Outcome |
+|---|---:|---|
+| Baseline: `forks`, isolated | 84.62 s | passed |
+| `threads`, isolated | **72.85 s** | **passed; 13.9% faster** |
+| `vmThreads` | failed | failure in `useAutoPopoverPerf.ts`, at a `performance.mark(..., { detail })` call |
+| `vmForks` | failed | same failing call site |
+| `isolate: false` | failed | unhandled Vue runtime rejection during component unmount in `autonomous-srs.test.ts` |
+
+The wall-time reduction is 11.77 seconds (13.9%) relative to this Doctor run's own baseline. This is a more promising result than the Node-environment pilot, and importantly it preserves per-file isolation. The baseline here (84.62 s) is Doctor's own measured baseline; it is not substituted for the separate 92.634 s custom-reporter baseline or the 90.082 s custom-reporter candidate run above. The tools and timing overhead differ, so those numbers should not be mixed into one comparison.
+
+### Isolation decision
+
+The `threads` candidate retains the relevant boundary: a fresh worker, environment, and module graph for each test file. Its measured speedup therefore comes from changing the execution pool rather than weakening test isolation. The repository configuration now declares both `pool: 'threads'` and `isolate: true` explicitly.
+
+The shared-state candidate was not excluded from the experiment. It was measured and failed, with the supplied trace ending in Vue's `unmountComponent` path while running `autonomous-srs.test.ts`. This is evidence that the suite does not currently pass under the tested shared-state execution; it does not yet identify the leaking or corrupted owner. No change has been made to hide or suppress this failure.
+
+The two VM-pool candidates also failed. The supplied excerpt identifies `useAutoPopoverPerf.ts` and the call to `performance.mark` with a `detail` option, but omits the actual exception message. The precise incompatibility remains unclassified. Neither VM pool is selected because the ordinary `threads` candidate is faster than the measured baseline and passed.
+
+### Follow-up verification
+
+The Doctor comparison is one run per candidate. The selected `threads` pool needs a normal repository benchmark report and another full-suite execution on the committed config, followed by repeat measurements before treating the exact percentage as stable. Run from `frontend/`:
+
+```sh
+npm run perf:test-suite
+```
+
+The existing assertions, test selection, Node/JSDOM assignments, and per-file isolation remain unchanged. The Node-environment pilot is retained: all 20 selected engine test files executed successfully under Node in its own full-suite run.
