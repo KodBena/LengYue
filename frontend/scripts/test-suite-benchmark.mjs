@@ -60,6 +60,7 @@ const vitestCliPath = join(frontendRoot, 'node_modules', 'vitest', 'vitest.mjs')
 const reporterPath = fileURLToPath(
   new URL('./vitest-benchmark-reporter.ts', import.meta.url),
 );
+const reporterArgument = `--reporter=${relative(frontendRoot, reporterPath)}`;
 
 function gitOutput(args) {
   try {
@@ -119,7 +120,7 @@ const child = spawnSync(
     vitestCliPath,
     'run',
     '--reporter=default',
-    `--reporter=${reporterPath}`,
+    reporterArgument,
     ...projectArguments,
   ],
   {
@@ -193,7 +194,7 @@ const report = {
     vitestArguments: [
       'run',
       '--reporter=default',
-      `--reporter=${basename(reporterPath)}`,
+      reporterArgument,
       ...projectArguments,
     ],
     configurationOverrides: [],

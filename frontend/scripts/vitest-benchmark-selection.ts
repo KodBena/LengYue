@@ -9,13 +9,15 @@
  * License: Public Domain (The Unlicense)
  */
 
-export const BENCHMARK_PROJECT_NAMES = [
-  'unit-node',
-  'integration',
-  'e2e-node',
-] as const;
+import {
+  VITEST_PROJECT_NAMES,
+  type VitestProjectName,
+} from './vitest-project-names.ts';
 
-export type BenchmarkProjectName = (typeof BENCHMARK_PROJECT_NAMES)[number];
+export const BENCHMARK_PROJECT_NAMES: readonly VitestProjectName[] =
+  Object.values(VITEST_PROJECT_NAMES);
+
+export type BenchmarkProjectName = VitestProjectName;
 
 export type BenchmarkSelection =
   | {
@@ -44,14 +46,10 @@ const USAGE =
 function isBenchmarkProjectName(
   value: string | undefined,
 ): value is BenchmarkProjectName {
-  switch (value) {
-    case 'unit-node':
-    case 'integration':
-    case 'e2e-node':
-      return true;
-    default:
-      return false;
-  }
+  return (
+    typeof value === 'string' &&
+    BENCHMARK_PROJECT_NAMES.some((projectName) => projectName === value)
+  );
 }
 
 function rejected(reason: string): BenchmarkSelectionParseResult {

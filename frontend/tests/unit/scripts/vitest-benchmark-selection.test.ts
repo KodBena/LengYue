@@ -6,6 +6,14 @@ import {
 } from '../../../scripts/vitest-benchmark-selection';
 
 describe('benchmark project selection', () => {
+  it('uses the exact configured project-name vocabulary', () => {
+    expect(BENCHMARK_PROJECT_NAMES).toEqual([
+      'unit-node',
+      'integration',
+      'e2e-node',
+    ]);
+  });
+
   it('defaults to the complete configured suite', () => {
     expect(parseBenchmarkSelectionArgs([])).toEqual({
       kind: 'accepted',

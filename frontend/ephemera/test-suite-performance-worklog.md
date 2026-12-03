@@ -10,6 +10,7 @@
 - Main was verified at 4402ab4598056318267a3a78df14fb06a841bb20, the same base SHA recorded by PR #519.
 - Recovery checkpoint: f2ed43d41de438f6ccb5e650f3ee15e57e121aa6 (worklog and root AGENTS continuity directive committed; no test implementation changes in that checkpoint).
 - Current project-benchmark selector implementation: this follow-on change adds typed single-project selection to the benchmark runner; its commit and verification status are recorded in the chronological log below.
+- The selector now derives its project vocabulary from `frontend/scripts/vitest-project-names.ts`, shared with `frontend/vite.config.ts`; the change eliminating duplicated project-name literals is recorded in the latest chronological entry.
 - Related, separate documentation PR: [#520 — Correct frontend test-tier and environment guidance](https://github.com/KodBena/LengYue/pull/520). It is stacked on PR #519 and replaces stale frontend test-authoring guidance with frontend/tests/AGENTS.md. Merge #519 before #520. Its base was cbf1f741 when last inspected; it may need to absorb subsequent commits on this branch before merge.
 - The performance branch's latest known hosted check at the resumed code baseline was frontend-static-ci run [#47195406932](https://github.com/KodBena/LengYue/actions/runs/47195406932), completed successfully. This workflow checks installation, typecheck, lint, and build; it does not run the Vitest suite.
 
@@ -132,4 +133,16 @@ The detailed interpretation and corrections are in [test-suite-benchmark-baselin
   - `frontend/README.md`: documents aggregate and independent per-project invocations and explains why project wall times are not summed as suite wall time.
 - Not run: the benchmark itself and the full Vitest suite. This workspace has remote GitHub editing capability but no local LengYue checkout/runtime; repeating established measurements is also not justified. The new parser tests are committed for the maintainer's normal suite run; static CI will verify typecheck/lint/build when it runs on this commit.
 - Next: verify static CI for the new head; review the reported changes and the test selection contract; then the maintainer can run each selected project on the exact candidate revision to establish per-project timings, without re-running known Doctor/full-suite baselines.
+
+
+
+### 2026-12-03 — project vocabulary single-source correction
+
+- Review of the first single-project selector implementation found that the benchmark parser maintained its own project-name literals separately from `vite.config.ts`. This made the CLI's accepted vocabulary capable of drifting from the configured project set.
+- Defect class: independently maintained copies of a closed configuration vocabulary can diverge, producing project selectors that are stale or fail to expose newly configured projects.
+- Type/discipline: a shared canonical `VITEST_PROJECT_NAMES` value object supplies each literal name; `VitestProjectName` is derived from its values. The Vite configuration and the CLI parser both import that source. The selector's full-project list is derived with `Object.values`; no project-name list is repeated in the parser.
+- Operational lapse: the initial implementation focused on making the CLI argument discriminated and forgot to trace ownership of project identity to the Vite config. The review caught it before the new feature was accepted.
+- Also aligned the JSON's `vitestArguments` with the actual reporter argument by using one relative reporter path in both the process invocation and the report.
+- Static CI #68 passed on the first implementation commit `af18db1` (typecheck, lint, build). The shared-name correction is a new commit and requires its own CI result.
+- No Vitest suite or performance benchmark was run. The parser unit tests remain pending normal suite execution.
 

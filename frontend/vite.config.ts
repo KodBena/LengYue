@@ -1,6 +1,7 @@
 /// <reference types="vitest/config" />
 import { defineConfig } from 'vite';
 import vue from '@vitejs/plugin-vue';
+import { VITEST_PROJECT_NAMES } from './scripts/vitest-project-names';
 
 // Tauri sets this env var when it invokes `beforeDevCommand` /
 // `beforeBuildCommand` (see `src-tauri/tauri.conf.json`). Used below to
@@ -59,21 +60,21 @@ export default defineConfig({
     projects: [
       {
         test: {
-          name: 'unit-node',
+          name: VITEST_PROJECT_NAMES.unit,
           include: ['tests/unit/**/*.test.ts'],
           environment: 'node',
         },
       },
       {
         test: {
-          name: 'integration',
+          name: VITEST_PROJECT_NAMES.integration,
           include: ['tests/integration/**/*.test.ts'],
           environment: 'jsdom',
         },
       },
       {
         test: {
-          name: 'e2e-node',
+          name: VITEST_PROJECT_NAMES.e2e,
           include: ['tests/e2e/**/*.test.ts'],
           environment: 'node',
         },

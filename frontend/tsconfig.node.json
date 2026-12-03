@@ -25,6 +25,7 @@
   "include": [
     "vite.config.ts",
     "scripts/vitest-benchmark-reporter.ts",
-    "scripts/vitest-benchmark-selection.ts"
+    "scripts/vitest-benchmark-selection.ts",
+    "scripts/vitest-project-names.ts"
   ]
 }
