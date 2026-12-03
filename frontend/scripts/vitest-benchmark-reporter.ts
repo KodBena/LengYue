@@ -48,7 +48,7 @@ interface ErrorSummary {
   message: string;
 }
 
-type EnvironmentAttribution =
+export type EnvironmentAttribution =
   | { kind: 'file-directive'; name: string }
   | { kind: 'project-default'; name: string };
 
@@ -113,19 +113,28 @@ function collectTest(testCase: TestCase): TestTiming {
   };
 }
 
-function effectiveEnvironment(testModule: TestModule): EnvironmentAttribution {
-  // Mirror Vitest 5.1.2's getSpecificationDocblock() environment selection.
-  // project.config.environment is only the fallback: a file directive wins.
-  const source = readFileSync(testModule.moduleId, 'utf8');
-  const directive = source.match(
-    /@(?:vitest|jest)-environment\\s+([\\w-]+)\\b/,
+export function environmentAttributionFromSource(
+  testSource: string,
+  projectEnvironment: string | undefined,
+): EnvironmentAttribution {
+  // Match Vitest 5.1.2's getSpecificationDocblock() directive grammar.
+  const directive = testSource.match(
+    /@(?:vitest|jest)-environment\s+([\w-]+)\b/,
   )?.[1];
 
   if (directive) return { kind: 'file-directive', name: directive };
   return {
     kind: 'project-default',
-    name: testModule.project.config.environment || 'node',
+    name: projectEnvironment || 'node',
   };
+}
+
+function effectiveEnvironment(testModule: TestModule): EnvironmentAttribution {
+  const source = readFileSync(testModule.moduleId, 'utf8');
+  return environmentAttributionFromSource(
+    source,
+    testModule.project.config.environment,
+  );
 }
 
 function collectModule(testModule: TestModule): ModuleReport {
