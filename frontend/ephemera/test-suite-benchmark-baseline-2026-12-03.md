@@ -238,3 +238,26 @@ Using the previous full-suite report at `c401c507606048dc038b6aeac4df5e94c549065
 The prior run's 21 Node unit modules collectively recorded 7.207 ms of environment setup (median 0.196 ms). That suggests the Node-side setup cost for the converted files should be negligible by comparison. These phase durations are summed across parallel modules, not wall-clock components; **56.185 seconds is not a wall-time prediction**. The revised matrix has not yet been run as a full suite at this revision, so correctness and actual wall-time results remain pending.
 
 The shared execution settings remain `pool: 'threads'`, `isolate: true`, `globals: false`; test selection, assertions, retry behavior, and regression thresholds are unchanged. The common setup file installs only guarded Node compatibility aliases where the host lacks them; it does not supply a DOM.
+
+
+## Project-scoped Doctor result — unit-node (2026-12-03)
+
+The maintainer ran `npx vitest doctor --project unit-node` on Vitest 5.1.2 with the configured `threads` pool. Doctor reported the minimum of three runs for each measured configuration:
+
+| Unit-node candidate | Wall time | Outcome |
+|---|---:|---|
+| Baseline: `isolate: true` | 9.63 s | passed |
+| `isolate: false` | **4.74 s** | **51% faster; passed both shuffled validation runs** |
+
+The difference is 4.89 s (50.8% of the baseline). Doctor recommended `isolate: false`. This is a **project-only** result: the selected project contains the unit test modules, including the 11 files that opt into jsdom through per-file directives. It is not a full-suite measurement and must not be compared directly with the earlier 65.05 s full-suite wall time.
+
+### Configuration disposition
+
+The checked-in configuration now keeps the root-level `isolate: true` default and overrides it with `isolate: false` only in the `unit-node` project. The `integration` and `e2e-node` projects inherit `isolate: true`. This distinction is essential: the earlier whole-suite `isolate: false` experiment failed in `tests/integration/autonomous-srs.test.ts`; the unit-only Doctor run does not erase or contradict that result.
+
+Two shuffled file-order passes are meaningful evidence against order-dependent contamination in the selected project, but they do not prove safety for every possible execution order or future test addition. The full configured suite still needs one run on the committed mixed-isolation configuration. Do not change integration or E2E isolation without separate scoped evidence.
+
+The Doctor terminal output also emitted a separate Vite warning: the extensionless import `./scripts/vitest-project-names` in `vite.config.ts` is unsupported by the planned `configLoader: 'native'`. This did not fail the current run and is not caused by the isolation change. It remains an independent forward-compatibility follow-up; it was not mixed into this performance change.
+
+The raw Doctor output was supplied in chat, not uploaded as a machine-readable artifact. The result is recorded from the terminal transcript.
+

@@ -5,43 +5,38 @@
 ### Repository, branch and PRs
 
 - Repository: KodBena/LengYue.
-- Active branch: perf/test-suite-environment-setup.
-- Last branch HEAD verified before the final worklog-only checkpoint: 39b85caac9280c8ec60625342b16c6df97213580. On resumption, verify the live branch ref; no source, configuration, or test implementation has changed since code-bearing revision 1df8bea.
-- PR #519: [Speed up frontend tests with isolated threads and a Node-first test matrix](https://github.com/KodBena/LengYue/pull/519), targeting main; currently open and mergeable.
-- Main base SHA recorded by PR #519: 4402ab4598056318267a3a78df14fb06a841bb20.
-- Latest code-bearing revision with passing static CI: 1df8bea6d20225aea3f15823652a9a27d56deb8f; frontend-static-ci run [#70](https://github.com/KodBena/LengYue/actions/runs/47210166418) passed locked install, strict typecheck (including benchmark contract tests), lint, and production build. Later branch commits changed documentation/worklog only.
-- PR #520: [Correct frontend test-tier and environment guidance](https://github.com/KodBena/LengYue/pull/520), a separate stacked PR on docs/frontend-test-tier-guidance. It remains separate from #519 and should follow #519.
+- Active branch: `perf/test-suite-environment-setup`, based on `main`.
+- Latest code commit: `25819a3f8472f89abbd0f2042221f68bcbd38554` — `perf(frontend): scope shared module reuse to unit-node`. A documentation checkpoint follows it.
+- PR #519: [Speed up frontend tests with isolated threads and a Node-first test matrix](https://github.com/KodBena/LengYue/pull/519), targeting `main`; open and mergeable at the last inspection.
+- PR #520: [Correct frontend test-tier and environment guidance](https://github.com/KodBena/LengYue/pull/520), a separate stacked PR on `docs/frontend-test-tier-guidance`. Keep it separate from #519; it should follow #519.
 - The GitHub-backed editing session does not expose a local worktree, so dirty/clean local status is not observable.
 
 ### Current execution design
 
-- Vitest 5.1.2; pool = threads; isolate = true; globals = false.
-- Three disjoint projects: unit-node (tests/unit/**/*.test.ts, default Node), integration (tests/integration/**/*.test.ts, default jsdom), e2e-node (tests/e2e/**/*.test.ts, default Node).
+- Vitest 5.1.2; pool = `threads`; `globals: false`.
+- Root-level `isolate: true`; project-level `unit-node` overrides it with `isolate: false` after the project-scoped Doctor result below. `integration` and `e2e-node` inherit `isolate: true`.
+- Three disjoint projects: `unit-node` (`tests/unit/**/*.test.ts`, default Node), `integration` (`tests/integration/**/*.test.ts`, default jsdom), `e2e-node` (`tests/e2e/**/*.test.ts`, default Node).
 - Current tree: 305 modules = 124 unit + 178 integration + 3 E2E; effective host matrix is 131 Node + 174 jsdom. Eleven unit files retain jsdom directives; fifteen integration files use Node.
-- The 15 renderless integration tests use tests/integration/with-setup.ts, based on Vue's public createRenderer API and a typed in-memory host tree. This supplies real component lifecycle semantics, not DOM/layout behavior.
-- All three projects still have isolate = true. No isolation setting has been relaxed.
-- Project-level benchmark selector is implemented. Full-suite aggregate remains npm run perf:test-suite; project runs use npm run perf:test-suite -- --project unit-node|integration|e2e-node. See frontend/README.md.
+- The 15 renderless integration tests use `tests/integration/with-setup.ts`, based on Vue's public `createRenderer` API and a typed in-memory host tree. This supplies real component lifecycle semantics, not DOM/layout behavior.
+- Project-level benchmark selector is implemented. Full-suite aggregate remains `npm run perf:test-suite`; project runs use `npm run perf:test-suite -- --project unit-node|integration|e2e-node`. See `frontend/README.md`.
 
-### Latest supplied measurement
+### Latest supplied measurements
 
-- User's latest full-suite run: 65.05 s wall time; 305 modules; 3,704 tests; 0 unhandled errors.
+- User's latest full-suite run before the scoped isolation change: 65.05 s wall time; 305 modules; 3,704 tests; 0 unhandled errors.
 - Summed module phases: environment setup 85.96 s; collection/imports 44.07 s; tests/hooks 24.04 s; setup files 2.36 s; runner preparation 1.59 s. These overlap across workers and are not wall-time components.
-- The current effective host census is 174 jsdom and 131 Node modules. The environment sum is approximately 494 ms per jsdom module (85.96 s / 174), consistent with the earlier jsdom setup distribution. Collection/imports is the next optimization target after environment setup.
-- Local report path: .vitest/test-suite-benchmark/2026-12-03T21-41-25-011Z-47902.json. It was supplied as terminal output only; the raw report is not in the repository or accessible in this session.
+- The environment sum was approximately 494 ms per jsdom module (85.96 s / 174). Collection/imports remains a candidate for later investigation; neither aggregate phase sum is a wall-time savings estimate.
+- **Project-scoped Doctor result (user-supplied, 2026-12-03):** `npx vitest doctor --project unit-node`, on Vitest 5.1.2 / `threads`, reported baseline `isolate: true` = 9.63 s and candidate `isolate: false` = 4.74 s (minimum of three runs each), a 51% reduction. Both shuffled shared-state validation runs passed. Doctor recommended `isolate: false`.
+- That result applies only to `unit-node` (including its 11 per-file jsdom overrides). It does not validate `integration` or `e2e-node`. The previous whole-suite `isolate: false` failure in `tests/integration/autonomous-srs.test.ts` remains valid evidence against changing the integration project/global default.
+- Doctor emitted a separate future-config-loader warning: `vite.config.ts` imports `./scripts/vitest-project-names` without an extension under the planned native loader. This did not fail the run and is not part of the isolation result; extension compatibility remains an independent follow-up.
+- The Doctor transcript was supplied in chat; no machine-readable Doctor artifact was uploaded. The earlier full-suite benchmark JSON is also local to the user's machine.
 
-### Isolation decision and next executable step
+### Current decision and next proof obligation
 
-- A previous whole-suite isolate=false candidate failed with an unhandled Vue runtime rejection in tests/integration/autonomous-srs.test.ts. This does not establish that the isolated unit-node project also needs isolation.
-- Vitest 5.1.2's own Doctor supports project selection and compares isolate=false for that project. It validates the candidate using two shuffled file-order passes with distinct seeds. Exact implementation sources:
-  - https://github.com/vitest-dev/vitest/blob/v5.1.2/packages/vitest/src/runtime/runBaseTests.ts
-  - https://github.com/vitest-dev/vitest/blob/v5.1.2/packages/vitest/src/node/cli/doctor.ts
-  - https://github.com/vitest-dev/vitest/blob/v5.1.2/docs/guide/cli.md
-- Next command, from frontend/: npx vitest doctor --project unit-node.
-- Record baseline and isolate=false wall times, whether the candidate passes, its shuffled-order validation verdict, and worker-count recommendations.
-- Do not change the checked-in isolate=true settings unless the unit-node candidate passes shuffled validation and demonstrates a material wall-time improvement. Do not extrapolate the result to integration or E2E.
-- A static conflict graph is deferred unless the scoped shuffle experiment fails and reveals concrete inter-file conflicts. Shared imports alone do not define conflict edges; the graph would need shared mutable module/global state, including mocks, dynamic imports, and cleanup effects.
-- No tests or benchmarks were executed by this assistant session. The user supplied the latest aggregate measurement.
-
+- The configuration now scopes `isolate: false` to `unit-node` only. Root isolation remains true, so `integration` and `e2e-node` remain isolated. Do not extrapolate the Doctor result to either project.
+- A static conflict graph is not warranted for `unit-node` after Doctor's two shuffled passes succeeded. If a later run reveals an order-dependent failure, inspect the actual shared mutable module/global state before defining graph edges; shared imports alone are not conflicts.
+- **Still required:** run the complete suite once on this committed mixed-isolation configuration using `npm run perf:test-suite` from `frontend/`. The prior 65.05 s run predates this configuration change; it is not the final correctness result. Preserve the resulting raw report and distinguish it from the project-only Doctor timing.
+- Check hosted CI for commit `25819a3` and the documentation checkpoint before treating static validation as current. Earlier code-bearing static CI run #70 passed before the isolation override; it does not validate this new config.
+- No tests, benchmarks, or builds were executed by this assistant session. The user supplied both terminal measurement summaries. No local worktree is available here.
 
 ### Objective and invariants
 
@@ -52,14 +47,15 @@ Optimize the configured frontend Vitest suite without changing test assertions, 
 The current frontend/vite.config.ts uses:
 
 - pool = threads;
-- isolate = true;
+- root isolate = true, with a project-level isolate = false override only for unit-node;
+- integration and e2e-node inherit isolate = true;
 - globals = false;
 - three disjoint Vitest projects covering tests/**/*.test.ts:
   - unit-node: tests/unit/**/*.test.ts, default Node;
   - integration: tests/integration/**/*.test.ts, default jsdom;
   - e2e-node: tests/e2e/**/*.test.ts, default Node.
 
-The current checked-in tree has 305 modules: 124 unit, 178 integration, and 3 E2E. Eleven unit files retain jsdom directives because they require actual DOM/SFC/window/theme behavior. Fifteen integration files opt into Node because they use renderless composable/service lifecycle, not DOM behavior. tests/integration/with-setup.ts uses Vue's public createRenderer API with a typed in-memory host tree: it preserves component setup, mounted/unmounted hooks, and effect-scope disposal, but is not a DOM emulator. The current matrix therefore classifies 131 modules as Node and 174 as jsdom. Per-file isolation remains enabled in every project.
+The current checked-in tree has 305 modules: 124 unit, 178 integration, and 3 E2E. Eleven unit files retain jsdom directives because they require actual DOM/SFC/window/theme behavior. Fifteen integration files opt into Node because they use renderless composable/service lifecycle, not DOM behavior. tests/integration/with-setup.ts uses Vue's public createRenderer API with a typed in-memory host tree: it preserves component setup, mounted/unmounted hooks, and effect-scope disposal, but is not a DOM emulator. The current matrix therefore classifies 131 modules as Node and 174 as jsdom. Unit-node uses shared module state after its passing project-scoped Doctor validation; integration and e2e-node retain per-file isolation.
 
 The fifteen Node integration candidates are:
 - useCardTreeData.test.ts
@@ -265,3 +261,16 @@ The detailed interpretation and corrections are in [test-suite-benchmark-baselin
 - Current branch HEAD before this worklog-only checkpoint: `fff6f35dfb159084cee90a43f83e8dccd517179e`.
 - Replaced stale duplicate recovery-era head/status lines with one authoritative Resume section: current branch tip, last code-bearing CI-verified revision, current 305-module host matrix, latest user-supplied benchmark, isolation decision, and the exact Doctor command.
 - No source, configuration, or test implementation changed. No tests or benchmark were run.
+
+
+### 2026-12-03 — scoped unit-node isolation decision
+
+- User supplied the output of `npx vitest doctor --project unit-node` (Vitest 5.1.2). Doctor measured the baseline (`threads`, `isolate: true`) at 9.63 s and `isolate: false` at 4.74 s, minimum of three runs each: 50.8%, reported as 51%, faster.
+- Doctor reports that the candidate passed twice with shuffled file orders and recommends `isolate: false`. Scope is only `unit-node`; the project includes its 11 test files with explicit jsdom overrides, and Doctor selected the entire project.
+- Type/configuration decision: keep root `isolate: true` and add a project-level `isolate: false` only to `unit-node`. Integration and E2E retain the inherited isolated behavior. This avoids conflating the previous whole-suite shared-state failure in `integration/autonomous-srs.test.ts` with the empirically validated unit project.
+- Committed the configuration as `25819a3f8472f89abbd0f2042221f68bcbd38554` (`perf(frontend): scope shared module reuse to unit-node`). No assertions, selection, retries, or thresholds changed.
+- Updated the README, benchmark analysis and PR description to record the scoped evidence and its limits. The Doctor output is a terminal transcript, not an uploaded raw report.
+- Doctor separately warned that `vite.config.ts` uses an extensionless import that will be unsupported by Vite's planned native config loader. The warning did not fail the command and is independent of test isolation; no unrelated loader-migration change was bundled here.
+- The full configured suite has not yet been run on the committed mixed-isolation config. Run `npm run perf:test-suite` once from `frontend/` and retain the generated JSON. Hosted static CI for the new configuration commit also needs inspection.
+- This assistant did not run tests, benchmarks, or typecheck; all runtime measurements above came from the user's terminal output.
+
