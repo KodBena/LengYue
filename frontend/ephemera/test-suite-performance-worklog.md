@@ -11,7 +11,7 @@
 - Recovery checkpoint: f2ed43d41de438f6ccb5e650f3ee15e57e121aa6 (worklog and root AGENTS continuity directive committed; no test implementation changes in that checkpoint).
 - Current project-benchmark selector implementation: this follow-on change adds typed single-project selection to the benchmark runner; its commit and verification status are recorded in the chronological log below.
 - The selector now derives its project vocabulary from `frontend/scripts/vitest-project-names.ts`, shared with `frontend/vite.config.ts`; the change eliminating duplicated project-name literals is recorded in the latest chronological entry.
-- Current branch head: `b74f9d5d305e20c1681eda5a5145252c548d3028` (worklog-only checkpoint; no code changed after the code-bearing commit below).
+- Last observed branch head before this handoff update: `fbf3a377b570c94bbc24724ebf042cf0c57f71ca` (worklog-only commits after the code-bearing revision; no source or test changes).
 - Latest code-bearing head with passing static CI: `1df8bea6d20225aea3f15823652a9a27d56deb8f`; frontend-static-ci run [#70](https://github.com/KodBena/LengYue/actions/runs/47210166418) passed (typecheck, lint, production build).
 - The GitHub-backed editing session does not expose a local worktree, so dirty/clean local status is not observable. No full Vitest suite or performance benchmark was run in this session.
 - Related, separate documentation PR: [#520 — Correct frontend test-tier and environment guidance](https://github.com/KodBena/LengYue/pull/520). It is stacked on PR #519 and replaces stale frontend test-authoring guidance with frontend/tests/AGENTS.md. Merge #519 before #520. Its base was cbf1f741 when last inspected; it may need to absorb subsequent commits on this branch before merge.
@@ -165,7 +165,7 @@ The detailed interpretation and corrections are in [test-suite-benchmark-baselin
 
 - The latest branch head is `1df8bea6d20225aea3f15823652a9a27d56deb8f` on `perf/test-suite-environment-setup`.
 - frontend-static-ci run [#70](https://github.com/KodBena/LengYue/actions/runs/47210166418) completed successfully: locked install, strict Vue/TypeScript build-mode typecheck (including both benchmark contract tests), ESLint, and production build.
-- The PR #519 head is open and GitHub reports it mergeable against `main`. PR #520 remains the separate stacked documentation-guidance review on `docs/frontend-test-tier-guidance`; it should remain a separate PR and follow #519.
+- PR #519 is open and GitHub reports it mergeable against `main`. Its description now includes the project-scoped benchmark commands, the shared project-name contract, the measurement limitations, and the worklog link. PR #520 remains the separate stacked documentation-guidance review on `docs/frontend-test-tier-guidance`; it should remain a separate PR and follow #519.
 - No complete Vitest run was executed at the final Node/jsdom matrix, and no per-project benchmark was executed. This is intentional: previously established measurements were not repeated, and this environment cannot run the maintainer's local checkout. The per-project selector is now available for genuinely new measurements.
 - The exact commands, each to be run as a separate process, are:
   - `npm run perf:test-suite -- --project unit-node`
@@ -181,4 +181,14 @@ The detailed interpretation and corrections are in [test-suite-benchmark-baselin
 - Current branch head at this checkpoint: `b74f9d5d305e20c1681eda5a5145252c548d3028` on `perf/test-suite-environment-setup`.
 - This commit updates only the worklog's Resume section so it distinguishes the current branch head from the last code-bearing revision validated by frontend-static-ci #70. No source, configuration, or test implementation changes follow `1df8bea`.
 - Local worktree status remains unobservable from the GitHub-backed editing environment. No Vitest tests or performance measurements were run.
+
+
+
+### 2026-12-03 — PR description and handoff synchronized
+
+- Last observed branch head before this worklog update: `fbf3a377b570c94bbc24724ebf042cf0c57f71ca` on `perf/test-suite-environment-setup`; the code-bearing revision remains `1df8bea`, verified by static CI #70.
+- Updated PR [#519](https://github.com/KodBena/LengYue/pull/519) to describe project-specific benchmark selection, the shared typed project-name vocabulary, schema versioning, the exact commands, and the fact that per-project performance results have not yet been measured.
+- Added the resumable worklog link to the PR description. PR #519 remains open and mergeable; no merge was performed.
+- PR [#520](https://github.com/KodBena/LengYue/pull/520) remains a distinct stacked review of test-authoring guidance, based on the performance branch. It documents the subject-scope/host-environment distinction; it does not add project-specific benchmark reporting.
+- No source or test changes were made in this entry. No Vitest suite or performance benchmark was run.
 
