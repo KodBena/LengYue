@@ -1,7 +1,7 @@
 /// <reference types="vitest/config" />
 import { defineConfig } from 'vite';
 import vue from '@vitejs/plugin-vue';
-import { VITEST_PROJECT_NAMES } from './scripts/vitest-project-names';
+import { VITEST_PROJECT_NAMES } from './scripts/vitest-project-names.ts';
 
 // Tauri sets this env var when it invokes `beforeDevCommand` /
 // `beforeBuildCommand` (see `src-tauri/tauri.conf.json`). Used below to
