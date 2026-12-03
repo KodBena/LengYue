@@ -8,7 +8,8 @@
 - Active implementation branch: perf/test-suite-environment-setup.
 - Pull request: [#519 — Speed up frontend tests with isolated threads and a Node-first test matrix](https://github.com/KodBena/LengYue/pull/519), targeting main.
 - Main was verified at 4402ab4598056318267a3a78df14fb06a841bb20, the same base SHA recorded by PR #519.
-- Code baseline at the point this work was resumed: cbf1f741d51e691260fa8c1b261bca39aad25c98. The continuity checkpoint being added here is documentation-only; it does not alter the test implementation.
+- Recovery checkpoint: f2ed43d41de438f6ccb5e650f3ee15e57e121aa6 (worklog and root AGENTS continuity directive committed; no test implementation changes in that checkpoint).
+- Current project-benchmark selector implementation: this follow-on change adds typed single-project selection to the benchmark runner; its commit and verification status are recorded in the chronological log below.
 - Related, separate documentation PR: [#520 — Correct frontend test-tier and environment guidance](https://github.com/KodBena/LengYue/pull/520). It is stacked on PR #519 and replaces stale frontend test-authoring guidance with frontend/tests/AGENTS.md. Merge #519 before #520. Its base was cbf1f741 when last inspected; it may need to absorb subsequent commits on this branch before merge.
 - The performance branch's latest known hosted check at the resumed code baseline was frontend-static-ci run [#47195406932](https://github.com/KodBena/LengYue/actions/runs/47195406932), completed successfully. This workflow checks installation, typecheck, lint, and build; it does not run the Vitest suite.
 
@@ -112,3 +113,23 @@ The detailed interpretation and corrections are in [test-suite-benchmark-baselin
 - Found that prior performance measurements were already written into the detailed baseline report, but there was no dedicated resumable worklog.
 - No test/benchmark was rerun. No code/configuration behavior was changed during this recovery.
 - Added the repository-wide session-continuity worklog rule to root AGENTS.md and created this branch-resident worklog so a later session can resume from the repository itself.
+
+
+### 2026-12-03 — granular project benchmark selection
+
+- User clarified that the prior session had been planning test separation for more granular performance, and pointed to PR #520 as the new test-authoring guidance.
+- Reconstructed the distinction:
+  - The configured Vitest projects are already disjoint: unit-node, integration, e2e-node.
+  - The guidance on PR #520 separates test-subject scope (unit, integration, component-facing contracts, E2E) from execution host (Node/jsdom); component-facing tests are not a separate Vitest project by design.
+  - The benchmark runner still invoked `vitest run` with no project filter, so every benchmark report covered all configured projects together. Per-file diagnostics did not provide independent process wall times per project.
+- Confirmed Vitest's `--project` CLI option supports project selection; the wrapper will expose only one validated project per invocation so the resulting wall time has an unambiguous scope.
+- Type/contract design: `BenchmarkSelection` is a discriminated union of `full-suite` and `single-project`. Project names are a closed union derived from the exact configured project-name tuple. The parser rejects unknown names, malformed flags, and multiple selectors rather than forwarding ambiguous selection to Vitest.
+- Implemented:
+  - `frontend/scripts/vitest-benchmark-selection.ts`: closed project vocabulary, selection union, and fail-closed CLI parser.
+  - `frontend/scripts/test-suite-benchmark.mjs`: preserves no-argument aggregate behavior; accepts one `--project` selector; reports selected project(s), exact Vitest arguments, and schema version 3.
+  - `frontend/tests/unit/scripts/vitest-benchmark-selection.test.ts`: tests default/full, valid selectors, and malformed/unknown/multiple selectors.
+  - `frontend/tsconfig.node.json`: strict typecheck includes the selection contract.
+  - `frontend/README.md`: documents aggregate and independent per-project invocations and explains why project wall times are not summed as suite wall time.
+- Not run: the benchmark itself and the full Vitest suite. This workspace has remote GitHub editing capability but no local LengYue checkout/runtime; repeating established measurements is also not justified. The new parser tests are committed for the maintainer's normal suite run; static CI will verify typecheck/lint/build when it runs on this commit.
+- Next: verify static CI for the new head; review the reported changes and the test selection contract; then the maintainer can run each selected project on the exact candidate revision to establish per-project timings, without re-running known Doctor/full-suite baselines.
+

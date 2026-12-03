@@ -293,7 +293,7 @@ in `vite build`, so the flag-set is dead-code-eliminated.
 
 ### Vitest suite diagnostics (npm run perf:test-suite)
 
-For the test suite's own performance, run the full configured suite once
+For the aggregate performance baseline, run the full configured suite once
 with the existing Vitest configuration and an additional diagnostics
 reporter:
 
@@ -301,16 +301,33 @@ reporter:
 npm run perf:test-suite
 ```
 
-The command writes a machine-local JSON report under
-`.vitest/test-suite-benchmark/` (git-ignored). It records process wall
-time and runtime/machine metadata, per-file environment / setup / module
+To measure a single configured test project independently, pass exactly one
+project selector:
+
+```sh
+npm run perf:test-suite -- --project unit-node
+npm run perf:test-suite -- --project integration
+npm run perf:test-suite -- --project e2e-node
+```
+
+The runner rejects unknown or multiple project selectors. Run each project as
+a separate process when comparing its wall time; do not add project wall times
+and treat the sum as the full-suite wall time. Every JSON report records the
+selection explicitly, alongside the process wall time and runtime/machine
+metadata.
+
+Reports are machine-local under `.vitest/test-suite-benchmark/`
+(git-ignored). They retain per-file effective environment / setup / module
 collection / test-and-hook timings, worker placement, individual test
 durations, and the slowest files and tests. Phase totals are summed across
 parallel workers and therefore are not wall-clock durations.
 
-This is measurement-only: it does not change test selection, environment,
-pool, isolation, hooks, or assertions, and it is not run in hosted CI.
-Attach the generated report when investigating suite performance.
+This is measurement-only: it does not change test assertions, test hooks,
+per-file environment directives, pool, or isolation. A project-specific
+invocation intentionally narrows test selection to the named project; the
+no-argument invocation retains the complete configured suite. The benchmark
+is not run in hosted CI. Attach the generated report when investigating suite
+performance.
 
 ### `@firefox-devtools/profiler-cli`
 

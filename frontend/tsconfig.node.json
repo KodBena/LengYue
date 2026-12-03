@@ -22,5 +22,9 @@
     "noFallthroughCasesInSwitch": true,
     "noUncheckedSideEffectImports": true
   },
-  "include": ["vite.config.ts", "scripts/vitest-benchmark-reporter.ts"]
+  "include": [
+    "vite.config.ts",
+    "scripts/vitest-benchmark-reporter.ts",
+    "scripts/vitest-benchmark-selection.ts"
+  ]
 }
