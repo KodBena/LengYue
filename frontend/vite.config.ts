@@ -66,7 +66,7 @@ export default defineConfig({
       },
       {
         test: {
-          name: 'integration-jsdom',
+          name: 'integration',
           include: ['tests/integration/**/*.test.ts'],
           environment: 'jsdom',
         },

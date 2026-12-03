@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * tests/integration/useStencilCoverAnnotation.test.ts
  *

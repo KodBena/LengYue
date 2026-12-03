@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * tests/integration/workspace-load-gate.test.ts
  *

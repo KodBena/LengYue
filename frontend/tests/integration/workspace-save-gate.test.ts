@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * tests/integration/workspace-save-gate.test.ts
  *

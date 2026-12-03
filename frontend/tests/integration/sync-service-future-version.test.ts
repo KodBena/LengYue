@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * tests/integration/sync-service-future-version.test.ts
  *
