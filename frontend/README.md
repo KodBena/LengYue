@@ -360,22 +360,29 @@ passes succeeded. If subsequent execution exposes order-dependent state
 contamination, inspect the concrete shared mutable module/global state before
 defining conflict edges; common imports alone are not evidence of conflict.
 
-#### Next targeted environment experiment: integration VM pool
+#### Next targeted environment experiment: Happy DOM compatibility probe
 
-The mixed-isolation full suite subsequently passed: 302 files passed / 3 skipped; 3,696 tests passed / 8 skipped; zero unhandled errors. Process wall time was 55.86 s (Vitest duration 55.27 s), versus 65.05 s in the preceding full-suite run: an observed 14.1% reduction. Treat this as a one-run before/after result, not a complete causal attribution.
+The integration-only Doctor run has now completed. Baseline `threads` + `isolate: true` measured 48.00 s (minimum of two runs). `vmThreads`, `vmForks`, and `isolate: false` all failed; Doctor reports no candidate more than 10% faster and recommends keeping the current configuration. The traces were:
 
-The latest Vitest duration breakdown attributes 57% to environment setup. The current matrix has 163 integration files on jsdom (178 integration files, 15 per-file Node overrides). This makes the integration project's environment lifecycle the largest remaining target.
+- `vmThreads`: error path through Vue I18n / `SyncService.sendSync` timer, attributed by Vitest to `useBoardMoveRouting.test.ts`.
+- `vmForks`: `performance.mark(..., { detail })` path through `useAutoPopoverPerf.ts`, attributed to `DebugMenu-popover-stress-disabled.test.ts`.
+- `isolate: false`: Vue renderer null `emitsOptions` during patch, attributed to `store-mutators.test.ts`.
 
-Vitest 5.1.2 documents `vmThreads` as creating the environment once per worker while retaining a fresh VM context and `window` per test file. It is therefore a candidate for reducing repeated jsdom construction without disabling per-file isolation. The previous whole-suite VM-pool failure occurred in `tests/unit/useAutoPopoverPerf-disconnect-autostop.test.ts`, outside the integration project. Test the project separately:
+No configuration changed. The previous whole-suite VM-pool failure and these integration-scoped failures are separate observed failures; neither is suppressed.
+
+One further candidate is available: Vitest 5.1.2 Doctor can swap jsdom for Happy DOM when that package is resolvable. The repository does not currently depend on Happy DOM. Its published performance data gives a concrete import/parse speed lead, but its API is not equivalent to jsdom: an independent conformance probe reports only 1/3 `getComputedStyle()` checks passing, compared with jsdom's 3/3. This repository has CSSOM-sensitive integration contracts, including `scoped-sfc-style.ts`, `forest-directory-two-col-tree-panel-grid.test.ts`, `LibraryTable-row-open.test.ts`, and `WizardStepIndicator.test.ts`. Happy DOM also does not provide a full layout/rendering engine.
+
+A temporary, untracked experiment from `frontend/` is:
 
 ```sh
+npm install --no-save --package-lock=false happy-dom@21.0.4
 npx vitest doctor --project integration
+npm uninstall --no-save --package-lock=false happy-dom
 ```
 
-Run it from `frontend/`. Doctor's project filter is passed to its candidate runs; the experiment can compare VM pools and probe worker counts for integration without rerunning the known unit-project failure. Doctor also reports the shared-state candidate (which is expected to encounter the previously observed `autonomous-srs.test.ts` failure) and may test its persistent module cache candidate. The primary question is whether `vmThreads` or `vmForks` passes integration and improves wall time while retaining fresh per-file VM/window state.
+This tests the environment alternative without first changing the repository's manifest, lockfile, project configuration, or assertions. Do not adopt it from the performance result alone: inspect every CSSOM-sensitive test and run the complete suite before considering a permanent environment replacement. Do not adapt tests or add fake CSS behavior to force the candidate green.
 
-Do not change integration's pool unless the scoped candidate passes and gives a material improvement. If it does, run the complete suite on the mixed project-pool configuration. VM pools introduce cross-realm identity and memory-retention risks; see the [pinned Vitest performance guide](https://github.com/vitest-dev/vitest/blob/v5.1.2/docs/guide/improving-performance.md#test-environments) and [pool caveats](https://github.com/vitest-dev/vitest/blob/v5.1.2/docs/config/pool.md). Do not patch tests or emulate APIs merely to force a VM candidate to pass.
-
+If the Happy DOM candidate fails or does not clear Doctor's material-improvement threshold, fold the optimization search at the existing configuration. The current mixed-isolation configuration has already passed the complete suite.
 
 
 

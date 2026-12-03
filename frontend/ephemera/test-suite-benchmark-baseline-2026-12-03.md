@@ -311,3 +311,35 @@ Doctor passes the project selector to its candidate invocations. This should let
 
 No integration pool change is committed. A VM pool may be adopted only if the project-scoped candidate passes and materially improves runtime, followed by one complete suite run on the resulting mixed-project configuration. VM realm identity and memory-retention caveats must be assessed; do not patch test semantics to obtain a green result.
 
+
+
+## Integration-scoped Doctor result — 2026-12-03
+
+The maintainer ran `npx vitest doctor --project integration` on Vitest 5.1.2. Results (minimum of two runs each):
+
+| Candidate | Wall time | Outcome |
+|---|---:|---|
+| Baseline: `threads`, `isolate: true` | 48.00 s | passed |
+| `vmThreads` | failed | unhandled asynchronous error trace through Vue I18n / `SyncService.sendSync` timer; Vitest attributed it to `useBoardMoveRouting.test.ts` |
+| `vmForks` | failed | error trace at `performance.mark(..., { detail })` through `useAutoPopoverPerf.ts`; attributed to `DebugMenu-popover-stress-disabled.test.ts` |
+| `isolate: false` | failed | Vue renderer null `emitsOptions` while patching; attributed to `store-mutators.test.ts` |
+
+Doctor's verdict: retain the current configuration; no measured candidate was more than 10% faster. The supplied output omitted the exception header for the two VM-pool traces. Do not invent a more precise root cause from the abbreviated stack. These are execution failures, not slower candidates, and no integration configuration change is justified by them.
+
+The current measured configuration therefore remains `pool: 'threads'`, with root `isolate: true`; only `unit-node` uses the scoped `isolate: false` override, previously validated by its own Doctor run. Integration and E2E retain per-file isolation.
+
+### Remaining bounded candidate: Happy DOM
+
+Vitest 5.1.2 Doctor includes a `happy-dom` environment-swap candidate when the package is resolvable. The project does not currently list Happy DOM as a dependency, so it was not part of the preceding Doctor output. The npm package's published performance table reports materially lower import/parse time than jsdom (a lead to test, not a LengYue measurement). Sources: [happy-dom package performance data](https://www.npmjs.com/package/happy-dom) and [Vitest 5.1.2 performance guide](https://github.com/vitest-dev/vitest/blob/v5.1.2/docs/guide/improving-performance.md#test-environments).
+
+Compatibility risk is concrete: the independent [DOMParity getComputedStyle probe](https://domparity.github.io/apis/computed-style) measured `happy-dom@21.0.4` at 1/3 checks while `jsdom@31.0.1` passed 3/3. This project has stylesheet and computed-CSS integration assertions, notably `tests/integration/scoped-sfc-style.ts`, `forest-directory-two-col-tree-panel-grid.test.ts`, `LibraryTable-row-open.test.ts`, and `WizardStepIndicator.test.ts`. Happy DOM's maintainer also states that full layout/rendering is outside its scope; JSDOM itself does not provide a layout engine either ([issue #1416](https://github.com/capricorn86/happy-dom/issues/1416)). Thus this is a controlled compatibility experiment, not an assumed drop-in replacement.
+
+Temporary, untracked experiment from `frontend/`:
+
+```sh
+npm install --no-save --package-lock=false happy-dom@21.0.4
+npx vitest doctor --project integration
+npm uninstall --no-save --package-lock=false happy-dom
+```
+
+Do not commit the dependency or switch the project environment unless the candidate passes, materially improves runtime, the CSSOM-sensitive test contracts are reviewed, and the complete suite passes. If it fails or does not exceed the 10% threshold, the performance search is ready to fold at the existing configuration. No package/config change has been made for this candidate.

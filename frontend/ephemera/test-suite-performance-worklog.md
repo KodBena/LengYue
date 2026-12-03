@@ -6,9 +6,10 @@
 
 - Repository: KodBena/LengYue.
 - Active branch: `perf/test-suite-environment-setup`, based on `main`.
-- Last verified remote HEAD before this documentation checkpoint: `2367b04471d7e78ea6c6b867bcb17f38d8404e37`; this checkpoint is documentation-only. The user's latest test transcript does not include `git rev-parse HEAD`, so exact test-run revision provenance must be confirmed if local HEAD was not this branch tip.
-- PR #519: [Speed up frontend tests with isolated threads and a Node-first test matrix](https://github.com/KodBena/LengYue/pull/519), targeting `main`; open. No merge was performed.
+- Last verified source/documentation HEAD before this documentation checkpoint: `06bc74f4fdec649670201c96f78606e68d3f7dd2`. The following commit updates only the handoff documents.
+- PR #519: [Speed up frontend tests with isolated threads and a Node-first test matrix](https://github.com/KodBena/LengYue/pull/519), targeting `main`; open and mergeable at last inspection.
 - PR #520: [Correct frontend test-tier and environment guidance](https://github.com/KodBena/LengYue/pull/520), a separate stacked PR on `docs/frontend-test-tier-guidance`. Keep it separate from #519; it should follow #519.
+- Hosted static CI run [#84](https://github.com/KodBena/LengYue/actions/runs/47214798747) passed for the preceding head `06bc74f4fdec649670201c96f78606e68d3f7dd2`.
 - The GitHub-backed editing session does not expose a local worktree, so dirty/clean local status is not observable.
 
 ### Current execution design
@@ -27,21 +28,34 @@
 - Compared with the immediately preceding full-suite result (65.05 s process wall), this is 9.19 s / **14.1% lower**. This is an observed one-run comparison, not a fully isolated attribution to one setting. The unit-only Doctor experiment separately measured `isolate: false` at 4.74 s vs 9.63 s isolated, minimum of three runs, with two shuffled validation passes.
 - Vitest duration shares: environment 57%, import 17%, tests 15%, transform 9%, setup 1%, worker 1%.
 - Summed module phases (parallel-worker aggregates, not wall time): environment setup 83.37 s; module collection/imports 38.70 s; tests/hooks 22.59 s; setup files 1.35 s; runner preparation 0.97 s. The sum (146.98 module-seconds) overlaps across workers and must not be interpreted as wall time.
-- Local benchmark report: `frontend/.vitest/test-suite-benchmark/2026-12-03T22-06-00-581Z-50271.json`. The user supplied terminal output only; the raw JSON is not present in the repository or accessible in this session.
-- The terminal output did not include `git rev-parse HEAD`; the run was supplied after the mixed-isolation config was committed. Confirm the exact local HEAD before claiming it tested any later source commit.
+- Local benchmark report: `frontend/.vitest/test-suite-benchmark/2026-12-03T22-06-00-581Z-50271.json`. The user supplied terminal output only; the raw JSON is not present in the repository or accessible in this session. The transcript did not include `git rev-parse HEAD`; its precise revision provenance remains unverified.
 
-### Current decision and next executable experiment
+### Integration optimization probes
 
-- The mixed config has now completed a clean full-suite run: no failures, no unhandled errors, and all 3,704 selected tests accounted for (3,696 pass / 8 skip). The earlier full-suite proof obligation is discharged for the run's actual local HEAD.
-- The remaining measured cost is environment creation: it is 57% of Vitest's duration breakdown. There are 163 jsdom integration files (178 integration total, 15 Node overrides).
-- **Next candidate: project-scoped `vmThreads` for `integration`.** Vitest 5.1.2 documents `vmThreads` as creating the test environment once per worker while retaining a fresh VM context/window per file. That targets the repeated jsdom setup without opting into shared test state. The earlier full-suite VM-pool failure occurred in `tests/unit/useAutoPopoverPerf-disconnect-autostop.test.ts` (which imports `useAutoPopoverPerf.ts` and opts into jsdom), so the integration-only probe excludes that known failure site.
-- Run from `frontend/`: `npx vitest doctor --project integration`. It selects only the integration project for candidate runs and can evaluate `vmThreads`, `vmForks`, the shared-state candidate, persistent transformed-module cache, and worker-count probes. The no-isolation candidate is expected to encounter the previously observed `autonomous-srs.test.ts` problem; do not treat that candidate as viable. The novel evidence sought is whether either VM pool passes the integration project and materially improves its runtime while keeping fresh per-file VM/window isolation.
-- Do not change `integration`'s pool unless the project-scoped candidate passes and gives a material improvement. If it does, verify the complete suite once on the mixed project-pool configuration before accepting it. If it fails, retain the failure trace and inspect the actual VM incompatibility; do not patch assertions or fake APIs just to make the pool candidate green.
-- Vitest 5.1.2 references:
-  - [Improving performance — DOM environments and VM pools](https://github.com/vitest-dev/vitest/blob/v5.1.2/docs/guide/improving-performance.md#test-environments)
-  - [Pool configuration — VM pool caveats](https://github.com/vitest-dev/vitest/blob/v5.1.2/docs/config/pool.md)
-  - [Doctor implementation — project filter and candidate execution](https://github.com/vitest-dev/vitest/blob/v5.1.2/packages/vitest/src/node/cli/doctor.ts)
-- The extensionless-import warning from Doctor was separately fixed in `503252dd108e45c05d90cbbe9da68cf8a79e7fd9` by adding the `.ts` extension; hosted static CI run #80 passed for that source commit.
+- User ran `npx vitest doctor --project integration` (Vitest 5.1.2). Baseline: `threads` + `isolate: true`, 48.00 s (minimum of two runs). Doctor measured no candidate more than 10% faster and recommended keeping the current configuration.
+- `vmThreads` failed with an error trace through `vue-i18n` / `SyncService.sendSync` in a timeout; Doctor attributed the unhandled error to `tests/integration/useBoardMoveRouting.test.ts`. The exact originating asynchronous owner is not established by that trace.
+- `vmForks` failed at `performance.mark(..., { detail })` in `useAutoPopoverPerf.ts`; Doctor attributed the error to `tests/integration/DebugMenu-popover-stress-disabled.test.ts`. The supplied tail did not contain the exception header.
+- `isolate: false` failed with Vue's `Cannot read properties of null (reading 'emitsOptions')` while patching during `tests/integration/store-mutators.test.ts`.
+- These are distinct integration-project failures; they close the earlier hypothesis that the previous VM-pool failure was only a unit-test contaminant. No pool or isolation change has been made to integration.
+
+### Next bounded experiment — Happy DOM environment candidate
+
+- Vitest 5.1.2 Doctor can test a per-project `jsdom` → `happy-dom` environment swap when `happy-dom` is resolvable. It was not included in the repository's `frontend/package.json` dependencies, so the preceding Doctor invocation did not offer this candidate.
+- Current package version surfaced by npm is `happy-dom@21.0.4`; its published performance table reports materially lower import/parse costs than jsdom. That is a candidate lead, not a project measurement.
+- Compatibility is the gate: the repository has integration tests which inspect real stylesheet rules and computed CSS via `tests/integration/scoped-sfc-style.ts`, `forest-directory-two-col-tree-panel-grid.test.ts`, `LibraryTable-row-open.test.ts`, `WizardStepIndicator.test.ts`, and related files. An independent API conformance probe found `happy-dom@21.0.4`'s `getComputedStyle()` partial (1/3 checks) versus `jsdom@31.0.1` full (3/3). Happy DOM also deliberately does not implement full rendering/layout. This evidence means it must be tested, not assumed equivalent.
+- A temporary, untracked experiment from `frontend/` is:
+  ```sh
+  npm install --no-save --package-lock=false happy-dom@21.0.4
+  npx vitest doctor --project integration
+  npm uninstall --no-save --package-lock=false happy-dom
+  ```
+- The project filter should exercise only integration, and Doctor should add its `happy-dom` environment candidate. Do not alter `package.json`, lockfile, assertions, CSS stubs, or the configured environment just to make it pass. Capture all output. If it passes and materially improves, review the CSSOM-sensitive contracts explicitly and then run the full suite before any permanent adoption. If it fails or does not beat the 10% threshold, preserve the trace and fold the optimization search at the existing configuration.
+- This is the only next experiment currently justified by a concrete performance lead. No configuration change has been made for it.
+
+### Current decision and proof status
+
+- The measured best configuration remains `threads`, root `isolate: true`, and the tested `unit-node`-only `isolate: false` override. The complete configured suite passed on that mixed configuration.
+- Integration's three tested alternatives all failed. The only remaining bounded candidate is a temporary Happy DOM environment comparison; its known CSSOM differences are an explicit risk, not something to work around by weakening tests.
 - No tests, benchmarks, builds, or Doctor runs were executed by this assistant session. The user supplied the terminal results; no local worktree is available here.
 
 ### Objective and invariants
@@ -322,4 +336,19 @@ The detailed interpretation and corrections are in [test-suite-benchmark-baselin
 - The earlier full-suite VM-pool failure site is isolated in `tests/unit/useAutoPopoverPerf-disconnect-autostop.test.ts`, which is outside the integration project. Therefore an integration-only Doctor run is a distinct, high-value experiment, not a repetition of the known failure.
 - Next: from `frontend/`, run `npx vitest doctor --project integration`. Capture per-candidate results and exact failures. Do not change integration pool until VM candidate correctness and material performance benefit are established; if adopted, run the complete suite on the new project-pool configuration.
 - No config change was made for this hypothesis. No tests/benchmarks were run by this assistant; all run evidence is user-supplied.
+
+
+
+### 2026-12-03 — integration Doctor result and Happy DOM candidate
+
+- User supplied `npx vitest doctor --project integration` output. Baseline `threads` + `isolate: true` measured 48.00 s (minimum of two runs). `vmThreads`, `vmForks`, and `isolate: false` all failed; Doctor reported no candidate more than 10% faster and recommended retaining the current config.
+- Preserved the three reported failures without reclassifying asynchronous attribution as exact root cause:
+  - `vmThreads`: trace through `vue-i18n` and `SyncService.sendSync` timer; error attributed by Vitest to `useBoardMoveRouting.test.ts`.
+  - `vmForks`: `performance.mark(..., { detail })` trace through `useAutoPopoverPerf.ts`; attributed by Vitest to `DebugMenu-popover-stress-disabled.test.ts`.
+  - `isolate: false`: Vue renderer null `emitsOptions` during patch; attributed to `store-mutators.test.ts`.
+- No code, configuration, assertions, retry behavior, or test selection changed in response.
+- Investigated the remaining environment alternative. Vitest 5.1.2 Doctor has a `happy-dom` candidate when the package is resolvable. The package is not currently a project dependency. `happy-dom@21.0.4` publishes substantially lower import/parse costs than jsdom, but the DOMParity probe measured its `getComputedStyle()` at 1/3 checks vs jsdom's 3/3. Repo integration contracts read actual stylesheet rules and computed style; this makes a temporary empirical test worthwhile but forbids assuming equivalence or patching assertions to accommodate it.
+- Next and only justified experiment: temporary no-save/no-lockfile installation of `happy-dom@21.0.4`, followed by `npx vitest doctor --project integration`; uninstall it after the run. Do not commit the dependency or change environment config unless the result passes and then withstands explicit review of CSSOM-sensitive tests plus a complete suite run.
+- The earlier proposed VM-pool experiment has now been completed and failed; its planned step is superseded. The user had authorized continuing if a further candidate existed; Happy DOM is such a bounded candidate, but it is not adopted.
+- The test and Doctor outputs were user-supplied. No local test run or dependency install was performed by this assistant.
 
