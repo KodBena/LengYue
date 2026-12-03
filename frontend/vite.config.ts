@@ -63,6 +63,10 @@ export default defineConfig({
           name: VITEST_PROJECT_NAMES.unit,
           include: ['tests/unit/**/*.test.ts'],
           environment: 'node',
+          // Vitest Doctor (2026-12-03) measured 4.74s vs 9.63s with isolation
+          // and passed both shuffled shared-state validation runs. Keep this
+          // override scoped to unit-node; integration and E2E stay isolated.
+          isolate: false,
         },
       },
       {
