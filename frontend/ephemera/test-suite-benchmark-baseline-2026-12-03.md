@@ -85,7 +85,7 @@ The 489.5 ms system-message-sink test is explicitly a 10k-push performance regre
 - The three Node-environment modules were all skipped, so the baseline contains no executed-test workload under Node from which to estimate a Node-versus-jsdom runtime effect.
 - Vitest exposed no import-duration entries in this run (0 recorded), and heap samples are absent (`heapBytes: null`). No experimental import or heap instrumentation was enabled.
 - Per-module transform duration is not exposed by the reporter diagnostics used here. The normal Vitest terminal duration summary remains the source for aggregate transform timing.
-- The large aggregate environment-setup share is the clearest suite-wide lead for a controlled follow-up experiment. Collection/import and tests/hooks have identifiable file hotspots. None of these measurements justify changing isolation, test semantics, or regression-test sensitivity without a separate correctness-preserving experiment.
+- The large aggregate environment-setup share is the clearest suite-wide lead for a controlled follow-up experiment. This baseline does not establish that per-file isolation is necessary or unnecessary; it motivates measuring alternatives. The correctness case for any isolation change must be established from actual module/global-state dependencies and verified by running the complete suite, including reordered execution. Test semantics and regression-test sensitivity remain fixed.
 
 ## Effective-environment attribution correction — 2026-12-03
 
@@ -101,3 +101,53 @@ The 3 Node modules account for 4 tests, all skipped. The combined environment-se
 ## Report metadata correction
 
 The raw JSON's `invocation.additionalReporter` value says `vitest-benchmark-reporter.mjs`; that literal was stale. The executed runner at the recorded code revision passed the `.ts` reporter path. This mismatch did not affect the successful test run or its measurements. The follow-up correction derives the report field from the same `reporterPath` used in the CLI argument, so future reports cannot drift through a second hard-coded filename. The raw JSON is intentionally left unchanged.
+
+
+## Follow-up measurement: pure engine Node environment — 2026-12-03 19:09 UTC
+
+Raw report: [2026-12-03T19-09-29-696Z-37893.json](./2026-12-03T19-09-29-696Z-37893.json). The candidate run used code revision `c401c507606048dc038b6aeac4df5e94c5490657` on the same machine, Node/npm versions, and dependency versions as the baseline above. Its working tree was clean.
+
+| Measure | Baseline | Candidate |
+|---|---:|---:|
+| Process wall time | 92.634 s | 90.082 s |
+| Test modules | 303 | 304 |
+| Tests | 3,693 | 3,697 |
+| Passed | 3,685 | 3,689 |
+| Skipped | 8 | 8 |
+| Unhandled / collection errors | 0 / 0 | 0 / 0 |
+| Summed environment setup | 155.907 s | 150.133 s |
+| Summed module collection/import | 47.860 s | 41.516 s |
+| Summed tests/hooks | 25.576 s | 26.449 s |
+
+The extra candidate module is the four-case benchmark-environment attribution test; the existing test files and assertions were retained. All 20 engine test files selected for the Node environment ran, rather than being skipped.
+
+### What the comparison actually establishes
+
+For the 20 changed engine modules, the summed per-module environment-setup diagnostic fell from **10,437.589 ms to 7.028 ms**. That is a real and expected elimination of JSDOM setup for those files.
+
+It does not translate directly into wall time: module phase diagnostics are summed across concurrent workers. More importantly, the 283 modules shared by both runs recorded **4,656.687 ms more** environment setup in the candidate run. The whole-suite environment-setup sum therefore fell by only 5,773.695 ms. Module collection/import also fell by 6,343.829 ms despite no corresponding code change, while tests/hooks rose by 873.200 ms. Those movements show that run-to-run scheduling/timing variation is material.
+
+The wall time improved by **2.552 s (2.75%)** in this single comparison. This is not sufficient evidence of a significant or repeatable speedup, and no such claim is made. The Node-environment change removes the intended setup cost from its 20 target modules, but this pilot alone does not justify merging it as a meaningful suite-wide performance improvement.
+
+### Next experiment: measure Vitest's pool and isolation choices
+
+Vitest 5.1.2 includes `vitest doctor`. The current config uses the `forks` pool, so Doctor can compare the current pool with `threads`, `vmThreads`, and `vmForks`, and can also evaluate `isolate: false`.
+
+The VM pools are especially relevant: Vitest's version-pinned documentation describes them as creating the DOM environment once per worker while retaining a fresh VM context/window for each test file. They therefore amortize JSDOM setup without simply sharing one module/global environment across every file. Their trade-offs include cross-realm identity behaviour and VM memory retention; Doctor's full-suite measurements will expose compatibility failures, and the selected VM pool needs the complete suite to pass.
+
+The `isolate: false` candidate is not excluded. It shares the environment and module cache across files, so it has a stronger state-leakage obligation. Vitest 5.1.2's Doctor measures it and then runs **two additional full-suite passes with different shuffled file orders**. This is useful evidence against order-dependent leakage, not a proof that every possible ordering is safe. The repository's test-tier contracts and actual global/module-state usage still need review.
+
+Doctor's selection logic requires a candidate to be at least 10% faster than the baseline; among candidates within 5% of the fastest, it prefers the one that preserves per-file isolation. This is a measurement policy, not a reason to prohibit the shared-state candidate.
+
+Version-pinned Vitest references:
+- [Improving performance](https://github.com/vitest-dev/vitest/blob/v5.1.2/docs/guide/improving-performance.md)
+- [Pool configuration and VM-pool caveats](https://github.com/vitest-dev/vitest/blob/v5.1.2/docs/config/pool.md)
+- [Doctor implementation](https://github.com/vitest-dev/vitest/blob/v5.1.2/packages/vitest/src/node/cli/doctor.ts)
+
+Run from `frontend/` on the repository's Node 26 runtime:
+
+```sh
+npx vitest doctor
+```
+
+This runs multiple full-suite configurations and, for shared-state isolation, two extra shuffled passes. Keep the current PR open until those measurements and correctness results have been inspected.
