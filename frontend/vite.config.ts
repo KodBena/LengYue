@@ -45,14 +45,39 @@ export default defineConfig({
   // fakes) so contributors moving between subprojects find the same
   // shape.
   test: {
-    environment: 'jsdom',
-    // Worker threads remove per-file child-process overhead while preserving
-    // the fresh worker, environment, and module graph for each test file.
+    // Pool choice changes worker mechanics, not the test isolation contract.
     pool: 'threads',
     isolate: true,
     globals: false,
     setupFiles: ['./tests/setup.ts'],
-    include: ['tests/**/*.test.ts'],
     css: false,
+    // Test subject scope (unit vs integration vs E2E) and host environment
+    // are separate axes. Unit tests default to Node; only DOM-dependent unit
+    // contracts opt back into jsdom with a file directive. Integration tests
+    // retain jsdom. Project include patterns are disjoint and exhaustive over
+    // tests/**/*.test.ts.
+    projects: [
+      {
+        test: {
+          name: 'unit-node',
+          include: ['tests/unit/**/*.test.ts'],
+          environment: 'node',
+        },
+      },
+      {
+        test: {
+          name: 'integration-jsdom',
+          include: ['tests/integration/**/*.test.ts'],
+          environment: 'jsdom',
+        },
+      },
+      {
+        test: {
+          name: 'e2e-node',
+          include: ['tests/e2e/**/*.test.ts'],
+          environment: 'node',
+        },
+      },
+    ],
   }
 });

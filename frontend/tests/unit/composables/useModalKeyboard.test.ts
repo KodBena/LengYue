@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 /**
  * tests/unit/composables/useModalKeyboard.test.ts
  *

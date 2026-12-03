@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 /**
  * tests/unit/analysis-tabs-reorder-column.test.ts
  *

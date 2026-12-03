@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 /**
  * tests/unit/useAutoPopoverPerf-disconnect-autostop.test.ts
  *

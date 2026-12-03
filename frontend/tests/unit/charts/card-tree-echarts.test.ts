@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 /**
  * tests/unit/charts/card-tree-echarts.test.ts
  *

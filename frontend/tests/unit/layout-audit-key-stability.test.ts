@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 /**
  * tests/unit/layout-audit-key-stability.test.ts
  *

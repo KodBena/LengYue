@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 /**
  * tests/unit/knob-slider-measure.test.ts
  *

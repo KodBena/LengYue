@@ -1,17 +1,12 @@
 /**
  * tests/setup.ts
  *
- * Vitest setup file, loaded once before each test file (per the
- * `setupFiles` entry in `vite.config.ts`'s `test:` block).
- *
- * Most tests run under jsdom and don't need anything here. The
- * harness under `tests/e2e/` opts into `// @vitest-environment node`
- * to escape jsdom's broken WebSocket wrapper (the IDL `onopen` handler
- * never fires under jsdom + undici). Production code in the import
- * chain references `window.setTimeout` / `window.setInterval` and the
- * api-client touches `localStorage`; under node these are absent. The
- * conditionals below install minimal shims only when the host
- * environment lacks the API — under jsdom both checks are no-ops.
+ * Minimal compatibility setup shared by the Node unit and E2E projects.
+ * These projects do not create a browser DOM. A few production modules in
+ * their import paths use window timers, localStorage, or animation-frame
+ * scheduling, so this file supplies only those narrow host aliases when
+ * Node lacks them. The jsdom integration project and jsdom-marked unit tests
+ * already provide these APIs; the guards below are no-ops there.
  *
  * License: Public Domain (The Unlicense)
  */

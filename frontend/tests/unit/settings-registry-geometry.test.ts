@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 /**
  * tests/unit/settings-registry-geometry.test.ts
  *

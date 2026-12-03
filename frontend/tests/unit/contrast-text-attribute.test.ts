@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 /**
  * tests/unit/contrast-text-attribute.test.ts
  *
