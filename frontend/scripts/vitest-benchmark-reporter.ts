@@ -8,7 +8,7 @@
  *
  * License: Public Domain (The Unlicense)
  */
-import { writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { basename, isAbsolute, relative } from 'node:path';
 import type {
   Reporter,
@@ -48,10 +48,14 @@ interface ErrorSummary {
   message: string;
 }
 
+type EnvironmentAttribution =
+  | { kind: 'file-directive'; name: string }
+  | { kind: 'project-default'; name: string };
+
 interface ModuleReport {
   file: string;
   state: string;
-  environment: string | null;
+  environment: EnvironmentAttribution;
   workerId: number;
   concurrencyId: number;
   phasesMs: Record<PhaseName, number>;
@@ -109,6 +113,21 @@ function collectTest(testCase: TestCase): TestTiming {
   };
 }
 
+function effectiveEnvironment(testModule: TestModule): EnvironmentAttribution {
+  // Mirror Vitest 5.1.2's getSpecificationDocblock() environment selection.
+  // project.config.environment is only the fallback: a file directive wins.
+  const source = readFileSync(testModule.moduleId, 'utf8');
+  const directive = source.match(
+    /@(?:vitest|jest)-environment\\s+([\\w-]+)\\b/,
+  )?.[1];
+
+  if (directive) return { kind: 'file-directive', name: directive };
+  return {
+    kind: 'project-default',
+    name: testModule.project.config.environment || 'node',
+  };
+}
+
 function collectModule(testModule: TestModule): ModuleReport {
   const diagnostic = testModule.diagnostic();
   const tests = Array.from(testModule.children.allTests(), collectTest);
@@ -135,7 +154,7 @@ function collectModule(testModule: TestModule): ModuleReport {
   return {
     file: testModule.relativeModuleId,
     state: testModule.state(),
-    environment: testModule.project.config.environment ?? null,
+    environment: effectiveEnvironment(testModule),
     workerId: diagnostic.workerId,
     concurrencyId: diagnostic.concurrencyId,
     phasesMs: {
@@ -228,7 +247,7 @@ export default class VitestBenchmarkReporter implements Reporter {
     };
 
     const report = {
-      reporterVersion: 1,
+      reporterVersion: 2,
       reason,
       summary,
       phaseSumsAcrossModulesMs,
@@ -243,6 +262,7 @@ export default class VitestBenchmarkReporter implements Reporter {
         'Per-module transform duration is not exposed by TestModule.diagnostic(); the standard Vitest terminal duration summary remains the source for aggregate transform timing.',
         'Heap usage is null unless the existing Vitest run enables logHeapUsage; this benchmark does not enable it.',
         'Import-duration entries are recorded when the active Vitest configuration exposes them; no experimental import-duration instrumentation is enabled by this benchmark.',
+        'Module environment names follow Vitest per-file @vitest/@jest-environment directives, falling back to project.config.environment or node; kind records which source selected the environment.',
       ],
       modules: modules.sort((left, right) => left.file.localeCompare(right.file)),
       slowestTests,
