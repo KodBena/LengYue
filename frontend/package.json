@@ -15,6 +15,7 @@
     "perf:capture": "node scripts/perf-capture.mjs",
     "perf:trace": "node scripts/perf-trace-parse.mjs",
     "perf:heap": "node scripts/perf-heap.mjs",
+    "perf:test-suite": "node scripts/test-suite-benchmark.mjs",
     "sidecar:build": "bash src-tauri/scripts/build-sidecar.sh",
     "proxy-sidecar:build": "bash src-tauri/scripts/build-proxy-sidecar.sh",
     "layout-audit": "bash scripts/run-layout-audit.sh",

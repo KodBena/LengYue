@@ -47,3 +47,6 @@ autonomous-srs-results.jsonl
 # baseline.json ARE committed, deliberately not matched by this rule).
 layout-audit-report.json
 style-tokens-audit-report.json
+
+# Vitest suite benchmark output is machine-local diagnostic data.
+.vitest/test-suite-benchmark/
