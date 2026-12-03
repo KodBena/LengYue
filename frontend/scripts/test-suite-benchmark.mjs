@@ -151,7 +151,7 @@ const machine = {
 };
 
 const report = {
-  schemaVersion: 1,
+  schemaVersion: 2,
   kind: 'vitest-test-suite-benchmark',
   startedAt,
   finishedAt,
