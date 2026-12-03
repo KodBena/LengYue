@@ -46,6 +46,10 @@ export default defineConfig({
   // shape.
   test: {
     environment: 'jsdom',
+    // Worker threads remove per-file child-process overhead while preserving
+    // the fresh worker, environment, and module graph for each test file.
+    pool: 'threads',
+    isolate: true,
     globals: false,
     setupFiles: ['./tests/setup.ts'],
     include: ['tests/**/*.test.ts'],
