@@ -6,7 +6,9 @@
 
 - Repository: KodBena/LengYue.
 - Active branch: `perf/test-suite-environment-setup`, based on `main`.
-- Latest code commit: `25819a3f8472f89abbd0f2042221f68bcbd38554` — `perf(frontend): scope shared module reuse to unit-node`. A documentation checkpoint follows it.
+- Latest branch HEAD: `503252dd108e45c05d90cbbe9da68cf8a79e7fd9` — `chore(frontend): qualify Vite config TypeScript import`.
+- Performance configuration commit: `25819a3f8472f89abbd0f2042221f68bcbd38554` — `perf(frontend): scope shared module reuse to unit-node`.
+- Documentation checkpoint: `877dc36801e1e4e378c7df47d723ebed246f7a6d` — records the Doctor result in the README, benchmark analysis and this worklog.
 - PR #519: [Speed up frontend tests with isolated threads and a Node-first test matrix](https://github.com/KodBena/LengYue/pull/519), targeting `main`; open and mergeable at the last inspection.
 - PR #520: [Correct frontend test-tier and environment guidance](https://github.com/KodBena/LengYue/pull/520), a separate stacked PR on `docs/frontend-test-tier-guidance`. Keep it separate from #519; it should follow #519.
 - The GitHub-backed editing session does not expose a local worktree, so dirty/clean local status is not observable.
@@ -27,7 +29,7 @@
 - The environment sum was approximately 494 ms per jsdom module (85.96 s / 174). Collection/imports remains a candidate for later investigation; neither aggregate phase sum is a wall-time savings estimate.
 - **Project-scoped Doctor result (user-supplied, 2026-12-03):** `npx vitest doctor --project unit-node`, on Vitest 5.1.2 / `threads`, reported baseline `isolate: true` = 9.63 s and candidate `isolate: false` = 4.74 s (minimum of three runs each), a 51% reduction. Both shuffled shared-state validation runs passed. Doctor recommended `isolate: false`.
 - That result applies only to `unit-node` (including its 11 per-file jsdom overrides). It does not validate `integration` or `e2e-node`. The previous whole-suite `isolate: false` failure in `tests/integration/autonomous-srs.test.ts` remains valid evidence against changing the integration project/global default.
-- Doctor emitted a separate future-config-loader warning: `vite.config.ts` imports `./scripts/vitest-project-names` without an extension under the planned native loader. This did not fail the run and is not part of the isolation result; extension compatibility remains an independent follow-up.
+- Doctor emitted a separate future-config-loader warning about the extensionless local import in `vite.config.ts`. This was fixed in a separate follow-up commit (`503252dd108e45c05d90cbbe9da68cf8a79e7fd9`) by adding the `.ts` extension. `frontend/tsconfig.node.json` already has `allowImportingTsExtensions: true`; the warning fix does not alter the isolation configuration.
 - The Doctor transcript was supplied in chat; no machine-readable Doctor artifact was uploaded. The earlier full-suite benchmark JSON is also local to the user's machine.
 
 ### Current decision and next proof obligation
@@ -35,12 +37,12 @@
 - The configuration now scopes `isolate: false` to `unit-node` only. Root isolation remains true, so `integration` and `e2e-node` remain isolated. Do not extrapolate the Doctor result to either project.
 - A static conflict graph is not warranted for `unit-node` after Doctor's two shuffled passes succeeded. If a later run reveals an order-dependent failure, inspect the actual shared mutable module/global state before defining graph edges; shared imports alone are not conflicts.
 - **Still required:** run the complete suite once on this committed mixed-isolation configuration using `npm run perf:test-suite` from `frontend/`. The prior 65.05 s run predates this configuration change; it is not the final correctness result. Preserve the resulting raw report and distinguish it from the project-only Doctor timing.
-- Check hosted CI for commit `25819a3` and the documentation checkpoint before treating static validation as current. Earlier code-bearing static CI run #70 passed before the isolation override; it does not validate this new config.
+- Hosted `frontend-static-ci` run [#78](https://github.com/KodBena/LengYue/actions/runs/47212629177) passed for performance configuration commit `25819a3`. The later docs checkpoint and extension-import follow-up are separate commits; inspect their checks before treating the latest branch head as statically validated.
 - No tests, benchmarks, or builds were executed by this assistant session. The user supplied both terminal measurement summaries. No local worktree is available here.
 
 ### Objective and invariants
 
-Optimize the configured frontend Vitest suite without changing test assertions, test selection, retry semantics, regression thresholds, or the per-file isolation guarantee. Treat measurements as evidence with explicit scope, not as permission to weaken correctness. Preserve failed/inconclusive experiment records. Do not repeat a benchmark merely to regenerate a result already established on the same code and machine; first establish that the candidate or question is materially different.
+Optimize the configured frontend Vitest suite without changing test assertions, test selection, retry semantics, or regression thresholds. Keep per-file isolation by default; relax it only within a project that has passed shuffled shared-state validation and shown a material measured improvement. Treat measurements as evidence with explicit scope, not as proof for unrelated projects or every possible execution order. Preserve failed/inconclusive experiment records. Do not repeat a benchmark merely to regenerate a result already established on the same code and machine; first establish that the candidate or question is materially different.
 
 ### Current implementation
 
@@ -273,4 +275,14 @@ The detailed interpretation and corrections are in [test-suite-benchmark-baselin
 - Doctor separately warned that `vite.config.ts` uses an extensionless import that will be unsupported by Vite's planned native config loader. The warning did not fail the command and is independent of test isolation; no unrelated loader-migration change was bundled here.
 - The full configured suite has not yet been run on the committed mixed-isolation config. Run `npm run perf:test-suite` once from `frontend/` and retain the generated JSON. Hosted static CI for the new configuration commit also needs inspection.
 - This assistant did not run tests, benchmarks, or typecheck; all runtime measurements above came from the user's terminal output.
+
+
+
+### 2026-12-03 — Vite native config-loader warning resolved separately
+
+- The Doctor transcript warned that the extensionless relative import in `frontend/vite.config.ts` would be unsupported under Vite's planned `configLoader: 'native'`.
+- Inspected `frontend/tsconfig.node.json`: it explicitly sets `allowImportingTsExtensions: true`, so an explicit `.ts` suffix is compatible with the project's strict TypeScript configuration.
+- Updated the import to `./scripts/vitest-project-names.ts` in separate commit `503252dd108e45c05d90cbbe9da68cf8a79e7fd9`. This is a forward-compatibility cleanup only; no test behavior or isolation semantics changed.
+- At the time of this checkpoint, no hosted workflow run or check was yet visible for that latest commit. Do not claim CI validation until a run appears and passes.
+- No local typecheck or tests were run by this assistant.
 

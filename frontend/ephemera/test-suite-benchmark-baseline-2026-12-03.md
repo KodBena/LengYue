@@ -261,3 +261,8 @@ The Doctor terminal output also emitted a separate Vite warning: the extensionle
 
 The raw Doctor output was supplied in chat, not uploaded as a machine-readable artifact. The result is recorded from the terminal transcript.
 
+
+
+### Follow-up correction — native-loader import warning resolved
+
+The Doctor output's extensionless-import warning was subsequently addressed in a separate commit by changing the local `vite.config.ts` import to `./scripts/vitest-project-names.ts`. The project node TypeScript configuration already enables `allowImportingTsExtensions`. This does not change the scoped isolation decision or any test behavior. Hosted CI for this follow-up must still be checked before merge.
