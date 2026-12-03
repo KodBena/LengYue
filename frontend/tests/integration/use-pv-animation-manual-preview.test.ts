@@ -1,10 +1,10 @@
 /**
  * tests/integration/use-pv-animation-manual-preview.test.ts
  *
- * Pins the manual-preview state machine: instant mode starts at the end of
- * the PV, animated modes pause their pending deadlines, manual movement
- * changes only a linear prefix cursor, and release restores both the exact
- * rendered frame and the remaining animation schedule.
+ * Pins the manual-preview state machine: instant mode rewinds to the start
+ * on entry, staged modes preserve their current frame, manual movement
+ * changes a linear prefix cursor, and release restores the original display
+ * and remaining animation schedule.
  *
  * License: Public Domain (The Unlicense)
  */
@@ -32,7 +32,7 @@ function visible(animation: ReturnType<typeof usePvAnimation>): boolean[] {
 }
 
 describe('usePvAnimation — manual-preview state', () => {
-  it('instant mode begins at the end of the PV and restores the complete line on release', async () => {
+  it('instant mode rewinds to the beginning on entry and restores the complete line on release', async () => {
     vi.useFakeTimers();
     const config = ref<PvConfig>({ mode: 'instant' });
     const animation = withSetup(() => usePvAnimation(() => config.value));
@@ -42,12 +42,14 @@ describe('usePvAnimation — manual-preview state', () => {
     expect(visible(animation)).toEqual([true, true, true]);
 
     animation.beginManualPreview();
-    expect(animation.manualCursor.value).toBe(3);
+    expect(animation.manualCursor.value).toBe(0);
+    expect(visible(animation)).toEqual([false, false, false]);
 
-    animation.stepManualPreview(-1);
-    expect(visible(animation)).toEqual([true, true, false]);
+    // Downward manual steps reveal the PV from its first move.
     animation.stepManualPreview(1);
-    expect(visible(animation)).toEqual([true, true, true]);
+    expect(visible(animation)).toEqual([true, false, false]);
+    animation.stepManualPreview(1);
+    expect(visible(animation)).toEqual([true, true, false]);
 
     animation.endManualPreview();
     expect(animation.manualCursor.value).toBeNull();
