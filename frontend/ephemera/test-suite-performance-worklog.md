@@ -11,9 +11,11 @@
 - Recovery checkpoint: f2ed43d41de438f6ccb5e650f3ee15e57e121aa6 (worklog and root AGENTS continuity directive committed; no test implementation changes in that checkpoint).
 - Current project-benchmark selector implementation: this follow-on change adds typed single-project selection to the benchmark runner; its commit and verification status are recorded in the chronological log below.
 - The selector now derives its project vocabulary from `frontend/scripts/vitest-project-names.ts`, shared with `frontend/vite.config.ts`; the change eliminating duplicated project-name literals is recorded in the latest chronological entry.
-- Last observed branch head before this handoff update: `fbf3a377b570c94bbc24724ebf042cf0c57f71ca` (worklog-only commits after the code-bearing revision; no source or test changes).
+- Latest branch head before this checkpoint: `5c54eb3dfc7199001d79f73cfb3882bdb4842925` (README isolation guidance and worklog update; no test/configuration behavior changed).
+- Latest code-bearing head with passing static CI remains `1df8bea6d20225aea3f15823652a9a27d56deb8f`; frontend-static-ci run #70 passed typecheck, lint, and production build. Later commits have changed documentation only.
+- The user supplied a newer aggregate run; its details and limitations are recorded under Established measurements below. The raw report was not uploaded, so per-file diagnostics cannot be inspected here.
 - Latest code-bearing head with passing static CI: `1df8bea6d20225aea3f15823652a9a27d56deb8f`; frontend-static-ci run [#70](https://github.com/KodBena/LengYue/actions/runs/47210166418) passed (typecheck, lint, production build).
-- The GitHub-backed editing session does not expose a local worktree, so dirty/clean local status is not observable. No full Vitest suite or performance benchmark was run in this session.
+- The GitHub-backed editing session does not expose a local worktree, so dirty/clean local status is not observable. I did not execute tests or benchmarks in this session; the latest benchmark result was supplied by the user.
 - Related, separate documentation PR: [#520 — Correct frontend test-tier and environment guidance](https://github.com/KodBena/LengYue/pull/520). It is stacked on PR #519 and replaces stale frontend test-authoring guidance with frontend/tests/AGENTS.md. Merge #519 before #520. Its base was cbf1f741 when last inspected; it may need to absorb subsequent commits on this branch before merge.
 - The performance branch's latest known hosted check at the resumed code baseline was frontend-static-ci run [#47195406932](https://github.com/KodBena/LengYue/actions/runs/47195406932), completed successfully. This workflow checks installation, typecheck, lint, and build; it does not run the Vitest suite.
 
@@ -219,4 +221,16 @@ The detailed interpretation and corrections are in [test-suite-benchmark-baselin
 - Next experiment, from frontend/: npx vitest doctor --project unit-node. This scopes the isolation candidate away from the integration project and its known failure. The command should be run on a quiet machine; retain its baseline, isolate=false wall time, pass/fail, shuffled validation verdict, and worker-count recommendations.
 - Do not change the checked-in isolate=true settings yet. Only consider disabling isolation on unit-node if Doctor reports a green shuffle verdict and a material improvement. Do not transfer that recommendation to integration or E2E. If the unit candidate fails, inspect the failing test(s); then build a conflict graph around the actual mutable dependencies and partition only if a defensible edge relation can be established.
 - No source/configuration change to the isolation setting was made in this session. The latest benchmark report was not uploaded, so per-file cost and worker assignments could not be inspected.
+
+
+
+### 2026-12-03 — isolation experiment documented and PR synchronized
+
+- Current branch head before this worklog-only checkpoint: `5c54eb3dfc7199001d79f73cfb3882bdb4842925`.
+- Updated frontend/README.md with a scoped isolation-cost experiment using `npx vitest doctor --project unit-node`. The doc explains that Doctor measures isolate=false for the selected project and validates the candidate under two shuffled file orders.
+- Updated PR #519 with the latest user-provided 65.05 s / 305 module / 3,704 test run and the phase decomposition. The PR now explicitly leaves isolation enabled until the unit-only Doctor experiment returns both a green shuffle verdict and a material improvement.
+- PR #519 remains open. PR #520 remains the separate stacked test-guidance PR.
+- No isolation setting changed. No conflict graph or CP-SAT model was added: the next experiment is the built-in project-scoped randomized validation, which is more direct than a static graph built from incomplete import data.
+- No tests or benchmarks were executed by this session. User's raw JSON was not uploaded. The latest code-bearing revision validated by static CI remains `1df8bea` (run #70); subsequent commits in this branch are documentation-only.
+- Next executable command, from frontend/: `npx vitest doctor --project unit-node`. Retain baseline, isolate=false timing, shuffled-order verdict, and worker-count recommendation. If this candidate fails, inspect the exact failing files before constructing a mutable-state conflict graph.
 
