@@ -11,6 +11,7 @@
 - Recovery checkpoint: f2ed43d41de438f6ccb5e650f3ee15e57e121aa6 (worklog and root AGENTS continuity directive committed; no test implementation changes in that checkpoint).
 - Current project-benchmark selector implementation: this follow-on change adds typed single-project selection to the benchmark runner; its commit and verification status are recorded in the chronological log below.
 - The selector now derives its project vocabulary from `frontend/scripts/vitest-project-names.ts`, shared with `frontend/vite.config.ts`; the change eliminating duplicated project-name literals is recorded in the latest chronological entry.
+- Last verified head before the current typecheck-scope follow-up: 5ed282e710cf5ba35dc7f548f969ace78c8143f5; frontend-static-ci run [#69](https://github.com/KodBena/LengYue/actions/runs/47208815308) passed (typecheck, lint, build).
 - Related, separate documentation PR: [#520 — Correct frontend test-tier and environment guidance](https://github.com/KodBena/LengYue/pull/520). It is stacked on PR #519 and replaces stale frontend test-authoring guidance with frontend/tests/AGENTS.md. Merge #519 before #520. Its base was cbf1f741 when last inspected; it may need to absorb subsequent commits on this branch before merge.
 - The performance branch's latest known hosted check at the resumed code baseline was frontend-static-ci run [#47195406932](https://github.com/KodBena/LengYue/actions/runs/47195406932), completed successfully. This workflow checks installation, typecheck, lint, and build; it does not run the Vitest suite.
 
@@ -145,4 +146,14 @@ The detailed interpretation and corrections are in [test-suite-benchmark-baselin
 - Also aligned the JSON's `vitestArguments` with the actual reporter argument by using one relative reporter path in both the process invocation and the report.
 - Static CI #68 passed on the first implementation commit `af18db1` (typecheck, lint, build). The shared-name correction is a new commit and requires its own CI result.
 - No Vitest suite or performance benchmark was run. The parser unit tests remain pending normal suite execution.
+
+
+
+### 2026-12-03 — static verification and test typecheck coverage
+
+- frontend-static-ci run [#69](https://github.com/KodBena/LengYue/actions/runs/47208815308) completed successfully on `5ed282e710cf5ba35dc7f548f969ace78c8143f5`.
+- Review found the TypeScript build references only `tsconfig.app.json` and `tsconfig.node.json`; the app project includes `src/**` only. Benchmark contract tests under `tests/unit/scripts/` would therefore execute in Vitest but not be checked by `vue-tsc -b`.
+- Added the existing benchmark-environment attribution test and the new benchmark-selection test to the strict Node-side project. Both explicitly import Vitest's test functions and are Node-hosted; no global test API or DOM types are needed.
+- This is typecheck coverage only; it does not execute the tests. The full suite and project-specific performance runs remain unexecuted.
+- The resulting commit's static CI is the next verification gate.
 

@@ -26,6 +26,8 @@
     "vite.config.ts",
     "scripts/vitest-benchmark-reporter.ts",
     "scripts/vitest-benchmark-selection.ts",
-    "scripts/vitest-project-names.ts"
+    "scripts/vitest-project-names.ts",
+    "tests/unit/scripts/vitest-benchmark-environment.test.ts",
+    "tests/unit/scripts/vitest-benchmark-selection.test.ts"
   ]
 }
