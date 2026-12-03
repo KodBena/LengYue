@@ -11,7 +11,8 @@
 - Recovery checkpoint: f2ed43d41de438f6ccb5e650f3ee15e57e121aa6 (worklog and root AGENTS continuity directive committed; no test implementation changes in that checkpoint).
 - Current project-benchmark selector implementation: this follow-on change adds typed single-project selection to the benchmark runner; its commit and verification status are recorded in the chronological log below.
 - The selector now derives its project vocabulary from `frontend/scripts/vitest-project-names.ts`, shared with `frontend/vite.config.ts`; the change eliminating duplicated project-name literals is recorded in the latest chronological entry.
-- Latest verified branch head: `1df8bea6d20225aea3f15823652a9a27d56deb8f` on `perf/test-suite-environment-setup`; frontend-static-ci run [#70](https://github.com/KodBena/LengYue/actions/runs/47210166418) passed (typecheck, lint, production build).
+- Current branch head: `b74f9d5d305e20c1681eda5a5145252c548d3028` (worklog-only checkpoint; no code changed after the code-bearing commit below).
+- Latest code-bearing head with passing static CI: `1df8bea6d20225aea3f15823652a9a27d56deb8f`; frontend-static-ci run [#70](https://github.com/KodBena/LengYue/actions/runs/47210166418) passed (typecheck, lint, production build).
 - The GitHub-backed editing session does not expose a local worktree, so dirty/clean local status is not observable. No full Vitest suite or performance benchmark was run in this session.
 - Related, separate documentation PR: [#520 — Correct frontend test-tier and environment guidance](https://github.com/KodBena/LengYue/pull/520). It is stacked on PR #519 and replaces stale frontend test-authoring guidance with frontend/tests/AGENTS.md. Merge #519 before #520. Its base was cbf1f741 when last inspected; it may need to absorb subsequent commits on this branch before merge.
 - The performance branch's latest known hosted check at the resumed code baseline was frontend-static-ci run [#47195406932](https://github.com/KodBena/LengYue/actions/runs/47195406932), completed successfully. This workflow checks installation, typecheck, lint, and build; it does not run the Vitest suite.
@@ -172,4 +173,12 @@ The detailed interpretation and corrections are in [test-suite-benchmark-baselin
   - `npm run perf:test-suite -- --project e2e-node`
 - The full-suite aggregate remains `npm run perf:test-suite`. Do not sum project wall times and call the result full-suite wall time.
 - Next acceptance decision: determine whether the final matrix full-suite run is still required on the exact candidate head; otherwise use the new project-selective reports for the next measurement question. No merge was performed.
+
+
+
+### 2026-12-03 — worklog-only handoff checkpoint
+
+- Current branch head at this checkpoint: `b74f9d5d305e20c1681eda5a5145252c548d3028` on `perf/test-suite-environment-setup`.
+- This commit updates only the worklog's Resume section so it distinguishes the current branch head from the last code-bearing revision validated by frontend-static-ci #70. No source, configuration, or test implementation changes follow `1df8bea`.
+- Local worktree status remains unobservable from the GitHub-backed editing environment. No Vitest tests or performance measurements were run.
 
