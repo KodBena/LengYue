@@ -26,7 +26,7 @@ import {
   release,
   totalmem,
 } from 'node:os';
-import { dirname, join, relative, resolve } from 'node:path';
+import { basename, dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { performance } from 'node:perf_hooks';
 
@@ -46,7 +46,7 @@ const rawReportPath = join(outputDirectory, `${fileTimestamp}.vitest.json`);
 const reportPath = join(outputDirectory, `${fileTimestamp}.json`);
 const vitestCliPath = join(frontendRoot, 'node_modules', 'vitest', 'vitest.mjs');
 const reporterPath = fileURLToPath(
-  new URL('./vitest-benchmark-reporter.mjs', import.meta.url),
+  new URL('./vitest-benchmark-reporter.ts', import.meta.url),
 );
 
 function gitOutput(args) {
@@ -174,7 +174,7 @@ const report = {
     command: 'vitest run',
     testFileSelection: 'vite.config.ts include: tests/**/*.test.ts',
     configurationOverrides: [],
-    additionalReporter: 'vitest-benchmark-reporter.mjs',
+    additionalReporter: basename(reporterPath),
   },
   cli: {
     exitCode: child.status,

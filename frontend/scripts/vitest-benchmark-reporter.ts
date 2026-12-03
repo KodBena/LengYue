@@ -1,69 +1,130 @@
 /**
- * scripts/vitest-benchmark-reporter.mjs
+ * scripts/vitest-benchmark-reporter.ts
  *
  * Vitest custom reporter used only by test-suite-benchmark.mjs. Records
  * module lifecycle timings and individual test durations from Vitest's
- * supported reporter diagnostics. No test hooks, environment, pool, or
- * isolation settings are changed.
+ * supported reporter diagnostics. The exported class implements Vitest's
+ * Reporter contract and the CLI's constructible-export contract.
  *
  * License: Public Domain (The Unlicense)
  */
 import { writeFileSync } from 'node:fs';
 import { basename, isAbsolute, relative } from 'node:path';
+import type {
+  Reporter,
+  SerializedError,
+  TestCase,
+  TestModule,
+  TestRunEndReason,
+} from 'vitest/node';
 
-function roundedMs(value) {
-  return Number.isFinite(value) ? Number(value.toFixed(3)) : null;
+type PhaseName =
+  | 'environmentSetup'
+  | 'runnerPreparation'
+  | 'setupFiles'
+  | 'moduleCollectionAndImports'
+  | 'testsAndHooks';
+
+interface ImportTiming {
+  module: string;
+  selfTimeMs: number;
+  totalTimeMs: number;
 }
 
-function portableModuleId(moduleId) {
-  const normalized = String(moduleId).replaceAll('\\', '/');
+interface TestTiming {
+  name: string;
+  state: string;
+  mode: string;
+  durationMs: number | null;
+  slow: boolean;
+  retryCount: number;
+  repeatCount: number;
+  flaky: boolean;
+  errorCount: number;
+}
+
+interface ErrorSummary {
+  name: string;
+  message: string;
+}
+
+interface ModuleReport {
+  file: string;
+  state: string;
+  environment: string | null;
+  workerId: number;
+  concurrencyId: number;
+  phasesMs: Record<PhaseName, number>;
+  heapBytes: number | null;
+  importDurationEntryCount: number;
+  slowestImports: ImportTiming[];
+  testCount: number;
+  testStates: Record<string, number>;
+  tests: TestTiming[];
+  collectionErrors: ErrorSummary[];
+}
+
+interface ReportTestTiming extends TestTiming {
+  file: string;
+}
+
+function roundedMs(value: number): number {
+  return Number(value.toFixed(3));
+}
+
+function portableModuleId(moduleId: string): string {
+  const slash = String.fromCharCode(92);
+  const normalized = moduleId.split(slash).join('/');
   if (!isAbsolute(normalized)) return normalized;
 
-  const projectRelative = relative(process.cwd(), normalized).replaceAll('\\', '/');
+  const projectRelative = relative(process.cwd(), normalized).split(slash).join('/');
   if (projectRelative !== '..' && !projectRelative.startsWith('../')) {
     return projectRelative;
   }
-  return `<external>/${basename(normalized)}`;
+  return '<external>/' + basename(normalized);
 }
 
-function errorSummary(error) {
+function errorSummary(error: unknown): ErrorSummary {
+  if (error instanceof Error) {
+    return { name: error.name, message: error.message };
+  }
+  const serialized = JSON.stringify(error);
+  return { name: 'Error', message: serialized ?? String(error) };
+}
+
+function collectTest(testCase: TestCase): TestTiming {
+  const result = testCase.result();
+  const diagnostic = testCase.diagnostic();
+
   return {
-    name: typeof error?.name === 'string' ? error.name : 'Error',
-    message: typeof error?.message === 'string' ? error.message : String(error),
+    name: testCase.fullName,
+    state: result.state,
+    mode: testCase.options.mode,
+    durationMs: diagnostic ? roundedMs(diagnostic.duration) : null,
+    slow: diagnostic?.slow ?? false,
+    retryCount: diagnostic?.retryCount ?? 0,
+    repeatCount: diagnostic?.repeatCount ?? 0,
+    flaky: diagnostic?.flaky ?? false,
+    errorCount: result.errors?.length ?? 0,
   };
 }
 
-function collectModule(testModule) {
+function collectModule(testModule: TestModule): ModuleReport {
   const diagnostic = testModule.diagnostic();
-  const tests = Array.from(testModule.children.allTests(), (testCase) => {
-    const result = testCase.result();
-    const testDiagnostic = testCase.diagnostic();
+  const tests = Array.from(testModule.children.allTests(), collectTest);
+  const stateCounts: Record<string, number> = {};
 
-    return {
-      name: testCase.fullName,
-      state: result.state,
-      mode: testCase.options.mode,
-      durationMs: roundedMs(testDiagnostic?.duration),
-      slow: testDiagnostic?.slow ?? false,
-      retryCount: testDiagnostic?.retryCount ?? 0,
-      repeatCount: testDiagnostic?.repeatCount ?? 0,
-      flaky: testDiagnostic?.flaky ?? false,
-      errorCount: result.errors?.length ?? 0,
-    };
-  });
-
-  const stateCounts = {};
   for (const test of tests) {
     stateCounts[test.state] = (stateCounts[test.state] ?? 0) + 1;
   }
 
-  const importDurations = Object.entries(diagnostic.importDurations ?? {})
+  const importDurations = Object.entries(diagnostic.importDurations)
     .map(([moduleId, timing]) => ({
       module: portableModuleId(moduleId),
       selfTimeMs: roundedMs(timing.selfTime),
       totalTimeMs: roundedMs(timing.totalTime),
     }))
-    .sort((left, right) => (right.totalTimeMs ?? 0) - (left.totalTimeMs ?? 0))
+    .sort((left, right) => right.totalTimeMs - left.totalTimeMs)
     .slice(0, 10);
 
   const collectionErrors = [
@@ -74,7 +135,7 @@ function collectModule(testModule) {
   return {
     file: testModule.relativeModuleId,
     state: testModule.state(),
-    environment: testModule.project?.config?.environment ?? null,
+    environment: testModule.project.config.environment ?? null,
     workerId: diagnostic.workerId,
     concurrencyId: diagnostic.concurrencyId,
     phasesMs: {
@@ -85,7 +146,7 @@ function collectModule(testModule) {
       testsAndHooks: roundedMs(diagnostic.duration),
     },
     heapBytes: diagnostic.heap ?? null,
-    importDurationEntryCount: Object.keys(diagnostic.importDurations ?? {}).length,
+    importDurationEntryCount: Object.keys(diagnostic.importDurations).length,
     slowestImports: importDurations,
     testCount: tests.length,
     testStates: stateCounts,
@@ -94,12 +155,10 @@ function collectModule(testModule) {
   };
 }
 
-function rankFiles(modules, phase) {
+function rankFiles(modules: ModuleReport[], phase: PhaseName) {
   return modules
     .slice()
-    .sort((left, right) =>
-      (right.phasesMs[phase] ?? 0) - (left.phasesMs[phase] ?? 0),
-    )
+    .sort((left, right) => right.phasesMs[phase] - left.phasesMs[phase])
     .slice(0, 30)
     .map((module) => ({
       file: module.file,
@@ -110,8 +169,13 @@ function rankFiles(modules, phase) {
     }));
 }
 
-export default {
-  onTestRunEnd(testModules, unhandledErrors, reason) {
+/** Vitest's CLI constructs the default export of a custom reporter module. */
+export default class VitestBenchmarkReporter implements Reporter {
+  onTestRunEnd(
+    testModules: ReadonlyArray<TestModule>,
+    unhandledErrors: ReadonlyArray<SerializedError>,
+    reason: TestRunEndReason,
+  ): void {
     const reportPath = process.env.VITEST_BENCHMARK_REPORT_PATH;
     if (!reportPath) {
       throw new Error(
@@ -120,18 +184,16 @@ export default {
     }
 
     const modules = testModules.map(collectModule);
-    const allTests = modules.flatMap((module) =>
-      module.tests.map((test) => ({
-        file: module.file,
-        ...test,
-      })),
+    const allTests: ReportTestTiming[] = modules.flatMap((module) =>
+      module.tests.map((test) => ({ file: module.file, ...test })),
     );
-    const testStates = {};
+    const testStates: Record<string, number> = {};
+
     for (const test of allTests) {
       testStates[test.state] = (testStates[test.state] ?? 0) + 1;
     }
 
-    const phaseNames = [
+    const phaseNames: PhaseName[] = [
       'environmentSetup',
       'runnerPreparation',
       'setupFiles',
@@ -142,17 +204,14 @@ export default {
       phaseNames.map((phase) => [
         phase,
         roundedMs(
-          modules.reduce(
-            (sum, module) => sum + (module.phasesMs[phase] ?? 0),
-            0,
-          ),
+          modules.reduce((sum, module) => sum + module.phasesMs[phase], 0),
         ),
       ]),
     );
 
     const slowestTests = allTests
       .filter((test) => test.durationMs !== null)
-      .sort((left, right) => right.durationMs - left.durationMs)
+      .sort((left, right) => (right.durationMs ?? 0) - (left.durationMs ?? 0))
       .slice(0, 100);
 
     const summary = {
@@ -189,6 +248,6 @@ export default {
       slowestTests,
     };
 
-    writeFileSync(reportPath, `${JSON.stringify(report, null, 2)}\n`);
-  },
-};
+    writeFileSync(reportPath, JSON.stringify(report, null, 2) + '\n');
+  }
+}
