@@ -172,7 +172,7 @@ const report = {
   ),
   invocation: {
     command: 'vitest run',
-    testFileSelection: 'vite.config.ts projects: unit-node, integration-jsdom, e2e-node (all tests/**/*.test.ts)',
+    testFileSelection: 'vite.config.ts projects: unit-node, integration, e2e-node (all tests/**/*.test.ts)',
     configurationOverrides: [],
     additionalReporter: basename(reporterPath),
   },

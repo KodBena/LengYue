@@ -186,18 +186,18 @@ npm run perf:test-suite
 The existing assertions, test selection, Node/JSDOM assignments, and per-file isolation remain unchanged. The Node-environment pilot is retained: all 20 selected engine test files executed successfully under Node in its own full-suite run.
 
 
-## Node-first unit environment split — implemented candidate (2026-12-03)
+## Node-first test environments — implemented candidate (2026-12-03)
 
-At the current performance-branch head, Vitest's test-subject tiers and host environments are configured as separate axes. The project include patterns are disjoint and cover the configured test tree:
+At the current performance-branch head, test-subject tiers and host environments are separate axes. Three Vitest projects have disjoint include patterns covering the 304 configured test modules:
 
-| Project | Modules | Default environment | Exceptions |
-|---|---:|---|---|
-| `unit-node` | 123 | Node | 11 files explicitly request jsdom |
-| `integration-jsdom` | 178 | jsdom | none |
-| `e2e-node` | 3 | Node | existing Node directives retained |
+| Project | Modules | Default environment | Per-file exceptions |
+|---|---:|---|---:|
+| `unit-node` | 123 | Node | 11 jsdom |
+| `integration` | 178 | jsdom | 15 Node |
+| `e2e-node` | 3 | Node | existing Node directives |
 | **Total** | **304** | | |
 
-The 11 DOM-dependent unit files kept in jsdom are:
+This results in **130 Node modules** and **174 jsdom modules**. The unit project places 112 of its modules in Node. Its 11 jsdom exceptions are the files that create/query DOM nodes, mount SFCs, exercise window events, or read DOM-backed theme values:
 
 - `KeybindingRow-capture-affordance.test.ts`
 - `analysis-tabs-reorder-column.test.ts`
@@ -211,8 +211,30 @@ The 11 DOM-dependent unit files kept in jsdom are:
 - `charts/card-tree-echarts.test.ts`
 - `composables/chrome/useLytFitAssertion.test.ts`
 
-This leaves **112 unit modules under Node** and moves **91 modules** from the prior jsdom default to Node. The inventory distinguished actual browser-host use (DOM construction/querying, SFC mounting, window event dispatch, or DOM-backed theme access) from comments and source-text assertions that merely mention browser APIs. Vue reactivity by itself does not require jsdom.
+Fifteen integration files are also Node-compatible. They exercise composable/store/service integration and use `withSetup` only to obtain a Vue component instance for lifecycle hooks. `withSetup` now uses a small typed in-memory Vue renderer rather than `document.createElement`; component setup, mounted/unmounted hooks, and effect-scope disposal remain real Vue behavior. It does not emulate DOM, layout, or browser events. Those remain jsdom tests.
 
-The previous candidate's jsdom environment-setup median was approximately 515 ms per module. At that median, 91 fewer jsdom initializations correspond to about **46.9 seconds less summed environment-setup work** (91 × 515 ms). This is an aggregate diagnostic estimate, **not a wall-time prediction**: module diagnostics overlap across workers. The new project split has not yet been run as a full suite at this revision, so correctness and actual wall-time effects remain unverified.
+The 15 Node integration files are:
 
-The shared execution settings remain `pool: 'threads'`, `isolate: true`, `globals: false`; assertions, test counts, setup file, and test selection are unchanged. The setup file only installs its guarded Node compatibility shims where the host lacks them; jsdom projects already provide those APIs.
+- `useCardTreeData.test.ts`
+- `useEngineUriEditor.test.ts`
+- `useIntervalSummary.test.ts`
+- `useForestNavigation.test.ts`
+- `useAnalysisProjection.test.ts`
+- `useMoveDeltaAnnotation.test.ts`
+- `workspace-load-gate.test.ts`
+- `use-pv-animation-manual-preview.test.ts`
+- `useIntervalSummary-kernel-witness.test.ts`
+- `useForestBrowsePolicy.test.ts`
+- `useStencilCoverAnnotation.test.ts`
+- `workspace-save-gate.test.ts`
+- `useAnalysisTimeline-branch-range-memory.test.ts`
+- `auth-lifecycle.test.ts`
+- `sync-service-future-version.test.ts`
+
+### Measured setup work addressable by this split
+
+Using the previous full-suite report at `c401c507606048dc038b6aeac4df5e94c5490657`, the 91 unit modules being moved from jsdom to Node contributed **48,114.234 ms** of summed environment-setup duration. The 15 renderless integration modules contributed another **8,070.721 ms**. Thus **106 modules accounted for 56,184.955 ms** of jsdom environment setup in that run.
+
+The prior run's 21 Node unit modules collectively recorded 7.207 ms of environment setup (median 0.196 ms). That suggests the Node-side setup cost for the converted files should be negligible by comparison. These phase durations are summed across parallel modules, not wall-clock components; **56.185 seconds is not a wall-time prediction**. The revised matrix has not yet been run as a full suite at this revision, so correctness and actual wall-time results remain pending.
+
+The shared execution settings remain `pool: 'threads'`, `isolate: true`, `globals: false`; test selection, assertions, retry behavior, and regression thresholds are unchanged. The common setup file installs only guarded Node compatibility aliases where the host lacks them; it does not supply a DOM.
