@@ -6,11 +6,11 @@
 
 - Repository: KodBena/LengYue.
 - Active branch: `perf/test-suite-environment-setup`, based on `main`.
-- Latest branch HEAD: `dc6cace5faebff735af35307257d47aacaf4a9b9` — worklog/baseline checkpoint.
+- Last verified branch HEAD before this worklog-only refresh: `7363e9caa313d2e2e0589566039d880c8901e832`. This refresh appends a further worklog-only commit; verify the live branch ref when resuming.
 - Latest source commit: `503252dd108e45c05d90cbbe9da68cf8a79e7fd9` — `chore(frontend): qualify Vite config TypeScript import`.
 - Performance configuration commit: `25819a3f8472f89abbd0f2042221f68bcbd38554` — `perf(frontend): scope shared module reuse to unit-node`.
 - Documentation checkpoints: `877dc36801e1e4e378c7df47d723ebed246f7a6d` records the Doctor result; `dc6cace5faebff735af35307257d47aacaf4a9b9` records the native-loader follow-up and current CI state.
-- PR #519: [Speed up frontend tests with isolated threads and a Node-first test matrix](https://github.com/KodBena/LengYue/pull/519), targeting `main`; open and mergeable at the last inspection.
+- PR #519: [Speed up frontend tests with isolated threads and a Node-first test matrix](https://github.com/KodBena/LengYue/pull/519), targeting `main`; open. GitHub was recalculating mergeability at the last inspection; no merge was attempted.
 - PR #520: [Correct frontend test-tier and environment guidance](https://github.com/KodBena/LengYue/pull/520), a separate stacked PR on `docs/frontend-test-tier-guidance`. Keep it separate from #519; it should follow #519.
 - The GitHub-backed editing session does not expose a local worktree, so dirty/clean local status is not observable.
 
@@ -38,7 +38,7 @@
 - The configuration now scopes `isolate: false` to `unit-node` only. Root isolation remains true, so `integration` and `e2e-node` remain isolated. Do not extrapolate the Doctor result to either project.
 - A static conflict graph is not warranted for `unit-node` after Doctor's two shuffled passes succeeded. If a later run reveals an order-dependent failure, inspect the actual shared mutable module/global state before defining graph edges; shared imports alone are not conflicts.
 - **Still required:** run the complete suite once on this committed mixed-isolation configuration using `npm run perf:test-suite` from `frontend/`. The prior 65.05 s run predates this configuration change; it is not the final correctness result. Preserve the resulting raw report and distinguish it from the project-only Doctor timing.
-- Hosted `frontend-static-ci` run [#78](https://github.com/KodBena/LengYue/actions/runs/47212629177) passed for performance configuration commit `25819a3`; run [#79](https://github.com/KodBena/LengYue/actions/runs/47213056779) passed for documentation checkpoint `877dc36`. Run [#80](https://github.com/KodBena/LengYue/actions/runs/47213206037) is still in progress for source commit `503252d` (explicit `.ts` import). The current documentation-only HEAD `dc6cace` has no separate workflow run. Recheck #80 before treating the latest source change as statically validated.
+- Hosted `frontend-static-ci` run [#78](https://github.com/KodBena/LengYue/actions/runs/47212629177) passed for performance configuration commit `25819a3`; run [#79](https://github.com/KodBena/LengYue/actions/runs/47213056779) passed for documentation checkpoint `877dc36`; and run [#80](https://github.com/KodBena/LengYue/actions/runs/47213206037) passed for source commit `503252d` (explicit `.ts` import). The later worklog-only checkpoints do not have separate workflow runs.
 - No tests, benchmarks, or builds were executed by this assistant session. The user supplied both terminal measurement summaries. No local worktree is available here.
 
 ### Objective and invariants
@@ -296,4 +296,14 @@ The detailed interpretation and corrections are in [test-suite-benchmark-baselin
 - PR #519 remains open. GitHub was recalculating mergeability after the latest branch update; no merge was attempted.
 - Outstanding correctness proof: a complete `npm run perf:test-suite` execution on the current mixed-isolation configuration. The user-supplied Doctor run validates only `unit-node`; integration and E2E remain isolated.
 - No local checkout, clean/dirty status, or local test execution was available to this session.
+
+
+
+### 2026-12-03 — CI result and final checkpoint
+
+- Rechecked hosted workflow [frontend-static-ci #80](https://github.com/KodBena/LengYue/actions/runs/47213206037): completed successfully for `503252d`, including the explicit TypeScript extension import.
+- Therefore the isolation config commit (#78), the result-documentation checkpoint (#79), and the native-loader compatibility commit (#80) all have successful hosted static CI.
+- The complete test suite has still not been run on the mixed-isolation config. The outstanding command remains `npm run perf:test-suite` from `frontend/`.
+- PR #519 is still open; GitHub returned `mergeable: null` / `mergeable_state: unknown` while recalculating after the last update. No merge was attempted.
+- The previously verified branch head before this worklog-only refresh was `7363e9caa313d2e2e0589566039d880c8901e832`. This refresh appends only the handoff record; verify the live branch ref on resumption.
 
