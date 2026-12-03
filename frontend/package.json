@@ -22,7 +22,8 @@
     "style-tokens-audit": "node scripts/style-tokens-audit.mjs --check",
     "tauri": "tauri",
     "tauri:dev": "tauri dev",
-    "tauri:build": "tauri build"
+    "tauri:build": "tauri build",
+    "perf:test-suite": "node scripts/test-suite-benchmark.mjs"
   },
   "dependencies": {
     "@codemirror/lang-python": "^6.2.1",
