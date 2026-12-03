@@ -192,7 +192,7 @@ function findNearestFork(state: BoardState, nodeId: NodeId): GameNode | null {
  * reason, never a bare silent `return`. Deliberately a plain return
  * value, not a thrown error or a direct `pushSystemMessage` call from
  * this module: `navigator.ts` is Tier-1 pure logic (no DOM, no
- * services, no fakes — `frontend/tests/CLAUDE.md`), so it reports the
+ * services, no fakes — `frontend/tests/AGENTS.md`), so it reports the
  * fact and leaves surfacing it to the caller. Every existing
  * `pushSystemMessage` call site in this codebase lives in a
  * composable, a service, or a component — never in `src/engine/` —

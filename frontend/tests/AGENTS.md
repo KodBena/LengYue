@@ -1,7 +1,7 @@
-# CLAUDE.md — Frontend tests
+# AGENTS.md — Frontend tests
 
 You are working in `frontend/tests/`, the test tree for the Vue 3
-+ TypeScript SPA. This note specializes the umbrella `CLAUDE.md`
++ TypeScript SPA. This note specializes the umbrella `AGENTS.md`
 and `frontend/CLAUDE.md` for test-authoring work.
 
 The frontend's architectural posture (Components are renderers,
@@ -12,7 +12,7 @@ layout.
 
 ## Reading documentation (ADR-0002 corollary)
 
-The umbrella `CLAUDE.md` names ADR-0002 (fail loudly) as applying with
+The umbrella `AGENTS.md` names ADR-0002 (fail loudly) as applying with
 special force to documentation consumption: **the single gravest sin
 against ADR-0002 is to fail to read a piece of documentation from
 beginning to end, and then make any statement that references any part
@@ -30,58 +30,106 @@ a budget reason, say so audibly — name what was read and what was
 skipped — and ask the user how to proceed. Bluffing a citation is the
 failure mode the umbrella section is shaped to prevent.
 
-## Tier structure
+## Test subject scope and host environment
 
-Three tiers, each with a different boundary:
+The directory/tier describes **what behavior is under test**. The Vitest
+project and any per-file environment directive describe **which host APIs
+the test may rely on**. These are separate axes; do not infer "pure Node" or
+"jsdom" from the directory name alone.
 
-1. **Unit (`tests/unit/`).** Pure TypeScript, no DOM, no Vue
-   reactivity, no fakes. Tests in this tier exercise one module
-   against pre-loaded inputs and assert on its outputs.
+### Subject-scope tiers
 
-   Examples:
-   - `logic.test.ts` — `applyGoMove` over hand-built `BoardState`
-     fixtures; placement, occupied-point rejection, suicide,
-     capture, ko-point setting.
-   - (Future) `tests/unit/engine/sgf-loader.test.ts`,
-     `tests/unit/engine/navigator.test.ts`, kernel arithmetic
-     in `tests/unit/engine/analysis/`.
+1. **Unit (tests/unit/).** Exercises one module's contract in relative
+   isolation. This includes pure functions, state transitions, parsers,
+   composable policy, Vue refs/computeds, and narrowly mocked collaborators.
+   Vue reactivity does not itself require a browser DOM. A unit test may use
+   vi.fn(), a targeted vi.mock(), or a small fixture when that is the
+   clearest way to isolate the subject. Keep the substitute narrower than
+   the production boundary and assert the behavior owned by the subject.
 
-2. **Integration (`tests/integration/`).** Drives a composable
-   end-to-end against the real store, the real navigator, the
-   real rules engine, the real i18n catalogs — and against
-   spy-backed fakes (in `tests/fakes/`) for the proxy / backend
-   / persistence service boundaries. Verifies orchestration logic
-   without verifying network or proxy.
+   Pure input/output tests remain the cheapest and clearest form where the
+   contract is pure. Examples include logic.test.ts, the engine arithmetic
+   tests, and policy modules under tests/unit/composables/.
 
-   Examples:
-   - `useReviewSession.test.ts` — `endSession` reset, empty-queue
-     `startSession` short-circuit, `processUserMove` timeout path
-     with `vi.fn()`-mocked `waitForAnalysis`.
-   - (Future) `useReviewSession` happy-path, `useAnalysisProjection`
-     projection invariants, `useChartNavigation` selection state.
+2. **Integration (tests/integration/).** Exercises collaboration across
+   real modules: composables, the global store, navigator/rules/engine logic,
+   and real i18n catalogs. Replace effectful boundaries (backend, proxy,
+   persistence, network) with spy-backed fakes when those effects are not
+   the subject of the test. The internal state and orchestration path should
+   remain real. Examples include useReviewSession.test.ts,
+   useAnalysisProjection.test.ts, and the service lifecycle suites.
 
-3. **Component / template tests.** Out of scope at present. The
-   architectural shape (components are thin renderers; logic
-   lives in composables) means component-level tests catch a
-   small slice of bugs at high maintenance cost. Defer until
-   the composable layer has broad coverage and the gap shows
-   up empirically.
+3. **Component-facing contract tests.** These live wherever their subject
+   belongs in the current tree; directory placement does not make them a
+   different host category. They are appropriate when the behavior being
+   guaranteed is itself rendered output, accessible naming, focus/keyboard
+   behavior, DOM event wiring, teleportation, or a component boundary that
+   cannot be observed faithfully below the renderer. Mount only the surface
+   needed for that contract. Do not expand this into indiscriminate snapshots
+   or assertions on incidental serialization/CSS details.
 
-   **Narrow exception — render-count regression guards
-   (`tests/integration/render-count/`).** These mount a component
-   but assert nothing about its render *output*; they assert its
-   render *frequency* — that the render function does not re-run on
-   a high-frequency reactive event it should not subscribe to.
-   That is the ADR-0010 render-locality invariant, statically
-   undecidable and otherwise visible only under a profiler
-   (ADR-0009). They are the preventive analog of ADR-0009's
-   reactive net — a render-coupling regression fails CI here
-   instead of surviving to a capture. See the harness section below.
+   **Render-count regression guards (tests/integration/render-count/).**
+   These pin component render frequency, not presentation. They witness the
+   ADR-0010 render-locality invariant, which is not statically decidable and
+   would otherwise be seen only in a profile. See the harness section below.
 
-The split between Tier 1 and Tier 2 is the same as the split
-between pure logic and effect orchestration in the production
-code. A unit test verifies arithmetic; an integration test
-verifies the composable's wiring of pure logic to effects.
+4. **E2E (tests/e2e/).** Exercises a complete application workflow across
+   process or service boundaries. Keep external dependencies explicit and
+   environment-gate tests that require a live proxy/backend; a skipped E2E
+   test is not evidence that the underlying integration contract is covered.
+
+The boundaries are about the **subject and collaborators**, not whether a
+test imports Vue, uses a fake, or mounts a renderer. A test that isolates a
+composable's policy may still be a unit test; a test that verifies how that
+composable coordinates the real store and several services is integration.
+
+### Host-environment matrix
+
+The current Vitest configuration in frontend/vite.config.ts defines
+disjoint projects for the three test directories. Their default host
+environments are:
+
+| Project | Test subject scope | Default host |
+|---|---|---|
+| unit-node | tests/unit/**/*.test.ts | Node |
+| integration | tests/integration/**/*.test.ts | jsdom |
+| e2e-node | tests/e2e/**/*.test.ts | Node |
+
+A per-file // @vitest-environment node or
+// @vitest-environment jsdom directive overrides the project default.
+Use a directive only when the file's actual host requirements differ from
+its project's default. Current examples:
+
+- Eleven unit files opt into jsdom because they create/query DOM nodes,
+  mount SFCs, exercise window events, or read DOM-backed theme values.
+- Fifteen integration files opt into Node because they exercise composable
+  and service lifecycle behavior without using browser APIs. They use
+  tests/integration/with-setup.ts when a real Vue component instance is
+  required for Composition API lifecycle hooks.
+- The E2E project defaults to Node; retain explicit directives where a
+  file documents a deliberate exception.
+
+**Node means no browser DOM.** tests/setup.ts contains only guarded
+compatibility aliases for a few APIs used by Node import paths (window
+timers, localStorage, and animation-frame scheduling). It must not grow a
+pretend document, layout implementation, or browser-event shim merely to
+make a DOM-dependent test pass under Node.
+
+**jsdom means a DOM-shaped test host, not a real browser.** jsdom does not
+perform layout or paint. Do not use getBoundingClientRect(), offsetParent,
+or computed layout as though they were browser-grounded measurements. Pin
+source-level style contracts or injected geometry when that is the actual
+contract; use real-browser evidence for claims about painted layout or hit
+testing.
+
+**Renderless composable lifecycle (withSetup).** The helper in
+tests/integration/with-setup.ts uses Vue's public createRenderer API with
+a typed in-memory host tree. This gives the composable a genuine Vue
+component instance and preserves setup/mounted/unmounted hooks and scoped
+effect disposal, without creating a DOM node. It is suitable only when the
+test needs Vue lifecycle semantics and not DOM, layout, browser events, or
+SFC rendering. Those tests must use jsdom and a DOM-backed harness instead.
+The in-memory renderer is not a partial DOM implementation.
 
 ## Render-count regression harness (ADR-0010 / P4)
 
@@ -128,34 +176,17 @@ render-count test that cannot fail is worse than none.
 
 ## The fake pattern
 
-Every effectful service singleton in `src/services/` (and the
-async-control composables it depends on transitively, like
-`wait-for-analysis`) gets a fake substitute in `tests/fakes/`.
-The fakes are vi-spy-bearing objects exposing the subset of the
-real surface that a test subject in this tree exercises — not
-the full real interface, only what's actually called.
+When a test exercises orchestration above an effectful service boundary
+without testing that service itself, use a narrow fake from tests/fakes/
+rather than invoking the real network/proxy/persistence effect. The fakes
+are vi-spy-bearing objects exposing only the subset of the real surface
+the subject calls — not the full interface.
 
-Existing fakes:
-
-- `fakeBackendService` — satisfies the `BackendService` surface
-  used by `useReviewSession` (`submitReview`). Spy-bearing;
-  `resetFakeBackendService()` clears recorded calls and
-  configured return values.
-- `fakeAnalysisService` — satisfies the `AnalysisService`
-  surface used by `useReviewSession` and the store's
-  resource-ownership cleanup paths (`analyzeRange`,
-  `stopBoardAnalysis`, `stopAllBoardAnalyses`,
-  `restartActiveAnalyses`).
-- `fakeAnalysisPersistenceService` — satisfies the
-  `AnalysisPersistenceService` surface used by the store's
-  `closeBoard` / `resetWorkspace` cleanup paths (`discard`,
-  `forgetAll`, `refreshSummaries`, `summaryFor`, `save`,
-  `restore`).
-
-A new test that needs a fake's method that doesn't exist yet
-adds it to the fake's object literal and to the corresponding
-`reset…` function. Keep the fake's surface strictly to what's
-actually exercised.
+This is a boundary-testing choice, not a blanket rule that every unit test
+must use fakes or that a service may never be tested directly. Tests whose
+subject is the service/adapter contract should exercise that boundary with
+controlled inputs (for example a fake fetch router or mock WebSocket), so
+the service behavior itself is actually witnessed.
 
 ### Wiring a fake into a test
 
@@ -258,32 +289,32 @@ end-of-body `stop()` and silently broke the next, masking the real
 cause — the fix added a `mountAutoSave()` helper that wraps the
 composable with `onTestFinished` teardown.
 
-**Composable lifecycle in integration tests (`withSetup`).** A bare
-`const x = useComposable()` in a test runs the composable with **no
-active component instance**. If the composable (or anything in its
-dependency chain) registers `onUnmounted` or creates a `watch`, two
-things go wrong: Vue warns "onUnmounted is called when there is no
-active component instance" (stderr noise that buries real warnings in
-CI), and — the real bug — the cleanup never runs and the watchers are
-created in no scope, so they **leak across tests**, firing on the
-shared store in later cases (the same non-hermeticity the
-failure-safe-teardown gotcha names). `effectScope` is insufficient —
-`onUnmounted` needs a component instance. Wrap the instantiation in
-`withSetup` (`tests/integration/with-setup.ts`), which mounts a
-render-less host whose `setup` runs the composable and unmounts it via
-`onTestFinished` (so cleanup fires on pass *and* fail):
+**Composable lifecycle (withSetup).** A bare
+const x = useComposable() in a test runs the composable with **no active
+component instance**. If the composable (or anything in its dependency
+chain) registers onUnmounted or creates a component-scoped watch, cleanup
+does not run and effects can leak into later tests. effectScope alone is
+insufficient when the composable uses onUnmounted: that hook needs a
+component instance.
+
+Use withSetup (tests/integration/with-setup.ts) when the test needs a real
+component instance only for Vue lifecycle semantics. Its in-memory renderer
+runs setup and lifecycle hooks and registers unmount through
+onTestFinished, but provides no DOM. A test that needs an element, layout,
+event dispatch, or rendered SFC must instead use jsdom and a DOM-backed
+mount harness.
 
 ```ts
 import { withSetup } from './with-setup';
 const projection = withSetup(() => useAnalysisProjection(boardId));
 ```
 
-Worked example: `useAnalysisProjection.test.ts` — its chain transits
-`useEnrichedData` (`onUnmounted(stopFlush)` + a `watch`), so seven bare
-calls leaked seven flush-watchers and emitted the warning; `withSetup`
-silenced it and reclaimed the watchers. Use it for any
-composable-integration test where the subject registers lifecycle hooks
-or watchers.
+Worked example: useAnalysisProjection.test.ts — its chain transits
+useEnrichedData (onUnmounted(stopFlush) + a watch), so seven bare calls
+leaked seven flush-watchers and emitted the warning; the helper provides
+the component scope and reclaims those watchers after the test. Apply it
+to lifecycle-dependent composables only when no DOM host is part of the
+behavior being asserted.
 
 ## Run modes
 

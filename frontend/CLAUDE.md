@@ -21,7 +21,7 @@ never in the dark about whether the collaborator has actually seen the
 document. Documentation must never be consumed partially.
 
 The local form for the frontend: this file, the umbrella `CLAUDE.md`,
-`tests/CLAUDE.md` when test-authoring is in scope, every cited ADR,
+`tests/AGENTS.md` when test-authoring is in scope, every cited ADR,
 `docs/handoff-current.md`, and any open dispatch under
 `docs/dispatch/` addressed to the frontend are read end to end before
 substantive work — not skimmed for keywords, not relied on through
@@ -519,56 +519,55 @@ schema migration.
 
 ## Testing posture
 
-The test tree at `tests/` (Vitest + jsdom + `@vue/test-utils`)
-mirrors the backend's three-tier shape, with the architectural
-seams already in place — Components / Composables / Services —
-acting as the boundaries between tiers. The contributor doc lives
-at `tests/CLAUDE.md`; this section is the orientation pointer.
+The contributor's test-authoring rules live in tests/AGENTS.md; this
+section is only the frontend architecture orientation. Test subject scope
+and execution host are independent dimensions. The directory says what
+collaboration is under test; the Vitest project and per-file directive say
+which host APIs the test may use.
 
-**Tier 1 — pure logic (`tests/unit/`).** Functions of plain
-inputs to plain outputs. No DOM, no fakes, no Vue reactivity.
-The Go rules engine (`src/logic.ts`, `src/engine/rules.ts`,
-`src/engine/sgf-loader.ts`, `src/engine/navigator.ts`,
-`src/engine/analysis/kernels.ts`), the SGF normaliser, the
-analysis kernel arithmetic. Highest ROI, lowest cost; this is
-where bugs the typecheck cannot police live.
+**Unit (tests/unit/).** Isolates one module contract. This includes pure
+domain functions and state/policy modules, including modules that use Vue
+refs/computeds or targeted test doubles. Vue reactivity alone does not
+require jsdom. Prefer pure input/output tests when they express the contract
+directly, but do not misclassify every stateful unit as integration.
 
-**Tier 2 — service fakes (`tests/fakes/`).** Spy-backed
-substitutes for the effectful service singletons in
-`src/services/`. The pattern is a vi-spy-bearing object
-exposing the subset of the real surface a test subject
-exercises, plus a `reset…` function each suite calls in
-`beforeEach`. Mocking happens at the test-file level via
-`vi.mock(...)` with a factory that imports the fake.
+**Integration (tests/integration/).** Exercises collaboration among real
+composables, store, engine, and i18n modules. Replace effectful service
+boundaries with narrow fakes when those effects are not the subject of the
+test. Service/adapter contract tests may test the boundary itself against
+controlled network or socket behavior.
 
-**Tier 3 — composable integration (`tests/integration/`).**
-Composables driven against fakes. The fakes substitute the
-proxy / backend / persistence boundaries; the rest of the
-dependency chain (the store, the navigator, the SGF loader,
-the rules engine, the i18n catalogs) runs for real. This is
-where the highest-value behaviour assertions live —
-resource-ownership cleanups, async/timeout state machines, the
-abort-and-resume choreography in `useReviewSession`.
+**Component-facing contracts.** Selective SFC/DOM tests are appropriate
+when rendered output, accessibility, focus/keyboard behavior, DOM event
+wiring, teleportation, or another component-level property is itself the
+contract. Render-count regression guards are a distinct example: they pin
+render frequency for the ADR-0010 render-locality invariant. Do not turn
+this into indiscriminate snapshots or assertions on incidental CSS
+serialization.
 
-**Out of scope (initially).** Component-level / template tests
-(low ROI for the current shape), E2E (defer until the
-integration layer has spread), snapshot or visual-regression
-tests (wrong tool for this codebase).
+**Host environment.** The current vite.config.ts has three disjoint
+projects: unit-node defaults to Node; integration defaults to jsdom; and
+e2e-node defaults to Node. Per-file
+// @vitest-environment node / jsdom directives override those defaults.
+The current matrix has 11 DOM-dependent unit files on jsdom and 15
+renderless composable integration files on Node via
+tests/integration/with-setup.ts. That helper uses a typed in-memory Vue
+renderer to provide a real component lifecycle context without pretending
+to implement browser DOM or layout. Tests that need DOM, browser events,
+SFC rendering, or layout-shaped elements remain in jsdom; jsdom itself
+does not perform browser layout or paint.
 
-The strict typecheck (`vue-tsc -b`) remains the wire-shape and
-signature safety net — branded IDs, discriminated unions with
-exhaustiveness `never`-defaults, the OpenAPI-generated wire
-types. Tests extend coverage to the **behaviour** class:
-lifecycle transitions, async settling, abort cleanup, the
-class of bugs that surfaces only when control flow is observed
-end-to-end.
+The strict typecheck (vue-tsc -b) remains the wire-shape and signature
+safety net — branded IDs, discriminated unions with exhaustiveness
+never-defaults, and OpenAPI-generated wire types. Tests extend coverage
+to behavior: lifecycle transitions, async settling, abort cleanup, service
+orchestration, and user-visible component contracts.
 
-Run modes: `npm test` (Vitest watch mode for development),
-`npm run test:run` (one-shot), `npm run test:coverage`
+Run modes: npm test (Vitest watch mode for development),
+npm run test:run (one-shot), npm run test:coverage
 (one-shot with v8 coverage report). The frontend GitHub Actions
-workflow (`.github/workflows/frontend-static-ci.yml`) runs dependency
-installation, `vue-tsc -b`, `eslint .`, and `npm run build`
-on frontend PRs and pushes to `main`. The 3k+ unit/integration
-suite is intentionally run locally with `npm run test:run`,
-rather than on hosted runners; CI remains the gate for TypeScript
-contracts, lint, and production compilation.
+workflow (.github/workflows/frontend-static-ci.yml) runs dependency
+installation, vue-tsc -b, eslint ., and npm run build on frontend PRs
+and pushes to main. The full suite remains a local verification gate and
+must be run with npm run test:run before merging code that affects tests,
+per ADR-0013.

@@ -44,7 +44,7 @@ function surfaceBranchSwitchNoOp(outcome: BranchSwitchOutcome): void {
 // BoardWidget, the keybindings catalog, autonav) deliberately — the
 // toggle is a per-board-per-fork history, not a per-caller one.
 // Mirrors the module-scope `pendingAnalysisAborts` map in
-// `useReviewSession.ts` (see `tests/CLAUDE.md`'s "Module-scope state
+// `useReviewSession.ts` (see `tests/AGENTS.md`'s "Module-scope state
 // in composables" gotcha) — including that precedent's resource-
 // ownership discipline: `pendingAnalysisAborts` is actively deleted
 // per-`BoardId` at close/abort/finalize sites, so this Map gets the

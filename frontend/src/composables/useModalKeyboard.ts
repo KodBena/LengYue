@@ -49,7 +49,7 @@
  * NOT filter on layout-derived visibility (`offsetParent`,
  * `getBoundingClientRect`) — jsdom performs no layout, so every
  * element's `offsetParent` is always `null` there (see
- * `frontend/tests/CLAUDE.md`'s render-count harness notes on
+ * `frontend/tests/AGENTS.md`'s render-count harness notes on
  * jsdom's layout gap), which would silently empty the focusable
  * list under test and produce a green suite that verifies nothing.
  * The enumeration is attribute-based only (`disabled`,

@@ -61,14 +61,14 @@
  *       `src/services/**`, deny-by-default (the layering tenet: components
  *       are thin renderers; logic lives in composables; effects live in
  *       services and are called FROM composables). Rationale, chiefly
- *       testability: the three-tier test architecture (tests/CLAUDE.md)
- *       drives a composable against service fakes WITHOUT mounting a
- *       component, so effect-orchestration living in a composable is
- *       cheaply testable — the same call embedded in a component is
- *       reachable only via the component tests the project defers as
- *       low-ROI. Secondary: the component stays a thin renderer
- *       (ADR-0007), and effect lifecycle stays co-located with the
- *       resource-ownership-at-mutation-sites discipline.
+ *       testability: composable orchestration can be exercised against
+ *       narrow service fakes without mounting a component, keeping effect
+ *       lifecycle out of renderers. Component-facing tests remain valid
+ *       when rendered output, accessibility, or DOM interaction is itself
+ *       the contract (tests/AGENTS.md); they are not a substitute for
+ *       keeping production components thin. Secondary: the component stays
+ *       a thin renderer (ADR-0007), and effect lifecycle stays co-located
+ *       with the resource-ownership-at-mutation-sites discipline.
  *       Shape history: the rule began (2026-05-31) as an enumerated
  *       blocklist of four effectful singletons. That shape was incomplete
  *       from day one (sync-service, qeubo-service, api-client,
@@ -691,7 +691,7 @@ export default [
   // glob by location, not by exemption; type-only imports stay admitted
   // (allowTypeImports). rationale: an effectful service call is
   // orchestration logic; it belongs in a composable (testable against
-  // fakes per tests/CLAUDE.md; keeps the component a thin renderer per
+  // fakes per tests/AGENTS.md; keeps the component a thin renderer per
   // ADR-0007). Full rationale + inversion history in the header;
   // dev-facing form in the message. Uses @typescript-eslint's
   // no-restricted-imports (a superset of the base rule) for its
