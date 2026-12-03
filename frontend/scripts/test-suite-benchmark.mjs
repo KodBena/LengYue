@@ -46,7 +46,7 @@ const rawReportPath = join(outputDirectory, `${fileTimestamp}.vitest.json`);
 const reportPath = join(outputDirectory, `${fileTimestamp}.json`);
 const vitestCliPath = join(frontendRoot, 'node_modules', 'vitest', 'vitest.mjs');
 const reporterPath = fileURLToPath(
-  new URL('./vitest-benchmark-reporter.mjs', import.meta.url),
+  new URL('./vitest-benchmark-reporter.ts', import.meta.url),
 );
 
 function gitOutput(args) {

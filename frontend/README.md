@@ -291,6 +291,27 @@ attribute per-frame work to specific components / composables.
 Zero cost in production: `import.meta.env.DEV` is statically false
 in `vite build`, so the flag-set is dead-code-eliminated.
 
+### Vitest suite diagnostics (npm run perf:test-suite)
+
+For the test suite's own performance, run the full configured suite once
+with the existing Vitest configuration and an additional diagnostics
+reporter:
+
+```sh
+npm run perf:test-suite
+```
+
+The command writes a machine-local JSON report under
+`.vitest/test-suite-benchmark/` (git-ignored). It records process wall
+time and runtime/machine metadata, per-file environment / setup / module
+collection / test-and-hook timings, worker placement, individual test
+durations, and the slowest files and tests. Phase totals are summed across
+parallel workers and therefore are not wall-clock durations.
+
+This is measurement-only: it does not change test selection, environment,
+pool, isolation, hooks, or assertions, and it is not run in hosted CI.
+Attach the generated report when investigating suite performance.
+
 ### `@firefox-devtools/profiler-cli`
 
 The canonical CLI parser for the Firefox profile JSON format.
