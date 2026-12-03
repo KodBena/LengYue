@@ -16,10 +16,10 @@ function roundedMs(value) {
 }
 
 function portableModuleId(moduleId) {
-  const normalized = String(moduleId).replaceAll('\\\\', '/');
+  const normalized = String(moduleId).replaceAll('\\', '/');
   if (!isAbsolute(normalized)) return normalized;
 
-  const projectRelative = relative(process.cwd(), normalized).replaceAll('\\\\', '/');
+  const projectRelative = relative(process.cwd(), normalized).replaceAll('\\', '/');
   if (projectRelative !== '..' && !projectRelative.startsWith('../')) {
     return projectRelative;
   }

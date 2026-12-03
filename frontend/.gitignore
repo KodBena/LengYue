@@ -49,6 +49,4 @@ layout-audit-report.json
 style-tokens-audit-report.json
 
 # Vitest suite benchmark output is machine-local diagnostic data.
-
-# Vitest suite benchmark output is machine-local diagnostic data.
 .vitest/test-suite-benchmark/
