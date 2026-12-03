@@ -6,7 +6,7 @@
 
 - Repository: KodBena/LengYue.
 - Active branch: perf/test-suite-environment-setup.
-- Current branch HEAD at this checkpoint: fff6f35dfb159084cee90a43f83e8dccd517179e.
+- Last branch HEAD verified before the final worklog-only checkpoint: 39b85caac9280c8ec60625342b16c6df97213580. On resumption, verify the live branch ref; no source, configuration, or test implementation has changed since code-bearing revision 1df8bea.
 - PR #519: [Speed up frontend tests with isolated threads and a Node-first test matrix](https://github.com/KodBena/LengYue/pull/519), targeting main; currently open and mergeable.
 - Main base SHA recorded by PR #519: 4402ab4598056318267a3a78df14fb06a841bb20.
 - Latest code-bearing revision with passing static CI: 1df8bea6d20225aea3f15823652a9a27d56deb8f; frontend-static-ci run [#70](https://github.com/KodBena/LengYue/actions/runs/47210166418) passed locked install, strict typecheck (including benchmark contract tests), lint, and production build. Later branch commits changed documentation/worklog only.
