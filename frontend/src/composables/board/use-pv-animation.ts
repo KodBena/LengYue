@@ -54,6 +54,7 @@ import {
   isManualPvMoveVisible,
   stepManualPvPreview,
   updateManualPvPreviewSource,
+  type PvManualPreviewEntryPolicy,
   type PvPlaybackState,
   type PvPreviewDirection,
 } from './pv-playback-state';
@@ -62,6 +63,7 @@ import type {
   PvAnimationController,
   PvAnimationSettings,
   PvConfig,
+  PvMode,
   PvMove,
   PvStoneDisplay,
 } from './pv-animation-types';
@@ -89,6 +91,20 @@ export const PV_DEFAULTS: PvAnimationSettings = {
   pvOpacity: 1,
   annotation: 'from1',
 };
+
+function manualPreviewEntryPolicy(mode: PvMode): PvManualPreviewEntryPolicy {
+  switch (mode) {
+    case 'instant':
+      return { kind: 'rewind-to-start' };
+    case 'sequential':
+    case 'window':
+      return { kind: 'preserve-current-frame' };
+    default: {
+      const unhandledMode: never = mode;
+      return unhandledMode;
+    }
+  }
+}
 
 // ─── Composable ───────────────────────────────────────────────────────────────
 
@@ -217,14 +233,15 @@ export function usePvAnimation(getConfig: () => PvConfig | undefined = () => und
   function beginManualPreview(): void {
     if (pvMoves.value.length === 0 || playbackState.value.kind === 'manual') return;
 
-    // The cursor is the prefix frontier of the furthest currently visible PV
-    // move. Thus 'instant' naturally starts at moves.length; a partly revealed
-    // sequential/window preview starts at its furthest currently shown move.
+    // Instant mode has already shown the entire line, so Shift-entry itself
+    // rewinds to cursor zero. Staged modes preserve their exact current frame
+    // until the first wheel step, including non-prefix frames in window mode.
     const pausedActions = pauseAtInitialFrame();
     playbackState.value = createManualPvPreview(
       pvMoves.value.map(move => move.moveNumber),
       visible.value,
       pausedActions,
+      manualPreviewEntryPolicy(cfg.mode),
     );
   }
 
@@ -254,7 +271,7 @@ export function usePvAnimation(getConfig: () => PvConfig | undefined = () => und
   // ── Derived state ──────────────────────────────────────────────────────────
 
   const manualCursor = computed<number | null>(() =>
-    playbackState.value.kind === 'manual' ? playbackState.value.cursor : null,
+    playbackState.value.kind === 'manual' ? playbackState.value.display.cursor : null,
   );
 
   const displayStones = computed<PvStoneDisplay[]>(() => {

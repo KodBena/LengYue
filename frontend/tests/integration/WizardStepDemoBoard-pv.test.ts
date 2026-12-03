@@ -252,6 +252,7 @@ describe('WizardStepDemoBoard (PV playback) — Shift+wheel manual navigation', 
 
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Shift' }));
     await vi.advanceTimersByTimeAsync(500);
+    expect(pvCircles[0].attributes('style')).toContain('opacity: 1');
     expect(pvCircles[1].attributes('style')).toContain('opacity: 0');
 
     const wheel = new WheelEvent('wheel', {
@@ -279,7 +280,7 @@ describe('WizardStepDemoBoard (PV playback) — Shift+wheel manual navigation', 
     wrapper.unmount();
   });
 
-  it('instant mode starts manual navigation at the end of the PV without a special case', async () => {
+  it('rewinds an instant PV to the beginning on Shift-down, then restores the full line on release', async () => {
     vi.useFakeTimers();
     store.session.ui.showMoveSuggestions = true;
     store.session.ui.pvAnimation.mode = 'instant';
@@ -295,8 +296,12 @@ describe('WizardStepDemoBoard (PV playback) — Shift+wheel manual navigation', 
     expect(pvCircles.every(circle => circle.attributes('style')?.includes('opacity: 1'))).toBe(true);
 
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Shift' }));
+    await nextTick();
+    expect(pvCircles.every(circle => circle.attributes('style')?.includes('opacity: 0'))).toBe(true);
+
+    // After entry has rewound, a downward wheel step reveals the first ply.
     const wheel = new WheelEvent('wheel', {
-      deltaY: -100,
+      deltaY: 100,
       shiftKey: true,
       bubbles: true,
       cancelable: true,
@@ -304,18 +309,17 @@ describe('WizardStepDemoBoard (PV playback) — Shift+wheel manual navigation', 
     wrapper.find('.suggestions-overlay').element.dispatchEvent(wheel);
     await nextTick();
 
-    // All-at-once starts at the line's final ply, so one upward tick hides
-    // only the final move and there is no forward move to expose past it.
     expect(wheel.defaultPrevented).toBe(true);
-    expect(pvCircles.slice(0, -1).every(circle => circle.attributes('style')?.includes('opacity: 1'))).toBe(true);
-    expect(pvCircles[pvCircles.length - 1].attributes('style')).toContain('opacity: 0');
+    expect(pvCircles[0].attributes('style')).toContain('opacity: 1');
+    expect(pvCircles.slice(1).every(circle => circle.attributes('style')?.includes('opacity: 0'))).toBe(true);
 
     window.dispatchEvent(new KeyboardEvent('keyup', { key: 'Shift' }));
     await nextTick();
     expect(pvCircles.every(circle => circle.attributes('style')?.includes('opacity: 1'))).toBe(true);
     wrapper.unmount();
   });
-  it('starts at the end when Shift is already held as the pointer enters an instant PV', async () => {
+
+  it('starts at the beginning when Shift is already held as the pointer enters an instant PV', async () => {
     vi.useFakeTimers();
     store.session.ui.showMoveSuggestions = true;
     store.session.ui.pvAnimation.mode = 'instant';
@@ -331,10 +335,10 @@ describe('WizardStepDemoBoard (PV playback) — Shift+wheel manual navigation', 
 
     const pvCircles = wrapper.findAll('.pv-stone-group circle');
     expect(pvCircles.length).toBeGreaterThan(1);
-    expect(pvCircles.every(circle => circle.attributes('style')?.includes('opacity: 1'))).toBe(true);
+    expect(pvCircles.every(circle => circle.attributes('style')?.includes('opacity: 0'))).toBe(true);
 
     const wheel = new WheelEvent('wheel', {
-      deltaY: -100,
+      deltaY: 100,
       shiftKey: true,
       bubbles: true,
       cancelable: true,
@@ -343,8 +347,8 @@ describe('WizardStepDemoBoard (PV playback) — Shift+wheel manual navigation', 
     await nextTick();
 
     expect(wheel.defaultPrevented).toBe(true);
-    expect(pvCircles.slice(0, -1).every(circle => circle.attributes('style')?.includes('opacity: 1'))).toBe(true);
-    expect(pvCircles[pvCircles.length - 1].attributes('style')).toContain('opacity: 0');
+    expect(pvCircles[0].attributes('style')).toContain('opacity: 1');
+    expect(pvCircles.slice(1).every(circle => circle.attributes('style')?.includes('opacity: 0'))).toBe(true);
 
     window.dispatchEvent(new KeyboardEvent('keyup', { key: 'Shift', shiftKey: false }));
     await nextTick();
