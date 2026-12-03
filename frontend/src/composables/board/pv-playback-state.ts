@@ -1,9 +1,9 @@
 /**
  * src/composables/board/pv-playback-state.ts
  *
- * Pure state transitions for the manual PV-preview session. The cursor is a
- * prefix length in the PV line; the captured frame preserves non-prefix
- * animation modes until the user takes the first manual step.
+ * Pure state transitions for the manual PV-preview session. Manual display
+ * is either the exact captured frame (preserving non-prefix window mode) or
+ * a cursor-controlled PV prefix.
  *
  * License: Public Domain (The Unlicense)
  */
@@ -16,17 +16,31 @@ export interface FollowingPvAnimation {
   readonly kind: 'following';
 }
 
+export type ManualPvPreviewDisplay =
+  | {
+      readonly kind: 'captured-frame';
+      /** Prefix frontier used if the user takes the first wheel step. */
+      readonly cursor: number;
+      /** Exact frame captured on entry; window mode need not be a PV prefix. */
+      readonly visibleMoveNumbers: ReadonlySet<number>;
+    }
+  | {
+      readonly kind: 'prefix';
+      /** Number of PV moves currently shown (a prefix length in [0, moves.length]). */
+      readonly cursor: number;
+    };
+
 export interface ManualPvPreview {
   readonly kind: 'manual';
-  /** Number of PV moves currently shown (a prefix length in [0, moves.length]). */
-  readonly cursor: number;
-  /** Exact frame captured on entry; window mode need not be a PV prefix. */
-  readonly visibleAtStart: ReadonlySet<number>;
-  /** False until the first wheel step, so entry itself never changes the frame. */
-  readonly stepped: boolean;
+  readonly display: ManualPvPreviewDisplay;
   /** Remaining animation deadlines, captured when manual navigation began. */
   readonly pausedActions: readonly PausedPvAction[];
 }
+
+/** Entry policy is explicit: preserving the current frame and rewinding are different states. */
+export type PvManualPreviewEntryPolicy =
+  | { readonly kind: 'preserve-current-frame' }
+  | { readonly kind: 'rewind-to-start' };
 
 export type PvPlaybackState = FollowingPvAnimation | ManualPvPreview;
 
@@ -42,18 +56,31 @@ export function createManualPvPreview(
   moveNumbers: readonly number[],
   visibleAtStart: ReadonlySet<number>,
   pausedActions: readonly PausedPvAction[],
+  entryPolicy: PvManualPreviewEntryPolicy,
 ): ManualPvPreview {
-  const cursor = moveNumbers.reduce(
-    (frontier, moveNumber, index) => visibleAtStart.has(moveNumber) ? index + 1 : frontier,
-    0,
-  );
-  return {
-    kind: 'manual',
-    cursor,
-    visibleAtStart: new Set(visibleAtStart),
-    stepped: false,
-    pausedActions,
-  };
+  let display: ManualPvPreviewDisplay;
+  switch (entryPolicy.kind) {
+    case 'rewind-to-start':
+      display = { kind: 'prefix', cursor: 0 };
+      break;
+    case 'preserve-current-frame': {
+      const cursor = moveNumbers.reduce(
+        (frontier, moveNumber, index) => visibleAtStart.has(moveNumber) ? index + 1 : frontier,
+        0,
+      );
+      display = {
+        kind: 'captured-frame',
+        cursor,
+        visibleMoveNumbers: new Set(visibleAtStart),
+      };
+      break;
+    }
+    default: {
+      const unhandledPolicy: never = entryPolicy;
+      return unhandledPolicy;
+    }
+  }
+  return { kind: 'manual', display, pausedActions };
 }
 
 export function updateManualPvPreviewSource(
@@ -62,12 +89,15 @@ export function updateManualPvPreviewSource(
   visibleAtStart: ReadonlySet<number>,
   pausedActions: readonly PausedPvAction[],
 ): ManualPvPreview {
-  return {
-    ...current,
-    cursor: Math.min(current.cursor, moveCount),
-    visibleAtStart: new Set(visibleAtStart),
-    pausedActions,
-  };
+  const cursor = Math.min(current.display.cursor, moveCount);
+  const display: ManualPvPreviewDisplay = current.display.kind === 'captured-frame'
+    ? {
+        kind: 'captured-frame',
+        cursor,
+        visibleMoveNumbers: new Set(visibleAtStart),
+      }
+    : { kind: 'prefix', cursor };
+  return { ...current, display, pausedActions };
 }
 
 export function stepManualPvPreview(
@@ -75,12 +105,11 @@ export function stepManualPvPreview(
   direction: PvPreviewDirection,
   moveCount: number,
 ): ManualPvPreview {
-  const cursor = Math.max(0, Math.min(moveCount, current.cursor + direction));
-  return {
-    ...current,
-    cursor,
-    stepped: current.stepped || cursor !== current.cursor,
-  };
+  const cursor = Math.max(0, Math.min(moveCount, current.display.cursor + direction));
+  // At a boundary, preserve a captured non-prefix frame until a step can
+  // actually move the cursor; otherwise the first wheel input could blank it.
+  if (cursor === current.display.cursor) return current;
+  return { ...current, display: { kind: 'prefix', cursor } };
 }
 
 export function isManualPvMoveVisible(
@@ -88,7 +117,7 @@ export function isManualPvMoveVisible(
   moveNumber: number,
   index: number,
 ): boolean {
-  return current.stepped
-    ? index < current.cursor
-    : current.visibleAtStart.has(moveNumber);
+  return current.display.kind === 'prefix'
+    ? index < current.display.cursor
+    : current.display.visibleMoveNumbers.has(moveNumber);
 }
