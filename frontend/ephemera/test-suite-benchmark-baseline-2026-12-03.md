@@ -266,3 +266,48 @@ The raw Doctor output was supplied in chat, not uploaded as a machine-readable a
 ### Follow-up correction — native-loader import warning resolved
 
 The Doctor output's extensionless-import warning was subsequently addressed in a separate commit by changing the local `vite.config.ts` import to `./scripts/vitest-project-names.ts`. The project node TypeScript configuration already enables `allowImportingTsExtensions`. This does not change the scoped isolation decision or any test behavior. Hosted CI for this follow-up must still be checked before merge.
+
+
+## Full-suite mixed-isolation verification — 2026-12-03
+
+The maintainer supplied the first full-suite run after the project-scoped unit isolation change:
+
+| Measure | Result |
+|---|---:|
+| Test files | 302 passed / 3 skipped (305 total) |
+| Tests | 3,696 passed / 8 skipped (3,704 total) |
+| Unhandled errors | 0 |
+| Vitest duration | 55.27 s |
+| Benchmark process wall time | **55.86 s** |
+
+The immediately preceding full-suite measurement was 65.05 s process wall time. The observed difference is 9.19 s, or **14.1% faster**. This is a one-run before/after comparison; do not attribute every millisecond of the delta solely to the isolation setting. The separate `unit-node` Doctor comparison remains the more controlled evidence for that project-specific change.
+
+The Vitest terminal duration breakdown attributed 57% to environment, 17% to imports, 15% to tests, 9% to transform, and 2% to setup/worker. The custom reporter's module-phase aggregates were:
+
+| Phase | Aggregate module time |
+|---|---:|
+| Environment setup | 83.37 s |
+| Module collection and imports | 38.70 s |
+| Tests and hooks | 22.59 s |
+| Setup files | 1.35 s |
+| Runner preparation | 0.97 s |
+
+These phase sums overlap across parallel workers. Their sum is 146.98 module-seconds and is **not** wall time.
+
+The supplied raw report path is `frontend/.vitest/test-suite-benchmark/2026-12-03T22-06-00-581Z-50271.json`; the JSON itself was not uploaded to the repository. The terminal transcript does not include the exact Git HEAD, so preserve that provenance limitation when citing this run.
+
+### Next candidate: VM-backed integration project
+
+The environment remains the dominant measured phase. Of the 178 integration test files, 15 use the existing typed renderless Node host and 163 remain on jsdom. Vitest 5.1.2's `vmThreads` pool creates the DOM environment once per worker while preserving a fresh VM context/window per file. This is a materially different execution contract from `isolate: false`: the test file still receives a fresh VM realm and window.
+
+The previous full-suite `vmThreads`/`vmForks` candidate failed at `useAutoPopoverPerf.ts`, but the failing test is `tests/unit/useAutoPopoverPerf-disconnect-autostop.test.ts`, in `unit-node`. The next distinct experiment is therefore:
+
+```sh
+cd frontend
+npx vitest doctor --project integration
+```
+
+Doctor passes the project selector to its candidate invocations. This should let us assess the VM pools against integration without the known unit test in the selected run. The same Doctor run also probes worker count and may assess persistent module caching. It reports an integration `isolate: false` candidate too; the previously observed failure in `autonomous-srs.test.ts` remains expected and is not a candidate to adopt.
+
+No integration pool change is committed. A VM pool may be adopted only if the project-scoped candidate passes and materially improves runtime, followed by one complete suite run on the resulting mixed-project configuration. VM realm identity and memory-retention caveats must be assessed; do not patch test semantics to obtain a green result.
+

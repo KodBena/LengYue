@@ -6,40 +6,43 @@
 
 - Repository: KodBena/LengYue.
 - Active branch: `perf/test-suite-environment-setup`, based on `main`.
-- Last verified branch HEAD before this worklog-only refresh: `7363e9caa313d2e2e0589566039d880c8901e832`. This refresh appends a further worklog-only commit; verify the live branch ref when resuming.
-- Latest source commit: `503252dd108e45c05d90cbbe9da68cf8a79e7fd9` — `chore(frontend): qualify Vite config TypeScript import`.
-- Performance configuration commit: `25819a3f8472f89abbd0f2042221f68bcbd38554` — `perf(frontend): scope shared module reuse to unit-node`.
-- Documentation checkpoints: `877dc36801e1e4e378c7df47d723ebed246f7a6d` records the Doctor result; `dc6cace5faebff735af35307257d47aacaf4a9b9` records the native-loader follow-up and current CI state.
-- PR #519: [Speed up frontend tests with isolated threads and a Node-first test matrix](https://github.com/KodBena/LengYue/pull/519), targeting `main`; open. GitHub was recalculating mergeability at the last inspection; no merge was attempted.
+- Last verified remote HEAD before this documentation checkpoint: `2367b04471d7e78ea6c6b867bcb17f38d8404e37`; this checkpoint is documentation-only. The user's latest test transcript does not include `git rev-parse HEAD`, so exact test-run revision provenance must be confirmed if local HEAD was not this branch tip.
+- PR #519: [Speed up frontend tests with isolated threads and a Node-first test matrix](https://github.com/KodBena/LengYue/pull/519), targeting `main`; open. No merge was performed.
 - PR #520: [Correct frontend test-tier and environment guidance](https://github.com/KodBena/LengYue/pull/520), a separate stacked PR on `docs/frontend-test-tier-guidance`. Keep it separate from #519; it should follow #519.
 - The GitHub-backed editing session does not expose a local worktree, so dirty/clean local status is not observable.
 
 ### Current execution design
 
 - Vitest 5.1.2; pool = `threads`; `globals: false`.
-- Root-level `isolate: true`; project-level `unit-node` overrides it with `isolate: false` after the project-scoped Doctor result below. `integration` and `e2e-node` inherit `isolate: true`.
+- Root-level `isolate: true`; project-level `unit-node` overrides it with `isolate: false` after the project-scoped Doctor validation below. `integration` and `e2e-node` inherit `isolate: true`.
 - Three disjoint projects: `unit-node` (`tests/unit/**/*.test.ts`, default Node), `integration` (`tests/integration/**/*.test.ts`, default jsdom), `e2e-node` (`tests/e2e/**/*.test.ts`, default Node).
-- Current tree: 305 modules = 124 unit + 178 integration + 3 E2E; effective host matrix is 131 Node + 174 jsdom. Eleven unit files retain jsdom directives; fifteen integration files use Node.
+- Current tree: 305 modules = 124 unit + 178 integration + 3 E2E; effective host matrix is 131 Node + 174 jsdom. Eleven unit files retain jsdom directives; fifteen integration files use Node, leaving 163 integration jsdom files.
 - The 15 renderless integration tests use `tests/integration/with-setup.ts`, based on Vue's public `createRenderer` API and a typed in-memory host tree. This supplies real component lifecycle semantics, not DOM/layout behavior.
 - Project-level benchmark selector is implemented. Full-suite aggregate remains `npm run perf:test-suite`; project runs use `npm run perf:test-suite -- --project unit-node|integration|e2e-node`. See `frontend/README.md`.
 
-### Latest supplied measurements
+### Latest full-suite result
 
-- User's latest full-suite run before the scoped isolation change: 65.05 s wall time; 305 modules; 3,704 tests; 0 unhandled errors.
-- Summed module phases: environment setup 85.96 s; collection/imports 44.07 s; tests/hooks 24.04 s; setup files 2.36 s; runner preparation 1.59 s. These overlap across workers and are not wall-time components.
-- The environment sum was approximately 494 ms per jsdom module (85.96 s / 174). Collection/imports remains a candidate for later investigation; neither aggregate phase sum is a wall-time savings estimate.
-- **Project-scoped Doctor result (user-supplied, 2026-12-03):** `npx vitest doctor --project unit-node`, on Vitest 5.1.2 / `threads`, reported baseline `isolate: true` = 9.63 s and candidate `isolate: false` = 4.74 s (minimum of three runs each), a 51% reduction. Both shuffled shared-state validation runs passed. Doctor recommended `isolate: false`.
-- That result applies only to `unit-node` (including its 11 per-file jsdom overrides). It does not validate `integration` or `e2e-node`. The previous whole-suite `isolate: false` failure in `tests/integration/autonomous-srs.test.ts` remains valid evidence against changing the integration project/global default.
-- Doctor emitted a separate future-config-loader warning about the extensionless local import in `vite.config.ts`. This was fixed in a separate follow-up commit (`503252dd108e45c05d90cbbe9da68cf8a79e7fd9`) by adding the `.ts` extension. `frontend/tsconfig.node.json` already has `allowImportingTsExtensions: true`; the warning fix does not alter the isolation configuration.
-- The Doctor transcript was supplied in chat; no machine-readable Doctor artifact was uploaded. The earlier full-suite benchmark JSON is also local to the user's machine.
+- User supplied the mixed-isolation full-suite result: 302 test files passed, 3 skipped; 3,696 tests passed, 8 skipped; zero unhandled errors.
+- Vitest terminal duration: 55.27 s. Benchmark process wall time: **55.86 s** across 305 files / 3,704 tests.
+- Compared with the immediately preceding full-suite result (65.05 s process wall), this is 9.19 s / **14.1% lower**. This is an observed one-run comparison, not a fully isolated attribution to one setting. The unit-only Doctor experiment separately measured `isolate: false` at 4.74 s vs 9.63 s isolated, minimum of three runs, with two shuffled validation passes.
+- Vitest duration shares: environment 57%, import 17%, tests 15%, transform 9%, setup 1%, worker 1%.
+- Summed module phases (parallel-worker aggregates, not wall time): environment setup 83.37 s; module collection/imports 38.70 s; tests/hooks 22.59 s; setup files 1.35 s; runner preparation 0.97 s. The sum (146.98 module-seconds) overlaps across workers and must not be interpreted as wall time.
+- Local benchmark report: `frontend/.vitest/test-suite-benchmark/2026-12-03T22-06-00-581Z-50271.json`. The user supplied terminal output only; the raw JSON is not present in the repository or accessible in this session.
+- The terminal output did not include `git rev-parse HEAD`; the run was supplied after the mixed-isolation config was committed. Confirm the exact local HEAD before claiming it tested any later source commit.
 
-### Current decision and next proof obligation
+### Current decision and next executable experiment
 
-- The configuration now scopes `isolate: false` to `unit-node` only. Root isolation remains true, so `integration` and `e2e-node` remain isolated. Do not extrapolate the Doctor result to either project.
-- A static conflict graph is not warranted for `unit-node` after Doctor's two shuffled passes succeeded. If a later run reveals an order-dependent failure, inspect the actual shared mutable module/global state before defining graph edges; shared imports alone are not conflicts.
-- **Still required:** run the complete suite once on this committed mixed-isolation configuration using `npm run perf:test-suite` from `frontend/`. The prior 65.05 s run predates this configuration change; it is not the final correctness result. Preserve the resulting raw report and distinguish it from the project-only Doctor timing.
-- Hosted `frontend-static-ci` run [#78](https://github.com/KodBena/LengYue/actions/runs/47212629177) passed for performance configuration commit `25819a3`; run [#79](https://github.com/KodBena/LengYue/actions/runs/47213056779) passed for documentation checkpoint `877dc36`; and run [#80](https://github.com/KodBena/LengYue/actions/runs/47213206037) passed for source commit `503252d` (explicit `.ts` import). The later worklog-only checkpoints do not have separate workflow runs.
-- No tests, benchmarks, or builds were executed by this assistant session. The user supplied both terminal measurement summaries. No local worktree is available here.
+- The mixed config has now completed a clean full-suite run: no failures, no unhandled errors, and all 3,704 selected tests accounted for (3,696 pass / 8 skip). The earlier full-suite proof obligation is discharged for the run's actual local HEAD.
+- The remaining measured cost is environment creation: it is 57% of Vitest's duration breakdown. There are 163 jsdom integration files (178 integration total, 15 Node overrides).
+- **Next candidate: project-scoped `vmThreads` for `integration`.** Vitest 5.1.2 documents `vmThreads` as creating the test environment once per worker while retaining a fresh VM context/window per file. That targets the repeated jsdom setup without opting into shared test state. The earlier full-suite VM-pool failure occurred in `tests/unit/useAutoPopoverPerf-disconnect-autostop.test.ts` (which imports `useAutoPopoverPerf.ts` and opts into jsdom), so the integration-only probe excludes that known failure site.
+- Run from `frontend/`: `npx vitest doctor --project integration`. It selects only the integration project for candidate runs and can evaluate `vmThreads`, `vmForks`, the shared-state candidate, persistent transformed-module cache, and worker-count probes. The no-isolation candidate is expected to encounter the previously observed `autonomous-srs.test.ts` problem; do not treat that candidate as viable. The novel evidence sought is whether either VM pool passes the integration project and materially improves its runtime while keeping fresh per-file VM/window isolation.
+- Do not change `integration`'s pool unless the project-scoped candidate passes and gives a material improvement. If it does, verify the complete suite once on the mixed project-pool configuration before accepting it. If it fails, retain the failure trace and inspect the actual VM incompatibility; do not patch assertions or fake APIs just to make the pool candidate green.
+- Vitest 5.1.2 references:
+  - [Improving performance — DOM environments and VM pools](https://github.com/vitest-dev/vitest/blob/v5.1.2/docs/guide/improving-performance.md#test-environments)
+  - [Pool configuration — VM pool caveats](https://github.com/vitest-dev/vitest/blob/v5.1.2/docs/config/pool.md)
+  - [Doctor implementation — project filter and candidate execution](https://github.com/vitest-dev/vitest/blob/v5.1.2/packages/vitest/src/node/cli/doctor.ts)
+- The extensionless-import warning from Doctor was separately fixed in `503252dd108e45c05d90cbbe9da68cf8a79e7fd9` by adding the `.ts` extension; hosted static CI run #80 passed for that source commit.
+- No tests, benchmarks, builds, or Doctor runs were executed by this assistant session. The user supplied the terminal results; no local worktree is available here.
 
 ### Objective and invariants
 
@@ -306,4 +309,17 @@ The detailed interpretation and corrections are in [test-suite-benchmark-baselin
 - The complete test suite has still not been run on the mixed-isolation config. The outstanding command remains `npm run perf:test-suite` from `frontend/`.
 - PR #519 is still open; GitHub returned `mergeable: null` / `mergeable_state: unknown` while recalculating after the last update. No merge was attempted.
 - The previously verified branch head before this worklog-only refresh was `7363e9caa313d2e2e0589566039d880c8901e832`. This refresh appends only the handoff record; verify the live branch ref on resumption.
+
+
+
+### 2026-12-03 — full-suite mixed-isolation verification and next candidate
+
+- User supplied a full-suite result after the scoped `unit-node isolate: false` change: 302 files passed, 3 skipped; 3,696 tests passed, 8 skipped; zero unhandled errors. Vitest duration 55.27 s; benchmark process wall time 55.86 s; 305 files / 3,704 tests.
+- Compared with the previous user-supplied 65.05 s process-wall result, the latest observed run is 9.19 s faster (14.1%). This is a one-run before/after comparison. Do not claim the entire delta is causally attributable to the isolation override, although the separate three-run unit Doctor result supports that optimization independently.
+- New reporter sums: environment setup 83.37 s; collection/imports 38.70 s; tests/hooks 22.59 s; setup files 1.35 s; runner preparation 0.97 s. These are parallel-worker aggregate module seconds, not additive wall time. Terminal duration attributed 57% to environment, 17% import, 15% tests, 9% transform, and 2% setup/worker.
+- Report path is local: `frontend/.vitest/test-suite-benchmark/2026-12-03T22-06-00-581Z-50271.json`. Raw report not uploaded. The transcript did not identify the exact local Git HEAD; verify before relying on it as an immutable revision-bound test record.
+- Assessed the next opportunity. The environment remains the largest measured phase and 163 of 178 integration files still use jsdom. Vitest 5.1.2 `vmThreads` is specifically intended to create the DOM environment once per worker while preserving a fresh VM context/window per file.
+- The earlier full-suite VM-pool failure site is isolated in `tests/unit/useAutoPopoverPerf-disconnect-autostop.test.ts`, which is outside the integration project. Therefore an integration-only Doctor run is a distinct, high-value experiment, not a repetition of the known failure.
+- Next: from `frontend/`, run `npx vitest doctor --project integration`. Capture per-candidate results and exact failures. Do not change integration pool until VM candidate correctness and material performance benefit are established; if adopted, run the complete suite on the new project-pool configuration.
+- No config change was made for this hypothesis. No tests/benchmarks were run by this assistant; all run evidence is user-supplied.
 

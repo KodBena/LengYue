@@ -360,6 +360,24 @@ passes succeeded. If subsequent execution exposes order-dependent state
 contamination, inspect the concrete shared mutable module/global state before
 defining conflict edges; common imports alone are not evidence of conflict.
 
+#### Next targeted environment experiment: integration VM pool
+
+The mixed-isolation full suite subsequently passed: 302 files passed / 3 skipped; 3,696 tests passed / 8 skipped; zero unhandled errors. Process wall time was 55.86 s (Vitest duration 55.27 s), versus 65.05 s in the preceding full-suite run: an observed 14.1% reduction. Treat this as a one-run before/after result, not a complete causal attribution.
+
+The latest Vitest duration breakdown attributes 57% to environment setup. The current matrix has 163 integration files on jsdom (178 integration files, 15 per-file Node overrides). This makes the integration project's environment lifecycle the largest remaining target.
+
+Vitest 5.1.2 documents `vmThreads` as creating the environment once per worker while retaining a fresh VM context and `window` per test file. It is therefore a candidate for reducing repeated jsdom construction without disabling per-file isolation. The previous whole-suite VM-pool failure occurred in `tests/unit/useAutoPopoverPerf-disconnect-autostop.test.ts`, outside the integration project. Test the project separately:
+
+```sh
+npx vitest doctor --project integration
+```
+
+Run it from `frontend/`. Doctor's project filter is passed to its candidate runs; the experiment can compare VM pools and probe worker counts for integration without rerunning the known unit-project failure. Doctor also reports the shared-state candidate (which is expected to encounter the previously observed `autonomous-srs.test.ts` failure) and may test its persistent module cache candidate. The primary question is whether `vmThreads` or `vmForks` passes integration and improves wall time while retaining fresh per-file VM/window state.
+
+Do not change integration's pool unless the scoped candidate passes and gives a material improvement. If it does, run the complete suite on the mixed project-pool configuration. VM pools introduce cross-realm identity and memory-retention risks; see the [pinned Vitest performance guide](https://github.com/vitest-dev/vitest/blob/v5.1.2/docs/guide/improving-performance.md#test-environments) and [pool caveats](https://github.com/vitest-dev/vitest/blob/v5.1.2/docs/config/pool.md). Do not patch tests or emulate APIs merely to force a VM candidate to pass.
+
+
+
 
 ### `@firefox-devtools/profiler-cli`
 
