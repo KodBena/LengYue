@@ -1,9 +1,9 @@
 /**
  * src/composables/board/pv-playback-state.ts
  *
- * Pure state transitions for the manual PV-preview session. The cursor is a
- * prefix length in the PV line; the captured frame preserves non-prefix
- * animation modes until the user takes the first manual step.
+ * Pure state transitions for the manual PV-preview session. Manual display
+ * is either the exact captured frame (preserving non-prefix window mode) or
+ * a cursor-controlled PV prefix.
  *
  * License: Public Domain (The Unlicense)
  */
