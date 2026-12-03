@@ -40,12 +40,11 @@ if (nodeMajor !== 26) {
 }
 
 const timestamp = new Date().toISOString();
-const fileTimestamp = timestamp.replaceAll(':', '-').replaceAll('.', '-');
+const fileTimestamp = `${timestamp.replaceAll(':', '-').replaceAll('.', '-')}-${process.pid}`;
 const outputDirectory = join(frontendRoot, '.vitest', 'test-suite-benchmark');
 const rawReportPath = join(outputDirectory, `${fileTimestamp}.vitest.json`);
 const reportPath = join(outputDirectory, `${fileTimestamp}.json`);
 const vitestCliPath = join(frontendRoot, 'node_modules', 'vitest', 'vitest.mjs');
-const vitestPackagePath = join(frontendRoot, 'node_modules', 'vitest', 'package.json');
 const reporterPath = fileURLToPath(
   new URL('./vitest-benchmark-reporter.mjs', import.meta.url),
 );
@@ -62,6 +61,20 @@ function gitOutput(args) {
   }
 }
 
+function packageVersion(packageName) {
+  const packagePath = join(
+    frontendRoot,
+    'node_modules',
+    ...packageName.split('/'),
+    'package.json',
+  );
+  try {
+    return JSON.parse(readFileSync(packagePath, 'utf8')).version;
+  } catch {
+    return null;
+  }
+}
+
 function optionalNpmVersion() {
   const result = spawnSync('npm', ['--version'], {
     cwd: frontendRoot,
@@ -71,14 +84,19 @@ function optionalNpmVersion() {
   return result.status === 0 ? result.stdout.trim() : null;
 }
 
-if (!existsSync(vitestCliPath) || !existsSync(vitestPackagePath)) {
+if (!existsSync(vitestCliPath)) {
   console.error('Vitest is not installed. Run npm ci in frontend/ first.');
+  process.exit(2);
+}
+
+const gitCommit = gitOutput(['rev-parse', 'HEAD']);
+if (!gitCommit) {
+  console.error('Could not identify the Git commit; run this inside a repository checkout.');
   process.exit(2);
 }
 
 mkdirSync(outputDirectory, { recursive: true });
 
-const vitestPackage = JSON.parse(readFileSync(vitestPackagePath, 'utf8'));
 const cpuList = cpus();
 const startedAt = new Date().toISOString();
 const start = performance.now();
@@ -124,9 +142,12 @@ const machine = {
   osRelease: release(),
   architecture: process.arch,
   cpuModel: cpuList[0]?.model ?? null,
+  cpuSpeedMHz: cpuList[0]?.speed ?? null,
   logicalCpuCount: cpuList.length,
   availableParallelism: availableParallelism(),
   totalMemoryBytes: totalmem(),
+  ci: Boolean(process.env.CI),
+  nodeOptionsPresent: Boolean(process.env.NODE_OPTIONS),
 };
 
 const report = {
@@ -136,14 +157,19 @@ const report = {
   finishedAt,
   wallTimeMs,
   git: {
-    commit: gitOutput(['rev-parse', 'HEAD']),
+    commit: gitCommit,
     branch: gitOutput(['rev-parse', '--abbrev-ref', 'HEAD']),
     workingTreeDirty: Boolean(
       gitOutput(['status', '--porcelain', '--untracked-files=no']),
     ),
   },
   machine,
-  vitestVersion: vitestPackage.version,
+  dependencyVersions: Object.fromEntries(
+    ['vitest', 'vite', 'jsdom', 'vue', '@vue/test-utils'].map((name) => [
+      name,
+      packageVersion(name),
+    ]),
+  ),
   invocation: {
     command: 'vitest run',
     testFileSelection: 'vite.config.ts include: tests/**/*.test.ts',
@@ -164,7 +190,7 @@ if (existsSync(rawReportPath)) rmSync(rawReportPath);
 
 console.log('');
 console.log(`Benchmark report: ${relative(frontendRoot, reportPath)}`);
-console.log(`Vitest version: ${vitestPackage.version}`);
+console.log(`Vitest version: ${report.dependencyVersions.vitest ?? 'unknown'}`);
 console.log(`Process wall time: ${(wallTimeMs / 1000).toFixed(2)} s`);
 
 if (vitestReport) {
@@ -182,6 +208,11 @@ if (vitestReport) {
 
 if (reporterError) console.error(reporterError);
 if (child.error) console.error(child.error);
-if (child.status !== 0 || !vitestReport || vitestReport.reason !== 'passed') {
-  process.exitCode = 1;
+if (
+  child.status !== 0 ||
+  !vitestReport ||
+  vitestReport.reason !== 'passed' ||
+  vitestReport.summary.moduleCount === 0
+) {
+  process.exitCode = child.signal === 'SIGINT' ? 130 : 1;
 }

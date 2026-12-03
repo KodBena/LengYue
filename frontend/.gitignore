@@ -1,4 +1,3 @@
-.vitest/test-suite-benchmark/
 # This file is TRACKED — deliberately. It originally carried a literal
 # `.gitignore` entry that made it self-ignoring: invisible in status,
 # never committed, and therefore absent from every fresh git worktree.
@@ -50,3 +49,6 @@ layout-audit-report.json
 style-tokens-audit-report.json
 
 # Vitest suite benchmark output is machine-local diagnostic data.
+
+# Vitest suite benchmark output is machine-local diagnostic data.
+.vitest/test-suite-benchmark/

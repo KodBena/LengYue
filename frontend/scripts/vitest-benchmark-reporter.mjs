@@ -16,10 +16,10 @@ function roundedMs(value) {
 }
 
 function portableModuleId(moduleId) {
-  const normalized = String(moduleId).replaceAll('\\', '/');
+  const normalized = String(moduleId).replaceAll('\\\\', '/');
   if (!isAbsolute(normalized)) return normalized;
 
-  const projectRelative = relative(process.cwd(), normalized).replaceAll('\\', '/');
+  const projectRelative = relative(process.cwd(), normalized).replaceAll('\\\\', '/');
   if (projectRelative !== '..' && !projectRelative.startsWith('../')) {
     return projectRelative;
   }
@@ -94,6 +94,22 @@ function collectModule(testModule) {
   };
 }
 
+function rankFiles(modules, phase) {
+  return modules
+    .slice()
+    .sort((left, right) =>
+      (right.phasesMs[phase] ?? 0) - (left.phasesMs[phase] ?? 0),
+    )
+    .slice(0, 30)
+    .map((module) => ({
+      file: module.file,
+      environment: module.environment,
+      workerId: module.workerId,
+      state: module.state,
+      durationMs: module.phasesMs[phase],
+    }));
+}
+
 export default {
   onTestRunEnd(testModules, unhandledErrors, reason) {
     const reportPath = process.env.VITEST_BENCHMARK_REPORT_PATH;
@@ -157,6 +173,11 @@ export default {
       reason,
       summary,
       phaseSumsAcrossModulesMs,
+      slowestFiles: {
+        environmentSetup: rankFiles(modules, 'environmentSetup'),
+        moduleCollectionAndImports: rankFiles(modules, 'moduleCollectionAndImports'),
+        testsAndHooks: rankFiles(modules, 'testsAndHooks'),
+      },
       timingNotes: [
         'Phase sums aggregate work across test modules and parallel workers; they are not wall-clock durations and can exceed process wall time.',
         'Module testsAndHooks includes the accumulated duration of tests and hooks. Individual test durations are recorded separately.',
