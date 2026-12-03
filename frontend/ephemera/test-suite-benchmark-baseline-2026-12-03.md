@@ -184,3 +184,35 @@ npm run perf:test-suite
 ```
 
 The existing assertions, test selection, Node/JSDOM assignments, and per-file isolation remain unchanged. The Node-environment pilot is retained: all 20 selected engine test files executed successfully under Node in its own full-suite run.
+
+
+## Node-first unit environment split — implemented candidate (2026-12-03)
+
+At the current performance-branch head, Vitest's test-subject tiers and host environments are configured as separate axes. The project include patterns are disjoint and cover the configured test tree:
+
+| Project | Modules | Default environment | Exceptions |
+|---|---:|---|---|
+| `unit-node` | 123 | Node | 11 files explicitly request jsdom |
+| `integration-jsdom` | 178 | jsdom | none |
+| `e2e-node` | 3 | Node | existing Node directives retained |
+| **Total** | **304** | | |
+
+The 11 DOM-dependent unit files kept in jsdom are:
+
+- `KeybindingRow-capture-affordance.test.ts`
+- `analysis-tabs-reorder-column.test.ts`
+- `knob-slider-measure.test.ts`
+- `useAutoPopoverPerf-disconnect-autostop.test.ts`
+- `settings-registry-geometry.test.ts`
+- `useFixedAnchoredPopover.test.ts`
+- `contrast-text-attribute.test.ts`
+- `layout-audit-key-stability.test.ts`
+- `composables/useModalKeyboard.test.ts`
+- `charts/card-tree-echarts.test.ts`
+- `composables/chrome/useLytFitAssertion.test.ts`
+
+This leaves **112 unit modules under Node** and moves **91 modules** from the prior jsdom default to Node. The inventory distinguished actual browser-host use (DOM construction/querying, SFC mounting, window event dispatch, or DOM-backed theme access) from comments and source-text assertions that merely mention browser APIs. Vue reactivity by itself does not require jsdom.
+
+The previous candidate's jsdom environment-setup median was approximately 515 ms per module. At that median, 91 fewer jsdom initializations correspond to about **46.9 seconds less summed environment-setup work** (91 × 515 ms). This is an aggregate diagnostic estimate, **not a wall-time prediction**: module diagnostics overlap across workers. The new project split has not yet been run as a full suite at this revision, so correctness and actual wall-time effects remain unverified.
+
+The shared execution settings remain `pool: 'threads'`, `isolate: true`, `globals: false`; assertions, test counts, setup file, and test selection are unchanged. The setup file only installs its guarded Node compatibility shims where the host lacks them; jsdom projects already provide those APIs.
