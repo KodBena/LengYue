@@ -2,22 +2,46 @@
 
 ## Resume here — 2026-12-03
 
-### Repository and branch
+### Repository, branch and PRs
 
 - Repository: KodBena/LengYue.
-- Active implementation branch: perf/test-suite-environment-setup.
-- Pull request: [#519 — Speed up frontend tests with isolated threads and a Node-first test matrix](https://github.com/KodBena/LengYue/pull/519), targeting main.
-- Main was verified at 4402ab4598056318267a3a78df14fb06a841bb20, the same base SHA recorded by PR #519.
-- Recovery checkpoint: f2ed43d41de438f6ccb5e650f3ee15e57e121aa6 (worklog and root AGENTS continuity directive committed; no test implementation changes in that checkpoint).
-- Current project-benchmark selector implementation: this follow-on change adds typed single-project selection to the benchmark runner; its commit and verification status are recorded in the chronological log below.
-- The selector now derives its project vocabulary from `frontend/scripts/vitest-project-names.ts`, shared with `frontend/vite.config.ts`; the change eliminating duplicated project-name literals is recorded in the latest chronological entry.
-- Latest branch head before this checkpoint: `5c54eb3dfc7199001d79f73cfb3882bdb4842925` (README isolation guidance and worklog update; no test/configuration behavior changed).
-- Latest code-bearing head with passing static CI remains `1df8bea6d20225aea3f15823652a9a27d56deb8f`; frontend-static-ci run #70 passed typecheck, lint, and production build. Later commits have changed documentation only.
-- The user supplied a newer aggregate run; its details and limitations are recorded under Established measurements below. The raw report was not uploaded, so per-file diagnostics cannot be inspected here.
-- Latest code-bearing head with passing static CI: `1df8bea6d20225aea3f15823652a9a27d56deb8f`; frontend-static-ci run [#70](https://github.com/KodBena/LengYue/actions/runs/47210166418) passed (typecheck, lint, production build).
-- The GitHub-backed editing session does not expose a local worktree, so dirty/clean local status is not observable. I did not execute tests or benchmarks in this session; the latest benchmark result was supplied by the user.
-- Related, separate documentation PR: [#520 — Correct frontend test-tier and environment guidance](https://github.com/KodBena/LengYue/pull/520). It is stacked on PR #519 and replaces stale frontend test-authoring guidance with frontend/tests/AGENTS.md. Merge #519 before #520. Its base was cbf1f741 when last inspected; it may need to absorb subsequent commits on this branch before merge.
-- The performance branch's latest known hosted check at the resumed code baseline was frontend-static-ci run [#47195406932](https://github.com/KodBena/LengYue/actions/runs/47195406932), completed successfully. This workflow checks installation, typecheck, lint, and build; it does not run the Vitest suite.
+- Active branch: perf/test-suite-environment-setup.
+- Current branch HEAD at this checkpoint: fff6f35dfb159084cee90a43f83e8dccd517179e.
+- PR #519: [Speed up frontend tests with isolated threads and a Node-first test matrix](https://github.com/KodBena/LengYue/pull/519), targeting main; currently open and mergeable.
+- Main base SHA recorded by PR #519: 4402ab4598056318267a3a78df14fb06a841bb20.
+- Latest code-bearing revision with passing static CI: 1df8bea6d20225aea3f15823652a9a27d56deb8f; frontend-static-ci run [#70](https://github.com/KodBena/LengYue/actions/runs/47210166418) passed locked install, strict typecheck (including benchmark contract tests), lint, and production build. Later branch commits changed documentation/worklog only.
+- PR #520: [Correct frontend test-tier and environment guidance](https://github.com/KodBena/LengYue/pull/520), a separate stacked PR on docs/frontend-test-tier-guidance. It remains separate from #519 and should follow #519.
+- The GitHub-backed editing session does not expose a local worktree, so dirty/clean local status is not observable.
+
+### Current execution design
+
+- Vitest 5.1.2; pool = threads; isolate = true; globals = false.
+- Three disjoint projects: unit-node (tests/unit/**/*.test.ts, default Node), integration (tests/integration/**/*.test.ts, default jsdom), e2e-node (tests/e2e/**/*.test.ts, default Node).
+- Current tree: 305 modules = 124 unit + 178 integration + 3 E2E; effective host matrix is 131 Node + 174 jsdom. Eleven unit files retain jsdom directives; fifteen integration files use Node.
+- The 15 renderless integration tests use tests/integration/with-setup.ts, based on Vue's public createRenderer API and a typed in-memory host tree. This supplies real component lifecycle semantics, not DOM/layout behavior.
+- All three projects still have isolate = true. No isolation setting has been relaxed.
+- Project-level benchmark selector is implemented. Full-suite aggregate remains npm run perf:test-suite; project runs use npm run perf:test-suite -- --project unit-node|integration|e2e-node. See frontend/README.md.
+
+### Latest supplied measurement
+
+- User's latest full-suite run: 65.05 s wall time; 305 modules; 3,704 tests; 0 unhandled errors.
+- Summed module phases: environment setup 85.96 s; collection/imports 44.07 s; tests/hooks 24.04 s; setup files 2.36 s; runner preparation 1.59 s. These overlap across workers and are not wall-time components.
+- The current effective host census is 174 jsdom and 131 Node modules. The environment sum is approximately 494 ms per jsdom module (85.96 s / 174), consistent with the earlier jsdom setup distribution. Collection/imports is the next optimization target after environment setup.
+- Local report path: .vitest/test-suite-benchmark/2026-12-03T21-41-25-011Z-47902.json. It was supplied as terminal output only; the raw report is not in the repository or accessible in this session.
+
+### Isolation decision and next executable step
+
+- A previous whole-suite isolate=false candidate failed with an unhandled Vue runtime rejection in tests/integration/autonomous-srs.test.ts. This does not establish that the isolated unit-node project also needs isolation.
+- Vitest 5.1.2's own Doctor supports project selection and compares isolate=false for that project. It validates the candidate using two shuffled file-order passes with distinct seeds. Exact implementation sources:
+  - https://github.com/vitest-dev/vitest/blob/v5.1.2/packages/vitest/src/runtime/runBaseTests.ts
+  - https://github.com/vitest-dev/vitest/blob/v5.1.2/packages/vitest/src/node/cli/doctor.ts
+  - https://github.com/vitest-dev/vitest/blob/v5.1.2/docs/guide/cli.md
+- Next command, from frontend/: npx vitest doctor --project unit-node.
+- Record baseline and isolate=false wall times, whether the candidate passes, its shuffled-order validation verdict, and worker-count recommendations.
+- Do not change the checked-in isolate=true settings unless the unit-node candidate passes shuffled validation and demonstrates a material wall-time improvement. Do not extrapolate the result to integration or E2E.
+- A static conflict graph is deferred unless the scoped shuffle experiment fails and reveals concrete inter-file conflicts. Shared imports alone do not define conflict edges; the graph would need shared mutable module/global state, including mocks, dynamic imports, and cleanup effects.
+- No tests or benchmarks were executed by this assistant session. The user supplied the latest aggregate measurement.
+
 
 ### Objective and invariants
 
@@ -234,3 +258,10 @@ The detailed interpretation and corrections are in [test-suite-benchmark-baselin
 - No tests or benchmarks were executed by this session. User's raw JSON was not uploaded. The latest code-bearing revision validated by static CI remains `1df8bea` (run #70); subsequent commits in this branch are documentation-only.
 - Next executable command, from frontend/: `npx vitest doctor --project unit-node`. Retain baseline, isolate=false timing, shuffled-order verdict, and worker-count recommendation. If this candidate fails, inspect the exact failing files before constructing a mutable-state conflict graph.
 
+
+
+### 2026-12-03 — authoritative resume header refreshed
+
+- Current branch HEAD before this worklog-only checkpoint: `fff6f35dfb159084cee90a43f83e8dccd517179e`.
+- Replaced stale duplicate recovery-era head/status lines with one authoritative Resume section: current branch tip, last code-bearing CI-verified revision, current 305-module host matrix, latest user-supplied benchmark, isolation decision, and the exact Doctor command.
+- No source, configuration, or test implementation changed. No tests or benchmark were run.
