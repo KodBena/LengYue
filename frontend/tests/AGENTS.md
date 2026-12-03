@@ -21,7 +21,7 @@ never in the dark about whether the collaborator has actually seen the
 document. Documentation must never be consumed partially.
 
 The local form for frontend test-authoring: this file, the umbrella
-`CLAUDE.md`, `frontend/CLAUDE.md`, the existing fakes under
+`AGENTS.md`, `frontend/CLAUDE.md`, the existing fakes under
 `tests/fakes/` when extending or mirroring them, the composable or
 service under test in full, and any cited fixture or helper file are
 read end to end before authoring — not skimmed for keywords, not
