@@ -1,0 +1,114 @@
+# Frontend test-suite performance — resumable work log
+
+## Resume here — 2026-12-03
+
+### Repository and branch
+
+- Repository: KodBena/LengYue.
+- Active implementation branch: perf/test-suite-environment-setup.
+- Pull request: [#519 — Speed up frontend tests with isolated threads and a Node-first test matrix](https://github.com/KodBena/LengYue/pull/519), targeting main.
+- Main was verified at 4402ab4598056318267a3a78df14fb06a841bb20, the same base SHA recorded by PR #519.
+- Code baseline at the point this work was resumed: cbf1f741d51e691260fa8c1b261bca39aad25c98. The continuity checkpoint being added here is documentation-only; it does not alter the test implementation.
+- Related, separate documentation PR: [#520 — Correct frontend test-tier and environment guidance](https://github.com/KodBena/LengYue/pull/520). It is stacked on PR #519 and replaces stale frontend test-authoring guidance with frontend/tests/AGENTS.md. Merge #519 before #520. Its base was cbf1f741 when last inspected; it may need to absorb subsequent commits on this branch before merge.
+- The performance branch's latest known hosted check at the resumed code baseline was frontend-static-ci run [#47195406932](https://github.com/KodBena/LengYue/actions/runs/47195406932), completed successfully. This workflow checks installation, typecheck, lint, and build; it does not run the Vitest suite.
+
+### Objective and invariants
+
+Optimize the configured frontend Vitest suite without changing test assertions, test selection, retry semantics, regression thresholds, or the per-file isolation guarantee. Treat measurements as evidence with explicit scope, not as permission to weaken correctness. Preserve failed/inconclusive experiment records. Do not repeat a benchmark merely to regenerate a result already established on the same code and machine; first establish that the candidate or question is materially different.
+
+### Current implementation
+
+The current frontend/vite.config.ts uses:
+
+- pool = threads;
+- isolate = true;
+- globals = false;
+- three disjoint Vitest projects covering tests/**/*.test.ts:
+  - unit-node: tests/unit/**/*.test.ts, default Node;
+  - integration: tests/integration/**/*.test.ts, default jsdom;
+  - e2e-node: tests/e2e/**/*.test.ts, default Node.
+
+The checked-in matrix describes 304 modules: 123 unit, 178 integration, and 3 E2E. Eleven unit files retain jsdom directives because they require actual DOM/SFC/window/theme behavior. Fifteen integration files opt into Node because they use renderless composable/service lifecycle, not DOM behavior. tests/integration/with-setup.ts now uses Vue's public createRenderer API with a typed in-memory host tree: it preserves component setup, mounted/unmounted hooks, and effect-scope disposal, but is not a DOM emulator. The matrix therefore classifies 130 modules as Node and 174 as jsdom. Per-file isolation remains enabled in every project.
+
+The fifteen Node integration candidates are:
+- useCardTreeData.test.ts
+- useEngineUriEditor.test.ts
+- useIntervalSummary.test.ts
+- useForestNavigation.test.ts
+- useAnalysisProjection.test.ts
+- useMoveDeltaAnnotation.test.ts
+- workspace-load-gate.test.ts
+- use-pv-animation-manual-preview.test.ts
+- useIntervalSummary-kernel-witness.test.ts
+- useForestBrowsePolicy.test.ts
+- useStencilCoverAnnotation.test.ts
+- workspace-save-gate.test.ts
+- useAnalysisTimeline-branch-range-memory.test.ts
+- auth-lifecycle.test.ts
+- sync-service-future-version.test.ts
+
+The eleven jsdom unit exceptions are documented in the benchmark baseline report and, in the stacked documentation PR, frontend/tests/AGENTS.md. Do not infer the host from the test's directory alone; the project default plus per-file directives determine it.
+
+### Established measurements — do not conflate these runs
+
+1. Original benchmark baseline:
+   - Raw report: frontend/ephemera/2026-12-03T14-58-15-762Z-34586.json.
+   - 92.634 s wall time; 303 modules; 3,693 tests (3,685 passed, 8 skipped); zero failures, unhandled errors, collection errors, flaky tests, or retries.
+   - Effective environment attribution was later corrected: 300 modules jsdom, 3 Node (the Node files were entirely skipped in that run).
+
+2. Pure-engine Node pilot:
+   - Raw report: frontend/ephemera/2026-12-03T19-09-29-696Z-37893.json.
+   - Candidate code revision c401c507606048dc038b6aeac4df5e94c5490657; 90.082 s wall time; 304 modules; 3,697 tests (3,689 passed, 8 skipped); zero failures or runtime/collection errors.
+   - For the 20 changed engine modules, summed environment setup fell from 10,437.589 ms to 7.028 ms. The observed whole-suite wall-time difference was 2.75% in one run and is explicitly inconclusive; concurrent per-module phase sums are not wall-clock components.
+
+3. Vitest Doctor pool comparison on Vitest 5.1.2:
+   - forks + isolation: 84.62 s, passed.
+   - threads + isolation: 72.85 s, passed (13.9% faster than Doctor's own baseline).
+   - vmThreads and vmForks failed at useAutoPopoverPerf.ts around performance.mark(..., { detail }); the supplied trace omitted the actual exception, so the precise incompatibility remains unclassified.
+   - isolate: false failed with an unhandled Vue runtime rejection during unmount in autonomous-srs.test.ts. This is not a passing candidate and must not be hidden with retries or assertion changes.
+   - The selected threads pool preserves per-file isolation. These Doctor timings are a distinct measurement from the custom-reporter runs above and must not be mixed into one comparison.
+
+4. Environment-split setup-cost estimate:
+   - In the earlier full-suite report at c401c507..., 91 newly Node-compatible unit modules summed to 48,114.234 ms of jsdom environment setup; the 15 renderless integration candidates added 8,070.721 ms. The combined 56,184.955 ms is accumulated module diagnostic time, not removable wall time or a wall-time prediction.
+
+The detailed interpretation and corrections are in [test-suite-benchmark-baseline-2026-12-03.md](./test-suite-benchmark-baseline-2026-12-03.md). That report and its raw JSON artifacts are the measurement record; this file is the execution/resumption log.
+
+### Verification status and next proof obligation
+
+- Static frontend CI was green at the resumed branch head (run #47195406932).
+- The complete suite has not yet been recorded at the final combined configuration of isolated threads plus the 3-project Node/jsdom matrix. PR #519 explicitly leaves this as pending.
+- No local test or benchmark was run during this recovery session: this execution environment had no LengYue checkout. Remote repository state was inspected through GitHub. Do not describe this session as having run the suite.
+- A full run on the final matrix would be new evidence, not a repetition of the known Doctor pool comparison or the earlier 20-file Node pilot. However, do not automatically repeat any unchanged benchmark whose performance is already known. First check whether the maintainer has supplied a result from the final head. If that final-matrix run is still genuinely absent and is required for acceptance, the command is npm run perf:test-suite from frontend/. It runs the configured selection once and emits a machine-local report under frontend/.vitest/test-suite-benchmark/. Preserve the report and distinguish this run from all prior measurements.
+- Do not merge PR #519 until the correctness/verification gate has an explicit disposition. PR #520 remains dependent on #519.
+
+### Important files
+
+- Configuration: frontend/vite.config.ts.
+- Benchmark entry point: frontend/scripts/test-suite-benchmark.mjs.
+- Typed reporter: frontend/scripts/vitest-benchmark-reporter.ts.
+- Effective-environment parser and tests: frontend/scripts plus frontend/tests/unit/scripts/vitest-benchmark-environment.test.ts.
+- Node compatibility setup: frontend/tests/setup.ts.
+- Renderless lifecycle helper: frontend/tests/integration/with-setup.ts.
+- Detailed report: frontend/ephemera/test-suite-benchmark-baseline-2026-12-03.md.
+- Raw baseline and pilot reports: the two JSON paths listed above.
+- Project guidance update: PR #520, frontend/tests/AGENTS.md.
+
+### Executable resume sequence
+
+1. Read this file and the detailed benchmark baseline report before changing the performance branch.
+2. Verify the current remote branch head and PR #519 status; do not assume the recorded SHA is still HEAD.
+3. Check whether a final-matrix suite result already exists (maintainer-provided report or a later committed report). Do not rerun an already-known measurement.
+4. Review the current code/configuration and any new CI results against the invariants above. If the final-matrix full-suite run is still the sole unmet acceptance condition, coordinate its single execution on the exact current head and retain its raw report.
+5. Update this worklog after each material step and before ending the session. Keep PR #519 and the dependent #520 relationship explicit.
+
+## Chronological log
+
+### 2026-12-03 — recovery after conversation/harness loss
+
+- Reconstructed the active work from GitHub rather than assuming the chat transcript was complete.
+- Confirmed PR #519 is open on perf/test-suite-environment-setup; latest code/documentation head before this checkpoint was cbf1f741d51e691260fa8c1b261bca39aad25c98.
+- Confirmed PR #520 is a separate open documentation correction stacked on #519.
+- Inspected the latest branch commits, current Vitest configuration, benchmark baseline analysis, changed-file list, and hosted workflow result.
+- Found that prior performance measurements were already written into the detailed baseline report, but there was no dedicated resumable worklog.
+- No test/benchmark was rerun. No code/configuration behavior was changed during this recovery.
+- Added the repository-wide session-continuity worklog rule to root AGENTS.md and created this branch-resident worklog so a later session can resume from the repository itself.

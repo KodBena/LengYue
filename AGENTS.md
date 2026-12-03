@@ -1,4 +1,4 @@
-# CLAUDE.md — Umbrella
+# AGENTS.md — Umbrella
 ## Personality & Tone Rules (Swedish Humility / Lagom Style)
 
 - **Default Tone:** Grounded, unpretentious, objective, and measured. Act as a capable but quiet peer, not an over-eager marketer or a self-proclaimed expert.
@@ -431,6 +431,19 @@ for deferrals and closures (including a residual sweep before
 closing any item), and artifact-before-verdict for reviews (a
 verdict whose artifact cannot be produced on demand is treated as
 no verdict).
+
+## Session continuity worklogs
+
+Any workstream likely to span sessions, involving several investigation or implementation steps, or carrying meaningful reconstruction cost MUST have a worklog committed on the same active feature branch. Start it before substantive work; do not wait until a session is about to end.
+
+The worklog is an execution handoff, not a status memo and not a substitute for the project work-status store:
+
+- Reuse one stable worklog for the workstream. Keep a concise **Resume here** section at the top with the repository, exact working branch, base branch and starting revision, latest verified HEAD, relevant PRs, scope and invariants, current design/contracts, evidence-backed measurements, implemented changes, unresolved proof obligations/risks, and the next concrete steps. Give exact paths, commands, and links to immutable reports and CI runs.
+- Follow it with timestamped chronological entries. Record each material investigation, experiment, decision, code/doc change, commit, test result, failure, and blocker as it happens. State what was deliberately not run and why. Distinguish observation from inference and hypothesis; retain inconclusive and failed experiments rather than editing them out.
+- Update the log after each material work unit and before stopping, handing off, or changing sessions. Commit the checkpoint to the active work branch alongside the work it describes. A truthful committed checkpoint is required; transient chat text, local-only notes, and PR prose are not substitutes.
+- At each checkpoint, identify the verified branch and HEAD, working-tree state when it can be observed, what remains unverified, and a short executable resume sequence. The next session must be able to continue without asking the user to repeat known facts.
+- Keep historical entries append-only. Correct an earlier mistake with a dated correction rather than silently rewriting the record. The current **Resume here** section may be refreshed as the work advances.
+- The log records execution provenance, technical state, evidence, and resumption context. It does not become a second project-wide TODO/status ledger; use the authoritative work-status mechanism for that duty.
 
 ## License
 
