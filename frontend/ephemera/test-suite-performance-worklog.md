@@ -33,7 +33,7 @@ The current frontend/vite.config.ts uses:
   - integration: tests/integration/**/*.test.ts, default jsdom;
   - e2e-node: tests/e2e/**/*.test.ts, default Node.
 
-The checked-in matrix describes 304 modules: 123 unit, 178 integration, and 3 E2E. Eleven unit files retain jsdom directives because they require actual DOM/SFC/window/theme behavior. Fifteen integration files opt into Node because they use renderless composable/service lifecycle, not DOM behavior. tests/integration/with-setup.ts now uses Vue's public createRenderer API with a typed in-memory host tree: it preserves component setup, mounted/unmounted hooks, and effect-scope disposal, but is not a DOM emulator. The matrix therefore classifies 130 modules as Node and 174 as jsdom. Per-file isolation remains enabled in every project.
+The current checked-in tree has 305 modules: 124 unit, 178 integration, and 3 E2E. Eleven unit files retain jsdom directives because they require actual DOM/SFC/window/theme behavior. Fifteen integration files opt into Node because they use renderless composable/service lifecycle, not DOM behavior. tests/integration/with-setup.ts uses Vue's public createRenderer API with a typed in-memory host tree: it preserves component setup, mounted/unmounted hooks, and effect-scope disposal, but is not a DOM emulator. The current matrix therefore classifies 131 modules as Node and 174 as jsdom. Per-file isolation remains enabled in every project.
 
 The fifteen Node integration candidates are:
 - useCardTreeData.test.ts
@@ -75,6 +75,19 @@ The eleven jsdom unit exceptions are documented in the benchmark baseline report
 
 4. Environment-split setup-cost estimate:
    - In the earlier full-suite report at c401c507..., 91 newly Node-compatible unit modules summed to 48,114.234 ms of jsdom environment setup; the 15 renderless integration candidates added 8,070.721 ms. The combined 56,184.955 ms is accumulated module diagnostic time, not removable wall time or a wall-time prediction.
+
+
+
+5. Latest user-supplied full-matrix run (raw report not uploaded):
+   - Local report: .vitest/test-suite-benchmark/2026-12-03T21-41-25-011Z-47902.json.
+   - 65.05 s process wall time; 305 modules; 3,704 tests; 0 unhandled errors.
+   - Summed module phases: environment setup 85.96 s; runner preparation 1.59 s; setup files 2.36 s; module collection/imports 44.07 s; tests/hooks 24.04 s.
+   - These aggregate to 158.02 module-seconds and overlap across workers. Environment setup plus collection/imports account for 130.03 module-seconds (82.3% of the aggregate diagnostic time), not 130.03 seconds of removable wall time.
+   - The current tree has 174 jsdom files and 131 Node files. 85.96 s / 174 = approximately 494 ms of environment setup per jsdom file on average, closely matching the earlier measured jsdom per-file setup distribution. This strongly points to per-file jsdom setup as the largest environment cost, but does not establish a wall-time saving from changing isolation.
+   - The 44.07 s collection/import sum is the next target: with isolate=false, Vitest can retain evaluated modules within a reused worker, avoiding repeated evaluation of shared module graphs. The actual savings depend on overlap between files assigned to the same worker.
+   - Runner preparation (1.59 s) and setup files (2.36 s) are much smaller aggregate targets. Tests/hooks (24.04 s) are execution cost and are not directly removed by worker reuse.
+   - This report was supplied as terminal output only; the raw JSON and its per-file module records are not accessible in this session.
+
 
 The detailed interpretation and corrections are in [test-suite-benchmark-baseline-2026-12-03.md](./test-suite-benchmark-baseline-2026-12-03.md). That report and its raw JSON artifacts are the measurement record; this file is the execution/resumption log.
 
@@ -191,4 +204,19 @@ The detailed interpretation and corrections are in [test-suite-benchmark-baselin
 - Added the resumable worklog link to the PR description. PR #519 remains open and mergeable; no merge was performed.
 - PR [#520](https://github.com/KodBena/LengYue/pull/520) remains a distinct stacked review of test-authoring guidance, based on the performance branch. It documents the subject-scope/host-environment distinction; it does not add project-specific benchmark reporting.
 - No source or test changes were made in this entry. No Vitest suite or performance benchmark was run.
+
+
+
+### 2026-12-03 — isolation cost and scoped validation
+
+- User supplied the latest full-matrix run: 65.05 s wall time, 305 modules, 3,704 tests, zero unhandled errors; environment setup 85.96 s, runner preparation 1.59 s, setup files 2.36 s, collection/imports 44.07 s, tests/hooks 24.04 s (all phase values are sums across parallel modules, not sequential wall time).
+- Current test-tree census from the branch: 124 unit + 178 integration + 3 E2E = 305 modules. Effective host matrix: 131 Node and 174 jsdom (11 unit files and 163 integration files on jsdom; 15 integration files on Node).
+- The environment phase is approximately 494 ms per jsdom module (85.96 s / 174). This matches the earlier per-file jsdom setup measurements and identifies repeated DOM environment construction as a major cost. It is not a wall-time savings estimate.
+- Collection/import is 44.07 aggregate module-seconds. Vitest 5.1.2 source confirms that isolate=true resets the worker's evaluated module registry before each file, while isolate=false retains the worker module graph; mock restoration/reset still occurs at the end of each file. Source: https://github.com/vitest-dev/vitest/blob/v5.1.2/packages/vitest/src/runtime/runBaseTests.ts.
+- Reconstructed the prior blanket no-isolation failure: it occurred in frontend/tests/integration/autonomous-srs.test.ts. That is in the integration project, so it does not prove that unit-node also requires per-file isolation.
+- Vitest 5.1.2's own vitest doctor accepts --project, measures a selected project, tests the isolate=false candidate, and runs two shuffled file-order validation passes with distinct seeds. Source: https://github.com/vitest-dev/vitest/blob/v5.1.2/packages/vitest/src/node/cli/doctor.ts; CLI documentation: https://github.com/vitest-dev/vitest/blob/v5.1.2/docs/guide/cli.md.
+- A static conflict graph is deferred. Shared imports alone are not conflicts; a useful graph needs edges for shared mutable state and global side effects, including dynamic imports and mock factories. The project-scoped Doctor experiment is a stronger first approximation because it executes the candidate and checks two shuffled orders.
+- Next experiment, from frontend/: npx vitest doctor --project unit-node. This scopes the isolation candidate away from the integration project and its known failure. The command should be run on a quiet machine; retain its baseline, isolate=false wall time, pass/fail, shuffled validation verdict, and worker-count recommendations.
+- Do not change the checked-in isolate=true settings yet. Only consider disabling isolation on unit-node if Doctor reports a green shuffle verdict and a material improvement. Do not transfer that recommendation to integration or E2E. If the unit candidate fails, inspect the failing test(s); then build a conflict graph around the actual mutable dependencies and partition only if a defensible edge relation can be established.
+- No source/configuration change to the isolation setting was made in this session. The latest benchmark report was not uploaded, so per-file cost and worker assignments could not be inspected.
 

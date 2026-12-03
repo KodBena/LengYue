@@ -329,6 +329,38 @@ no-argument invocation retains the complete configured suite. The benchmark
 is not run in hosted CI. Attach the generated report when investigating suite
 performance.
 
+#### Evaluating the isolation trade-off
+
+Keep isolate=true as the correctness baseline; do not disable it globally
+just because it has startup cost. Vitest 5.1.2 provides a project-scoped
+experiment that compares the current configuration with worker reuse and
+checks the candidate using two shuffled file-order runs:
+
+```sh
+npx vitest doctor --project unit-node
+```
+
+Run it from frontend/. This selects only the unit-node project, so the
+known whole-suite isolate=false failure in
+tests/integration/autonomous-srs.test.ts does not contaminate the unit
+candidate. Doctor measures the selected project's baseline and the
+isolate=false alternative, then rejects the alternative if either shuffled
+validation pass fails. It also probes lower worker counts. Do not copy an
+isolate=false recommendation to integration or E2E; those projects were
+not part of this selected experiment.
+
+A static conflict graph is not the first gate. Shared imports alone do not
+prove interference, while dynamic imports, mock factories, globals, and
+cleanup behavior can create edges that a simple import graph misses. The
+shuffled execution is a more direct empirical test of cross-file order
+sensitivity. Build a conflict graph only if the selected project fails the
+shuffle check and we need to identify compatible subsets; any graph must be
+based on shared mutable state, not just common imports.
+
+Keep the committed config unchanged until the scoped Doctor result establishes
+both a green isolation verdict and a material wall-time improvement.
+
+
 ### `@firefox-devtools/profiler-cli`
 
 The canonical CLI parser for the Firefox profile JSON format.
