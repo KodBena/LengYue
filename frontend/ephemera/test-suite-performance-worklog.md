@@ -20,10 +20,11 @@
 
 - Repository: KodBena/LengYue.
 - Active branch: `perf/test-suite-environment-setup`, based on `main`.
-- Last verified source HEAD before this documentation checkpoint: `5251f5092769f1afda1069e3ac2912d7aedb8fa3` — `fix(frontend): bind sync and component resources to owner lifetimes`. The current checkpoint changes only investigation/contributor documentation.
-- PR #519: [Speed up frontend tests with isolated threads and a Node-first test matrix](https://github.com/KodBena/LengYue/pull/519), targeting `main`; open. No merge was attempted.
+- Last verified source commit: `5251f5092769f1afda1069e3ac2912d7aedb8fa3` — `fix(frontend): bind sync and component resources to owner lifetimes`. No source code has been changed since that commit.
+- Last verified branch HEAD before this resume-record update: `8815adfbb8aa56b5f849021f6916821e20f15f6a` — `docs(frontend): record tree test global cleanup gaps`. The intervening commits are documentation/worklog-only. Re-read the branch ref before resuming; this update itself will append one more documentation commit.
+- PR #519: [Speed up frontend tests with isolated threads and a Node-first test matrix](https://github.com/KodBena/LengYue/pull/519), targeting `main`; open, its head matched `8815adfbb8aa56b5f849021f6916821e20f15f6a` at the last check. No merge was attempted.
 - PR #520: [Correct frontend test-tier and environment guidance](https://github.com/KodBena/LengYue/pull/520), a separate stacked PR on `docs/frontend-test-tier-guidance`. Keep it separate from #519.
-- Hosted `frontend-static-ci` run [#87](https://github.com/KodBena/LengYue/actions/runs/47234700566) passed on source commit `5251f5092769f1afda1069e3ac2912d7aedb8fa3`: locked install, typecheck, lint, and production build all succeeded. Documentation-only runs [#88](https://github.com/KodBena/LengYue/actions/runs/47235220748) and [#89](https://github.com/KodBena/LengYue/actions/runs/47235791313) also passed.
+- Hosted `frontend-static-ci` run [#87](https://github.com/KodBena/LengYue/actions/runs/47234700566) passed on source commit `5251f5092769f1afda1069e3ac2912d7aedb8fa3`: locked install, typecheck, lint, and production build all succeeded. Documentation-only runs [#88](https://github.com/KodBena/LengYue/actions/runs/47235220748), [#89](https://github.com/KodBena/LengYue/actions/runs/47235405334), and [#90](https://github.com/KodBena/LengYue/actions/runs/47237399070) passed; #90's head was `543c5f95ddfa35c6298d507791fa6d0d370dd85d`, before the latest two worklog-only commits. No test/Doctor runtime evidence is produced by these static CI runs.
 - The GitHub-backed editing session does not expose a local worktree, so dirty/clean local status is not observable.
 
 ### Current execution design
