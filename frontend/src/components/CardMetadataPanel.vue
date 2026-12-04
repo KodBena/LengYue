@@ -35,19 +35,14 @@ const emit = defineEmits<{
 // collapse if the chrome competes for vertical space.
 const expanded = ref(true);
 
-// Defensive accessor: persisted ReviewCard blobs from before the
-// arc-1 tags-on-read shipped don't carry a `tags` array (the
-// SyncService snapshotted them pre-ACL). Coerce to `[]` on read
-// so the panel renders rather than crashing on `[...undefined]`.
-// The schema-version migration handles the durable fix at
-// hydrate time; this guard is the per-render belt to the
-// migration's suspenders.
+// Defensive accessor: older persisted blobs may not carry a
+// `tags` array. Coerce absence to `[]` at this view boundary.
 function cardTags(c: { tags?: readonly string[] }): readonly string[] {
   return c.tags ?? [];
 }
 
-// Local edit state mirrors `props.card`. Synced via watch when
-// the card changes (next-card transition, post-save echo).
+// Local edit state mirrors the supplied metadata. Synced on card
+// identity or tag changes (selection transition / post-save echo).
 const localTags             = ref<string[]>([...cardTags({ tags: props.tags })]);
 const tagInput              = ref('');
 const showTagSuggestions    = ref(false);
@@ -75,7 +70,7 @@ function tagsEqual(a: readonly string[], b: readonly string[]): boolean {
 }
 
 function commitTags(): void {
-  if (tagsEqual(localTags.value, cardTags(props.card))) return;
+  if (tagsEqual(localTags.value, cardTags({ tags: props.tags }))) return;
   emit('patch', { tags: [...localTags.value] });
 }
 
@@ -117,7 +112,7 @@ function hideTagSuggestionsSoon(): void {
 }
 
 function toggleSuspended(): void {
-  emit('patch', { suspended: !props.card.suspended });
+  emit('patch', { suspended: !props.suspended });
 }
 
 </script>
@@ -177,7 +172,7 @@ function toggleSuspended(): void {
             type="checkbox"
             :checked="suspended"
             :disabled="disabled"
-            @change="emit('patch', { suspended: !suspended })"
+            @change="toggleSuspended"
           />
           {{ $t('cardMetadata.suspendedLabel') }}
         </label>
