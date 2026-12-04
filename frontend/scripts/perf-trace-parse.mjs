@@ -104,7 +104,7 @@ function parseArguments(args) {
     const arg = args[i];
     if (arg === '--top') {
       const value = args[i + 1];
-      if (value === undefined || !/^[1-9]\\d*$/.test(value)) {
+      if (value === undefined || !/^[1-9]\d*$/.test(value)) {
         throw new Error('--top requires a positive integer');
       }
       topN = Number(value);
@@ -142,7 +142,7 @@ let cli;
 try {
   cli = parseArguments(argv);
 } catch (error) {
-  console.error(`${error instanceof Error ? error.message : String(error)}\\n${USAGE}`);
+  console.error(`${error instanceof Error ? error.message : String(error)}\n${USAGE}`);
   process.exit(2);
 }
 
