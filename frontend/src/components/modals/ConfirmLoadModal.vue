@@ -11,12 +11,12 @@
  */
 import { ref } from 'vue';
 import { useModalKeyboard } from '../../composables/useModalKeyboard';
+import type { LoadBoardConfirmationResult } from '../../lib/ports/board-confirmation';
 
-type LoadAction = 'new' | 'overwrite' | 'cancel';
-export interface LoadResult {
-  readonly action: LoadAction;
-  readonly remember: boolean;
-}
+// Preserve the component's existing public type name while sourcing the
+// decision shape from the policy/UI boundary contract.
+export type LoadResult = LoadBoardConfirmationResult;
+type LoadAction = LoadBoardConfirmationResult['action'];
 
 const isOpen = ref(false);
 const remember = ref(false);

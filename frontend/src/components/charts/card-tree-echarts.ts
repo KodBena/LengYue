@@ -9,7 +9,9 @@
  * License: Public Domain (The Unlicense)
  */
 
-import type { CardId, CardPublicId, ForestStat, ReviewCard, CardTreeExpandKey } from '../../types';
+import type { CardId, CardPublicId, ForestStat, ReviewCard } from '../../types';
+import type { EChartsTreeNode, NodePayload } from '../../types/charts';
+export type { EChartsTreeNode, NodePayload } from '../../types/charts';
 import type { RenderNode, RenderTree } from '../../composables/cards/useCardTreeProjection';
 import { getCardThumbnailSync } from '../../composables/cards/useCardThumbnail';
 import { themeColor } from '../../utils/theme-color';
@@ -22,23 +24,6 @@ import { i18n } from '../../i18n';
 // store-driven locale flips. Pattern shared with services/ and the
 // module-level composables that wrap pushSystemMessage().
 const t = i18n.global.t;
-
-// Per-node payload travelled with each ECharts datum. Click and
-// hover handlers read this back to dispatch the right behaviour
-// (expand / load-card / etc.).
-export type NodePayload =
-  | { kind: 'card'; cardId: CardId; role: 'active' | 'context' }
-  | { kind: 'stub'; cardId: CardId }
-  | { kind: 'bucket'; bucketId: CardTreeExpandKey; parentCardId: CardId };
-
-export interface EChartsTreeNode {
-  name: string;
-  children?: EChartsTreeNode[];
-  itemStyle?: Record<string, unknown>;
-  label?: Record<string, unknown>;
-  symbolSize?: number;
-  payload: NodePayload;
-}
 
 // Palette: cyan accent (--accent-primary-canonical) is the codebase's
 // primary; cold nodes sit in the chrome substrate's surface tones. Stub

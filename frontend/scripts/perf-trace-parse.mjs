@@ -84,35 +84,78 @@
  * a specific `<prefix>:start`/`:end` bracket (e.g. a measured `drive`).
  *
  * Usage:
- *   node scripts/perf-trace-parse.mjs <trace.json|.gz> [--top N] [--no-window] [--window PREFIX]
+ *   node scripts/perf-trace-parse.mjs <trace.json|.gz>... [--top N] [--no-window | --window PREFIX]
  *
  * License: Public Domain (The Unlicense)
  */
 import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 
+const USAGE = 'usage: node scripts/perf-trace-parse.mjs <trace.json|.gz>... [--top N] [--no-window | --window PREFIX]';
 const argv = process.argv.slice(2);
-const file = argv[0];
-if (!file || file.startsWith('--')) {
-  console.error('usage: node scripts/perf-trace-parse.mjs <trace.json|.gz> [--top N] [--no-window] [--window PREFIX]');
+
+function parseArguments(args) {
+  const files = [];
+  let topN = 20;
+  let noWindow = false;
+  let windowPrefix;
+
+  for (let i = 0; i < args.length; i += 1) {
+    const arg = args[i];
+    if (arg === '--top') {
+      const value = args[i + 1];
+      if (value === undefined || !/^[1-9]\d*$/.test(value)) {
+        throw new Error('--top requires a positive integer');
+      }
+      topN = Number(value);
+      if (!Number.isSafeInteger(topN)) {
+        throw new Error('--top must be a safe integer');
+      }
+      i += 1;
+    } else if (arg === '--no-window') {
+      noWindow = true;
+    } else if (arg === '--window') {
+      const value = args[i + 1];
+      if (value === undefined || value === '' || value.startsWith('--')) {
+        throw new Error('--window requires a non-empty prefix');
+      }
+      windowPrefix = value;
+      i += 1;
+    } else if (arg.startsWith('--')) {
+      throw new Error(`unknown option: ${arg}`);
+    } else {
+      files.push(arg);
+    }
+  }
+
+  if (files.length === 0) {
+    throw new Error('provide one or more trace files');
+  }
+  if (noWindow && windowPrefix !== undefined) {
+    throw new Error('--no-window and --window cannot be combined');
+  }
+
+  return { files, topN, noWindow, windowPrefix };
+}
+
+let cli;
+try {
+  cli = parseArguments(argv);
+} catch (error) {
+  console.error(`${error instanceof Error ? error.message : String(error)}\n${USAGE}`);
   process.exit(2);
 }
-function flag(name, fallback) {
-  const i = argv.indexOf(`--${name}`);
-  return i !== -1 && argv[i + 1] !== undefined ? argv[i + 1] : fallback;
-}
-const topN = Number(flag('top', '20'));
-const noWindow = argv.includes('--no-window');
-const windowPrefix = flag('window', undefined);
 
+const { files, topN, noWindow, windowPrefix } = cli;
+
+function analyzeTrace(file, topN, noWindow, windowPrefix) {
 // ── load ──────────────────────────────────────────────────────────────────────
 const bytes = readFileSync(file);
 const text = file.endsWith('.gz') ? gunzipSync(bytes).toString('utf8') : bytes.toString('utf8');
 const json = JSON.parse(text);
 const events = Array.isArray(json) ? json : json.traceEvents;
 if (!Array.isArray(events)) {
-  console.error('trace has no traceEvents array');
-  process.exit(1);
+  throw new Error('trace has no traceEvents array');
 }
 
 // ── window detection (clip counts to the measured run) ──────────────────────────
@@ -308,3 +351,17 @@ if (memSamples.length) {
   console.log(`  JS listeners (peak) . ${peakField('jsEventListeners')}`);
   console.log(`  documents (peak) .... ${peakField('documents')}`);
 }
+}
+
+let failed = false;
+for (const [fileIndex, file] of files.entries()) {
+  if (fileIndex > 0) console.log('');
+  try {
+    analyzeTrace(file, topN, noWindow, windowPrefix);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    console.error(`Failed to analyze trace "${file}": ${message}`);
+    failed = true;
+  }
+}
+if (failed) process.exitCode = 1;

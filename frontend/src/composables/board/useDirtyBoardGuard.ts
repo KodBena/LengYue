@@ -32,7 +32,6 @@
  *
  * License: Public Domain (The Unlicense).
  */
-import type { Ref } from 'vue';
 import {
   store,
   activeBoard,
@@ -41,7 +40,7 @@ import {
 import { mutateProfile } from '../../store/profile-owner';
 import { loadSgfIntoBoard } from '../sgf/loadIntoBoard';
 import type { BoardId, BoardState, LibraryGame, ReviewCard } from '../../types';
-import ConfirmLoadModal from '../../components/modals/ConfirmLoadModal.vue';
+import type { LoadBoardConfirmationPort } from '../../lib/ports/board-confirmation';
 
 // Ledger row 1015 (audit L7, "modal on every open"): a module-local,
 // NON-PERSISTED map from BoardId to the node count observed
@@ -83,7 +82,9 @@ function stampLoadedNodeCount(boardId: BoardId): void {
 }
 
 export function useDirtyBoardGuard(
-  confirmLoadModalRef: Ref<InstanceType<typeof ConfirmLoadModal> | null>,
+  // Read only: App.vue owns the template ref and modal lifecycle; this
+  // policy consumes only the confirmation capability exposed through it.
+  confirmLoadModalRef: Readonly<{ value: LoadBoardConfirmationPort | null }>,
 ): {
   handleLoadCard: (card: ReviewCard) => Promise<void>;
   handleLoadLibraryGame: (game: LibraryGame) => Promise<void>;

@@ -26,14 +26,15 @@
  *
  * License: Public Domain (The Unlicense).
  */
-import type { Ref } from 'vue';
 import { store, closeBoard } from '../../store';
 import { resolveGameName } from '../../engine/util';
 import type { BoardId } from '../../types';
-import ConfirmCloseBoardModal from '../../components/modals/ConfirmCloseBoardModal.vue';
+import type { CloseBoardConfirmationPort } from '../../lib/ports/board-confirmation';
 
 export function useCloseBoardGuard(
-  confirmCloseBoardModalRef: Ref<InstanceType<typeof ConfirmCloseBoardModal> | null>,
+  // Read only: the template owns and updates the modal ref; the policy
+  // consumes its capability but cannot replace the mounted instance.
+  confirmCloseBoardModalRef: Readonly<{ value: CloseBoardConfirmationPort | null }>,
 ): {
   requestCloseBoard: (id: BoardId) => Promise<void>;
 } {

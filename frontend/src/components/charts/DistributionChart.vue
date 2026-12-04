@@ -40,18 +40,11 @@ import {
 import { themeColor } from '../../utils/theme-color';
 import { DISTRIBUTION_REDRAW_THROTTLE_MS as THROTTLE_MS } from '../../lib/timing';
 import { createTrailingThrottle } from '../../composables/useThrottledSnapshot';
+import type { DistributionSeries as SharedDistributionSeries } from '../../types/charts';
 
-export interface DistributionSeries {
-  /** Legend entry + tooltip key. ECharts toggles all series sharing
-   *  this name together, which is how the band-helper sub-series
-   *  (for KDE uncertainty) stay tied to their main density curve. */
-  name: string;
-  samples: number[];
-  /** Base color. Lines / bar borders render at full opacity; fills
-   *  and uncertainty bands render with reduced alpha so multiple
-   *  cohorts can overlap without occlusion. */
-  color: string;
-}
+// Keep the component's existing type export stable while its canonical
+// contract lives outside the presentation module.
+export type DistributionSeries = SharedDistributionSeries;
 
 const props = defineProps<{
   label: string;
