@@ -28,6 +28,7 @@ import { getActiveVariationPath } from '../../engine/util';
 import { analysisService } from '../../services/analysis-service';
 import { libraryService } from '../../services/library-service';
 import { runAutonav } from './autonav';
+import { tryUserTimingMark, tryUserTimingMeasure } from '../../utils/user-timing';
 import type { BoardId, GameSourceId, QueryId } from '../../types';
 import type { PerfScenario, QueryHandle, RangeOpts, ScenarioContext, ScenarioStimulus } from './types';
 
@@ -56,10 +57,7 @@ function createScenarioContext(name: string): {
   let savedAdaptiveEnabled: boolean | undefined;
 
   function mark(markName: string, detail?: unknown): void {
-    performance.mark(
-      `scenario:${name}:${markName}`,
-      detail !== undefined ? { detail } : undefined,
-    );
+    tryUserTimingMark(`scenario:${name}:${markName}`, detail);
   }
 
   function requireActiveBoardId(where: string): BoardId {
@@ -200,12 +198,12 @@ function createScenarioContext(name: string): {
     async measure(label, fn): Promise<void> {
       const startMark = `scenario:${name}:${label}:start`;
       const endMark = `scenario:${name}:${label}:end`;
-      performance.mark(startMark);
+      tryUserTimingMark(startMark);
       try {
         await fn();
       } finally {
-        performance.mark(endMark);
-        performance.measure(`scenario:${name}:${label}`, startMark, endMark);
+        tryUserTimingMark(endMark);
+        tryUserTimingMeasure({ kind: 'between-marks', name: `scenario:${name}:${label}`, startMark, endMark });
       }
     },
 
@@ -259,11 +257,11 @@ function createScenarioContext(name: string): {
  */
 export async function runScenario(scenario: PerfScenario): Promise<void> {
   const { ctx, teardown } = createScenarioContext(scenario.name);
-  performance.mark(`scenario:${scenario.name}:start`);
+  tryUserTimingMark(`scenario:${scenario.name}:start`);
   try {
     await scenario.run(ctx);
   } finally {
     teardown();
-    performance.mark(`scenario:${scenario.name}:end`);
+    tryUserTimingMark(`scenario:${scenario.name}:end`);
   }
 }

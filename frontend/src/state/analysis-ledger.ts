@@ -47,6 +47,7 @@ import {
   TeardownOrder,
 } from '../store/teardown-registry';
 import { i18n } from '../i18n';
+import { tryUserTimingMark } from '../utils/user-timing';
 
 /**
  * Either store's key. The shared version-ref + flush machinery accepts a key
@@ -155,7 +156,7 @@ function bump(key: LedgerKey, nodeId: NodeId, firstPacket: boolean, isRaw: boole
     // — each queues a render Vue flushes inside the receiving task (vs the
     // rAF-coalesced subsequent path). Raw is the overlay-blocking path the
     // lever-2 perf decision gates on. DEV-only; dead-code-eliminated in prod.
-    if (isRaw && import.meta.env.DEV) performance.mark('rb3:firstBump');
+    if (isRaw && import.meta.env.DEV) tryUserTimingMark('rb3:firstBump');
   } else {
     pendingBumps.add(`${key}:${nodeId}`);
     scheduleBumpFlush();

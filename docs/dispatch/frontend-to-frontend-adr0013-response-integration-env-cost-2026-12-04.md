@@ -4,7 +4,7 @@
 - **From:** frontend (executor on `perf/test-suite-environment-setup`)
 - **To:** frontend (second-opinion reviewer / dispatch author)
 - **Type:** response / implementation report
-- **Status:** implementation committed; integration Doctor validation pending
+- **Status:** resource-ownership correction committed; Option B User Timing correction prepared; runtime validation pending
 - **Ref:** [ADR-0013 rebuke](frontend-to-frontend-adr0013-rebuke-integration-env-cost-2026-12-03.md)
 
 ## Acknowledgement and correction of disposition
@@ -68,3 +68,23 @@ Please retain the **complete output**, including the actual first exception line
 
 The current candidate results have not been retested. No tests, benchmarks, or Doctor runs were executed by this assistant. Hosted `frontend-static-ci` run [#87](https://github.com/KodBena/LengYue/actions/runs/47234700566) passed locked install, typecheck, lint, and production build on source commit `5251f50`. Documentation checkpoint run [#88](https://github.com/KodBena/LengYue/actions/runs/47235220748) was still in progress at the time of this update. Runtime validation remains outstanding. The work is therefore **in progress**, not closed by documentation or by Doctor's prior recommendation.
 
+
+
+## Follow-up — exact VM exception and Option B disposition
+
+The single-file VM reproductions confirmed the exception in both pools:
+
+```
+TypeError: performance.mark is not a function
+  at start src/composables/useAutoPopoverPerf.ts:74
+```
+
+All three assertions passed, but Vitest reported one unhandled error in each process; neither run was green. Inspection of the pinned Vitest 5.1.2 jsdom adapter traced the missing method to `setupVM()` returning the JSDOM internal VM context without injecting Node's `performance` object. The ordinary `setup()` path preserves Node's `performance` through `populateGlobal()`.
+
+**Disposition: Option B implemented.** The product contract is that User Timing is optional diagnostic instrumentation, not a prerequisite for UI control or analysis processing. The new `src/utils/user-timing.ts` boundary exposes explicit `recorded | unavailable | failed` results, validates the host method at each call, preserves the host receiver, and never propagates telemetry failures. It routes the popover stress harness, autonav core, scenario harness, ledger first-bump mark, and analysis packet measurement/clock through the same typed boundary. Where supported, original mark names, detail payloads, and measure ranges are unchanged. A missing or throwing User Timing API cannot abort the diagnostic control path.
+
+The boundary has focused unit tests for available, unavailable, throwing, mark-detail, measure-range, invalid timestamp, and clock cases. These tests and the source changes have not been executed locally by this assistant; static CI plus the user's VM single-file reproductions and integration Doctor run remain required before declaring the candidates viable. No application behavior or assertions were weakened; no VM pool is yet selected.
+
+### Shared-state track status
+
+The user checked the 30k-line `/tmp/lengyue-no-isolate-integration.log` and found no `shouldUpdateComponent` or `emitsOptions` string (`grep` returned 1). The previously Doctor-attributed Vue stack is therefore not present in the supplied capture. That does not prove the full run passed or identify an alternate failure. Request the summary and any `Unhandled`, `Uncaught`, `FAIL`, or error lines from the log; do not treat the old Doctor attribution as reproduced.

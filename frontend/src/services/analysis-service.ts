@@ -53,6 +53,7 @@ import {
   TeardownOrder,
 } from '../store/teardown-registry';
 import { pushSystemMessage } from './system-message-sink';
+import { tryUserTimingMeasure, tryUserTimingNow } from '../utils/user-timing';
 // Owner module for the `store.engine` subtree (connect /
 // disconnect-reset / info / selection / metrics) — this service holds
 // the transport and the per-query bookkeeping; the store writes go
@@ -1403,7 +1404,7 @@ export class AnalysisService {
       // in prod). Measures normalize + merge + stability + board mutation;
       // it EXCLUDES the version-bump render Vue flushes after this returns
       // (that is counted via `rb3:firstBump` in analysis-ledger.ts).
-      const rb3Start = import.meta.env.DEV ? performance.now() : 0;
+      const rb3Start = import.meta.env.DEV ? tryUserTimingNow() : undefined;
       // Normalise to canonical 'WHITE' framing before recording so
       // every consumer downstream — `waitForAnalysis`, the chart
       // composables, the ownership renderer, the bundle export —
@@ -1443,7 +1444,9 @@ export class AnalysisService {
       if (!response.isDuringSearch) {
         analysisPersistenceService.markDirty(queryInfo.boardId);
       }
-      if (import.meta.env.DEV) performance.measure('rb3:handler', { start: rb3Start });
+      if (import.meta.env.DEV && rb3Start !== undefined) {
+        tryUserTimingMeasure({ kind: 'since-start-time', name: 'rb3:handler', startTime: rb3Start });
+      }
     }
 
     // Ponder-ceiling-reached warning. A ponder-mode query is
