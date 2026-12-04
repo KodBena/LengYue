@@ -102,16 +102,12 @@
 - The outer `useReviewSession` host still binds the existing application store, `BoardId`, and `BoardState`; this adapter contract is now reusable by a non-game session host, but that outer host itself is not claimed to be portable.
 
 
-### Current branch state — 2026-12-04 (latest update)
+### Intermediate branch checkpoint — 2026-12-04
 
-- Branch: `refactor/frontend-domain-seams-2026-12-04`
-- Latest HEAD at this update: `f6c26367d3e315a436643b7bb2110319eb1c4ae0`
-- Base: `main` `85031a1dbf3fc108a5e1323ffc1fed877cfaad49`
-- Six seam implementations are present: shared import admission; batch-mint preparation; Go-neutral metadata panel; generic LCA tree traversal; generic non-game review-action port with separate Go navigation capability; and generic/Go keybinding partitions.
-- The review-action contract was revised after recognizing that a node/path-parameterized interface would still reject the non-game adopter. Its required types are now only TState, TAction, TAttemptContext, TAnalysisPacket, TEnrichmentLookup, and TScoreResult. The question/answer unit fixture is the explicit non-game type witness.
-- The enclosing useReviewSession host remains coupled to this SPA's BoardId, BoardState, session store, KataGo query service and per-board snapshots. The generic adapter is reusable by a non-game review host; the existing composable is not claimed to be a drop-in portable host. That remaining host re-cut must not be hidden by the adapter signature.
-- Verification status: no vue-tsc, ESLint, production build, or Vitest run has yet been reported from this execution. The frontend PR workflow provides typecheck/lint/build checks but does not run Vitest. The focused and existing regression tests must be run locally before merge.
-- No PR has been opened at this checkpoint.
+- This was the state at HEAD `f6c26367d3e315a436643b7bb2110319eb1c4ae0`, before the subsequent B2 keybinding partition, import/header alignment, source-map ordering and first-PR typecheck correction commits.
+- At that checkpoint, the generic review-action contract had already been revised to remove node/path requirements. Its question/answer fixture was the non-game type witness.
+- The outer `useReviewSession` host remained coupled to this SPA's `BoardId`, `BoardState`, session store, KataGo query service and per-board snapshots.
+- The first static PR run had not yet occurred at this checkpoint; later verification is recorded below.
 
 
 ### 2026-12-04 — keybinding partition band correction
@@ -130,3 +126,13 @@
 - The PR-triggered `frontend-static-ci` typecheck found two failure classes: three unresolvable imports in `KomiCalibrationControls.vue` (relative paths ascended one directory too far), and an unused `store` import left in `ReviewSessionPanel.vue` after the chart-navigation extraction.
 - Type discipline: TypeScript module resolution and `noUnusedLocals` reject both classes in the checked tree; operational lapse: source-relative depth and stale imports were not checked with the compiler before the initial push.
 - Corrected the import paths and removed the unused binding. The next PR workflow run is the verification gate for this correction; no local typecheck or Vitest run is claimed.
+
+
+### 2026-12-04 — PR #523 static verification and remaining test obligation
+
+- PR: [#523](https://github.com/KodBena/LengYue/pull/523), draft, base `main` at `85031a1dbf3fc108a5e1323ffc1fed877cfaad49`.
+- Branch HEAD for the successful code-check run: `b19b31a7aea7e9100e58cd2741f497f72f33e61d`.
+- First PR workflow run #108 failed at `vue-tsc -b`: incorrect relative paths in `KomiCalibrationControls.vue` and an unused `store` import in `ReviewSessionPanel.vue`. Both were corrected in the append-only commit above.
+- PR workflow run [#109](https://github.com/KodBena/LengYue/actions/runs/47367161894) then passed: `vue-tsc -b`, `eslint .`, production build, and the workflow's two VM User Timing regression checks (`vmThreads` and `vmForks`).
+- The full Vitest suite has **not** been run. Repository instructions require `npm run test:run` locally before merge; the static PR workflow intentionally omits the full suite. An isolated checkout attempt from this execution environment could not resolve `github.com`, so no local suite run is claimed.
+- PR #523 remains draft and unmerged pending the focused and existing regression suites. Do not equate the green static workflow with test-suite completion.
