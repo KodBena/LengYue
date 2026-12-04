@@ -17,12 +17,12 @@
 <script setup lang="ts">
 import { computed, onUnmounted, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { pushSystemMessage, store } from '../../../store';
-import { useMinting } from '../../../composables/review/useMinting';
+import { pushSystemMessage, store } from '../../store';
+import { useMinting } from '../../composables/review/useMinting';
 import type {
   MintBatchPreparationContext,
   RegisterMintBatchPreparation,
-} from '../../../composables/cards/mint-batch-preparation';
+} from '../../composables/cards/mint-batch-preparation';
 
 const props = defineProps<{
   registerBeforeSubmit: RegisterMintBatchPreparation;

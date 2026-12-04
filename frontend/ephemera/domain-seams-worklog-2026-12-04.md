@@ -123,3 +123,10 @@
 ### 2026-12-04 — import source-map alignment
 
 - Updated the useLibraryImport source header and FILES.md entry to describe the actual injectable file-admission contract and distinguish the SGF default from the predicate authority.
+
+
+### 2026-12-04 — first PR typecheck correction
+
+- The PR-triggered `frontend-static-ci` typecheck found two failure classes: three unresolvable imports in `KomiCalibrationControls.vue` (relative paths ascended one directory too far), and an unused `store` import left in `ReviewSessionPanel.vue` after the chart-navigation extraction.
+- Type discipline: TypeScript module resolution and `noUnusedLocals` reject both classes in the checked tree; operational lapse: source-relative depth and stale imports were not checked with the compiler before the initial push.
+- Corrected the import paths and removed the unused binding. The next PR workflow run is the verification gate for this correction; no local typecheck or Vitest run is claimed.

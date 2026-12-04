@@ -28,7 +28,7 @@ import CardMetadataPanel from './CardMetadataPanel.vue';
 import GoCardMetadataFields from './GoCardMetadataFields.vue';
 import { useReviewSession } from '../composables/review/useReviewSession';
 import { useCardMetadata } from '../composables/cards/useCardMetadata';
-import { activeBoard, mutateReviewSession, store, pushSystemMessage } from '../store';
+import { activeBoard, mutateReviewSession, pushSystemMessage } from '../store';
 import { themeColor } from '../utils/theme-color';
 import { useAppDialogs } from '../composables/useAppDialogs';
 import type { BoardId, CardMetadataPatch, ReviewCard } from '../types';
