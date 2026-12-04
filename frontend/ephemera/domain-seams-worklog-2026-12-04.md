@@ -136,3 +136,13 @@
 - PR workflow run [#109](https://github.com/KodBena/LengYue/actions/runs/47367161894) then passed: `vue-tsc -b`, `eslint .`, production build, and the workflow's two VM User Timing regression checks (`vmThreads` and `vmForks`).
 - The full Vitest suite has **not** been run. Repository instructions require `npm run test:run` locally before merge; the static PR workflow intentionally omits the full suite. An isolated checkout attempt from this execution environment could not resolve `github.com`, so no local suite run is claimed.
 - PR #523 remains draft and unmerged pending the focused and existing regression suites. Do not equate the green static workflow with test-suite completion.
+
+
+### 2026-12-04 — owner-reported runtime and browser verification
+
+- The repository owner reports running the frontend tests against implementation revision `2cb613f7a023456a0f87da365a27474f474e70b8`; no regressions were observed.
+- The owner also exercised the browser at that revision and reported that it appeared to work correctly. This is recorded as a browser smoke check, not as a claim of exhaustive browser-matrix coverage.
+- This closes the runtime-test obligation recorded in the earlier status section. These checks were performed by the repository owner; this execution did not independently reproduce them, and no unreported command, test count, browser matrix, or raw output is inferred.
+- The hosted static workflow also passed on `2cb613f7a023456a0f87da365a27474f474e70b8`: typecheck, ESLint, production build, and the `vmThreads` / `vmForks` User Timing checks (run [#110](https://github.com/KodBena/LengYue/actions/runs/47367685106)).
+- The implementation remains at `2cb613f7a023456a0f87da365a27474f474e70b8`; this entry is documentation-only. No executable source or test file changed after the reported runtime/browser verification.
+- PR #523 is ready for human review; it remains unmerged pending review and the repository owner's merge decision.
