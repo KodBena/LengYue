@@ -62,7 +62,8 @@ frontend/src/
 │       └── shared-chrome.css          [B1]  Shared chrome classes consumed across SFCs (settings disclosures, deck selector, SR-tab inputs, dark-input family, small toolbar buttons) — relocated 2026-06-11 from App.vue's unscoped style block so style ownership is explicit. (theme.css / style.css / palettes.css are substrate sheets predating this map's css coverage; rows accrue on touch per the normal cadence.)
 │
 ├── components/                              Vue SFCs. Thin renderers, minimum wiring to composables.
-│   ├── CardMetadataPanel.vue          [B3]  Inline-edit metadata panel for a single card (tags / numMoves / gamma / suspended / reset_prior).
+│   ├── CardMetadataPanel.vue          [B1]  Shared card metadata editor (tags / suspension); domain-specific fields are supplied via its named slot.
+│   ├── GoCardMetadataFields.vue       [B3]  Go/SRS-specific move-count, gamma, visits, analysis-config and reset-prior editor.
 │   ├── KeybindingRow.vue              [B1]  Per-action row in the Keybindings view — idle/capture/conflict state machine + Edit/Reset/Unbind buttons. (Machinery domain-free; imports the [B3] catalog only to supply findActionByKey's registry argument.)
 │   ├── KeybindingsView.vue            [B1]  Keybindings sub-tab: per-domain registry list + Reset-all + reserved-keys disclosure. (Machinery domain-free; walks the injected [B3] catalog and assumes its closed {nav, display, engine} domain-prefix set.)
 │   ├── KnobRegistryEditor.vue         [B1]  Cross-domain knob-registry editor — lists every scalar knob, grouped by domain (Phase 3b).
@@ -466,6 +467,7 @@ frontend/src/
 │   ├── engine.ts                      [B3]  Engine-connection state vocabulary: EngineState / EngineInfo / EngineMetrics / EngineModelEntry + status and mode unions. Pairs with services/engine-connection.ts as a fork's wholesale-replacement unit.
 │   ├── game.ts                        [B3]  The game domain module: Go value objects (Point / Move / GameMetadata / NodeDelta), game-tree state (GameNode / BoardState, play-vs-engine sessions), game-coupled brands (NodeId / StoneColor / ColorMoveIndex / PlyIndex, plus the path-shape brands RootToLeafPath / RootToCurrentPath / RootedPath). A fork replaces this module wholesale; the tree skeleton inside is B2.
 │   ├── ids.ts                         [B1]  Brand<> utility + PerBoard + the domain-agnostic identity / config-key / content-hash brands.
+│   ├── shared-card-metadata.ts        [B1]  Narrow domain-neutral patch contract for shared tags / suspension fields.
 │   ├── knobs.ts                       [B1]  Knob-registry substrate vocabulary: KnobDecl with input/output/transform shapes, KnobRegistry, the consumer-claim state machine.
 │   ├── library.ts                     [B3]  SGF library domain projections (/library/* list rows, full game row, filters, import outcomes, sort vocabulary).
 │   ├── lineage.ts                     [B1]  Card-tree / forest-stats browse domain: lineage trees, RootGroup resolution, CardTreeNodeRole, CardTreeOverflowError (runtime class), ForestStat / TagStat — ForestStat's playerWhite/playerBlack metadata fields are the one game-record leakage.

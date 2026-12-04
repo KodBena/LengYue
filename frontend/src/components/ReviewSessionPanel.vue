@@ -25,6 +25,7 @@ import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import BaseChart from './charts/BaseChart.vue';
 import CardMetadataPanel from './CardMetadataPanel.vue';
+import GoCardMetadataFields from './GoCardMetadataFields.vue';
 import { useReviewSession } from '../composables/review/useReviewSession';
 import { useCardMetadata } from '../composables/cards/useCardMetadata';
 import { activeBoard, mutateBoard, mutateReviewSession, store, pushSystemMessage } from '../store';
@@ -266,10 +267,20 @@ async function handleCardMetadataPatch(patch: CardMetadataPatch): Promise<void> 
 
     <!-- Inline metadata editor for the current card (arc 2). -->
     <CardMetadataPanel
-      :card="reviewSession.currentCard.value"
+      :card-id="String(reviewSession.currentCard.value.id)"
+      :tags="reviewSession.currentCard.value.tags"
+      :suspended="reviewSession.currentCard.value.suspended"
       :disabled="cardMetadataSaving"
       @patch="handleCardMetadataPatch"
-    />
+    >
+      <template #domain-fields="{ disabled }">
+        <GoCardMetadataFields
+          :card="reviewSession.currentCard.value"
+          :disabled="disabled"
+          @patch="handleCardMetadataPatch"
+        />
+      </template>
+    </CardMetadataPanel>
 
     <button class="action-btn-large advance-btn" @click="reviewSession.nextCard">
       {{ isReadOnlyDisplay ? $t('review.session.nextCard') : $t('review.session.skipCard') }}

@@ -49,3 +49,11 @@
 - `MintCardModal` now owns only callback registration and the point between batch construction and atomic submission. The Go/KataGo `KomiCalibrationControls` child owns UI state, engine gating, sequential per-card calibration, clamped summary, and calibration-specific error log.
 - `App.vue` is the production composition root that supplies the child through the named slot. The existing integration test now mounts that same adapter; the batch-wide, ruleset-normalization, failure-before-wire, opt-out and clamp-summary assertions remain intact.
 - This is an adaptation to the live batch contract, not a replay of the obsolete single-draft PR patch. Runtime test execution remains pending.
+
+
+### 2026-12-04 — shared card-metadata panel boundary
+
+- Replaced the shared panel's `ReviewCard` / `CardMetadataPatch` dependency with a domain-neutral display contract (`cardId`, optional tags, suspended) and `SharedCardMetadataPatch`.
+- Moved Go-only move count, gamma/default-visits edits, analysis-config marker, and standalone reset-prior confirmation into `GoCardMetadataFields.vue`. Its patch contract is a `Pick` of only those Go-specific fields.
+- Both production consumers (ReviewSessionPanel and ForestDirectory) now compose the Go field component explicitly in the named slot. Their existing metadata update/refresh handlers remain the effectful owners and still accept the full card patch union.
+- Moved the existing gamma-label regression assertion to the new Go component. No component-render test was added, consistent with the current test-tree policy; typecheck/build plus focused source-contract tests remain to be run.
