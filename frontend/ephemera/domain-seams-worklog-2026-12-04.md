@@ -1,0 +1,35 @@
+# Domain-seam implementation worklog — 2026-12-04
+
+## Resume here
+
+- Repository: `KodBena/LengYue`
+- Working branch: `refactor/frontend-domain-seams-2026-12-04`
+- Base: `main` at `85031a1dbf3fc108a5e1323ffc1fed877cfaad49`
+- Latest verified branch head: `85031a1dbf3fc108a5e1323ffc1fed877cfaad49` (branch created from this exact commit; no code commits yet at this checkpoint).
+- Mandate: implement all six behavioral/domain-boundary extractions from [PR #459](https://github.com/KodBena/LengYue/pull/459), against current `main`. Do not revive or rewrite the closed PR branch. The downstream generalized-knowledge SPA is the concrete second consumer: PR #459's own summary records that the extractions landed there first and were validated by its implementers before being offered upstream. The earlier conclusion that no second consumer existed was wrong.
+- Invariants: behavior preservation except where a current contract makes the old shape obsolete; all existing Go behavior remains the default implementation; no persisted keybinding IDs change; no backend wire contract changes; no force updates or history rewrites.
+- Six required seams:
+  1. Library import: injectable admission predicate applied uniformly to direct file feeds and recursive dropped-directory traversal; default remains SGF.
+  2. Mint modal: move optional Go/KataGo komi calibration UI and its policy behind a named slot and a typed pre-submit port. **Current implementation is batch minting**: calibration runs once per card, in selection order, before the single atomic batch request. The July single-draft hook must not be replayed literally.
+  3. Card metadata: move Go/engine-specific fields behind a named slot; the generic panel owns only genuinely shared metadata fields.
+  4. Navigator: inject per-delta undo/redo behavior into the LCA traversal, with the current Go delta applier as the default.
+  5. Review session: inject domain operations for load, move/pass application, path/navigation, scoring and best-move follow-through; move intermission move-index navigation from the component to the session logic.
+  6. Keybindings: split generic and Go-specific action declarations, then recompose the same flat registry without changing any persisted action identifier or handler semantics.
+- Type-driven defect-class questions:
+  - Policy embedded in a generic orchestrator: what capability type isolates the domain action, and what caller-owned typed port makes the adapter replaceable?
+  - Presentation SFC carrying domain-specific mutable state: what generic shell contract excludes the Go-only fields?
+  - Algorithm with inlined domain mutation: what typed delta-applier contract owns that mutation?
+  - UI component calculating session/game-tree navigation: what session operation makes that policy unrepresentable in the component?
+  - Admission filter applied only at one ingress: what function type is shared by every ingress, including recursive traversal?
+  - Mixed action catalogue: what typed partitions preserve one registry while making the domain ownership explicit?
+- Verification policy: typecheck, ESLint, production build and focused unit/integration tests. Hosted static CI does not run the Vitest suite; do not report runtime verification unless its output has been inspected.
+
+## Chronological record
+
+### 2026-12-04 — mandate correction and source audit
+
+- Confirmed PR #459 was closed and unmerged, then read its full summary and the actual per-file patches. The summary explicitly identifies the downstream generalized-knowledge SPA as the first adopter and says its implementers used the extractions to address fork entanglement. This is direct second-consumer evidence; the prior "no second consumer" assessment is retracted.
+- Read current `main` source rather than transplanting the stale July patch. The application has materially evolved: the mint path is now a single atomic batch request, and komi calibration is applied per card before that request. Other relevant evolved contracts include pass handling in review sessions and additional persisted keybindings.
+- Read the applicable repository and frontend authoring/test instructions, and ADR-0012, ADR-0013, and ADR-0003 in full.
+- Created this fresh feature branch from the current `main` SHA. No existing branch was moved.
+- Next: implement the six seams as separate bisectable changes, update `frontend/FILES.md` for new source files, add focused contract tests, then inspect the committed diff and CI results. 
