@@ -2,6 +2,17 @@
 
 ## Resume here — 2026-12-04
 
+### Latest integration Doctor rerun — post-fix, user-supplied
+
+- The user reran `npx vitest doctor --project integration` on the updated branch after source commit `5251f5092769f1afda1069e3ac2912d7aedb8fa3`.
+- Baseline `threads + isolate:true`: **48.13 s** (minimum of two runs). `vmThreads`, `vmForks`, and `isolate:false` all failed; no alternative candidate is accepted.
+- Both VM pools now report the **same active call path**: `Proxy.toggle` in `src/composables/useAutoPopoverPerf.ts:92`, called by the `DebugMenu.vue:130` button handler, through jsdom's click dispatch. The last test reported before the error was `clicking while connected flips the label to the explicit "On" state, not hue alone` in `DebugMenu-popover-stress-disabled.test.ts`.
+- Source inspection establishes the exercised path: that test deliberately clicks the enabled stress button; `toggle()` calls `start()`; `start()` calls `performance.mark('popover:stress-start', { detail: { target: id } })` synchronously. Therefore the VM failure is **not explained by the old teardown-watcher hypothesis**. The bracketed wrapper/unmount correction is still a valid fixture-lifetime repair, but it did not remove this direct-click failure. The actual exception header was omitted by Doctor, so do not yet attribute it to `detail`, cross-realm cloning, or any particular Performance API incompatibility.
+- The previous VM report had a different `vmThreads` path through `SyncService.sendSync` / Vue I18n and a teardown-related `vmForks` attribution. The current report no longer shows those excerpts; the service lifetime correction may have removed that earlier path, but Doctor's abbreviated output is not enough to claim every consequence has been eliminated.
+- `isolate:false` still fails with Vue's `shouldUpdateComponent` reading null `emitsOptions`, but Vitest now attributes it to `TreeWidget.default-layout-overflow.test.ts`, not the formerly reported `store-mutators.test.ts`. This disproves the earlier *specific* attribution to a stale DebugMenu instance crossing into `store-mutators`; a wider shared-renderer/component-lifecycle issue remains possible but unproven.
+- The full exception headers are not present in the pasted Doctor output. Recovery commands are recorded below. The narrow VM reproduction is the DebugMenu test file; the shared-isolation reproduction must retain the whole integration project's file order.
+- **No pool/isolation/configuration change. No Happy DOM experiment. No failure suppressed.** This remains open root-cause work, not a fold/stop decision.
+
 ### Repository, branch and PRs
 
 - Repository: KodBena/LengYue.
@@ -9,7 +20,7 @@
 - Last verified source HEAD before this documentation checkpoint: `5251f5092769f1afda1069e3ac2912d7aedb8fa3` — `fix(frontend): bind sync and component resources to owner lifetimes`. The current checkpoint changes only investigation/contributor documentation.
 - PR #519: [Speed up frontend tests with isolated threads and a Node-first test matrix](https://github.com/KodBena/LengYue/pull/519), targeting `main`; open. No merge was attempted.
 - PR #520: [Correct frontend test-tier and environment guidance](https://github.com/KodBena/LengYue/pull/520), a separate stacked PR on `docs/frontend-test-tier-guidance`. Keep it separate from #519.
-- Hosted `frontend-static-ci` run [#87](https://github.com/KodBena/LengYue/actions/runs/47234700566) passed on source commit `5251f5092769f1afda1069e3ac2912d7aedb8fa3`: locked install, typecheck, lint, and production build all succeeded. Run [#88](https://github.com/KodBena/LengYue/actions/runs/47235220748) is still in progress for documentation-only HEAD `fc82ad33ba477c1272addb9c2019bb82137cf28e`.
+- Hosted `frontend-static-ci` run [#87](https://github.com/KodBena/LengYue/actions/runs/47234700566) passed on source commit `5251f5092769f1afda1069e3ac2912d7aedb8fa3`: locked install, typecheck, lint, and production build all succeeded. Documentation-only runs [#88](https://github.com/KodBena/LengYue/actions/runs/47235220748) and [#89](https://github.com/KodBena/LengYue/actions/runs/47235791313) also passed.
 - The GitHub-backed editing session does not expose a local worktree, so dirty/clean local status is not observable.
 
 ### Current execution design
@@ -45,13 +56,13 @@
   - DebugMenu's fixture now encloses the `VueWrapper` in `try/finally` and unmounts before its test returns / the `afterEach` mutates the store.
 - These source-backed mechanisms are fixes, but not yet proven to explain all three VM/shared-state failures. **Required next validation:** rerun `npx vitest doctor --project integration` on this branch and retain the complete output including the exception headers, not only the final 15 stack lines. Determine which candidates now pass and inspect any remaining failure to its actual thrown exception and owner.
 - Do not install Happy DOM yet. The earlier proposal to do a temporary package swap is superseded until the three failure paths are re-tested after these ownership corrections. Do not change project pool/isolation speculatively.
-- If a VM candidate now passes and is materially faster, review its realm/memory semantics, then run the complete suite on the mixed project-pool configuration. If all remain red, continue root-cause from the full exception and concrete shared state/realm behavior; no fold/de-scope is authorized or recorded here.
+- Neither VM candidate passes in the post-fix rerun. Next isolate the direct DebugMenu click under each VM pool to obtain the untruncated exception; then reproduce the shared-isolation renderer error with the full integration project and inspect the failing TreeWidget test plus cross-file owners. Do not select another environment/pool or fold/de-scope on the basis of these abbreviated traces.
 
 ### Documentation and process disposition
 
 - The prior README accumulated execution history and a proposed Happy DOM experiment. This was the wrong locus. The README now contains only stable contributor guidance and points to `frontend/ephemera/` for measurement history; experiment output and chronology remain in the worklog and benchmark analysis.
 - Adversarial review response: `docs/dispatch/frontend-to-frontend-adr0013-response-integration-env-cost-2026-12-04.md`. The original rebuke remains an open review artifact until the integration Doctor rerun validates the root-cause corrections.
-- No local tests, benchmarks, or Doctor runs were executed by this assistant session. Hosted static CI #87 passed typecheck, lint, and production build on the source commit. Runtime validation still awaits the user's local integration Doctor run. Do not report the VM candidate as fixed until the rerun demonstrates it.
+- No local tests, benchmarks, or Doctor runs were executed by this assistant session. The user has now supplied the post-fix integration Doctor run: baseline 48.13 s; all three alternatives fail. Hosted static CI #87 passed typecheck, lint, and production build on the source commit; documentation CI #88/#89 passed. Runtime candidate validation remains unresolved. Do not report any VM candidate as fixed.
 
 ### Objective and invariants
 
@@ -136,6 +147,25 @@ The detailed interpretation and corrections are in [test-suite-benchmark-baselin
 - A full run on the final matrix would be new evidence, not a repetition of the known Doctor pool comparison or the earlier 20-file Node pilot. However, do not automatically repeat any unchanged benchmark whose performance is already known. First check whether the maintainer has supplied a result from the final head. If that final-matrix run is still genuinely absent and is required for acceptance, the command is npm run perf:test-suite from frontend/. It runs the configured selection once and emits a machine-local report under frontend/.vitest/test-suite-benchmark/. Preserve the report and distinguish this run from all prior measurements.
 - Do not merge PR #519 until the correctness/verification gate has an explicit disposition. PR #520 remains dependent on #519.
 
+### Exact-output recovery commands
+
+Run these from `frontend/`. They capture the direct VM-triggering test under each candidate pool without rerunning the full Doctor comparison:
+
+```sh
+npx vitest run --project integration --pool=vmThreads tests/integration/DebugMenu-popover-stress-disabled.test.ts --reporter=verbose 2>&1 | tee /tmp/lengyue-vmThreads-debugmenu.log
+npx vitest run --project integration --pool=vmForks tests/integration/DebugMenu-popover-stress-disabled.test.ts --reporter=verbose 2>&1 | tee /tmp/lengyue-vmForks-debugmenu.log
+```
+
+The important excerpt is the **first exception line above** the `Proxy.toggle` stack, together with the first 15–25 stack lines. The log files remain available locally after the command. If the shell does not have `tee`, use `> /tmp/<filename> 2>&1` and inspect with `less`.
+
+For `isolate:false`, a single-file run may hide a cross-file shared-state defect. Capture the whole integration project in one run:
+
+```sh
+npx vitest run --project integration --no-isolate --reporter=verbose 2>&1 | tee /tmp/lengyue-no-isolate-integration.log
+```
+
+From that log, the useful excerpt is the first exception line and stack around `shouldUpdateComponent` / `emitsOptions`, plus the immediately preceding test/file attribution. Do not paste the entire suite log unless the relevant context cannot be isolated.
+
 ### Important files
 
 - Configuration: frontend/vite.config.ts.
@@ -157,6 +187,17 @@ The detailed interpretation and corrections are in [test-suite-benchmark-baselin
 5. Update this worklog after each material step and before ending the session. Keep PR #519 and the dependent #520 relationship explicit.
 
 ## Chronological log
+
+### 2026-12-04 — post-fix integration Doctor rerun
+
+- User ran `npx vitest doctor --project integration` on the updated branch and supplied the terminal result.
+- Baseline threads + isolation: 48.13 s (minimum of two runs); vmThreads, vmForks, and isolate:false all failed.
+- vmThreads and vmForks now fail at the same direct interaction: the third DebugMenu regression test clicks the enabled stress control; `useAutoPopoverPerf.toggle()` enters `start()` and calls `performance.mark('popover:stress-start', { detail })`. This is a material change from the preceding source-level theories (SyncService timer and DebugMenu teardown watcher). The DebugMenu bracketed fixture did not remove this direct-click failure.
+- Exception header is still unavailable. Required next evidence: one-file VM-pool runs for the DebugMenu test under vmThreads and vmForks, preserving the full first exception line.
+- isolate:false now attributes the null-emitsOptions Vue patch failure to `TreeWidget.default-layout-overflow.test.ts`, not the previously implicated `store-mutators.test.ts`. The specific stale-DebugMenu-to-store-mutators hypothesis is no longer supported. Capture a full integration-project no-isolation run because a single-file run may not preserve the shared-state trigger.
+- No configuration changes, no retry/skip/assertion changes, and no Happy DOM experiment. No local execution was performed by this assistant.
+- Updated the resume section above immediately so a new session can continue from these exact observations and commands.
+
 
 ### 2026-12-03 — recovery after conversation/harness loss
 
