@@ -8,7 +8,7 @@
 - Active branch: `refactor/frontend-layer-ports-2026-12-04`.
 - Source base: `main` at `85031a1dbf3fc108a5e1323ffc1fed877cfaad49`; this is the immutable starting point used for the branch. The local benchmark checkout reported `491b34711b525a6885decb198f0064c4604acdb8`, one docs-only commit behind that source base; its only intervening change is the test-suite postmortem addendum, not frontend code.
 - Local benchmark environment reported by the maintainer: Node `v26.13.1`; Chromium `148.0.7778.215 stable`. `git status --short` showed only two untracked Python `__pycache__` directories under `research/lyt`, outside the frontend source; no tracked frontend modifications were reported.
-- Latest implementation commit before this worklog checkpoint: `348e0852e3fb80daa2ee86d0a5419dcc5baa2492`.
+- Latest implementation commit before this worklog checkpoint: `348e0852e3fb80daa2ee86d0a5419dcc5baa2492`. The source-map documentation update is `d8f6ecaee4383cc8b0b97b0baa315d78bc5374e4`.
 - `gne` remains untouched. PR #459 remains explicitly deferred and untouched.
 
 ### Scope and completed changes
@@ -23,7 +23,7 @@
    - Added `src/types/charts.ts` for `DistributionSeries`, `NodePayload`, and `EChartsTreeNode`; it imports only the required brands from `types/ids.ts`.
    - `useAnalysisContext` and `useEChartsForestRender` now import shared types from that module.
    - `DistributionChart.vue` preserves its existing `DistributionSeries` type export; `card-tree-echarts.ts` preserves type re-exports for `EChartsTreeNode` and `NodePayload`.
-   - The central `src/types.ts` catalogue now lists and type-re-exports the shared chart contracts.
+   - The central `src/types.ts` catalogue now lists and type-re-exports the shared chart contracts. `frontend/FILES.md` now indexes both `src/lib/ports/board-confirmation.ts` and `src/types/charts.ts`.
    - Runtime ECharts conversion, tooltips, rendering, chart lifecycle, and analysis algorithms remain in their original modules.
 
 3. **Target backlog updated** in `945adb890c800da55c58a4c13a6599c7799ad2fc`: appended §6 recording L1/L2 implementation, preserved behavior, verification gates, and explicit #459 deferral.
@@ -75,7 +75,7 @@ node scripts/perf-trace-parse.mjs /home/bork/w/vdc/chromium_profiles/full-stress
 - Branch base and benchmark provenance reconciled; the user's `491b347...` checkout differs from the branch base only by a docs-only addendum. The reported untracked Python caches are outside the frontend source.
 - L1 and L2 source changes are committed and the backlog disposition is appended. No runtime conversion/render/analysis logic was moved.
 - Static diff inspection completed for each implementation commit. The branch compare shows only the intended target backlog/worklog, parser, port, chart-type, composable, modal type-alias, and type-catalogue files.
-- **Not yet verified:** strict frontend build, `useCloseBoardGuard` and `useDirtyBoardGuard` integration tests, parser execution, and post-change performance capture. No GitHub Actions workflow runs or commit status checks were returned for the latest parser commit. This session has no local LengYue checkout or access to the user's local trace files.
+- **Not yet verified:** strict frontend build, `useCloseBoardGuard` and `useDirtyBoardGuard` integration tests, and parser execution. No GitHub Actions workflow runs or commit status checks were returned for the latest commit. This session has no local LengYue checkout or access to the user's local trace files. A post-change performance capture is not required for this type-only application diff unless the build reveals an unexpected runtime artifact.
 - No performance improvement is claimed; the obligation is to check for a material regression with a comparable post-change workload.
 - PR #459, the open ADR-0013 dispatch, and the work-status ledger remain untouched.
 
@@ -83,7 +83,7 @@ node scripts/perf-trace-parse.mjs /home/bork/w/vdc/chromium_profiles/full-stress
 
 1. From the maintainer's checkout, fetch `refactor/frontend-layer-ports-2026-12-04` and run the strict frontend build plus the two guard integration tests; also execute the parser on at least two trace paths (and a bad path among valid paths to verify continue-and-fail behavior).
 2. Inspect any build/test failures before changing implementation. For a defect, first determine the type discipline that forecloses the failure class and the operational lapse that allowed it.
-3. Run a bounded post-change `full-stress` capture on the same local setup. Compare `autonav:step` first; compare `rb3:handler` and packet-coupled chart costs only if packet workload is materially comparable. No longer run is required unless implementation unexpectedly touches rendering/analysis hot paths.
+3. No post-change `full-stress` capture is planned: the application-source delta is erased by TypeScript and changes no runtime path. Re-open the performance question only if build output or later review reveals an executable application change.
 4. Review the final branch diff and update this log with the actual test/benchmark results. Leave PR #459 untouched.
 
 
@@ -135,3 +135,10 @@ node scripts/perf-trace-parse.mjs /home/bork/w/vdc/chromium_profiles/full-stress
 - Reworked the parser multi-file change to keep its report-body diff narrow (`be336f8`) and corrected the option-regex / usage-newline escapes (`348e085`). It has not yet been executed against trace files.
 - Reviewed the implementation diffs and checked the current commit's GitHub status/workflow endpoints; they returned no checks or workflow runs. Strict build, integration tests, parser execution, and post-change capture remain acceptance work for the maintainer's checkout.
 - No changes were made to `main`, `gne`, PR #459, the ADR-0013 dispatch, or the work-status ledger.
+
+
+### 2026-12-04 — source map and performance gate
+
+- Updated `frontend/FILES.md` to index the new `src/lib/ports/board-confirmation.ts` directory and `src/types/charts.ts` leaf module.
+- Re-reviewed the final app-source diff: all changed application imports are type-only, the new port/type modules contain declarations only, and no executable app statements, reactive effects, render paths, chart algorithms, or runtime imports changed. For this bounded cleanup, that provides the performance-regression argument; no noisy post-change Chromium capture is planned unless a runtime artifact unexpectedly appears.
+- Strict build, focused guard integration tests, and execution of the repaired parser remain unverified and are the remaining acceptance gates.
