@@ -49,7 +49,8 @@ import {
   parentSourceOf,
 } from '../../services/nncache-session';
 
-import { goReviewAdapter, type GoReviewDomainAdapter } from './go-review-adapter';
+import { beginReviewAction } from './review-domain-adapter';
+import { goReviewAdapter, type GoReviewAction, type GoReviewAttemptContext, type GoReviewDomainAdapter } from './go-review-adapter';
 
 /**
  * Absolute fallback used when a card somehow arrives without a
@@ -519,7 +520,7 @@ export function useReviewSession(
     });
 
     try {
-      const parsedBoard = adapter.loadCardIntoBoard(card.canonicalContent);
+      const parsedBoard = adapter.loadContent(card.canonicalContent);
       // Stamp the lineage source onto the board so a subsequent mint
       // from this exploration session populates `parent_card_id`
       // correctly (consumed by `useMinting.prepareDraft`). Set before
@@ -602,25 +603,16 @@ export function useReviewSession(
     const board = store.boards.find(b => b.id === bId);
     if (!board) return;
 
-    // The adapter provides the root→current index and cursor id
-    // together, so this path-position question has one domain-owned home.
-    const s_0_id = adapter.currentNodeId(board);
-    const s_0_idx = adapter.getPathToNode(board, s_0_id).length - 1;
+    const transition = beginReviewAction(board, { kind: 'move', input: { x, y } }, adapter);
+    if (transition === null) return;
 
-    const nextBoard = adapter.applyMove(board, { x, y });
-    if (!nextBoard) return;
-
-    await processUserTurn(bId, nextBoard, s_0_idx, s_0_id);
+    await processUserTurn(bId, transition.state, transition.attempt);
   }
 
   /**
-   * Pass counterpart to `processUserMove` — same s_0/s_0_idx capture,
-   * but the board mutation is `applyPass` (always succeeds; a pass is
-   * never illegal) rather than `applyGoMove(x, y)`. Routed here from
-   * `useBoardMoveRouting.handlePass`'s AWAITING_MOVE arm, matching
-   * `handleBoardMove`'s own routing into `processUserMove`. See
-   * `processUserTurn`'s doc comment for why the rest of the grading
-   * pipeline needs no pass-specific branch.
+   * Pass counterpart to `processUserMove`. The action kind is supplied
+   * to the same typed transition boundary, so it shares the identical
+   * analysis/scoring lifecycle without a second orchestration path.
    */
   async function processUserPass() {
     const bId = boardIdRef.value;
@@ -629,30 +621,26 @@ export function useReviewSession(
     const board = store.boards.find(b => b.id === bId);
     if (!board) return;
 
-    const s_0_id = adapter.currentNodeId(board);
-    const s_0_idx = adapter.getPathToNode(board, s_0_id).length - 1;
+    const transition = beginReviewAction(board, { kind: 'pass' }, adapter);
+    if (transition === null) return;
 
-    const nextBoard = adapter.applyPass(board);
-
-    await processUserTurn(bId, nextBoard, s_0_idx, s_0_id);
+    await processUserTurn(bId, transition.state, transition.attempt);
   }
 
   /**
-   * `processUserMove` and `processUserPass` differ only in how the
-   * board mutates for the attempted action (`applyGoMove(board, x, y)`
-   * vs. `applyPass(board)`, the latter infallible) — every downstream
-   * step (kick off the graded analysis query, wait for both endpoint
-   * packets, score the per-move delta, advance or finish the card) is
-   * identical, since a pass is scored by the same s_0→s_1 delta
-   * machinery as any other move: `moveToKataCoord` already serializes
-   * a pass to the wire correctly (`engine/util.ts`), so the review
-   * session doesn't need a pass-specific grading path, only a
-   * pass-specific way to produce `nextBoard`. Shared here per
-   * ADR-0012 (one home for the orchestration, not a copy per caller) —
-   * this is the "processUserMove-adjacent path" the pass-support
-   * design (PASS SUPPORT, touched-file inventory) calls for.
+   * Both public action entry points use the same domain-neutral
+   * review transition: capture an opaque attempt context, then apply
+   * a typed action. Everything after the transition (analysis wait,
+   * scoring, optional follow-through, and session advancement) has
+   * one orchestration path.
    */
-  async function processUserTurn(bId: BoardId, nextBoard: BoardState, s_0_idx: number, s_0_id: NodeId) {
+  async function processUserTurn(
+    bId: BoardId,
+    nextBoard: BoardState,
+    attempt: GoReviewAttemptContext,
+  ) {
+    const s_0_id = attempt.startingNodeId;
+    const s_0_idx = attempt.startingMoveIndex;
     updateBoardState(store.activeBoardIndex, nextBoard);
     mutateReviewSession(bId, draft => {
       draft.status = 'ANALYZING';
@@ -885,11 +873,9 @@ export function useReviewSession(
     // is passed as an accessor so the engine band stays
     // services-clean: the ledger import (and the `enrichedKey`
     // binding) stays on this side of the seam.
-    const scored = adapter.scorePerMoveDelta(
+    const scored = adapter.scoreAttempt(
       nextBoard,
-      newPath,
-      s_1_idx,
-      s_1_id,
+      attempt,
       nodeId => ledger.getEnrichment(keys.enrichedKey, nodeId),
     );
 
@@ -916,9 +902,9 @@ export function useReviewSession(
       // Same defensive moveInfos guard as use-move-suggestions.ts: the
       // wire type declares moveInfos required but the proxy can deliver
       // packets where it is absent. Skip best-move follow-through if so.
-      const followThrough = adapter.bestFollowThroughMove(s_1_packet);
+      const followThrough = adapter.bestFollowThroughAction(s_1_packet);
       if (followThrough) {
-        const engineBoard = adapter.applyMove(store.boards.find(b => b.id === bId)!, followThrough);
+        const engineBoard = adapter.applyAction(store.boards.find(b => b.id === bId)!, followThrough);
         if (engineBoard) updateBoardState(store.activeBoardIndex, engineBoard);
       }
       mutateReviewSession(bId, draft => { draft.status = 'AWAITING_MOVE'; });

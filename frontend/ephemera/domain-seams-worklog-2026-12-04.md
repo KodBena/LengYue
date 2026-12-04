@@ -91,3 +91,12 @@
 - Reconstructed `KEYBINDINGS_REGISTRY` by explicitly interleaving those source groups in the exact pre-existing order. No action object was duplicated or changed; all persisted id literals, handlers, predicates, defaults and dispatch modes are unchanged.
 - Extended the catalogue's Tier-1 test to require every action in exactly one partition, preserve object identity between partition declarations and the registry, and pin the original 20-id registry order.
 - Runtime/typecheck execution remains pending.
+
+
+### 2026-12-04 — correction: non-game review adapter contract
+
+- The earlier review-adapter shape still required `TNodeId`, paths and tree navigation. That would have forced the non-game knowledge-card adopter to manufacture a game-tree vocabulary; it was not a sufficient generic contract.
+- Replaced it with `ReviewDomainAdapter<TState, TAction, TAttemptContext, TAnalysisPacket, TEnrichmentLookup, TScoreResult>`. Required operations are content loading, capture of opaque pre-action context, application of a typed action, scoring, and optional follow-through action. It does not require a tree, node identity, path, coordinate, or move index.
+- Moved structural navigation into the separate `ReviewDomainNavigationAdapter<TState, TPosition>` capability. The Go adapter supplies that capability as well as a Go-specific extension needed by LengYue's existing board/query host.
+- Added a Tier-1 non-game fixture modelling question/answer cards. The test exercises the generic transition and score contracts with no board, tree, node, path or Go types.
+- The outer `useReviewSession` host still binds the existing application store, `BoardId`, and `BoardState`; this adapter contract is now reusable by a non-game session host, but that outer host itself is not claimed to be portable.
