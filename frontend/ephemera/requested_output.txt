@@ -1,0 +1,237 @@
+bork@fastapi ~/wt2/123/LengYue/frontend (perf/test-suite-environment-setup) % npx vitest doctor --project integration
+
+ DOCTOR  resolving the current configuration...
+
+Measuring alternative configurations by running the test suite under each of them.
+Close other heavy programs - the comparison is only as good as the machine is quiet.
+
+  measuring baseline (pool: threads · isolate: true)... 48.45s
+  measuring pool: 'vmThreads'... 11.93s
+  measuring pool: 'vmForks'... 12.21s
+  measuring isolate: false... failed
+
+Results (min of 2 runs each)
+
+  baseline (pool: threads · isolate: true)  48.45s
+  pool: 'vmThreads'                         11.93s (-75%)
+  pool: 'vmForks'                           12.21s (-75%)
+  isolate: false                            failed
+
+  isolate: false failed with:
+    … (last 15 lines)
+           |           ^
+        151|       `themeColor: CSS variable "${name}" is undefined or empty. ` +
+        152|       `Check src/assets/css/theme.css and confirm the import is wired …
+     ❯ ComputedRefImpl.fn src/components/board/BoardVariationsOverlay.vue:195:15
+     ❯ refreshComputed node_modules/@vue/reactivity/dist/reactivity.cjs.js:426:28
+     ❯ get value node_modules/@vue/reactivity/dist/reactivity.cjs.js:1773:5
+     ❯ unref node_modules/@vue/reactivity/dist/reactivity.cjs.js:1598:45
+     ❯ Object.get node_modules/@vue/reactivity/dist/reactivity.cjs.js:1604:64
+     ❯ Proxy._sfc_render src/components/board/BoardVariationsOverlay.vue:211:22
+     ❯ renderComponentRoot node_modules/@vue/runtime-core/dist/runtime-core.cjs.js:4802:16
+     ❯ ReactiveEffect.componentUpdateFn [as fn] node_modules/@vue/runtime-core/dist/runtime-core.cjs.js:6437:26
+     ❯ ReactiveEffect.run node_modules/@vue/reactivity/dist/reactivity.cjs.js:272:19
+
+    This error originated in "tests/integration/useUserIORegistry.test.ts" test file. It doesn't mean the error was thrown inside the file itself, but while it was running.
+    ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯
+
+Recommendation: pool: 'vmThreads' (-75%)
+
+  // vitest.config.ts
+  import { defineConfig } from 'vitest/config'
+
+  export default defineConfig({
+    test: {
+      pool: 'vmThreads', // measured -75% on this suite
+    },
+  })
+
+  vm pools keep per-file isolation but run test code in a VM context: cross-realm
+  instanceof edge cases and higher memory usage are possible (see vmMemoryLimit).
+  Trade-offs of every option: https://vitest.dev/guide/improving-performance
+
+---
+
+bork@fastapi ~/wt2/123/LengYue/frontend (perf/test-suite-environment-setup) % grep -nE 'Test Files|Tests |Errors|Unhandled|Uncaught|FAIL|Error:|Vue warn' /tmp/lengyue-no-isolate-integration.log | tail -n 100
+tail -n 80 /tmp/lengyue-no-isolate-integration.log
+4058:[API] Network error on POST /auth/token: network disabled in App-library-cards-promotion test Error: network disabled in App-library-cards-promotion test
+4071:[suggestion-color-calibration] Failed to load distribution: Error: network disabled in App-library-cards-promotion test
+4084:[API] Network error on POST /auth/register: network disabled in App-library-cards-promotion test Error: network disabled in App-library-cards-promotion test
+4094:[API] Fatal: Could not ensure local_user authentication. Error: network disabled in App-library-cards-promotion test
+4768:TypeError: textRange(...).getClientRects is not a function
+4779:TypeError: textRange(...).getClientRects is not a function
+4790:TypeError: textRange(...).getClientRects is not a function
+4801:TypeError: textRange(...).getClientRects is not a function
+4988:TypeError: textRange(...).getClientRects is not a function
+4999:TypeError: textRange(...).getClientRects is not a function
+5010:TypeError: textRange(...).getClientRects is not a function
+5021:TypeError: textRange(...).getClientRects is not a function
+5032:TypeError: textRange(...).getClientRects is not a function
+5043:TypeError: textRange(...).getClientRects is not a function
+5054:TypeError: textRange(...).getClientRects is not a function
+5065:TypeError: textRange(...).getClientRects is not a function
+5076:TypeError: textRange(...).getClientRects is not a function
+5087:TypeError: textRange(...).getClientRects is not a function
+5098:TypeError: textRange(...).getClientRects is not a function
+5109:TypeError: textRange(...).getClientRects is not a function
+5120:TypeError: textRange(...).getClientRects is not a function
+5131:TypeError: textRange(...).getClientRects is not a function
+5142:TypeError: textRange(...).getClientRects is not a function
+5153:TypeError: textRange(...).getClientRects is not a function
+5166:[API] Network error on GET /resources/visit-distribution: network disabled in App-library-cards-promotion test Error: network disabled in App-library-cards-promotion test
+5177:[API] Network error on POST /auth/token: network disabled in App-library-cards-promotion test Error: network disabled in App-library-cards-promotion test
+5190:[suggestion-color-calibration] Failed to load distribution: Error: network disabled in App-library-cards-promotion test
+5203:[API] Network error on POST /auth/register: network disabled in App-library-cards-promotion test Error: network disabled in App-library-cards-promotion test
+5213:[API] Fatal: Could not ensure local_user authentication. Error: network disabled in App-library-cards-promotion test
+6711:TypeError: textRange(...).getClientRects is not a function
+6722:TypeError: textRange(...).getClientRects is not a function
+6733:TypeError: textRange(...).getClientRects is not a function
+6744:TypeError: textRange(...).getClientRects is not a function
+6758:[API] Network error on GET /resources/visit-distribution: network disabled in App-library-cards-promotion test Error: network disabled in App-library-cards-promotion test
+6769:[API] Network error on POST /auth/token: network disabled in App-library-cards-promotion test Error: network disabled in App-library-cards-promotion test
+6782:[suggestion-color-calibration] Failed to load distribution: Error: network disabled in App-library-cards-promotion test
+6795:[API] Network error on POST /auth/register: network disabled in App-library-cards-promotion test Error: network disabled in App-library-cards-promotion test
+6807:[API] Fatal: Could not ensure local_user authentication. Error: network disabled in App-library-cards-promotion test
+8310:TypeError: textRange(...).getClientRects is not a function
+8321:TypeError: textRange(...).getClientRects is not a function
+8332:TypeError: textRange(...).getClientRects is not a function
+8343:TypeError: textRange(...).getClientRects is not a function
+23329:[Sync] Failed to save document: ApiError: API Error 500: {"detail":"document store unavailable"}
+23340:[Sync] Failed to save document: ApiError: API Error 500: {"detail":"unavailable"}
+24013:[Sync] Failed to save document: ApiError: API Error 500: {"detail":"unavailable"}
+24025:[Sync] Hydration failed: ApiError: API Error 500: {"detail":"document store unavailable"}
+24036:[Sync] Failed to save document: ApiError: API Error 500: {"detail":"unavailable"}
+28733:stderr | tests/integration/MintCardModal-batch-mint.test.ts > MintCardModal — batch mode (non-empty selection at open() time) > a FAILED batch leaves the selection intact
+28734:[Minting] Failed to create card(s): Error: batch failed: index 1 invalid
+28748: ✓  integration  tests/integration/MintCardModal-batch-mint.test.ts > MintCardModal — batch mode (non-empty selection at open() time) > a FAILED batch leaves the selection intact 7ms
+28771:[Sync] Hydration failed: ApiError: API Error 500: {"detail":"workspace store unavailable"}
+28889:TypeError: textRange(...).getClientRects is not a function
+28900:TypeError: textRange(...).getClientRects is not a function
+28911:TypeError: textRange(...).getClientRects is not a function
+28922:TypeError: textRange(...).getClientRects is not a function
+28933:TypeError: textRange(...).getClientRects is not a function
+28944:TypeError: textRange(...).getClientRects is not a function
+29021:TypeError: textRange(...).getClientRects is not a function
+29032:TypeError: textRange(...).getClientRects is not a function
+29043:TypeError: textRange(...).getClientRects is not a function
+29054:TypeError: textRange(...).getClientRects is not a function
+29414:[proxyUpstream] discovery failed: Error: command not registered
+29535:[Vue warn]: onUnmounted is called when there is no active component instance to be associated with. Lifecycle injection APIs can only be used during execution of setup(). If you are using async setup(), make sure to register lifecycle hooks before the first await statement.
+29538:[Vue warn]: onUnmounted is called when there is no active component instance to be associated with. Lifecycle injection APIs can only be used during execution of setup(). If you are using async setup(), make sure to register lifecycle hooks before the first await statement.
+29541:[Vue warn]: onUnmounted is called when there is no active component instance to be associated with. Lifecycle injection APIs can only be used during execution of setup(). If you are using async setup(), make sure to register lifecycle hooks before the first await statement.
+29544:[Vue warn]: onUnmounted is called when there is no active component instance to be associated with. Lifecycle injection APIs can only be used during execution of setup(). If you are using async setup(), make sure to register lifecycle hooks before the first await statement.
+29547:[Vue warn]: onUnmounted is called when there is no active component instance to be associated with. Lifecycle injection APIs can only be used during execution of setup(). If you are using async setup(), make sure to register lifecycle hooks before the first await statement.
+29550:[Vue warn]: onUnmounted is called when there is no active component instance to be associated with. Lifecycle injection APIs can only be used during execution of setup(). If you are using async setup(), make sure to register lifecycle hooks before the first await statement.
+29784:⎯⎯⎯⎯⎯⎯ Failed Tests 29 ⎯⎯⎯⎯⎯⎯⎯
+29786: FAIL   integration  tests/integration/api-client-isolation.test.ts > request() on 401 — throws and leaves auth storage untouched > unrecovered non-auth 401: identity-honest retry, ApiError thrown, storage intact, one rejection reported
+29805: FAIL   integration  tests/integration/api-client-isolation.test.ts > request() on 401 — throws and leaves auth storage untouched > a concurrent 401 while a re-auth is in flight defers to that retry's outcome (no premature report)
+29824: FAIL   integration  tests/integration/nncache-session.test.ts > nncache-session: enable > quiesces (stopAllBoardAnalyses) BEFORE sending cache_attach
+29846: FAIL   integration  tests/integration/nncache-session.test.ts > nncache-session: enable > on success: marks enabled, and the attached context is tagged BEFORE any later query would read it (attach-before-tag)
+29865: FAIL   integration  tests/integration/nncache-session.test.ts > nncache-session: enable > sends a bare attach: no level0 / level1Fill fields on the wire
+29877: FAIL   integration  tests/integration/nncache-session.test.ts > nncache-session: enable > a wire refusal (KataErrorResponse) reverts enabled to false and surfaces the engine's teaching text — no retry
+29889: FAIL   integration  tests/integration/nncache-session.test.ts > nncache-session: disable > sends cache_detach with discardUndumped:true, and clears attachment locally on a SUCCESSFUL detach
+29901: FAIL   integration  tests/integration/nncache-session.test.ts > nncache-session: disable > a REFUSED cache_detach leaves the context attached (engine truth mirrored), keeps stamping outgoing queries, and surfaces the refusal — never silently believed detached
+29920: FAIL   integration  tests/integration/nncache-session.test.ts > nncache-session: transition > when nothing is attached, transition behaves exactly like enable
+29939: FAIL   integration  tests/integration/nncache-session.test.ts > nncache-session: transition > when a context IS attached: dump {what:"both"} then detach (discardUndumped:true, since the dump succeeded) then attach the new context, in order
+29962: FAIL   integration  tests/integration/nncache-session.test.ts > nncache-session: transition > a SUCCESSFUL dump followed by a plain-detach admission refusal ("N earned entries not on disk") now succeeds via discardUndumped:true, with the discard logged
+29974: FAIL   integration  tests/integration/nncache-session.test.ts > nncache-session: transition > a refused dump aborts the transition, surfaces the refusal, and leaves the OLD context attached (no attach attempted, never left half-tracked)
+29986: FAIL   integration  tests/integration/nncache-session.test.ts > nncache-session: transition > a refused detach leaves the OLD context attached (engine truth mirrored) and does not attempt the new attach
+29998: FAIL   integration  tests/integration/nncache-session.test.ts > nncache-session: endSession > dumps then detaches with discardUndumped:true (post-dump admission-refused residue only — distinct from disable()'s unconditional discard, which never dumps)
+30020: FAIL   integration  tests/integration/nncache-session.test.ts > nncache-session: endSession > a FAILED dump keeps the current behavior exactly: reverts to attached, surfaces the refusal, and never attempts a detach
+30032: FAIL   integration  tests/integration/teardown-registry-completeness.test.ts > teardown registry — production completeness (the real load-guarantee) > every resource owner registers its board-close handler, in run order
+30070: FAIL   integration  tests/integration/teardown-registry-completeness.test.ts > teardown registry — production completeness (the real load-guarantee) > every resource owner registers its workspace-reset handler, in run order
+30113: FAIL   integration  tests/integration/useSetupWizard.test.ts > useSetupWizard — staged SGF import is atomic with the wizard > staged-then-finished sends EXACTLY the staged plan, once
+30125: FAIL   integration  tests/integration/useSetupWizard.test.ts > useSetupWizard — staged SGF import is atomic with the wizard > a chunk-level throw surfaces loudly via a system message, but still finishes
+30137: FAIL   integration  tests/integration/useSetupWizard.test.ts > useSetupWizard — staged SGF import is atomic with the wizard > a second finish() call while the first is still committing is a no-op — exactly one importGames call
+30149: FAIL   integration  tests/integration/useSetupWizard.test.ts > useSetupWizard — staged SGF import is atomic with the wizard > cancel() during an in-flight finish() no-ops — the wizard does not close out from under the commit
+30161: FAIL   integration  tests/integration/wizard-engine-uri-copy-and-test-connection.test.ts > WizardStepEngineUri — test-connection affordance (ledger rows 1365/1366) > shows the probing state while the probe is in flight, then reachable on success
+30173: FAIL   integration  tests/integration/wizard-engine-uri-copy-and-test-connection.test.ts > WizardStepEngineUri — test-connection affordance (ledger rows 1365/1366) > shows unreachable with the failure reason on probe failure
+30185: FAIL   integration  tests/integration/wizard-engine-uri-copy-and-test-connection.test.ts > WizardStepEngineUri — test-connection affordance (ledger rows 1365/1366) > an error-reason failure renders its own plain-words reason
+30201: FAIL   integration  tests/integration/wizard-engine-uri-copy-and-test-connection.test.ts > WizardStepEngineUri — test-connection affordance (ledger rows 1365/1366) > probes the CURRENTLY-TYPED draft value, never mutates the store, and never touches engine/connection state — across all three states
+30216: FAIL   integration  tests/integration/library/LibraryPreviewPane.test.ts > LibraryPreviewPane — L8 default position > renders the FINAL main-line position (stones present), not the empty board
+30235: FAIL   integration  tests/integration/library/LibraryPreviewPane.test.ts > LibraryPreviewPane — L9 header order and separator > names Black before White with a real separator
+30251: FAIL   integration  tests/integration/library/LibraryPreviewPane.test.ts > LibraryPreviewPane — rows 1544/1545: scrub state re-derives atomically on selection change > selecting a longer game after scrubbing a shorter one lands on the longer game — value, max, and handle agree, and the board is the new game's final position
+30270: FAIL   integration  tests/integration/library/LibraryPreviewPane.test.ts > LibraryPreviewPane — rows 1544/1545: scrub state re-derives atomically on selection change > selecting back to the shorter game afterwards also lands correctly (not a one-direction fix)
+30290: Test Files  6 failed | 172 passed (178)
+30291:      Tests  29 failed | 1107 passed (1136)
+
+ FAIL   integration  tests/integration/library/LibraryPreviewPane.test.ts > LibraryPreviewPane — L8 default position > renders the FINAL main-line position (stones present), not the empty board
+AssertionError: expected +0 to be 4 // Object.is equality
+
+- Expected
++ Received
+
+- 4
++ 0
+
+ ❯ tests/integration/library/LibraryPreviewPane.test.ts:134:38
+    132|
+    133|     // Position index used is the LAST node on the main line, not 0.
+    134|     expect(preview.totalMoves.value).toBe(4);
+       |                                      ^
+    135|     expect(preview.scrubPosition.value).toBe(4);
+    136|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[26/29]⎯
+
+ FAIL   integration  tests/integration/library/LibraryPreviewPane.test.ts > LibraryPreviewPane — L9 header order and separator > names Black before White with a real separator
+AssertionError: expected 'Seo Pong-su' to be 'Rin Kaiho' // Object.is equality
+
+Expected: "Rin Kaiho"
+Received: "Seo Pong-su"
+
+ ❯ tests/integration/library/LibraryPreviewPane.test.ts:183:26
+    181|     expect(white.exists()).toBe(true);
+    182|     expect(sep.exists()).toBe(true);
+    183|     expect(black.text()).toBe('Rin Kaiho');
+       |                          ^
+    184|     expect(white.text()).toBe('Kobayashi Koichi');
+    185|     // Separator carries real text (i18n'd "vs"), not empty/collided.
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[27/29]⎯
+
+ FAIL   integration  tests/integration/library/LibraryPreviewPane.test.ts > LibraryPreviewPane — rows 1544/1545: scrub state re-derives atomically on selection change > selecting a longer game after scrubbing a shorter one lands on the longer game — value, max, and handle agree, and the board is the new game's final position
+AssertionError: expected +0 to be 5 // Object.is equality
+
+- Expected
++ Received
+
+- 5
++ 0
+
+ ❯ tests/integration/library/LibraryPreviewPane.test.ts:222:38
+    220|
+    221|     await selectAndSettle(preview, 1);
+    222|     expect(preview.totalMoves.value).toBe(5);
+       |                                      ^
+    223|
+    224|     // Scrub A to an early turn — off its default (final) position.
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[28/29]⎯
+
+ FAIL   integration  tests/integration/library/LibraryPreviewPane.test.ts > LibraryPreviewPane — rows 1544/1545: scrub state re-derives atomically on selection change > selecting back to the shorter game afterwards also lands correctly (not a one-direction fix)
+AssertionError: expected +0 to be 3 // Object.is equality
+
+- Expected
++ Received
+
+- 3
++ 0
+
+ ❯ tests/integration/library/LibraryPreviewPane.test.ts:268:41
+    266|     await sliderB.setValue('3');
+    267|     await nextTick();
+    268|     expect(preview.scrubPosition.value).toBe(3);
+       |                                         ^
+    269|
+    270|     mockGet.mockResolvedValueOnce(makeGame(1, sgfA));
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[29/29]⎯
+
+
+ Test Files  6 failed | 172 passed (178)
+      Tests  29 failed | 1107 passed (1136)
+   Start at  01:54:06
+   Duration  13.73s (environment 75%, tests 15%, import 8%, transform 2%)
+
+b
