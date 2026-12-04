@@ -11,16 +11,17 @@
  * Three entry points:
  *
  *   - `pickFiles()`: opens the OS file picker for individual
- *     SGFs (multi-select). Source paths are null — the file
- *     picker doesn't expose containing-folder structure for
- *     this mode.
+ *     files (multi-select). The browser accept hint is `.sgf` for
+ *     the default policy; an injected policy removes that hint and
+ *     remains the admission authority. Source paths are null — the
+ *     picker doesn't expose containing-folder structure for this mode.
  *
  *   - `pickDirectory()`: opens the OS picker in directory-mode
- *     (`<input webkitdirectory>`). The browser yields every file
- *     under the chosen root; we filter for `.sgf` and stamp
- *     `webkitRelativePath` as `sourcePath` so the on-disk
- *     layout survives into `metadata_extra.source_path`. The
- *     primary path for the 25k-files-organised-by-year case.
+ *     (`<input webkitdirectory>`). The configured admission policy
+ *     filters the yielded files; accepted files retain
+ *     `webkitRelativePath` as `sourcePath`, preserving the chosen
+ *     directory layout in `metadata_extra.source_path`. The default
+ *     SGF use remains the primary path for the 25k-files-by-year case.
  *
  *   - `dropItems(items)`: handles `DragEvent.dataTransfer.items`.
  *     Walks dropped directories recursively via
@@ -39,7 +40,8 @@
  * pure-staging core, commission rows 1404/1407/1464/1468) reuses it
  * verbatim rather than forking a second parser — this file's own
  * EFFECTFUL `importFiles`/pickers/`dropItems` path (and the Library
- * tab's import UI that drives it) is otherwise unchanged.
+ * tab's import UI that drives it) retains SGF defaults while accepting
+ * a caller-supplied filename predicate for a different content domain.
  *
  * License: Public Domain (The Unlicense)
  */
@@ -247,6 +249,11 @@ export async function collectDroppedFiles(
  * Pure DOM plumbing, no read/upload — shared by this file's own
  * `pickFiles`/`pickDirectory` and by `useWizardImportStaging.ts`'s
  * identical pickers.
+ */
+/**
+ * Open a native file picker. `accept: false` deliberately removes the
+ * browser's extension hint when the caller uses a custom admission
+ * predicate; the predicate, not a stale `.sgf` accept value, decides.
  */
 export function openNativeFilePicker(
   opts: { readonly directory: boolean; readonly accept?: string | false },

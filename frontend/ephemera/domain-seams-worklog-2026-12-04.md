@@ -118,3 +118,8 @@
 
 - Split B2 navigation from the non-game SRS/card partition. The exported partitions are now GENERIC_KEYBINDINGS (review/card), GAME_TREE_KEYBINDINGS (navigation), and GO_KEYBINDINGS (engine/display/pass).
 - The full registry still interleaves those groups in the exact historical order. The unit test now pins both partition membership and registry ordering.
+
+
+### 2026-12-04 — import source-map alignment
+
+- Updated the useLibraryImport source header and FILES.md entry to describe the actual injectable file-admission contract and distinguish the SGF default from the predicate authority.
