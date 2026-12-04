@@ -12,6 +12,7 @@
  *   - `types/game.ts`         — Go value objects, game-tree state, game-coupled brands.
  *   - `types/engine.ts`       — engine-connection state (EngineState / EngineInfo / metrics).
  *   - `types/analysis-env.ts` — analysis-palette / analysis-environment vocabulary.
+ *   - `types/charts.ts`       — component-independent chart data contracts shared across composables and rendering adapters.
  *   - `types/knobs.ts`        — knob-registry substrate vocabulary.
  *   - `types/qeubo.ts`        — qEUBO calibration domain + `QeuboError` + bookmarks.
  *   - `types/cards.ts`        — SR-card domain (cards, decks, review session, card wire aliases).
@@ -159,6 +160,13 @@ export type {
   ParameterMeta,
   AnalysisEnvironment,
 } from './types/analysis-env';
+
+// ── Shared chart contracts (component-independent) ────────────────────────────
+export type {
+  DistributionSeries,
+  NodePayload,
+  EChartsTreeNode,
+} from './types/charts';
 
 // ── Knob-registry substrate vocabulary ────────────────────────────────────────
 export type {
