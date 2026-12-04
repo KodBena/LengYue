@@ -14,6 +14,7 @@ import { ref, computed, watch } from 'vue';
 import type { SharedCardMetadataPatch } from '../types/shared-card-metadata';
 import { store } from '../store';
 import { INTERACTION_DISMISS_DELAY_MS } from '../lib/timing';
+
 const props = defineProps<{
   cardId: string;
   tags?: readonly string[];
@@ -49,9 +50,10 @@ const showTagSuggestions    = ref(false);
 watch(
   () => ({ cardId: props.cardId, tags: props.tags }),
   ({ tags }) => {
-  localTags.value = [...cardTags({ tags })];
-  tagInput.value = '';
-});
+    localTags.value = [...cardTags({ tags })];
+    tagInput.value = '';
+  },
+);
 
 // Tag-autocomplete suggestions: known tags partial-matched by
 // the current input, minus those already attached. Cap at 8 to
