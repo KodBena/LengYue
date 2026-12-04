@@ -5,18 +5,18 @@
 ### Repository state
 
 - Repository: `KodBena/LengYue`.
-- Branch: `perf/test-suite-environment-setup`; base: `main`.
-- Verified remote HEAD: `080aaad0cd317b2a55d7ad495789d86b4c71d1a1` — `perf(frontend): run integration tests in isolated VM threads`.
+- Branch: `perf/test-suite-environment-setup`; PR #519 targets `main`.
+- Verified branch HEAD before this status checkpoint: `6ac005b0a2dc8f2fef6639c4e2e799c19d8064db`.
+- Latest behavior/configuration commit: `080aaad0cd317b2a55d7ad495789d86b4c71d1a1` — `perf(frontend): run integration tests in isolated VM threads`. The worklog-only checkpoint `6ac005b` follows it.
 - PR #519: [Speed up frontend tests with isolated threads and a Node-first test matrix](https://github.com/KodBena/LengYue/pull/519), open and unmerged. Do not merge without explicit instruction.
-- Previous checkpoint: `d0d36d191116a13176dd23e5278106cf91e69665`.
-- Latest behavior commit changes `frontend/vite.config.ts`, contributor guidance, and the ADR-0013 response dispatch. The diff was verified as a single fast-forward commit with three changed files; no history rewrite.
+- `main` advanced one commit after the branch's merge base: current main `9249bb2fe5d1b764e604e715fd533b68031f4843`, merge base `4402ab4598056318267a3a78df14fb06a841bb20`. Its sole intervening commit adds `frontend/docs/notes/backlog-layer-edges-and-di-seams-2026-12-04.md`; no paths overlap this PR. No merge or rebase was performed.
 - This session's container has no LengYue checkout, cannot resolve `github.com` (confirmed by `git ls-remote`), and has Node `v22.16.0` while the frontend requires Node `^26.0.0`. The GitHub-backed editing interface is usable, but local project execution is not. Local working-tree dirtiness is therefore not observable.
 
 ### Current Vitest configuration
 
 - Root defaults: `pool: 'threads'`, `isolate: true`.
 - `unit-node`: overrides `isolate: false`, based on its separate passing Doctor comparison and two shuffled-order validation runs. This remains scoped to that project.
-- `integration`: now sets `pool: 'vmThreads'` and inherits root `isolate: true`. Each file retains a fresh VM context; the DOM environment is reused per worker.
+- `integration`: sets `pool: 'vmThreads'` and inherits root `isolate: true`. Each file retains a fresh VM context; the DOM environment is reused per worker.
 - `e2e-node`: inherits root `threads` and `isolate: true`.
 - Integration `isolate: false` is still rejected. User-supplied output: 6 failed files / 29 failed tests, 172 passing files / 1,107 passing tests. Failures cross API-client isolation, nncache sessions, teardown registries, both wizard paths, and LibraryPreviewPane. The Doctor trace names an undefined CSS theme variable in `BoardVariationsOverlay.vue`, attributed to `useUserIORegistry.test.ts`; do not revive the older `shouldUpdateComponent` / `emitsOptions` explanation.
 
@@ -42,7 +42,7 @@ These focused results satisfy the prerequisite to select a VM candidate. `vmThre
 
 ### Remaining full-suite acceptance gate
 
-Run exactly once from `frontend/` on HEAD `080aaad0cd317b2a55d7ad495789d86b4c71d1a1`:
+Run from `frontend/` on the **current branch tip** (first run `git rev-parse HEAD` to capture its exact SHA):
 
 ```sh
 npm run perf:test-suite
@@ -58,23 +58,29 @@ This no-argument invocation executes the full configured matrix and emits the ma
 
 The previous full-suite result (302 files passed / 3 skipped; 3,696 tests passed / 8 skipped; zero unhandled errors; 55.86 s process wall) is a baseline for the prior mixed configuration, not evidence for `vmThreads`. No full-suite run has yet been reported for this new configuration. The frontend's test-authoring guidance intentionally keeps the 3k+ unit/integration suite local rather than hosted, so do not add a hosted test job as a workaround.
 
-Hosted `frontend-static-ci` run [#97](https://github.com/KodBena/LengYue/actions/runs/47245618451) is running on `080aaad`; it checks install, typecheck, lint, and production build only. It does not execute Vitest. This run must be inspected to completion.
+Hosted static CI passed on both the behavior commit and the subsequent worklog checkpoint:
+
+- [#97](https://github.com/KodBena/LengYue/actions/runs/47245618451) on `080aaad`: passed install, typecheck, lint, and production build.
+- [#98](https://github.com/KodBena/LengYue/actions/runs/47245714158) on `6ac005b`: passed the same static checks.
+
+Neither workflow runs Vitest. The local full-suite gate remains outstanding.
 
 ### Relevant implementation and records
 
 - `5251f5092769f1afda1069e3ac2912d7aedb8fa3`: SyncService and DebugMenu resource-lifetime corrections.
 - `a31a31f5f2e043a9b5a1e67d304f6ab759ce2c93`: typed best-effort User Timing boundary fixing VM's missing `performance.mark` capability.
 - `080aaad0cd317b2a55d7ad495789d86b4c71d1a1`: integration project set to `vmThreads`, with root per-file isolation preserved.
+- `6ac005b0a2dc8f2fef6639c4e2e799c19d8064db`: worklog checkpoint after the pool change.
 - Latest supplied Doctor / no-isolation output: `frontend/ephemera/requested_output.txt`.
 - Stable contributor policy: `frontend/README.md`, project test guidance: `frontend/tests/CLAUDE.md`.
 - ADR-0013 execution-integrity response: `docs/dispatch/frontend-to-frontend-adr0013-response-integration-env-cost-2026-12-04.md` (remains open pending full-suite verification).
 
 ### Executable resume sequence
 
-1. Verify branch `perf/test-suite-environment-setup` remains at `080aaad0cd317b2a55d7ad495789d86b4c71d1a1` or record any later move.
-2. Inspect static CI #97 to completion.
-3. Obtain the maintainer's full-suite `npm run perf:test-suite` output from that exact HEAD.
-4. Inspect the result and benchmark report; diagnose any failure rather than weakening test contracts.
+1. Verify branch `perf/test-suite-environment-setup` and capture the current tip SHA.
+2. Run `npm run perf:test-suite` from `frontend/` on that exact tip.
+3. Inspect the complete test summary, unhandled-error count, elapsed time, and raw report.
+4. Diagnose any failure without weakening the test contracts.
 5. Update this worklog and PR #519 with the evidence. Keep the PR open until explicit merge authorization.
 
 ## Chronological log
