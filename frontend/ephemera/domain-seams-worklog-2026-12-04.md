@@ -33,3 +33,11 @@
 - Read the applicable repository and frontend authoring/test instructions, and ADR-0012, ADR-0013, and ADR-0003 in full.
 - Created this fresh feature branch from the current `main` SHA. No existing branch was moved.
 - Next: implement the six seams as separate bisectable changes, update `frontend/FILES.md` for new source files, add focused contract tests, then inspect the committed diff and CI results. 
+
+
+### 2026-12-04 — import admission port
+
+- Added `LibraryImportFileFilter` as the typed admission-policy contract. `useLibraryImport` defaults to the existing case-insensitive SGF rule.
+- Direct file feeds apply the policy before the shared import core. Recursive dropped-directory traversal applies the same policy while walking entries, then passes its admitted files directly to the core (no duplicate predicate call).
+- Added a focused integration test proving the injected policy replaces the SGF default. Existing SGF path remains the default.
+- Commit checkpoint: pending SHA verification and static/runtime test execution; the GitHub-hosted static workflow does not execute Vitest.

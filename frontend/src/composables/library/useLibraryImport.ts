@@ -57,6 +57,9 @@ import type {
 
 export type ImportPhase = 'idle' | 'reading' | 'uploading' | 'done' | 'errored';
 
+/** File-admission policy shared by all library-import ingress paths. */
+export type LibraryImportFileFilter = (fileName: string) => boolean;
+
 export interface ImportCounts {
   created: number;
   deduplicated: number;
@@ -178,8 +181,12 @@ function pathFromEntry(entry: FsEntry): string {
   return entry.fullPath.startsWith('/') ? entry.fullPath.slice(1) : entry.fullPath;
 }
 
-async function walkEntry(entry: FsEntry, out: File[]): Promise<void> {
-  if (entry.isFile && isSgfFile((entry as FsFileEntry).fullPath)) { // checked entry.isFile; FsEntry.isFile is boolean (no literal discriminator) so TS can't auto-narrow
+async function walkEntry(
+  entry: FsEntry,
+  out: File[],
+  extensionFilter: LibraryImportFileFilter,
+): Promise<void> {
+  if (entry.isFile && extensionFilter((entry as FsFileEntry).fullPath)) { // checked entry.isFile; FsEntry.isFile is boolean (no literal discriminator) so TS can't auto-narrow
     const f = await readFile(entry as FsFileEntry); // same isFile-checked narrowing
     // Synthesise webkitRelativePath via Object.defineProperty —
     // the File constructor doesn't accept it directly. Drop
@@ -198,7 +205,7 @@ async function walkEntry(entry: FsEntry, out: File[]): Promise<void> {
     for (;;) {
       const batch = await readEntries(reader);
       if (batch.length === 0) break;
-      for (const child of batch) await walkEntry(child, out);
+      for (const child of batch) await walkEntry(child, out, extensionFilter);
     }
   }
 }
@@ -210,7 +217,10 @@ async function walkEntry(entry: FsEntry, out: File[]): Promise<void> {
  * `useWizardImportStaging.ts` can drive the identical drop-walk logic
  * without going through this file's EFFECTFUL `dropItems`/`importFiles`.
  */
-export async function collectDroppedFiles(items: DataTransferItemList): Promise<File[]> {
+export async function collectDroppedFiles(
+  items: DataTransferItemList,
+  extensionFilter: LibraryImportFileFilter = isSgfFile,
+): Promise<File[]> {
   const collected: File[] = [];
   // DataTransferItemList isn't iterable in older lib.dom; index manually.
   for (let i = 0; i < items.length; i++) {
@@ -220,7 +230,7 @@ export async function collectDroppedFiles(items: DataTransferItemList): Promise<
     const entry = (item as unknown as {
       webkitGetAsEntry?: () => FsEntry | null;
     }).webkitGetAsEntry?.();
-    if (entry) await walkEntry(entry, collected);
+    if (entry) await walkEntry(entry, collected, extensionFilter);
   }
   return collected;
 }
@@ -261,7 +271,10 @@ const INITIAL_PROGRESS: ImportProgressState = {
   counts: { created: 0, deduplicated: 0, errored: 0 },
 };
 
-export function useLibraryImport(onImportComplete?: () => void): LibraryImport {
+export function useLibraryImport(
+  onImportComplete?: () => void,
+  extensionFilter: LibraryImportFileFilter = isSgfFile,
+): LibraryImport {
   const phase = ref<ImportPhase>('idle');
   const progress = reactive<ImportProgressState>({ ...INITIAL_PROGRESS, counts: { ...INITIAL_PROGRESS.counts } });
   const lastOutcomes = ref<readonly LibraryImportOutcome[]>([]);
@@ -280,9 +293,8 @@ export function useLibraryImport(onImportComplete?: () => void): LibraryImport {
     errorMessage.value = null;
   }
 
-  async function importFiles(rawFiles: readonly File[]): Promise<void> {
+  async function importAcceptedFiles(files: readonly File[]): Promise<void> {
     reset();
-    const files = rawFiles.filter(f => isSgfFile(f.name));
     if (files.length === 0) return;
     try {
       phase.value = 'reading';
@@ -309,6 +321,10 @@ export function useLibraryImport(onImportComplete?: () => void): LibraryImport {
     }
   }
 
+  async function importFiles(rawFiles: readonly File[]): Promise<void> {
+    await importAcceptedFiles(rawFiles.filter(file => extensionFilter(file.name)));
+  }
+
   function pickFiles(): void {
     openNativeFilePicker({ directory: false }, files => { void importFiles(files); });
   }
@@ -318,7 +334,8 @@ export function useLibraryImport(onImportComplete?: () => void): LibraryImport {
   }
 
   async function dropItems(items: DataTransferItemList): Promise<void> {
-    await importFiles(await collectDroppedFiles(items));
+    const acceptedFiles = await collectDroppedFiles(items, extensionFilter);
+    await importAcceptedFiles(acceptedFiles);
   }
 
   return {

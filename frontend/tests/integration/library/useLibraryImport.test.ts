@@ -100,6 +100,18 @@ describe('useLibraryImport — file filtering', () => {
     expect(imp.progress.filesTotal).toBe(2);
   });
 
+  it('uses the injected file-admission policy instead of the SGF default', async () => {
+    mockImport.mockResolvedValueOnce([]);
+    const imp = useLibraryImport(undefined, name => name.toLowerCase().endsWith('.pgn'));
+    await imp.importFiles([
+      makeFile('game.sgf', '(;FF[4])'),
+      makeFile('game.pgn', 'PGN sample'),
+    ]);
+    expect(imp.progress.filesTotal).toBe(1);
+    expect(mockImport).toHaveBeenCalledTimes(1);
+    expect(mockImport.mock.calls[0][0].map(input => input.rawContent)).toEqual(['PGN sample']);
+  });
+
   it('no-ops on empty/all-filtered input — no service call', async () => {
     const imp = useLibraryImport();
     await imp.importFiles([makeFile('readme.txt', 'hi')]);
