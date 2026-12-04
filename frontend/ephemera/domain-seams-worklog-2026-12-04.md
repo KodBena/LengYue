@@ -65,3 +65,12 @@
 - The plain file picker retains `.sgf` as its default accept hint, but removes that browser-level restriction for injected non-SGF policies. Admission remains enforced by the predicate.
 - Added a nested dropped-directory integration case proving the custom predicate sees basenames at each depth and only admitted files reach the import service.
 - Corrected the calibration child's label selector to target its own scoped labels rather than an ancestor-owned grid class.
+
+
+### 2026-12-04 — domain-neutral tree navigation core
+
+- Extracted the LCA traversal into `engine/tree-navigation.ts`, whose `TreeNavigationPort` and `DeltaApplier` types couple the generic state, node-id, node, delta, and replay-context parameters. The core itself has no BoardState, GameNode, NodeId, SGF, stone, capture, or ko dependencies.
+- `engine/navigator.ts` now supplies the Go tree adapter and `goDeltaApplier`; the public `navigateTo(BoardState, NodeId)` remains the unchanged default entry point for every existing Go caller.
+- The Go applier preserves the previous order and operations: undo in reverse to the LCA, derive board size once after undo, replay forward, update active-child indexes, update cursor, and write last-visited-descendant state along the target path.
+- Added Tier-1 tests using a deliberately non-Go tree/state/delta model. The test pins LCA traversal, undo/redo order, branch selection, write-through memory, and same-target no-op.
+- Runtime/typecheck execution remains pending.
