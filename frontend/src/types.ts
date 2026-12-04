@@ -221,6 +221,9 @@ export type {
   CardBatchCreateResponsePayload,
 } from './types/cards';
 
+// ── Domain-neutral card-metadata patch contract ───────────────────────────────
+export type { SharedCardMetadataPatch } from './types/shared-card-metadata';
+
 // ── Card-tree / forest-stats browse domain ────────────────────────────────────
 export type {
   ForestStat,

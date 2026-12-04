@@ -23,6 +23,7 @@
  */
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { mount, flushPromises } from '@vue/test-utils';
+import { h } from 'vue';
 
 const calibrate = vi.fn();
 vi.mock('../../src/composables/review/useKomiCalibration', () => ({
@@ -38,6 +39,7 @@ import { store, addBoard } from '../../src/store';
 import { createInitialBoard, asNodeId } from '../../src/store/board-factory';
 import { i18n } from '../../src/i18n';
 import MintCardModal from '../../src/components/modals/MintCardModal.vue';
+import KomiCalibrationControls from '../../src/components/modals/KomiCalibrationControls.vue';
 import { addToSelection, removeSelectionSlot } from '../../src/composables/cards/mint-selection';
 import { fakeBackendService, resetFakeBackendService } from '../fakes/backend-service';
 import { purgeKnownPositions } from '../../src/state/known-positions';
@@ -66,7 +68,13 @@ beforeEach(() => {
 });
 
 async function openModal(boardId: BoardId) {
-  const wrapper = mount(MintCardModal, { global: { plugins: [i18n] } });
+  const wrapper = mount(MintCardModal, {
+    global: { plugins: [i18n] },
+    slots: {
+      komiCalibration: ({ registerBeforeSubmit }) =>
+        h(KomiCalibrationControls, { registerBeforeSubmit }),
+    },
+  });
   await (wrapper.vm as unknown as { open: (b: BoardId) => Promise<void> }).open(boardId);
   await flushPromises();
   return wrapper;

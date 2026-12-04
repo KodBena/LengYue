@@ -56,8 +56,8 @@ describe('Gamma / a-b coefficient labels are plain language, with notation demot
     expect(messages['cardMetadata.gammaHint']).toContain('γ');
   });
 
-  it('CardMetadataPanel.vue demotes the symbol to a title tooltip on the label', () => {
-    const src = readSrc('src/components/CardMetadataPanel.vue');
+  it('GoCardMetadataFields.vue demotes the symbol to a title tooltip on the label', () => {
+    const src = readSrc('src/components/GoCardMetadataFields.vue');
     expect(src).toMatch(/<label :title="\$t\('cardMetadata\.gammaHint'\)">\{\{\s*\$t\('cardMetadata\.gammaLabel'\)/);
   });
 

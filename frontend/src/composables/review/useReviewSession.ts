@@ -49,14 +49,8 @@ import {
   parentSourceOf,
 } from '../../services/nncache-session';
 
-// @ts-ignore
-import sgf from '@sabaki/sgf';
-import { loadSgf } from '../../engine/sgf-loader';
-import { getPath, navigateTo } from '../../engine/navigator';
-import { getActiveVariationPath } from '../../engine/util';
-import { scorePerMoveDelta } from '../../engine/analysis/review-scoring';
-import { applyGoMove, applyPass } from '../../logic';
-import { gtpToBoard } from '../board/use-move-suggestions';
+import { beginReviewAction } from './review-domain-adapter';
+import { goReviewAdapter, type GoReviewAttemptContext, type GoReviewDomainAdapter } from './go-review-adapter';
 
 /**
  * Absolute fallback used when a card somehow arrives without a
@@ -351,7 +345,10 @@ registerWorkspaceResetHandler({
   run: () => { visitSnapshots.clear(); },
 });
 
-export function useReviewSession(boardIdRef: Ref<BoardId | null>) {
+export function useReviewSession(
+  boardIdRef: Ref<BoardId | null>,
+  adapter: GoReviewDomainAdapter = goReviewAdapter,
+) {
   // ── Safe Projections ──
   const reviewData = computed(() => {
     const id = boardIdRef.value;
@@ -523,8 +520,7 @@ export function useReviewSession(boardIdRef: Ref<BoardId | null>) {
     });
 
     try {
-      const sabakiTrees = sgf.parse(card.canonicalContent);
-      const parsedBoard = loadSgf(sabakiTrees);
+      const parsedBoard = adapter.loadContent(card.canonicalContent);
       // Stamp the lineage source onto the board so a subsequent mint
       // from this exploration session populates `parent_card_id`
       // correctly (consumed by `useMinting.prepareDraft`). Set before
@@ -545,11 +541,11 @@ export function useReviewSession(boardIdRef: Ref<BoardId | null>) {
       // Fast-forward to the end of the SGF's pre-defined mainline —
       // root→leaf is the genuine shape here (the card-load leaf of the
       // branded-path arc; the brand arrives from the producer).
-      const path = getActiveVariationPath(parsedBoard);
+      const path = adapter.getActivePath(parsedBoard);
       const targetLeafId = path[path.length - 1];
       
       mutateBoard(bId, draft => { 
-        navigateTo(draft, targetLeafId); 
+        adapter.navigateTo(draft, targetLeafId); 
       });
 
       mutateReviewSession(bId, draft => {
@@ -607,28 +603,16 @@ export function useReviewSession(boardIdRef: Ref<BoardId | null>) {
     const board = store.boards.find(b => b.id === bId);
     if (!board) return;
 
-    // The cursor's turn index is a root→current question ("how many
-    // nodes from root to the position the user is playing from?") —
-    // the prior `getActiveVariationPath(...).indexOf(current)` walked
-    // the whole active line to answer it (equivalent value, wrong
-    // shape; history-lessons audit §3.4 / match postmortem §5b).
-    const s_0_idx = getPath(board.nodes, board.currentNodeId).length - 1;
-    const s_0_id = board.currentNodeId;
+    const transition = beginReviewAction(board, { kind: 'move', input: { x, y } }, adapter);
+    if (transition === null) return;
 
-    const nextBoard = applyGoMove(board, x, y);
-    if (!nextBoard) return;
-
-    await processUserTurn(bId, nextBoard, s_0_idx, s_0_id);
+    await processUserTurn(bId, transition.state, transition.attempt);
   }
 
   /**
-   * Pass counterpart to `processUserMove` — same s_0/s_0_idx capture,
-   * but the board mutation is `applyPass` (always succeeds; a pass is
-   * never illegal) rather than `applyGoMove(x, y)`. Routed here from
-   * `useBoardMoveRouting.handlePass`'s AWAITING_MOVE arm, matching
-   * `handleBoardMove`'s own routing into `processUserMove`. See
-   * `processUserTurn`'s doc comment for why the rest of the grading
-   * pipeline needs no pass-specific branch.
+   * Pass counterpart to `processUserMove`. The action kind is supplied
+   * to the same typed transition boundary, so it shares the identical
+   * analysis/scoring lifecycle without a second orchestration path.
    */
   async function processUserPass() {
     const bId = boardIdRef.value;
@@ -637,37 +621,33 @@ export function useReviewSession(boardIdRef: Ref<BoardId | null>) {
     const board = store.boards.find(b => b.id === bId);
     if (!board) return;
 
-    const s_0_idx = getPath(board.nodes, board.currentNodeId).length - 1;
-    const s_0_id = board.currentNodeId;
+    const transition = beginReviewAction(board, { kind: 'pass' }, adapter);
+    if (transition === null) return;
 
-    const nextBoard = applyPass(board);
-
-    await processUserTurn(bId, nextBoard, s_0_idx, s_0_id);
+    await processUserTurn(bId, transition.state, transition.attempt);
   }
 
   /**
-   * `processUserMove` and `processUserPass` differ only in how the
-   * board mutates for the attempted action (`applyGoMove(board, x, y)`
-   * vs. `applyPass(board)`, the latter infallible) — every downstream
-   * step (kick off the graded analysis query, wait for both endpoint
-   * packets, score the per-move delta, advance or finish the card) is
-   * identical, since a pass is scored by the same s_0→s_1 delta
-   * machinery as any other move: `moveToKataCoord` already serializes
-   * a pass to the wire correctly (`engine/util.ts`), so the review
-   * session doesn't need a pass-specific grading path, only a
-   * pass-specific way to produce `nextBoard`. Shared here per
-   * ADR-0012 (one home for the orchestration, not a copy per caller) —
-   * this is the "processUserMove-adjacent path" the pass-support
-   * design (PASS SUPPORT, touched-file inventory) calls for.
+   * Both public action entry points use the same domain-neutral
+   * review transition: capture an opaque attempt context, then apply
+   * a typed action. Everything after the transition (analysis wait,
+   * scoring, optional follow-through, and session advancement) has
+   * one orchestration path.
    */
-  async function processUserTurn(bId: BoardId, nextBoard: BoardState, s_0_idx: number, s_0_id: NodeId) {
+  async function processUserTurn(
+    bId: BoardId,
+    nextBoard: BoardState,
+    attempt: GoReviewAttemptContext,
+  ) {
+    const s_0_id = attempt.startingNodeId;
+    const s_0_idx = attempt.startingMoveIndex;
     updateBoardState(store.activeBoardIndex, nextBoard);
     mutateReviewSession(bId, draft => {
       draft.status = 'ANALYZING';
       draft.userMovesCount++;
     });
 
-    const s_1_id = nextBoard.currentNodeId;
+    const s_1_id = adapter.currentNodeId(nextBoard);
     const s_1_idx = s_0_idx + 1;
 
     // Two-leg replay descriptor: palette (`analysis_config`) +
@@ -733,7 +713,7 @@ export function useReviewSession(boardIdRef: Ref<BoardId | null>) {
     // variation past s_1 when `applyGoMove` dedups into an existing
     // child — the same root→leaf-vs-root→current confusion class as
     // the match postmortem's Bug B, here latent rather than biting.
-    const newPath = getPath(nextBoard.nodes, nextBoard.currentNodeId);
+    const newPath = adapter.getPathToNode(nextBoard, s_1_id);
     // Two trailing booleans documented at the call site:
     //   forReview=true: visit count is load-bearing for grading
     //     (delta read against the card's defaultVisits), so
@@ -793,7 +773,7 @@ export function useReviewSession(boardIdRef: Ref<BoardId | null>) {
     // the SAME point again re-drives this exact `processUserMove`
     // call once conditions clear.
     if (reviewQueryId === null) {
-      mutateBoard(bId, draft => { navigateTo(draft, s_0_id); });
+      mutateBoard(bId, draft => { adapter.navigateTo(draft, s_0_id); });
       mutateReviewSession(bId, draft => {
         draft.userMovesCount = Math.max(0, draft.userMovesCount - 1);
         draft.status = 'AWAITING_MOVE';
@@ -893,11 +873,9 @@ export function useReviewSession(boardIdRef: Ref<BoardId | null>) {
     // is passed as an accessor so the engine band stays
     // services-clean: the ledger import (and the `enrichedKey`
     // binding) stays on this side of the seam.
-    const scored = scorePerMoveDelta(
-      nextBoard.nodes,
-      newPath,
-      s_1_idx,
-      s_1_id,
+    const scored = adapter.scoreAttempt(
+      nextBoard,
+      attempt,
       nodeId => ledger.getEnrichment(keys.enrichedKey, nodeId),
     );
 
@@ -924,13 +902,10 @@ export function useReviewSession(boardIdRef: Ref<BoardId | null>) {
       // Same defensive moveInfos guard as use-move-suggestions.ts: the
       // wire type declares moveInfos required but the proxy can deliver
       // packets where it is absent. Skip best-move follow-through if so.
-      const bestMoveInfo = s_1_packet.moveInfos?.find(m => m.order === 0);
-      if (bestMoveInfo) {
-        const coords = gtpToBoard(bestMoveInfo.move);
-        if (coords) {
-          const engineBoard = applyGoMove(store.boards.find(b => b.id === bId)!, coords.x, coords.y);
-          if (engineBoard) updateBoardState(store.activeBoardIndex, engineBoard);
-        }
+      const followThrough = adapter.bestFollowThroughAction(s_1_packet);
+      if (followThrough) {
+        const engineBoard = adapter.applyAction(store.boards.find(b => b.id === bId)!, followThrough);
+        if (engineBoard) updateBoardState(store.activeBoardIndex, engineBoard);
       }
       mutateReviewSession(bId, draft => { draft.status = 'AWAITING_MOVE'; });
     } else {
@@ -1182,12 +1157,30 @@ export function useReviewSession(boardIdRef: Ref<BoardId | null>) {
     });
   }
 
+  /**
+   * Navigate to the position the user faced when making the k-th move
+   * (1-indexed) of the current card. The domain adapter owns how a
+   * review move maps onto its structural path.
+   */
+  function navigateToMoveIndex(moveIndex: number): void {
+    const bId = boardIdRef.value;
+    if (!bId) return;
+    const startId = reviewData.value?.startingNodeId;
+    if (!startId) return;
+    const board = store.boards.find(candidate => candidate.id === bId);
+    if (!board) return;
+
+    const targetNodeId = adapter.positionBeforeMove(board, startId, moveIndex);
+    if (targetNodeId === null) return;
+    mutateBoard(bId, draft => adapter.navigateTo(draft, targetNodeId));
+  }
+
   function rewindToStart() {
     const bId = boardIdRef.value;
     const startId = reviewData.value?.startingNodeId;
     if (bId && startId) {
       mutateBoard(bId, draft => {
-        navigateTo(draft, startId);
+        adapter.navigateTo(draft, startId);
       });
     }
   }
@@ -1207,6 +1200,7 @@ export function useReviewSession(boardIdRef: Ref<BoardId | null>) {
     canGoBack,
     canGoForward,
     rewindToStart,
+    navigateToMoveIndex,
     processUserMove,
     processUserPass,
     userMovesCount,
