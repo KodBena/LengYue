@@ -46,7 +46,9 @@ function cardTags(c: { tags?: readonly string[] }): readonly string[] {
 const localTags             = ref<string[]>([...cardTags({ tags: props.tags })]);
 const tagInput              = ref('');
 const showTagSuggestions    = ref(false);
-watch(() => [props.cardId, props.tags] as const, ([, tags]) => {
+watch(
+  () => ({ cardId: props.cardId, tags: props.tags }),
+  ({ tags }) => {
   localTags.value = [...cardTags({ tags })];
   tagInput.value = '';
 });

@@ -183,8 +183,7 @@ describe('KEYBINDINGS_REGISTRY (ship-time smoke)', () => {
       KEYBINDINGS_REGISTRY.map(action => action.id).sort(),
     );
 
-    const partitionById = new Map(partitioned.map(action => [action.id, action]));
-    expect(KEYBINDINGS_REGISTRY.every(action => partitionById.get(action.id) === action)).toBe(true);
+    expect(KEYBINDINGS_REGISTRY.every(action => partitioned.includes(action))).toBe(true);
     expect(KEYBINDINGS_REGISTRY.map(action => action.id)).toEqual([
       'nav.next',
       'nav.prev',
