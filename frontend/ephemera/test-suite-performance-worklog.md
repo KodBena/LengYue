@@ -9,7 +9,7 @@
 - Last verified source HEAD before this documentation checkpoint: `5251f5092769f1afda1069e3ac2912d7aedb8fa3` — `fix(frontend): bind sync and component resources to owner lifetimes`. The current checkpoint changes only investigation/contributor documentation.
 - PR #519: [Speed up frontend tests with isolated threads and a Node-first test matrix](https://github.com/KodBena/LengYue/pull/519), targeting `main`; open. No merge was attempted.
 - PR #520: [Correct frontend test-tier and environment guidance](https://github.com/KodBena/LengYue/pull/520), a separate stacked PR on `docs/frontend-test-tier-guidance`. Keep it separate from #519.
-- Previous hosted static CI #84 passed at `06bc74f4fdec649670201c96f78606e68d3f7dd2`. CI for source commit `5251f5092769f1afda1069e3ac2912d7aedb8fa3` must be checked; no local typecheck or tests were run by this session.
+- Hosted `frontend-static-ci` run [#87](https://github.com/KodBena/LengYue/actions/runs/47234700566) passed on source commit `5251f5092769f1afda1069e3ac2912d7aedb8fa3`: locked install, typecheck, lint, and production build all succeeded. Run [#88](https://github.com/KodBena/LengYue/actions/runs/47235220748) is still in progress for documentation-only HEAD `fc82ad33ba477c1272addb9c2019bb82137cf28e`.
 - The GitHub-backed editing session does not expose a local worktree, so dirty/clean local status is not observable.
 
 ### Current execution design
@@ -51,7 +51,7 @@
 
 - The prior README accumulated execution history and a proposed Happy DOM experiment. This was the wrong locus. The README now contains only stable contributor guidance and points to `frontend/ephemera/` for measurement history; experiment output and chronology remain in the worklog and benchmark analysis.
 - Adversarial review response: `docs/dispatch/frontend-to-frontend-adr0013-response-integration-env-cost-2026-12-04.md`. The original rebuke remains an open review artifact until the integration Doctor rerun validates the root-cause corrections.
-- No tests, benchmarks, builds, or Doctor runs were executed by this assistant session. Source changes are committed, but validation awaits the user's local run. Do not report the VM candidate as fixed until the rerun demonstrates it.
+- No local tests, benchmarks, or Doctor runs were executed by this assistant session. Hosted static CI #87 passed typecheck, lint, and production build on the source commit. Runtime validation still awaits the user's local integration Doctor run. Do not report the VM candidate as fixed until the rerun demonstrates it.
 
 ### Objective and invariants
 
