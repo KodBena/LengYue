@@ -41,3 +41,11 @@
 - Direct file feeds apply the policy before the shared import core. Recursive dropped-directory traversal applies the same policy while walking entries, then passes its admitted files directly to the core (no duplicate predicate call).
 - Added a focused integration test proving the injected policy replaces the SGF default. Existing SGF path remains the default.
 - Commit checkpoint: pending SHA verification and static/runtime test execution; the GitHub-hosted static workflow does not execute Vitest.
+
+
+### 2026-12-04 — batch mint calibration port
+
+- Added `MintBatchPreparationContext` / `MintBatchPreparationPort` over the existing `BuildBatchMintPayloadResult`; no duplicate wire DTO was introduced.
+- `MintCardModal` now owns only callback registration and the point between batch construction and atomic submission. The Go/KataGo `KomiCalibrationControls` child owns UI state, engine gating, sequential per-card calibration, clamped summary, and calibration-specific error log.
+- `App.vue` is the production composition root that supplies the child through the named slot. The existing integration test now mounts that same adapter; the batch-wide, ruleset-normalization, failure-before-wire, opt-out and clamp-summary assertions remain intact.
+- This is an adaptation to the live batch contract, not a replay of the obsolete single-draft PR patch. Runtime test execution remains pending.

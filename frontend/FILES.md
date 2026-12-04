@@ -155,7 +155,8 @@ frontend/src/
 │   │   ├── HyperparamPromptModal.vue  [B1]  Bind-time prompt for deck-pipeline hyperparameters (defaults pre-filled, per-field validation).
 │   │   ├── LearnPathModal.vue         [B2]  "Learn this path" (wiki #8): depth/K/tag dialog, two-phase Explore (live tree growth, no minting) → Mint All (explicit batch confirm) flow, wired to useLearnPath.
 │   │   ├── LoginModal.vue             [B1]  Sign-in / register / switch-user / sign-out.
-│   │   ├── MintCardModal.vue          [B3]  Flashcard mint dialog (SGF → backend mint).
+│   │   ├── MintCardModal.vue          [B3]  Batch flashcard mint dialog; domain preparation is a typed named-slot capability.
+│   │   ├── KomiCalibrationControls.vue [B3]  Go/KataGo mint-time komi calibration UI and per-card batch preparation adapter.
 │   │   ├── PlayEngineModal.vue        [B3]  "Play vs engine" session manager: lists active sessions (start + current-head move) on the board with End buttons; start form for a new session at the current node.
 │   │   └── ResetAllKeybindingsModal.vue [B1] Destructive-confirm modal for the Keybindings sub-tab's Reset-all action.
 │   │
@@ -283,6 +284,7 @@ frontend/src/
 │   │   ├── useCardTreeHydration.ts    [B2]  Lazy-hydration walker over the render forest.
 │   │   ├── learn-path-policy.ts       [B2]  "Learn this path" (wiki #8) exploration-policy seam: pure `LearnPathPolicy` interface + `spineFirstPolicy` (ratified rows 706-708) — ranks candidates by `order` ascending, rank 1 = uncarded spine, ranks 2..K = carded deviations.
 │   │   ├── learn-path-pending-markers.ts [B2] Per-board "would be carded on mint all" NodeId registry (ledger row 718) — module-scope since LearnPathModal and TreeWidget are siblings; TreeWidget reads it as a prop-shaped ReadonlySet for the dashed pre-mint ring.
+│   │   ├── mint-batch-preparation.ts  [B3]  Typed capability contract for pre-submit transformations of the batch mint payload.
 │   │   ├── useLearnPath.ts            [B2]  "Learn this path" (wiki #8): `explore()` grows the board's live tree (spine-first, deviations recurse as their own subtree) from EXISTING ledger analysis, registering pre-mint markers — mints NOTHING; `confirmMint()` is the explicit, caller-driven batch mint with existing-card dedup. A position lacking analysis is a reported frontier, never silently truncated.
 │   │   ├── useCardMetadata.ts         [B2]  Effectful boundary for card-metadata edits (updateCardMetadata); shared by ReviewSessionPanel + ForestDirectory, which splice the returned card into their own state.
 │   │   ├── useCardTreeProjection.ts   [B2]  Pure projection: forest + active-set + manual-expand → role-annotated render forest.

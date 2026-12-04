@@ -196,6 +196,7 @@ import ToolbarAppCluster    from './components/chrome/ToolbarAppCluster.vue';
 import SetupToolPalette     from './components/chrome/SetupToolPalette.vue';
 import StatusBar        from './components/board/StatusBar.vue';
 import MintCardModal    from './components/modals/MintCardModal.vue';
+import KomiCalibrationControls from './components/modals/KomiCalibrationControls.vue';
 import LearnPathModal   from './components/modals/LearnPathModal.vue';
 import { getSelectedNodeIds } from './composables/cards/mint-selection';
 import { getAnalyzingNodeId } from './composables/cards/learn-path-progress';
@@ -1451,7 +1452,11 @@ onUnmounted(() => window.removeEventListener('keydown', handleRightPanelSurfaceK
     <SetupWizardModal v-if="setupWizardOpen" />
     <AppConfirmDialog />
     <AppPromptDialog />
-    <MintCardModal ref="mintModalRef" />
+    <MintCardModal ref="mintModalRef">
+      <template #komiCalibration="{ registerBeforeSubmit }">
+        <KomiCalibrationControls :register-before-submit="registerBeforeSubmit" />
+      </template>
+    </MintCardModal>
     <LearnPathModal ref="learnPathModalRef" />
     <ConfirmLoadModal ref="confirmLoadModalRef" />
     <EngineMatchModal ref="matchModalRef" @start-match="handleStartMatch" />
