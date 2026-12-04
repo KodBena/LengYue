@@ -319,3 +319,16 @@ Accordingly, **the absence of a second consumer is withdrawn as a rationale** fo
 PR #459 nevertheless remains closed and unmerged. That decision is about the staleness and incompleteness of that exact patch as an integration candidate: it targeted the now-vanished `next` base, current source contracts had materially evolved, and a fresh implementation against current `main` was the sound path. The six current domain ports were implemented afresh in PR #523, preserving present Go behavior and adding non-game contract witnesses, and PR #523 was merged to `main` at `c21aff7ea527e8949d820594702c35af3e9a77b0`.
 
 This correction does not change the L1/L2 disposition in §6. The confirmation-port and shared-chart-type work in this branch remains independent and is being integrated with the current `main` history. The correct conclusion is: the adopter exists; the old PR remains unsuitable for direct integration; the current port work is retained.
+
+
+---
+
+## 9. Integration complete — 2026-12-04
+
+- L1/L2 are merged to `main` through PR #522. The six current domain-port extractions are merged through PR #523. Both PRs are closed/merged; PR #459 remains closed/unmerged as a stale integration patch, not for lack of a downstream adopter.
+- The layer-ports branch was integrated with a two-parent merge commit `e24629482319b65eba645690003b3835649b307b` (first parent: original branch head `06165edda8e8b233aca25e9cb2b253ed8e592729`; second parent: then-current `main` `c21aff7ea527e8949d820594702c35af3e9a77b0`). PR #522 was then merged with a merge commit `0e3587dff2d5c29b4c59d43ef16624b92840ea00`.
+- Current `main` at this entry is `0e3587dff2d5c29b4c59d43ef16624b92840ea00`. The layer-ports feature branch is an ancestor of `main`; comparison reports 0 commits ahead and 1 behind (the final PR merge commit). Its implementation history remains reachable in full.
+- Static PR workflow #113 passed on integrated branch head `e24629482319b65eba645690003b3835649b307b`: `vue-tsc -b`, ESLint, production build, and the `vmThreads` / `vmForks` User Timing checks.
+- The PR description records the maintainer's earlier local-validation report. Exact local command output and pass counts were not supplied in this session; no additional test count or independent local Vitest execution is claimed.
+- The overlapping file catalogue and type barrel retain both branches' declarations: shared card metadata and chart contracts are exported, `types/charts.ts` is indexed under `types/`, and `lib/ports/board-confirmation.ts` is indexed under `lib/`.
+- The append-only adopter correction in §8 stands: the downstream generalized-knowledge-domain SPA is a documented second consumer. The "no second consumer" premise is withdrawn.

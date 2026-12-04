@@ -165,3 +165,16 @@ node scripts/perf-trace-parse.mjs /home/bork/w/vdc/chromium_profiles/full-stress
 - Correct the D1 adopter-evidence conclusion in an append-only addendum to the backlog. PR #459's downstream generalized-knowledge-domain SPA is a documented second consumer; the earlier "no second consumer" rationale is retracted. PR #459 remains closed because its old `next`-based patch is stale and not a safe integration unit, while current domain-port work was freshly implemented in PR #523 and merged to `main`.
 - Pre-integration static workflow #107 passed on the original branch head `06165edda8e8b233aca25e9cb2b253ed8e592729`. The maintainer's PR description reports local validation on that branch, but no raw command output or pass count is present here. Static CI is required again on this merged tree; this record does not claim that it has passed yet.
 - This integration retains the branch's existing source changes and the independent changes already merged to `main`. Runtime verification for the final integrated tree remains subject to checks on the updated PR.
+
+
+---
+
+### 2026-12-04 — PR #522 merged; chapter closed
+
+- PR #522 merged to `main` at `0e3587dff2d5c29b4c59d43ef16624b92840ea00`; its merge commit is `0e3587dff2d5c29b4c59d43ef16624b92840ea00`.
+- Before that merge, current `main` at `c21aff7ea527e8949d820594702c35af3e9a77b0` was merged into the feature branch with `e24629482319b65eba645690003b3835649b307b`. This was a normal two-parent merge, preserving the original 18-commit branch history; no rebase, force update, or history rewrite occurred.
+- PR #523 is also merged (merge commit `c21aff7ea527e8949d820594702c35af3e9a77b0`). The resulting `main` contains both the six domain-port changes and this branch's confirmation-port, chart-contract, and parser changes.
+- Static workflow #113 passed on integrated feature-branch HEAD `e24629482319b65eba645690003b3835649b307b`: typecheck, lint, production build, and both VM User Timing checks.
+- The maintainer's local-validation report remains attributed to the maintainer; raw command output and exact pass counts were not included in this session.
+- The source-map reconciliation places `lib/ports/board-confirmation.ts` under `lib/` and `types/charts.ts` under `types/`. The current `types.ts` barrel retains the shared-card-metadata export from PR #523 and adds the chart-contract exports from this branch.
+- Final branch comparison: `refactor/frontend-layer-ports-2026-12-04` is an ancestor of `main` (0 ahead, 1 behind; the latter is the final PR merge commit). No branch work remains stranded.
