@@ -6,82 +6,84 @@
 
 - Repository: `KodBena/LengYue`.
 - Branch: `perf/test-suite-environment-setup`; PR #519 targets `main`.
-- Verified branch HEAD before this status checkpoint: `6ac005b0a2dc8f2fef6639c4e2e799c19d8064db`.
-- Latest behavior/configuration commit: `080aaad0cd317b2a55d7ad495789d86b4c71d1a1` — `perf(frontend): run integration tests in isolated VM threads`. The worklog-only checkpoint `6ac005b` follows it.
+- Verified branch HEAD at evidence review: `b28fe95de76c3fce3d9cdeadcd2c98063f280295` (`add eph`).
+- Tested source revision: `b2a9fd153983c9e3e0b829536cede2d47e4b5b35`. The user ran the full suite on this clean tree; the benchmark JSON records this exact SHA and `workingTreeDirty: false`. Commit `b28fe95` is its child and adds only the JSON report and terminal transcript, not source/configuration changes.
 - PR #519: [Speed up frontend tests with isolated threads and a Node-first test matrix](https://github.com/KodBena/LengYue/pull/519), open and unmerged. Do not merge without explicit instruction.
-- `main` advanced one commit after the branch's merge base: current main `9249bb2fe5d1b764e604e715fd533b68031f4843`, merge base `4402ab4598056318267a3a78df14fb06a841bb20`. Its sole intervening commit adds `frontend/docs/notes/backlog-layer-edges-and-di-seams-2026-12-04.md`; no paths overlap this PR. No merge or rebase was performed.
-- This session's container has no LengYue checkout, cannot resolve `github.com` (confirmed by `git ls-remote`), and has Node `v22.16.0` while the frontend requires Node `^26.0.0`. The GitHub-backed editing interface is usable, but local project execution is not. Local working-tree dirtiness is therefore not observable.
+- The one commit by which `main` advanced from the branch's merge base adds only `frontend/docs/notes/backlog-layer-edges-and-di-seams-2026-12-04.md`; no PR paths overlap it. No merge or rebase was performed.
+- This session's container has no LengYue checkout and cannot resolve `github.com`; local working-tree status is not observable here. Repository reads/writes and evidence inspection are through GitHub.
 
 ### Current Vitest configuration
 
 - Root defaults: `pool: 'threads'`, `isolate: true`.
 - `unit-node`: overrides `isolate: false`, based on its separate passing Doctor comparison and two shuffled-order validation runs. This remains scoped to that project.
-- `integration`: sets `pool: 'vmThreads'` and inherits root `isolate: true`. Each file retains a fresh VM context; the DOM environment is reused per worker.
+- `integration`: sets `pool: 'vmThreads'` and inherits root `isolate: true`.
 - `e2e-node`: inherits root `threads` and `isolate: true`.
-- Integration `isolate: false` is still rejected. User-supplied output: 6 failed files / 29 failed tests, 172 passing files / 1,107 passing tests. Failures cross API-client isolation, nncache sessions, teardown registries, both wizard paths, and LibraryPreviewPane. The Doctor trace names an undefined CSS theme variable in `BoardVariationsOverlay.vue`, attributed to `useUserIORegistry.test.ts`; do not revive the older `shouldUpdateComponent` / `emitsOptions` explanation.
+- Integration `isolate: false` remains rejected. Its earlier supplied full run reports 6 failed files / 29 failed tests, alongside 172 passed files / 1,107 passed tests. The broad isolation failures remain a rejected experiment, not part of this configuration.
 
-### Evidence supporting the integration pool selection
+### Full-suite acceptance result — user executed on b2a9fd
 
-User-supplied `npx vitest doctor --project integration` result (minimum of two runs):
-
-| Candidate | Time | Outcome |
-|---|---:|---|
-| Baseline: `threads`, isolated | 48.45 s | passed |
-| `vmThreads` | **11.93 s (-75%)** | completed |
-| `vmForks` | 12.21 s (-75%) | completed |
-| `isolate: false` | — | failed |
-
-The user then confirmed the two focused reproductions below produce no errors:
-
-```sh
-npx vitest run --project integration --pool=vmThreads tests/integration/DebugMenu-popover-stress-disabled.test.ts --reporter=verbose
-npx vitest run --project integration --pool=vmForks tests/integration/DebugMenu-popover-stress-disabled.test.ts --reporter=verbose
-```
-
-These focused results satisfy the prerequisite to select a VM candidate. `vmThreads` is selected because Doctor measured it fastest (0.28 s ahead of `vmForks` in this sample). No assertion, selection, retry, or isolation weakening was made.
-
-### Remaining full-suite acceptance gate
-
-Run from `frontend/` on the **current branch tip** (first run `git rev-parse HEAD` to capture its exact SHA):
+Command from `frontend/`:
 
 ```sh
 npm run perf:test-suite
 ```
 
-This no-argument invocation executes the full configured matrix and emits the machine-local JSON benchmark report. Inspect and provide:
+Immutable evidence committed by the user in `b28fe95`:
 
-- Exact `git rev-parse HEAD`.
-- Complete Vitest file/test totals, including skips.
-- Zero unhandled errors.
-- Vitest duration and benchmark process wall time.
-- Generated JSON report path (and report contents if available).
+- Terminal transcript: `frontend/ephemera/b2a9_perf_stdout.txt` (6,402 lines).
+- Machine-readable report: `frontend/ephemera/2026-12-04T01-50-37-814Z-54061.json`.
+- Report interval: `2026-12-04T01:50:37.818Z` to `2026-12-04T01:50:58.309Z`.
+- Report records source commit `b2a9fd153983c9e3e0b829536cede2d47e4b5b35`, branch `perf/test-suite-environment-setup`, and clean worktree.
+- Runtime/machine: Node 26.13.1; npm 11.20.0; Vitest 5.1.2; Vite 8.4.0; jsdom 31.0.1; Vue 3.5.46; @vue/test-utils 2.6.0; Linux x86_64; Intel Core i5-6600 @ 3.30 GHz; 4 logical CPUs / available parallelism 4; 10.36 GB RAM; non-CI.
 
-The previous full-suite result (302 files passed / 3 skipped; 3,696 tests passed / 8 skipped; zero unhandled errors; 55.86 s process wall) is a baseline for the prior mixed configuration, not evidence for `vmThreads`. No full-suite run has yet been reported for this new configuration. The frontend's test-authoring guidance intentionally keeps the 3k+ unit/integration suite local rather than hosted, so do not add a hosted test job as a workaround.
+| Measure | Result |
+|---|---:|
+| Test files | 303 passed / 3 skipped (306 total) |
+| Tests | 3,706 passed / 8 skipped (3,714 total) |
+| Unhandled errors | **0** |
+| Collection errors | 0 |
+| Flaky / retried tests | 0 / 0 |
+| CLI exit code | 0 |
+| Reporter error | none |
+| Vitest duration | 19.81 s |
+| Benchmark process wall time | **20.49 s** |
 
-Hosted static CI passed on both the behavior commit and the subsequent worklog checkpoint:
+The per-project report reconciles with the total: `integration` 178 modules / 1,136 passed tests; `unit-node` 125 modules / 2,570 passed + 4 skipped; `e2e-node` 3 modules / 4 skipped. All configured projects were selected; no file/project selector or configuration override was used.
 
-- [#97](https://github.com/KodBena/LengYue/actions/runs/47245618451) on `080aaad`: passed install, typecheck, lint, and production build.
-- [#98](https://github.com/KodBena/LengYue/actions/runs/47245714158) on `6ac005b`: passed the same static checks.
+Summed module-phase diagnostics: environment setup 8.526 s; runner preparation 5.497 s; setup files 1.149 s; collection/imports 20.836 s; tests/hooks 18.815 s. These values aggregate overlapping module phases across workers and are **not wall-clock components**.
 
-Neither workflow runs Vitest. The local full-suite gate remains outstanding.
+### Performance interpretation (ADR-0009)
+
+- The immediately preceding full-suite mixed-configuration run recorded 55.86 s process wall time (55.27 s Vitest duration), 302 files / 3,696 tests passed, with 3 files / 8 tests skipped and zero unhandled errors. Current run: 20.49 s process wall (19.81 s Vitest duration), 303 files / 3,706 tests passed, same skip counts, zero unhandled errors.
+- Observed process-wall difference: 35.37 s, or **63.3% lower** in the new run. This is a one-run before/after comparison, not a statistically stable estimate and not an effect attributable exclusively to the VM pool: the branch also contains the Node-first project split and the resource-lifetime / User Timing corrections.
+- The older 55.86 s run's worklog entry does not preserve its exact Git SHA or its raw JSON report. Its reported machine/runtime were the same dev host family and Node 26.13.1, and its Vitest suite was the prior mixed configuration, but the missing immutable source/report provenance limits strict reproducibility of the full-suite pair. Preserve this qualification in the PR claim.
+- The separate integration Doctor comparison is the more controlled pool-specific evidence: isolated threads 48.45 s vs `vmThreads` 11.93 s (minimum of two runs; about 75.4% lower), while `vmForks` was 12.21 s. The focused DebugMenu test completed without errors under both VM pools. The full configured suite now independently passes with integration on `vmThreads`.
+- The current run's environment-setup phase sum is 8.526 module-seconds. The prior 55.86 s run recorded 83.37 module-seconds in the same reporter phase vocabulary. This is summed parallel-worker time, not wall time; it is supporting attribution, not a prediction or a wall-time component.
+
+Do not rerun this established full-suite configuration without a specific reason. The complete raw output and JSON report are now committed for later inspection.
+
+### CI and PR state
+
+- Static CI [#97](https://github.com/KodBena/LengYue/actions/runs/47245618451) passed on source commit `080aaad`.
+- Static CI [#98](https://github.com/KodBena/LengYue/actions/runs/47245714158) passed on the following worklog checkpoint.
+- Static CI [#100](https://github.com/KodBena/LengYue/actions/runs/47247734391) passed on evidence commit `b28fe95`; it ran locked install, `vue-tsc -b`, ESLint, and production build. It does not execute Vitest.
+- PR #519 remains open and unmerged. Its description and the ADR-0013 response dispatch must be updated to reflect that the full runtime gate passed. No merge is authorized.
 
 ### Relevant implementation and records
 
 - `5251f5092769f1afda1069e3ac2912d7aedb8fa3`: SyncService and DebugMenu resource-lifetime corrections.
 - `a31a31f5f2e043a9b5a1e67d304f6ab759ce2c93`: typed best-effort User Timing boundary fixing VM's missing `performance.mark` capability.
 - `080aaad0cd317b2a55d7ad495789d86b4c71d1a1`: integration project set to `vmThreads`, with root per-file isolation preserved.
-- `6ac005b0a2dc8f2fef6639c4e2e799c19d8064db`: worklog checkpoint after the pool change.
-- Latest supplied Doctor / no-isolation output: `frontend/ephemera/requested_output.txt`.
-- Stable contributor policy: `frontend/README.md`, project test guidance: `frontend/tests/CLAUDE.md`.
-- ADR-0013 execution-integrity response: `docs/dispatch/frontend-to-frontend-adr0013-response-integration-env-cost-2026-12-04.md` (remains open pending full-suite verification).
+- `b2a9fd153983c9e3e0b829536cede2d47e4b5b35`: exact tested source revision; clean tree at run time.
+- `b28fe95de76c3fce3d9cdeadcd2c98063f280295`: committed full-suite stdout and benchmark JSON.
+- ADR-0013 response dispatch: `docs/dispatch/frontend-to-frontend-adr0013-response-integration-env-cost-2026-12-04.md`.
+- Baseline analysis: `frontend/ephemera/test-suite-benchmark-baseline-2026-12-03.md`.
 
 ### Executable resume sequence
 
-1. Verify branch `perf/test-suite-environment-setup` and capture the current tip SHA.
-2. Run `npm run perf:test-suite` from `frontend/` on that exact tip.
-3. Inspect the complete test summary, unhandled-error count, elapsed time, and raw report.
-4. Diagnose any failure without weakening the test contracts.
-5. Update this worklog and PR #519 with the evidence. Keep the PR open until explicit merge authorization.
+1. Verify branch `perf/test-suite-environment-setup` remains at or ahead of `b28fe95de76c3fce3d9cdeadcd2c98063f280295`.
+2. Verify the worklog, PR description and ADR-0013 response reflect the passed full suite and the qualified performance comparison.
+3. Keep PR #519 open until the user explicitly authorizes merging.
 
 ## Chronological log
 
@@ -335,3 +337,16 @@ Neither workflow runs Vitest. The local full-suite gate remains outstanding.
 - Verified the commit diff against parent `d0d36d191116a13176dd23e5278106cf91e69665`: exactly three files changed (Vitest config, frontend contributor README, ADR-0013 response dispatch), one commit ahead, zero commits behind. The remote branch ref is a fast-forward to `080aaad`.
 - Full configured suite is still unverified on this pool selection. The acceptance command is `npm run perf:test-suite` from `frontend/` at the exact HEAD. Do not accept the previous 55.86 s full-suite result as verification for the new configuration.
 - This assistant could not run local Vitest: the container has no checkout, GitHub hostname resolution fails, and Node is v22.16.0 while `frontend/package.json` requires ^26.0.0. The project's own test guidance explicitly says the full suite is run locally rather than hosted; no CI workflow was changed. Static CI #97 is pending and is not the runtime gate.
+
+
+### 2026-12-04 — full configured suite passes with integration vmThreads
+
+- User committed the full-suite terminal transcript and benchmark JSON in `b28fe95de76c3fce3d9cdeadcd2c98063f280295`; the commit's parent is the tested source revision `b2a9fd153983c9e3e0b829536cede2d47e4b5b35`. The benchmark itself records that exact SHA and `workingTreeDirty: false`; the evidence commit adds only two ephemera artifacts.
+- Inspected the complete terminal summary and parsed the machine-readable report. The invocation selected all three projects, with no config overrides. Exit code 0; reporter error null; 306 modules, 3,714 tests; 303 files passed / 3 skipped; 3,706 passed / 8 skipped; unhandled errors 0; collection errors 0; flaky tests 0; retried tests 0.
+- Per-project reconciliation: integration 178 modules / 1,136 passed; unit-node 125 modules / 2,570 passed / 4 skipped; e2e-node 3 modules / 4 skipped. No configured test project was omitted.
+- Vitest duration 19.81 s; benchmark process wall 20.491 s. Runtime: Node 26.13.1, npm 11.20.0, Vitest 5.1.2, Vite 8.4.0, jsdom 31.0.1, Vue 3.5.46, @vue/test-utils 2.6.0. Machine: Intel Core i5-6600, Linux x86_64, 4 logical CPUs, 10.36 GB RAM.
+- Prior mixed-configuration full-suite result: 55.86 s process wall, 55.27 s Vitest duration, 302 passed files / 3 skipped, 3,696 passed tests / 8 skipped, zero unhandled errors. The current wall-time reading is 35.37 s (63.3%) lower in this one-run comparison, despite 10 more passing tests and one more passing file. The previous run's exact SHA and raw JSON were not preserved; state this as an observed comparison, not a reproducible same-commit A/B pair or a stable percentage.
+- Controlled integration Doctor comparison remains the stronger pool-specific result: isolated threads 48.45 s vs vmThreads 11.93 s (minimum of two runs), vmForks 12.21 s. The focused DebugMenu reproductions were also confirmed clean by the user under both pools. No integration shared-state mode was enabled.
+- Current reporter module-phase sums: environment setup 8.526 s, runner preparation 5.497 s, setup 1.149 s, module collection/imports 20.836 s, tests/hooks 18.815 s. These overlap across worker execution and are not wall-clock components. The prior full-suite run recorded 83.37 module-seconds of environment setup; the current value is 8.526 module-seconds, again a phase-sum diagnostic only.
+- Static CI #100 passed on evidence commit b28fe95: npm ci, vue-tsc, ESLint, production build. It is not the runtime proof; the local full-suite run is that proof.
+- **Disposition:** integration vmThreads with per-file isolation is accepted by the current full-suite evidence. The earlier integration isolate:false experiment remains rejected. PR #519 is not merged; merge remains maintainer-controlled.
