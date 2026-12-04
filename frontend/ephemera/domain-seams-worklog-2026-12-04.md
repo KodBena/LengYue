@@ -83,3 +83,11 @@
 - Moved the intermission chart's navigation entry point into `useReviewSession.navigateToMoveIndex`; the component now forwards the clicked index. The Go adapter owns the Go-specific two-ply mapping from a scored user move to the position before it, so a different domain can define its own mapping.
 - The store-backed orchestration and retained visit snapshots remain typed to this application's `BoardState`; the adapter contract itself is generic and reusable by another domain host. Replacing the enclosing store/snapshot host is a separate composition concern, not misrepresented as accomplished by this adapter.
 - Existing review move/pass integration coverage is the behavioral regression surface; runtime/typecheck execution remains pending.
+
+
+### 2026-12-04 — keybinding domain partitions
+
+- Split declarations into generic navigation/review/card groups and Go-specific engine/display/pass groups, exposing `GENERIC_KEYBINDINGS` and `GO_KEYBINDINGS`.
+- Reconstructed `KEYBINDINGS_REGISTRY` by explicitly interleaving those source groups in the exact pre-existing order. No action object was duplicated or changed; all persisted id literals, handlers, predicates, defaults and dispatch modes are unchanged.
+- Extended the catalogue's Tier-1 test to require every action in exactly one partition, preserve object identity between partition declarations and the registry, and pin the original 20-id registry order.
+- Runtime/typecheck execution remains pending.

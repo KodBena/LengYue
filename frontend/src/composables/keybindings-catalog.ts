@@ -2,9 +2,10 @@
  * src/composables/keybindings-catalog.ts
  * The application's keybinding action catalog.
  *
- * Single declarative registry — `KEYBINDINGS_REGISTRY` — of every
- * user-rebindable keyboard action the SPA ships, plus the `ACTIONS`
- * id const and the named `enabledWhen` predicates the entries use.
+ * Two typed domain partitions — `GENERIC_KEYBINDINGS` and
+ * `GO_KEYBINDINGS` — are explicitly interleaved into the single
+ * `KEYBINDINGS_REGISTRY` in the historical action order. The module
+ * also owns the `ACTIONS` id const and named `enabledWhen` predicates.
  * The generic machinery that consumes this catalog (declaration
  * shape, key resolution, validation) is the substrate at
  * `src/lib/keybindings.ts`; this module is the domain half of the
@@ -150,7 +151,7 @@ export const reviewSessionCanGoBack: KeybindingEnabledPredicate = () =>
 
 // ── Registry ─────────────────────────────────────────────────
 
-export const KEYBINDINGS_REGISTRY: ReadonlyArray<KeybindingActionDecl> = [
+const GENERIC_NAVIGATION_KEYBINDINGS: ReadonlyArray<KeybindingActionDecl> = [
   // ── Navigation (coalesced) ─────────────────────────────────
   //
   // Parameterless nav handlers use direct method references
@@ -232,6 +233,9 @@ export const KEYBINDINGS_REGISTRY: ReadonlyArray<KeybindingActionDecl> = [
     enabledWhen: activeBoardExists,
     handler: nav.toggleMainLine,
   },
+];
+
+const GO_ENGINE_KEYBINDINGS: ReadonlyArray<KeybindingActionDecl> = [
   // ── Engine (immediate) ─────────────────────────────────────
   {
     id: ACTIONS.enginePonderToggle,
@@ -274,6 +278,9 @@ export const KEYBINDINGS_REGISTRY: ReadonlyArray<KeybindingActionDecl> = [
     enabledWhen: engineSelectorMode,
     handler: engineModelSelection.cycleModel,
   },
+];
+
+const GO_DISPLAY_KEYBINDINGS: ReadonlyArray<KeybindingActionDecl> = [
   // ── Display toggles (immediate) ────────────────────────────
   {
     id: ACTIONS.displayToggleMoveSuggestions,
@@ -348,6 +355,9 @@ export const KEYBINDINGS_REGISTRY: ReadonlyArray<KeybindingActionDecl> = [
       touchSession();
     },
   },
+];
+
+const GENERIC_REVIEW_KEYBINDINGS: ReadonlyArray<KeybindingActionDecl> = [
   // ── Review session (immediate) ─────────────────────────────
   {
     // "Next card" — the same guarded advance `ReviewSessionPanel.vue`'s
@@ -399,6 +409,9 @@ export const KEYBINDINGS_REGISTRY: ReadonlyArray<KeybindingActionDecl> = [
     enabledWhen: reviewSessionCanGoBack,
     handler: reviewSession.goBack,
   },
+];
+
+const GENERIC_CARD_KEYBINDINGS: ReadonlyArray<KeybindingActionDecl> = [
   // ── Card (immediate) ───────────────────────────────────────
   {
     // "Mint card" — opens MintCardModal for the active board.
@@ -424,6 +437,9 @@ export const KEYBINDINGS_REGISTRY: ReadonlyArray<KeybindingActionDecl> = [
     enabledWhen: activeBoardExists,
     handler: requestMintDialog,
   },
+];
+
+const GO_BOARD_KEYBINDINGS: ReadonlyArray<KeybindingActionDecl> = [
   // ── Board (immediate) ──────────────────────────────────────
   {
     // "Pass" — plays a pass on the active board (pass-support design,
@@ -445,4 +461,36 @@ export const KEYBINDINGS_REGISTRY: ReadonlyArray<KeybindingActionDecl> = [
     enabledWhen: activeBoardExists,
     handler: requestPass,
   },
+];
+
+/**
+ * Domain partitions for consumers that replace this app's catalogue.
+ * Navigation is game-tree B2; review/card actions are SRS-level. The
+ * Go partition owns KataGo engine controls, Go display flags and pass.
+ */
+export const GENERIC_KEYBINDINGS: ReadonlyArray<KeybindingActionDecl> = [
+  ...GENERIC_NAVIGATION_KEYBINDINGS,
+  ...GENERIC_REVIEW_KEYBINDINGS,
+  ...GENERIC_CARD_KEYBINDINGS,
+];
+
+export const GO_KEYBINDINGS: ReadonlyArray<KeybindingActionDecl> = [
+  ...GO_ENGINE_KEYBINDINGS,
+  ...GO_DISPLAY_KEYBINDINGS,
+  ...GO_BOARD_KEYBINDINGS,
+];
+
+/**
+ * Preserve the prior presentation/dispatch order exactly. The source
+ * partitions are deliberately interleaved here rather than flattened
+ * as `[...GENERIC_KEYBINDINGS, ...GO_KEYBINDINGS]`, which would reorder
+ * the action list and silently change its UI ordering.
+ */
+export const KEYBINDINGS_REGISTRY: ReadonlyArray<KeybindingActionDecl> = [
+  ...GENERIC_NAVIGATION_KEYBINDINGS,
+  ...GO_ENGINE_KEYBINDINGS,
+  ...GO_DISPLAY_KEYBINDINGS,
+  ...GENERIC_REVIEW_KEYBINDINGS,
+  ...GENERIC_CARD_KEYBINDINGS,
+  ...GO_BOARD_KEYBINDINGS,
 ];
