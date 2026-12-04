@@ -81,7 +81,7 @@ Send back the three capture paths and parser summaries (or the parser output fil
 
 - Repository/branch creation: complete.
 - Orientation and relevant frontend test-authoring guidance: read.
-- Baseline full-stress captures: pending user execution.
+- Initial full-stress captures: five trace files were produced on the user's local `(main)` checkout; their source SHA / dirty state has not yet been confirmed locally. The first parsed trace is under-loaded (12 `rb3:handler` spans) and is not accepted as the streaming-analysis baseline. The parser command used multiple positional paths, but the current parser reads only the first; parse each existing file separately before deciding whether recapture or a longer fixture is needed.
 - Source changes: not started; wait for baseline readings before editing source.
 - Typecheck/build, relevant integration tests, and post-change captures: pending implementation.
 - No hosted CI or local tests have been run by this session.
@@ -106,3 +106,31 @@ Send back the three capture paths and parser summaries (or the parser output fil
 - Located the live performance path: `scripts/perf-capture.mjs`, `scripts/perf-trace-parse.mjs`, and the `full-stress` scenario in `src/composables/perf/scenarios.ts`. The latter clears the engine cache and exercises streaming range analysis, deterministic navigation, and concurrent queue-popover churn.
 - Selected three headless `full-stress` readings before and after the code changes. No source was changed and no benchmark, typecheck, build, or test was run by this session.
 - Baseline readings are awaiting the maintainer. The exact branch head after this worklog-only commit is recorded by the GitHub commit that adds this file; the parent/source baseline remains `85031a1dbf3fc108a5e1323ffc1fed877cfaad49`.
+
+
+### 2026-12-04 — initial user-provided full-stress captures; baseline not yet accepted
+
+- The maintainer ran five headless `full-stress` captures from a local checkout whose prompt showed branch `main`:
+  - `/home/bork/w/vdc/chromium_profiles/full-stress-2026-12-04T04-02-25-769Z.json` (35.8 MB)
+  - `/home/bork/w/vdc/chromium_profiles/full-stress-2026-12-04T04-02-53-808Z.json` (35.4 MB)
+  - `/home/bork/w/vdc/chromium_profiles/full-stress-2026-12-04T04-04-29-582Z.json` (36.8 MB)
+  - `/home/bork/w/vdc/chromium_profiles/full-stress-2026-12-04T04-05-04-672Z.json`
+  - `/home/bork/w/vdc/chromium_profiles/full-stress-2026-12-04T04-06-27-661Z.json`
+- The remote `main` ref at inspection still points to `85031a1dbf3fc108a5e1323ffc1fed877cfaad49`, the parent/source baseline of this feature branch. The local checkout's exact `HEAD` and dirty state were not provided, so do not claim those five traces are revision-attested or clean.
+- Capture command used `--model trsh --proxy-url ws://127.0.0.1:1235` (the maintainer's b6 model label). This is a legitimate model substring if it matches exactly one advertised model; keep the same exact model selection for any after-captures. The change from the original suggested `b10c128` is recorded, not silently normalized.
+- The capture script completed all three shown runs. The first trace report contains 100 `autonav:step` marks, 7 popover opens / 6 closes, 12 `rb3:handler` spans, and 4 `rb3:firstBump` marks. It also reports 1,358 component renders and patches (equal totals, all shown R/P = 1.00), 348 PipelineReporter frames (p50 17.92 ms, p90 73.88 ms, p99 118.94 ms, max 352.62 ms), 275 frames over 16.7 ms, 100 over 33.3 ms, and 6 LongTasks / 620 ms. These are observations from one supplied trace only, not a before/after finding.
+- **The streaming workload is under-represented in the first trace.** The original 2026-06-01 `full-stress` sanity capture on the same 100-move / 1,000-visits protocol reported 137 `rb3:handler` spans and 449 `rb3:firstBump` marks, with `AnalysisChartPanel` / `BaseChart` at 226 renders/patches. The new trace reports only 12 handlers and 21 BaseChart renders / 28 AnalysisChartPanel renders. The historical capture is not a strict comparison (different code revision, model/runtime context, and age); it is only a sanity reference that the intended streaming regime used to yield substantially more packet work.
+- The 100 navigation steps establish that the deterministic navigation pass completed. They do **not** establish that the range query streamed at sufficient volume to exercise the packet-driven chart path. The current run therefore cannot yet be accepted as the intended regime-B baseline; its frame-latency figures must not be interpreted as regression evidence.
+- The page emitted a 503 resource failure at bootstrap and many Vue-I18n missing-key warnings in the first capture; later logs still showed the 503 but not the full warning flood. The failed request URL is absent from the capture output, so its relevance is unknown. The benchmark script uses the proxy WebSocket for analysis; a failing backend HTTP request could be ancillary, but this must not be assumed without identifying the URL.
+- **Parser invocation mistake found by source inspection:** `perf-trace-parse.mjs` has a single-file contract. It assigns `const file = argv[0]` and loads only that path; extra positional arguments are ignored. Thus the user's five-path command produced a report for only the first trace. This is not a parser crash or an analysis of all five. Parse each existing file in its own invocation, or with a shell loop:
+  ```sh
+  for f in /home/bork/w/vdc/chromium_profiles/full-stress-2026-12-04T04-02-25-769Z.json \
+           /home/bork/w/vdc/chromium_profiles/full-stress-2026-12-04T04-02-53-808Z.json \
+           /home/bork/w/vdc/chromium_profiles/full-stress-2026-12-04T04-04-29-582Z.json \
+           /home/bork/w/vdc/chromium_profiles/full-stress-2026-12-04T04-05-04-672Z.json \
+           /home/bork/w/vdc/chromium_profiles/full-stress-2026-12-04T04-06-27-661Z.json; do
+    node scripts/perf-trace-parse.mjs "$f"
+  done
+  ```
+- Next proof: inspect all five summaries, identify the URL of the 503 request, and provide `git rev-parse HEAD`, `git status --short`, and the local Node/Chromium versions for provenance. If the five traces consistently show very low handler counts, decide whether to retain this same 100-step workload as a navigation-only regression check or switch both before/after to a longer, fixed SGF fixture; do not change fixture or model between comparison states.
+- No source code or benchmark tooling changed in this entry. No trace binaries were uploaded or committed. This session did not execute the benchmark locally.
