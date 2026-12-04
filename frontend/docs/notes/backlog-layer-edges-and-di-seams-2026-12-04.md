@@ -159,3 +159,55 @@ layer-edge work are different backlogs.
   intentional).
 - Not a request to expand the dependency diagram into CI before the
   generator lives on `main`.
+
+
+---
+
+## 6. Implementation disposition — 2026-12-04
+
+**L1 and L2 implemented** on branch
+`refactor/frontend-layer-ports-2026-12-04`. This closes the four
+specific composables-to-components edges identified in §1 without
+introducing a general inversion rule.
+
+### L1 — confirmation ports
+
+- Added `src/lib/ports/board-confirmation.ts` with
+  `CloseBoardConfirmationPort` and `LoadBoardConfirmationPort`;
+  `LoadBoardConfirmationResult` owns the shared decision shape.
+- Both guards now consume only those structural capabilities through a
+  read-only `value` slot. The policy composables no longer import modal
+  SFCs or Vue's `Ref` type. They cannot replace the caller-owned modal
+  instance through that parameter.
+- `App.vue` and `SidebarWidget.vue` retain their existing template
+  refs and modal mounts. The component public type name
+  `ConfirmLoadModal.LoadResult` remains available as an alias to the
+  port result type.
+- The fail-loud null-ref checks, error messages, prompt order, async
+  resolution, and close/load policy logic are unchanged.
+
+### L2 — chart type homes
+
+- Added `src/types/charts.ts` for `DistributionSeries`,
+  `NodePayload`, and `EChartsTreeNode`. Its only dependencies are the
+  relevant branded IDs from `types/ids.ts`.
+- Analysis composables import those types from the shared type module,
+  not from component/adapter files.
+- `DistributionChart.vue` retains its existing exported
+  `DistributionSeries` type alias, and `card-tree-echarts.ts` retains
+  type re-exports for `EChartsTreeNode` and `NodePayload`, preserving
+  the prior type-facing module surfaces.
+- ECharts conversion, tooltips, chart lifecycle, rendering, and runtime
+  imports remain where they were; no runtime algorithm was moved.
+
+### Verification and remaining disposition
+
+- Source-level diff review confirms the four identified imports are
+  removed or re-homed as intended. No runtime behavior change is intended.
+- Strict frontend build and the focused guard integration tests have
+  not yet been run by this session; those remain the acceptance gates.
+- The available Chromium sample is a limited navigation/component-render
+  baseline, not a loaded streaming-analysis baseline; see the linked
+  execution worklog for exact evidence and limitations. These changes
+  are type-only/contract-only and do not touch the measured hot paths.
+- PR #459 is **not** included, changed, or re-triaged by this work.
