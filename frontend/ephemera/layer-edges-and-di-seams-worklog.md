@@ -8,23 +8,31 @@
 - Active branch: `refactor/frontend-layer-ports-2026-12-04`.
 - Source base: `main` at `85031a1dbf3fc108a5e1323ffc1fed877cfaad49`; this is the immutable starting point used for the branch. The local benchmark checkout reported `491b34711b525a6885decb198f0064c4604acdb8`, one docs-only commit behind that source base; its only intervening change is the test-suite postmortem addendum, not frontend code.
 - Local benchmark environment reported by the maintainer: Node `v26.13.1`; Chromium `148.0.7778.215 stable`. `git status --short` showed only two untracked Python `__pycache__` directories under `research/lyt`, outside the frontend source; no tracked frontend modifications were reported.
-- Parser commits on this branch: `4f56516e2fa20ec37bacbf58d01a7f89034086bf` (multi-file support) and `2bd729e7bbe7b574477d1df85b8cbf8306387269` (CLI validation).
-- Target backlog: `frontend/docs/notes/backlog-layer-edges-and-di-seams-2026-12-04.md`.
-- This worklog is the execution record. Keep the top Resume section current and append chronological entries; do not rewrite historical entries.
+- Latest implementation commit before this worklog checkpoint: `348e0852e3fb80daa2ee86d0a5419dcc5baa2492`.
 - `gne` remains untouched. PR #459 remains explicitly deferred and untouched.
 
-### Scope and ordering
+### Scope and completed changes
 
-1. **L1 — narrow confirmation ports.** Remove the two policy-composable dependencies on concrete SFC public-instance types while keeping modal mounting in the caller's template and preserving the existing fail-loud missing-mount contract. The guards remain owners of confirmation policy; the UI components remain adapters.
-2. **L2 — move chart/tree type homes.** Move pure exported types currently declared under `components/charts/` to a non-component type home. Keep ECharts conversion/rendering behavior in its existing runtime module.
-3. **#459 — explicitly deferred.** The domain-specific DI work in PR #459 is a separate, materially larger undertaking. Do not review, merge, rebase, close, cherry-pick, or otherwise modify #459 as part of this branch. Re-triage it only after L1 and L2 are completed.
+1. **L1 — confirmation ports: implemented** in `4188bd027083873f5d08c61bdc6569e677f9bdbb`.
+   - Added `src/lib/ports/board-confirmation.ts` with `CloseBoardConfirmationPort`, `LoadBoardConfirmationPort`, and the shared load-result vocabulary.
+   - The guard signatures consume those structural capabilities through a read-only `value` slot. They no longer import component SFCs or Vue's `Ref` type; they cannot assign to the caller-owned modal ref.
+   - `App.vue` and `SidebarWidget.vue` retain their existing template-owned component refs and modal mounts. `ConfirmLoadModal.LoadResult` remains a public type alias to the new result contract.
+   - Null-ref fail-loud checks, error messages, prompt order, asynchronous result handling, and close/load policy logic are unchanged.
 
-Do not turn this into a general composable-to-component inversion. Preserve runtime behavior, public UI behavior, reactive ownership, error semantics, and modal lifecycle. No performance improvement is claimed; the obligation is to check for material regression.
+2. **L2 — chart type homes: implemented** in `187836973b06afae32ef427243174510dd780d06`, with catalogue export in `c1949b6088e98a4bfdbaf8a27c0b4194348ebf76`.
+   - Added `src/types/charts.ts` for `DistributionSeries`, `NodePayload`, and `EChartsTreeNode`; it imports only the required brands from `types/ids.ts`.
+   - `useAnalysisContext` and `useEChartsForestRender` now import shared types from that module.
+   - `DistributionChart.vue` preserves its existing `DistributionSeries` type export; `card-tree-echarts.ts` preserves type re-exports for `EChartsTreeNode` and `NodePayload`.
+   - The central `src/types.ts` catalogue now lists and type-re-exports the shared chart contracts.
+   - Runtime ECharts conversion, tooltips, rendering, chart lifecycle, and analysis algorithms remain in their original modules.
 
-### Design reflex — before implementation
+3. **Target backlog updated** in `945adb890c800da55c58a4c13a6599c7799ad2fc`: appended §6 recording L1/L2 implementation, preserved behavior, verification gates, and explicit #459 deferral.
+4. **Performance parser fixed** (details below), with its final implementation in `348e0852e3fb80daa2ee86d0a5419dcc5baa2492`.
 
-- **L1 defect class:** policy composables are statically coupled to presentation implementation types even though they need only a small confirmation capability. The type that forecloses that coupling is a structural port describing the exposed `open(...): Promise<...>` operation, plus a read-only `value` slot that can be absent until the caller's modal is mounted. The composable must not be able to assign or replace the caller-owned modal ref. **Operational lapse:** the modal SFC became the type authority for a capability that the policy layer owned; the template/ref lifetime was correctly caller-owned, but the compile-time dependency crossed the boundary unnecessarily.
-- **L2 type-home smell:** composables consume pure chart data shapes whose declarations live beside rendering adapters. The type that removes the placement coupling is a leaf type module (`src/types/charts.ts`) containing only the shared data vocabulary and importing branded identities directly from `types/ids.ts`. **Operational lapse:** the types were co-located with the first rendering adapter and were not relocated when a second, non-component consumer became a first-class user. This is a placement correction, not a runtime-layer inversion.
+### Design reflex — applied before implementation
+
+- **L1 defect class:** policy composables were statically coupled to presentation implementation types despite consuming only a small confirmation capability. The contract now states the exposed `open(...): Promise<...>` operation plus a read-only value slot that may be null before the caller mounts the modal. The composable cannot replace the caller-owned ref. **Operational lapse:** the modal SFC became the type authority for a capability that the policy layer owned; the template/ref lifetime was caller-owned, but the compile-time dependency crossed the boundary unnecessarily.
+- **L2 type-home smell:** composables consumed pure chart shapes whose declarations lived beside rendering adapters. The canonical contracts now live in a leaf type module importing branded identities directly from `types/ids.ts`. **Operational lapse:** the types were co-located with the first rendering adapter and were not relocated when non-component consumers became first-class users. This is a placement correction, not a runtime-layer inversion.
 
 ### Performance evidence — limited baseline accepted
 
@@ -33,10 +41,10 @@ ADR-0009 and ADR-0010 were consulted. These changes do not intentionally touch h
 **Harness interpretation:**
 
 - `full-stress` connects/selects a model, clears cache, loads the 100-move fixture, starts a full-game range query, starts queue-popover churn, runs 100 autonav steps, and calls `q.stop()` as soon as the drive completes.
-- Therefore packet volume depends on how much the analysis query processes before the navigation pass ends. A completed 100-step drive does not prove that the full range query streamed through all positions. The older 2026-06-11 captures recorded 101–131 `rb3:handler` spans and the June 1 sanity capture recorded 137; the current samples are far below those references.
-- The maintainer tried both b6 (`trsh`) and b10 and reported no substantial change. The slowest-network sample below is representative of the low-packet pattern; no further repeated output or recapture is requested before implementation.
+- Packet volume therefore depends on how much the analysis query processes before the navigation pass ends. A completed 100-step drive does not prove that the full range query streamed through all positions. The older 2026-06-11 captures recorded 101–131 `rb3:handler` spans and the June 1 sanity capture recorded 137; the current samples are far below those references.
+- The maintainer tried both b6 (`trsh`) and b10 and reported no substantial change. The slowest-network sample below is representative of the low-packet pattern; no further repeated output or recapture was requested before implementation.
 - The HTTP 503 was identified by the maintainer as QEUBO being absent from this environment; it is recorded as an environment limitation, not treated as evidence that the KataGo analysis WebSocket path failed.
-- PipelineReporter numbers below are presentation pipeline latency, not CPU time. They are descriptive observations, not causal regression claims.
+- PipelineReporter numbers are presentation-pipeline latency, not CPU time. They are descriptive observations, not causal regression claims.
 
 **Latest supplied slow-network trace:** `/home/bork/w/vdc/chromium_profiles/full-stress-2026-12-04T04-28-51-615Z.json`
 
@@ -45,34 +53,38 @@ ADR-0009 and ADR-0010 were consulted. These changes do not intentionally touch h
 - 1,015 component renders and 1,015 patches; every reported R/P ratio is 1.00. Top counts: TreeWidget 102; BoardWidget, BoardDisplay, MoveSuggestions, BoardVariationsOverlay, StatusBar 101 each; ChartPreviewBox, MiniBoard, MiniBoardSvg 74 each; AnalysisChartPanel 24; BaseChart 9.
 - PipelineReporter: 296 frames; p50 17.66 ms, p90 63.91 ms, p99 103.15 ms, max 223.24 ms; 212 over 16.7 ms and 98 over 33.3 ms. LongTask: 3 / 326 ms.
 - The earlier first trace showed 12 handlers / 4 firstBumps. Changing model to b10 did not materially change the pattern, per maintainer.
-- This is adequate to guard the broad, low-frequency structural changes against gross component-count regressions, but packet-coupled chart counts and latency are not a sufficiently loaded regime-B comparison. Do not claim a precise performance delta from these captures.
+- This is adequate to guard broad, low-frequency structural changes against gross component-count regressions, but packet-coupled chart counts and latency are not a sufficiently loaded regime-B comparison. Do not claim a precise performance delta from these captures.
 
-**Parser contract now corrected:** `frontend/scripts/perf-trace-parse.mjs` accepts one or more positional trace paths, so shell-expanded globs work. `--top N`, `--no-window`, and `--window PREFIX` apply consistently across the input files; malformed/unknown options are rejected; one unreadable trace is reported while subsequent files are still analyzed, with nonzero exit status if any failed. Example:
+### Performance parser correction
+
+`frontend/scripts/perf-trace-parse.mjs` now accepts one or more positional trace paths, so shell-expanded globs work:
 
 ```sh
 node scripts/perf-trace-parse.mjs /home/bork/w/vdc/chromium_profiles/full-stress*
 ```
 
-The parser source has been inspected after the two commits, but this session does not have the maintainer's trace files or local checkout and has not run the parser against them. Do not claim a local parser test.
+- `--top N`, `--no-window`, and `--window PREFIX` apply consistently across all files.
+- Arguments are validated: at least one path is required, `--top` must be a positive safe integer, unknown options are rejected, and `--no-window` cannot be combined with `--window`.
+- Each file is analyzed independently. A failed file is reported while subsequent files are still processed; the process exits nonzero if any input failed.
+- The report body was restored to its original layout after review so the functional diff stays narrow. A follow-up fixed the literal regex/newline escaping in the CLI code.
+- Parser commits: `4f56516e2fa20ec37bacbf58d01a7f89034086bf`, `2bd729e7bbe7b574477d1df85b8cbf8306387269`, `be336f86c67859166de43d590f9b3844c68eb213`, `348e0852e3fb80daa2ee86d0a5419dcc5baa2492`.
+- The maintainer's trace files are not accessible to this session. Parser source has been inspected after the final changes, but execution against the actual captures and a CLI smoke test remain pending; do not claim those tests ran.
 
 ### Verification status
 
-- Branch and worklog established from immutable `main` source base; `gne` untouched.
-- Performance captures: limited baseline accepted as described above; no more repeated baseline runs required.
-- Parser CLI: implementation committed; source inspected; execution/tests pending maintainer checkout.
-- L1 confirmation-port implementation: in progress.
-- L2 chart type relocation: pending L1.
-- Strict frontend build and focused composable integration tests: pending; no claim that this session has run local tests.
-- Post-change Chromium capture: pending; compare broad component render/patch counts, and only compare packet-driven charts if the scenario proxy counts are materially comparable.
+- Branch base and benchmark provenance reconciled; the user's `491b347...` checkout differs from the branch base only by a docs-only addendum. The reported untracked Python caches are outside the frontend source.
+- L1 and L2 source changes are committed and the backlog disposition is appended. No runtime conversion/render/analysis logic was moved.
+- Static diff inspection completed for each implementation commit. The branch compare shows only the intended target backlog/worklog, parser, port, chart-type, composable, modal type-alias, and type-catalogue files.
+- **Not yet verified:** strict frontend build, `useCloseBoardGuard` and `useDirtyBoardGuard` integration tests, parser execution, and post-change performance capture. No GitHub Actions workflow runs or commit status checks were returned for the latest parser commit. This session has no local LengYue checkout or access to the user's local trace files.
+- No performance improvement is claimed; the obligation is to check for a material regression with a comparable post-change workload.
 - PR #459, the open ADR-0013 dispatch, and the work-status ledger remain untouched.
 
 ### Executable resume sequence
 
-1. Complete L1 with structural confirmation-port signatures and a caller-owned read-only ref slot; preserve caller template refs and the missing-modal throw behavior.
-2. Complete L2 with pure type declarations in `src/types/charts.ts`; keep conversion/runtime functions in the existing chart adapter.
-3. Re-read the full diff, run strict build and the two guard integration tests (and any type-sensitive chart tests), then inspect CI/status.
-4. Ask the maintainer to run the bounded post-change capture on the same local setup; compare `autonav:step` first and only treat `rb3:handler`/packet-coupled counts as comparable when the packet workload is comparable. No need for a longer run unless implementation unexpectedly touches rendering/analysis hot paths.
-5. Update the backlog disposition and this worklog. Leave PR #459 untouched until L1 and L2 are resolved.
+1. From the maintainer's checkout, fetch `refactor/frontend-layer-ports-2026-12-04` and run the strict frontend build plus the two guard integration tests; also execute the parser on at least two trace paths (and a bad path among valid paths to verify continue-and-fail behavior).
+2. Inspect any build/test failures before changing implementation. For a defect, first determine the type discipline that forecloses the failure class and the operational lapse that allowed it.
+3. Run a bounded post-change `full-stress` capture on the same local setup. Compare `autonav:step` first; compare `rb3:handler` and packet-coupled chart costs only if packet workload is materially comparable. No longer run is required unless implementation unexpectedly touches rendering/analysis hot paths.
+4. Review the final branch diff and update this log with the actual test/benchmark results. Leave PR #459 untouched.
 
 
 ## Chronological log
@@ -113,3 +125,13 @@ The parser source has been inspected after the two commits, but this session doe
   ```
 - Next proof: inspect all five summaries, identify the URL of the 503 request, and provide `git rev-parse HEAD`, `git status --short`, and the local Node/Chromium versions for provenance. If the five traces consistently show very low handler counts, decide whether to retain this same 100-step workload as a navigation-only regression check or switch both before/after to a longer, fixed SGF fixture; do not change fixture or model between comparison states.
 - No source code or benchmark tooling changed in this entry. No trace binaries were uploaded or committed. This session did not execute the benchmark locally.
+
+
+### 2026-12-04 — implementation and evidence checkpoint
+
+- L1 confirmation-port contracts and guard signatures committed in `4188bd0`; modal mounting, template-owned refs, public `LoadResult` type name, and fail-loud null checks preserved.
+- L2 chart type relocation committed in `1878369`; `types.ts` catalogue export followed in `c1949b6`. Runtime adapter and rendering logic were not moved.
+- Appended implementation disposition to the target backlog in `945adb8`.
+- Reworked the parser multi-file change to keep its report-body diff narrow (`be336f8`) and corrected the option-regex / usage-newline escapes (`348e085`). It has not yet been executed against trace files.
+- Reviewed the implementation diffs and checked the current commit's GitHub status/workflow endpoints; they returned no checks or workflow runs. Strict build, integration tests, parser execution, and post-change capture remain acceptance work for the maintainer's checkout.
+- No changes were made to `main`, `gne`, PR #459, the ADR-0013 dispatch, or the work-status ledger.
