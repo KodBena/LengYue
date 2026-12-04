@@ -1,62 +1,57 @@
 # Frontend test-suite performance — resumable work log
 
-## Resume here — 2026-12-03
+## Resume here — 2026-12-04
 
 ### Repository, branch and PRs
 
 - Repository: KodBena/LengYue.
 - Active branch: `perf/test-suite-environment-setup`, based on `main`.
-- Last verified source/documentation HEAD before this documentation checkpoint: `06bc74f4fdec649670201c96f78606e68d3f7dd2`. The following commit updates only the handoff documents.
-- PR #519: [Speed up frontend tests with isolated threads and a Node-first test matrix](https://github.com/KodBena/LengYue/pull/519), targeting `main`; open and mergeable at last inspection.
-- PR #520: [Correct frontend test-tier and environment guidance](https://github.com/KodBena/LengYue/pull/520), a separate stacked PR on `docs/frontend-test-tier-guidance`. Keep it separate from #519; it should follow #519.
-- Hosted static CI run [#84](https://github.com/KodBena/LengYue/actions/runs/47214798747) passed for the preceding head `06bc74f4fdec649670201c96f78606e68d3f7dd2`.
+- Last verified source HEAD before this documentation checkpoint: `5251f5092769f1afda1069e3ac2912d7aedb8fa3` — `fix(frontend): bind sync and component resources to owner lifetimes`. The current checkpoint changes only investigation/contributor documentation.
+- PR #519: [Speed up frontend tests with isolated threads and a Node-first test matrix](https://github.com/KodBena/LengYue/pull/519), targeting `main`; open. No merge was attempted.
+- PR #520: [Correct frontend test-tier and environment guidance](https://github.com/KodBena/LengYue/pull/520), a separate stacked PR on `docs/frontend-test-tier-guidance`. Keep it separate from #519.
+- Previous hosted static CI #84 passed at `06bc74f4fdec649670201c96f78606e68d3f7dd2`. CI for source commit `5251f5092769f1afda1069e3ac2912d7aedb8fa3` must be checked; no local typecheck or tests were run by this session.
 - The GitHub-backed editing session does not expose a local worktree, so dirty/clean local status is not observable.
 
 ### Current execution design
 
 - Vitest 5.1.2; pool = `threads`; `globals: false`.
 - Root-level `isolate: true`; project-level `unit-node` overrides it with `isolate: false` after the project-scoped Doctor validation below. `integration` and `e2e-node` inherit `isolate: true`.
-- Three disjoint projects: `unit-node` (`tests/unit/**/*.test.ts`, default Node), `integration` (`tests/integration/**/*.test.ts`, default jsdom), `e2e-node` (`tests/e2e/**/*.test.ts`, default Node).
-- Current tree: 305 modules = 124 unit + 178 integration + 3 E2E; effective host matrix is 131 Node + 174 jsdom. Eleven unit files retain jsdom directives; fifteen integration files use Node, leaving 163 integration jsdom files.
-- The 15 renderless integration tests use `tests/integration/with-setup.ts`, based on Vue's public `createRenderer` API and a typed in-memory host tree. This supplies real component lifecycle semantics, not DOM/layout behavior.
-- Project-level benchmark selector is implemented. Full-suite aggregate remains `npm run perf:test-suite`; project runs use `npm run perf:test-suite -- --project unit-node|integration|e2e-node`. See `frontend/README.md`.
+- Three disjoint projects: `unit-node` (124 unit modules, default Node, 11 jsdom directives), `integration` (178 modules, default jsdom, 15 Node directives), `e2e-node` (3 Node modules). Current effective matrix: 131 Node + 174 jsdom.
+- The 15 renderless integration tests use `tests/integration/with-setup.ts`, based on Vue's public `createRenderer` API and a typed in-memory host tree. This supplies Vue component lifecycle semantics, not DOM/layout emulation.
+- `SyncService.connect()` now returns a typed `SyncServiceConnection` disposal handle. It owns the auth/store watcher stop handles, pending debounce cancellation, and invalidation of late hydration. `useAppBootstrap` owns the production handle for the App lifetime; test fixtures use `withSetupAndDispose`.
+- `DebugMenu-popover-stress-disabled.test.ts` now uses a bracketed callback fixture that unmounts the wrapper in `finally`; no `VueWrapper` escapes the fixture lifetime.
+- Benchmark selection remains `npm run perf:test-suite` for the whole suite and `npm run perf:test-suite -- --project unit-node|integration|e2e-node` for one configured project.
 
-### Latest full-suite result
+### Latest full-suite evidence
 
-- User supplied the mixed-isolation full-suite result: 302 test files passed, 3 skipped; 3,696 tests passed, 8 skipped; zero unhandled errors.
-- Vitest terminal duration: 55.27 s. Benchmark process wall time: **55.86 s** across 305 files / 3,704 tests.
-- Compared with the immediately preceding full-suite result (65.05 s process wall), this is 9.19 s / **14.1% lower**. This is an observed one-run comparison, not a fully isolated attribution to one setting. The unit-only Doctor experiment separately measured `isolate: false` at 4.74 s vs 9.63 s isolated, minimum of three runs, with two shuffled validation passes.
-- Vitest duration shares: environment 57%, import 17%, tests 15%, transform 9%, setup 1%, worker 1%.
-- Summed module phases (parallel-worker aggregates, not wall time): environment setup 83.37 s; module collection/imports 38.70 s; tests/hooks 22.59 s; setup files 1.35 s; runner preparation 0.97 s. The sum (146.98 module-seconds) overlaps across workers and must not be interpreted as wall time.
-- Local benchmark report: `frontend/.vitest/test-suite-benchmark/2026-12-03T22-06-00-581Z-50271.json`. The user supplied terminal output only; the raw JSON is not present in the repository or accessible in this session. The transcript did not include `git rev-parse HEAD`; its precise revision provenance remains unverified.
+- User supplied the mixed-isolation full-suite result: 302 files passed, 3 skipped; 3,696 tests passed, 8 skipped; zero unhandled errors.
+- Vitest duration: 55.27 s. Benchmark process wall: **55.86 s** across 305 files / 3,704 tests.
+- Compared with the immediately preceding full-suite process wall of 65.05 s, this is 9.19 s / **14.1% lower**. It is an observed one-run comparison, not a fully isolated attribution to one setting.
+- Duration shares: environment 57%, import 17%, tests 15%, transform 9%, setup 1%, worker 1%.
+- Summed parallel-worker phases: environment 83.37 module-s; collection/imports 38.70; tests/hooks 22.59; setup files 1.35; runner preparation 0.97. These overlap across workers and are not additive wall time.
+- Raw report path on the user's machine: `frontend/.vitest/test-suite-benchmark/2026-12-03T22-06-00-581Z-50271.json`. It was not uploaded; the transcript omitted `git rev-parse HEAD`, so exact revision provenance is not established.
 
-### Integration optimization probes
+### Integration Doctor failures and source-root-cause response
 
-- User ran `npx vitest doctor --project integration` (Vitest 5.1.2). Baseline: `threads` + `isolate: true`, 48.00 s (minimum of two runs). Doctor measured no candidate more than 10% faster and recommended keeping the current configuration.
-- `vmThreads` failed with an error trace through `vue-i18n` / `SyncService.sendSync` in a timeout; Doctor attributed the unhandled error to `tests/integration/useBoardMoveRouting.test.ts`. The exact originating asynchronous owner is not established by that trace.
-- `vmForks` failed at `performance.mark(..., { detail })` in `useAutoPopoverPerf.ts`; Doctor attributed the error to `tests/integration/DebugMenu-popover-stress-disabled.test.ts`. The supplied tail did not contain the exception header.
-- `isolate: false` failed with Vue's `Cannot read properties of null (reading 'emitsOptions')` while patching during `tests/integration/store-mutators.test.ts`.
-- These are distinct integration-project failures; they close the earlier hypothesis that the previous VM-pool failure was only a unit-test contaminant. No pool or isolation change has been made to integration.
+- User ran `npx vitest doctor --project integration`. Baseline was `threads` + `isolate: true`, 48.00 s (minimum of two runs). `vmThreads`, `vmForks`, and `isolate: false` failed.
+- The traces' file attribution is not treated as exact resource ownership. The vmThreads trace showed `SyncService.sendSync` under a timeout and failed while translating an error through Vue I18n; Vitest attributed it to `useBoardMoveRouting.test.ts`. The service had no explicit connection disposal: Vue watchers were stopped by the renderless host, but its debounced `pendingTimer` was not part of that effect scope. A late save could outlive the fetch stub that its fixture installed.
+- The vmForks trace ended at `performance.mark(..., { detail })` inside `useAutoPopoverPerf.stop()`, attributed to `DebugMenu-popover-stress-disabled.test.ts`. The fixture returned mounted wrappers without unmounting them; its `afterEach` changed `store.engine.status` while the component watcher was still live. The active stress harness could therefore be stopped during teardown.
+- The `isolate: false` trace showed Vue's renderer reading null `emitsOptions` during `store-mutators.test.ts`. The leaked DebugMenu wrapper is a plausible cross-file Vue instance left mounted in shared-state execution; this remains a hypothesis until the rerun.
+- Source correction committed as `5251f5092769f1afda1069e3ac2912d7aedb8fa3`:
+  - `SyncServiceConnection` is an explicit typed lifetime handle; `dispose()` is idempotent and stops all three watchers, cancels the debounce timer, invalidates late hydration, and releases the connection state.
+  - App bootstrap owns and disposes that handle on unmount, with a guard against completing auth startup after the owner has unmounted.
+  - `withSetupAndDispose` binds a non-Vue `dispose()` resource to the temporary Vue host's unmount.
+  - SyncService integration fixtures use that helper; a regression test pins cancellation of a queued save and absence of later observations.
+  - DebugMenu's fixture now encloses the `VueWrapper` in `try/finally` and unmounts before its test returns / the `afterEach` mutates the store.
+- These source-backed mechanisms are fixes, but not yet proven to explain all three VM/shared-state failures. **Required next validation:** rerun `npx vitest doctor --project integration` on this branch and retain the complete output including the exception headers, not only the final 15 stack lines. Determine which candidates now pass and inspect any remaining failure to its actual thrown exception and owner.
+- Do not install Happy DOM yet. The earlier proposal to do a temporary package swap is superseded until the three failure paths are re-tested after these ownership corrections. Do not change project pool/isolation speculatively.
+- If a VM candidate now passes and is materially faster, review its realm/memory semantics, then run the complete suite on the mixed project-pool configuration. If all remain red, continue root-cause from the full exception and concrete shared state/realm behavior; no fold/de-scope is authorized or recorded here.
 
-### Next bounded experiment — Happy DOM environment candidate
+### Documentation and process disposition
 
-- Vitest 5.1.2 Doctor can test a per-project `jsdom` → `happy-dom` environment swap when `happy-dom` is resolvable. It was not included in the repository's `frontend/package.json` dependencies, so the preceding Doctor invocation did not offer this candidate.
-- Current package version surfaced by npm is `happy-dom@21.0.4`; its published performance table reports materially lower import/parse costs than jsdom. That is a candidate lead, not a project measurement.
-- Compatibility is the gate: the repository has integration tests which inspect real stylesheet rules and computed CSS via `tests/integration/scoped-sfc-style.ts`, `forest-directory-two-col-tree-panel-grid.test.ts`, `LibraryTable-row-open.test.ts`, `WizardStepIndicator.test.ts`, and related files. An independent API conformance probe found `happy-dom@21.0.4`'s `getComputedStyle()` partial (1/3 checks) versus `jsdom@31.0.1` full (3/3). Happy DOM also deliberately does not implement full rendering/layout. This evidence means it must be tested, not assumed equivalent.
-- A temporary, untracked experiment from `frontend/` is:
-  ```sh
-  npm install --no-save --package-lock=false happy-dom@21.0.4
-  npx vitest doctor --project integration
-  npm uninstall --no-save --package-lock=false happy-dom
-  ```
-- The project filter should exercise only integration, and Doctor should add its `happy-dom` environment candidate. Do not alter `package.json`, lockfile, assertions, CSS stubs, or the configured environment just to make it pass. Capture all output. If it passes and materially improves, review the CSSOM-sensitive contracts explicitly and then run the full suite before any permanent adoption. If it fails or does not beat the 10% threshold, preserve the trace and fold the optimization search at the existing configuration.
-- This is the only next experiment currently justified by a concrete performance lead. No configuration change has been made for it.
-
-### Current decision and proof status
-
-- The measured best configuration remains `threads`, root `isolate: true`, and the tested `unit-node`-only `isolate: false` override. The complete configured suite passed on that mixed configuration.
-- Integration's three tested alternatives all failed. The only remaining bounded candidate is a temporary Happy DOM environment comparison; its known CSSOM differences are an explicit risk, not something to work around by weakening tests.
-- No tests, benchmarks, builds, or Doctor runs were executed by this assistant session. The user supplied the terminal results; no local worktree is available here.
+- The prior README accumulated execution history and a proposed Happy DOM experiment. This was the wrong locus. The README now contains only stable contributor guidance and points to `frontend/ephemera/` for measurement history; experiment output and chronology remain in the worklog and benchmark analysis.
+- Adversarial review response: `docs/dispatch/frontend-to-frontend-adr0013-response-integration-env-cost-2026-12-04.md`. The original rebuke remains an open review artifact until the integration Doctor rerun validates the root-cause corrections.
+- No tests, benchmarks, builds, or Doctor runs were executed by this assistant session. Source changes are committed, but validation awaits the user's local run. Do not report the VM candidate as fixed until the rerun demonstrates it.
 
 ### Objective and invariants
 
@@ -351,4 +346,20 @@ The detailed interpretation and corrections are in [test-suite-benchmark-baselin
 - Next and only justified experiment: temporary no-save/no-lockfile installation of `happy-dom@21.0.4`, followed by `npx vitest doctor --project integration`; uninstall it after the run. Do not commit the dependency or change environment config unless the result passes and then withstands explicit review of CSSOM-sensitive tests plus a complete suite run.
 - The earlier proposed VM-pool experiment has now been completed and failed; its planned step is superseded. The user had authorized continuing if a further candidate existed; Happy DOM is such a bounded candidate, but it is not adopted.
 - The test and Doctor outputs were user-supplied. No local test run or dependency install was performed by this assistant.
+
+
+
+### 2026-12-04 — ADR-0013 dispatch response: resource ownership defects repaired; validation pending
+
+- Reviewed the full second-opinion dispatch and the actual ADR-0013 / ADR-0009 text. The prior response improperly treated Doctor's recommendation as a stopping verdict and placed transient experiment status in the contributor README. Neither was an authorized disposition. No optimization search is declared complete.
+- Inspected the actual source behind the integration failures. `SyncService.connect()` registered three Vue watchers but discarded their stop handles and exposed no teardown contract for its own one-second debounce timer. `withSetup` stops the temporary Vue scope; it cannot cancel a timeout scheduled by the service. A timeout surviving the test can run `sendSync()` after the test has uninstalled its fetch stub, and its catch path uses Vue I18n to create the surfaced system message.
+- Inspected `useAutoPopoverPerf` and the failing DebugMenu fixture. The test fixture returned a mounted `VueWrapper` and never unmounted it; `afterEach` changed the watched engine status while that component was still live. The composable's watcher can call `stop()`, which clears its timer and emits the failing `performance.mark(..., { detail })` call. The unowned component can also survive into another file when isolation is disabled. The supplied exception header was omitted, so a separate VM API incompatibility is not excluded.
+- Defect class / type answer (service): an external resource whose lifetime is detached from its Vue owner can outlive that owner and operate on retired dependencies. The service now returns `SyncServiceConnection`; its idempotent `dispose()` owns watcher stops, debounce cancellation, and late-hydration invalidation. The production App owns the handle for the App lifetime; tests use generic `ScopeDisposable` / `withSetupAndDispose`.
+- Defect class / type answer (component test): a mounted component escaped the scope that created it. The fixture API is now bracketed: it passes the wrapper only to a callback and guarantees unmount in `finally`, so the wrapper cannot escape the fixture's lifetime.
+- Operational lapses: the resource audit accounted for Vue effect-scope disposal but not the non-Vue debounce timer; the component fixture did not own wrapper cleanup, and test teardown mutated shared state before unmounting the live component.
+- Added a SyncService lifetime regression test that schedules a save then disposes before the debounce, verifies no PUT, then mutates again and verifies the stopped watchers schedule no work; calls `dispose()` again to pin idempotence.
+- Source commit: `5251f5092769f1afda1069e3ac2912d7aedb8fa3`. Changed nine source/test files. No assertions were weakened, no retries added, no VM workaround or environment substitution committed, no pool/isolation setting changed.
+- These are source-confirmed ownership defects and their structural corrections. They are **not yet proven to explain the full Doctor failures**. Rerun `npx vitest doctor --project integration` with full exception headers; inspect remaining errors before choosing any further change. The Happy DOM proposal is superseded until this rerun.
+- Moved experiment history back to `frontend/ephemera/` and removed the transient Happy DOM / fold proposal from `frontend/README.md`; README now states only the stable project-isolation and fixture-lifetime guidance.
+- No local tests, typecheck, build, Doctor run, or package install was performed by this assistant. All earlier measurements and error traces were user-supplied. Static CI for this source commit remains to be checked.
 

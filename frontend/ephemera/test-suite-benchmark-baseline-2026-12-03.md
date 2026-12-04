@@ -343,3 +343,32 @@ npm uninstall --no-save --package-lock=false happy-dom
 ```
 
 Do not commit the dependency or switch the project environment unless the candidate passes, materially improves runtime, the CSSOM-sensitive test contracts are reviewed, and the complete suite passes. If it fails or does not exceed the 10% threshold, the performance search is ready to fold at the existing configuration. No package/config change has been made for this candidate.
+
+
+## ADR-0013 root-cause correction — 2026-12-04
+
+The earlier integration Doctor output did not include complete exception headers for the two VM-pool failures. Source inspection was therefore required before treating the Vitest file attribution as root cause. The original three failures and their abbreviated traces remain recorded above; the following is the source-backed explanation and repair, with validation explicitly pending.
+
+### vmThreads / SyncService timeout path
+
+`SyncService.connect()` registered an auth-state watcher and two workspace watchers, but discarded their stop handles and returned `void`. The service also owns a debounced `pendingTimer` scheduled outside Vue's effect scope. The renderless `withSetup` fixture unmounted its temporary Vue host (stopping effect-scope watchers) but did not cancel that timer. The timer could therefore outlive its test fixture and call `sendSync()` after the fetch stub had been removed. The error-handling path emits a localized system message through Vue I18n, matching the observed timeout → `SyncService.sendSync` → `vue-i18n` trace. The stack was attributed to `useBoardMoveRouting.test.ts`, but that attribution does not establish that the timeout was scheduled by that file.
+
+Repair in source commit `5251f5092769f1afda1069e3ac2912d7aedb8fa3`: `connect()` now returns a typed `SyncServiceConnection`. Its idempotent `dispose()` stops all three watcher handles, cancels the pending debounce, and increments the hydration generation so a late GET cannot commit after its owner has gone. The production owner is `useAppBootstrap`, which retains/disposes the handle at App unmount. SyncService tests use `withSetupAndDispose`, which binds any `ScopeDisposable` to the renderless Vue host's unmount. A regression test asserts cancellation of a queued PUT and no subsequent save scheduling.
+
+This identifies and repairs the timer/connection lifetime defect. It does not claim that every possible VM-only I18n incompatibility has been excluded; the Doctor rerun is required.
+
+### vmForks / performance.mark path
+
+`DebugMenu-popover-stress-disabled.test.ts` mounted a `DebugMenu` wrapper through a helper that returned `VueWrapper`, but never unmounted it. Its `afterEach` changed `store.engine.status` to disconnected while the composable's watcher was still active. If the third test had started popover stress, the watcher calls `useAutoPopoverPerf.stop()`, which clears the timer and calls `performance.mark('popover:stress-end', { detail })`. The wrapper could also remain live after the test file when the candidate shares worker/module state.
+
+Repair in the same commit: `withOpenDebugMenu(exercise)` does not return the wrapper; it scopes use to a callback and guarantees `wrapper.unmount()` in `finally`. This closes the missing owner-cleanup path and ensures the test's later `afterEach` store mutation cannot invoke the unmounted component's watcher.
+
+The exception header was omitted from the original output. If the VM pool still fails at this call after the lifetime correction, capture the complete exception and investigate the VM performance API contract separately; do not conclude that `detail` itself is unsupported from the stack location alone.
+
+### isolate:false / Vue renderer null emitsOptions
+
+The supplied failure was in `store-mutators.test.ts`, where Vue attempted to patch a component with null `emitsOptions`. A concrete source-level contaminant exists: the prior DebugMenu fixture could leave mounted Vue instances alive beyond the file, and `store-mutators` mutates shared store state. That makes a stale component/update crossing the file boundary a plausible cause. The same bracketed DebugMenu fixture now unmounts before the test returns. This is a causal hypothesis to test, not yet a confirmed root cause; rerun the integration Doctor candidate and retain the full stack if the error persists.
+
+### Disposition and next proof
+
+No environment, pool, isolation, assertion, or retry configuration was changed in response to these traces. The corrections make resource lifetime explicit at the type/API boundary and restore test fixture ownership. Run `npx vitest doctor --project integration` against the new commit and keep the full output, especially the first exception line. A candidate is accepted only if it passes and materially improves; any remaining error is followed through its owning resource / module / realm before another optimization is selected. The prior Happy DOM proposal is paused until these three paths are retested. No local validation was executed by this assistant.

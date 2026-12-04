@@ -329,62 +329,26 @@ no-argument invocation retains the complete configured suite. The benchmark
 is not run in hosted CI. Attach the generated report when investigating suite
 performance.
 
-#### Evaluating the isolation trade-off
+#### Project-scoped isolation policy
 
-Keep the root isolate=true default; only override it project-by-project
-when the selected project has passed Vitest Doctor's shuffled validation and
-shown a material measured improvement. On 2026-12-03, the maintainer ran the
-following experiment against unit-node:
+The root Vitest configuration uses `pool: 'threads'` and `isolate: true`.
+The `unit-node` project is the only project that overrides isolation:
+Vitest Doctor measured a project-scoped improvement from 9.63 s to 4.74 s,
+and both shuffled shared-state validation runs passed. `integration` and
+`e2e-node` retain the root isolated default. Do not generalize a project's
+Doctor result to another project.
 
-```sh
-npx vitest doctor --project unit-node
-```
+Service fixtures must also own non-Vue resources explicitly. `withSetup`
+provides a Vue component/effect-scope lifetime; it does not automatically
+cancel an external timer or service subscription. Use
+`withSetupAndDispose` from `tests/integration/with-setup.ts` when the
+resource exposes a `dispose()` contract. Production owners retain and
+dispose their own connection handles.
 
-Run it from frontend/. This selects only unit-node, so the known
-whole-suite isolate=false failure in
-tests/integration/autonomous-srs.test.ts does not contaminate this candidate.
-Doctor measured the isolated baseline at 9.63 s and the shared-module
-candidate at 4.74 s (minimum of three runs each), approximately 51% faster.
-Both shuffled shared-state validation runs passed, and Doctor recommended
-isolate=false.
-
-The configuration therefore keeps root isolate=true and overrides it only
-inside the unit-node project. The project includes its 11 files with explicit
-jsdom environment directives; the Doctor result covers those files as part of
-the project. Integration and E2E remain isolated. Do not generalize this
-result to either project, and do not infer that shuffled validation proves
-safety for every possible execution order.
-
-A static conflict graph is not warranted for unit-node after both shuffled
-passes succeeded. If subsequent execution exposes order-dependent state
-contamination, inspect the concrete shared mutable module/global state before
-defining conflict edges; common imports alone are not evidence of conflict.
-
-#### Next targeted environment experiment: Happy DOM compatibility probe
-
-The integration-only Doctor run has now completed. Baseline `threads` + `isolate: true` measured 48.00 s (minimum of two runs). `vmThreads`, `vmForks`, and `isolate: false` all failed; Doctor reports no candidate more than 10% faster and recommends keeping the current configuration. The traces were:
-
-- `vmThreads`: error path through Vue I18n / `SyncService.sendSync` timer, attributed by Vitest to `useBoardMoveRouting.test.ts`.
-- `vmForks`: `performance.mark(..., { detail })` path through `useAutoPopoverPerf.ts`, attributed to `DebugMenu-popover-stress-disabled.test.ts`.
-- `isolate: false`: Vue renderer null `emitsOptions` during patch, attributed to `store-mutators.test.ts`.
-
-No configuration changed. The previous whole-suite VM-pool failure and these integration-scoped failures are separate observed failures; neither is suppressed.
-
-One further candidate is available: Vitest 5.1.2 Doctor can swap jsdom for Happy DOM when that package is resolvable. The repository does not currently depend on Happy DOM. Its published performance data gives a concrete import/parse speed lead, but its API is not equivalent to jsdom: an independent conformance probe reports only 1/3 `getComputedStyle()` checks passing, compared with jsdom's 3/3. This repository has CSSOM-sensitive integration contracts, including `scoped-sfc-style.ts`, `forest-directory-two-col-tree-panel-grid.test.ts`, `LibraryTable-row-open.test.ts`, and `WizardStepIndicator.test.ts`. Happy DOM also does not provide a full layout/rendering engine.
-
-A temporary, untracked experiment from `frontend/` is:
-
-```sh
-npm install --no-save --package-lock=false happy-dom@21.0.4
-npx vitest doctor --project integration
-npm uninstall --no-save --package-lock=false happy-dom
-```
-
-This tests the environment alternative without first changing the repository's manifest, lockfile, project configuration, or assertions. Do not adopt it from the performance result alone: inspect every CSSOM-sensitive test and run the complete suite before considering a permanent environment replacement. Do not adapt tests or add fake CSS behavior to force the candidate green.
-
-If the Happy DOM candidate fails or does not clear Doctor's material-improvement threshold, fold the optimization search at the existing configuration. The current mixed-isolation configuration has already passed the complete suite.
-
-
+The reproducible measurements and investigation history live in
+`ephemera/test-suite-performance-worklog.md` and
+`ephemera/test-suite-benchmark-baseline-2026-12-03.md`, not in this
+contributor guide.
 
 ### `@firefox-devtools/profiler-cli`
 

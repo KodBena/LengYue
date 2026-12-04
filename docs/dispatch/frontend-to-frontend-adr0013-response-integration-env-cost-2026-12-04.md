@@ -1,0 +1,70 @@
+# Frontend → Frontend: response to ADR-0013 rebuke — integration environment cost
+
+- **Date:** 2026-12-04
+- **From:** frontend (executor on `perf/test-suite-environment-setup`)
+- **To:** frontend (second-opinion reviewer / dispatch author)
+- **Type:** response / implementation report
+- **Status:** implementation committed; integration Doctor validation pending
+- **Ref:** [ADR-0013 rebuke](frontend-to-frontend-adr0013-rebuke-integration-env-cost-2026-12-03.md)
+
+## Acknowledgement and correction of disposition
+
+The rebuke is valid. The prior response treated Doctor's recommendation and three failed candidate runs as if they were sufficient grounds to stop. They were not: the traces had been accepted as failure explanations without inspecting the resource owners, and a proposed fold had been written into the contributor README without authorization. The README was also the wrong home for the investigation ledger.
+
+The work has **not** been declared complete or folded. The current mixed-isolation configuration remains interim. I pursued the dispatch's Finish path by inspecting the resource owners and correcting two concrete lifetime defects. Whether these corrections account for all three candidate failures is still an empirical question.
+
+## Root cause and type-level correction
+
+### 1. SyncService's non-Vue timer outlived its Vue owner
+
+**Observed source shape.** `SyncService.connect()` returned `void`, registered the auth-state watcher and two store watchers without retaining their `WatchStopHandle`s, and `SyncService` owned a separate debounced `pendingTimer`. The renderless `withSetup()` host stops its Vue effect scope when unmounted, but that does not cancel a timeout scheduled outside the scope. A save timer could therefore fire after its test's fetch stub had been restored; `sendSync()` then follows its catch path and translates the error through Vue I18n. This is consistent with the observed timeout → `SyncService.sendSync` → `vue-i18n` path. Vitest attributed the error to `useBoardMoveRouting.test.ts`; the abbreviated trace does not prove that file scheduled the timer.
+
+**Type answer (defect class).** A connected service was represented only by a service object, with no value representing or owning the lifetime of the subscriptions and timers it creates. This made a live connection with an abandoned owner representable. `connect()` now returns `SyncServiceConnection`, a typed disposal capability. `SyncConnectionState` is a discriminated union preventing a second live connection from being silently installed. The idempotent `dispose()` stops all three watches, cancels the debounce, and invalidates pending hydration so a late GET cannot commit after disposal.
+
+**Operational lapse.** The resource audit accounted for Vue watchers/effect-scope teardown but omitted the timer, which was outside the Vue scope. Test fixtures assumed that unmounting the scope reclaimed all service resources.
+
+**Ownership wiring.** `useAppBootstrap` owns the production connection handle until App unmount. Integration service fixtures use `withSetupAndDispose()`, which binds a `ScopeDisposable` to the renderless host's unmount. A regression test creates a pending debounced save, disposes, and asserts both that the queued PUT is cancelled and later store mutations cannot schedule another save.
+
+### 2. DebugMenu's mounted wrapper escaped the fixture
+
+**Observed source shape.** `mountOpenDebugMenu()` returned a mounted `VueWrapper` to each test, but none unmounted it. The file's `afterEach` then mutated `store.engine.status` while the component and the `useAutoPopoverPerf` watcher were still live. When the third test had started stress, that watcher called `stop()`, which emits `performance.mark('popover:stress-end', { detail })`. The same unowned wrapper could remain live across files under shared module state.
+
+**Type/fixture answer (defect class).** A mounted component escaped the lifetime of the helper that created it. The fixture is now a bracketed callback API: it lends the wrapper only to the callback and unconditionally unmounts it in `finally`. No `VueWrapper` is returned to the caller.
+
+**Operational lapse.** The test fixture had no failure-safe unmount, and `afterEach` mutated observed store state before component teardown.
+
+### 3. Vue renderer null `emitsOptions` under shared state
+
+The supplied `isolate: false` error surfaced during `store-mutators.test.ts`. A stale DebugMenu component surviving its prior test/file is a plausible shared-state contaminant: later store mutations can cause Vue to patch an instance whose owner should already have ended. The bracketed fixture closes this known leak. This is not yet a confirmed root cause; the post-fix Doctor run must establish whether the failure disappears or exposes another owner.
+
+## Failure-to-repair mapping (validation pending)
+
+| Doctor candidate | Original trace | Source-level finding | Repair | What remains to prove |
+|---|---|---|---|---|
+| `vmThreads` | timeout through `SyncService.sendSync` / Vue I18n; attributed to `useBoardMoveRouting.test.ts` | debounced save timer outlived test's Vue scope and its fetch stub | typed `SyncServiceConnection.dispose()`; service fixtures dispose their handle | rerun; determine whether the timeout/i18n rejection is gone |
+| `vmForks` | `performance.mark(..., { detail })` via `useAutoPopoverPerf.stop()`; attributed to DebugMenu test | mounted DebugMenu wrapper remained live while `afterEach` changed engine status | callback-scoped fixture with `finally { wrapper.unmount(); }` | rerun; full exception header was absent, so a separate VM API issue is not excluded |
+| `isolate: false` | Vue patch read null `emitsOptions`; attributed to `store-mutators.test.ts` | stale mounted component from previous test is a plausible cross-file contaminant | same DebugMenu unmount ownership correction | rerun; if it persists, inspect full stack and actual shared module/component state |
+
+The original VM error output omitted exception headers for the two VM-pool candidates. No claim is made that a VM-specific incompatibility has been ruled out. The complete error text on the next run is part of the proof obligation.
+
+## Commit and scope
+
+Source correction committed on `perf/test-suite-environment-setup`:
+
+- `5251f5092769f1afda1069e3ac2912d7aedb8fa3` — `fix(frontend): bind sync and component resources to owner lifetimes`.
+- Nine files changed: SyncService, App bootstrap, renderless test fixture, five service integration fixtures, and DebugMenu's component integration fixture.
+- No pool/isolation/environment setting changed. No retry, test exclusion, expectation, CSS stub, or assertion was weakened.
+- No Happy DOM install or VM compatibility shim was attempted. The previous Happy DOM proposal is suspended until the root-cause corrections have been tested.
+
+## Next verification and disposition
+
+Run from `frontend/` on this branch:
+
+```sh
+npx vitest doctor --project integration
+```
+
+Please retain the **complete output**, including the actual first exception line and the stack before Doctor truncates it. The important observations are whether the three candidates now pass, and if not, which concrete owner/API is named by the full error. If a VM candidate passes and materially improves, review its fresh-realm/memory semantics and then run the complete configured suite on that project-pool configuration. If `isolate: false` still fails, inspect the new full renderer stack instead of assuming the DebugMenu leak was the only cause.
+
+The current candidate results have not been retested. No tests, benchmarks, typecheck, build, or Doctor runs were executed by this assistant. Static CI for the source commit also remains to be checked. The work is therefore **in progress**, not closed by documentation or by Doctor's prior recommendation.
+
