@@ -156,8 +156,8 @@ frontend/src/
 │   │   ├── HyperparamPromptModal.vue  [B1]  Bind-time prompt for deck-pipeline hyperparameters (defaults pre-filled, per-field validation).
 │   │   ├── LearnPathModal.vue         [B2]  "Learn this path" (wiki #8): depth/K/tag dialog, two-phase Explore (live tree growth, no minting) → Mint All (explicit batch confirm) flow, wired to useLearnPath.
 │   │   ├── LoginModal.vue             [B1]  Sign-in / register / switch-user / sign-out.
-│   │   ├── MintCardModal.vue          [B3]  Batch flashcard mint dialog; domain preparation is a typed named-slot capability.
 │   │   ├── KomiCalibrationControls.vue [B3]  Go/KataGo mint-time komi calibration UI and per-card batch preparation adapter.
+│   │   ├── MintCardModal.vue          [B3]  Batch flashcard mint dialog; domain preparation is a typed named-slot capability.
 │   │   ├── PlayEngineModal.vue        [B3]  "Play vs engine" session manager: lists active sessions (start + current-head move) on the board with End buttons; start form for a new session at the current node.
 │   │   └── ResetAllKeybindingsModal.vue [B1] Destructive-confirm modal for the Keybindings sub-tab's Reset-all action.
 │   │
@@ -348,10 +348,10 @@ frontend/src/
 │   │
 │   ├── review/                               Spaced-repetition session.
 │   │   ├── blind-mode-prefs.ts        [B3]  Snapshot/restore owner for the session-UI prefs blind mode flips (showMoveSuggestions, treeExpanded): generic snapshot core + the review session's supplied key list. B3 via its store import and its consumer's vocabulary; the snapshot mechanism is band-agnostic in character (fork: lift the factory, re-supply keys).
+│   │   ├── go-review-adapter.ts      [B3]  Default Go/KataGo review-action and game-tree navigation adapter for LengYue's BoardState/query host.
+│   │   ├── review-domain-adapter.ts  [B1]  Non-game review-action contract over opaque state/action/attempt/analysis types; optional tree navigation is a separate capability.
 │   │   ├── useMinting.ts              [B3]  Mint flashcards from boards (Go-board → backend mint payload). `calibrateKomiOnDraft` runs the opt-in mint-time komi calibration and rewrites the draft SGF's `KM`.
 │   │   ├── useKomiCalibration.ts      [B3]  One-shot bounded evaluation for mint-time komi calibration: shared fresh-eval primitives → analyze the minted position → computeEvenKomi. Fails loudly (no silent uncalibrated fallback).
-│   │   ├── review-domain-adapter.ts  [B1]  Non-game review-action contract over opaque state/action/attempt/analysis types; optional tree navigation is a separate capability.
-│   │   ├── go-review-adapter.ts      [B3]  Default Go/KataGo review-action and game-tree navigation adapter for LengYue's BoardState/query host.
 │   │   ├── useReviewSession.ts       [B3]  Store-backed SR state machine, snapshots and analysis orchestration; consumes the typed Go adapter by default and exposes review move-index navigation.
 │   │
 │   └── sgf/                                  SGF I/O.
@@ -470,11 +470,11 @@ frontend/src/
 │   ├── engine.ts                      [B3]  Engine-connection state vocabulary: EngineState / EngineInfo / EngineMetrics / EngineModelEntry + status and mode unions. Pairs with services/engine-connection.ts as a fork's wholesale-replacement unit.
 │   ├── game.ts                        [B3]  The game domain module: Go value objects (Point / Move / GameMetadata / NodeDelta), game-tree state (GameNode / BoardState, play-vs-engine sessions), game-coupled brands (NodeId / StoneColor / ColorMoveIndex / PlyIndex, plus the path-shape brands RootToLeafPath / RootToCurrentPath / RootedPath). A fork replaces this module wholesale; the tree skeleton inside is B2.
 │   ├── ids.ts                         [B1]  Brand<> utility + PerBoard + the domain-agnostic identity / config-key / content-hash brands.
-│   ├── shared-card-metadata.ts        [B1]  Narrow domain-neutral patch contract for shared tags / suspension fields.
 │   ├── knobs.ts                       [B1]  Knob-registry substrate vocabulary: KnobDecl with input/output/transform shapes, KnobRegistry, the consumer-claim state machine.
 │   ├── library.ts                     [B3]  SGF library domain projections (/library/* list rows, full game row, filters, import outcomes, sort vocabulary).
 │   ├── lineage.ts                     [B1]  Card-tree / forest-stats browse domain: lineage trees, RootGroup resolution, CardTreeNodeRole, CardTreeOverflowError (runtime class), ForestStat / TagStat — ForestStat's playerWhite/playerBlack metadata fields are the one game-record leakage.
-│   └── qeubo.ts                       [B1]  qEUBO calibration domain: experiment / status / pair / best projections, QeuboError (runtime class), QeuboBookmark.
+│   ├── qeubo.ts                       [B1]  qEUBO calibration domain: experiment / status / pair / best projections, QeuboError (runtime class), QeuboBookmark.
+│   └── shared-card-metadata.ts        [B1]  Narrow domain-neutral patch contract for shared tags / suspension fields.
 │
 ├── utils/                                   Small DOM / chrome helpers.
 │   ├── contrast-ratio.ts              [B1]  Pure WCAG 2.1 relative-luminance / contrast-ratio math over `#rrggbb` hex strings. Backs the high-contrast-text token choices in theme.css's `[data-theme="cluster"][data-contrast-text="on"]` block with a machine-checked test rather than hand-computed-and-trusted ratios.
