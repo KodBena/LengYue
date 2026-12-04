@@ -5,10 +5,11 @@
  * analog for toolbar popovers. Instead of physically hovering a popover
  * open/closed while a range query streams, this drives a target popover's
  * `open` state (via the DEV hook in useHoverPopover) on a fixed cadence,
- * emitting markers so a captured Firefox profile can be sliced by toggle.
+ * requesting best-effort User Timing marks so a captured Firefox profile
+ * can be sliced by toggle.
  *
- * Each open emits `performance.mark('popover:open', { detail })` whose detail
- * records the cycle index, the target popover, and the live analysis-queue
+ * Each open requests a `popover:open` mark when the host supports User Timing.
+ * Its detail records the cycle index, the target popover, and the live analysis-queue
  * state (so opens can be partitioned into "while a query streams" vs idle —
  * the comparison the popover-sluggishness claim needs). `popover:close`
  * bookends each cycle; `popover:stress-start` / `popover:stress-end` bracket
@@ -32,6 +33,7 @@ import { useQueryTelemetry } from './useQueryTelemetry';
 import { summarizeAnalysisQueue } from './useAutoNavigatePerf';
 import { __devForcePopoverOpen } from './chrome/useHoverPopover';
 import { POPOVER_STRESS_HALF_PERIOD_MS } from '../lib/timing';
+import { tryUserTimingMark } from '../utils/user-timing';
 
 export function useAutoPopoverPerf() {
   const telemetry = useQueryTelemetry();
@@ -47,18 +49,16 @@ export function useAutoPopoverPerf() {
     openPhase = !openPhase;
     if (openPhase) {
       const b = activeBoard.value;
-      performance.mark('popover:open', {
-        detail: {
-          cycle,
-          target: targetId,
-          ...(b
-            ? summarizeAnalysisQueue(telemetry.inFlight.value, b.id)
-            : { activeQueryCount: 0 }),
-        },
+      tryUserTimingMark('popover:open', {
+        cycle,
+        target: targetId,
+        ...(b
+          ? summarizeAnalysisQueue(telemetry.inFlight.value, b.id)
+          : { activeQueryCount: 0 }),
       });
       __devForcePopoverOpen(targetId);
     } else {
-      performance.mark('popover:close', { detail: { cycle } });
+      tryUserTimingMark('popover:close', { cycle });
       __devForcePopoverOpen(null);
       cycle += 1;
     }
@@ -71,7 +71,7 @@ export function useAutoPopoverPerf() {
     openPhase = false;
     cycle = 0;
     isRunning.value = true;
-    performance.mark('popover:stress-start', { detail: { target: id } });
+    tryUserTimingMark('popover:stress-start', { target: id });
     timer = setTimeout(tick, POPOVER_STRESS_HALF_PERIOD_MS);
   }
 
@@ -84,7 +84,7 @@ export function useAutoPopoverPerf() {
     }
     // Release the forced-open popover so it returns to hover control.
     __devForcePopoverOpen(null);
-    performance.mark('popover:stress-end', { detail: { cycles: cycle } });
+    tryUserTimingMark('popover:stress-end', { cycles: cycle });
   }
 
   function toggle(id: string): void {

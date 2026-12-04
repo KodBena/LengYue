@@ -14,7 +14,7 @@
  * License: Public Domain (The Unlicense)
  */
 
-import { watch } from 'vue';
+import { watch, type WatchStopHandle } from 'vue';
 import {
   store,
   boardsVersion,
@@ -69,11 +69,22 @@ type PersistSuppressionState =
   | { readonly kind: 'unsuppressed' }
   | { readonly kind: 'suppressed-future-version'; readonly blobVersion: number; readonly appVersion: number };
 
+export interface SyncServiceConnection {
+  dispose(): void;
+}
+
+type SyncConnectionState =
+  | { readonly kind: 'disconnected' }
+  | { readonly kind: 'connected'; readonly connection: SyncServiceConnection };
+
 type AuthApi = ReturnType<typeof useAuth>;
 
 export class SyncService {
   private docKey: string;
   private auth: AuthApi;
+
+  /** Exactly one live connection may own this service at a time. */
+  private connectionState: SyncConnectionState = { kind: 'disconnected' };
 
   /**
    * Identity-aware hydration gate. `null` means "not hydrated for
@@ -148,14 +159,50 @@ export class SyncService {
    *   case is therefore the success path with an empty data blob
    *   and requires no special handling.
    */
-  connect(): void {
-    watch(
+  connect(): SyncServiceConnection {
+    if (this.connectionState.kind !== 'disconnected') {
+      throw new Error('SyncService.connect() called while a connection is already active.');
+    }
+
+    const stopHandles: WatchStopHandle[] = [];
+    let disposed = false;
+    let connection!: SyncServiceConnection;
+    connection = Object.freeze({
+      dispose: (): void => {
+        if (disposed) return;
+        disposed = true;
+
+        // Vue watches are only one part of this lifetime. The debounce timer
+        // is an external resource and must be cancelled explicitly.
+        for (const stop of stopHandles) stop();
+        this.cancelPending();
+
+        // A late GET must not replace the store after its owner has gone.
+        this.hydrationGeneration += 1;
+        this.hydratedForUserId = null;
+        this.futureVersionUserId = null;
+        this.persistSuppression = { kind: 'unsuppressed' };
+
+        if (
+          this.connectionState.kind === 'connected'
+          && this.connectionState.connection === connection
+        ) {
+          this.connectionState = { kind: 'disconnected' };
+        }
+      },
+    });
+    this.connectionState = { kind: 'connected', connection };
+
+    // The auth watcher intentionally runs immediately and may start
+    // hydration before connect() returns.
+    stopHandles.push(watch(
       () => this.auth.state.value,
       (next) => this.onAuthStateChange(next),
       { immediate: true },
-    );
+    ));
+    stopHandles.push(...this.startWatcher());
 
-    this.startWatcher();
+    return connection;
   }
 
   /**
@@ -446,28 +493,31 @@ export class SyncService {
    *   preserved: whichever watch fires last in a debounce window
    *   owns the slot, and exactly one PUT lands.
    */
-  private startWatcher() {
+  private startWatcher(): readonly WatchStopHandle[] {
+    const stopHandles: WatchStopHandle[] = [];
+
     // Boards + session via their shallow version counters, plus the
     // directly-watched active-board index. No traversal.
-    watch(
+    stopHandles.push(watch(
       () => [
         boardsVersion.value,
         sessionVersion.value,
         store.activeBoardIndex,
       ],
       () => this.scheduleSync(),
-    );
+    ));
 
     // Profile keeps a deep watch — workspace-global, O(1) in board
     // count (see the docstring above). Shares the one debounce slot
-    // via `scheduleSync`.
-    watch(
+    // via scheduleSync().
+    stopHandles.push(watch(
       () => store.profile,
       () => this.scheduleSync(),
       { deep: true },
-    );
-  }
+    ));
 
+    return stopHandles;
+  }
   private scheduleSync() {
     // Identity-aware gate. No save unless we are authenticated
     // with a known userId AND we have hydrated specifically for

@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * tests/unit/engine/rules.test.ts
  *

@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * tests/unit/engine/analysis/review-scoring.test.ts
  *

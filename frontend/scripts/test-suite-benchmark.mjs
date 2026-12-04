@@ -29,6 +29,7 @@ import {
 import { basename, dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { performance } from 'node:perf_hooks';
+import { parseBenchmarkSelectionArgs } from './vitest-benchmark-selection.ts';
 
 const frontendRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const nodeMajor = Number(process.versions.node.split('.')[0]);
@@ -39,6 +40,17 @@ if (nodeMajor !== 26) {
   process.exit(2);
 }
 
+const selectionResult = parseBenchmarkSelectionArgs(process.argv.slice(2));
+if (selectionResult.kind === 'rejected') {
+  console.error(selectionResult.message);
+  process.exit(2);
+}
+const selection = selectionResult.selection;
+const projectArguments =
+  selection.kind === 'single-project'
+    ? [`--project=${selection.project}`]
+    : [];
+
 const timestamp = new Date().toISOString();
 const fileTimestamp = `${timestamp.replaceAll(':', '-').replaceAll('.', '-')}-${process.pid}`;
 const outputDirectory = join(frontendRoot, '.vitest', 'test-suite-benchmark');
@@ -48,6 +60,7 @@ const vitestCliPath = join(frontendRoot, 'node_modules', 'vitest', 'vitest.mjs')
 const reporterPath = fileURLToPath(
   new URL('./vitest-benchmark-reporter.ts', import.meta.url),
 );
+const reporterArgument = `--reporter=${relative(frontendRoot, reporterPath)}`;
 
 function gitOutput(args) {
   try {
@@ -107,7 +120,8 @@ const child = spawnSync(
     vitestCliPath,
     'run',
     '--reporter=default',
-    `--reporter=${reporterPath}`,
+    reporterArgument,
+    ...projectArguments,
   ],
   {
     cwd: frontendRoot,
@@ -151,7 +165,7 @@ const machine = {
 };
 
 const report = {
-  schemaVersion: 1,
+  schemaVersion: 3,
   kind: 'vitest-test-suite-benchmark',
   startedAt,
   finishedAt,
@@ -172,7 +186,17 @@ const report = {
   ),
   invocation: {
     command: 'vitest run',
-    testFileSelection: 'vite.config.ts include: tests/**/*.test.ts',
+    testFileSelection:
+      selection.kind === 'full-suite'
+        ? 'vite.config.ts projects: all configured projects (all tests/**/*.test.ts)'
+        : `vite.config.ts project: ${selection.project}`,
+    projectSelection: selection,
+    vitestArguments: [
+      'run',
+      '--reporter=default',
+      reporterArgument,
+      ...projectArguments,
+    ],
     configurationOverrides: [],
     additionalReporter: basename(reporterPath),
   },
@@ -191,6 +215,7 @@ if (existsSync(rawReportPath)) rmSync(rawReportPath);
 console.log('');
 console.log(`Benchmark report: ${relative(frontendRoot, reportPath)}`);
 console.log(`Vitest version: ${report.dependencyVersions.vitest ?? 'unknown'}`);
+console.log(`Projects: ${selection.selectedProjects.join(', ')}`);
 console.log(`Process wall time: ${(wallTimeMs / 1000).toFixed(2)} s`);
 
 if (vitestReport) {

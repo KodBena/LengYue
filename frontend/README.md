@@ -293,7 +293,7 @@ in `vite build`, so the flag-set is dead-code-eliminated.
 
 ### Vitest suite diagnostics (npm run perf:test-suite)
 
-For the test suite's own performance, run the full configured suite once
+For the aggregate performance baseline, run the full configured suite once
 with the existing Vitest configuration and an additional diagnostics
 reporter:
 
@@ -301,16 +301,66 @@ reporter:
 npm run perf:test-suite
 ```
 
-The command writes a machine-local JSON report under
-`.vitest/test-suite-benchmark/` (git-ignored). It records process wall
-time and runtime/machine metadata, per-file environment / setup / module
+To measure a single configured test project independently, pass exactly one
+project selector:
+
+```sh
+npm run perf:test-suite -- --project unit-node
+npm run perf:test-suite -- --project integration
+npm run perf:test-suite -- --project e2e-node
+```
+
+The runner rejects unknown or multiple project selectors. Run each project as
+a separate process when comparing its wall time; do not add project wall times
+and treat the sum as the full-suite wall time. Every JSON report records the
+selection explicitly, alongside the process wall time and runtime/machine
+metadata.
+
+Reports are machine-local under `.vitest/test-suite-benchmark/`
+(git-ignored). They retain per-file effective environment / setup / module
 collection / test-and-hook timings, worker placement, individual test
 durations, and the slowest files and tests. Phase totals are summed across
 parallel workers and therefore are not wall-clock durations.
 
-This is measurement-only: it does not change test selection, environment,
-pool, isolation, hooks, or assertions, and it is not run in hosted CI.
-Attach the generated report when investigating suite performance.
+This is measurement-only: it does not change test assertions, test hooks,
+per-file environment directives, pool, or isolation. A project-specific
+invocation intentionally narrows test selection to the named project; the
+no-argument invocation retains the complete configured suite. The benchmark
+is not run in hosted CI. Attach the generated report when investigating suite
+performance.
+
+#### Project-scoped pool and isolation policy
+
+The root Vitest configuration uses `pool: 'threads'` and `isolate: true`.
+Execution is overridden only where a project-scoped experiment supports it:
+
+- `unit-node` overrides isolation to `false`. Doctor measured 9.63 s
+  isolated vs 4.74 s shared-state, and both shuffled-order validation runs
+  passed. The override does not apply to other projects.
+- `integration` uses `pool: 'vmThreads'` and inherits `isolate: true`.
+  Doctor measured 11.93 s vs 48.45 s for isolated threads after the
+  User Timing capability correction. The focused DebugMenu reproducer passed
+  under both `vmThreads` and `vmForks` with zero reported errors; `vmThreads`
+  is the selected candidate. VM execution creates a fresh VM context per file
+  while reusing the environment per worker. It has cross-realm and memory
+  trade-offs, so the complete configured suite remains the acceptance gate
+  for this project-pool change.
+- `e2e-node` inherits the root `threads` pool and `isolate: true`.
+
+Do not generalize a project's Doctor result to another project, and do not
+replace per-file isolation with shared state on the integration project.
+
+Service fixtures must also own non-Vue resources explicitly. `withSetup`
+provides a Vue component/effect-scope lifetime; it does not automatically
+cancel an external timer or service subscription. Use
+`withSetupAndDispose` from `tests/integration/with-setup.ts` when the
+resource exposes a `dispose()` contract. Production owners retain and
+dispose their own connection handles.
+
+The reproducible measurements and investigation history live in
+`ephemera/test-suite-performance-worklog.md` and
+`ephemera/test-suite-benchmark-baseline-2026-12-03.md`, not in this
+contributor guide.
 
 ### `@firefox-devtools/profiler-cli`
 

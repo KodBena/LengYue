@@ -3,8 +3,8 @@
  *
  * SSOT for the auto-navigation capture loop: a fixed-timestep
  * `requestAnimationFrame` walk that drives `useNavigation().next()` to
- * the active line's leaf, emitting per-step performance marks. Two
- * consumers share this core:
+ * the active line's leaf, requesting best-effort per-step User Timing marks.
+ * Two consumers share this core:
  *
  *   - `useAutoNavigatePerf` — the dev-toolbar toggle harness (start /
  *     stop / isRunning), unchanged in public shape.
@@ -32,6 +32,7 @@ import { useQueryTelemetry, type QueryKind, type InFlightQuery } from '../useQue
 import { __devForceActiveAnalysisTab } from '../analysis/useAnalysisTabs';
 import type { BoardId } from '../../types';
 import { AUTONAV_MIN_STEP_INTERVAL_MS } from '../../lib/timing';
+import { tryUserTimingMark } from '../../utils/user-timing';
 
 // magic-literal: App.vue `controlTabs` id for the Analysis pane; selecting
 // it mounts AnalysisControls → AnalysisDashboard so the per-packet chart
@@ -163,7 +164,7 @@ export function runAutonav(opts: AutonavOptions = {}): AutonavHandle {
       cancelAnimationFrame(rafHandle);
       rafHandle = null;
     }
-    performance.mark(`${prefix}:end`, { detail: { steps: step } });
+    tryUserTimingMark(`${prefix}:end`, { steps: step });
     // Release the forced sub-tab so the dashboard returns to normal
     // user-driven selection. Resource owned by this run — released here at
     // the mutation site (resource-ownership-at-mutation-sites discipline).
@@ -195,13 +196,11 @@ export function runAutonav(opts: AutonavOptions = {}): AutonavHandle {
         finish();
         return;
       }
-      performance.mark(`${prefix}:step`, {
-        detail: {
-          step,
-          currentBoardId: b.id,
-          ...summarizeAnalysisQueue(telemetry.inFlight.value, b.id),
-        } satisfies AutoNavMarkerDetail,
-      });
+      tryUserTimingMark(`${prefix}:step`, {
+        step,
+        currentBoardId: b.id,
+        ...summarizeAnalysisQueue(telemetry.inFlight.value, b.id),
+      } satisfies AutoNavMarkerDetail);
       nav.next();
       step += 1;
     }
@@ -225,7 +224,7 @@ export function runAutonav(opts: AutonavOptions = {}): AutonavHandle {
     touchSession(); // persisted session UI field; see `sessionVersion` (store/index.ts)
     __devForceActiveAnalysisTab(subTab);
   }
-  performance.mark(`${prefix}:start`, { detail: { boardId: b.id } });
+  tryUserTimingMark(`${prefix}:start`, { boardId: b.id });
   rafHandle = requestAnimationFrame(frame);
 
   return { done, cancel: finish };

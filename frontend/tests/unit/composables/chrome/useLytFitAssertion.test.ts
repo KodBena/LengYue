@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 /**
  * tests/unit/composables/chrome/useLytFitAssertion.test.ts
  *

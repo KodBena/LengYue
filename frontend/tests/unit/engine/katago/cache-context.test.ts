@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * tests/unit/engine/katago/cache-context.test.ts
  *

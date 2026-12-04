@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * tests/integration/useIntervalSummary-kernel-witness.test.ts
  *

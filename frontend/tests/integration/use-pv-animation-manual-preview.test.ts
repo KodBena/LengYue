@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * tests/integration/use-pv-animation-manual-preview.test.ts
  *

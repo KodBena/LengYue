@@ -59,12 +59,19 @@ class NoopResizeObserver {
   disconnect(): void {}
 }
 
+let previousResizeObserverDescriptor: PropertyDescriptor | undefined;
+let resizeObserverStubInstalled = false;
+let previousScrollToDescriptor: PropertyDescriptor | undefined;
+let scrollToStubInstalled = false;
+
 export function installRenderEnvStubs(): void {
   for (const [name, value] of Object.entries(STUBBED_VARS)) {
     document.documentElement.style.setProperty(name, value);
   }
   if (typeof (globalThis as { ResizeObserver?: unknown }).ResizeObserver === 'undefined') {
+    previousResizeObserverDescriptor = Object.getOwnPropertyDescriptor(globalThis, 'ResizeObserver');
     (globalThis as { ResizeObserver?: unknown }).ResizeObserver = NoopResizeObserver;
+    resizeObserverStubInstalled = true;
   }
   // jsdom implements no `Element.prototype.scrollTo`. The viewport-follow
   // watcher (an imperative-escape composable) calls it on the cursor
@@ -72,14 +79,40 @@ export function installRenderEnvStubs(): void {
   // render-count assertion is on render frequency, not scroll behaviour,
   // so a no-op is sufficient.
   if (typeof Element.prototype.scrollTo !== 'function') {
+    previousScrollToDescriptor = Object.getOwnPropertyDescriptor(Element.prototype, 'scrollTo');
     Element.prototype.scrollTo = function scrollTo(): void {
       /* no-op jsdom shim */
     };
+    scrollToStubInstalled = true;
   }
 }
 
 export function removeRenderEnvStubs(): void {
   for (const name of Object.keys(STUBBED_VARS)) {
     document.documentElement.style.removeProperty(name);
+  }
+
+  if (resizeObserverStubInstalled) {
+    if (previousResizeObserverDescriptor === undefined) {
+      if (!Reflect.deleteProperty(globalThis, 'ResizeObserver')) {
+        throw new Error('Could not restore the absent ResizeObserver global');
+      }
+    } else {
+      Object.defineProperty(globalThis, 'ResizeObserver', previousResizeObserverDescriptor);
+    }
+    previousResizeObserverDescriptor = undefined;
+    resizeObserverStubInstalled = false;
+  }
+
+  if (scrollToStubInstalled) {
+    if (previousScrollToDescriptor === undefined) {
+      if (!Reflect.deleteProperty(Element.prototype, 'scrollTo')) {
+        throw new Error('Could not restore the absent Element.prototype.scrollTo');
+      }
+    } else {
+      Object.defineProperty(Element.prototype, 'scrollTo', previousScrollToDescriptor);
+    }
+    previousScrollToDescriptor = undefined;
+    scrollToStubInstalled = false;
   }
 }

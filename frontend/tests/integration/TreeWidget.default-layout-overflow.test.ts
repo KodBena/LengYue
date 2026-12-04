@@ -54,7 +54,7 @@
  */
 
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { mount } from '@vue/test-utils';
+import { mount, type VueWrapper } from '@vue/test-utils';
 import { nextTick } from 'vue';
 // @ts-expect-error — @sabaki/sgf has no published types declaration.
 import sgf from '@sabaki/sgf';
@@ -127,6 +127,19 @@ function findOffMainlineLeaf(board: BoardState): NodeId {
   throw new Error('fixture has no off-mainline leaf — test fixture is wrong');
 }
 
+let mountedWrapper: VueWrapper | null = null;
+
+function mountTreeWidget(board: BoardState): VueWrapper {
+  if (mountedWrapper !== null) {
+    throw new Error('TreeWidget fixture already owns a mounted wrapper');
+  }
+  mountedWrapper = mount(TreeWidget, {
+    props: { nodes: board.nodes, boardId: board.id },
+    global: { plugins: [i18n] },
+  });
+  return mountedWrapper;
+}
+
 describe('TreeWidget — default-allocation content-demand budget (no false-positive horizontal overflow)', () => {
   beforeEach(() => {
     installRenderEnvStubs();
@@ -134,7 +147,20 @@ describe('TreeWidget — default-allocation content-demand budget (no false-posi
   });
 
   afterEach(() => {
-    removeRenderEnvStubs();
+    try {
+      mountedWrapper?.unmount();
+    } finally {
+      mountedWrapper = null;
+      try {
+        resetWorkspace();
+      } finally {
+        try {
+          vi.restoreAllMocks();
+        } finally {
+          removeRenderEnvStubs();
+        }
+      }
+    }
   });
 
   it('keeps contentDemandPx at the documented default budget (auto-revealed, un-toggled)', async () => {
@@ -144,10 +170,7 @@ describe('TreeWidget — default-allocation content-demand budget (no false-posi
     // ancestor-reveal is the automatic, non-zoom kind this test targets.
     board.currentNodeId = findOffMainlineLeaf(board);
 
-    const wrapper = mount(TreeWidget, {
-      props: { nodes: board.nodes, boardId: board.id },
-      global: { plugins: [i18n] },
-    });
+    const wrapper = mountTreeWidget(board);
     await nextTick();
     await nextTick(); // ensureVisible's watch + the layout recompute it triggers
 
@@ -160,7 +183,6 @@ describe('TreeWidget — default-allocation content-demand budget (no false-posi
 
     expect(contentDemandPx).toBe(DEFAULT_BUDGET_PX);
 
-    wrapper.unmount();
   });
 
   it('folds the DOM-measured scrollbar-gutter reservation into contentDemandPx (the live-witness fix)', async () => {
@@ -181,10 +203,7 @@ describe('TreeWidget — default-allocation content-demand budget (no false-posi
     const offsetWidthSpy = vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(STUBBED_OFFSET_WIDTH);
     const clientWidthSpy = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(STUBBED_CLIENT_WIDTH);
 
-    const wrapper = mount(TreeWidget, {
-      props: { nodes: board.nodes, boardId: board.id },
-      global: { plugins: [i18n] },
-    });
+    const wrapper = mountTreeWidget(board);
     await nextTick();
     await nextTick();
 
@@ -199,19 +218,14 @@ describe('TreeWidget — default-allocation content-demand budget (no false-posi
     const measuredGutterPx = STUBBED_OFFSET_WIDTH - STUBBED_CLIENT_WIDTH;
     expect(contentDemandPx).toBe(DEFAULT_BUDGET_PX + measuredGutterPx);
 
-    wrapper.unmount();
-    offsetWidthSpy.mockRestore();
-    clientWidthSpy.mockRestore();
+
   });
 
   it('lets contentDemandPx genuinely exceed the default budget once the user expands further', async () => {
     const board = loadBoardIntoStore(BRANCHING_SGF);
     board.currentNodeId = findOffMainlineLeaf(board);
 
-    const wrapper = mount(TreeWidget, {
-      props: { nodes: board.nodes, boardId: board.id },
-      global: { plugins: [i18n] },
-    });
+    const wrapper = mountTreeWidget(board);
     await nextTick();
     await nextTick();
 
@@ -244,6 +258,5 @@ describe('TreeWidget — default-allocation content-demand budget (no false-posi
     // `hidden`) on `.tree-widget-outer` stays load-bearing.
     expect(contentDemandPx).toBeGreaterThan(DEFAULT_BUDGET_PX);
 
-    wrapper.unmount();
   });
 });

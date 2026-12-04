@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * tests/integration/sync-service-future-version.test.ts
  *
@@ -144,7 +145,7 @@ import { SyncService } from '../../src/services/sync-service';
 import { i18n } from '../../src/i18n';
 import { resetFakeAnalysisService } from '../fakes/analysis-service';
 import { resetFakeAnalysisPersistenceService } from '../fakes/analysis-persistence-service';
-import { withSetup } from './with-setup';
+import { withSetupAndDispose } from './with-setup';
 import { nextTick } from 'vue';
 
 const auth = useAuth();
@@ -210,7 +211,7 @@ async function loginAndConnect(schemaVersion: number): Promise<void> {
   router = installFetchRouter({ bob: 7 }, schemaVersion);
   await auth.login('bob', 'pw');
   sync = new SyncService('user_workspace_01', auth);
-  withSetup(() => { sync.connect(); });
+  withSetupAndDispose(() => sync.connect());
   await flushPromises();
 
   // Shrink the debounce (default 1000ms, per defaults.ts) so the

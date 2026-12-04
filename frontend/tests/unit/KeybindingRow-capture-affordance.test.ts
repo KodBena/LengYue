@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 /**
  * tests/unit/KeybindingRow-capture-affordance.test.ts
  *

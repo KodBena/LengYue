@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * tests/integration/useAnalysisTimeline-branch-range-memory.test.ts
  *
