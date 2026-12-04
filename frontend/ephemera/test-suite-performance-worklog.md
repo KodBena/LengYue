@@ -22,8 +22,8 @@
 - Repository: KodBena/LengYue.
 - Active branch: `perf/test-suite-environment-setup`, based on `main`.
 - Last verified source commit: `5251f5092769f1afda1069e3ac2912d7aedb8fa3` — `fix(frontend): bind sync and component resources to owner lifetimes`. No source code has been changed since that commit.
-- Last verified branch HEAD before this current worklog update: `bdf81f18dda9f3b4acbbe08956146fd2ee402976` — `docs(frontend): trace VM performance gap to Vitest jsdom adapter`. This update corrects the remaining no-isolation proof obligation and records the last static CI result.
-- PR #519: [Speed up frontend tests with isolated threads and a Node-first test matrix](https://github.com/KodBena/LengYue/pull/519), targeting `main`; open, last verified head `bdf81f18dda9f3b4acbbe08956146fd2ee402976` before this worklog-only update. No merge was attempted.
+- Last verified branch HEAD before this current worklog update: `ec2692efefa6c7a4016bac9b9509def0b41e0ea9` — `docs(frontend): checkpoint VM root cause and remaining proof`. This update removes obsolete VM-recapture instructions and leaves only the shared-state reproduction.
+- PR #519: [Speed up frontend tests with isolated threads and a Node-first test matrix](https://github.com/KodBena/LengYue/pull/519), targeting `main`; open, last verified head `ec2692efefa6c7a4016bac9b9509def0b41e0ea9` before this worklog-only update. No merge was attempted.
 - PR #520: [Correct frontend test-tier and environment guidance](https://github.com/KodBena/LengYue/pull/520), a separate stacked PR on `docs/frontend-test-tier-guidance`. Keep it separate from #519.
 - Hosted `frontend-static-ci` run [#87](https://github.com/KodBena/LengYue/actions/runs/47234700566) passed on source commit `5251f5092769f1afda1069e3ac2912d7aedb8fa3`: locked install, typecheck, lint, and production build all succeeded. Documentation-only runs [#88](https://github.com/KodBena/LengYue/actions/runs/47235220748), [#89](https://github.com/KodBena/LengYue/actions/runs/47235405334), [#90](https://github.com/KodBena/LengYue/actions/runs/47237399070), and [#91](https://github.com/KodBena/LengYue/actions/runs/47238285836) passed; #91's head was `3d808b67f1ce4abcc54717f84c2eddaba503846a`, before the latest two worklog-only commits. No test/Doctor runtime evidence is produced by these static CI runs.
 - The GitHub-backed editing session does not expose a local worktree, so dirty/clean local status is not observable.
@@ -152,24 +152,19 @@ The detailed interpretation and corrections are in [test-suite-benchmark-baselin
 - A full run on the final matrix would be new evidence, not a repetition of the known Doctor pool comparison or the earlier 20-file Node pilot. However, do not automatically repeat any unchanged benchmark whose performance is already known. First check whether the maintainer has supplied a result from the final head. If that final-matrix run is still genuinely absent and is required for acceptance, the command is npm run perf:test-suite from frontend/. It runs the configured selection once and emits a machine-local report under frontend/.vitest/test-suite-benchmark/. Preserve the report and distinguish this run from all prior measurements.
 - Do not merge PR #519 until the correctness/verification gate has an explicit disposition. PR #520 remains dependent on #519.
 
-### Exact-output recovery commands
+### Remaining runtime capture
 
-Run these from `frontend/`. They capture the direct VM-triggering test under each candidate pool without rerunning the full Doctor comparison:
+The VM reproductions are complete. Do **not** repeat the two short VM test commands unless the Vitest/jsdom adapter or project setup changes: both independently fail with `TypeError: performance.mark is not a function`, and the pinned Vitest 5.1.2 source explains the discrepancy between regular jsdom `setup()` and `setupVM()`.
 
-```sh
-npx vitest run --project integration --pool=vmThreads tests/integration/DebugMenu-popover-stress-disabled.test.ts --reporter=verbose 2>&1 | tee /tmp/lengyue-vmThreads-debugmenu.log
-npx vitest run --project integration --pool=vmForks tests/integration/DebugMenu-popover-stress-disabled.test.ts --reporter=verbose 2>&1 | tee /tmp/lengyue-vmForks-debugmenu.log
-```
-
-The important excerpt is the **first exception line above** the `Proxy.toggle` stack, together with the first 15–25 stack lines. The log files remain available locally after the command. If the shell does not have `tee`, use `> /tmp/<filename> 2>&1` and inspect with `less`.
-
-For `isolate:false`, a single-file run may hide a cross-file shared-state defect. Capture the whole integration project in one run:
+The remaining capture is the full integration project under shared module state. Run from `frontend/`:
 
 ```sh
+set -o pipefail
 npx vitest run --project integration --no-isolate --reporter=verbose 2>&1 | tee /tmp/lengyue-no-isolate-integration.log
 ```
 
-From that log, the useful excerpt is the first exception line and stack around `shouldUpdateComponent` / `emitsOptions`, plus the immediately preceding test/file attribution. Do not paste the entire suite log unless the relevant context cannot be isolated.
+This full-project run is deliberate: a single-file TreeWidget run may not preserve the cross-file trigger. The useful excerpt is the first exception line and stack around `shouldUpdateComponent` / `emitsOptions`, plus the immediately preceding test/file attribution. The saved log remains available at `/tmp/lengyue-no-isolate-integration.log`; retrieve the relevant section with `less` or `grep -n -B 20 -A 35 'emitsOptions' /tmp/lengyue-no-isolate-integration.log`. There is no need to paste the full 178-file output if that excerpt is complete.
+
 
 ### Important files
 
