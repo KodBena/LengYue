@@ -203,7 +203,12 @@ function createScenarioContext(name: string): {
         await fn();
       } finally {
         tryUserTimingMark(endMark);
-        tryUserTimingMeasure({ kind: 'between-marks', name: `scenario:${name}:${label}`, startMark, endMark });
+        tryUserTimingMeasure({
+          kind: 'between-marks',
+          name: `scenario:${name}:${label}`,
+          startMark,
+          endMark,
+        });
       }
     },
 

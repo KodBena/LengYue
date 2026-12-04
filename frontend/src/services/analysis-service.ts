@@ -1445,7 +1445,11 @@ export class AnalysisService {
         analysisPersistenceService.markDirty(queryInfo.boardId);
       }
       if (import.meta.env.DEV && rb3Start !== undefined) {
-        tryUserTimingMeasure({ kind: 'since-start-time', name: 'rb3:handler', startTime: rb3Start });
+        tryUserTimingMeasure({
+          kind: 'since-start-time',
+          name: 'rb3:handler',
+          startTime: rb3Start,
+        });
       }
     }
 

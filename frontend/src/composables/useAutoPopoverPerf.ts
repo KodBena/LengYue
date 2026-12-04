@@ -5,10 +5,11 @@
  * analog for toolbar popovers. Instead of physically hovering a popover
  * open/closed while a range query streams, this drives a target popover's
  * `open` state (via the DEV hook in useHoverPopover) on a fixed cadence,
- * requesting best-effort User Timing marks so a captured Firefox profile can be sliced by toggle.
+ * requesting best-effort User Timing marks so a captured Firefox profile
+ * can be sliced by toggle.
  *
- * Each open requests `popover:open` with detail for the User Timing mark when the host supports it.
- * records the cycle index, the target popover, and the live analysis-queue
+ * Each open requests a `popover:open` mark when the host supports User Timing.
+ * Its detail records the cycle index, the target popover, and the live analysis-queue
  * state (so opens can be partitioned into "while a query streams" vs idle —
  * the comparison the popover-sluggishness claim needs). `popover:close`
  * bookends each cycle; `popover:stress-start` / `popover:stress-end` bracket
@@ -49,11 +50,11 @@ export function useAutoPopoverPerf() {
     if (openPhase) {
       const b = activeBoard.value;
       tryUserTimingMark('popover:open', {
-          cycle,
-          target: targetId,
-          ...(b
-            ? summarizeAnalysisQueue(telemetry.inFlight.value, b.id)
-            : { activeQueryCount: 0 }),
+        cycle,
+        target: targetId,
+        ...(b
+          ? summarizeAnalysisQueue(telemetry.inFlight.value, b.id)
+          : { activeQueryCount: 0 }),
       });
       __devForcePopoverOpen(targetId);
     } else {

@@ -3,8 +3,8 @@
  *
  * SSOT for the auto-navigation capture loop: a fixed-timestep
  * `requestAnimationFrame` walk that drives `useNavigation().next()` to
- * the active line's leaf, requesting best-effort per-step User Timing marks. Two
- * consumers share this core:
+ * the active line's leaf, requesting best-effort per-step User Timing marks.
+ * Two consumers share this core:
  *
  *   - `useAutoNavigatePerf` — the dev-toolbar toggle harness (start /
  *     stop / isRunning), unchanged in public shape.
@@ -197,10 +197,10 @@ export function runAutonav(opts: AutonavOptions = {}): AutonavHandle {
         return;
       }
       tryUserTimingMark(`${prefix}:step`, {
-          step,
-          currentBoardId: b.id,
-          ...summarizeAnalysisQueue(telemetry.inFlight.value, b.id),
-        } satisfies AutoNavMarkerDetail);
+        step,
+        currentBoardId: b.id,
+        ...summarizeAnalysisQueue(telemetry.inFlight.value, b.id),
+      } satisfies AutoNavMarkerDetail);
       nav.next();
       step += 1;
     }

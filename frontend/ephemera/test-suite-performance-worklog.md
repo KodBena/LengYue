@@ -11,7 +11,7 @@
 - Added Node unit tests for receiver preservation, detail forwarding, missing/throwing mark, both measure request forms, invalid start-time refusal, and optional clock reads.
 - These files are **authored but not locally executed by this assistant** (the GitHub-backed editing session has no local worktree). Static CI and user runtime validation remain required. Do not mark the VM pools green until the two single-file tests have zero unhandled errors and Doctor confirms the project candidate.
 - User also checked `grep -q 'shouldUpdateComponent\|emitsOptions' /tmp/lengyue-no-isolate-integration.log`; it returned 1 for a 30k-line log. Therefore the latest saved full-project log does **not** contain the previously Doctor-attributed Vue stack. This does not yet establish whether the run passed, failed differently, or the capture command differed; request the concise summary/error lines from that log before assigning a root cause. Keep the shared-state track independent of Option B.
-- Latest source base before this commit: `9a5fc344c0b62a433aa49ce787c2039589c329c3`. The current change will contain source, unit tests, worklog, and dispatch response as one append-only commit.
+- Option B source + tests were committed in `a31a31f5f2e043a9b5a1e67d304f6ab759ce2c93` (`fix(frontend): make User Timing instrumentation best-effort`). A follow-up commit corrects comments/formatting and refreshes these resume instructions; it does not change the User Timing contract.
 
 
 ### Latest integration Doctor rerun — post-fix, user-supplied
@@ -33,11 +33,11 @@
 
 - Repository: KodBena/LengYue.
 - Active branch: `perf/test-suite-environment-setup`, based on `main`.
-- Last verified source commit before Option B: `5251f5092769f1afda1069e3ac2912d7aedb8fa3` — `fix(frontend): bind sync and component resources to owner lifetimes`. Option B source implementation is the current change; verify its commit SHA below after the branch update.
-- Last verified branch HEAD before this Option B change: `9a5fc344c0b62a433aa49ce787c2039589c329c3`. This commit contains the capability boundary, caller migrations, tests, and an updated handoff. Re-read the remote branch ref on resumption.
+- Last substantive source commit: `a31a31f5f2e043a9b5a1e67d304f6ab759ce2c93` — `fix(frontend): make User Timing instrumentation best-effort`. The following checkpoint is comment/formatting + documentation only.
+- Last verified branch HEAD before this documentation/formatting checkpoint: `a31a31f5f2e043a9b5a1e67d304f6ab759ce2c93`. Re-read the live ref on resumption.
 - PR #519: [Speed up frontend tests with isolated threads and a Node-first test matrix](https://github.com/KodBena/LengYue/pull/519), targeting `main`; open. No merge was attempted.
 - PR #520: [Correct frontend test-tier and environment guidance](https://github.com/KodBena/LengYue/pull/520), a separate stacked PR on `docs/frontend-test-tier-guidance`. Keep it separate from #519.
-- Hosted `frontend-static-ci` run [#87](https://github.com/KodBena/LengYue/actions/runs/47234700566) passed on source commit `5251f5092769f1afda1069e3ac2912d7aedb8fa3`: locked install, typecheck, lint, and production build all succeeded. Documentation-only runs [#88](https://github.com/KodBena/LengYue/actions/runs/47235220748), [#89](https://github.com/KodBena/LengYue/actions/runs/47235405334), [#90](https://github.com/KodBena/LengYue/actions/runs/47237399070), and [#91](https://github.com/KodBena/LengYue/actions/runs/47238285836) passed; #91's head was `3d808b67f1ce4abcc54717f84c2eddaba503846a`, before the latest two worklog-only commits. No test/Doctor runtime evidence is produced by these static CI runs.
+- Hosted `frontend-static-ci` run [#87](https://github.com/KodBena/LengYue/actions/runs/47234700566) passed on source commit `5251f5092769f1afda1069e3ac2912d7aedb8fa3`. Documentation-only runs [#88](https://github.com/KodBena/LengYue/actions/runs/47235220748), [#89](https://github.com/KodBena/LengYue/actions/runs/47235405334), [#90](https://github.com/KodBena/LengYue/actions/runs/47237399070), [#91](https://github.com/KodBena/LengYue/actions/runs/47238285836), and [#92](https://github.com/KodBena/LengYue/actions/runs/47240281933) passed. #92 predates Option B. CI for `a31a31f` and its checkpoint is still pending; no test/Doctor runtime evidence is available from the earlier static runs.
 - The GitHub-backed editing session does not expose a local worktree, so dirty/clean local status is not observable.
 
 ### Current execution design
@@ -166,16 +166,23 @@ The detailed interpretation and corrections are in [test-suite-benchmark-baselin
 
 ### Remaining runtime capture
 
-The VM reproductions are complete. Do **not** repeat the two short VM test commands unless the Vitest/jsdom adapter or project setup changes: both independently fail with `TypeError: performance.mark is not a function`, and the pinned Vitest 5.1.2 source explains the discrepancy between regular jsdom `setup()` and `setupVM()`.
-
-The remaining capture is the full integration project under shared module state. Run from `frontend/`:
+**Option B / VM pools:** the application-owned User Timing callsites now use `src/utils/user-timing.ts`. Re-run the two small reproductions from `frontend/` to verify that both have **zero unhandled errors** after this source change:
 
 ```sh
-set -o pipefail
-npx vitest run --project integration --no-isolate --reporter=verbose 2>&1 | tee /tmp/lengyue-no-isolate-integration.log
+npx vitest run --project integration --pool=vmThreads tests/integration/DebugMenu-popover-stress-disabled.test.ts --reporter=verbose
+npx vitest run --project integration --pool=vmForks tests/integration/DebugMenu-popover-stress-disabled.test.ts --reporter=verbose
 ```
 
-This full-project run is deliberate: a single-file TreeWidget run may not preserve the cross-file trigger. The useful excerpt is the first exception line and stack around `shouldUpdateComponent` / `emitsOptions`, plus the immediately preceding test/file attribution. The saved log remains available at `/tmp/lengyue-no-isolate-integration.log`; retrieve the relevant section with `less` or `grep -n -B 20 -A 35 'emitsOptions' /tmp/lengyue-no-isolate-integration.log`. There is no need to paste the full 178-file output if that excerpt is complete.
+If both are clean, run `npx vitest doctor --project integration` once on the current branch. Record the baseline and candidate times; no pool is accepted until Doctor reports a clean candidate and the improvement is material. If either short run still fails, retain the first exception and do not infer success from passing assertions alone.
+
+**Shared-state / `isolate:false` track:** the user reports that the 30k-line `/tmp/lengyue-no-isolate-integration.log` has no `shouldUpdateComponent` or `emitsOptions` string (`grep` returned 1). Before rerunning the whole project, extract whether that existing run passed or failed and any alternative error:
+
+```sh
+grep -nE 'Test Files|Tests |Errors|Unhandled|Uncaught|FAIL|Error:|Vue warn' /tmp/lengyue-no-isolate-integration.log | tail -n 100
+tail -n 80 /tmp/lengyue-no-isolate-integration.log
+```
+
+The previous Doctor attribution is not considered reproduced by this file. A single-file TreeWidget run may also hide a cross-file trigger, so preserve the entire project's run if another error is found. Keep this track independent of the VM/User Timing disposition.
 
 
 ### Important files

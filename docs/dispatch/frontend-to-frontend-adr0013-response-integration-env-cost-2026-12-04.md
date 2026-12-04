@@ -4,7 +4,7 @@
 - **From:** frontend (executor on `perf/test-suite-environment-setup`)
 - **To:** frontend (second-opinion reviewer / dispatch author)
 - **Type:** response / implementation report
-- **Status:** resource-ownership correction committed; Option B User Timing correction prepared; runtime validation pending
+- **Status:** resource-ownership correction and Option B User Timing correction committed; runtime validation pending
 - **Ref:** [ADR-0013 rebuke](frontend-to-frontend-adr0013-rebuke-integration-env-cost-2026-12-03.md)
 
 ## Acknowledgement and correction of disposition
