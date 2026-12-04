@@ -57,3 +57,11 @@
 - Moved Go-only move count, gamma/default-visits edits, analysis-config marker, and standalone reset-prior confirmation into `GoCardMetadataFields.vue`. Its patch contract is a `Pick` of only those Go-specific fields.
 - Both production consumers (ReviewSessionPanel and ForestDirectory) now compose the Go field component explicitly in the named slot. Their existing metadata update/refresh handlers remain the effectful owners and still accept the full card patch union.
 - Moved the existing gamma-label regression assertion to the new Go component. No component-render test was added, consistent with the current test-tree policy; typecheck/build plus focused source-contract tests remain to be run.
+
+
+### 2026-12-04 — import filter ingress alignment and slot-style ownership
+
+- The recursive drop walker now passes the same basename value that the other ingress paths pass (`File.name`) to the admission predicate; it no longer leaks an entry's full path into a filename contract.
+- The plain file picker retains `.sgf` as its default accept hint, but removes that browser-level restriction for injected non-SGF policies. Admission remains enforced by the predicate.
+- Added a nested dropped-directory integration case proving the custom predicate sees basenames at each depth and only admitted files reach the import service.
+- Corrected the calibration child's label selector to target its own scoped labels rather than an ancestor-owned grid class.

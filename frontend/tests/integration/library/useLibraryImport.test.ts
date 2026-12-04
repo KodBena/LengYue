@@ -23,10 +23,42 @@ vi.mock('../../../src/services/library-service', async () => {
 });
 
 import { libraryService, IMPORT_CHUNK_SIZE } from '../../../src/services/library-service';
-import { useLibraryImport } from '../../../src/composables/library/useLibraryImport';
+import { collectDroppedFiles, useLibraryImport } from '../../../src/composables/library/useLibraryImport';
 import { nextTick } from 'vue';
 
 const mockImport = vi.mocked(libraryService.importGames);
+
+
+interface DroppedEntry {
+  readonly isFile: boolean;
+  readonly isDirectory: boolean;
+  readonly fullPath: string;
+  file?: (success: (file: File) => void, failure?: (error: unknown) => void) => void;
+  createReader?: () => {
+    readEntries: (success: (entries: DroppedEntry[]) => void, failure?: (error: unknown) => void) => void;
+  };
+}
+
+function droppedFileEntry(fullPath: string, file: File): DroppedEntry {
+  return {
+    isFile: true,
+    isDirectory: false,
+    fullPath,
+    file: success => success(file),
+  };
+}
+
+function droppedDirectoryEntry(fullPath: string, batches: DroppedEntry[][]): DroppedEntry {
+  let batchIndex = 0;
+  return {
+    isFile: false,
+    isDirectory: true,
+    fullPath,
+    createReader: () => ({
+      readEntries: success => success(batches[batchIndex++] ?? []),
+    }),
+  };
+}
 
 function makeFile(name: string, content: string, relPath: string = ''): File {
   const f = new File([content], name, { type: 'text/plain' });
@@ -110,6 +142,34 @@ describe('useLibraryImport — file filtering', () => {
     expect(imp.progress.filesTotal).toBe(1);
     expect(mockImport).toHaveBeenCalledTimes(1);
     expect(mockImport.mock.calls[0][0].map(input => input.rawContent)).toEqual(['PGN sample']);
+  });
+
+  it('applies the same filename policy recursively to dropped directory entries', async () => {
+    mockImport.mockResolvedValueOnce([]);
+    const filter = vi.fn((name: string) => name.toLowerCase().endsWith('.pgn'));
+    const acceptedFile = makeFile('accepted.pgn', 'PGN sample');
+    const ignoredFile = makeFile('ignored.sgf', '(;FF[4])');
+    const nested = droppedDirectoryEntry('/root/nested', [
+      [droppedFileEntry('/root/nested/accepted.pgn', acceptedFile)],
+      [],
+    ]);
+    const root = droppedDirectoryEntry('/root', [
+      [
+        droppedFileEntry('/root/ignored.sgf', ignoredFile),
+        nested,
+      ],
+      [],
+    ]);
+    const items = [{ webkitGetAsEntry: () => root }] as unknown as DataTransferItemList;
+    const imp = useLibraryImport(undefined, filter);
+
+    await imp.dropItems(items);
+
+    expect(filter.mock.calls.map(([name]) => name)).toEqual(['ignored.sgf', 'accepted.pgn']);
+    expect(imp.progress.filesTotal).toBe(1);
+    expect(mockImport).toHaveBeenCalledTimes(1);
+    expect(mockImport.mock.calls[0][0].map(input => input.rawContent)).toEqual(['PGN sample']);
+    expect(mockImport.mock.calls[0][0][0].sourcePath).toBe('root/nested/accepted.pgn');
   });
 
   it('no-ops on empty/all-filtered input — no service call', async () => {

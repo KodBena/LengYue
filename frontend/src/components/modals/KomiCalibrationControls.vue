@@ -70,13 +70,13 @@ onUnmounted(() => props.registerBeforeSubmit(null));
 
 <template>
   <template v-if="engineConnected">
-    <label>{{ $t('mint.field.calibrateKomi') }}</label>
+    <label class="calibration-label">{{ $t('mint.field.calibrateKomi') }}</label>
     <label class="checkbox-cell">
       <input type="checkbox" v-model="calibrateKomi" class="calibrate-checkbox" />
       <span class="hint">{{ $t('mint.komiCalibration.hint') }}</span>
     </label>
 
-    <label>{{ $t('mint.field.calibrationVisits') }}</label>
+    <label class="calibration-label">{{ $t('mint.field.calibrationVisits') }}</label>
     <input
       type="number"
       v-model.number="calibrationVisits"
@@ -90,8 +90,9 @@ onUnmounted(() => props.registerBeforeSubmit(null));
 
 <style scoped>
 /* Slot content participates in MintCardModal's .form-grid track;
-   its scoped styles must nevertheless live with this component. */
-.form-grid label {
+   labels remain styled here because scoped parent styles do not
+   reach the component's internal label elements. */
+.calibration-label {
   font-size: var(--text-emphasis);
   color: var(--text-0);
   text-transform: uppercase;

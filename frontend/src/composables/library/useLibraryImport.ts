@@ -3,7 +3,7 @@
  *
  * Drives the SGF library's import surface: file picker,
  * directory picker, drag-and-drop, recursive directory walk via
- * `webkitGetAsEntry`, `.sgf` filtering, `webkitRelativePath`
+ * `webkitGetAsEntry`, default `.sgf` admission policy, `webkitRelativePath`
  * capture into `LibraryImportInput.sourcePath`, then chunked
  * upload via `libraryService.importGames` with progressive
  * status emission.
@@ -97,7 +97,7 @@ export interface LibraryImport {
    * Direct file-feed point: import an already-resolved File
    * array. The three pickers above converge into this verb; a
    * custom drop handler or a test harness can call it
-   * directly. Non-`.sgf` entries are filtered out internally.
+   * directly. Files rejected by the configured admission policy are filtered out internally.
    */
   importFiles: (files: readonly File[]) => Promise<void>;
 
@@ -105,9 +105,8 @@ export interface LibraryImport {
   reset: () => void;
 }
 
-// Case-insensitive `.sgf` extension check. Filters out
-// `.DS_Store`, READMEs, thumbnails, and any other directory
-// detritus.
+// Default case-insensitive `.sgf` admission policy. Filters out
+// `.DS_Store`, READMEs, thumbnails, and other directory detritus.
 export function isSgfFile(name: string): boolean {
   return name.toLowerCase().endsWith('.sgf');
 }
@@ -174,6 +173,13 @@ function readFile(entry: FsFileEntry): Promise<File> {
   });
 }
 
+// A file filter receives the basename, matching `File.name` on
+// the picker/direct-feed paths rather than the entry's full path.
+function fileNameFromEntry(entry: FsEntry): string {
+  const separator = entry.fullPath.lastIndexOf('/');
+  return entry.fullPath.slice(separator + 1);
+}
+
 // Synthesise a webkitRelativePath-equivalent for a dropped file.
 // `entry.fullPath` is "/dropped-root/sub/name.sgf"; strip the
 // leading slash so it matches the file-picker's format.
@@ -186,7 +192,7 @@ async function walkEntry(
   out: File[],
   extensionFilter: LibraryImportFileFilter,
 ): Promise<void> {
-  if (entry.isFile && extensionFilter((entry as FsFileEntry).fullPath)) { // checked entry.isFile; FsEntry.isFile is boolean (no literal discriminator) so TS can't auto-narrow
+  if (entry.isFile && extensionFilter(fileNameFromEntry(entry))) { // checked entry.isFile; FsEntry.isFile is boolean (no literal discriminator) so TS can't auto-narrow
     const f = await readFile(entry as FsFileEntry); // same isFile-checked narrowing
     // Synthesise webkitRelativePath via Object.defineProperty —
     // the File constructor doesn't accept it directly. Drop
@@ -213,8 +219,8 @@ async function walkEntry(
 /**
  * Walk `DataTransferItemList` entries (from a `drop` event) into a
  * flat `File[]`, recursing into dropped directories via `walkEntry`.
- * Pure gather step — no filtering, no read, no upload — extracted so
- * `useWizardImportStaging.ts` can drive the identical drop-walk logic
+ * Pure gather step — applies the supplied admission policy while walking,
+ * but does not read file contents or upload. `useWizardImportStaging.ts` can drive this
  * without going through this file's EFFECTFUL `dropItems`/`importFiles`.
  */
 export async function collectDroppedFiles(
@@ -243,7 +249,7 @@ export async function collectDroppedFiles(
  * identical pickers.
  */
 export function openNativeFilePicker(
-  opts: { readonly directory: boolean },
+  opts: { readonly directory: boolean; readonly accept?: string | false },
   onFiles: (files: File[]) => void,
 ): void {
   const input = document.createElement('input');
@@ -254,7 +260,7 @@ export function openNativeFilePicker(
     (input as unknown as { webkitdirectory: boolean }).webkitdirectory = true;
   } else {
     input.multiple = true;
-    input.accept = '.sgf';
+    if (opts.accept !== false) input.accept = opts.accept ?? '.sgf';
   }
   input.onchange = (e) => {
     const files = Array.from((e.target as HTMLInputElement).files ?? []); // DOM: onchange set on the file <input> just created, so target is it
@@ -326,7 +332,10 @@ export function useLibraryImport(
   }
 
   function pickFiles(): void {
-    openNativeFilePicker({ directory: false }, files => { void importFiles(files); });
+    openNativeFilePicker(
+      { directory: false, accept: extensionFilter === isSgfFile ? '.sgf' : false },
+      files => { void importFiles(files); },
+    );
   }
 
   function pickDirectory(): void {
