@@ -329,14 +329,26 @@ no-argument invocation retains the complete configured suite. The benchmark
 is not run in hosted CI. Attach the generated report when investigating suite
 performance.
 
-#### Project-scoped isolation policy
+#### Project-scoped pool and isolation policy
 
 The root Vitest configuration uses `pool: 'threads'` and `isolate: true`.
-The `unit-node` project is the only project that overrides isolation:
-Vitest Doctor measured a project-scoped improvement from 9.63 s to 4.74 s,
-and both shuffled shared-state validation runs passed. `integration` and
-`e2e-node` retain the root isolated default. Do not generalize a project's
-Doctor result to another project.
+Execution is overridden only where a project-scoped experiment supports it:
+
+- `unit-node` overrides isolation to `false`. Doctor measured 9.63 s
+  isolated vs 4.74 s shared-state, and both shuffled-order validation runs
+  passed. The override does not apply to other projects.
+- `integration` uses `pool: 'vmThreads'` and inherits `isolate: true`.
+  Doctor measured 11.93 s vs 48.45 s for isolated threads after the
+  User Timing capability correction. The focused DebugMenu reproducer passed
+  under both `vmThreads` and `vmForks` with zero reported errors; `vmThreads`
+  is the selected candidate. VM execution creates a fresh VM context per file
+  while reusing the environment per worker. It has cross-realm and memory
+  trade-offs, so the complete configured suite remains the acceptance gate
+  for this project-pool change.
+- `e2e-node` inherits the root `threads` pool and `isolate: true`.
+
+Do not generalize a project's Doctor result to another project, and do not
+replace per-file isolation with shared state on the integration project.
 
 Service fixtures must also own non-Vue resources explicitly. `withSetup`
 provides a Vue component/effect-scope lifetime; it does not automatically

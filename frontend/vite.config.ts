@@ -74,6 +74,11 @@ export default defineConfig({
           name: VITEST_PROJECT_NAMES.integration,
           include: ['tests/integration/**/*.test.ts'],
           environment: 'jsdom',
+          // After the User Timing capability correction, integration Doctor
+          // measured 11.93s for vmThreads vs 48.45s for isolated threads.
+          // The focused DebugMenu reproducer is clean under both VM pools.
+          // vmThreads supplies a fresh VM context per file; keep isolate=true.
+          pool: 'vmThreads',
         },
       },
       {

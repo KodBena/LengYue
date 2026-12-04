@@ -88,3 +88,29 @@ The boundary has focused unit tests for available, unavailable, throwing, mark-d
 ### Shared-state track status
 
 The user checked the 30k-line `/tmp/lengyue-no-isolate-integration.log` and found no `shouldUpdateComponent` or `emitsOptions` string (`grep` returned 1). The previously Doctor-attributed Vue stack is therefore not present in the supplied capture. That does not prove the full run passed or identify an alternate failure. Request the summary and any `Unhandled`, `Uncaught`, `FAIL`, or error lines from the log; do not treat the old Doctor attribution as reproduced.
+
+
+## Follow-up — 2026-12-04: VM-pool failure resolved; integration selection made
+
+The user's single-file reproductions of
+`tests/integration/DebugMenu-popover-stress-disabled.test.ts` now complete
+under both `vmThreads` and `vmForks` with no reported errors after the
+typed best-effort User Timing boundary. Separately, the user's latest
+integration Doctor result is 48.45 s for isolated `threads`, 11.93 s for
+`vmThreads`, and 12.21 s for `vmForks`. The no-isolation candidate still
+fails broadly and remains rejected.
+
+The integration project now selects `pool: 'vmThreads'` only. It inherits
+the root `isolate: true`; the unit-node-only `isolate: false` override is
+unchanged, and E2E keeps the root thread pool. This is the measured
+performance candidate after the focused correctness gate, not a declaration
+that the full configured suite has passed under the new configuration.
+
+**Remaining verification:** run `npm run perf:test-suite` from `frontend/`
+on the resulting branch HEAD. Inspect the complete test summary, unhandled
+error count, process wall time, and generated report. The local suite is
+intentionally not part of hosted Actions CI (see `frontend/tests/CLAUDE.md`);
+the current executor environment has no checkout, cannot resolve GitHub, and
+has Node 22 rather than the repository's required Node 26. The maintainer has
+offered to execute this final local gate. The dispatch remains open until that
+result has been inspected and recorded.
