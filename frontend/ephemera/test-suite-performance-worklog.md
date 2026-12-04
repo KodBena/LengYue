@@ -6,7 +6,7 @@
 
 - Repository: `KodBena/LengYue`.
 - Branch: `perf/test-suite-environment-setup`; PR #519 targets `main`.
-- Verified branch HEAD at evidence review: `b28fe95de76c3fce3d9cdeadcd2c98063f280295` (`add eph`).
+- Verified branch HEAD at this checkpoint: `bf240809cf94084f4b715d77f381818c940b525e` (ADR-0013 dispatch updated with the full-suite verification).
 - Tested source revision: `b2a9fd153983c9e3e0b829536cede2d47e4b5b35`. The user ran the full suite on this clean tree; the benchmark JSON records this exact SHA and `workingTreeDirty: false`. Commit `b28fe95` is its child and adds only the JSON report and terminal transcript, not source/configuration changes.
 - PR #519: [Speed up frontend tests with isolated threads and a Node-first test matrix](https://github.com/KodBena/LengYue/pull/519), open and unmerged. Do not merge without explicit instruction.
 - The one commit by which `main` advanced from the branch's merge base adds only `frontend/docs/notes/backlog-layer-edges-and-di-seams-2026-12-04.md`; no PR paths overlap it. No merge or rebase was performed.
@@ -66,8 +66,8 @@ Do not rerun this established full-suite configuration without a specific reason
 
 - Static CI [#97](https://github.com/KodBena/LengYue/actions/runs/47245618451) passed on source commit `080aaad`.
 - Static CI [#98](https://github.com/KodBena/LengYue/actions/runs/47245714158) passed on the following worklog checkpoint.
-- Static CI [#100](https://github.com/KodBena/LengYue/actions/runs/47247734391) passed on evidence commit `b28fe95`; it ran locked install, `vue-tsc -b`, ESLint, and production build. It does not execute Vitest.
-- PR #519 remains open and unmerged. Its description and the ADR-0013 response dispatch must be updated to reflect that the full runtime gate passed. No merge is authorized.
+- Static CI [#100](https://github.com/KodBena/LengYue/actions/runs/47247734391) passed on evidence commit `b28fe95`; it ran locked install, `vue-tsc -b`, ESLint, and production build. It does not execute Vitest. Runs #101 (worklog checkpoint) and #102 (dispatch update) were in progress at the time of this checkpoint.
+- PR #519 remains open and unmerged. Its description and the ADR-0013 response dispatch now reflect that the full runtime gate passed. No merge is authorized.
 
 ### Relevant implementation and records
 
@@ -350,3 +350,11 @@ Do not rerun this established full-suite configuration without a specific reason
 - Current reporter module-phase sums: environment setup 8.526 s, runner preparation 5.497 s, setup 1.149 s, module collection/imports 20.836 s, tests/hooks 18.815 s. These overlap across worker execution and are not wall-clock components. The prior full-suite run recorded 83.37 module-seconds of environment setup; the current value is 8.526 module-seconds, again a phase-sum diagnostic only.
 - Static CI #100 passed on evidence commit b28fe95: npm ci, vue-tsc, ESLint, production build. It is not the runtime proof; the local full-suite run is that proof.
 - **Disposition:** integration vmThreads with per-file isolation is accepted by the current full-suite evidence. The earlier integration isolate:false experiment remains rejected. PR #519 is not merged; merge remains maintainer-controlled.
+
+
+### 2026-12-04 — post-verification documentation and PR synchronization
+
+- Refreshed the PR #519 body with the exact full-suite summary, immutable stdout/JSON links, selected-pool decision, and the one-run baseline provenance limitation.
+- Updated the ADR-0013 response dispatch: implementation and full-suite verification are complete; second-opinion review is pending. The dispatch explicitly keeps PR merge separate from technical verification.
+- Refreshed this worklog's Resume section to current branch HEAD `bf240809cf94084f4b715d77f381818c940b525e`.
+- Branch remains `perf/test-suite-environment-setup`; PR #519 remains open/unmerged. Static CI #100 passed on the evidence commit. Documentation-only static runs #101 and #102 were in progress at checkpoint time.
