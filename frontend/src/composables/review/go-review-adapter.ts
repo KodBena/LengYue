@@ -56,6 +56,15 @@ export const goReviewAdapter: GoReviewDomainAdapter = {
   getActivePath(state) {
     return getActiveVariationPath(state);
   },
+  positionBeforeMove(state, startingNodeId, moveIndex) {
+    if (!Number.isInteger(moveIndex) || moveIndex < 1) return null;
+    const path = getActiveVariationPath(state);
+    const startIndex = path.indexOf(startingNodeId);
+    if (startIndex < 0) return null;
+    const targetIndex = startIndex + 2 * (moveIndex - 1);
+    if (targetIndex < 0 || targetIndex >= path.length) return null;
+    return path[targetIndex] ?? null;
+  },
   applyMove(state, move) {
     return applyGoMove(state, move.x, move.y);
   },

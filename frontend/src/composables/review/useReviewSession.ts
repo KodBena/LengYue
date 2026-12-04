@@ -49,8 +49,6 @@ import {
   parentSourceOf,
 } from '../../services/nncache-session';
 
-// @ts-ignore
-import sgf from '@sabaki/sgf';
 import { goReviewAdapter, type GoReviewDomainAdapter } from './go-review-adapter';
 
 /**
@@ -604,11 +602,8 @@ export function useReviewSession(
     const board = store.boards.find(b => b.id === bId);
     if (!board) return;
 
-    // The cursor's turn index is a root→current question ("how many
-    // nodes from root to the position the user is playing from?") —
-    // the prior `getActiveVariationPath(...).indexOf(current)` walked
-    // the whole active line to answer it (equivalent value, wrong
-    // shape; history-lessons audit §3.4 / match postmortem §5b).
+    // The adapter provides the root→current index and cursor id
+    // together, so this path-position question has one domain-owned home.
     const s_0_id = adapter.currentNodeId(board);
     const s_0_idx = adapter.getPathToNode(board, s_0_id).length - 1;
 
@@ -790,7 +785,7 @@ export function useReviewSession(
     // the SAME point again re-drives this exact `processUserMove`
     // call once conditions clear.
     if (reviewQueryId === null) {
-      mutateBoard(bId, draft => { navigateTo(draft, s_0_id); });
+      mutateBoard(bId, draft => { adapter.navigateTo(draft, s_0_id); });
       mutateReviewSession(bId, draft => {
         draft.userMovesCount = Math.max(0, draft.userMovesCount - 1);
         draft.status = 'AWAITING_MOVE';
@@ -1178,9 +1173,8 @@ export function useReviewSession(
 
   /**
    * Navigate to the position the user faced when making the k-th move
-   * (1-indexed) of the current card's active line. The Go adapter
-   * advances two plies per scored move (user action + engine
-   * follow-through); the path-index policy lives here, not in the chart.
+   * (1-indexed) of the current card. The domain adapter owns how a
+   * review move maps onto its structural path.
    */
   function navigateToMoveIndex(moveIndex: number): void {
     const bId = boardIdRef.value;
@@ -1190,12 +1184,8 @@ export function useReviewSession(
     const board = store.boards.find(candidate => candidate.id === bId);
     if (!board) return;
 
-    const path = adapter.getActivePath(board);
-    const startIndex = path.indexOf(startId);
-    if (startIndex < 0) return;
-    const targetIndex = startIndex + 2 * (moveIndex - 1);
-    if (targetIndex < 0 || targetIndex >= path.length) return;
-    const targetNodeId = path[targetIndex];
+    const targetNodeId = adapter.positionBeforeMove(board, startId, moveIndex);
+    if (targetNodeId === null) return;
     mutateBoard(bId, draft => adapter.navigateTo(draft, targetNodeId));
   }
 

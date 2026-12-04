@@ -29,6 +29,7 @@ export interface ReviewDomainAdapter<
   currentNodeId(state: TBoardState): TNodeId;
   getPathToNode(state: TBoardState, nodeId: TNodeId): TPath;
   getActivePath(state: TBoardState): TActivePath;
+  positionBeforeMove(state: TBoardState, startingNodeId: TNodeId, moveIndex: number): TNodeId | null;
   applyMove(state: TBoardState, move: TMoveInput): TBoardState | null;
   applyPass(state: TBoardState): TBoardState;
   navigateTo(state: TBoardState, nodeId: TNodeId): void;
