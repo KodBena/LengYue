@@ -30,7 +30,7 @@ import { store, resetWorkspace, CURRENT_SCHEMA_VERSION } from '../../src/store';
 import { useAuth } from '../../src/composables/auth-app/useAuth';
 import { SyncService } from '../../src/services/sync-service';
 import { i18n } from '../../src/i18n';
-import { withSetup } from './with-setup';
+import { withSetupAndDispose } from './with-setup';
 
 const auth = useAuth();
 
@@ -89,7 +89,7 @@ function installRouter(users: Record<string, number>): {
 // `scheduleSync`/`sendSync`.
 async function hydratedSync(router: ReturnType<typeof installRouter>): Promise<SyncService> {
   const sync = new SyncService('user_workspace_01', auth);
-  withSetup(() => { sync.connect(); });
+  withSetupAndDispose(() => sync.connect());
   await auth.login('alice', 'pw');
   await flushPromises();
   expect(store.workspaceLoadState).toEqual({ kind: 'loaded' });
@@ -166,7 +166,7 @@ describe('workspaceSaveState — write-path error surfacing (menus-ui audit M14)
     router.setGetResponder(() => Promise.resolve(jsonResponse(500, { detail: 'document store unavailable' })));
 
     const sync = new SyncService('user_workspace_01', auth);
-    withSetup(() => { sync.connect(); });
+    withSetupAndDispose(() => sync.connect());
     await auth.login('alice', 'pw');
     await flushPromises();
 

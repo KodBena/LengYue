@@ -15,7 +15,7 @@
  *
  * License: Public Domain (The Unlicense)
  */
-import { createRenderer, type RendererOptions } from 'vue';
+import { createRenderer, onUnmounted, type RendererOptions } from 'vue';
 import { onTestFinished } from 'vitest';
 
 interface HostParentBase {
@@ -142,4 +142,23 @@ export function withSetup<T>(composable: () => T): T {
   app.mount(root);
   onTestFinished(() => app.unmount());
   return result;
+}
+
+
+/** A resource whose lifetime must not exceed the temporary host component. */
+export interface ScopeDisposable {
+  dispose(): void;
+}
+
+/**
+ * Create a disposable resource inside a Vue scope and bind its disposal to
+ * that scope's unmount. This is for non-Vue resources (timers, subscriptions)
+ * whose lifetime is not automatically covered by stopping Vue's effect scope.
+ */
+export function withSetupAndDispose<T extends ScopeDisposable>(create: () => T): T {
+  return withSetup(() => {
+    const resource = create();
+    onUnmounted(() => resource.dispose());
+    return resource;
+  });
 }

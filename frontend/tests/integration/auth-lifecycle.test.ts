@@ -143,7 +143,7 @@ import {
 import { clearCardThumbnailCache } from '../../src/composables/cards/useCardThumbnail';
 import { purgeAllThumbnails } from '../../src/composables/cards/thumbnail-render-resources';
 import { clearAllBoardCardTrees } from '../../src/composables/cards/board-card-trees';
-import { withSetup } from './with-setup';
+import { withSetupAndDispose } from './with-setup';
 import type { MockInstance } from 'vitest';
 
 const auth = useAuth();
@@ -380,7 +380,7 @@ describe('mid-session 401 on a non-auth endpoint (multi-tenant mode, dead sessio
     expect(auth.state.value).toEqual({ kind: 'authenticated', username: 'bob', userId: 7 });
 
     const sync = new SyncService('user_workspace_01', auth);
-    withSetup(() => { sync.connect(); });
+    withSetupAndDispose(() => sync.connect());
     await flushPromises();
     // Hydration completed for bob — the precondition for the wipe branch.
     expect(store.engine.messages.some(

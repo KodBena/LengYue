@@ -46,7 +46,7 @@ import { store, resetWorkspace, CURRENT_SCHEMA_VERSION } from '../../src/store';
 import { useAuth } from '../../src/composables/auth-app/useAuth';
 import { SyncService } from '../../src/services/sync-service';
 import { i18n } from '../../src/i18n';
-import { withSetup } from './with-setup';
+import { withSetupAndDispose } from './with-setup';
 
 const auth = useAuth();
 
@@ -125,7 +125,7 @@ describe('workspaceLoadState — cold-load honest gate (ADR-0019 audit S1)', () 
     router.setDocResponder(neverResolves);
 
     const sync = new SyncService('user_workspace_01', auth);
-    withSetup(() => { sync.connect(); });
+    withSetupAndDispose(() => sync.connect());
 
     await auth.login('alice', 'pw');
     await flushPromises();
@@ -149,7 +149,7 @@ describe('workspaceLoadState — cold-load honest gate (ADR-0019 audit S1)', () 
     router.setDocResponder(() => new Promise<Response>((resolve) => { resolveDoc = resolve; }));
 
     const sync = new SyncService('user_workspace_01', auth);
-    withSetup(() => { sync.connect(); });
+    withSetupAndDispose(() => sync.connect());
 
     await auth.login('alice', 'pw');
     await flushPromises();
@@ -181,7 +181,7 @@ describe('workspaceLoadState — cold-load honest gate (ADR-0019 audit S1)', () 
     router.setDocResponder(() => Promise.resolve(jsonResponse(500, { detail: 'workspace store unavailable' })));
 
     const sync = new SyncService('user_workspace_01', auth);
-    withSetup(() => { sync.connect(); });
+    withSetupAndDispose(() => sync.connect());
 
     await auth.login('alice', 'pw');
     await flushPromises();
@@ -213,7 +213,7 @@ describe('workspaceLoadState — cold-load honest gate (ADR-0019 audit S1)', () 
     store.workspaceLoadState = { kind: 'loading' }; // simulate the true module-init default
 
     const sync = new SyncService('user_workspace_01', auth);
-    withSetup(() => { sync.connect(); }); // auth.state is 'unauthenticated' (beforeEach's auth.logout())
+    withSetupAndDispose(() => sync.connect()); // auth.state is 'unauthenticated' (beforeEach's auth.logout())
     await flushPromises();
 
     expect(store.workspaceLoadState).toEqual({ kind: 'loaded' });

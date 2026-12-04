@@ -28,11 +28,17 @@ import { i18n } from '../../src/i18n';
 import DebugMenu from '../../src/components/chrome/DebugMenu.vue';
 import { store } from '../../src/store';
 
-async function mountOpenDebugMenu(): Promise<VueWrapper> {
+async function withOpenDebugMenu(
+  exercise: (wrapper: VueWrapper) => Promise<void>,
+): Promise<void> {
   const wrapper = mount(DebugMenu, { global: { plugins: [i18n] } });
-  await wrapper.find('.debug-pill').trigger('click');
-  await wrapper.vm.$nextTick();
-  return wrapper;
+  try {
+    await wrapper.find('.debug-pill').trigger('click');
+    await wrapper.vm.$nextTick();
+    await exercise(wrapper);
+  } finally {
+    wrapper.unmount();
+  }
 }
 
 function popoverStressButton(wrapper: VueWrapper) {
@@ -46,33 +52,33 @@ describe('DebugMenu — POPOVER stress button honesty (M8(a))', () => {
 
   it('disabled while disconnected — its only target never mounts without a connection', async () => {
     store.engine.status = 'disconnected';
-    const wrapper = await mountOpenDebugMenu();
-
-    const btn = popoverStressButton(wrapper);
-    expect(btn).toBeDefined();
-    expect(btn!.attributes('disabled')).toBeDefined();
-    expect(btn!.text()).toContain('Off');
+    await withOpenDebugMenu(async (wrapper) => {
+      const btn = popoverStressButton(wrapper);
+      expect(btn).toBeDefined();
+      expect(btn!.attributes('disabled')).toBeDefined();
+      expect(btn!.text()).toContain('Off');
+    });
   });
 
   it('enabled while connected', async () => {
     store.engine.status = 'connected';
-    const wrapper = await mountOpenDebugMenu();
-
-    const btn = popoverStressButton(wrapper);
-    expect(btn).toBeDefined();
-    expect(btn!.attributes('disabled')).toBeUndefined();
+    await withOpenDebugMenu(async (wrapper) => {
+      const btn = popoverStressButton(wrapper);
+      expect(btn).toBeDefined();
+      expect(btn!.attributes('disabled')).toBeUndefined();
+    });
   });
 
   it('clicking while connected flips the label to the explicit "On" state, not hue alone', async () => {
     store.engine.status = 'connected';
-    const wrapper = await mountOpenDebugMenu();
+    await withOpenDebugMenu(async (wrapper) => {
+      const btn = popoverStressButton(wrapper)!;
+      await btn.trigger('click');
+      await wrapper.vm.$nextTick();
 
-    const btn = popoverStressButton(wrapper)!;
-    await btn.trigger('click');
-    await wrapper.vm.$nextTick();
-
-    const running = popoverStressButton(wrapper)!;
-    expect(running.text()).toContain('On');
-    expect(running.classes()).toContain('btn-connected');
+      const running = popoverStressButton(wrapper)!;
+      expect(running.text()).toContain('On');
+      expect(running.classes()).toContain('btn-connected');
+    });
   });
 });

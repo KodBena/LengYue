@@ -22,8 +22,8 @@
  *
  * License: Public Domain (The Unlicense).
  */
-import { onMounted, watch } from 'vue';
-import { SyncService } from '../../services/sync-service';
+import { onMounted, onUnmounted, watch } from 'vue';
+import { SyncService, type SyncServiceConnection } from '../../services/sync-service';
 import { backendService } from '../../services/backend-service';
 import { analysisService } from '../../services/analysis-service';
 import { analysisPersistenceService } from '../../services/analysis-persistence-service';
@@ -69,6 +69,13 @@ export function useAppBootstrap(
   validateKeybindingsRegistry(KEYBINDINGS_REGISTRY);
 
   const sync = new SyncService('user_workspace_01', auth);
+  let bootstrapDisposed = false;
+  let syncConnection: SyncServiceConnection | null = null;
+  onUnmounted(() => {
+    bootstrapDisposed = true;
+    syncConnection?.dispose();
+    syncConnection = null;
+  });
   const qeubo = useQeubo();
 
   // Mount the auto-save policy once at bootstrap. The composable
@@ -459,8 +466,9 @@ export function useAppBootstrap(
     // login), the watcher fires qeubo.bootstrap(). Calling it here as
     // well would just duplicate the /status probe.
     await auth.tryAutoLogin();
+    if (bootstrapDisposed) return;
 
-    sync.connect();
+    syncConnection = sync.connect();
     try {
       const tags = await backendService.getTags();
       // Write the non-persisted top-level tag dictionary, NOT

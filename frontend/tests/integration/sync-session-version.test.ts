@@ -146,11 +146,11 @@ import { useForestNavigation } from '../../src/composables/forest/useForestNavig
 import { blindModePrefs } from '../../src/composables/review/blind-mode-prefs';
 import { KEYBINDINGS_REGISTRY, ACTIONS } from '../../src/composables/keybindings-catalog';
 import { useAuth } from '../../src/composables/auth-app/useAuth';
-import { SyncService } from '../../src/services/sync-service';
+import { SyncService, type SyncServiceConnection } from '../../src/services/sync-service';
 import { i18n } from '../../src/i18n';
 import { resetFakeAnalysisService } from '../fakes/analysis-service';
 import { resetFakeAnalysisPersistenceService } from '../fakes/analysis-persistence-service';
-import { withSetup } from './with-setup';
+import { withSetup, withSetupAndDispose } from './with-setup';
 import { ref, nextTick } from 'vue';
 import type { BoardId, CardId, CardTreeExpandKey, ForestStat, KnobId } from '../../src/types';
 import { useResizablePanel } from '../../src/composables/chrome/useResizablePanel';
@@ -208,6 +208,7 @@ function installFetchRouter(users: Record<string, number>): RouterState {
 
 let router: RouterState;
 let sync: SyncService;
+let connection: SyncServiceConnection;
 
 /**
  * Drive the watcher → debounce → PUT path once and report whether a
@@ -239,7 +240,7 @@ beforeEach(async () => {
   // the watchers so they are reclaimed on test finish (pass or fail).
   await auth.login('bob', 'pw');
   sync = new SyncService('user_workspace_01', auth);
-  withSetup(() => { sync.connect(); });
+  connection = withSetupAndDispose(() => sync.connect());
   await flushPromises();
   // Hydration landed (the precondition for saves).
   expect(store.engine.messages.some(
@@ -257,6 +258,31 @@ beforeEach(async () => {
 
 afterEach(() => {
   vi.unstubAllGlobals();
+});
+
+describe('SyncService connection lifetime', () => {
+  it('disposing cancels a queued save and stops subsequent store observations', async () => {
+    router.putCount = 0;
+
+    // Schedule a save, then dispose before the debounce timer fires.
+    mutateProfile((profile) => { profile.username = 'queued-before-dispose'; });
+    await nextTick();
+    connection.dispose();
+
+    await new Promise((resolve) => setTimeout(resolve, DEBOUNCE_MS + 5));
+    await flushPromises();
+    expect(router.putCount).toBe(0);
+
+    // Stopped watch handles must prevent later mutations from scheduling work.
+    mutateProfile((profile) => { profile.username = 'after-dispose'; });
+    await nextTick();
+    await new Promise((resolve) => setTimeout(resolve, DEBOUNCE_MS + 5));
+    await flushPromises();
+    expect(router.putCount).toBe(0);
+
+    // Idempotence: withSetupAndDispose calls dispose again at host unmount.
+    connection.dispose();
+  });
 });
 
 describe('SyncService save-coverage — board channels (boardsVersion / activeBoardIndex)', () => {
