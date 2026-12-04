@@ -112,3 +112,9 @@
 - The enclosing useReviewSession host remains coupled to this SPA's BoardId, BoardState, session store, KataGo query service and per-board snapshots. The generic adapter is reusable by a non-game review host; the existing composable is not claimed to be a drop-in portable host. That remaining host re-cut must not be hidden by the adapter signature.
 - Verification status: no vue-tsc, ESLint, production build, or Vitest run has yet been reported from this execution. The frontend PR workflow provides typecheck/lint/build checks but does not run Vitest. The focused and existing regression tests must be run locally before merge.
 - No PR has been opened at this checkpoint.
+
+
+### 2026-12-04 — keybinding partition band correction
+
+- Split B2 navigation from the non-game SRS/card partition. The exported partitions are now GENERIC_KEYBINDINGS (review/card), GAME_TREE_KEYBINDINGS (navigation), and GO_KEYBINDINGS (engine/display/pass).
+- The full registry still interleaves those groups in the exact historical order. The unit test now pins both partition membership and registry ordering.

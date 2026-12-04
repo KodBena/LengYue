@@ -151,7 +151,7 @@ export const reviewSessionCanGoBack: KeybindingEnabledPredicate = () =>
 
 // ── Registry ─────────────────────────────────────────────────
 
-const GENERIC_NAVIGATION_KEYBINDINGS: ReadonlyArray<KeybindingActionDecl> = [
+export const GAME_TREE_KEYBINDINGS: ReadonlyArray<KeybindingActionDecl> = [
   // ── Navigation (coalesced) ─────────────────────────────────
   //
   // Parameterless nav handlers use direct method references
@@ -465,11 +465,11 @@ const GO_BOARD_KEYBINDINGS: ReadonlyArray<KeybindingActionDecl> = [
 
 /**
  * Domain partitions for consumers that replace this app's catalogue.
- * Navigation is game-tree B2; review/card actions are SRS-level. The
- * Go partition owns KataGo engine controls, Go display flags and pass.
+ * Generic actions are SRS/card operations. Game-tree navigation is
+ * B2 and remains a separate partition; Go engine/display/pass actions
+ * are B3 and remain in the Go partition.
  */
 export const GENERIC_KEYBINDINGS: ReadonlyArray<KeybindingActionDecl> = [
-  ...GENERIC_NAVIGATION_KEYBINDINGS,
   ...GENERIC_REVIEW_KEYBINDINGS,
   ...GENERIC_CARD_KEYBINDINGS,
 ];
@@ -487,7 +487,7 @@ export const GO_KEYBINDINGS: ReadonlyArray<KeybindingActionDecl> = [
  * the action list and silently change its UI ordering.
  */
 export const KEYBINDINGS_REGISTRY: ReadonlyArray<KeybindingActionDecl> = [
-  ...GENERIC_NAVIGATION_KEYBINDINGS,
+  ...GAME_TREE_KEYBINDINGS,
   ...GO_ENGINE_KEYBINDINGS,
   ...GO_DISPLAY_KEYBINDINGS,
   ...GENERIC_REVIEW_KEYBINDINGS,

@@ -19,6 +19,7 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import {
   ACTIONS,
   GENERIC_KEYBINDINGS,
+  GAME_TREE_KEYBINDINGS,
   GO_KEYBINDINGS,
   KEYBINDINGS_REGISTRY,
   always,
@@ -175,10 +176,17 @@ describe('enabledWhen predicates', () => {
 
 describe('KEYBINDINGS_REGISTRY (ship-time smoke)', () => {
   it('partitions each action exactly once without changing the historical registry order', () => {
-    const partitioned = [...GENERIC_KEYBINDINGS, ...GO_KEYBINDINGS];
+    const partitioned = [...GENERIC_KEYBINDINGS, ...GAME_TREE_KEYBINDINGS, ...GO_KEYBINDINGS];
     const partitionedIds = partitioned.map(action => action.id);
     expect(new Set(partitionedIds).size).toBe(partitioned.length);
     expect(partitioned.length).toBe(20);
+    expect(GENERIC_KEYBINDINGS.map(action => action.id)).toEqual([
+      'review.nextCard', 'review.prevCard', 'card.mint',
+    ]);
+    expect(GAME_TREE_KEYBINDINGS.map(action => action.id)).toEqual([
+      'nav.next', 'nav.prev', 'nav.variationPrev', 'nav.variationNext',
+      'nav.home', 'nav.end', 'nav.toggleMainLine',
+    ]);
     expect([...partitionedIds].sort()).toEqual(
       KEYBINDINGS_REGISTRY.map(action => action.id).sort(),
     );

@@ -198,7 +198,7 @@ frontend/src/
 │
 ├── composables/                             Logic layer. Pure-ish functions over reactive refs.
 │   ├── useAppDialogs.ts               [B1]  Promise-based `confirm()`/`alert()`/`prompt()` replacing the 17 native call sites (ADR-0019 S14). Module-scoped `currentDialogRequest` signal (`ConfirmRequest | PromptRequest | null`) carrying its own `resolve` callback, same shape as `useSetupWizardSignal.ts` / `useMintDialogSignal.ts`; consumed by `AppConfirmDialog.vue` / `AppPromptDialog.vue`.
-│   ├── keybindings-catalog.ts       [B3]  Ordered interleave of GENERIC_KEYBINDINGS and GO_KEYBINDINGS; persisted action ids and generic dispatch machinery remain in lib/keybindings.ts.
+│   ├── keybindings-catalog.ts       [B3]  Ordered interleave of GENERIC_KEYBINDINGS (SRS/card), GAME_TREE_KEYBINDINGS (B2) and GO_KEYBINDINGS (B3); persisted ids and dispatch machinery remain in lib/keybindings.ts.
 │   ├── reactive-settle.ts             [B1]  waitForCondition — the reactive-settle bridge (resolve a promise when a reactive predicate flips true). Shared by the autonomous-SRS driver and the perf-scenario context.
 │   ├── useAutoNavigatePerf.ts         [B2]  Dev-only: dev-toolbar toggle wrapper (start/stop/isRunning) over the shared autonav loop core in perf/autonav.ts. Button gated to dev builds.
 │   ├── useAutoPopoverPerf.ts          [B1]  Dev-only: toggles a target popover open/closed at ~2/s (via useHoverPopover's force hook), emitting popover:open/close marks tagged with queue state — for the popover-toggle-cost measurement.
