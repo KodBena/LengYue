@@ -8,8 +8,8 @@
 - Active branch: `refactor/frontend-layer-ports-2026-12-04`.
 - Source base: `main` at `85031a1dbf3fc108a5e1323ffc1fed877cfaad49`; this is the immutable starting point used for the branch. The local benchmark checkout reported `491b34711b525a6885decb198f0064c4604acdb8`, one docs-only commit behind that source base; its only intervening change is the test-suite postmortem addendum, not frontend code.
 - Local benchmark environment reported by the maintainer: Node `v26.13.1`; Chromium `148.0.7778.215 stable`. `git status --short` showed only two untracked Python `__pycache__` directories under `research/lyt`, outside the frontend source; no tracked frontend modifications were reported.
-- Latest implementation commit before this worklog checkpoint: `348e0852e3fb80daa2ee86d0a5419dcc5baa2492`. The source-map documentation update is `d8f6ecaee4383cc8b0b97b0baa315d78bc5374e4`.
-- `gne` remains untouched. PR #459 remains explicitly deferred and untouched.
+- Latest source-map update: `d8f6ecaee4383cc8b0b97b0baa315d78bc5374e4`. Latest backlog D1 disposition: `4e181df87ca6e103f4c5f9635ca7f98e2108820d`.
+- `gne` remains untouched. PR #459 has now been re-triaged and is left closed/unmerged; neither the PR nor its source branch was modified.
 
 ### Scope and completed changes
 
@@ -28,6 +28,7 @@
 
 3. **Target backlog updated** in `945adb890c800da55c58a4c13a6599c7799ad2fc`: appended §6 recording L1/L2 implementation, preserved behavior, verification gates, and explicit #459 deferral.
 4. **Performance parser fixed** (details below), with its final implementation in `348e0852e3fb80daa2ee86d0a5419dcc5baa2492`.
+5. **D1 — PR #459 re-triage complete.** The PR is closed/unmerged; retain that state, do not cherry-pick or rebase the six-commit branch. Full rationale is appended to the target backlog in §7.
 
 ### Design reflex — applied before implementation
 
@@ -75,16 +76,16 @@ node scripts/perf-trace-parse.mjs /home/bork/w/vdc/chromium_profiles/full-stress
 - Branch base and benchmark provenance reconciled; the user's `491b347...` checkout differs from the branch base only by a docs-only addendum. The reported untracked Python caches are outside the frontend source.
 - L1 and L2 source changes are committed and the backlog disposition is appended. No runtime conversion/render/analysis logic was moved.
 - Static diff inspection completed for each implementation commit. The branch compare shows only the intended target backlog/worklog, parser, port, chart-type, composable, modal type-alias, and type-catalogue files.
-- **Not yet verified:** strict frontend build, `useCloseBoardGuard` and `useDirtyBoardGuard` integration tests, and parser execution. No GitHub Actions workflow runs or commit status checks were returned for the latest commit. This session has no local LengYue checkout or access to the user's local trace files. A post-change performance capture is not required for this type-only application diff unless the build reveals an unexpected runtime artifact.
+- **Maintainer-reported validation:** the maintainer reports running the requested validation and says the branch appears to work. No command output or pass counts were supplied, so this is recorded as maintainer-confirmed local validation, not independently reproduced or quantified here. The parser source also received a final static check in this session.
+- No GitHub Actions workflow runs or commit status checks were returned for the branch. This session has no local LengYue checkout or access to the user's local trace files. A post-change performance capture is not required for this type-only application diff unless a runtime artifact is discovered.
 - No performance improvement is claimed; the obligation is to check for a material regression with a comparable post-change workload.
-- PR #459, the open ADR-0013 dispatch, and the work-status ledger remain untouched.
+- PR #459 was read-only re-triaged; its closed/unmerged state and source branch were left untouched. The open ADR-0013 dispatch and work-status ledger remain untouched.
 
 ### Executable resume sequence
 
-1. From the maintainer's checkout, fetch `refactor/frontend-layer-ports-2026-12-04` and run the strict frontend build plus the two guard integration tests; also execute the parser on at least two trace paths (and a bad path among valid paths to verify continue-and-fail behavior).
-2. Inspect any build/test failures before changing implementation. For a defect, first determine the type discipline that forecloses the failure class and the operational lapse that allowed it.
-3. No post-change `full-stress` capture is planned: the application-source delta is erased by TypeScript and changes no runtime path. Re-open the performance question only if build output or later review reveals an executable application change.
-4. Review the final branch diff and update this log with the actual test/benchmark results. Leave PR #459 untouched.
+1. L1/L2 and D1 are complete. The maintainer reports the local validation appears successful; retain the exact test output in the next handoff only if a later decision needs it.
+2. No post-change `full-stress` capture is planned: the application-source delta is erased by TypeScript and changes no runtime path. Re-open the performance question only if build output or later review reveals an executable application change.
+3. Leave PR #459 closed. Revisit only when there is a concrete second-domain adopter or a newly identified one-repository benefit, and then design the complete typed boundary against current `main` rather than reviving the stale branch.
 
 
 ## Chronological log
@@ -142,3 +143,13 @@ node scripts/perf-trace-parse.mjs /home/bork/w/vdc/chromium_profiles/full-stress
 - Updated `frontend/FILES.md` to index the new `src/lib/ports/board-confirmation.ts` directory and `src/types/charts.ts` leaf module.
 - Re-reviewed the final app-source diff: all changed application imports are type-only, the new port/type modules contain declarations only, and no executable app statements, reactive effects, render paths, chart algorithms, or runtime imports changed. For this bounded cleanup, that provides the performance-regression argument; no noisy post-change Chromium capture is planned unless a runtime artifact unexpectedly appears.
 - Strict build, focused guard integration tests, and execution of the repaired parser remain unverified and are the remaining acceptance gates.
+
+
+### 2026-12-04 — maintainer validation and D1 re-triage
+
+- The maintainer reports running the requested validation commands and that the branch appears to work. No output was supplied, so this records the maintainer's successful smoke/acceptance report without inventing exact test counts or diagnostics.
+- Re-triaged PR #459 read-only. Current state: closed/unmerged, six commits, 13 files (+772 / −432), original base `next` at `95e85b0`; that branch no longer exists. Against current `main` at `85031a1`, the head is diverged: six commits ahead on the PR side and 1,027 commits behind on the main side. The PR's source branch still exists but was not modified.
+- No review submissions, review threads, or conversation comments were returned. The PR body explicitly records that `vue-tsc` and Vitest were not run at proposal time because dependencies were unavailable; no test files were changed in the PR.
+- Disposition: keep #459 closed/unmerged. The extension-filter parameter only changes filename admission while the pipeline remains the SGF import service; the component extractions do not establish a domain-neutral typed panel; `DeltaApplier` remains fixed to `BoardState` / `NodeDelta` / `GameNode`; and `ReviewDomainAdapter` is instantiated as `BoardState` / `GoMoveInput` in the concrete host. The generic type parameters therefore do not yet define an independently substitutable second domain. Keybinding catalog splitting is data organization without a current second consumer.
+- Appended the full seam-by-seam reasoning and D1 disposition to `frontend/docs/notes/backlog-layer-edges-and-di-seams-2026-12-04.md` in commit `4e181df87ca6e103f4c5f9635ca7f98e2108820d`.
+- No PR state, base, comments, review requests, or source-branch refs were changed. No changes to `main`, `gne`, or PR #459 were made.
