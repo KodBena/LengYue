@@ -74,3 +74,12 @@
 - The Go applier preserves the previous order and operations: undo in reverse to the LCA, derive board size once after undo, replay forward, update active-child indexes, update cursor, and write last-visited-descendant state along the target path.
 - Added Tier-1 tests using a deliberately non-Go tree/state/delta model. The test pins LCA traversal, undo/redo order, branch selection, write-through memory, and same-target no-op.
 - Runtime/typecheck execution remains pending.
+
+
+### 2026-12-04 — review-domain adapter and chart navigation
+
+- Added `ReviewDomainAdapter` parameterized by state, node identity, move input, analyzed-path shape, active-path shape, analysis packet, enrichment and score-result types. It owns content loading, current/path lookup, move/pass application, cursor navigation, delta scoring, and best-follow-through extraction.
+- Moved the existing SGF / Go rules / navigator / KataGo operations to `go-review-adapter.ts`. `useReviewSession(boardIdRef)` remains source-compatible and defaults to this adapter; explicit adapter injection is available at the composition boundary.
+- Moved the intermission chart's path arithmetic and navigation into `useReviewSession.navigateToMoveIndex`; the component now forwards the clicked index and no longer imports the Go navigator or active-path helper.
+- The store-backed orchestration and retained visit snapshots remain typed to this application's `BoardState`; the adapter contract itself is generic and reusable by another domain host. Replacing the enclosing store/snapshot host is a separate composition concern, not misrepresented as accomplished by this adapter.
+- Existing review move/pass integration coverage is the behavioral regression surface; runtime/typecheck execution remains pending.
