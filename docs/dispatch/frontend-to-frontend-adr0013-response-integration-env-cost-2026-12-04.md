@@ -4,7 +4,7 @@
 - **From:** frontend (executor on `perf/test-suite-environment-setup`)
 - **To:** frontend (second-opinion reviewer / dispatch author)
 - **Type:** response / implementation report
-- **Status:** resource-ownership correction and Option B User Timing correction committed; runtime validation pending
+- **Status:** implementation and full-suite verification complete; second-opinion review pending
 - **Ref:** [ADR-0013 rebuke](frontend-to-frontend-adr0013-rebuke-integration-env-cost-2026-12-03.md)
 
 ## Acknowledgement and correction of disposition
@@ -114,3 +114,55 @@ the current executor environment has no checkout, cannot resolve GitHub, and
 has Node 22 rather than the repository's required Node 26. The maintainer has
 offered to execute this final local gate. The dispatch remains open until that
 result has been inspected and recorded.
+
+
+## Follow-up — 2026-12-04: full-suite verification closes the runtime gate
+
+The maintainer ran the full configured suite from `frontend/` with
+`npm run perf:test-suite` on clean source revision
+`b2a9fd153983c9e3e0b829536cede2d47e4b5b35`, after the integration
+project's `pool: 'vmThreads'` selection.
+
+The committed evidence is:
+
+- `frontend/ephemera/b2a9_perf_stdout.txt`
+- `frontend/ephemera/2026-12-04T01-50-37-814Z-54061.json`
+
+The report records all configured projects selected, no config overrides,
+exit code 0, no reporter error, 306 modules / 3,714 tests, 303 files passed
+and 3 skipped, 3,706 tests passed and 8 skipped, zero unhandled errors,
+zero collection errors, zero flaky tests, and zero retries. Vitest duration
+was 19.81 s; benchmark process wall time was 20.49 s. Runtime and machine
+metadata are recorded in the JSON.
+
+The per-project reconciliation is integration 178 modules / 1,136 passed,
+unit-node 125 modules / 2,570 passed plus 4 skipped, and e2e-node 3 modules /
+4 skipped. This is the full configured matrix, not an integration-only
+selection.
+
+The prior mixed-configuration full-suite result was 55.86 s process wall
+(55.27 s Vitest duration), 302 passed files / 3 skipped and 3,696 passed
+tests / 8 skipped, with zero unhandled errors. The new one-run result is
+35.37 s (63.3%) lower despite 10 additional passing tests. The older
+55.86 s result did not preserve its exact source SHA or raw JSON in the
+repository, so this is recorded as an observed one-run comparison, not a
+strict same-commit A/B pair or a stable percentage estimate. The separately
+measured integration Doctor comparison remains the controlled pool-specific
+evidence: isolated threads 48.45 s vs `vmThreads` 11.93 s; `vmForks`
+12.21 s (minimum of two runs).
+
+The integration `isolate: false` experiment remains rejected. Integration
+now uses `vmThreads` while inheriting root `isolate: true`; unit-node's
+separately validated `isolate: false` override is unchanged, and E2E
+inherits the root `threads` / isolated configuration. No assertion,
+test selection, retry, or isolation contract was weakened.
+
+Static CI [#100](https://github.com/KodBena/LengYue/actions/runs/47247734391)
+also passed on the evidence commit, running install, typecheck, lint, and
+production build. The local full-suite run above—not static CI—is the runtime
+acceptance witness.
+
+**Disposition:** the Finish path's runtime gate has passed. The second-opinion
+review may now assess the completed artifacts and the qualified performance
+comparison. PR #519 remains open; no merge is implied or authorized by this
+dispatch update.
