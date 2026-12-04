@@ -1,0 +1,161 @@
+# Backlog: layer edges and DI seams (2026-12-04)
+
+Status: backlog / triage. Not a mandate. Captures findings from a
+rudimentary layer dependency diagram of `frontend/src` (tests excluded)
+and a re-read of open PR #459, so later work does not conflate three
+different shapes of “structure.”
+
+Related artifact (branch only, not yet on `main`):
+`feat/frontend-dependency-diagram` → `frontend/docs/architecture/dependency-layers.md`
+(`npm run deps:diagram`).
+
+---
+
+## 1. What the diagram reported
+
+At folder collapse, the diagram showed **four** edges from
+`src/composables/` into `src/components/`:
+
+| From | Into | Kind on inspection |
+|------|------|--------------------|
+| `composables/board/useCloseBoardGuard.ts` | `components/modals/ConfirmCloseBoardModal.vue` | **Value import** for `InstanceType<typeof …>` on a caller-supplied ref |
+| `composables/board/useDirtyBoardGuard.ts` | `components/modals/ConfirmLoadModal.vue` | Same |
+| `composables/analysis/useAnalysisContext.ts` | `components/charts/DistributionChart.vue` | **`import type` only** (`DistributionSeries`) |
+| `composables/analysis/useEChartsForestRender.ts` | `components/charts/card-tree-echarts.ts` | **`import type` only** (`EChartsTreeNode`) |
+
+The crude edge counter does not distinguish type-only imports from
+runtime imports. After that split, the picture is not “composables
+depend on components as a layer” in four places; it is two deliberate
+modal-ref typings and two chart types that live under `components/`.
+
+---
+
+## 2. Verdict on those edges (what belongs on a backlog)
+
+### 2.1 Guard → modal (keep as mild smell, not a crisis)
+
+`useCloseBoardGuard` / `useDirtyBoardGuard` own **policy** (when to
+confirm, what counts as dirty / non-trivial). The template owns the
+**modal mount**. The composable takes a ref to the mounted instance and
+types that ref as `InstanceType<typeof ConcreteModal>`.
+
+That is documented in-file and matches ADR-0002 “throw on contract
+break” rather than silently no-op. It is still a **presentation type
+in the policy module**: changing the modal’s public instance API is a
+composable change, and the dependency arrow still points
+composable → component.
+
+**Remediation (small, optional):** introduce a narrow confirm-dialog
+port (e.g. `{ open(payload): Promise<'confirm' \| 'cancel' \| …> }`)
+defined next to the guards or under `lib/`, implement it in the modal
+(or a thin wrapper), and type the ref against the port. Policy stops
+importing SFCs; the diagram edge disappears. Priority: low unless a
+second confirm surface appears or modal instance APIs start drifting.
+
+**Not** the same problem as “logic imports a modal and mounts it.” The
+mount stays in the template.
+
+### 2.2 Analysis → chart types (folder placement, not layer inversion)
+
+Both analysis edges are **type-only**. Runtime chart/ECharts work does
+not pull Vue SFCs through those imports. The oddity is that
+`DistributionSeries` and `EChartsTreeNode` live under
+`components/charts/` while consumers are composables.
+
+**Remediation (optional hygiene):** move pure chart **types** (and any
+pure tree→ECharts mappers that are not SFCs) to something like
+`src/types/charts.ts` or `src/lib/charts/`, leave SFCs under
+`components/charts/`. Priority: low; do it when touching those modules
+anyway so type-only edges stop looking like layer violations in crude
+diagrams.
+
+### 2.3 What was deliberately *not* elevated
+
+- No claim that these four edges block test isolation, vitest Doctor
+  pool experiments, or environment-cost work. A separate failure mode
+  (`performance.mark` missing under `vmThreads` / `vmForks` on the
+  DebugMenu popover-stress path) is environment/API surface, not layer
+  direction.
+- No mandate to “invert everything composable→component” as a program.
+  After the type/runtime split, the residual is two mild ports and two
+  type homes.
+
+---
+
+## 3. Open PR #459 — scope and disposition
+
+**PR:** [#459](https://github.com/KodBena/LengYue/pull/459) —
+*frontend: extract Go-specific seams behind ports (dependency-injection
+hygiene)*  
+**Base (as of this note):** `next` ← `frontend/di-seams-domain-boundaries`  
+**State:** still open; aged relative to current `main`.
+
+### 3.1 What it actually is
+
+Behavioral extraction of **Go-specific** policy from more generic
+shells, offered upstream after a fork validated that about half of
+fork entanglement was behavioral rather than type-parameter work:
+
+- Injectable filter on library import
+- Named slots / extracted Go field components on mint and card metadata
+- `DeltaApplier` port in `engine/navigator.ts`
+- `ReviewDomainAdapter` for review load/move/path/score
+- Keybinding catalog split generic vs Go (data reorganization)
+
+That is **domain-boundary / seam** work: “generic shell must not own
+Go policy.” It is real structure work for a real class of
+mis-structuring (domain policy inlined in shared UI/engine paths).
+
+### 3.2 What it is not
+
+- It is **not** a remediation of the composable → component edges above.
+  Its file list does not clear the guard/modal or chart-type imports.
+- It is **not** a fix for vitest environment / pool interaction cost.
+- Landing or closing it neither creates nor removes the four diagram
+  edges.
+
+Treat #459 as **historical evidence of the intended DI style** for
+domain splits, not as the backlog item for layer-arrow cleanup.
+
+### 3.3 Disposition (recommendation)
+
+Do **not** trash the PR as a failed idea. The diagnosis (Go policy
+inlined in generic paths) and the seam pattern (defaulted factory
+parameter, named slot, small port interface) remain valid hygiene even
+if a second domain never lands in this repo.
+
+Do **re-triage age and merge cost** separately:
+
+1. If the branch still applies cleanly to current `next`/`main` and the
+   seams are still desired as pure hygiene — review and land (or
+   re-land as smaller PRs per seam).
+2. If the branch is hopelessly stale or the fork-driven motivation is
+   abandoned — **close with a short comment** pointing here: closed for
+   maintenance cost / lack of upstream adopter for generics, **not**
+   because port-at-domain-boundary was wrong. Optionally cherry-pick any
+   single seam that still pays for itself in this repo alone (e.g.
+   navigator `DeltaApplier` if undo/redo tests benefit).
+
+Either outcome should state explicitly that domain-seam work and
+layer-edge work are different backlogs.
+
+---
+
+## 4. Suggested backlog tickets (when someone picks this up)
+
+| ID | Item | Priority |
+|----|------|----------|
+| L1 | Optional confirm-dialog port for close/dirty guards (drop SFC `InstanceType` imports) | Low |
+| L2 | Move pure chart types/helpers out of `components/charts/` if touched | Low / drive-by |
+| D1 | Re-triage PR #459: merge, split, or close-with-rationale | Process |
+| — | Do **not** block env-cost / Doctor work on L1–L2 or D1 | — |
+
+---
+
+## 5. Non-goals of this note
+
+- Not an ADR.
+- Not a rebuke of existing guard design (the ref-at-caller contract is
+  intentional).
+- Not a request to expand the dependency diagram into CI before the
+  generator lives on `main`.
