@@ -350,8 +350,8 @@ frontend/src/
 │   │   ├── blind-mode-prefs.ts        [B3]  Snapshot/restore owner for the session-UI prefs blind mode flips (showMoveSuggestions, treeExpanded): generic snapshot core + the review session's supplied key list. B3 via its store import and its consumer's vocabulary; the snapshot mechanism is band-agnostic in character (fork: lift the factory, re-supply keys).
 │   │   ├── useMinting.ts              [B3]  Mint flashcards from boards (Go-board → backend mint payload). `calibrateKomiOnDraft` runs the opt-in mint-time komi calibration and rewrites the draft SGF's `KM`.
 │   │   ├── useKomiCalibration.ts      [B3]  One-shot bounded evaluation for mint-time komi calibration: shared fresh-eval primitives → analyze the minted position → computeEvenKomi. Fails loudly (no silent uncalibrated fallback).
-│   │   ├── review-domain-adapter.ts  [B2]  Generic review-domain operation contract: content loading, move/pass application, paths/navigation, scoring and follow-through are typed over caller-selected state/input/path/packet shapes.
-│   │   ├── go-review-adapter.ts      [B3]  Default Go/KataGo review adapter (SGF load, Go move/pass, navigator, per-move delta scoring, KataGo best-move translation).
+│   │   ├── review-domain-adapter.ts  [B1]  Non-game review-action contract over opaque state/action/attempt/analysis types; optional tree navigation is a separate capability.
+│   │   ├── go-review-adapter.ts      [B3]  Default Go/KataGo review-action and game-tree navigation adapter for LengYue's BoardState/query host.
 │   │   ├── useReviewSession.ts       [B3]  Store-backed SR state machine, snapshots and analysis orchestration; consumes the typed Go adapter by default and exposes review move-index navigation.
 │   │
 │   └── sgf/                                  SGF I/O.

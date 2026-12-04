@@ -5,7 +5,7 @@
 - Repository: `KodBena/LengYue`
 - Working branch: `refactor/frontend-domain-seams-2026-12-04`
 - Base: `main` at `85031a1dbf3fc108a5e1323ffc1fed877cfaad49`
-- Latest verified branch head: `85031a1dbf3fc108a5e1323ffc1fed877cfaad49` (branch created from this exact commit; no code commits yet at this checkpoint).
+- Initial branch checkpoint: `85031a1dbf3fc108a5e1323ffc1fed877cfaad49` (the append-only start-of-work checkpoint; later commits are recorded chronologically below).
 - Mandate: implement all six behavioral/domain-boundary extractions from [PR #459](https://github.com/KodBena/LengYue/pull/459), against current `main`. Do not revive or rewrite the closed PR branch. The downstream generalized-knowledge SPA is the concrete second consumer: PR #459's own summary records that the extractions landed there first and were validated by its implementers before being offered upstream. The earlier conclusion that no second consumer existed was wrong.
 - Invariants: behavior preservation except where a current contract makes the old shape obsolete; all existing Go behavior remains the default implementation; no persisted keybinding IDs change; no backend wire contract changes; no force updates or history rewrites.
 - Six required seams:
@@ -100,3 +100,15 @@
 - Moved structural navigation into the separate `ReviewDomainNavigationAdapter<TState, TPosition>` capability. The Go adapter supplies that capability as well as a Go-specific extension needed by LengYue's existing board/query host.
 - Added a Tier-1 non-game fixture modelling question/answer cards. The test exercises the generic transition and score contracts with no board, tree, node, path or Go types.
 - The outer `useReviewSession` host still binds the existing application store, `BoardId`, and `BoardState`; this adapter contract is now reusable by a non-game session host, but that outer host itself is not claimed to be portable.
+
+
+### Current branch state — 2026-12-04 (latest update)
+
+- Branch: `refactor/frontend-domain-seams-2026-12-04`
+- Latest HEAD at this update: `f6c26367d3e315a436643b7bb2110319eb1c4ae0`
+- Base: `main` `85031a1dbf3fc108a5e1323ffc1fed877cfaad49`
+- Six seam implementations are present: shared import admission; batch-mint preparation; Go-neutral metadata panel; generic LCA tree traversal; generic non-game review-action port with separate Go navigation capability; and generic/Go keybinding partitions.
+- The review-action contract was revised after recognizing that a node/path-parameterized interface would still reject the non-game adopter. Its required types are now only TState, TAction, TAttemptContext, TAnalysisPacket, TEnrichmentLookup, and TScoreResult. The question/answer unit fixture is the explicit non-game type witness.
+- The enclosing useReviewSession host remains coupled to this SPA's BoardId, BoardState, session store, KataGo query service and per-board snapshots. The generic adapter is reusable by a non-game review host; the existing composable is not claimed to be a drop-in portable host. That remaining host re-cut must not be hidden by the adapter signature.
+- Verification status: no vue-tsc, ESLint, production build, or Vitest run has yet been reported from this execution. The frontend PR workflow provides typecheck/lint/build checks but does not run Vitest. The focused and existing regression tests must be run locally before merge.
+- No PR has been opened at this checkpoint.

@@ -50,7 +50,7 @@ import {
 } from '../../services/nncache-session';
 
 import { beginReviewAction } from './review-domain-adapter';
-import { goReviewAdapter, type GoReviewAction, type GoReviewAttemptContext, type GoReviewDomainAdapter } from './go-review-adapter';
+import { goReviewAdapter, type GoReviewAttemptContext, type GoReviewDomainAdapter } from './go-review-adapter';
 
 /**
  * Absolute fallback used when a card somehow arrives without a
