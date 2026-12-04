@@ -26,7 +26,7 @@ import { useChartNavigation } from './useChartNavigation';
 import { colorMoveToPly } from './useTriangularHeatmap';
 import { consecutiveGaps } from '../../lib/distributions';
 import { themeColor } from '../../utils/theme-color';
-import type { DistributionSeries } from '../../components/charts/DistributionChart.vue';
+import type { DistributionSeries } from '../../types/charts';
 import type { EnrichedSeries } from './useEnrichedData';
 import type { BoardId, ColorMoveIndex, PlyIndex, StoneColor } from '../../types';
 

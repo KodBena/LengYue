@@ -15,7 +15,7 @@
 
 import { onUnmounted, watch } from 'vue';
 import * as echarts from 'echarts';
-import type { EChartsTreeNode } from '../../components/charts/card-tree-echarts';
+import type { EChartsTreeNode } from '../../types/charts';
 import { themeColor } from '../../utils/theme-color';
 import { store } from '../../store';
 import { FOREST_RENDER_RETRY_MS, CHART_RENDER_RETRY_TIMEOUT_MS } from '../../lib/timing';
