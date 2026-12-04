@@ -2,210 +2,92 @@
 
 ## Resume here — 2026-12-04
 
-### Option B executed — optional User Timing boundary
+### Repository state
 
-- Second-opinion dispatch accepted the VM root cause and required a concrete disposition. Option B selected: application-owned User Timing calls are optional diagnostics and must not be able to break an interaction or analysis callback when a host lacks `mark` / `measure`.
-- **Defect-class type answer:** represent the capability result explicitly as `recorded | unavailable | failed`; a typed `UserTimingMeasureRequest` distinguishes a named-mark interval from a numeric start-time interval. `tryUserTimingMark`, `tryUserTimingMeasure`, and `tryUserTimingNow` validate the runtime capability at the boundary, preserve method receiver, and never propagate telemetry failures.
-- **Operational lapse:** production dev harnesses and instrumentation directly assumed that a global named `performance` implemented every User Timing method. Vitest's VM jsdom context disproved that assumption; non-critical telemetry could escape a button click as an unhandled exception.
-- The implementation routes all direct application-owned mark/measure callsites through the capability boundary: popover stress harness, shared autonav core, scenario context, first-packet ledger mark, and analysis packet handler measurement/clock. Browser calls retain original names, detail payloads, mark intervals, and start-time measurement semantics when supported. Missing/throwing methods are explicitly reported by the helper outcome, not swallowed by application state/control logic.
-- Added Node unit tests for receiver preservation, detail forwarding, missing/throwing mark, both measure request forms, invalid start-time refusal, and optional clock reads.
-- These files are **authored but not locally executed by this assistant** (the GitHub-backed editing session has no local worktree). Static CI and user runtime validation remain required. Do not mark the VM pools green until the two single-file tests have zero unhandled errors and Doctor confirms the project candidate.
-- User also checked `grep -q 'shouldUpdateComponent\|emitsOptions' /tmp/lengyue-no-isolate-integration.log`; it returned 1 for a 30k-line log. Therefore the latest saved full-project log does **not** contain the previously Doctor-attributed Vue stack. This does not yet establish whether the run passed, failed differently, or the capture command differed; request the concise summary/error lines from that log before assigning a root cause. Keep the shared-state track independent of Option B.
-- Option B source + tests were committed in `a31a31f5f2e043a9b5a1e67d304f6ab759ce2c93` (`fix(frontend): make User Timing instrumentation best-effort`). A follow-up commit corrects comments/formatting and refreshes these resume instructions; it does not change the User Timing contract.
-
-
-### Latest integration Doctor rerun — post-fix, user-supplied
-
-- The user reran `npx vitest doctor --project integration` on the updated branch after source commit `5251f5092769f1afda1069e3ac2912d7aedb8fa3`.
-- Baseline `threads + isolate:true`: **48.13 s** (minimum of two runs). `vmThreads`, `vmForks`, and `isolate:false` all failed; no alternative candidate is accepted.
-- Both VM pools now report the **same active call path**: `Proxy.toggle` in `src/composables/useAutoPopoverPerf.ts:92`, called by the `DebugMenu.vue:130` button handler, through jsdom's click dispatch. The last test reported before the error was `clicking while connected flips the label to the explicit "On" state, not hue alone` in `DebugMenu-popover-stress-disabled.test.ts`.
-- **Full single-file reproducer supplied:** both `npx vitest run --project integration --pool=vmThreads tests/integration/DebugMenu-popover-stress-disabled.test.ts --reporter=verbose` and the corresponding `--pool=vmForks` command produce the exact same exception: `TypeError: performance.mark is not a function` at `start src/composables/useAutoPopoverPerf.ts:74:17`. All three test assertions report passed, but each run has **1 unhandled error**; these are failures, not green runs. The error occurs synchronously when the third test deliberately clicks the enabled stress button and `start()` tries to emit `popover:stress-start`. This directly identifies the missing runtime capability in both VM candidates; the wrapper teardown hypothesis is irrelevant to this error path.
-- Source inspection establishes the exercised path: that test deliberately clicks the enabled stress button; `toggle()` calls `start()`; `start()` calls `performance.mark('popover:stress-start', { detail: { target: id } })` synchronously. The single-file reproductions now prove the actual failure is **`TypeError: performance.mark is not a function`** in both VM pools. This is a missing runtime capability on the VM/jsdom global, not an unsupported `detail` argument and not a teardown watcher. Do not mask the error with a test-only no-op: the VM candidate must either receive a correctly typed/owned Performance-mark capability or remain rejected. The bracketed wrapper/unmount repair remains a valid independent fixture-lifetime correction.
-- The previous VM report had a different `vmThreads` path through `SyncService.sendSync` / Vue I18n and a teardown-related `vmForks` attribution. The current report no longer shows those excerpts; the service lifetime correction may have removed that earlier path, but Doctor's abbreviated output is not enough to claim every consequence has been eliminated.
-- `isolate:false` still fails with Vue's `shouldUpdateComponent` reading null `emitsOptions`, but Vitest now attributes it to `TreeWidget.default-layout-overflow.test.ts`, not the formerly reported `store-mutators.test.ts`. This disproves the earlier *specific* attribution to a stale DebugMenu instance crossing into `store-mutators`; a wider shared-renderer/component-lifecycle issue remains possible but unproven.
-- **New source-level lifecycle lead for the TreeWidget attribution (not yet confirmed as the Vue exception's cause):** `TreeWidget.vue` watches `nodeList` immediately and calls `useNodePositionHashes().requestHashFill()`. That owner keeps a module-scope `perBoard` map containing pending sets and 150 ms timers. `useNodePositionHashes.ts` registers a board-close handler that cancels/removes one board's pending work, but it does **not** register a workspace-reset handler. Separately, `node-position-hashes.ts` registers a workspace-reset handler for the hash cache itself. `resetWorkspace()` runs workspace-reset handlers and replaces `store.boards`; it does not call `closeBoard()` for each board. Therefore a pending fill scheduled by a mounted TreeWidget can survive the test's `resetWorkspace()`, fire against its captured old `BoardState`, and repopulate the cache after the cache's reset purge. This is a concrete lifecycle gap and a plausible source of asynchronous shared-state contamination; it is not yet proven to be the null-`emitsOptions` stack. The current TreeWidget test's wrapper unmount does not own/cancel this module-level timer.
-- **Second shared-environment leak in the same test fixture (also not yet proven to cause the Vue exception):** `tests/integration/render-count/jsdom-stubs.ts` conditionally installs a no-op `globalThis.ResizeObserver` and `Element.prototype.scrollTo`, but `removeRenderEnvStubs()` restores only the CSS custom properties. It never removes/restores the two globals it installed. The TreeWidget test's `afterEach` calls that incomplete cleanup; with `isolate:false`, the shims remain visible to later files in the same worker. The TreeWidget test also does not reset the workspace in `afterEach`: it resets only in `beforeEach`, so the last test's board and its scheduled hash-fill timer can survive into the next file. Finally, each TreeWidget wrapper is manually unmounted only at the successful tail of its test, not in `finally`; this is another failure-path ownership weakness, but no evidence yet shows an assertion failure caused this Doctor run.
-- The VM exception header is recovered exactly (`performance.mark is not a function`) and traced to Vitest 5.1.2's jsdom `setupVM()` path. Option B is now implemented through the typed User Timing boundary documented at the top. The no-isolation track is still unresolved; the user's latest grep found no `shouldUpdateComponent` / `emitsOptions` line in the captured 30k-line log. Obtain the actual test summary and other failures before concluding that candidate's status.
-- Before authoring a fix for the queue/reset gap, apply the two-part defect reflex: **type/contract:** the module-scoped fill owner needs a typed lifecycle contract that requires both per-board close and whole-workspace reset (rather than a request-only handle / independently optional registrations); queued work must be invalid once its workspace epoch ends. **Operational lapse:** the owner registered only board-close cancellation while its sibling cache registered workspace-reset purge, so the owner-resource census missed the pending timer/map.
-- **No pool/isolation configuration change and no Happy DOM experiment.** Option B is implemented; runtime proof is pending. The shared-state failure has no matching stack in the latest supplied log and needs summary-level clarification.
-
-### Repository, branch and PRs
-
-- Repository: KodBena/LengYue.
+- Repository: `KodBena/LengYue`.
 - Active branch: `perf/test-suite-environment-setup`, based on `main`.
-- Last substantive source commit: `a31a31f5f2e043a9b5a1e67d304f6ab759ce2c93` — `fix(frontend): make User Timing instrumentation best-effort`. The following checkpoint is comment/formatting + documentation only.
-- Last verified branch HEAD before this documentation/formatting checkpoint: `a31a31f5f2e043a9b5a1e67d304f6ab759ce2c93`. Re-read the live ref on resumption.
-- PR #519: [Speed up frontend tests with isolated threads and a Node-first test matrix](https://github.com/KodBena/LengYue/pull/519), targeting `main`; open. No merge was attempted.
-- PR #520: [Correct frontend test-tier and environment guidance](https://github.com/KodBena/LengYue/pull/520), a separate stacked PR on `docs/frontend-test-tier-guidance`. Keep it separate from #519.
-- Hosted `frontend-static-ci` run [#87](https://github.com/KodBena/LengYue/actions/runs/47234700566) passed on source commit `5251f5092769f1afda1069e3ac2912d7aedb8fa3`. Documentation-only runs [#88](https://github.com/KodBena/LengYue/actions/runs/47235220748), [#89](https://github.com/KodBena/LengYue/actions/runs/47235405334), [#90](https://github.com/KodBena/LengYue/actions/runs/47237399070), [#91](https://github.com/KodBena/LengYue/actions/runs/47238285836), and [#92](https://github.com/KodBena/LengYue/actions/runs/47240281933) passed. #92 predates Option B. CI for `a31a31f` and its checkpoint is still pending; no test/Doctor runtime evidence is available from the earlier static runs.
-- The GitHub-backed editing session does not expose a local worktree, so dirty/clean local status is not observable.
+- Verified remote HEAD: `2c4c1de0655505d83bdf735f8fa752b536af7426` (`add req output)).
+- PR #519: [Speed up frontend tests with isolated threads and a Node-first test matrix](https://github.com/KodBena/LengYue/pull/519), open and unmerged. Do not merge without explicit instruction.
+- The latest supplied evidence is committed as `frontend/ephemera/requested_output.txt` at this HEAD.
+- The GitHub-backed editing session has no local worktree. The container also cannot resolve github.com, so local test execution and local working-tree status are unavailable.
 
-### Current execution design
+### Current decision and configuration
 
-- Vitest 5.1.2; pool = `threads`; `globals: false`.
-- Root-level `isolate: true`; project-level `unit-node` overrides it with `isolate: false` after the project-scoped Doctor validation below. `integration` and `e2e-node` inherit `isolate: true`.
-- Three disjoint projects: `unit-node` (124 unit modules, default Node, 11 jsdom directives), `integration` (178 modules, default jsdom, 15 Node directives), `e2e-node` (3 Node modules). Current effective matrix: 131 Node + 174 jsdom.
-- The 15 renderless integration tests use `tests/integration/with-setup.ts`, based on Vue's public `createRenderer` API and a typed in-memory host tree. This supplies Vue component lifecycle semantics, not DOM/layout emulation.
-- `SyncService.connect()` now returns a typed `SyncServiceConnection` disposal handle. It owns the auth/store watcher stop handles, pending debounce cancellation, and invalidation of late hydration. `useAppBootstrap` owns the production handle for the App lifetime; test fixtures use `withSetupAndDispose`.
-- `DebugMenu-popover-stress-disabled.test.ts` now uses a bracketed callback fixture that unmounts the wrapper in `finally`; no `VueWrapper` escapes the fixture lifetime.
-- Benchmark selection remains `npm run perf:test-suite` for the whole suite and `npm run perf:test-suite -- --project unit-node|integration|e2e-node` for one configured project.
+- Root Vitest configuration remains `pool: 'threads'`, `isolate: true`.
+- Only `unit-node` overrides isolation to `false`, based on its separate passing project-scoped Doctor and shuffled-order validation.
+- `integration` and `e2e-node` currently inherit isolated execution. **No integration pool or isolation setting has changed.**
+- Do not use the integration `isolate: false` result as a candidate: the user's supplied full-run output records 6 failed files, 29 failed tests, 172 passing files, and 1,107 passing tests. Failures cover API-client isolation, nncache sessions, teardown registries, both wizard paths, and LibraryPreviewPane. Doctor also reports an undefined theme CSS variable from `BoardVariationsOverlay.vue`, attributed to `useUserIORegistry.test.ts`; this is the current evidence, not the earlier `shouldUpdateComponent` / `emitsOptions` hypothesis.
 
-### Latest full-suite evidence
+### Latest integration Doctor evidence — user supplied, HEAD 2c4c1de
 
-- User supplied the mixed-isolation full-suite result: 302 files passed, 3 skipped; 3,696 tests passed, 8 skipped; zero unhandled errors.
-- Vitest duration: 55.27 s. Benchmark process wall: **55.86 s** across 305 files / 3,704 tests.
-- Compared with the immediately preceding full-suite process wall of 65.05 s, this is 9.19 s / **14.1% lower**. It is an observed one-run comparison, not a fully isolated attribution to one setting.
-- Duration shares: environment 57%, import 17%, tests 15%, transform 9%, setup 1%, worker 1%.
-- Summed parallel-worker phases: environment 83.37 module-s; collection/imports 38.70; tests/hooks 22.59; setup files 1.35; runner preparation 0.97. These overlap across workers and are not additive wall time.
-- Raw report path on the user's machine: `frontend/.vitest/test-suite-benchmark/2026-12-03T22-06-00-581Z-50271.json`. It was not uploaded; the transcript omitted `git rev-parse HEAD`, so exact revision provenance is not established.
+`npx vitest doctor --project integration` now completes the VM candidates after the typed User Timing boundary in `a31a31f5f2e043a9b5a1e67d304f6ab759ce2c93`:
 
-### Integration Doctor failures and source-root-cause response
+| Candidate | Doctor time | Outcome |
+|---|---:|---|
+| Baseline: `threads`, isolated | 48.45 s | passed |
+| `vmThreads` | **11.93 s (-75%)** | completed |
+| `vmForks` | 12.21 s (-75%) | completed |
+| `isolate: false` | — | failed |
 
-- User ran `npx vitest doctor --project integration`. Baseline was `threads` + `isolate: true`, 48.00 s (minimum of two runs). `vmThreads`, `vmForks`, and `isolate: false` failed.
-- The traces' file attribution is not treated as exact resource ownership. The vmThreads trace showed `SyncService.sendSync` under a timeout and failed while translating an error through Vue I18n; Vitest attributed it to `useBoardMoveRouting.test.ts`. The service had no explicit connection disposal: Vue watchers were stopped by the renderless host, but its debounced `pendingTimer` was not part of that effect scope. A late save could outlive the fetch stub that its fixture installed.
-- The vmForks trace ended at `performance.mark(..., { detail })` inside `useAutoPopoverPerf.stop()`, attributed to `DebugMenu-popover-stress-disabled.test.ts`. The fixture returned mounted wrappers without unmounting them; its `afterEach` changed `store.engine.status` while the component watcher was still live. The active stress harness could therefore be stopped during teardown.
-- The `isolate: false` trace showed Vue's renderer reading null `emitsOptions` during `store-mutators.test.ts`. The leaked DebugMenu wrapper is a plausible cross-file Vue instance left mounted in shared-state execution; this remains a hypothesis until the rerun.
-- Source correction committed as `5251f5092769f1afda1069e3ac2912d7aedb8fa3`:
-  - `SyncServiceConnection` is an explicit typed lifetime handle; `dispose()` is idempotent and stops all three watchers, cancels the debounce timer, invalidates late hydration, and releases the connection state.
-  - App bootstrap owns and disposes that handle on unmount, with a guard against completing auth startup after the owner has unmounted.
-  - `withSetupAndDispose` binds a non-Vue `dispose()` resource to the temporary Vue host's unmount.
-  - SyncService integration fixtures use that helper; a regression test pins cancellation of a queued save and absence of later observations.
-  - DebugMenu's fixture now encloses the `VueWrapper` in `try/finally` and unmounts before its test returns / the `afterEach` mutates the store.
-- These source-backed mechanisms are fixes, but not yet proven to explain all three VM/shared-state failures. **Required next validation:** rerun `npx vitest doctor --project integration` on this branch and retain the complete output including the exception headers, not only the final 15 stack lines. Determine which candidates now pass and inspect any remaining failure to its actual thrown exception and owner.
-- Do not install Happy DOM yet. The earlier proposal to do a temporary package swap is superseded until the three failure paths are re-tested after these ownership corrections. Do not change project pool/isolation speculatively.
-- Neither VM candidate passes in the post-fix rerun. Next isolate the direct DebugMenu click under each VM pool to obtain the untruncated exception; then reproduce the shared-isolation renderer error with the full integration project and inspect the failing TreeWidget test plus cross-file owners. Do not select another environment/pool or fold/de-scope on the basis of these abbreviated traces.
+Doctor reports the minimum of two runs for each timing. `vmThreads` is the leading candidate: 0.28 s faster than `vmForks` in this comparison. These measurements establish performance potential, not correctness of the individual test files or the full integration suite.
 
-### Documentation and process disposition
+### Outstanding acceptance gates
 
-- The prior README accumulated execution history and a proposed Happy DOM experiment. This was the wrong locus. The README now contains only stable contributor guidance and points to `frontend/ephemera/` for measurement history; experiment output and chronology remain in the worklog and benchmark analysis.
-- Adversarial review response: `docs/dispatch/frontend-to-frontend-adr0013-response-integration-env-cost-2026-12-04.md`. The original rebuke remains an open review artifact until the integration Doctor rerun validates the root-cause corrections.
-- No local tests, benchmarks, or Doctor runs were executed by this assistant session. The user has now supplied the post-fix integration Doctor run: baseline 48.13 s; all three alternatives fail. Hosted static CI #87 passed typecheck, lint, and production build on the source commit; documentation CI #88/#89 passed. Runtime candidate validation remains unresolved. Do not report any VM candidate as fixed.
+1. Run each exact DebugMenu single-file reproduction from `frontend/`, separately, and inspect complete output:
+   ```sh
+   npx vitest run --project integration --pool=vmThreads tests/integration/DebugMenu-popover-stress-disabled.test.ts --reporter=verbose
+   npx vitest run --project integration --pool=vmForks tests/integration/DebugMenu-popover-stress-disabled.test.ts --reporter=verbose
+   ```
+   Both must complete with zero unhandled errors. Passing assertions alone is insufficient.
+2. Only after that proof, consider setting `pool: 'vmThreads'` on the **integration project only**. Keep root isolation enabled and do not change `isolate`.
+3. After any configuration change, run the complete configured suite once on that exact head and retain its full summary / unhandled-error count. Do not rely on Doctor alone as the full-suite gate.
+4. Update this worklog and PR #519 with the actual test evidence. Keep the failed shared-state result recorded as a separate experiment.
+
+The two targeted commands have **not** been run by this assistant session. Current hosted `frontend-static-ci` run [#95](https://github.com/KodBena/LengYue/actions/runs/47243186142) passed `npm ci`, `npx vue-tsc -b`, `npx eslint .`, and `npm run build`; its job does not execute Vitest. Do not misrepresent that static result as runtime validation.
+
+### Established full-suite baseline
+
+The latest previously supplied full-suite result is on the mixed configuration before any integration VM-pool change: 302 files passed / 3 skipped; 3,696 tests passed / 8 skipped; zero unhandled errors; process wall time 55.86 s. This remains a valid baseline for that configuration, not proof for a future `vmThreads` integration configuration. Do not repeat known benchmarks without a changed candidate or explicit proof obligation.
+
+### Relevant implementation
+
+- `5251f5092769f1afda1069e3ac2912d7aedb8fa3`: typed SyncService connection-disposal ownership and bracketed DebugMenu wrapper lifetime.
+- `a31a31f5f2e043a9b5a1e67d304f6ab759ce2c93`: typed best-effort User Timing boundary; fixes the VM's missing `performance.mark` capability failure without making telemetry part of application correctness.
+- `b16c682113848283e82777ebcbad9bd6d6f671bf`: documentation/worklog follow-up.
+- `2c4c1de0655505d83bdf735f8fa752b536af7426`: latest supplied output evidence.
 
 ### Objective and invariants
 
-Optimize the configured frontend Vitest suite without changing test assertions, test selection, retry semantics, or regression thresholds. Keep per-file isolation by default; relax it only within a project that has passed shuffled shared-state validation and shown a material measured improvement. Treat measurements as evidence with explicit scope, not as proof for unrelated projects or every possible execution order. Preserve failed/inconclusive experiment records. Do not repeat a benchmark merely to regenerate a result already established on the same code and machine; first establish that the candidate or question is materially different.
-
-### Current implementation
-
-The current frontend/vite.config.ts uses:
-
-- pool = threads;
-- root isolate = true, with a project-level isolate = false override only for unit-node;
-- integration and e2e-node inherit isolate = true;
-- globals = false;
-- three disjoint Vitest projects covering tests/**/*.test.ts:
-  - unit-node: tests/unit/**/*.test.ts, default Node;
-  - integration: tests/integration/**/*.test.ts, default jsdom;
-  - e2e-node: tests/e2e/**/*.test.ts, default Node.
-
-The current checked-in tree has 305 modules: 124 unit, 178 integration, and 3 E2E. Eleven unit files retain jsdom directives because they require actual DOM/SFC/window/theme behavior. Fifteen integration files opt into Node because they use renderless composable/service lifecycle, not DOM behavior. tests/integration/with-setup.ts uses Vue's public createRenderer API with a typed in-memory host tree: it preserves component setup, mounted/unmounted hooks, and effect-scope disposal, but is not a DOM emulator. The current matrix therefore classifies 131 modules as Node and 174 as jsdom. Unit-node uses shared module state after its passing project-scoped Doctor validation; integration and e2e-node retain per-file isolation.
-
-The fifteen Node integration candidates are:
-- useCardTreeData.test.ts
-- useEngineUriEditor.test.ts
-- useIntervalSummary.test.ts
-- useForestNavigation.test.ts
-- useAnalysisProjection.test.ts
-- useMoveDeltaAnnotation.test.ts
-- workspace-load-gate.test.ts
-- use-pv-animation-manual-preview.test.ts
-- useIntervalSummary-kernel-witness.test.ts
-- useForestBrowsePolicy.test.ts
-- useStencilCoverAnnotation.test.ts
-- workspace-save-gate.test.ts
-- useAnalysisTimeline-branch-range-memory.test.ts
-- auth-lifecycle.test.ts
-- sync-service-future-version.test.ts
-
-The eleven jsdom unit exceptions are documented in the benchmark baseline report and, in the stacked documentation PR, frontend/tests/AGENTS.md. Do not infer the host from the test's directory alone; the project default plus per-file directives determine it.
-
-### Established measurements — do not conflate these runs
-
-1. Original benchmark baseline:
-   - Raw report: frontend/ephemera/2026-12-03T14-58-15-762Z-34586.json.
-   - 92.634 s wall time; 303 modules; 3,693 tests (3,685 passed, 8 skipped); zero failures, unhandled errors, collection errors, flaky tests, or retries.
-   - Effective environment attribution was later corrected: 300 modules jsdom, 3 Node (the Node files were entirely skipped in that run).
-
-2. Pure-engine Node pilot:
-   - Raw report: frontend/ephemera/2026-12-03T19-09-29-696Z-37893.json.
-   - Candidate code revision c401c507606048dc038b6aeac4df5e94c5490657; 90.082 s wall time; 304 modules; 3,697 tests (3,689 passed, 8 skipped); zero failures or runtime/collection errors.
-   - For the 20 changed engine modules, summed environment setup fell from 10,437.589 ms to 7.028 ms. The observed whole-suite wall-time difference was 2.75% in one run and is explicitly inconclusive; concurrent per-module phase sums are not wall-clock components.
-
-3. Vitest Doctor pool comparison on Vitest 5.1.2:
-   - forks + isolation: 84.62 s, passed.
-   - threads + isolation: 72.85 s, passed (13.9% faster than Doctor's own baseline).
-   - vmThreads and vmForks failed at useAutoPopoverPerf.ts around performance.mark(..., { detail }); the supplied trace omitted the actual exception, so the precise incompatibility remains unclassified.
-   - isolate: false failed with an unhandled Vue runtime rejection during unmount in autonomous-srs.test.ts. This is not a passing candidate and must not be hidden with retries or assertion changes.
-   - The selected threads pool preserves per-file isolation. These Doctor timings are a distinct measurement from the custom-reporter runs above and must not be mixed into one comparison.
-
-4. Environment-split setup-cost estimate:
-   - In the earlier full-suite report at c401c507..., 91 newly Node-compatible unit modules summed to 48,114.234 ms of jsdom environment setup; the 15 renderless integration candidates added 8,070.721 ms. The combined 56,184.955 ms is accumulated module diagnostic time, not removable wall time or a wall-time prediction.
-
-
-
-5. Latest user-supplied full-matrix run (raw report not uploaded):
-   - Local report: .vitest/test-suite-benchmark/2026-12-03T21-41-25-011Z-47902.json.
-   - 65.05 s process wall time; 305 modules; 3,704 tests; 0 unhandled errors.
-   - Summed module phases: environment setup 85.96 s; runner preparation 1.59 s; setup files 2.36 s; module collection/imports 44.07 s; tests/hooks 24.04 s.
-   - These aggregate to 158.02 module-seconds and overlap across workers. Environment setup plus collection/imports account for 130.03 module-seconds (82.3% of the aggregate diagnostic time), not 130.03 seconds of removable wall time.
-   - The current tree has 174 jsdom files and 131 Node files. 85.96 s / 174 = approximately 494 ms of environment setup per jsdom file on average, closely matching the earlier measured jsdom per-file setup distribution. This strongly points to per-file jsdom setup as the largest environment cost, but does not establish a wall-time saving from changing isolation.
-   - The 44.07 s collection/import sum is the next target: with isolate=false, Vitest can retain evaluated modules within a reused worker, avoiding repeated evaluation of shared module graphs. The actual savings depend on overlap between files assigned to the same worker.
-   - Runner preparation (1.59 s) and setup files (2.36 s) are much smaller aggregate targets. Tests/hooks (24.04 s) are execution cost and are not directly removed by worker reuse.
-   - This report was supplied as terminal output only; the raw JSON and its per-file module records are not accessible in this session.
-
-
-The detailed interpretation and corrections are in [test-suite-benchmark-baseline-2026-12-03.md](./test-suite-benchmark-baseline-2026-12-03.md). That report and its raw JSON artifacts are the measurement record; this file is the execution/resumption log.
-
-### Verification status and next proof obligation
-
-- Static frontend CI was green at the resumed branch head (run #47195406932).
-- The complete suite has not yet been recorded at the final combined configuration of isolated threads plus the 3-project Node/jsdom matrix. PR #519 explicitly leaves this as pending.
-- No local test or benchmark was run during this recovery session: this execution environment had no LengYue checkout. Remote repository state was inspected through GitHub. Do not describe this session as having run the suite.
-- A full run on the final matrix would be new evidence, not a repetition of the known Doctor pool comparison or the earlier 20-file Node pilot. However, do not automatically repeat any unchanged benchmark whose performance is already known. First check whether the maintainer has supplied a result from the final head. If that final-matrix run is still genuinely absent and is required for acceptance, the command is npm run perf:test-suite from frontend/. It runs the configured selection once and emits a machine-local report under frontend/.vitest/test-suite-benchmark/. Preserve the report and distinguish this run from all prior measurements.
-- Do not merge PR #519 until the correctness/verification gate has an explicit disposition. PR #520 remains dependent on #519.
-
-### Remaining runtime capture
-
-**Option B / VM pools:** the application-owned User Timing callsites now use `src/utils/user-timing.ts`. Re-run the two small reproductions from `frontend/` to verify that both have **zero unhandled errors** after this source change:
-
-```sh
-npx vitest run --project integration --pool=vmThreads tests/integration/DebugMenu-popover-stress-disabled.test.ts --reporter=verbose
-npx vitest run --project integration --pool=vmForks tests/integration/DebugMenu-popover-stress-disabled.test.ts --reporter=verbose
-```
-
-If both are clean, run `npx vitest doctor --project integration` once on the current branch. Record the baseline and candidate times; no pool is accepted until Doctor reports a clean candidate and the improvement is material. If either short run still fails, retain the first exception and do not infer success from passing assertions alone.
-
-**Shared-state / `isolate:false` track:** the user reports that the 30k-line `/tmp/lengyue-no-isolate-integration.log` has no `shouldUpdateComponent` or `emitsOptions` string (`grep` returned 1). Before rerunning the whole project, extract whether that existing run passed or failed and any alternative error:
-
-```sh
-grep -nE 'Test Files|Tests |Errors|Unhandled|Uncaught|FAIL|Error:|Vue warn' /tmp/lengyue-no-isolate-integration.log | tail -n 100
-tail -n 80 /tmp/lengyue-no-isolate-integration.log
-```
-
-The previous Doctor attribution is not considered reproduced by this file. A single-file TreeWidget run may also hide a cross-file trigger, so preserve the entire project's run if another error is found. Keep this track independent of the VM/User Timing disposition.
-
+Optimize frontend test runtime without changing assertions, test selection, retry semantics, or regression thresholds. Keep isolation per file by default; relax it only within a project with direct, passing validation. Treat Doctor timings, single-file reproductions, and full-suite execution as distinct proof obligations. Preserve failed/inconclusive experiments. No force pushes, history rewrites, or merge.
 
 ### Important files
 
-- Configuration: frontend/vite.config.ts.
-- Benchmark entry point: frontend/scripts/test-suite-benchmark.mjs.
-- Typed reporter: frontend/scripts/vitest-benchmark-reporter.ts.
-- Effective-environment parser and tests: frontend/scripts plus frontend/tests/unit/scripts/vitest-benchmark-environment.test.ts.
-- Node compatibility setup: frontend/tests/setup.ts.
-- Renderless lifecycle helper: frontend/tests/integration/with-setup.ts.
-- Detailed report: frontend/ephemera/test-suite-benchmark-baseline-2026-12-03.md.
-- Raw baseline and pilot reports: the two JSON paths listed above.
-- Project guidance update: PR #520, frontend/tests/AGENTS.md.
+- Configuration: `frontend/vite.config.ts`.
+- DebugMenu reproducer: `frontend/tests/integration/DebugMenu-popover-stress-disabled.test.ts`.
+- User Timing boundary: `frontend/src/utils/user-timing.ts`.
+- Latest supplied Doctor / no-isolation output: `frontend/ephemera/requested_output.txt`.
+- Worklog: this file.
+- Benchmark analysis: `frontend/ephemera/test-suite-benchmark-baseline-2026-12-03.md`.
 
 ### Executable resume sequence
 
-1. Read this file and the detailed benchmark baseline report before changing the performance branch.
-2. Verify the current remote branch head and PR #519 status; do not assume the recorded SHA is still HEAD.
-3. Check whether a final-matrix suite result already exists (maintainer-provided report or a later committed report). Do not rerun an already-known measurement.
-4. Review the current code/configuration and any new CI results against the invariants above. If the final-matrix full-suite run is still the sole unmet acceptance condition, coordinate its single execution on the exact current head and retain its raw report.
-5. Update this worklog after each material step and before ending the session. Keep PR #519 and the dependent #520 relationship explicit.
+1. Verify remote branch HEAD and PR #519 status; do not assume the recorded SHA remains current.
+2. Run the two targeted DebugMenu reproductions above under their respective pools.
+3. Accept `vmThreads` only if its reproduction is clean; then change only the integration project's pool.
+4. Run the complete configured suite on the resulting exact HEAD and inspect the complete summary.
+5. Record results here and update the PR description. Leave PR #519 open unless explicitly told otherwise.
 
 ## Chronological log
+
+### 2026-12-04 — post-Option-B integration Doctor comparison (user supplied)
+
+- At remote branch HEAD `2c4c1de0655505d83bdf735f8fa752b536af7426`, the user supplied `npx vitest doctor --project integration` output in `frontend/ephemera/requested_output.txt`.
+- Doctor completed both VM candidates after the typed best-effort User Timing boundary: baseline `threads + isolate:true` 48.45 s; `vmThreads` 11.93 s (-75%); `vmForks` 12.21 s (-75%). Times are Doctor's minimum of two runs. `vmThreads` leads by 0.28 s in this sample.
+- The `isolate:false` integration candidate remains rejected. The supplied full run reports 6 failed files / 29 failed tests and 172 passed files / 1,107 passed tests. Failures span API-client isolation, nncache sessions, teardown registry completeness, setup wizard, engine-URI wizard, and LibraryPreviewPane. Doctor's trace identifies an undefined theme CSS variable in `BoardVariationsOverlay.vue` while `useUserIORegistry.test.ts` was running. Do not revive the older `shouldUpdateComponent` / `emitsOptions` explanation; it is absent from this latest log.
+- **Decision:** no configuration change. The VM timings establish a strong candidate, but both single-file DebugMenu reproductions still require explicit zero-unhandled-error validation. If validated, scope `pool: 'vmThreads'` to the integration project only; retain `isolate:true` and the existing per-file isolation contract.
+- The assistant did not run either targeted reproduction. This session has no local checkout; GitHub-backed static CI #95 is not a substitute. Its job passed `npm ci`, `vue-tsc`, ESLint, and production build, but executes no Vitest tests.
+- The prior mixed-configuration full-suite result (302 files / 3 skipped; 3,696 tests / 8 skipped; zero unhandled errors; 55.86 s process wall) is a baseline only and does not validate an integration VM-pool change.
+- PR #519 remains open and unmerged. The worklog's Resume section and PR description are being refreshed to distinguish completed Doctor measurements from pending correctness gates.
 
 ### 2026-12-04 — exact VM exception recovered
 
