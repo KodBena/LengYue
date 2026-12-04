@@ -5,77 +5,77 @@
 ### Repository state
 
 - Repository: `KodBena/LengYue`.
-- Active branch: `perf/test-suite-environment-setup`, based on `main`.
-- Verified remote HEAD: `2c4c1de0655505d83bdf735f8fa752b536af7426` (`add req output)).
+- Branch: `perf/test-suite-environment-setup`; base: `main`.
+- Verified remote HEAD: `080aaad0cd317b2a55d7ad495789d86b4c71d1a1` — `perf(frontend): run integration tests in isolated VM threads`.
 - PR #519: [Speed up frontend tests with isolated threads and a Node-first test matrix](https://github.com/KodBena/LengYue/pull/519), open and unmerged. Do not merge without explicit instruction.
-- The latest supplied evidence is committed as `frontend/ephemera/requested_output.txt` at this HEAD.
-- The GitHub-backed editing session has no local worktree. The container also cannot resolve github.com, so local test execution and local working-tree status are unavailable.
+- Previous checkpoint: `d0d36d191116a13176dd23e5278106cf91e69665`.
+- Latest behavior commit changes `frontend/vite.config.ts`, contributor guidance, and the ADR-0013 response dispatch. The diff was verified as a single fast-forward commit with three changed files; no history rewrite.
+- This session's container has no LengYue checkout, cannot resolve `github.com` (confirmed by `git ls-remote`), and has Node `v22.16.0` while the frontend requires Node `^26.0.0`. The GitHub-backed editing interface is usable, but local project execution is not. Local working-tree dirtiness is therefore not observable.
 
-### Current decision and configuration
+### Current Vitest configuration
 
-- Root Vitest configuration remains `pool: 'threads'`, `isolate: true`.
-- Only `unit-node` overrides isolation to `false`, based on its separate passing project-scoped Doctor and shuffled-order validation.
-- `integration` and `e2e-node` currently inherit isolated execution. **No integration pool or isolation setting has changed.**
-- Do not use the integration `isolate: false` result as a candidate: the user's supplied full-run output records 6 failed files, 29 failed tests, 172 passing files, and 1,107 passing tests. Failures cover API-client isolation, nncache sessions, teardown registries, both wizard paths, and LibraryPreviewPane. Doctor also reports an undefined theme CSS variable from `BoardVariationsOverlay.vue`, attributed to `useUserIORegistry.test.ts`; this is the current evidence, not the earlier `shouldUpdateComponent` / `emitsOptions` hypothesis.
+- Root defaults: `pool: 'threads'`, `isolate: true`.
+- `unit-node`: overrides `isolate: false`, based on its separate passing Doctor comparison and two shuffled-order validation runs. This remains scoped to that project.
+- `integration`: now sets `pool: 'vmThreads'` and inherits root `isolate: true`. Each file retains a fresh VM context; the DOM environment is reused per worker.
+- `e2e-node`: inherits root `threads` and `isolate: true`.
+- Integration `isolate: false` is still rejected. User-supplied output: 6 failed files / 29 failed tests, 172 passing files / 1,107 passing tests. Failures cross API-client isolation, nncache sessions, teardown registries, both wizard paths, and LibraryPreviewPane. The Doctor trace names an undefined CSS theme variable in `BoardVariationsOverlay.vue`, attributed to `useUserIORegistry.test.ts`; do not revive the older `shouldUpdateComponent` / `emitsOptions` explanation.
 
-### Latest integration Doctor evidence — user supplied, HEAD 2c4c1de
+### Evidence supporting the integration pool selection
 
-`npx vitest doctor --project integration` now completes the VM candidates after the typed User Timing boundary in `a31a31f5f2e043a9b5a1e67d304f6ab759ce2c93`:
+User-supplied `npx vitest doctor --project integration` result (minimum of two runs):
 
-| Candidate | Doctor time | Outcome |
+| Candidate | Time | Outcome |
 |---|---:|---|
 | Baseline: `threads`, isolated | 48.45 s | passed |
 | `vmThreads` | **11.93 s (-75%)** | completed |
 | `vmForks` | 12.21 s (-75%) | completed |
 | `isolate: false` | — | failed |
 
-Doctor reports the minimum of two runs for each timing. `vmThreads` is the leading candidate: 0.28 s faster than `vmForks` in this comparison. These measurements establish performance potential, not correctness of the individual test files or the full integration suite.
+The user then confirmed the two focused reproductions below produce no errors:
 
-### Outstanding acceptance gates
+```sh
+npx vitest run --project integration --pool=vmThreads tests/integration/DebugMenu-popover-stress-disabled.test.ts --reporter=verbose
+npx vitest run --project integration --pool=vmForks tests/integration/DebugMenu-popover-stress-disabled.test.ts --reporter=verbose
+```
 
-1. Run each exact DebugMenu single-file reproduction from `frontend/`, separately, and inspect complete output:
-   ```sh
-   npx vitest run --project integration --pool=vmThreads tests/integration/DebugMenu-popover-stress-disabled.test.ts --reporter=verbose
-   npx vitest run --project integration --pool=vmForks tests/integration/DebugMenu-popover-stress-disabled.test.ts --reporter=verbose
-   ```
-   Both must complete with zero unhandled errors. Passing assertions alone is insufficient.
-2. Only after that proof, consider setting `pool: 'vmThreads'` on the **integration project only**. Keep root isolation enabled and do not change `isolate`.
-3. After any configuration change, run the complete configured suite once on that exact head and retain its full summary / unhandled-error count. Do not rely on Doctor alone as the full-suite gate.
-4. Update this worklog and PR #519 with the actual test evidence. Keep the failed shared-state result recorded as a separate experiment.
+These focused results satisfy the prerequisite to select a VM candidate. `vmThreads` is selected because Doctor measured it fastest (0.28 s ahead of `vmForks` in this sample). No assertion, selection, retry, or isolation weakening was made.
 
-The two targeted commands have **not** been run by this assistant session. Current hosted `frontend-static-ci` run [#95](https://github.com/KodBena/LengYue/actions/runs/47243186142) passed `npm ci`, `npx vue-tsc -b`, `npx eslint .`, and `npm run build`; its job does not execute Vitest. Do not misrepresent that static result as runtime validation.
+### Remaining full-suite acceptance gate
 
-### Established full-suite baseline
+Run exactly once from `frontend/` on HEAD `080aaad0cd317b2a55d7ad495789d86b4c71d1a1`:
 
-The latest previously supplied full-suite result is on the mixed configuration before any integration VM-pool change: 302 files passed / 3 skipped; 3,696 tests passed / 8 skipped; zero unhandled errors; process wall time 55.86 s. This remains a valid baseline for that configuration, not proof for a future `vmThreads` integration configuration. Do not repeat known benchmarks without a changed candidate or explicit proof obligation.
+```sh
+npm run perf:test-suite
+```
 
-### Relevant implementation
+This no-argument invocation executes the full configured matrix and emits the machine-local JSON benchmark report. Inspect and provide:
 
-- `5251f5092769f1afda1069e3ac2912d7aedb8fa3`: typed SyncService connection-disposal ownership and bracketed DebugMenu wrapper lifetime.
-- `a31a31f5f2e043a9b5a1e67d304f6ab759ce2c93`: typed best-effort User Timing boundary; fixes the VM's missing `performance.mark` capability failure without making telemetry part of application correctness.
-- `b16c682113848283e82777ebcbad9bd6d6f671bf`: documentation/worklog follow-up.
-- `2c4c1de0655505d83bdf735f8fa752b536af7426`: latest supplied output evidence.
+- Exact `git rev-parse HEAD`.
+- Complete Vitest file/test totals, including skips.
+- Zero unhandled errors.
+- Vitest duration and benchmark process wall time.
+- Generated JSON report path (and report contents if available).
 
-### Objective and invariants
+The previous full-suite result (302 files passed / 3 skipped; 3,696 tests passed / 8 skipped; zero unhandled errors; 55.86 s process wall) is a baseline for the prior mixed configuration, not evidence for `vmThreads`. No full-suite run has yet been reported for this new configuration. The frontend's test-authoring guidance intentionally keeps the 3k+ unit/integration suite local rather than hosted, so do not add a hosted test job as a workaround.
 
-Optimize frontend test runtime without changing assertions, test selection, retry semantics, or regression thresholds. Keep isolation per file by default; relax it only within a project with direct, passing validation. Treat Doctor timings, single-file reproductions, and full-suite execution as distinct proof obligations. Preserve failed/inconclusive experiments. No force pushes, history rewrites, or merge.
+Hosted `frontend-static-ci` run [#97](https://github.com/KodBena/LengYue/actions/runs/47245618451) is running on `080aaad`; it checks install, typecheck, lint, and production build only. It does not execute Vitest. This run must be inspected to completion.
 
-### Important files
+### Relevant implementation and records
 
-- Configuration: `frontend/vite.config.ts`.
-- DebugMenu reproducer: `frontend/tests/integration/DebugMenu-popover-stress-disabled.test.ts`.
-- User Timing boundary: `frontend/src/utils/user-timing.ts`.
+- `5251f5092769f1afda1069e3ac2912d7aedb8fa3`: SyncService and DebugMenu resource-lifetime corrections.
+- `a31a31f5f2e043a9b5a1e67d304f6ab759ce2c93`: typed best-effort User Timing boundary fixing VM's missing `performance.mark` capability.
+- `080aaad0cd317b2a55d7ad495789d86b4c71d1a1`: integration project set to `vmThreads`, with root per-file isolation preserved.
 - Latest supplied Doctor / no-isolation output: `frontend/ephemera/requested_output.txt`.
-- Worklog: this file.
-- Benchmark analysis: `frontend/ephemera/test-suite-benchmark-baseline-2026-12-03.md`.
+- Stable contributor policy: `frontend/README.md`, project test guidance: `frontend/tests/CLAUDE.md`.
+- ADR-0013 execution-integrity response: `docs/dispatch/frontend-to-frontend-adr0013-response-integration-env-cost-2026-12-04.md` (remains open pending full-suite verification).
 
 ### Executable resume sequence
 
-1. Verify remote branch HEAD and PR #519 status; do not assume the recorded SHA remains current.
-2. Run the two targeted DebugMenu reproductions above under their respective pools.
-3. Accept `vmThreads` only if its reproduction is clean; then change only the integration project's pool.
-4. Run the complete configured suite on the resulting exact HEAD and inspect the complete summary.
-5. Record results here and update the PR description. Leave PR #519 open unless explicitly told otherwise.
+1. Verify branch `perf/test-suite-environment-setup` remains at `080aaad0cd317b2a55d7ad495789d86b4c71d1a1` or record any later move.
+2. Inspect static CI #97 to completion.
+3. Obtain the maintainer's full-suite `npm run perf:test-suite` output from that exact HEAD.
+4. Inspect the result and benchmark report; diagnose any failure rather than weakening test contracts.
+5. Update this worklog and PR #519 with the evidence. Keep the PR open until explicit merge authorization.
 
 ## Chronological log
 
@@ -319,3 +319,13 @@ Optimize frontend test runtime without changing assertions, test selection, retr
 - Moved experiment history back to `frontend/ephemera/` and removed the transient Happy DOM / fold proposal from `frontend/README.md`; README now states only the stable project-isolation and fixture-lifetime guidance.
 - No local tests, typecheck, build, Doctor run, or package install was performed by this assistant. All earlier measurements and error traces were user-supplied. Static CI for this source commit remains to be checked.
 
+
+### 2026-12-04 — integration VM pool selected after focused runtime validation
+
+- User confirmed that both one-file DebugMenu commands complete without errors: `--pool=vmThreads` and `--pool=vmForks`, each scoped to `tests/integration/DebugMenu-popover-stress-disabled.test.ts` with `--reporter=verbose`. This is user-supplied runtime evidence; this assistant did not execute the commands.
+- Combined with the user's post-Option-B Doctor result (isolated threads 48.45 s; vmThreads 11.93 s; vmForks 12.21 s), the focused correctness gate supports selecting `vmThreads`.
+- Changed only the integration project's pool to `vmThreads`. The project inherits `isolate: true`; root `threads + isolate:true` remains for all other projects except the pre-existing, independently validated `unit-node isolate:false` override. The failed integration `isolate:false` result remains explicitly rejected.
+- Committed as `080aaad0cd317b2a55d7ad495789d86b4c71d1a1` (`perf(frontend): run integration tests in isolated VM threads`). Updated `frontend/README.md` with the project-scoped policy and appended the current disposition to the ADR-0013 response dispatch.
+- Verified the commit diff against parent `d0d36d191116a13176dd23e5278106cf91e69665`: exactly three files changed (Vitest config, frontend contributor README, ADR-0013 response dispatch), one commit ahead, zero commits behind. The remote branch ref is a fast-forward to `080aaad`.
+- Full configured suite is still unverified on this pool selection. The acceptance command is `npm run perf:test-suite` from `frontend/` at the exact HEAD. Do not accept the previous 55.86 s full-suite result as verification for the new configuration.
+- This assistant could not run local Vitest: the container has no checkout, GitHub hostname resolution fails, and Node is v22.16.0 while `frontend/package.json` requires ^26.0.0. The project's own test guidance explicitly says the full suite is run locally rather than hosted; no CI workflow was changed. Static CI #97 is pending and is not the runtime gate.
