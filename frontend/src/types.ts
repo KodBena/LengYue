@@ -1,7 +1,7 @@
 /**
  * src/types.ts
  * Domain Modeling with Branded Types (Haskell-style Newtypes) — the
- * barrel over the per-domain and shared cross-layer type modules.
+ * barrel over the per-domain type modules.
  *
  * Split 2026-06-10 along the former single file's banner seams
  * (history-lessons audit §3.15; ADR-0007's type-catalogue exception:
@@ -12,7 +12,7 @@
  *   - `types/game.ts`         — Go value objects, game-tree state, game-coupled brands.
  *   - `types/engine.ts`       — engine-connection state (EngineState / EngineInfo / metrics).
  *   - `types/analysis-env.ts` — analysis-palette / analysis-environment vocabulary.
- *   - `types/charts.ts`       — component-independent chart data contracts shared across composables and rendering adapters.
+ *   - `types/charts.ts`      — component-independent chart data contracts shared across analysis composables and rendering adapters.
  *   - `types/knobs.ts`        — knob-registry substrate vocabulary.
  *   - `types/qeubo.ts`        — qEUBO calibration domain + `QeuboError` + bookmarks.
  *   - `types/cards.ts`        — SR-card domain (cards, decks, review session, card wire aliases).
@@ -228,6 +228,9 @@ export type {
   CardBatchCreateRequestPayload,
   CardBatchCreateResponsePayload,
 } from './types/cards';
+
+// ── Domain-neutral card-metadata patch contract ───────────────────────────────
+export type { SharedCardMetadataPatch } from './types/shared-card-metadata';
 
 // ── Card-tree / forest-stats browse domain ────────────────────────────────────
 export type {

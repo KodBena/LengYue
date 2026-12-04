@@ -31,6 +31,7 @@ import CardTreeWidget from '../charts/CardTreeWidget.vue';
 import ForestTreeNav from './ForestTreeNav.vue';
 import ReviewSessionPanel from '../ReviewSessionPanel.vue';
 import CardMetadataPanel from '../CardMetadataPanel.vue';
+import GoCardMetadataFields from '../GoCardMetadataFields.vue';
 import TabWidget from '../chrome/TabWidget.vue';
 import HyperparamPromptModal, { type HyperparamValues } from '../modals/HyperparamPromptModal.vue';
 
@@ -678,10 +679,20 @@ onUnmounted(() => {
            this panel's own max-width change. -->
       <CardMetadataPanel
         v-if="selectedCard"
-        :card="selectedCard"
+        :card-id="String(selectedCard.id)"
+        :tags="selectedCard.tags"
+        :suspended="selectedCard.suspended"
         :disabled="cardMetadataSaving"
         @patch="handleCardMetadataPatch"
-      />
+      >
+        <template #domain-fields="{ disabled }">
+          <GoCardMetadataFields
+            :card="selectedCard"
+            :disabled="disabled"
+            @patch="handleCardMetadataPatch"
+          />
+        </template>
+      </CardMetadataPanel>
     </div>
 
     <HyperparamPromptModal ref="harnessModalRef" />

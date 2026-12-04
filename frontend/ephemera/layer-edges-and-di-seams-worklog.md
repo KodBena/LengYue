@@ -153,3 +153,15 @@ node scripts/perf-trace-parse.mjs /home/bork/w/vdc/chromium_profiles/full-stress
 - Disposition: keep #459 closed/unmerged. The extension-filter parameter only changes filename admission while the pipeline remains the SGF import service; the component extractions do not establish a domain-neutral typed panel; `DeltaApplier` remains fixed to `BoardState` / `NodeDelta` / `GameNode`; and `ReviewDomainAdapter` is instantiated as `BoardState` / `GoMoveInput` in the concrete host. The generic type parameters therefore do not yet define an independently substitutable second domain. Keybinding catalog splitting is data organization without a current second consumer.
 - Appended the full seam-by-seam reasoning and D1 disposition to `frontend/docs/notes/backlog-layer-edges-and-di-seams-2026-12-04.md` in commit `4e181df87ca6e103f4c5f9635ca7f98e2108820d`.
 - No PR state, base, comments, review requests, or source-branch refs were changed. No changes to `main`, `gne`, or PR #459 were made.
+
+
+---
+
+### 2026-12-04 — integrate current main after PR #523
+
+- Merge source: current `main` at `c21aff7ea527e8949d820594702c35af3e9a77b0`; feature-branch parent: `06165edda8e8b233aca25e9cb2b253ed8e592729`.
+- Reconcile the only overlapping paths, `frontend/FILES.md` and `frontend/src/types.ts`, additively: retain the current-main `SharedCardMetadataPatch` export and catalogue entry alongside the branch's chart contracts; index `lib/ports/board-confirmation.ts` beneath `lib/`, not beneath `types/`.
+- **Source-map correction:** the pre-integration branch patch had placed the `lib/ports/board-confirmation.ts` entry in the `types/` section of `FILES.md`. This was a path/ownership mismatch. The file map now records the directory under `src/lib/`, matching the actual file path. The chart contracts remain under `src/types/`.
+- Correct the D1 adopter-evidence conclusion in an append-only addendum to the backlog. PR #459's downstream generalized-knowledge-domain SPA is a documented second consumer; the earlier "no second consumer" rationale is retracted. PR #459 remains closed because its old `next`-based patch is stale and not a safe integration unit, while current domain-port work was freshly implemented in PR #523 and merged to `main`.
+- Pre-integration static workflow #107 passed on the original branch head `06165edda8e8b233aca25e9cb2b253ed8e592729`. The maintainer's PR description reports local validation on that branch, but no raw command output or pass count is present here. Static CI is required again on this merged tree; this record does not claim that it has passed yet.
+- This integration retains the branch's existing source changes and the independent changes already merged to `main`. Runtime verification for the final integrated tree remains subject to checks on the updated PR.

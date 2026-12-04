@@ -304,3 +304,18 @@ Do not treat the current six-commit branch as a merge candidate.
 This completes D1. It is separate from L1/L2: those four folder edges
 have now been corrected, and their local validation was subsequently
 reported by the maintainer as apparently successful.
+
+
+---
+
+## 8. Correction to D1 adopter evidence — 2026-12-04
+
+This addendum supersedes the statements in §7 (and earlier worklog entries) that no second-domain adopter existed or that no second consumer had validated these seams.
+
+That premise was incorrect. PR #459's own description identifies a downstream generalized-knowledge-domain SPA as the first adopter and records that its implementers validated the extractions before they were offered upstream. ADR-0003's Revisit-when #1 also records the generic flashcard fork as a real second-domain consumer. The downstream adopter is not an inference from the shape of the code; it is documented adoption evidence.
+
+Accordingly, **the absence of a second consumer is withdrawn as a rationale** for the earlier D1 disposition. The seam-by-seam comments in §7 remain a review of the particular July 2026 patch as it stood at that time; they must not be read as disproving the downstream adoption or as establishing that domain-boundary work has no consumer.
+
+PR #459 nevertheless remains closed and unmerged. That decision is about the staleness and incompleteness of that exact patch as an integration candidate: it targeted the now-vanished `next` base, current source contracts had materially evolved, and a fresh implementation against current `main` was the sound path. The six current domain ports were implemented afresh in PR #523, preserving present Go behavior and adding non-game contract witnesses, and PR #523 was merged to `main` at `c21aff7ea527e8949d820594702c35af3e9a77b0`.
+
+This correction does not change the L1/L2 disposition in §6. The confirmation-port and shared-chart-type work in this branch remains independent and is being integrated with the current `main` history. The correct conclusion is: the adopter exists; the old PR remains unsuitable for direct integration; the current port work is retained.

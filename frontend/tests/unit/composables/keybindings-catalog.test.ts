@@ -18,6 +18,9 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import {
   ACTIONS,
+  GENERIC_KEYBINDINGS,
+  GAME_TREE_KEYBINDINGS,
+  GO_KEYBINDINGS,
   KEYBINDINGS_REGISTRY,
   always,
   activeBoardExists,
@@ -172,6 +175,47 @@ describe('enabledWhen predicates', () => {
 // ── KEYBINDINGS_REGISTRY ship-time smoke ───────────────────
 
 describe('KEYBINDINGS_REGISTRY (ship-time smoke)', () => {
+  it('partitions each action exactly once without changing the historical registry order', () => {
+    const partitioned = [...GENERIC_KEYBINDINGS, ...GAME_TREE_KEYBINDINGS, ...GO_KEYBINDINGS];
+    const partitionedIds = partitioned.map(action => action.id);
+    expect(new Set(partitionedIds).size).toBe(partitioned.length);
+    expect(partitioned.length).toBe(20);
+    expect(GENERIC_KEYBINDINGS.map(action => action.id)).toEqual([
+      'review.nextCard', 'review.prevCard', 'card.mint',
+    ]);
+    expect(GAME_TREE_KEYBINDINGS.map(action => action.id)).toEqual([
+      'nav.next', 'nav.prev', 'nav.variationPrev', 'nav.variationNext',
+      'nav.home', 'nav.end', 'nav.toggleMainLine',
+    ]);
+    expect([...partitionedIds].sort()).toEqual(
+      KEYBINDINGS_REGISTRY.map(action => action.id).sort(),
+    );
+
+    expect(KEYBINDINGS_REGISTRY.every(action => partitioned.includes(action))).toBe(true);
+    expect(KEYBINDINGS_REGISTRY.map(action => action.id)).toEqual([
+      'nav.next',
+      'nav.prev',
+      'nav.variationPrev',
+      'nav.variationNext',
+      'nav.home',
+      'nav.end',
+      'nav.toggleMainLine',
+      'engine.ponderToggle',
+      'engine.swapLastActiveModel',
+      'engine.cycleModel',
+      'display.toggleMoveSuggestions',
+      'display.toggleMoveNumbers',
+      'display.toggleOwnershipContinuous',
+      'display.toggleOwnershipDots',
+      'display.toggleOwnershipLiveness',
+      'display.toggleOwnershipStencilCover',
+      'review.nextCard',
+      'review.prevCard',
+      'card.mint',
+      'board.pass',
+    ]);
+  });
+
   it('contains the 20 actions ACTIONS catalog declares', () => {
     expect(KEYBINDINGS_REGISTRY.length).toBe(Object.keys(ACTIONS).length);
     expect(KEYBINDINGS_REGISTRY.length).toBe(20);

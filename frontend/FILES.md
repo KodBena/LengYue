@@ -62,7 +62,8 @@ frontend/src/
 │       └── shared-chrome.css          [B1]  Shared chrome classes consumed across SFCs (settings disclosures, deck selector, SR-tab inputs, dark-input family, small toolbar buttons) — relocated 2026-06-11 from App.vue's unscoped style block so style ownership is explicit. (theme.css / style.css / palettes.css are substrate sheets predating this map's css coverage; rows accrue on touch per the normal cadence.)
 │
 ├── components/                              Vue SFCs. Thin renderers, minimum wiring to composables.
-│   ├── CardMetadataPanel.vue          [B3]  Inline-edit metadata panel for a single card (tags / numMoves / gamma / suspended / reset_prior).
+│   ├── CardMetadataPanel.vue          [B1]  Shared card metadata editor (tags / suspension); domain-specific fields are supplied via its named slot.
+│   ├── GoCardMetadataFields.vue       [B3]  Go/SRS-specific move-count, gamma, visits, analysis-config and reset-prior editor.
 │   ├── KeybindingRow.vue              [B1]  Per-action row in the Keybindings view — idle/capture/conflict state machine + Edit/Reset/Unbind buttons. (Machinery domain-free; imports the [B3] catalog only to supply findActionByKey's registry argument.)
 │   ├── KeybindingsView.vue            [B1]  Keybindings sub-tab: per-domain registry list + Reset-all + reserved-keys disclosure. (Machinery domain-free; walks the injected [B3] catalog and assumes its closed {nav, display, engine} domain-prefix set.)
 │   ├── KnobRegistryEditor.vue         [B1]  Cross-domain knob-registry editor — lists every scalar knob, grouped by domain (Phase 3b).
@@ -155,7 +156,8 @@ frontend/src/
 │   │   ├── HyperparamPromptModal.vue  [B1]  Bind-time prompt for deck-pipeline hyperparameters (defaults pre-filled, per-field validation).
 │   │   ├── LearnPathModal.vue         [B2]  "Learn this path" (wiki #8): depth/K/tag dialog, two-phase Explore (live tree growth, no minting) → Mint All (explicit batch confirm) flow, wired to useLearnPath.
 │   │   ├── LoginModal.vue             [B1]  Sign-in / register / switch-user / sign-out.
-│   │   ├── MintCardModal.vue          [B3]  Flashcard mint dialog (SGF → backend mint).
+│   │   ├── KomiCalibrationControls.vue [B3]  Go/KataGo mint-time komi calibration UI and per-card batch preparation adapter.
+│   │   ├── MintCardModal.vue          [B3]  Batch flashcard mint dialog; domain preparation is a typed named-slot capability.
 │   │   ├── PlayEngineModal.vue        [B3]  "Play vs engine" session manager: lists active sessions (start + current-head move) on the board with End buttons; start form for a new session at the current node.
 │   │   └── ResetAllKeybindingsModal.vue [B1] Destructive-confirm modal for the Keybindings sub-tab's Reset-all action.
 │   │
@@ -196,7 +198,7 @@ frontend/src/
 │
 ├── composables/                             Logic layer. Pure-ish functions over reactive refs.
 │   ├── useAppDialogs.ts               [B1]  Promise-based `confirm()`/`alert()`/`prompt()` replacing the 17 native call sites (ADR-0019 S14). Module-scoped `currentDialogRequest` signal (`ConfirmRequest | PromptRequest | null`) carrying its own `resolve` callback, same shape as `useSetupWizardSignal.ts` / `useMintDialogSignal.ts`; consumed by `AppConfirmDialog.vue` / `AppPromptDialog.vue`.
-│   ├── keybindings-catalog.ts         [B3]  The application's keybinding action catalog: `ACTIONS` ids, named `enabledWhen` predicates, `KEYBINDINGS_REGISTRY` decls dispatching domain verbs (useNavigation / analysisService / session-UI toggles). Structurally B3 via the analysis-service import, though entries are band-mixed *values* (nav.* B2; ponder + ownership overlays B3) — values-note per the timing.ts precedent. Id strings are the persisted-overrides contract (pinned by test); generic machinery lives in lib/keybindings.ts. ([B3] maintainer-confirmed 2026-06-12.)
+│   ├── keybindings-catalog.ts       [B3]  Ordered interleave of GENERIC_KEYBINDINGS (SRS/card), GAME_TREE_KEYBINDINGS (B2) and GO_KEYBINDINGS (B3); persisted ids and dispatch machinery remain in lib/keybindings.ts.
 │   ├── reactive-settle.ts             [B1]  waitForCondition — the reactive-settle bridge (resolve a promise when a reactive predicate flips true). Shared by the autonomous-SRS driver and the perf-scenario context.
 │   ├── useAutoNavigatePerf.ts         [B2]  Dev-only: dev-toolbar toggle wrapper (start/stop/isRunning) over the shared autonav loop core in perf/autonav.ts. Button gated to dev builds.
 │   ├── useAutoPopoverPerf.ts          [B1]  Dev-only: toggles a target popover open/closed at ~2/s (via useHoverPopover's force hook), emitting popover:open/close marks tagged with queue state — for the popover-toggle-cost measurement.
@@ -283,6 +285,7 @@ frontend/src/
 │   │   ├── useCardTreeHydration.ts    [B2]  Lazy-hydration walker over the render forest.
 │   │   ├── learn-path-policy.ts       [B2]  "Learn this path" (wiki #8) exploration-policy seam: pure `LearnPathPolicy` interface + `spineFirstPolicy` (ratified rows 706-708) — ranks candidates by `order` ascending, rank 1 = uncarded spine, ranks 2..K = carded deviations.
 │   │   ├── learn-path-pending-markers.ts [B2] Per-board "would be carded on mint all" NodeId registry (ledger row 718) — module-scope since LearnPathModal and TreeWidget are siblings; TreeWidget reads it as a prop-shaped ReadonlySet for the dashed pre-mint ring.
+│   │   ├── mint-batch-preparation.ts  [B3]  Typed capability contract for pre-submit transformations of the batch mint payload.
 │   │   ├── useLearnPath.ts            [B2]  "Learn this path" (wiki #8): `explore()` grows the board's live tree (spine-first, deviations recurse as their own subtree) from EXISTING ledger analysis, registering pre-mint markers — mints NOTHING; `confirmMint()` is the explicit, caller-driven batch mint with existing-card dedup. A position lacking analysis is a reported frontier, never silently truncated.
 │   │   ├── useCardMetadata.ts         [B2]  Effectful boundary for card-metadata edits (updateCardMetadata); shared by ReviewSessionPanel + ForestDirectory, which splice the returned card into their own state.
 │   │   ├── useCardTreeProjection.ts   [B2]  Pure projection: forest + active-set + manual-expand → role-annotated render forest.
@@ -325,7 +328,7 @@ frontend/src/
 │   │   └── tree-review-marker.ts      [B2]  Pure `isReviewStartNode` derivation for TreeWidget's review-start marker ring (sourced from `useReviewSession.startingNodeId`, zero I/O).
 │   │
 │   ├── library/                              SGF library surface composables.
-│   │   ├── useLibraryImport.ts        [B3]  File picker / directory picker / drag-drop with webkitGetAsEntry walk + chunked upload with progress.
+│   │   ├── useLibraryImport.ts        [B3]  Shared file-admission predicate across picker, directory walk and drop; SGF remains the default policy; chunked upload with progress.
 │   │   ├── useLibraryPlayerSuggest.ts [B1]  In-memory player-name autocomplete (frequency-ordered cache + substring filter).
 │   │   ├── useLibraryPreview.ts       [B3]  Selected-row state + lazy getGame + SGF parse + scrub navigation.
 │   │   ├── useLibraryQuery.ts         [B1]  Sparse-buffer pagination over /library/games with sort + filter + generation-counter race protection.
@@ -345,9 +348,11 @@ frontend/src/
 │   │
 │   ├── review/                               Spaced-repetition session.
 │   │   ├── blind-mode-prefs.ts        [B3]  Snapshot/restore owner for the session-UI prefs blind mode flips (showMoveSuggestions, treeExpanded): generic snapshot core + the review session's supplied key list. B3 via its store import and its consumer's vocabulary; the snapshot mechanism is band-agnostic in character (fork: lift the factory, re-supply keys).
+│   │   ├── go-review-adapter.ts      [B3]  Default Go/KataGo review-action and game-tree navigation adapter for LengYue's BoardState/query host.
+│   │   ├── review-domain-adapter.ts  [B1]  Non-game review-action contract over opaque state/action/attempt/analysis types; optional tree navigation is a separate capability.
 │   │   ├── useMinting.ts              [B3]  Mint flashcards from boards (Go-board → backend mint payload). `calibrateKomiOnDraft` runs the opt-in mint-time komi calibration and rewrites the draft SGF's `KM`.
 │   │   ├── useKomiCalibration.ts      [B3]  One-shot bounded evaluation for mint-time komi calibration: shared fresh-eval primitives → analyze the minted position → computeEvenKomi. Fails loudly (no silent uncalibrated fallback).
-│   │   └── useReviewSession.ts        [B3]  SR-session state machine: AWAITING_MOVE / INTERMISSION / FINISHED / REVIEWED (deck-repeat: goBack/goForward/jumpTo/retryCard over a module-scope per-visit snapshot map, visitSnapshots). Band-mixed (the ADR-0003 Revisit-#3 canary): the SR orchestration is game-class-portable; the per-move delta scoring is extracted to engine/analysis/review-scoring.ts — the first of ~4 Go seams named (sgf.parse in loadCard, applyGoMove, gtpToBoard follow-through remain inline), so the [B3] tag reflects the residue, not the whole.
+│   │   ├── useReviewSession.ts       [B3]  Store-backed SR state machine, snapshots and analysis orchestration; consumes the typed Go adapter by default and exposes review move-index navigation.
 │   │
 │   └── sgf/                                  SGF I/O.
 │       ├── loadIntoBoard.ts           [B2]  loadSgfIntoBoard — parse + overwrite an existing board + navigate-to-leaf. The bare load primitive (fail-loud); useDirtyBoardGuard wraps it with the confirm-modal, the perf context calls it directly.
@@ -362,7 +367,8 @@ frontend/src/
 │   ├── constants.ts                   [B3]  Board geometry, stone-radius ratio, label-band width, etc.
 │   ├── handicap.ts                    [B3]  Handicap-stone placement tables (19×19 N=2-9, 13×13 N=2-5, 9×9 N=2-4; GNU-Go-convention hoshi progression) + applyHandicap — places root AB stones via logic.ts's applySetup, sets turn/PL[W]/HA[n]/default KM. Refuses (HandicapOnStartedGameError) once the root has children.
 │   ├── helper.ts                      [B1]  Piecewise cubic Hermite interpolation (pure math).
-│   ├── navigator.ts                   [B3]  LCA-based game-tree traversal with setup-stone + capture tracking. (Maintainer-adjudicated target 2026-06-12: B2 — generic LCA traversal; the tag stays B3 as structural fact while the Go replay — stones/ko/captures/SGF setup-coord decode — is inlined in navigateTo. Tags record fact, not aspiration; lib/keybindings.ts precedent.)
+│   ├── navigator.ts                   [B3]  Go-board navigation adapter and branch-navigation operations; delegates cursor LCA traversal to tree-navigation.ts.
+│   ├── tree-navigation.ts              [B2]  Domain-neutral LCA cursor traversal over typed tree and delta-applier ports.
 │   ├── rules.ts                       [B3]  Pure Go rules engine (legality, captures, ko).
 │   ├── rulesets.ts                    [B3]  The four ruling-mandated named rulesets (AGA/Chinese/Japanese/Tromp-Taylor): RulesetName, total case-insensitive normalizeRuleset (sole RulesetName construction site), and rulesetToWireName (display name → KataGo wire spelling, single home).
 │   ├── sgf-loader.ts                  [B3]  SGF parser → GameNode forest. Root turn seeded from getInitialPlayer (PL[W] override for a handicap board; defaults 'B').
@@ -468,7 +474,8 @@ frontend/src/
 │   ├── knobs.ts                       [B1]  Knob-registry substrate vocabulary: KnobDecl with input/output/transform shapes, KnobRegistry, the consumer-claim state machine.
 │   ├── library.ts                     [B3]  SGF library domain projections (/library/* list rows, full game row, filters, import outcomes, sort vocabulary).
 │   ├── lineage.ts                     [B1]  Card-tree / forest-stats browse domain: lineage trees, RootGroup resolution, CardTreeNodeRole, CardTreeOverflowError (runtime class), ForestStat / TagStat — ForestStat's playerWhite/playerBlack metadata fields are the one game-record leakage.
-│   └── qeubo.ts                       [B1]  qEUBO calibration domain: experiment / status / pair / best projections, QeuboError (runtime class), QeuboBookmark.
+│   ├── qeubo.ts                       [B1]  qEUBO calibration domain: experiment / status / pair / best projections, QeuboError (runtime class), QeuboBookmark.
+│   └── shared-card-metadata.ts        [B1]  Narrow domain-neutral patch contract for shared tags / suspension fields.
 │
 ├── utils/                                   Small DOM / chrome helpers.
 │   ├── contrast-ratio.ts              [B1]  Pure WCAG 2.1 relative-luminance / contrast-ratio math over `#rrggbb` hex strings. Backs the high-contrast-text token choices in theme.css's `[data-theme="cluster"][data-contrast-text="on"]` block with a machine-checked test rather than hand-computed-and-trusted ratios.

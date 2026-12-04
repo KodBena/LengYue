@@ -4,9 +4,9 @@
   License: Public Domain (The Unlicense)
 -->
 <script setup lang="ts">
-import { ref, computed, onUnmounted } from 'vue';
+import { ref, computed, onUnmounted, shallowRef } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { store, pushSystemMessage } from '../../store';
+import { store } from '../../store';
 import { useMinting, compileMintGradingParameter, resolveBoardLineageAsBatchFallback } from '../../composables/review/useMinting';
 import { useMetadata } from '../../composables/auth-app/useMetadata';
 import { getSelectedNodeIds, removeFromSelection } from '../../composables/cards/mint-selection';
@@ -17,12 +17,15 @@ import { serializeActivePath } from '../../engine/sgf-writer';
 import { useModalKeyboard } from '../../composables/useModalKeyboard';
 import { useAppDialogs } from '../../composables/useAppDialogs';
 import type { BoardId, NodeId } from '../../types';
+import type {
+  MintBatchPreparationPort,
+  RegisterMintBatchPreparation,
+} from '../../composables/cards/mint-batch-preparation';
 import { INTERACTION_DISMISS_DELAY_MS } from '../../lib/timing';
 
 const { t } = useI18n();
 const dialogs = useAppDialogs();
 const {
-  calibrateKomiOnDraft,
   commitMintBatch,
   checkDuplicate,
   resetDuplicateCheck,
@@ -92,16 +95,24 @@ const dynamicQueryMode = ref(false);
 // Palette Override State
 const selectedPaletteId = ref<string>('active');
 
-// ── Komi calibration (opt-in, pedagogical) ───────────────────────────
-// The two controls appear only when an engine is connected — the same
-// `store.engine.status === 'connected'` predicate the keybindings
-// catalog's `engineConnected` uses. Strictly opt-in: the checkbox is
-// unchecked by default. The visits input prefills from the user setting
-// but per-mint edits do NOT write back to it (a local ref, not bound to
-// the store).
-const engineConnected = computed(() => store.engine.status === 'connected');
-const calibrateKomi = ref(false);
-const calibrationVisits = ref<number>(store.profile.settings.engine.katago.calibrationVisits);
+// MintCardModal owns the lifecycle and invocation point; the domain
+// component supplies its policy via a typed capability registered by
+// the named slot. A missing slot means no preparation step.
+const beforeMintBatchSubmit = shallowRef<MintBatchPreparationPort | null>(null);
+const registerBeforeSubmit: RegisterMintBatchPreparation = prepare => {
+  if (prepare === null) {
+    beforeMintBatchSubmit.value = null;
+    return;
+  }
+  if (beforeMintBatchSubmit.value !== null) {
+    throw new Error('MintCardModal: a batch-preparation capability is already registered.');
+  }
+  beforeMintBatchSubmit.value = prepare;
+};
+
+defineSlots<{
+  komiCalibration(props: { registerBeforeSubmit: RegisterMintBatchPreparation }): unknown;
+}>();
 
 const activeBoard = computed(() => draftBoardId.value ? store.boards.find(b => b.id === draftBoardId.value) : undefined);
 
@@ -191,13 +202,6 @@ defineExpose({
     draftBoardId.value = boardId;
     isOpen.value = true;
     tagInput.value = '';
-
-    // Reset calibration to its opt-in default each open; prefill the
-    // visits input from the current setting (per-mint edits don't
-    // write back). Batch-wide (ledger row 1063) — offered whenever an
-    // engine is connected, regardless of `mintNodeIds`'s size.
-    calibrateKomi.value = false;
-    calibrationVisits.value = store.profile.settings.engine.katago.calibrationVisits;
 
     // card-position-annotations Stage A: duplicate-position check —
     // only meaningful for a single card (a batch of N has N positions
@@ -371,12 +375,6 @@ async function submit() {
   if (!draftBoardId.value) { isLoading.value = false; return; }
   const boardIdForMint = draftBoardId.value;
 
-  // Tracks whether a requested calibration is still the in-flight step,
-  // so the catch can attribute the failure correctly: a throw while this
-  // is true is a CALIBRATION failure (calibration-failed message); a
-  // throw after it clears came from the mint itself (mint-failed alert
-  // only).
-  let calibrationPending = false;
   try {
     const board = store.boards.find(b => b.id === boardIdForMint);
     if (!board) throw new Error(`Mint card(s): board ${boardIdForMint} not found.`);
@@ -421,41 +419,11 @@ async function submit() {
       tags: draft.value.tags,
     });
 
-    // Komi calibration (opt-in, pedagogical; commissioner ruling,
-    // ledger row 1063: BATCH-WIDE, not size-gated). Applies to EVERY
-    // card in the batch — each calibrated to its OWN position (a
-    // fresh bounded evaluation per card, sequential: `calibrate`'s
-    // one-shot connection lifecycle is owned per call, and the walk is
-    // already a blocking step behind `isLoading`). `calibrateKomiOnDraft`
-    // rewrites `built.cards[i]`'s SGF komi so the minted card stores
-    // the even-game komi, already rounded to the nearest half-integer
-    // and clamped to KataGo's accepted [-150, 150] range — ~0.5 point
-    // from even is the best achievable and is never chased further
-    // (`engine/katago/komi-calibration.ts`). If ANY evaluation fails
-    // (engine disconnect, error packet, timeout), `calibrateKomiOnDraft`
-    // throws and we ABORT THE WHOLE MINT loudly (ADR-0002) — the catch
-    // below surfaces the failure and NO card is created (the batch
-    // call hasn't fired yet, so a mid-loop failure never leaves a
-    // partially-calibrated batch on the wire).
-    if (calibrateKomi.value && engineConnected.value) {
-      calibrationPending = true;
-      let clampedCount = 0;
-      for (let i = 0; i < built.cards.length; i++) {
-        const result = await calibrateKomiOnDraft(
-          boardIdForMint, built.cards[i], calibrationVisits.value, built.nodeOrder[i],
-        );
-        if (result.clamped) clampedCount++;
-      }
-      calibrationPending = false;
-      // System-log a batch-wide summary; name the clamped count when
-      // any card's computed komi fell outside KataGo's range so the
-      // user isn't surprised by an out-of-range adjustment.
-      pushSystemMessage(
-        'info',
-        clampedCount > 0
-          ? t('mint.komiCalibration.setBatchClamped', { n: built.cards.length, clamped: clampedCount })
-          : t('mint.komiCalibration.setBatch', { n: built.cards.length }),
-      );
+    // The modal constructs the single atomic batch; any domain-specific
+    // transformation is supplied through the typed named-slot port.
+    const prepareBatch = beforeMintBatchSubmit.value;
+    if (prepareBatch !== null) {
+      await prepareBatch({ boardId: boardIdForMint, batch: built });
     }
 
     await commitMintBatch(built);
@@ -465,15 +433,6 @@ async function submit() {
     close();
   } catch (err) {
     console.error('[Minting] Failed to create card(s):', err);
-    // A calibration failure aborts the mint loudly (ADR-0002) — surface
-    // it in the system log as an error so the user knows nothing was
-    // created and why, then fall through to the existing alert. Scoped
-    // to throws from the calibration step itself: a post-calibration
-    // batch-call failure must not be mislabelled as a calibration
-    // failure (coordinator gate correction, PR #434).
-    if (calibrationPending) {
-      pushSystemMessage('error', t('mint.komiCalibration.failed', { err: String(err) }));
-    }
     // A failed batch is transactional (backend rolls back the whole
     // request) — the selection is left INTACT for anything that made
     // it into the payload (no `removeFromSelection(...built.nodeOrder)`
@@ -582,32 +541,7 @@ async function submit() {
             <option v-for="p in palettes" :key="p.id" :value="p.id">{{ p.name }}</option>
           </select>
 
-          <!-- Komi calibration (opt-in, pedagogical). Shown only when an
-               engine is connected — commissioner ruling (ledger row
-               1063): calibration is a BATCH-WIDE option, applied per
-               card, each card evaluated at its OWN position
-               (`submit()`'s per-card loop) — no longer gated to a
-               single-card selection. The visits input is enabled only
-               when the checkbox is checked; its value is per-mint and
-               does not write back to the `engine.katago.calibrationVisits`
-               setting. -->
-          <template v-if="engineConnected">
-            <label>{{ $t('mint.field.calibrateKomi') }}</label>
-            <label class="checkbox-cell">
-              <input type="checkbox" v-model="calibrateKomi" class="calibrate-checkbox" />
-              <span class="hint">{{ $t('mint.komiCalibration.hint') }}</span>
-            </label>
-
-            <label>{{ $t('mint.field.calibrationVisits') }}</label>
-            <input
-              type="number"
-              v-model.number="calibrationVisits"
-              min="1"
-              step="100"
-              class="dark-input"
-              :disabled="!calibrateKomi"
-            />
-          </template>
+          <slot name="komiCalibration" :register-before-submit="registerBeforeSubmit" />
         </div>
 
         <!-- Tag Autocomplete -->

@@ -5,8 +5,9 @@
  * License: Public Domain (The Unlicense)
  */
 
-import type { BoardState, GameNode, NodeId, RootToCurrentPath, RootedPath } from '../types';
+import type { BoardState, GameNode, NodeDelta, NodeId, RootToCurrentPath, RootedPath } from '../types';
 import { getActiveVariationPath } from './util';
+import { navigateToInTree, type DeltaApplier, type TreeNavigationPort } from './tree-navigation';
 
 /**
  * Walks `targetId` back to root via `parent` and returns the lineage
@@ -47,100 +48,73 @@ export function rootToCurrentPrefix(path: RootedPath, indexInclusive: number): R
   return path.slice(0, indexInclusive + 1) as RootToCurrentPath;
 }
 
-export function navigateTo(state: BoardState, targetNodeId: NodeId): void {
-  if (state.currentNodeId === targetNodeId) return;
+const goTreeNavigationPort: TreeNavigationPort<BoardState, NodeId, GameNode, NodeDelta> = {
+  currentNodeId: state => state.currentNodeId,
+  pathTo: (state, nodeId) => getPath(state.nodes, nodeId),
+  nodeAt: (state, nodeId) => state.nodes[nodeId],
+  parentId: node => node.parent,
+  childIds: node => node.children,
+  deltaFor: node => node.delta ?? null,
+  setActiveChildIndex: (node, index) => { node.activeChildIndex = index; },
+  setCurrentNodeId: (state, nodeId) => { state.currentNodeId = nodeId; },
+  rememberDescendant: (state, ancestorId, targetId) => {
+    state.nodes[ancestorId].lastVisitedDescendant = targetId;
+  },
+};
 
-  const currentPath = getPath(state.nodes, state.currentNodeId);
-  const targetPath = getPath(state.nodes, targetNodeId);
-
-  let lcaIndex = 0;
-  while (
-    lcaIndex < currentPath.length &&
-    lcaIndex < targetPath.length &&
-    currentPath[lcaIndex] === targetPath[lcaIndex]
-  ) {
-    lcaIndex++;
-  }
-
-  // 1. Undo (Backwards from Current to LCA)
-  for (let i = currentPath.length - 1; i >= lcaIndex; i--) {
-    const node = state.nodes[currentPath[i]];
-    if (!node.delta) continue;
-
-    if (node.move && node.move.type === 'place') {
+const goDeltaApplier: DeltaApplier<BoardState, GameNode, NodeDelta, number> = {
+  undo(state, delta, node) {
+    if (node.move?.type === 'place') {
       delete state.stones[`${node.move.x},${node.move.y}`];
       const enemyColor = node.move.color === 'B' ? 'W' : 'B';
-      for (const capKey of node.delta.captures) {
+      for (const capKey of delta.captures) {
         state.stones[capKey] = enemyColor;
         state.captures[node.move.color] -= 1;
       }
     }
 
-    for (const [posKey, prevColor] of Object.entries(node.delta.setupOverwritten ?? {})) {
+    for (const [posKey, prevColor] of Object.entries(delta.setupOverwritten ?? {})) {
       if (prevColor === null) delete state.stones[posKey];
       else state.stones[posKey] = prevColor;
     }
 
-    state.koPoint = node.delta.prevKoPoint;
+    state.koPoint = delta.prevKoPoint;
     state.turn = node.move ? node.move.color : state.turn;
-  }
+  },
 
-  // 2. Replay (Forwards from LCA to Target)
-  const size = parseInt(state.nodes[state.rootNodeId].properties['SZ']?.[0] ?? '19', 10);
-  for (let i = lcaIndex; i < targetPath.length; i++) {
-    const node = state.nodes[targetPath[i]];
+  prepare(state) {
+    return parseInt(state.nodes[state.rootNodeId].properties['SZ']?.[0] ?? '19', 10);
+  },
 
-    if (node.parent) {
-      const parent = state.nodes[node.parent];
-      const childIdx = parent.children.indexOf(node.id);
-      if (childIdx !== -1) parent.activeChildIndex = childIdx;
-    }
-
-    if (!node.delta) continue;
-
-    // Apply Setup (Forward)
-    for (const posKey of Object.keys(node.delta.setupOverwritten ?? {})) {
+  redo(state, delta, node, boardSize) {
+    for (const posKey of Object.keys(delta.setupOverwritten ?? {})) {
       const [x, y] = posKey.split(',').map(Number);
-      const sgfCoord = String.fromCharCode(97 + x) + String.fromCharCode(97 + (size - 1 - y));
-      
+      const sgfCoord = String.fromCharCode(97 + x) + String.fromCharCode(97 + (boardSize - 1 - y));
+
       if (node.properties.AB?.includes(sgfCoord)) state.stones[posKey] = 'B';
       else if (node.properties.AW?.includes(sgfCoord)) state.stones[posKey] = 'W';
       else if (node.properties.AE?.includes(sgfCoord)) delete state.stones[posKey];
     }
 
-    // Apply Move (Forward)
     if (node.move) {
       const { x, y, color, type } = node.move;
       if (type === 'place') {
         state.stones[`${x},${y}`] = color;
-        for (const capKey of node.delta.captures) {
+        for (const capKey of delta.captures) {
           delete state.stones[capKey];
           state.captures[color] += 1;
         }
       }
       state.turn = color === 'B' ? 'W' : 'B';
     }
-    
-    state.koPoint = node.delta.newKoPoint;
-  }
 
-  state.currentNodeId = targetNodeId;
+    state.koPoint = delta.newKoPoint;
+  },
+};
 
-  // Branch-head write-through (2026-08-06 branch-switch-semantics veto):
-  // every ancestor of the new cursor position (root..target inclusive —
-  // `targetPath` was already computed above for the replay loop, no
-  // extra walk) remembers `targetNodeId` as the last node visited
-  // within ITS OWN subtree. This is a fact of moving the cursor, not a
-  // switch-time special case — writing it here, once, at the navigator's
-  // single choke point, is what lets `navigateVariation` /
-  // `navigateToggleMainLine` restore the exact node a branch was left
-  // at instead of always landing back on the branch's immediate child.
-  // See `GameNode.lastVisitedDescendant`'s doc comment (`types/game.ts`)
-  // for the field's contract and `resolveBranchTarget` below for the
-  // read-side validity check.
-  for (const ancestorId of targetPath) {
-    state.nodes[ancestorId].lastVisitedDescendant = targetNodeId;
-  }
+/** Go-board adapter over the domain-neutral tree traversal. */
+export function navigateTo(state: BoardState, targetNodeId: NodeId): void {
+  navigateToInTree(state, targetNodeId, goTreeNavigationPort, goDeltaApplier);
 }
 
 /**
