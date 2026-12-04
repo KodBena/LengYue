@@ -1,7 +1,7 @@
 /**
  * src/types.ts
  * Domain Modeling with Branded Types (Haskell-style Newtypes) — the
- * barrel over the per-domain type modules.
+ * barrel over the per-domain and shared cross-layer type modules.
  *
  * Split 2026-06-10 along the former single file's banner seams
  * (history-lessons audit §3.15; ADR-0007's type-catalogue exception:

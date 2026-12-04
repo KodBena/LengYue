@@ -456,7 +456,7 @@ frontend/src/
 │   ├── ko.json                        [B1]  Korean (LLM-drafted, native-speaker review pending).
 │   └── zh-CN.json                     [B1]  Simplified Chinese (LLM-drafted, native-speaker review pending).
 │
-├── types/                                   Per-domain type modules (2026-06-10 split of the former single-file types.ts; the barrel at src/types.ts re-exports all of them).
+├── types/                                   Per-domain and shared cross-layer type modules (2026-06-10 split of the former single-file types.ts; the barrel at src/types.ts re-exports all of them).
 │   ├── analysis-env.ts                [B2]  Analysis-palette / analysis-environment vocabulary (AnalysisPalette / ParameterMeta / AnalysisEnvironment) — the palette substrate is engine-analysis-coupled, not Go-specific.
 │   ├── app.ts                         [B1]  Application-shell value objects: the AuthState discriminated union + SystemMessage.
 │   ├── backend.ts                     [B1]  Generated OpenAPI types (committed; `npm run gen:api` rewrites).
