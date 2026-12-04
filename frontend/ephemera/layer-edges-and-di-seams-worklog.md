@@ -6,11 +6,12 @@
 
 - Repository: `KodBena/LengYue`.
 - Active branch: `refactor/frontend-layer-ports-2026-12-04`.
+- Latest verified branch HEAD: `c94a1610664018e76be61bedba1728a9dd0701ad` (worklog checkpoint recording the first capture review).
 - Base: `main` at `85031a1dbf3fc108a5e1323ffc1fed877cfaad49` (2026-12-04).
 - The branch was created directly from that immutable `main` head. The older `gne` branch was left untouched; it was 186 commits behind `main` at branch creation.
 - Target backlog: `frontend/docs/notes/backlog-layer-edges-and-di-seams-2026-12-04.md`.
 - This worklog is the execution record. Keep the top Resume section current and append chronological entries; do not rewrite historical entries.
-- No implementation or backlog edits have been made yet. The initial benchmark is deliberately required before changing source.
+- No implementation or backlog edits have been made yet. The first captures were made from the user's local `(main)` checkout; remote `main` was `85031a1dbf3fc108a5e1323ffc1fed877cfaad49`, but local SHA and dirty state remain unverified. The first parsed trace is under-loaded (12 `rb3:handler` spans), and the five-path parser command analyzed only its first argument. The initial performance baseline is therefore not accepted yet.
 
 ### Scope and ordering
 
@@ -28,7 +29,7 @@ Do not turn this into a general composable-to-component inversion. Preserve runt
 - Candidate homes are a dedicated chart-type module under `src/types/` and a small confirmation-port module under `src/lib/ports/`; finalize the exact names/contracts after checking all consumers and existing tests. No type signature is committed by this note.
 - The frontend strict build (`npm run build`) is the type-contract gate. The relevant tests are composable integration tests; read and follow `frontend/tests/CLAUDE.md`.
 
-### Performance evidence — baseline pending
+### Performance evidence — provisional captures; baseline not accepted
 
 ADR-0009 and ADR-0010 were consulted. These changes do not intentionally touch high-frequency reactive reads, rendering, chart algorithms, or the analysis packet path. A bounded before/after Chromium capture is still warranted as regression insurance.
 
@@ -39,35 +40,37 @@ ADR-0009 and ADR-0010 were consulted. These changes do not intentionally touch h
 - Run from `frontend/` with the repository-supported Node 26.x / npm environment and installed dependencies.
 - Keep the frontend dev server running (`npm run dev`, normally `http://localhost:5173`).
 - Backend and SELECTOR proxy must be available; the usual local endpoints are backend `127.0.0.1:8764` and SELECTOR WebSocket `ws://127.0.0.1:1235`.
-- The selected model substring `b10c128` must match exactly one advertised model. The capture fails loudly if it matches zero or multiple labels.
+- The maintainer's capture used model substring `trsh` (b6); the capture completed, which means the scenario found exactly one advertised model. Retain `trsh` for all before/after readings unless we deliberately restart the comparison with a different model.
 - Keep proxy `lookup_cache` disabled (default). The scenario calls `clearCache()` before analysis; the normalization protocol warns that this clears upstream engine cache, not the proxy replay cache.
 - Keep adaptive reevaluation off (the scenario default). Do not change the default fixture, visit budget, browser mode, or server topology between before/after readings.
 
-**Baseline capture (run now, before implementation):**
+**Existing capture paths — parse before deciding whether to recapture:**
 
-Terminal 1, from `frontend/`:
-
-```sh
-npm run dev
+```text
+/home/bork/w/vdc/chromium_profiles/full-stress-2026-12-04T04-02-25-769Z.json
+/home/bork/w/vdc/chromium_profiles/full-stress-2026-12-04T04-02-53-808Z.json
+/home/bork/w/vdc/chromium_profiles/full-stress-2026-12-04T04-04-29-582Z.json
+/home/bork/w/vdc/chromium_profiles/full-stress-2026-12-04T04-05-04-672Z.json
+/home/bork/w/vdc/chromium_profiles/full-stress-2026-12-04T04-06-27-661Z.json
 ```
 
-Terminal 2, also from `frontend/`, run exactly three separate captures:
+The user's first trace completed 100 navigation steps but produced only 12 `rb3:handler` spans (plus 4 `rb3:firstBump` marks), far below the historical 2026-06-01 sanity capture's 137 handlers. It is not accepted as a streaming-analysis baseline. The 503 request URL is still unknown.
+
+**Parser contract:** `perf-trace-parse.mjs` accepts one trace path per invocation; extra positional arguments are ignored. Parse all five existing traces with:
 
 ```sh
-node scripts/perf-capture.mjs full-stress --model b10c128 --proxy-url ws://127.0.0.1:1235
-node scripts/perf-capture.mjs full-stress --model b10c128 --proxy-url ws://127.0.0.1:1235
-node scripts/perf-capture.mjs full-stress --model b10c128 --proxy-url ws://127.0.0.1:1235
+for f in /home/bork/w/vdc/chromium_profiles/full-stress-2026-12-04T04-02-25-769Z.json \
+         /home/bork/w/vdc/chromium_profiles/full-stress-2026-12-04T04-02-53-808Z.json \
+         /home/bork/w/vdc/chromium_profiles/full-stress-2026-12-04T04-04-29-582Z.json \
+         /home/bork/w/vdc/chromium_profiles/full-stress-2026-12-04T04-05-04-672Z.json \
+         /home/bork/w/vdc/chromium_profiles/full-stress-2026-12-04T04-06-27-661Z.json; do
+  node scripts/perf-trace-parse.mjs "$f"
+done
 ```
 
-The harness defaults to headless system Chromium at `/usr/bin/chromium`, uses its generated 100-move fixture and 1,000 visits per turn, clears the engine cache, runs a full-game range query while autonav advances and the queue popover is toggled, then tears down the query and temporary board. It writes each trace to `~/w/vdc/chromium_profiles/` and prints the exact path.
+The harness uses its generated 100-move fixture and 1,000 visits per turn, clears the engine cache, runs a full-game range query while autonav advances and the queue popover is toggled, then tears down the query and temporary board. It writes traces to `~/w/vdc/chromium_profiles/`. The user-provided `trsh` model differs from the original suggestion but is acceptable as long as it remains fixed between before/after states.
 
-Parse each of the three exact paths printed by the capture command:
-
-```sh
-node scripts/perf-trace-parse.mjs /exact/path/to/full-stress-....json
-```
-
-Send back the three capture paths and parser summaries (or the parser output files). Record runtime/machine details and any console/page errors too. The assistant does not have the user's local checkout, backend/proxy processes, Chromium runtime, or trace files and must not claim to have run these measurements.
+The assistant does not have the user's local checkout, backend/proxy processes, Chromium runtime, or trace files and must not claim to have run these measurements.
 
 **Comparison protocol:**
 
@@ -89,12 +92,12 @@ Send back the three capture paths and parser summaries (or the parser output fil
 
 ### Executable resume sequence
 
-1. Run the three baseline `full-stress` captures above from this branch and return the exact paths plus parser summaries.
-2. Append those observations here with the tested branch HEAD and runtime/machine context.
-3. Inspect the existing guard tests and all consumers, finalize the two port signatures and chart-type module, then implement L1 and L2 as separate, reviewable work units.
-4. Run strict build and the focused composable integration tests; inspect the diff and relevant static CI.
-5. Repeat the three `full-stress` captures on the resulting source revision, compare scenario proxies first, and append the before/after evidence and limitations.
-6. Refresh this Resume section and append a dated checkpoint before handing off. Leave PR #459 untouched until L1 and L2 are resolved.
+1. Parse the five existing trace files one at a time using the loop above; return the summaries for every trace.
+2. Identify the URL that returned HTTP 503 and provide local `git rev-parse HEAD`, `git status --short`, Node version, and Chromium version.
+3. Decide whether those captures have comparable, sufficient packet volume. If not, choose and record a fixed longer fixture or repair the stack before capturing a fresh baseline; do not silently change workload between before/after states.
+4. Once a baseline is accepted, inspect the existing guard tests and all consumers, finalize the two port signatures and chart-type module, then implement L1 and L2 as separate, reviewable work units.
+5. Run strict build and the focused composable integration tests; inspect the diff and relevant static CI.
+6. Repeat the accepted capture protocol on the resulting source revision, compare scenario proxies first, and append the before/after evidence and limitations. Leave PR #459 untouched until L1 and L2 are resolved.
 
 ## Chronological log
 
