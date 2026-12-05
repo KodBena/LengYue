@@ -33,5 +33,7 @@
 - Revised the work order to distinguish rationale from mandate. Existing UI variation is now treated as potentially inconsistent behavior to investigate, not as justification by itself. The work order gives engineers explicit latitude to resolve clear adjacent defects in-passing, and requires evidence-backed escalation when the issue is broader or ambiguous.
 - Added frontend/scripts/run-static-remediation-audit.mjs. It pins jscpd 5.4.3, Knip 6.50.0, and ast-grep 0.51.3; fetches tools through npm exec without modifying project dependencies; captures full command/stdout/stderr/result records; continues after individual collector failures; and writes a timestamped report under frontend/ephemera/static/.
 - Updated the static-tooling dispatch to use the runner and explain its SFC, Knip, and ast-grep coverage boundaries.
+- Hardened the runner so a per-step directory or log-write failure is recorded as that step's failure without stopping later collectors. Interim summaries report running until the full collection completes.
+- Checked the runner's JavaScript syntax; did not execute the collectors because this context has no repository checkout and only Node 22.
 - No source tests, typecheck, lint, build, performance captures, or static tooling were run. The runner is committed but awaits maintainer execution under Node 26.x.
 - Attempted to obtain a local repository checkout for the canonical doc-graph generator; the environment could not resolve github.com. The graph refresh remains outstanding rather than claimed complete.
