@@ -10,7 +10,7 @@
 - `frontend/FILES.md` describes the shared component lifecycle and separate app-wide FIFO owner.
 - Latest exact-head hosted CI: run [47572799146](https://github.com/KodBena/LengYue/actions/runs/47572799146), completed successfully on `20fcf42a75aa54d1ddf6c832744df9140c91bfa2`. Full configured suite: 310 test files passed, 3 skipped; 3,761 tests passed, 8 skipped. Both VM User Timing regressions, request-counter contract, strict Vue typecheck, ESLint, and production build also passed.
 - The latest source/test CI run before the ownership-map documentation update was [47572659012](https://github.com/KodBena/LengYue/actions/runs/47572659012), success on `b79ca15ae91dfe78936a534031c46a64e1565cc5`; the later 47572799146 run also passed all gates.
-- PR: [#527 — refactor(frontend): type promise modal lifecycles (WU-03)](https://github.com/KodBena/LengYue/pull/527), base `main`, latest reviewed code/documentation head before this worklog reconciliation `20fcf42a75aa54d1ddf6c832744df9140c91bfa2`. It is still draft pending final record/CI reconciliation.
+- PR: [#527 — refactor(frontend): type promise modal lifecycles (WU-03)](https://github.com/KodBena/LengYue/pull/527), base `main`, source head `9afa2ee21e02978f2bf0dbb4dd8368d9a0e3cf5a`. It is marked ready for review, open, mergeable, and unmerged.
 - Environment: no mounted LengYue checkout in this session; no local npm commands are claimed. Verification evidence is the hosted workflow above.
 - No merge has been requested or performed. Do not mark WU-03 complete in the work order until an explicitly authorized successful merge.
 
@@ -267,4 +267,12 @@
 - Exact code/test gate passed in [run 47572659012](https://github.com/KodBena/LengYue/actions/runs/47572659012) on `b79ca15ae91dfe78936a534031c46a64e1565cc5`. It completed both VM User Timing regression variants, the WU-02 request-counter signal contract, all configured Vitest tests (310 files passed, 3 skipped; 3,761 tests passed, 8 skipped), `vue-tsc -b`, `eslint .`, and the production build.
 - The subsequent ownership-map documentation update is included in [run 47572799146](https://github.com/KodBena/LengYue/actions/runs/47572799146), which also completed successfully on `20fcf42a75aa54d1ddf6c832744df9140c91bfa2` with all the same workflow steps passing.
 - PR #527 is open against `main`, 10 commits ahead and 0 behind at the time of this record. It has not been merged. WU-03 remains unchecked pending review and explicit merge authorization.
+
+
+
+### 2026-12-05 — PR #527 marked ready for review; merge withheld
+
+- Rechecked the final source/documentation head `9afa2ee21e02978f2bf0dbb4dd8368d9a0e3cf5a` against `main`: 11 commits ahead, 0 behind. The latest exact-head `frontend-static-ci` run [47572956037](https://github.com/KodBena/LengYue/actions/runs/47572956037) completed successfully, including all 310 passing test files, the three configured skips, all 3,761 passing tests, eight configured skips, both VM User Timing variants, the request-counter witness, Vue typecheck, ESLint, and production build.
+- Updated PR #527's description to cite that exact-head evidence, then marked it ready for review. GitHub confirmed `draft: false`, `state: open`, `mergeable: true`, `merged: false`, base `main`, and the same source head.
+- No merge was performed. The WU-03 work-order checkbox remains `[ ]` pending review and explicit merge authorization.
 
