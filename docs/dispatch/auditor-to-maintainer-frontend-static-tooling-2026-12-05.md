@@ -62,7 +62,7 @@ jscpd 5.4.3 is the Rust implementation and supports Vue as a distinct SFC format
 
 Knip's built-in Vue compiler is a lightweight import extractor, not the Vue SFC compiler. It can contribute imports to the module graph, but exports declared inside \`.vue\` files may not be analyzed. Treat those findings as incomplete; do not delete a component or exposed member based on Knip alone.
 
-**ast-grep 0.51.3** runs separate TypeScript and JavaScript rules for ResizeObserver, MutationObserver, ECharts initialization, Error instance checks, Promise construction, event-listener registration/removal, zero-initialized refs, and timeout acquisition. Each scan emits structured JSON. A hit is syntax evidence only; it is not proof of an ownership leak, duplicate policy, or safe common contract.
+**ast-grep 0.51.3** runs separate TypeScript and JavaScript rules for ResizeObserver, MutationObserver, ECharts initialization, Error instance checks, Promise construction, event-listener registration/removal, zero-initialized refs, and timeout acquisition. Each scan emits structured JSON and runs `--inspect summary`; its stderr report records the scanner's file-discovery/skip counts. A hit is syntax evidence only; it is not proof of an ownership leak, duplicate policy, or safe common contract.
 
 The runner inventories Vue SFC files but does not pass them to ast-grep as if they were TypeScript. jscpd's Vue parser covers SFC clone families; the SFC inventory exposes the remaining source-level review surface rather than pretending it was AST-scanned.
 
