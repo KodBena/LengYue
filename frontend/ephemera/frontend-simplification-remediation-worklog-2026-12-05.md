@@ -2,16 +2,17 @@
 
 - Repository: KodBena/LengYue
 - Active source branch: `refactor/frontend-WU-02-request-counter-signal` (WU-02 in progress; retained independently from WU-01).
-- Work unit status: **WU-01 complete; WU-02 in progress and unchecked** in the authoritative work order.
+- Work unit status: **WU-01 complete; WU-02 implementation committed but not verified or merged**. The authoritative WU-02 checkbox remains unchecked.
 - Starting point: `main` at `69126c28bbb1922e9f5707d9d943c748b9fcdca0`.
+- WU-02 contract checkpoint: `2af4260f08ffdc76c71dee73b444b0ebe36c680a`.
+- WU-02 implementation commit: `f53fd2774e0b63e49055813c971152704f3fa445` — `refactor(frontend): share readonly request counter signal`.
 - Pull request: not opened yet.
-- Typed contract: `RequestCounterSignal` exposes `count: Readonly<Ref<number>>` and `increment(): void`; each factory call owns its own private mutable counter, and `readonly()` wraps the exported view to enforce runtime read-only behavior while preserving Vue reactivity.
-- Defect class: the same request-counter mechanism is independently implemented in two modules, and each public `Readonly<Ref<number>>` view aliases a mutable ref at runtime.
-- Operational lapse: no common owner existed, and tests checked increments only—not independent factory instances or runtime read protection. The executive response is the shared factory plus tests over the generic contract and both module-level adapters.
-- Public API preservation: `mintDialogRequestCount`, `requestMintDialog()`, `passRequestCount`, and `requestPass()` remain; `useSetupWizardSignal` stays distinct because it represents boolean open/close level state, not repeatable requests.
-- Verification tier: Tier-3 integration tests because the contract includes actual Vue `readonly()`, `watch()`, and observable ref behavior. Existing keybinding-catalog and pass-mid-game tests remain witnesses.
-- Environment/verification: no LengYue checkout is mounted in this session. Hosted `frontend-static-ci` typecheck/lint/build do not run the new test or the full suite. Local targeted and full configured Vitest runs remain required before merge; no result is claimed.
-- Next: implement the new Band-1 helper, adapt both modules, add integration witnesses, update `frontend/FILES.md`, inspect the diff, and open a draft PR only after the code is self-reviewed. Do not mark WU-02 complete until all evidence is obtained and merged.
+- Typed contract: `RequestCounterSignal` exposes `count: Readonly<Ref<number>>` and `increment(): void`; every factory call owns a fresh private mutable ref, exposes only Vue's runtime-readonly proxy, and freezes the returned capability object.
+- Implementation: new `frontend/src/lib/request-counter-signal.ts`; `useMintDialogSignal.ts` and `board/usePassSignal.ts` delegate to independent factory instances while preserving `mintDialogRequestCount`, `requestMintDialog()`, `passRequestCount`, and `requestPass()`; `frontend/FILES.md` records the helper and adapters.
+- New Tier-3 witness: `frontend/tests/integration/request-counter-signal.test.ts` tests factory independence, runtime read-only enforcement, Vue watch delivery, and adapter independence. Existing mint-counter, keybinding-catalog, and pass-mid-game tests remain unchanged as additional witnesses.
+- Source census: the pre-change AST census and GitHub code search identified exactly the two duplicated source initializations in the modules now adapted; the committed diff removes both and adds one factory-owned `ref(0)`. GitHub code-search results after the branch commit still point to `main`, so they are baseline evidence, not a branch-head search result.
+- Verification: **not run in this session** — no local checkout is mounted. Hosted static CI can check TypeScript, ESLint, and build, but its workflow does not execute the newly added integration test or the full configured suite. The targeted Tier-3 test and full configured Vitest suite remain mandatory before merge.
+- No WU-02 checkbox has been changed. Do not mark complete until the behavior test and required suite verification are evidenced, the PR is merged, and the final source census/log are reconciled.
 
 ## Chronology
 
@@ -168,3 +169,16 @@
 - **Environment boundary:** this session has no LengYue checkout mounted and the prior worklog records that this environment cannot resolve GitHub for a local clone. No local Node/npm commands can be run here. The hosted `frontend-static-ci` workflow runs two other VM User Timing integration regressions, typecheck, lint, and build; it does not execute this new behavior test or the full configured suite. Those test results remain open proof obligations; no green result is inferred from static CI.
 - No WU-02 source implementation or test has been authored before these two answers were recorded. The work-order checkbox remains unchecked.
 - Next: add the Band-1 factory and `frontend/FILES.md` entry; adapt both modules without changing their public exports; add Tier-3 behavior tests; inspect the full changed-file diff and source search; use hosted CI for static checks and require a maintainer-run targeted/full suite before merge.
+
+
+### 2026-12-05 — WU-02 implementation committed; verification outstanding
+
+- Implemented `frontend/src/lib/request-counter-signal.ts` as the sole common owner. Its `RequestCounterSignal` interface exposes a readonly reactive count plus an explicit `increment(): void`; each factory call creates a new private `ref(0)`, exposes `readonly(count)`, and freezes the returned capability object.
+- Replaced the duplicated counter construction and mutation in `useMintDialogSignal.ts` and `board/usePassSignal.ts` with two independent factory instances. Preserved all four existing public export names and left the boolean `useSetupWizardSignal` outside this abstraction.
+- Added Tier-3 integration coverage for two independent instances, Vue's runtime-readonly proxy, observer delivery across increments, and independent mint/pass module adapters. Watchers are explicitly stopped in `finally`.
+- Updated `frontend/FILES.md` in the same commit, recording the shared [B1] helper and both adapters' ownership.
+- Implementation commit: `f53fd2774e0b63e49055813c971152704f3fa445`. The diff was fetched and inspected; it contains the five intended paths only. The new helper contains the only new `ref(0)` implementation; both old modules now delegate through `increment()`.
+- Baseline duplicate census: the preserved ast-grep TypeScript report and pre-change source search found the two and only two live `requestCount: Ref<number> = ref(0)` initializations, in these modules. The post-commit GitHub code-search index continued to return links at the old `main` SHA and was not misrepresented as a search of the feature branch.
+- **Not run:** targeted Vitest, full configured Vitest suite, `vue-tsc -b`, ESLint, and production build. This session has no mounted repository checkout. The hosted static workflow does not execute the new integration test or the full suite. No test/build pass is claimed.
+- The WU-02 checkbox remains unchecked. Next: open a draft PR, inspect CI at the exact PR head, obtain the maintainer's Node-26 targeted integration-test and full-suite results, correct any demonstrated defects, and only then consider merge/closure.
+
