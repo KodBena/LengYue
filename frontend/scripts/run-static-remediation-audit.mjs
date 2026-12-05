@@ -64,6 +64,7 @@ function persistSummary(finalized = false) {
     runId,
     startedAt,
     finishedAt: finalized ? new Date().toISOString() : null,
+    complete: finalized,
     repositoryCommit: steps.find((step) => step.id === 'git-revision')?.stdout?.trim() || null,
     nodeVersion: process.version,
     nodeRuntimeSupported: nodeMajor === 26,
@@ -71,7 +72,7 @@ function persistSummary(finalized = false) {
     osRelease: release(),
     toolVersions,
     coverageWarnings,
-    status: failedSteps.length === 0 && nodeMajor === 26 ? 'passed' : 'failed',
+    status: !finalized ? 'running' : (failedSteps.length === 0 && nodeMajor === 26 ? 'passed' : 'failed'),
     failedSteps: failedSteps.map((step) => ({
       id: step.id,
       exitCode: step.exitCode,
