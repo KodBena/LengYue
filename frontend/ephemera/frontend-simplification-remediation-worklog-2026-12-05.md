@@ -1,18 +1,18 @@
 ## Resume here
 
 - Repository: KodBena/LengYue
-- Active source branch: `refactor/frontend-WU-02-request-counter-signal` (WU-02 in progress; retained independently from WU-01).
-- Work unit status: **WU-01 complete; WU-02 implementation committed but not verified or merged**. The authoritative WU-02 checkbox remains unchecked.
+- Completed source branch: `refactor/frontend-WU-02-request-counter-signal` (merged; retained on the remote for traceability).
+- Work unit status: **WU-01 and WU-02 complete**. WU-02 is checked in the authoritative work order after PR #526 merged.
 - Starting point: `main` at `69126c28bbb1922e9f5707d9d943c748b9fcdca0`.
 - WU-02 contract checkpoint: `2af4260f08ffdc76c71dee73b444b0ebe36c680a`.
 - WU-02 implementation commit: `f53fd2774e0b63e49055813c971152704f3fa445` — `refactor(frontend): share readonly request counter signal`.
-- Pull request: [#526 — refactor(frontend): share readonly request counter signal](https://github.com/KodBena/LengYue/pull/526), open as draft.
+- Pull request: [#526 — refactor(frontend): share readonly request counter signal](https://github.com/KodBena/LengYue/pull/526), merged on 2026-12-05.
 - Typed contract: `RequestCounterSignal` exposes `count: Readonly<Ref<number>>` and `increment(): void`; every factory call owns a fresh private mutable ref, exposes only Vue's runtime-readonly proxy, and freezes the returned capability object.
 - Implementation: new `frontend/src/lib/request-counter-signal.ts`; `useMintDialogSignal.ts` and `board/usePassSignal.ts` delegate to independent factory instances while preserving `mintDialogRequestCount`, `requestMintDialog()`, `passRequestCount`, and `requestPass()`; `frontend/FILES.md` records the helper and adapters.
 - New Tier-3 witness: `frontend/tests/integration/request-counter-signal.test.ts` tests factory independence, runtime read-only enforcement, Vue watch delivery, and adapter independence. Existing mint-counter, keybinding-catalog, and pass-mid-game tests remain unchanged as additional witnesses.
 - Source census: the pre-change AST census and GitHub code search identified exactly the two duplicated source initializations in the modules now adapted; the committed diff removes both and adds one factory-owned `ref(0)`. GitHub code-search results after the branch commit still point to `main`, so they are baseline evidence, not a branch-head search result.
 - Verification: hosted workflow [47568548783](https://github.com/KodBena/LengYue/actions/runs/47568548783) passed on PR code/workflow head `c69faa87c93e006814c370045950937cdc13f2fd`. It passed the locked install, both VM User Timing regressions, the new focused integration test (1 file / 2 tests passed), the full configured suite (308 files passed, 3 skipped; 3,750 tests passed, 8 skipped; 24.36s), `vue-tsc -b`, ESLint, and production build. No local checkout is mounted; evidence is from the hosted Node 26.13.1 / npm 11.20.0 run. `npm ci` printed one low-severity advisory; this PR changes no dependencies, so it remains outside WU-02.
-- No WU-02 checkbox has been changed. Do not mark complete until the behavior test and required suite verification are evidenced, the PR is merged, and the final source census/log are reconciled.
+- Merge commit: `e53fa6ec8bce833ca5dbac27a510b35a84902c78`; its parents are the original `main` base and reviewed PR head `50c552f2395c7b4526daab140eedf2a5cce6540f`. The eight branch commits are preserved beneath the ordinary merge commit; no squash, rebase, or forced update was used.
 
 ## Chronology
 
@@ -216,3 +216,12 @@
 - The first full run's detailed job log was retrieved and inspected, including the focused test output and full-suite summary. This supersedes the earlier log-download 404 encountered on the prior targeted-only run.
 - PR #526 is 7 commits ahead of its original `main` base and 0 behind. The WU-02 checkbox remains unchecked because the unit is not merged. The PR remains open; final disposition awaits maintainer review/merge.
 
+
+
+### 2026-12-05 — WU-02 merged and closed
+
+- Final pre-merge state was rechecked: PR #526 was open, non-draft, mergeable, based on `main` SHA `69126c28bbb1922e9f5707d9d943c748b9fcdca0`, and pointed at `50c552f2395c7b4526daab140eedf2a5cce6540f`. The final PR-head workflow [47568793259](https://github.com/KodBena/LengYue/actions/runs/47568793259) completed successfully on that exact head. It included the focused request-counter test, full configured suite, both VM User Timing regressions, typecheck, lint, and production build.
+- The full configured-suite evidence is detailed in the preceding entry: 308 test files passed, 3 skipped; 3,750 individual tests passed, 8 skipped; 24.36s. The user additionally reported a separate local `npm run test:run` with no regression and browser exercising of both pass and mint flows without observed regression. This is recorded as the maintainer's manual report, not as an independently captured browser artifact.
+- Merged PR #526 using GitHub's normal `merge` method with expected PR head `50c552f2395c7b4526daab140eedf2a5cce6540f`. GitHub returned `merged: true`, merge commit `e53fa6ec8bce833ca5dbac27a510b35a84902c78`. The original eight PR commits remain in history; no squash, rebase, or force operation occurred.
+- Updated the authoritative work order on `main`: `- [x] WU-02 complete`. That record update is commit `b445257e6c1f1c7c67c35b768600e1e6ffc8d461`.
+- WU-02 is complete. The retained branch name is `refactor/frontend-WU-02-request-counter-signal`; PR #526 is closed/merged. The work-order checkbox was changed only after the successful merge.
