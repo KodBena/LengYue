@@ -174,7 +174,7 @@ export function useAppDialogs() {
 
   function confirm(options: ConfirmDialogOptions): Promise<boolean> {
     return new Promise<boolean>((resolve) => {
-      const request: ConfirmRequest = Object.freeze({
+      const request: ConfirmRequest = Object.freeze<ConfirmRequest>({
         id: createDialogRequestId(),
         kind: 'confirm',
         title: options.title ?? '',
@@ -189,7 +189,7 @@ export function useAppDialogs() {
 
   function alert(options: AlertDialogOptions): Promise<void> {
     return new Promise<void>((resolve) => {
-      const request: ConfirmRequest = Object.freeze({
+      const request: ConfirmRequest = Object.freeze<ConfirmRequest>({
         id: createDialogRequestId(),
         kind: 'confirm',
         title: options.title ?? t('dialogs.alert.defaultTitle'),
@@ -204,7 +204,7 @@ export function useAppDialogs() {
 
   function prompt(options: PromptDialogOptions): Promise<string | null> {
     return new Promise<string | null>((resolve) => {
-      const request: PromptRequest = Object.freeze({
+      const request: PromptRequest = Object.freeze<PromptRequest>({
         id: createDialogRequestId(),
         kind: 'prompt',
         title: options.title ?? '',

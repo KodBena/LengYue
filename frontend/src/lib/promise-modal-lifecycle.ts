@@ -60,7 +60,11 @@ export function createPromiseModalLifecycle<Input, Result>(): PromiseModalLifecy
   const state = computed<PromiseModalState<Input>>(() => {
     const current = ownedState.value;
     if (current.status === 'closed') return CLOSED;
-    return Object.freeze({ status: 'pending', input: current.input });
+    const pendingState: PromiseModalState<Input> = {
+      status: 'pending',
+      input: current.input,
+    };
+    return Object.freeze(pendingState);
   });
 
   function open(input: Input): Promise<Result> {
