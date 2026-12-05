@@ -3,26 +3,16 @@
 - **Repository:** KodBena/LengYue
 - **Active source branch:** `refactor/frontend-WU-01-error-message-boundary`
 - **Base branch / starting SHA:** main / `165bd6d482a8f6929d2fd9633ef1ee0d2d05442a`
-- **Latest verified source HEAD:** starting revision above; current branch HEAD advances with the worklog checkpoint immediately following this entry.
+- **Current branch HEAD before implementation:** `c84585b01b22f0e2069eb133a2dd199237d2d05e`
 - **Pull request:** none yet.
-- **Active work unit:** WU-01 — one error-to-message boundary. The work-order checkbox remains `[ ]` until the implementation or evidence-backed disposition is merged and all §5 proof obligations are recorded.
-- **Scope and invariants:** consolidate only equivalent `unknown → message string` conversion. Preserve each caller's translation, logging, notification, retry, and domain context. Preserve existing Error/non-Error semantics unless an evidenced defect justifies a documented correction. Do not rewrite error classification, error identity, wrapping/rethrow, or deduplication-key behavior merely because it contains `instanceof Error`.
-- **Authoritative work order:** [frontend simplification remediation](../../docs/notes/audit/frontend-simplification-remediation-work-order-2026-12-05.md)
-- **Static-tooling dispatch:** [auditor-to-maintainer instructions](../../docs/dispatch/auditor-to-maintainer-frontend-static-tooling-2026-12-05.md)
-- **Preserved static census:** [2026-12-05T00-39-31-801Z-67325](static/2026-12-05T00-39-31-801Z-67325/README.md), source revision `54df4f2b7d230e3cc80c4070dac1036e4a5b3300`; TypeScript AST rule returned 29 `instanceof Error` matches; JavaScript rule returned none. Vue SFCs are outside that AST scan, so this is not a complete migration inventory.
-- **Environment limitation:** the current execution container has no repository checkout and cannot resolve `github.com`; no local frontend test, typecheck, lint, or build has been run. This remains unverified, not green.
-- **Other workstream context:** PR #524 commissioned the work order and static runner. Its documentation graph refresh was previously outstanding; it is not part of WU-01 unless this unit's documentation structure changes.
-- **Design status:** the helper's name/location, coercion failure semantics, call-site inventory, and both defect-reflex answers remain under investigation. No source changes have been made.
-
-### Resume sequence
-
-1. Read the work order, dispatch, root/frontend/test guidance, and applicable ADRs in full.
-2. Inspect every candidate source file in full; distinguish pure message extraction from error classification, identity, wrapping, and deduplication.
-3. Before editing, record the generalized defect class and type-level correction, then the operational lapse, and settle the pure helper contract including unusual string-conversion behavior.
-4. Add unit tests for Error, subclass/empty message, non-Error primitives/objects, null, undefined, and unusual or throwing conversion behavior; use the unit tier for the pure function.
-5. Migrate only equivalent call sites, update `frontend/FILES.md` if a new source file is created, and retain all contextual side effects at their current owners.
-6. Obtain local targeted tests, strict typecheck, lint, and production build evidence; inspect the full diff and residual search results.
-7. Update this log and open a focused PR. Leave WU-01 unchecked until the §5 exit criteria and merge are complete.
+- **Active work unit:** WU-01 — one error-to-message boundary. The work-order checkbox remains `[ ]` until implementation, proofs, log and merge are complete.
+- **Typed contract:** `errorToMessage(error: unknown): string` is the one pure, Band-1 conversion boundary. For `Error`, it returns `.message`; for every other value it returns `String(error)`. It does not catch failures from a message getter or string coercion. Callers keep classification, translation, logging, notification, retry, and error identity/rethrow.
+- **Defect class:** duplicated interpretation of an unknown thrown value as plain message text, with the conversion behavior independently re-authored at call sites.
+- **Operational finding:** the June 1 stringly-typed-contract audit correctly scoped out these simple display conversions as distinct from error-message encoding/re-parsing, but no shared conversion owner or recurrence gate was created. Later feature work repeated the inline idiom. The later AST census is a report, not an enforcement mechanism.
+- **Special-case rule:** no existing implementation is grandfathered. A retained difference needs a concrete contract, necessity, and evidence. Error identity normalization, the `Error:` prefix in rejection deduplication, and Learn Path's expected-domain-vs-unexpected-error presentation are candidates for distinct semantics; those differences must be preserved only with explicit source-level rationale. `ErrorSummary` is a separate structured `{name,message}` output, not a plain message conversion.
+- **Static census:** [2026-12-05T00-39-31-801Z-67325](static/2026-12-05T00-39-31-801Z-67325/README.md), source revision `54df4f2b7d230e3cc80c4070dac1036e4a5b3300`; TypeScript AST found 29 `instanceof Error` matches; SFCs are outside the AST scan. This is a lead, not a complete inventory.
+- **Environment limitation:** no local LengYue checkout and no DNS resolution for `github.com`; local frontend tests, typecheck, lint, and build have not been run. Hosted CI and maintainer-local runtime verification remain required; do not merge on a syntax-only or CI-static signal.
+- **Next:** add the helper + Tier-1 tests + FILES.md entry; add the ESLint rule and RuleTester witness; migrate only equivalent conversions, with justified special-case differences retained explicitly; then update this log and open a draft PR for hosted CI.
 
 ## Chronology
 
@@ -99,3 +89,15 @@
 - For WU-01, each candidate that remains outside the shared message-extraction contract needs an explicit, evidence-backed disposition: identify its genuinely distinct contract/behavior, the reason that distinction is necessary, and the source/test/history evidence supporting it. “Different call site,” “special purpose,” or “pre-existing” is not sufficient.
 - This is not permission to flatten distinct error semantics. Error identity/classification, wrapping/rethrow, deduplication keys, and pure message extraction are different *candidate contracts*; inspect their consumers and witnesses. Any distinct contract that is correct and required may remain, but only after its necessity is demonstrated. An accidental difference in message conversion is to be corrected, not enshrined as an exception.
 - No implementation change is made by this clarification. WU-01 remains in progress and its completion checkbox remains unchecked.
+
+
+
+### 2026-12-05 — WU-01 defect reflex answered before implementation
+
+**(a) Type/typing discipline that forecloses the class.** The generalized defect is duplicated interpretation of an unknown thrown value as plain message text. Each caller has independently re-authored the same distinction between native `Error` instances and all other thrown values. The one contract is `errorToMessage(error: unknown): string`: it owns the `Error.message` / `String(error)` decision and returns a string. This is a pure Band-1 boundary, independent of translation or UI/service context. It deliberately does not catch an exception thrown by an `Error.message` accessor or by JavaScript string coercion; swallowing either would create a second failure policy. Callers continue to own error classification, domain context, localization, logging, notification, retry, and any identity-preserving rethrow/wrapping. A structural lint over the repeated source shape is required as the prevention mechanism because a TypeScript function signature alone cannot prohibit a caller from re-authoring its body inline.
+
+**(b) Operational lapse (executive/maintainer-owned).** The 2026-06-01 stringly-typed-contract audit filtered this expression as benign display extraction while targeting the separate failure class of encoding structured error data in `.message` and parsing it later. That was a legitimate scope distinction, but it left the display-conversion mechanism without an SSOT owner. Later feature work repeated the idiom at new catch sites. The later static AST census made some instances visible but is a report-only collector; neither it nor review vigilance was a preventive gate. The executive gap was the absence of (1) a shared typed conversion boundary and (2) a class-wide build-time guard against the repeated idiom. WU-01 will install both rather than relying on future authors to remember the convention.
+
+- **Contract edge semantics:** `Error` and subclasses return their `.message` unchanged; non-Error values, including `null` and `undefined`, use the language's `String(value)` conversion. Custom primitive conversion is honored. If `.message` access or non-Error string coercion throws, the exception propagates unchanged. The helper is not a sanitizer and does not invent a fallback message.
+- **Retained variations are proof obligations, not exemptions.** The rejection backstop's `Error:` prefix distinguishes Error instances from string reasons in its deduplication key; its text extraction can still use the common helper. `LearnPathModal` intentionally presents expected `LearnPathError` messages without a class prefix but retains `String(err)` for unexpected errors so their runtime type remains visible; the distinction will be documented at the call site and the expected branch will use the shared helper. `useQeubo` / `usePlayFromPosition` convert unknown values into Error instances while preserving existing Error identity, a different output contract. `RootErrorBoundary` separately normalizes its stored value to an Error. The Vitest reporter's `ErrorSummary` includes the error name and JSON serialization for non-Errors, so it is a separate structured-summary contract. No other special-purpose difference is accepted without source evidence.
+- **No source implementation was authored before these two answers were recorded.** The work-order checkbox remains unchecked.
