@@ -165,6 +165,10 @@ describe('useAppDialogs — prompt()', () => {
     expect(label.text()).toBe('Bookmark name?');
     expect(label.attributes('for')).toBeTruthy();
     expect(label.attributes('for')).toBe(input.attributes('id'));
+
+    // Do not leave a pending promise in the module-wide application queue.
+    await dialog.get('.btn-secondary').trigger('click');
+    await flushPromises();
   });
 
   it('falls back to the dialog title, then a generic catalog string, when no message is given', async () => {

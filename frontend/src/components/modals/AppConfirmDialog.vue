@@ -20,9 +20,10 @@ import { useModalKeyboard } from '../../composables/useModalKeyboard';
 
 const modalContentRef = ref<HTMLElement | null>(null);
 
-const request = computed(() =>
-  currentDialogRequest.value?.kind === 'confirm' ? currentDialogRequest.value : null,
-);
+const request = computed(() => {
+  const active = currentDialogRequest.value;
+  return active?.kind === 'confirm' ? active : null;
+});
 const isOpen = computed(() => request.value !== null);
 
 function accept(requestId: DialogRequestId): void {

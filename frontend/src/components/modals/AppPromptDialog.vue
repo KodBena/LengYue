@@ -23,9 +23,10 @@ const modalContentRef = ref<HTMLElement | null>(null);
 const inputRef = ref<HTMLInputElement | null>(null);
 const value = ref('');
 
-const request = computed(() =>
-  currentDialogRequest.value?.kind === 'prompt' ? currentDialogRequest.value : null,
-);
+const request = computed(() => {
+  const active = currentDialogRequest.value;
+  return active?.kind === 'prompt' ? active : null;
+});
 const isOpen = computed(() => request.value !== null);
 
 // Provide a real programmatic name for every prompt input (ADR-0019 C20).
