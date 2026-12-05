@@ -36,6 +36,16 @@ import type { BoardId, BoardState } from '../../src/types';
 
 const ONE_MOVE_SGF = '(;FF[4]GM[1]SZ[19];B[pd])';
 
+function getBackdrop(): HTMLElement | null {
+  return document.body.querySelector(':scope > .modal-backdrop');
+}
+
+function requireModalElement<T extends HTMLElement>(selector: string): T {
+  const element = document.body.querySelector<T>(selector);
+  if (element === null) throw new Error(`ConfirmCloseBoardModal is missing ${selector}`);
+  return element;
+}
+
 function boardWithMoves(): BoardState {
   const board = loadSgf(sgf.parse(ONE_MOVE_SGF));
   addBoard(board);
@@ -46,6 +56,7 @@ describe('useCloseBoardGuard — confirm-before-destroy policy', () => {
   let modalWrapper: VueWrapper<InstanceType<typeof ConfirmCloseBoardModal>>;
 
   beforeEach(() => {
+    document.body.querySelectorAll(':scope > .modal-backdrop').forEach(element => element.remove());
     resetWorkspace();
     vi.mocked(closeBoard).mockClear();
     modalWrapper = mount(ConfirmCloseBoardModal, { global: { plugins: [i18n] } });
@@ -53,6 +64,7 @@ describe('useCloseBoardGuard — confirm-before-destroy policy', () => {
 
   afterEach(() => {
     modalWrapper.unmount();
+    document.body.querySelectorAll(':scope > .modal-backdrop').forEach(element => element.remove());
   });
 
   it('closes immediately, with no confirm, for a blank (root-only) board', async () => {
@@ -68,7 +80,7 @@ describe('useCloseBoardGuard — confirm-before-destroy policy', () => {
 
     expect(closeBoard).toHaveBeenCalledWith(blank.id);
     // The modal never opened — nothing worth confirming.
-    expect(modalWrapper.find('.modal-backdrop').exists()).toBe(false);
+    expect(getBackdrop() !== null).toBe(false);
   });
 
   it('opens the confirm modal for a board with moves, and does NOT close on cancel', async () => {
@@ -83,18 +95,19 @@ describe('useCloseBoardGuard — confirm-before-destroy policy', () => {
     // The guard is now awaiting the modal's resolution — closeBoard has
     // not run yet.
     expect(closeBoard).not.toHaveBeenCalled();
-    expect(modalWrapper.find('.modal-backdrop').exists()).toBe(true);
+    expect(getBackdrop() !== null).toBe(true);
     // The modal body names the board (resolveGameName's fallback ladder —
     // no GN/EV/sourceFileName on this fixture, so the date-stamped "Free
     // play" rung), proving the guard resolved and passed a real name
     // rather than opening the modal blank.
-    expect(modalWrapper.find('.modal-body').text()).toMatch(/Free play/);
+    expect(requireModalElement('.modal-body').textContent).toMatch(/Free play/);
 
-    await modalWrapper.find('.btn-cancel').trigger('click');
+    requireModalElement<HTMLButtonElement>('.btn-cancel').click();
+    await flushPromises();
     await pending;
 
     expect(closeBoard).not.toHaveBeenCalled();
-    expect(modalWrapper.find('.modal-backdrop').exists()).toBe(false);
+    expect(getBackdrop() !== null).toBe(false);
   });
 
   it('closes only after an explicit confirm for a board with moves', async () => {
@@ -108,7 +121,8 @@ describe('useCloseBoardGuard — confirm-before-destroy policy', () => {
 
     expect(closeBoard).not.toHaveBeenCalled();
 
-    await modalWrapper.find('.btn-close').trigger('click');
+    requireModalElement<HTMLButtonElement>('.btn-close').click();
+    await flushPromises();
     await pending;
 
     expect(closeBoard).toHaveBeenCalledWith(board.id);
@@ -122,7 +136,7 @@ describe('useCloseBoardGuard — confirm-before-destroy policy', () => {
     await requestCloseBoard('not-a-real-board-id' as BoardId);
 
     expect(closeBoard).not.toHaveBeenCalled();
-    expect(modalWrapper.find('.modal-backdrop').exists()).toBe(false);
+    expect(getBackdrop() !== null).toBe(false);
   });
 
   it('rejects re-entry without replacing the first board name or resolver', async () => {
@@ -131,12 +145,13 @@ describe('useCloseBoardGuard — confirm-before-destroy policy', () => {
 
     const second = modalWrapper.vm.open('Second board');
     await expect(second).rejects.toBeInstanceOf(PromiseModalAlreadyPendingError);
-    expect(modalWrapper.find('.modal-body').text()).toContain('First board');
-    expect(modalWrapper.find('.modal-body').text()).not.toContain('Second board');
+    expect(requireModalElement('.modal-body').textContent).toContain('First board');
+    expect(requireModalElement('.modal-body').textContent).not.toContain('Second board');
 
-    await modalWrapper.find('.btn-cancel').trigger('click');
+    requireModalElement<HTMLButtonElement>('.btn-cancel').click();
+    await flushPromises();
     await expect(first).resolves.toBe(false);
-    expect(modalWrapper.find('.modal-backdrop').exists()).toBe(false);
+    expect(getBackdrop() !== null).toBe(false);
   });
 
   it('fails loudly if the modal ref is unmounted when a confirm-worthy close is requested (ADR-0002)', async () => {

@@ -20,6 +20,10 @@ import { overlayContract } from '../state/overlay-contract';
 const modalStack: Ref<readonly symbol[]> = ref([]);
 export const anyModalOpen: ComputedRef<boolean> = computed(() => modalStack.value.length > 0);
 
+export type ModalStackPosition =
+  | { readonly kind: 'inactive' }
+  | { readonly kind: 'active'; readonly index: number };
+
 const FOCUSABLE_SELECTOR =
   'a[href], button:not([disabled]), textarea:not([disabled]), ' +
   'input:not([disabled]), select:not([disabled]), ' +
@@ -32,7 +36,7 @@ export function getFocusableElements(container: HTMLElement): HTMLElement[] {
 /**
  * Register one modal's focus and keyboard contract.
  *
- * The returned zero-based index is -1 while inactive. Only the last
+ * The returned position is a discriminated active/inactive state. Only the last
  * registered modal owns keyboard input; lower stack entries remain mounted
  * but cannot close or move focus through an upper dialog.
  */
@@ -41,9 +45,14 @@ export function useModalKeyboard(
   isOpen: Ref<boolean> | ComputedRef<boolean>,
   onClose: () => void,
   dismissal?: { outsideClick?: boolean; explicitCloseControl?: boolean },
-): ComputedRef<number> {
+): ComputedRef<ModalStackPosition> {
   const token = Symbol('modal');
-  const stackIndex = computed(() => modalStack.value.indexOf(token));
+  const stackPosition = computed<ModalStackPosition>(() => {
+    const index = modalStack.value.indexOf(token);
+    return index === -1
+      ? { kind: 'inactive' }
+      : { kind: 'active', index };
+  });
   let opener: HTMLElement | null = null;
   let registered = false;
 
@@ -60,7 +69,7 @@ export function useModalKeyboard(
   });
 
   function isTop(): boolean {
-    return registered && stackIndex.value === modalStack.value.length - 1;
+    return registered && stackPosition.value.kind === 'active' && stackPosition.value.index === modalStack.value.length - 1;
   }
 
   function handleKeydown(event: KeyboardEvent): void {
@@ -135,5 +144,5 @@ export function useModalKeyboard(
   );
 
   onUnmounted(deactivate);
-  return stackIndex;
+  return stackPosition;
 }

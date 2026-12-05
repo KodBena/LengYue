@@ -2,7 +2,7 @@
  * tests/integration/useModalKeyboard.test.ts
  *
  * Drives the shared modal keyboard/focus mechanism
- * (`src/composables/useModalKeyboard.ts`) end to end against a real
+ * (`src/composables/useModalKeyboard.ts`, consumed only by `ModalShell.vue`) end to end against a real
  * modal component — `ResetAllKeybindingsModal` (destructive-confirm
  * shape, promise-returning `open()`, exactly two focusable controls
  * — the simplest instance of the seven modals it's wired into,

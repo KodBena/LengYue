@@ -90,7 +90,7 @@ import { WIZARD_STEPS } from '../../src/composables/useSetupWizard';
 // config — see shared-chrome-css.test.ts's note on why not
 // `import.meta.url`-based resolution.
 const MODAL_SOURCE = readFileSync(
-  resolve(process.cwd(), 'src/components/wizard/SetupWizardModal.vue'),
+  resolve(process.cwd(), 'src/components/modals/ModalShell.vue'),
   'utf-8',
 );
 const STEPS_DIR = resolve(process.cwd(), 'src/components/wizard/steps');
@@ -108,31 +108,43 @@ afterEach(() => {
   removeRenderEnvStubs();
 });
 
-describe('SetupWizardModal — scroll contract CSS (source-pinned; jsdom cannot lay these out)', () => {
-  it('.wizard-card no longer owns overflow itself (that job moved to .wizard-body)', () => {
-    const rule = MODAL_SOURCE.match(/\.wizard-card\s*\{[^]*?\n\}/);
+describe('ModalShell — shared scroll contract CSS (source-pinned; jsdom cannot lay these out)', () => {
+  it('.modal-content bounds the surface and clips content outside the scroll region', () => {
+    const rule = MODAL_SOURCE.match(/\\.modal-content\\s*\\{[^}]*\\}/);
     expect(rule).not.toBeNull();
-    expect(rule![0]).not.toMatch(/overflow-y/);
-    // The overall size cap still lives on the modal, per the design.
-    expect(rule![0]).toMatch(/max-height:\s*88vh/);
+    expect(rule![0]).toMatch(/max-width:\\s*92vw/);
+    expect(rule![0]).toMatch(/max-height:\\s*88vh/);
+    expect(rule![0]).toMatch(/overflow:\\s*hidden/);
+    expect(rule![0]).not.toMatch(/overflow-y\\s*:\\s*auto/);
   });
 
-  it('.wizard-body is the single scroll-owning region: flex:1 1 auto, min-height:0, overflow-y:auto', () => {
-    const rule = MODAL_SOURCE.match(/\.wizard-body\s*\{[^}]*\}/);
+  it('.modal-body is the single scroll owner', () => {
+    const rule = MODAL_SOURCE.match(/\\.modal-body\\s*\\{[^}]*\\}/);
     expect(rule).not.toBeNull();
-    expect(rule![0]).toMatch(/flex:\s*1\s+1\s+auto/);
-    expect(rule![0]).toMatch(/min-height:\s*0/);
-    expect(rule![0]).toMatch(/overflow-y:\s*auto/);
+    expect(rule![0]).toMatch(/flex:\\s*1\\s+1\\s+auto/);
+    expect(rule![0]).toMatch(/min-height:\\s*0/);
+    expect(rule![0]).toMatch(/overflow-y:\\s*auto/);
   });
 
-  it('.wizard-footer stays out of flow-escape (no position override) and does not shrink', () => {
-    const rule = MODAL_SOURCE.match(/\.wizard-footer\s*\{[^}]*\}/);
+  it('.modal-footer remains a normal-flow sibling and does not shrink', () => {
+    const rule = MODAL_SOURCE.match(/\\.modal-footer\\s*\\{[^}]*\\}/);
     expect(rule).not.toBeNull();
-    expect(rule![0]).not.toMatch(/position\s*:/);
-    expect(rule![0]).toMatch(/flex:\s*none/);
+    expect(rule![0]).not.toMatch(/position\\s*:/);
+    expect(rule![0]).toMatch(/flex:\\s*none/);
+  });
+
+  it('the wizard variant changes chrome without introducing another scroll owner', () => {
+    expect(MODAL_SOURCE).toMatch(/\\.wizard-card\\s*\\{[^}]*gap:\\s*var\\(--space-medium\\)/);
+    const wizardHeader = MODAL_SOURCE.match(/\\.wizard-header\\s*\\{[^}]*\\}/);
+    const wizardBody = MODAL_SOURCE.match(/\\.wizard-body\\s*\\{[^}]*\\}/);
+    const wizardFooter = MODAL_SOURCE.match(/\\.wizard-footer\\s*\\{[^}]*\\}/);
+    expect(wizardHeader).not.toBeNull();
+    expect(wizardBody).not.toBeNull();
+    expect(wizardFooter).not.toBeNull();
+    expect(wizardBody![0]).not.toMatch(/overflow-y\\s*:/);
+    expect(wizardFooter![0]).not.toMatch(/position\\s*:/);
   });
 });
-
 describe('SetupWizardModal — ghost-guard: no step reintroduces a viewport-height budget', () => {
   // Scoped to `max-height` specifically (the shape both deleted rules
   // had: `max-height: calc(88vh - 156px); overflow-y: auto;` on the

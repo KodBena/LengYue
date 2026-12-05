@@ -47,7 +47,7 @@ const emit = defineEmits<{
 }>();
 
 const dialogRef = ref<HTMLElement | null>(null);
-const stackIndex = useModalKeyboard(
+const stackPosition = useModalKeyboard(
   dialogRef,
   computed(() => props.open),
   () => emit('dismiss'),
@@ -59,7 +59,7 @@ const stackIndex = useModalKeyboard(
     <div
       v-if="props.open"
       class="modal-backdrop"
-      :style="{ '--modal-stack-index': stackIndex }"
+      :style="{ '--modal-stack-index': stackPosition.kind === 'active' ? stackPosition.index : 0 }"
       @mousedown.self="emit('dismiss')"
     >
       <section

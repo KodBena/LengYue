@@ -98,6 +98,7 @@ describe('LearnPathModal — backdrop close guard during an in-flight explore()'
 
     const closeBtn = wrapper.find('.btn-cancel');
     expect((closeBtn.element as HTMLButtonElement).disabled).toBe(true);
+    expect((wrapper.get('.close-btn').element as HTMLButtonElement).disabled).toBe(true);
 
     resolveExplore({
       boardId: 'board-a', anchorCardId: null,

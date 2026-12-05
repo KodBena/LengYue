@@ -15,6 +15,10 @@
  * The shared lifecycle owns the accepted board name and its one resolver.
  * A second open while pending is rejected without replacing the first.
  *
+ * SidebarWidget can also mount inside BoardRailPopoverTrigger's translated
+ * popover. Its transform establishes a fixed-position containing block, so
+ * this modal declares body placement through ModalShell.
+ *
  * License: Public Domain (The Unlicense).
  */
 import { computed } from 'vue';
@@ -49,7 +53,7 @@ const modalClosePolicy: ModalClosePolicy = { kind: 'footer-button' };
   :close-policy="modalClosePolicy"
   @dismiss="handle(false)"
   size="standard"
-  placement="local"
+  placement="body"
 >
   <template #title>{{ $t('confirmCloseBoard.title') }}</template>
   <template #default>
@@ -63,10 +67,6 @@ const modalClosePolicy: ModalClosePolicy = { kind: 'footer-button' };
 </template>
 
 <style scoped>
-/* Backdrop is a full-viewport click-catcher for the outside-click dismiss
-   only — NO dimming/tint/blur (commissioner instruction; see script header). */
-/* Same 420px width as ConfirmLoadModal.vue / MintCardModal.vue (shared
-   modal-width convention; see ConfirmLoadModal.vue's magic-literal note). */
 .btn-cancel { background: transparent; border: 1px solid var(--border-3); color: var(--text-0); padding: var(--space-default) var(--space-medium); border-radius: var(--radius-default); cursor: pointer; }
 .btn-close { background: transparent; border: 1px solid var(--state-attention); color: var(--state-attention); padding: var(--space-default) var(--space-medium); border-radius: var(--radius-default); cursor: pointer; }
 </style>
