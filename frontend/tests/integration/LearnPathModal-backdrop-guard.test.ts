@@ -62,7 +62,9 @@ describe('LearnPathModal — backdrop close guard during an in-flight explore()'
     expect(explore).toHaveBeenCalledTimes(1);
 
     // Backdrop click during 'exploring': must be absorbed, not torn down.
-    await wrapper.find('.modal-backdrop').trigger('click');
+    const backdrop = wrapper.find('.modal-backdrop');
+    await backdrop.trigger('pointerdown', { pointerId: 11, isPrimary: true, button: 0 });
+    await backdrop.trigger('pointerup', { pointerId: 11, isPrimary: true, button: 0 });
     await flushPromises();
 
     expect(discardExploration).not.toHaveBeenCalled();
@@ -83,7 +85,9 @@ describe('LearnPathModal — backdrop close guard during an in-flight explore()'
 
     // A SECOND backdrop click, now that the phase has landed on
     // 'explored', works normally — the guard only blocks mid-flight.
-    await wrapper.find('.modal-backdrop').trigger('click');
+    const backdrop = wrapper.find('.modal-backdrop');
+    await backdrop.trigger('pointerdown', { pointerId: 11, isPrimary: true, button: 0 });
+    await backdrop.trigger('pointerup', { pointerId: 11, isPrimary: true, button: 0 });
     await flushPromises();
     expect(discardExploration).toHaveBeenCalledTimes(1);
     expect(wrapper.find('.modal-backdrop').exists()).toBe(false); // closed

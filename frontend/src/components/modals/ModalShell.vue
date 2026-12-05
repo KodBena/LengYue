@@ -81,7 +81,7 @@ function finishBackdropPointer(event: PointerEvent): void {
   // Pointer capture (notably for touch) may retarget pointerup to the
   // original backdrop. Hit-test the physical release point to distinguish
   // a release over the dialog from one that actually ends on empty backdrop.
-  const releaseTarget = document.elementFromPoint(event.clientX, event.clientY) ?? event.target;
+  const releaseTarget = document.elementFromPoint?.(event.clientX, event.clientY) ?? event.target;
   if (releaseTarget === event.currentTarget) dismiss();
 }
 

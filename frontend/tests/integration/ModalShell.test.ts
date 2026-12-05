@@ -199,7 +199,7 @@ describe('ModalShell placement and wizard presentation', () => {
 });
 
 describe('ModalShell shared CSS policy', () => {
-  it('uses a transparent full-viewport click-capture backdrop', () => {
+  it('uses a transparent full-viewport pointer-capture backdrop', () => {
     const rule = source.match(/\.modal-backdrop\s*\{[^}]*\}/);
     expect(rule).not.toBeNull();
     expect(rule![0]).toMatch(/position:\s*fixed/);
