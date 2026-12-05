@@ -56,3 +56,11 @@
 - Updated WU-21 to prioritize hidden duplicate behavior and ownership/lifecycle defects over conspicuous dead-code cleanup, and to retain `contract.ts` until its scope and enforcement role are decided. No application source was changed.
 - Verified `frontend-static-ci` run 47456080275 / run 133 completed successfully on PR head `878cba51e188ddc9c663d6cae6959387950341d1`. The current work-order/worklog commits occur after that checked head and will receive their own CI run.
 - Documentation graph generation remains outstanding. This PR remains draft until the graph is regenerated and reviewed.
+
+### 2026-12-05 — correction: `contract.ts` is not protocol SSOT
+
+- Corrected the earlier census disposition. `contract.ts` is an unused frontend `IKataGoClient` interface, not the KataGo wire protocol, not a transcription of `Analysis_Engine.md`, and not the frontend's machine-readable wire schema. The wire-protocol reference and the frontend's `types.ts` are separate concerns.
+- GitHub code search found no `IKataGoClient` consumers outside `contract.ts` and the historical worklog. Its interface is stale against `KataGoClient`: `connect()` omits the concrete `url` and callbacks parameters, while `subscribe` admits a wider query type than the implementation. The 2026-06-12 change updated one signature but did not make this interface an enforced port.
+- Supersedes the preceding addendum's “retained pending contract-owner decision” line. WU-21 now treats `contract.ts` as a probable obsolete parallel sketch: repeat exact reference and history checks on the work-bearing branch, then delete it if no importer, implementation, generated consumer, or external public contract appears. Do not repair a dead interface solely to justify retaining it.
+- WU-03's witness now explicitly includes `useAppDialogs` re-entrancy: tests must prove a second request cannot silently orphan a pending promise.
+- No application source was changed in this documentation revision.
