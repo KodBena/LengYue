@@ -294,19 +294,12 @@ runStep('git-revision', 'git', ['rev-parse', 'HEAD']);
 runStep('git-branch', 'git', ['branch', '--show-current']);
 runStep('git-status', 'git', ['status', '--short']);
 
+runStep('runtime-contract', process.execPath, [
+  '-e',
+  "const major = Number(process.versions.node.split('.')[0]); if (major !== 26) { console.error('Frontend requires Node 26.x; found ' + process.version); process.exit(1); }",
+]);
 if (nodeMajor !== 26) {
-  const step = {
-    id: 'runtime-contract',
-    status: 'failed',
-    exitCode: 1,
-    signal: null,
-    spawnError: 'The frontend declares Node 26.x; this run used ' + process.version + '.',
-    logWriteError: null,
-    reportDirectory: relativePath(outputDirectory),
-  };
-  steps.push(step);
-  persistSummary(false);
-  console.error('[static-audit] Runtime contract failed, but the collectors will still be attempted.');
+  console.error('[static-audit] Runtime contract failed; independent collectors will still be attempted.');
 }
 
 const jscpdPackage = 'jscpd@' + toolVersions.jscpd;
