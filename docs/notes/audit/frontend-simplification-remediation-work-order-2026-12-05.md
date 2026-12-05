@@ -74,6 +74,14 @@ The reviewed source snapshot was main at the immutable SHA above. These counts a
 
 ## 5. Execution protocol — applies to every work unit
 
+### Branch and pull-request identity
+
+Every branch that implements or closes out a numbered work unit MUST contain that unit's exact identifier, `WU-NN`, in the branch name. Use this canonical shape (with a prefix that accurately describes the change):
+
+`refactor/frontend-WU-01-error-message-boundary`
+
+For example, the implementation branch for WU-03 would be `refactor/frontend-WU-03-promise-modal-lifecycle`; a bug-fix unit may use `fix/frontend-WU-NN-<short-slug>`. Preserve the uppercase `WU-NN` token exactly so the unit is searchable from the branch name. Keep one work unit per source branch and PR unless the dependency table or maintainer explicitly authorizes otherwise. The existing documentation/commissioning branch is not a WU implementation branch and is not subject to this naming rule.
+
 Each unit is one focused session, one independently reviewable change, and a bounded commit. A session must not silently absorb the next unit because a neighboring concern is visible.
 
 Before authoring a fix for a defect, answer both questions in order and record the answers in the workstream log:
@@ -101,7 +109,11 @@ A unit is complete only when its typed contract, implementation, behavior witnes
 
 The sequence below is the intended execution order. Independent units may be scheduled separately, but dependencies are real: do not begin a dependent unit against an API that has not landed.
 
+Each work unit has a completion checkbox immediately below its heading. An unchecked `[ ]` means **not done**; `[x]` means **done**. Leave it unchecked while work is in progress, while its PR is open, or while any proof/disposition remains outstanding. Mark it `[x]` only when the unit satisfies §5's exit criteria and its implementation (or evidence-backed absence/disposition) is merged and recorded in the workstream log. Do not mark a unit complete merely because code has been written or tests pass locally.
+
 ### WU-01 — One error-to-message boundary
+
+- [ ] WU-01 complete
 
 **Scope:** repeated conversions using the expression error instanceof Error ? error.message : String(error) across the frontend.
 
@@ -115,6 +127,8 @@ The sequence below is the intended execution order. Independent units may be sch
 
 ### WU-02 — One request-counter signal factory
 
+- [ ] WU-02 complete
+
 **Scope:** useMintDialogSignal.ts and board/usePassSignal.ts.
 
 **Design contract:** one factory creates an independent counter signal instance with a read-only observable value and a named increment operation. The factory must not introduce shared state between its instances. Keep each module's current public signal identity and exported operation names unless a typed API migration is explicitly proven safe.
@@ -126,6 +140,8 @@ The sequence below is the intended execution order. Independent units may be sch
 **Dependencies:** none.
 
 ### WU-03 — Promise-modal lifecycle as a typed state machine
+
+- [ ] WU-03 complete
 
 **Scope:** ConfirmCloseBoardModal.vue, ConfirmLoadModal.vue, ResetAllKeybindingsModal.vue, and HyperparamPromptModal.vue. Also review the active-request slot in `useAppDialogs.ts`, whose own module comment says a second request overwrites a pending one. Treat it as the same lifecycle defect class, but do not force it into the modal composable if its application-level API requires a distinct contract.
 
@@ -139,6 +155,8 @@ The sequence below is the intended execution order. Independent units may be sch
 
 ### WU-04 — Shared modal shell with typed presentation variation
 
+- [ ] WU-04 complete
+
 **Scope:** the actual modal SFCs under frontend/src/components/modals/, excluding non-modal controls; account for the distinct setup wizard separately.
 
 **Design contract:** define one authoritative modal policy and shell structure: backdrop, dialog surface, header/body/footer regions, close affordance, accessibility, keyboard behavior, and scroll ownership. First decide which current differences are defects and standardize them. Preserve a variant only when a concrete product, interaction, accessibility, or technical requirement justifies it; encode that closed set in types. Teleport and scroll ownership are design questions to resolve, not automatic exceptions because the current files differ.
@@ -150,6 +168,8 @@ The sequence below is the intended execution order. Independent units may be sch
 **Dependencies:** WU-03 is the preferred predecessor for modal consumers; the shell's contract may be developed independently, but do not conflate the two abstractions.
 
 ### WU-05 — Shared ResizeObserver ownership primitive
+
+- [ ] WU-05 complete
 
 **Scope:** ResizeObserver sites across composables, components, chart rendering, and LYT assertions.
 
@@ -163,6 +183,8 @@ The sequence below is the intended execution order. Independent units may be sch
 
 ### WU-06 — Shared ECharts instance lifecycle
 
+- [ ] WU-06 complete
+
 **Scope:** BaseChart.vue, HeatmapChart.vue, DistributionChart.vue, and useEChartsForestRender.ts.
 
 **Design contract:** one typed collaborator owns the ECharts instance's acquisition and release, and the chart-resize subscription that belongs to that instance. It must expose a valid instance only in the initialized state and must make disposal idempotent. Renderer choice, chart option semantics, retry policy, data updates, zoom/marker state, and forest-specific scheduling remain explicit caller concerns.
@@ -174,6 +196,8 @@ The sequence below is the intended execution order. Independent units may be sch
 **Dependencies:** WU-05.
 
 ### WU-07 — Canonical typed chart-point boundary
+
+- [ ] WU-07 complete
 
 **Scope:** repeated point-shape decoding in BaseChart.vue, including visible-Y bounds, display-series construction, and marker update paths.
 
@@ -187,6 +211,8 @@ The sequence below is the intended execution order. Independent units may be sch
 
 ### WU-08 — BaseChart responsibility decomposition
 
+- [ ] WU-08 complete
+
 **Scope:** BaseChart.vue.
 
 **Design contract:** map each behavior to its owner before moving code: instance lifecycle, option/data projection, zoom/navigation, marker handling, and event/interaction surfaces are candidates, not predetermined modules. Each extracted collaborator must own one coherent concept and declare a typed input/output contract. The SFC becomes render/wiring, not a second logic layer.
@@ -198,6 +224,8 @@ The sequence below is the intended execution order. Independent units may be sch
 **Dependencies:** WU-06 and WU-07.
 
 ### WU-09 — DistributionChart decomposition
+
+- [ ] WU-09 complete
 
 **Scope:** DistributionChart.vue.
 
@@ -211,6 +239,8 @@ The sequence below is the intended execution order. Independent units may be sch
 
 ### WU-10 — HeatmapChart decomposition
 
+- [ ] WU-10 complete
+
 **Scope:** HeatmapChart.vue.
 
 **Design contract:** the heatmap's data-to-pixel transformation and drawing mechanism must have typed inputs, explicit geometry ownership, and no render-path subscription to high-frequency values. The component owns the canvas surface and wires drawing; the rendering unit owns the deterministic mapping/draw steps.
@@ -222,6 +252,8 @@ The sequence below is the intended execution order. Independent units may be sch
 **Dependencies:** WU-05 and WU-06 where the common lifecycle is used.
 
 ### WU-11 — LYT program model and pure interpretation
+
+- [ ] WU-11 complete
 
 **Scope:** the LYT program interpretation region currently embedded in App.vue (approximately the former lines 460–1254 at the baseline SHA; re-identify against the live file).
 
@@ -235,6 +267,8 @@ The sequence below is the intended execution order. Independent units may be sch
 
 ### WU-12 — LYT layout execution and effect ownership
 
+- [ ] WU-12 complete
+
 **Scope:** the layout mutation/application portion of the LYT code in App.vue, after WU-11's pure contract exists.
 
 **Design contract:** the executor accepts a validated layout intent and explicitly typed collaborators for store mutation, DOM/layout measurement, scheduling, and cleanup. Separate calculated layout state from applied layout state. Any observer, frame callback, listener, or pending async operation has an explicit owner and disposal/cancellation capability.
@@ -246,6 +280,8 @@ The sequence below is the intended execution order. Independent units may be sch
 **Dependencies:** WU-11; WU-05 if the executor owns resize observation.
 
 ### WU-13 — App engine/session/modal coordination
+
+- [ ] WU-13 complete
 
 **Scope:** engine, session, and modal orchestration currently concentrated in the early/middle script region of App.vue (approximately the former lines 287–459 at the baseline SHA).
 
@@ -259,6 +295,8 @@ The sequence below is the intended execution order. Independent units may be sch
 
 ### WU-14 — App bootstrap and workspace recovery
 
+- [ ] WU-14 complete
+
 **Scope:** bootstrap/workspace recovery/load paths in App.vue (approximately the former lines 1256–1309 at the baseline SHA), plus the existing bootstrap owner.
 
 **Design contract:** bootstrap phases, recovery outcomes, and owned service connections must be represented explicitly. The current service connection/disposal pattern is the precedent: a started subsystem returns a capability representing its lifetime; ownership is held by the bootstrap owner and released on teardown.
@@ -270,6 +308,8 @@ The sequence below is the intended execution order. Independent units may be sch
 **Dependencies:** none; coordinate with WU-13 if both touch the same orchestration boundary.
 
 ### WU-15 — App board input, navigation, and right-panel wiring
+
+- [ ] WU-15 complete
 
 **Scope:** board input/navigation/right-panel surfaces in App.vue (approximately the former lines 1310–1445 at the baseline SHA).
 
@@ -283,6 +323,8 @@ The sequence below is the intended execution order. Independent units may be sch
 
 ### WU-16 — MintCardModal decomposition
 
+- [ ] WU-16 complete
+
 **Scope:** MintCardModal.vue.
 
 **Design contract:** the component owns presentation; the extracted composable/pure collaborators own card-creation state and transformations. Form state must be typed, with the legal combinations of fields/actions represented explicitly. Repeated controls should use typed descriptors only where the controls share the same contract.
@@ -294,6 +336,8 @@ The sequence below is the intended execution order. Independent units may be sch
 **Dependencies:** WU-03 and WU-04.
 
 ### WU-17 — EngineMatch player-field rendering
+
+- [ ] WU-17 complete
 
 **Scope:** repeated black/white player override controls in the EngineMatch surface.
 
@@ -307,6 +351,8 @@ The sequence below is the intended execution order. Independent units may be sch
 
 ### WU-18 — PaletteEditor field/control descriptors
 
+- [ ] WU-18 complete
+
 **Scope:** repeated field/control structures in PaletteEditor and its related editor surface.
 
 **Design contract:** derive a descriptor type from the actual editor value model. A descriptor must carry the correct value type and control contract for its field; no Record<string, unknown>, broad casts, or index-signature escape hatch.
@@ -318,6 +364,8 @@ The sequence below is the intended execution order. Independent units may be sch
 **Dependencies:** none.
 
 ### WU-19 — useResizablePanel state-machine and information-density review
+
+- [ ] WU-19 complete
 
 **Scope:** useResizablePanel.ts.
 
@@ -331,6 +379,8 @@ The sequence below is the intended execution order. Independent units may be sch
 
 ### WU-20 — CSS density contraction
 
+- [ ] WU-20 complete
+
 **Scope:** duplicated one-declaration-per-line CSS formatting across the frontend SFC style blocks.
 
 **Design contract:** this is a formatting-only transformation. CSS declaration order, selector structure, custom properties, cascade, specificity, comments, and at-rule nesting must remain semantically identical.
@@ -343,6 +393,8 @@ The sequence below is the intended execution order. Independent units may be sch
 
 ### WU-21 — Static-finding adjudication and lower-priority dead-code cleanup
 
+- [ ] WU-21 complete
+
 **Scope:** findings from the preserved static-tooling reports, especially apparent unused files/exports, inert registries, package-boundary findings, and repeated source mechanisms that do not already belong to WU-01–WU-20.
 
 **Priority rule:** do not turn this unit into a bulk deletion campaign. Hidden duplicated rules and ownership/lifecycle defects deserve attention before conspicuous dead code: duplicated behavior can diverge silently and is harder to discover than an orphan file. Resolve an obvious dead-code candidate when the historical and reference evidence is decisive and the removal is cheap to verify; otherwise record it without allowing it to displace substantive remediation.
@@ -350,6 +402,32 @@ The sequence below is the intended execution order. Independent units may be sch
 **Design contract:** reachability is a typed graph question with explicit entrypoints. Account for runtime imports, Vue registrations, dynamic imports/globs, route/component registration, package scripts, TypeScript project inclusion, tests, generated code, and public exports. A reported unused symbol is a candidate, not proof. A retained artifact must have an explicit role, owner, and source of truth; an inert capability registry must not be presumed useless merely because it has no runtime reader.
 
 **Known dispositions and required adjudication:**
+
+
+
+**Behavioral-duplication candidates from the preserved census — adjudicate these before low-priority dead-code cleanup.** These are evidence-backed leads, not automatic permission to extract a helper. For each, read the current full call sites and their owners, apply the two defect-reflex questions in §5 before authoring a correction, and either consolidate under a typed contract with a behavioral witness or record why the apparent duplication is intentional.
+
+1. **The qEUBO “pin current” workflow — `PboPopover.vue` and `QeuboBookmarks.vue`.** The preserved jscpd report identifies the same 11-line asynchronous workflow in `PboPopover.vue::onPin` and `QeuboBookmarks.vue::onNewFromCurrent`: request the same localized bookmark-name prompt; treat `null` as cancellation; call `q.pinCurrent(name)`; report success using `name.trim()`; and convert a thrown value to an error message. The two components have different presentation responsibilities, but this operation is the same qEUBO bookmark command. The domain mutation already has one home in `useQeubo.ts::pinCurrent`; the duplicated knowledge is the UI orchestration around it, not the underlying bookmark persistence operation.
+
+   - **Type question:** what qEUBO-specific command/result contract gives the prompt-cancelled and pin-requested outcomes one owner, while keeping the input name and the domain's validation semantics explicit? A typed qEUBO action/composable may be appropriate; do not introduce a generic callback bag or make a utility that merely relocates the same duplicated logic.
+   - **Operational question:** why was the same prompt → domain mutation → notification workflow authored in two view components instead of being routed through one qEUBO action owner? Inspect the history and existing composable responsibilities before concluding.
+   - **Preserve exactly:** cancellation performs no mutation and emits no success/error message; the original prompt result is passed to `pinCurrent` (which owns trimming/validation); the success message continues to display the trimmed name; thrown failures retain the existing `Error.message` / `String(error)` fallback and localized message.
+   - **Witness:** exercise cancellation, successful pin, and thrown failure through both surfaces; prove that both surfaces delegate to the same owner and retain the behaviors above. Do not merge this with rename/delete flows, whose prompt/result contracts differ.
+
+2. **Engine-model mode interpretation — `EngineModelSelect.vue`, `EngineMatchModal.vue`, and `PlayEngineModal.vue`.** These three components independently derive SELECTOR mode from `store.engine.info.capabilities !== null && 'selector' in capabilities` and read `availableModels`. The two modals additionally duplicate the LEAF-mode label fallback `internalName ?? availableModels[0]?.label ?? '—'`. `EngineModelSelect.vue` also owns component-specific concerns—selected-model binding and the full probe-payload tooltip—which must not be swept into a shared abstraction merely because they sit beside the repeated derivation.
+
+   - **Existing owner to inspect:** `useEngineModelSelection.ts` already owns the SELECTOR model-cycle and last-active-swap actions. It does **not** currently own this view-state projection. Review whether that is the coherent home for a typed read model, or whether the projection belongs in a pure engine-info derivation used by that composable and the UI. Do not create a parallel composable without first resolving this ownership question.
+   - **Related policy sites:** `keybindings-catalog.ts::engineSelectorMode` and the connection/probe logic in `analysis-service.ts` also inspect selector capability, but add their own context (connected-state gating or probe-time routing). Include them in the reference review; do not erase those context-specific preconditions or force wire-probe logic into a UI helper.
+   - **Type question:** consider a closed engine-model presentation union, e.g. a selector case carrying the typed model list/selected label and a single-engine case carrying its resolved display label. Derive it from `EngineInfo` / `EngineModelEntry`; do not duplicate a boolean mode flag beside data that can itself identify the mode. Keep capability detection's current semantics—property presence is the test, not truthiness—and keep selected-model mutation in its named owner.
+   - **Operational question:** why did the UI re-interpret one `EngineInfo` value independently across three components after a model-selection action owner already existed? Check history and the current type/ownership boundaries rather than assuming that the action composable should automatically absorb every consumer.
+   - **Witness:** cover absent capabilities, an explicitly empty capability advertisement, and a `selector` property; verify the single-engine label precedence (`internalName`, first model label, then em dash), model-list updates, and selected-model behavior. Prove all three UI consumers agree while the toolbar's tooltip and each modal's separate match/play policy remain local.
+
+3. **Board overlay coordinate geometry — `BoardHeatmapOverlay.vue` and `BoardVariationsOverlay.vue`.** Both SFCs reproduce the same `pad` and `cell` arithmetic and bottom-origin-point to SVG-coordinate mapping. The existing `frontend/src/engine/board-geometry.ts::boardGeometry` already owns `pad`, `cell`, `stoneR`, and `toSVG(Point)`; it is consumed by `MiniBoardSvg.vue`, `MiniBoardCanvas.vue`, `board-renderer.ts`, and stencil-cover geometry. The overlays are therefore bypassing an existing geometry source of truth, not revealing a need for a new geometry abstraction.
+
+   - **Type question:** the shared projection should accept the game's bottom-origin `Point` and a board-size value whose valid domain is established at its boundary. `Point` already names the coordinate convention, but `boardGeometry(size: number)` currently accepts a raw number and computes a denominator involving `size - 1`; inspect whether the producer contracts already guarantee a legal size or whether a validated/nominal board-size type is needed so an invalid size cannot produce non-finite geometry.
+   - **Operational question:** why did these overlays implement local geometry after `boardGeometry` had become the shared renderer primitive? Inspect provenance and whether the existing shared module's intended consumer set or API documentation made the ownership boundary unclear.
+   - **Preserve exactly:** inner-board coordinates remain bottom-origin; the SVG `LABEL_BAND` translation remains at the template boundary; heatmap shape/scale behavior remains local; variation ring/letter radii and rendering policy remain local. Share coordinate projection, not overlay styling or marker semantics.
+   - **Witness:** compare both overlays' projected coordinates with `boardGeometry(size).toSVG(point)` over representative legal board sizes and edge/centre points; verify heatmap disc/square extents and variation stone/ring/letter sizing; retain a regression for the label-band offset. Invalid board sizes must be rejected at the correct boundary or proven unrepresentable, not silently mapped to `NaN`/infinite coordinates.
 
 - **`filters.ts` — probable abandoned scaffold; deletion is the expected disposition if re-confirmed.** Its only recorded path commit is the repository's initial commit `e5c857bc1402d9de987980fc7598a4131dab8150` on 2026-04-26; no later path commit was found. Its exported predicate vocabulary has no apparent consumers in the inspected source, and no `FILES.md` entry was found. On the work-bearing branch, repeat `git log --follow` and an exact reference search for the file and its exports, inspect the initial version, then remove it if no importer/public contract exists. Verify typecheck, lint, and build. This is low-risk cleanup, not a reason to defer higher-priority work.
 - **`contract.ts` — probable obsolete frontend interface; deletion is the expected disposition after a final source/history check.** It is *not* the KataGo wire protocol, does not encode `Analysis_Engine.md`, and is not the machine-readable home of the frontend wire schema; those concerns are represented separately by the upstream protocol documentation and frontend `types.ts`. `contract.ts` declares an unused `IKataGoClient` API interface. GitHub code search found no consumers outside the file itself and its historical worklog. Its only later path change is `48cf78b423bac313772bcd09e5477edefa562853` (2026-06-12), which updated `subscribe` to resemble the concrete client's typed API, but the adjacent worklog still calls the interface orphaned and records that `connect()` drifts from `KataGoClient.connect(url, callbacks)`; `subscribe` also has a wider query constraint than the implementation. This is a stale parallel sketch, not an SSOT. On the work-bearing branch, repeat an exact `IKataGoClient`/path reference search and `git log --follow`; if that confirms no importer, implementation, generated consumer, or external public contract, delete `contract.ts` and any file-map entry (if present), then run typecheck, lint, and build. Do not repair the interface merely to justify its continued existence.
