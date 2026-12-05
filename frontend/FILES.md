@@ -148,18 +148,18 @@ frontend/src/
 │   │   └── RegistryEditor.vue         [B1]  Generic managed-registry editor with defaults and structural protection. [B1] with a named leak: imports WINRATE_FRAMINGS from [B3] engine/katago/types; structural fix owned by config-schema-projections Phase 1.
 │   │
 │   ├── modals/                              Dialog modals. Mostly B1 (generic UX) with two B3 (engine/SGF-touching).
-│   │   ├── AppConfirmDialog.vue       [B1]  Sanctioned in-app replacement for `window.confirm`/`alert` (ADR-0019 S14), mounted once at App.vue; renders `useAppDialogs.ts`'s `currentDialogRequest` when `kind === 'confirm'`. `alert()` is the same shape with `cancelLabel: null` (single OK button). `useModalKeyboard`-wired.
-│   │   ├── AppPromptDialog.vue        [B1]  Sanctioned in-app replacement for `window.prompt` (ADR-0019 S14), mounted once at App.vue; renders `useAppDialogs.ts`'s `currentDialogRequest` when `kind === 'prompt'`. Resolves to the typed string (possibly empty) or `null` on cancel — same three-way outcome native `prompt()` gave the 6 renamed call sites. `useModalKeyboard`-wired.
-│   │   ├── ConfirmCloseBoardModal.vue [B1]  Destructive-confirm modal for board close (ADR-0019 audit S6/C10); opened by useCloseBoardGuard only when the target board has moves. Transparent backdrop (commissioner instruction, a deliberate departure from the sibling modals' rgba tint); useModalKeyboard for Escape/focus-trap/restore, same as every other modal here.
-│   │   ├── ConfirmLoadModal.vue       [B1]  "Save / discard / cancel" dirty-board dialog.
+│   │   ├── AppConfirmDialog.vue       [B1]  Sanctioned in-app replacement for `window.confirm`/`alert` (ADR-0019 S14), mounted once at App.vue; renders the active resolver-free request from `useAppDialogs.ts`'s private FIFO. Actions carry the request's opaque id into identity-checked settlement; `alert()` remains the single-button `cancelLabel: null` shape.
+│   │   ├── AppPromptDialog.vue        [B1]  Sanctioned in-app replacement for `window.prompt` (ADR-0019 S14), mounted once at App.vue; renders the active resolver-free request from `useAppDialogs.ts`'s private FIFO. Its actions carry the opaque request id; it resolves to the typed string (possibly empty) or `null` on cancel.
+│   │   ├── ConfirmCloseBoardModal.vue [B1]  Destructive-confirm modal for board close (ADR-0019 audit S6/C10); opened by useCloseBoardGuard only when the target board has moves. Uses `createPromiseModalLifecycle<string, boolean>()` for resolver ownership and reject-on-re-entry; transparent backdrop and `useModalKeyboard` remain local.
+│   │   ├── ConfirmLoadModal.vue       [B1]  "Save / discard / cancel" dirty-board dialog; uses `createPromiseModalLifecycle<void, LoadResult>()`, clearing its resolver on every settlement while keeping the remember decision local.
 │   │   ├── EngineMatchModal.vue       [B3]  Engine-vs-engine match config (model picker, visits, num moves).
-│   │   ├── HyperparamPromptModal.vue  [B1]  Bind-time prompt for deck-pipeline hyperparameters (defaults pre-filled, per-field validation).
+│   │   ├── HyperparamPromptModal.vue  [B1]  Bind-time prompt for deck-pipeline hyperparameters (defaults pre-filled, per-field validation); uses `createPromiseModalLifecycle<HyperparamDecl[], HyperparamValues | null>()` while keeping validation and input parsing local.
 │   │   ├── LearnPathModal.vue         [B2]  "Learn this path" (wiki #8): depth/K/tag dialog, two-phase Explore (live tree growth, no minting) → Mint All (explicit batch confirm) flow, wired to useLearnPath.
 │   │   ├── LoginModal.vue             [B1]  Sign-in / register / switch-user / sign-out.
 │   │   ├── KomiCalibrationControls.vue [B3]  Go/KataGo mint-time komi calibration UI and per-card batch preparation adapter.
 │   │   ├── MintCardModal.vue          [B3]  Batch flashcard mint dialog; domain preparation is a typed named-slot capability.
 │   │   ├── PlayEngineModal.vue        [B3]  "Play vs engine" session manager: lists active sessions (start + current-head move) on the board with End buttons; start form for a new session at the current node.
-│   │   └── ResetAllKeybindingsModal.vue [B1] Destructive-confirm modal for the Keybindings sub-tab's Reset-all action.
+│   │   └── ResetAllKeybindingsModal.vue [B1] Destructive-confirm modal for the Keybindings sub-tab's Reset-all action; uses `createPromiseModalLifecycle<void, boolean>()` for its single pending confirmation.
 │   │
 │   ├── knobs/                               Per-knob widgets for the knob-registry editor surfaces.
 │   │   └── KnobSlider.vue             [B1]  Unified scalar slider — substrate-aware read/write, claim-state disable (Phase 3b).
