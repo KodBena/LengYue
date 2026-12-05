@@ -1,27 +1,28 @@
-# Frontend simplification remediation — workstream log
-
 ## Resume here
 
 - **Repository:** KodBena/LengYue
-- **Documentation / tooling branch:** docs/frontend-simplification-remediation-2026-12-05
-- **Base branch / SHA:** main / 6e4499ba176ff3d8891d847a6d494ff3e7d62d6b
-- **Scope:** commission the frontend simplification remediation, provide a local static-tooling runner, and partition later source changes into WU-01 through WU-21.
+- **Active source branch:** `refactor/frontend-WU-01-error-message-boundary`
+- **Base branch / starting SHA:** main / `165bd6d482a8f6929d2fd9633ef1ee0d2d05442a`
+- **Latest verified source HEAD:** starting revision above; current branch HEAD advances with the worklog checkpoint immediately following this entry.
+- **Pull request:** none yet.
+- **Active work unit:** WU-01 — one error-to-message boundary. The work-order checkbox remains `[ ]` until the implementation or evidence-backed disposition is merged and all §5 proof obligations are recorded.
+- **Scope and invariants:** consolidate only equivalent `unknown → message string` conversion. Preserve each caller's translation, logging, notification, retry, and domain context. Preserve existing Error/non-Error semantics unless an evidenced defect justifies a documented correction. Do not rewrite error classification, error identity, wrapping/rethrow, or deduplication-key behavior merely because it contains `instanceof Error`.
 - **Authoritative work order:** [frontend simplification remediation](../../docs/notes/audit/frontend-simplification-remediation-work-order-2026-12-05.md)
 - **Static-tooling dispatch:** [auditor-to-maintainer instructions](../../docs/dispatch/auditor-to-maintainer-frontend-static-tooling-2026-12-05.md)
-- **Local runner:** [run-static-remediation-audit.mjs](../scripts/run-static-remediation-audit.mjs)
-- **Branch revision:** read the current PR #524 head before resuming; this log is append-only execution context, not a branch-ref authority.
-- **Application source state:** no application source changed; the new runner is a read-only collection script.
-- **Static census:** completed under Node 26.13.1 on source revision `54df4f2b7d230e3cc80c4070dac1036e4a5b3300`; 33/33 collector steps passed. Preserved report: [2026-12-05T00-39-31-801Z-67325](static/2026-12-05T00-39-31-801Z-67325/README.md). Source tests, typecheck, lint, production build, and performance captures were not run by this workstream.
-- **Outstanding documentation proof:** the canonical documentation graph generator must be run from a full checkout using node tools/doc-graph/generate.mjs. The graph was not refreshed by this session.
-- **Execution environment limitation:** this context lacks the resources needed to run the project under autoharn discipline; no ledger operation is claimed.
+- **Preserved static census:** [2026-12-05T00-39-31-801Z-67325](static/2026-12-05T00-39-31-801Z-67325/README.md), source revision `54df4f2b7d230e3cc80c4070dac1036e4a5b3300`; TypeScript AST rule returned 29 `instanceof Error` matches; JavaScript rule returned none. Vue SFCs are outside that AST scan, so this is not a complete migration inventory.
+- **Environment limitation:** the current execution container has no repository checkout and cannot resolve `github.com`; no local frontend test, typecheck, lint, or build has been run. This remains unverified, not green.
+- **Other workstream context:** PR #524 commissioned the work order and static runner. Its documentation graph refresh was previously outstanding; it is not part of WU-01 unless this unit's documentation structure changes.
+- **Design status:** the helper's name/location, coercion failure semantics, call-site inventory, and both defect-reflex answers remain under investigation. No source changes have been made.
 
 ### Resume sequence
 
-1. Inspect PR #524 and check out its branch in a full local repository clone.
-2. Review the preserved run in frontend/ephemera/static/2026-12-05T00-39-31-801Z-67325/README.md and summary.json first. Rerun the collectors only when a new source revision or changed coverage requires a fresh census.
-3. Inspect the complete reports and their coverage caveats; do not treat a clean collector exit or static finding as source-level proof.
-4. Run node tools/doc-graph/generate.mjs from the repository root, inspect generated artifacts, and commit the graph refresh if it differs.
-5. Begin WU-01 on a source branch based on then-current main, named `refactor/frontend-WU-01-error-message-boundary` (or an equally descriptive prefix retaining the exact `WU-01` token). Every WU implementation branch must include its exact `WU-NN` identifier; keep one unit per branch/PR unless explicitly authorized. Leave its work-order checkbox unchecked until the unit's §5 completion criteria are met and the change/disposition is merged. Re-read all touched source and test guidance; answer the two defect-reflex questions before code; append execution evidence here on the work-bearing branch.
+1. Read the work order, dispatch, root/frontend/test guidance, and applicable ADRs in full.
+2. Inspect every candidate source file in full; distinguish pure message extraction from error classification, identity, wrapping, and deduplication.
+3. Before editing, record the generalized defect class and type-level correction, then the operational lapse, and settle the pure helper contract including unusual string-conversion behavior.
+4. Add unit tests for Error, subclass/empty message, non-Error primitives/objects, null, undefined, and unusual or throwing conversion behavior; use the unit tier for the pure function.
+5. Migrate only equivalent call sites, update `frontend/FILES.md` if a new source file is created, and retain all contextual side effects at their current owners.
+6. Obtain local targeted tests, strict typecheck, lint, and production build evidence; inspect the full diff and residual search results.
+7. Update this log and open a focused PR. Leave WU-01 unchecked until the §5 exit criteria and merge are complete.
 
 ## Chronology
 
@@ -78,3 +79,15 @@
 - Work-order update commits: `ca87856c787512b332fd597b81ce8a6995188a77` (candidate detail, checkboxes, branch rule) and `79fffdd318b45a5a8af33ead258f6b6d10c63c79` (baseline/contract-disposition consistency).
 - Documentation graph generation remains outstanding; no graph artifact is claimed regenerated by this documentation update.
 
+
+
+### 2026-12-05 — WU-01 started: error-to-message boundary
+
+- Created source branch `refactor/frontend-WU-01-error-message-boundary` from current `main` at `165bd6d482a8f6929d2fd9633ef1ee0d2d05442a`. This is the latest main, whose first parent is the work order's stated audit baseline `6e4499ba176ff3d8891d847a6d494ff3e7d62d6b`; the documentation commissioning merge is therefore included without changing the historical audit snapshot.
+- No WU-01 implementation code has been authored yet. The work-order checkbox remains unchecked.
+- Initial reconnaissance: the preserved static-tooling run is pinned to source revision `54df4f2b7d230e3cc80c4070dac1036e4a5b3300`; its TypeScript `instanceof Error` AST report contains 29 matches and its JavaScript report is empty. The dispatch says Vue SFCs are not covered by that AST scan. GitHub source search additionally surfaces SFC and script matches; a call-site-by-call-site review is still required.
+- The AST matches include non-equivalent behaviors (for example, error identity rethrow/wrapping and the unhandled-rejection deduplication key); these are not presumed to belong to the message-formatting boundary. The migration set will be decided from full source context, not by mechanically rewriting every `instanceof Error` expression.
+- The execution container has no LengYue checkout and cannot resolve `github.com`; local npm commands and repository tests cannot currently be run here. This is an environment limitation, not test evidence. The branch can still be inspected and changed through the GitHub repository interface; local verification remains an explicit proof obligation before merge.
+- **Type question — pending source review:** identify the generalized duplicate-conversion defect and the exact typed boundary, including the treatment of non-Error values and hostile/throwing string coercion. No implementation contract is claimed settled yet.
+- **Operational question — pending history/source review:** establish why multiple owners each authored the conversion rather than importing a common pure boundary. No causal account is claimed settled yet.
+- Next: finish end-to-end reading of governing frontend/test guidance and applicable ADRs; inspect full source for each in-scope candidate and existing test conventions; settle and record the two reflex answers and contract before editing code.
