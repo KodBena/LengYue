@@ -257,7 +257,7 @@ export function useElementWidth(): MeasuredElementWidth {
   }
 
   function stop(): void {
-    observer?.disconnect();
+    observer?.dispose();
     observer = null;
     observedEl = null;
     cancelSettleRemeasure();

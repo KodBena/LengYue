@@ -121,7 +121,7 @@ export function createSingleTargetResizeObserver(
     cardinality: 'single-target',
     setTarget: (target) => {
       native.assertOpen();
-      const current = native.targets.values().next().value as Element | undefined;
+      const current = native.targets.values().next().value;
       if (current === target) return;
       if (current !== undefined) native.unobserve(current);
       if (target !== null) native.observe(target);
