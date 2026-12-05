@@ -83,6 +83,7 @@
  * License: Public Domain (The Unlicense)
  */
 
+import { errorToMessage } from '../lib/error-message';
 import { computed, ref, type ComputedRef, type Ref, type WritableComputedRef } from 'vue';
 import { generateUUID } from '../lib/utils';
 import { qeuboService } from '../services/qeubo-service';
@@ -621,7 +622,7 @@ async function startNewExperiment(controlledParams: string[]): Promise<void> {
   try {
     acquired = acquireExperimentClaims(controlledParams);
   } catch (err) {
-    throw err instanceof Error ? err : new Error(String(err));
+    throw err instanceof Error ? err : new Error(errorToMessage(err));
   }
   _isBusyRef.value = true;
   try {

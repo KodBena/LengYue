@@ -32,6 +32,7 @@
  * License: Public Domain (The Unlicense)
  */
 
+import { errorToMessage } from '../../lib/error-message';
 import { ref, type Ref } from 'vue';
 import type { BoardId, BoardState, CardId, ReviewCard, ReviewStatus } from '../../types';
 import { store } from '../../store';
@@ -270,7 +271,7 @@ export async function runAutonomousDriver(opts: DriverOptions): Promise<DriverRe
         // Policy failure (proxy error, illegal-move surface from
         // queryEngineMove, etc.). Record the failure as a card-end
         // IDLE and break to the next card.
-        failureMessage = `policy error: ${err instanceof Error ? err.message : String(err)}`;
+        failureMessage = `policy error: ${errorToMessage(err)}`;
         cardStatus = 'idle';
         break;
       }

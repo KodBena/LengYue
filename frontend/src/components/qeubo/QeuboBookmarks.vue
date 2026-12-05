@@ -6,6 +6,7 @@
   License: Public Domain (The Unlicense)
 -->
 <script setup lang="ts">
+import { errorToMessage } from '../../lib/error-message';
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useQeubo, paramNameForKnobId } from '../../composables/useQeubo';
@@ -66,7 +67,7 @@ async function onNewFromCurrent(): Promise<void> {
     q.pinCurrent(name);
     pushSystemMessage('info', t('qeubo.systemMessage.bookmarkSaved', { name: name.trim() }));
   } catch (err) {
-    const msg = err instanceof Error ? err.message : String(err);
+    const msg = errorToMessage(err);
     pushSystemMessage('error', t('qeubo.systemMessage.pinFailed', { msg }));
   }
 }
@@ -82,7 +83,7 @@ async function onRename(b: QeuboBookmark): Promise<void> {
   try {
     q.renameBookmark(b.id, next);
   } catch (err) {
-    const msg = err instanceof Error ? err.message : String(err);
+    const msg = errorToMessage(err);
     pushSystemMessage('error', t('qeuboBookmarks.systemMessage.renameFailed', { msg }));
   }
 }

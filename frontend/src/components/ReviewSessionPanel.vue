@@ -21,6 +21,7 @@
   License: Public Domain (The Unlicense)
 -->
 <script setup lang="ts">
+import { errorToMessage } from '../lib/error-message';
 import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import BaseChart from './charts/BaseChart.vue';
@@ -134,7 +135,7 @@ async function handleCardMetadataPatch(patch: CardMetadataPatch): Promise<void> 
     });
   } catch (err) {
     pushSystemMessage('error', t('cardMetadata.saveFailed', {
-      detail: err instanceof Error ? err.message : String(err),
+      detail: errorToMessage(err),
     }));
   } finally {
     cardMetadataSaving.value = false;

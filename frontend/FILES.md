@@ -488,6 +488,7 @@ frontend/src/
 │   ├── correlation.ts                 [B1]  Pairwise Pearson with NaN-pair dropping.
 │   ├── distributions.ts               [B1]  Histogram binning (integer-aware + Freedman–Diaconis) and Gaussian-kernel KDE with Silverman's-rule bandwidth.
 │   ├── dsl-harness.ts                 [B1]  Pipeline-DSL hyperparameter harness: JSON5+holes parser/formatter, validator, substitute.
+│   ├── error-message.ts               [B1]  Pure `errorToMessage(unknown): string` boundary for Error.message / String conversion; callers retain classification and presentation policy.
 │   ├── keybindings.ts                 [B1]  Generic keybindings substrate (catalog-agnostic): `KeybindingActionDecl` shape with predicate `enabledWhen`, `effectiveKey` / `normalizeKey`, registry-parameterized `validateKeybindingsRegistry`. Takes the action catalog (`composables/keybindings-catalog.ts`) as input — split 2026-06-10 (audit §3.16); the [B1] tag is structural fact, not aspiration, since the split.
 │   ├── keybindings-capture.ts         [B1]  Capture-mode + binding-mutation helpers for the editor (Phase 4): `captureMode` ref, `setBinding` / `resetBinding` / `resetAllBindings`, `RESERVED_KEYS`, `findActionByKey` conflict detection (registry passed as a parameter — catalog-agnostic, same posture as the substrate's validator).
 │   ├── knobs.ts                       [B1]  Knob-registry substrate: path-walk accessors, named-transform library, startup validation, ownership state machine, policy-aware writeKnobValue.

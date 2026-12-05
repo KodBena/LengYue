@@ -42,6 +42,7 @@
  * License: Public Domain (The Unlicense)
  */
 
+import { errorToMessage } from '../../lib/error-message';
 import { useI18n } from 'vue-i18n';
 import {
   store,
@@ -164,7 +165,7 @@ export function useEngineResponder(): EngineResponderHandle {
         if (s) s.currentHeadNodeId = next.currentNodeId;
       });
     } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
+      const msg = errorToMessage(err);
       pushSystemMessage('error', t('playEngine.queryFailed', { error: msg }));
     } finally {
       inFlight.delete(boardId);

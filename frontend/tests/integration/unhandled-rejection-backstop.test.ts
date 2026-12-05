@@ -177,4 +177,25 @@ describe('unhandled-rejection backstop', () => {
     // The push failure is itself logged to the developer surface.
     expect(logError.mock.calls.some((c) => c[0] === '[unhandledrejection] pushSystemMessage failed:')).toBe(true);
   });
+
+  it('keeps Error and non-Error reasons distinct in the de-dup key while sharing display text', () => {
+    const surfaced: string[] = [];
+    const logError = vi.fn();
+    const backstop = createRejectionBackstop({
+      pushSystemMessage: (_type, message) => { surfaced.push(message); },
+      translate: (_key, params) => String(params?.msg),
+      logError,
+    });
+
+    backstop.handle(new Error('same reason'));
+    backstop.handle('same reason');
+    backstop.handle(new Error('same reason'));
+    backstop.handle('same reason');
+
+    // The Error discriminator belongs to the latch key, not the user text:
+    // each reason kind surfaces once, and each repeated instance is suppressed.
+    expect(surfaced).toEqual(['same reason', 'same reason']);
+    expect(logError).toHaveBeenCalledTimes(4);
+  });
+
 });

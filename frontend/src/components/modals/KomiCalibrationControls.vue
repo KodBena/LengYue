@@ -15,6 +15,7 @@
   License: Public Domain (The Unlicense)
 -->
 <script setup lang="ts">
+import { errorToMessage } from '../../lib/error-message';
 import { computed, onUnmounted, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { pushSystemMessage, store } from '../../store';
@@ -52,7 +53,7 @@ async function prepareBatch({ boardId, batch }: MintBatchPreparationContext): Pr
   } catch (error) {
     // Calibration owns this failure class. Rethrow so the modal keeps
     // its existing generic failed-submit alert and leaves selection intact.
-    pushSystemMessage('error', t('mint.komiCalibration.failed', { err: String(error) }));
+    pushSystemMessage('error', t('mint.komiCalibration.failed', { err: errorToMessage(error) }));
     throw error;
   }
 

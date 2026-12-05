@@ -14,6 +14,7 @@
  * License: Public Domain (The Unlicense)
  */
 
+import { errorToMessage } from '../lib/error-message';
 import { watch, type WatchStopHandle } from 'vue';
 import {
   store,
@@ -345,7 +346,7 @@ export class SyncService {
       }
 
       console.error('[Sync] Hydration failed:', err);
-      const message = err instanceof Error ? err.message : String(err);
+      const message = errorToMessage(err);
       store.workspaceLoadState = { kind: 'error', message };
       pushSystemMessage('error', i18n.global.t('sync.workspaceLoadFailed'));
     }
@@ -639,7 +640,7 @@ export class SyncService {
       store.workspaceSaveState = { kind: 'synced' };
     } catch (err) {
       console.error('[Sync] Failed to save document:', err);
-      const message = err instanceof Error ? err.message : String(err);
+      const message = errorToMessage(err);
       store.workspaceSaveState = { kind: 'error', message };
       pushSystemMessage('error', i18n.global.t('sync.saveFailed'));
     }

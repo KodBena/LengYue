@@ -36,6 +36,7 @@
  * License: Public Domain (The Unlicense)
  */
 
+import { errorToMessage } from '../lib/error-message';
 import { ref, shallowRef, type Ref, type ShallowRef } from 'vue';
 import { loadSetupWizardDemo, type SetupWizardDemoProvenance } from '../lib/setup-wizard-demo-loader';
 import { ledger } from '../state/analysis-ledger';
@@ -109,7 +110,7 @@ export function useSetupWizardDemoBoard(): SetupWizardDemoBoard {
     cachedRawAnalysisForReseed = { nodeId: demo.nodeId, rawAnalysis: demo.rawAnalysis };
     reseedLedger();
   } catch (err) {
-    const message = err instanceof Error ? err.message : String(err);
+    const message = errorToMessage(err);
     loadError.value = message;
     pushSystemMessage('error', i18n.global.t('wizard.demoBoard.loadError', { message }));
   }

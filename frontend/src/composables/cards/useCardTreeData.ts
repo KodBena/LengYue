@@ -20,6 +20,7 @@
  * License: Public Domain (The Unlicense)
  */
 
+import { errorToMessage } from '../../lib/error-message';
 import { computed, type ComputedRef, type Ref } from 'vue';
 import type {
   BoardId,
@@ -298,7 +299,7 @@ export function useCardTreeData(boardIdRef: Ref<BoardId | null>): CardTreeData {
                 // hop needed here (unlike the pre-browse-leak-fix CardId
                 // erosion this comment used to document).
                 rootCardId: rcid as unknown as string,
-                reason: treeErr instanceof Error ? treeErr.message : String(treeErr),
+                reason: errorToMessage(treeErr),
               });
               return null;
             }),
@@ -483,7 +484,7 @@ export function useCardTreeData(boardIdRef: Ref<BoardId | null>): CardTreeData {
             failed.push({
               // CardPublicId is already a string brand.
               rootCardId: g.rootCardPublicId as unknown as string,
-              reason: treeErr instanceof Error ? treeErr.message : String(treeErr),
+              reason: errorToMessage(treeErr),
             });
             return null;
           }),
@@ -579,6 +580,5 @@ function formatError(err: unknown): string {
   if (err instanceof CardTreeOverflowError) {
     return `Tree exceeds the size cap (${err.actualSize} > ${err.maxNodes}). Narrow the query.`;
   }
-  if (err instanceof Error) return err.message;
-  return String(err);
+  return errorToMessage(err);
 }

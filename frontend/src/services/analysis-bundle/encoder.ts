@@ -34,6 +34,7 @@
  *
  * License: Public Domain (The Unlicense)
  */
+import { errorToMessage } from '../../lib/error-message';
 import type { AnalysisBundle } from '../analysis-bundle';
 import type { KataAnalysisResponse } from '../../engine/katago/types';
 import { projectPacket } from './projection';
@@ -169,7 +170,7 @@ const JSON_PROJECTED_V1: BundleEncoder = {
     } catch (e) {
       throw new Error(
         `analysis-bundle/encoder: JSON parse failed for scheme ` +
-        `'${JSON_PROJECTED_V1_SCHEME}': ${e instanceof Error ? e.message : String(e)}`,
+        `'${JSON_PROJECTED_V1_SCHEME}': ${errorToMessage(e)}`,
       );
     }
     if (
@@ -432,7 +433,7 @@ function makeLossyEncoder(
       } catch (e) {
         throw new Error(
           `analysis-bundle/encoder: JSON parse failed for scheme ` +
-          `'${scheme}': ${e instanceof Error ? e.message : String(e)}`,
+          `'${scheme}': ${errorToMessage(e)}`,
         );
       }
       if (

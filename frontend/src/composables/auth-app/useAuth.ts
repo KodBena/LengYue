@@ -63,6 +63,7 @@
  * License: Public Domain (The Unlicense)
  */
 
+import { errorToMessage } from '../../lib/error-message';
 import { ref, computed, readonly, watch, type ComputedRef, type Ref } from 'vue';
 import { api, ApiError, authSessionRejections } from '../../services/api-client';
 import { pushSystemMessage } from '../../store';
@@ -185,7 +186,7 @@ async function _setAuthenticatedAfterVerify(typedUsername: string): Promise<void
     api.setCachedUsername(me.username);
     return;
   } catch (err) {
-    const msg = err instanceof Error ? err.message : String(err);
+    const msg = errorToMessage(err);
 
     if (err instanceof ApiError && err.status === 401) {
       // Token is invalid by the server's reckoning; the cached
@@ -277,7 +278,7 @@ async function login(username: string, password?: string): Promise<void> {
   try {
     await api.login(username, password);
   } catch (err) {
-    const message = err instanceof Error ? err.message : String(err);
+    const message = errorToMessage(err);
     pushSystemMessage('error', i18n.global.t('auth.signInFailed', { msg: message }));
     setState({ kind: 'error', message });
     throw err;
@@ -309,7 +310,7 @@ async function register(username: string, password?: string): Promise<void> {
   try {
     await api.register(username, password);
   } catch (err) {
-    const message = err instanceof Error ? err.message : String(err);
+    const message = errorToMessage(err);
     pushSystemMessage('error', i18n.global.t('auth.registrationFailed', { msg: message }));
     setState({ kind: 'error', message });
     throw err;
@@ -319,7 +320,7 @@ async function register(username: string, password?: string): Promise<void> {
   try {
     await api.login(username, password);
   } catch (err) {
-    const message = err instanceof Error ? err.message : String(err);
+    const message = errorToMessage(err);
     pushSystemMessage('error', i18n.global.t('auth.registeredButAutoSignInFailed', { msg: message }));
     setState({ kind: 'error', message });
     throw err;

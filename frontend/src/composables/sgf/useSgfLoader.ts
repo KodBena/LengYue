@@ -16,6 +16,7 @@
  */
 
 // @ts-ignore — @sabaki/sgf has no type declarations
+import { errorToMessage } from '../../lib/error-message';
 import sgf from '@sabaki/sgf';
 import { loadSgf } from '../../engine/sgf-loader';
 import { navigateTo } from '../../engine/navigator';
@@ -66,7 +67,7 @@ export function useSgfLoader(): SgfLoaderActions {
       // make visible. The prior shape logged to the console only, so a
       // user who picked a broken file saw nothing happen. Mirrors the
       // sibling `useSgfDownload` save-error idiom.
-      const detail = err instanceof Error ? err.message : String(err);
+      const detail = errorToMessage(err);
       pushSystemMessage('error', i18n.global.t('sgf.loadFailed', { detail }));
       console.error('[useSgfLoader] Failed to load SGF:', err);
     }

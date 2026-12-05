@@ -88,6 +88,7 @@
  *
  * License: Public Domain (The Unlicense)
  */
+import { errorToMessage } from '../src/lib/error-message.ts';
 import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 
@@ -142,7 +143,7 @@ let cli;
 try {
   cli = parseArguments(argv);
 } catch (error) {
-  console.error(`${error instanceof Error ? error.message : String(error)}\n${USAGE}`);
+  console.error(`${errorToMessage(error)}\n${USAGE}`);
   process.exit(2);
 }
 
@@ -359,7 +360,7 @@ for (const [fileIndex, file] of files.entries()) {
   try {
     analyzeTrace(file, topN, noWindow, windowPrefix);
   } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
+    const message = errorToMessage(error);
     console.error(`Failed to analyze trace "${file}": ${message}`);
     failed = true;
   }

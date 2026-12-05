@@ -8,6 +8,7 @@
  *
  * License: Public Domain (The Unlicense)
  */
+import { errorToMessage } from '../src/lib/error-message';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { basename, isAbsolute, relative } from 'node:path';
 import type {
@@ -90,10 +91,10 @@ function portableModuleId(moduleId: string): string {
 
 function errorSummary(error: unknown): ErrorSummary {
   if (error instanceof Error) {
-    return { name: error.name, message: error.message };
+    return { name: error.name, message: errorToMessage(error) };
   }
   const serialized = JSON.stringify(error);
-  return { name: 'Error', message: serialized ?? String(error) };
+  return { name: 'Error', message: serialized ?? errorToMessage(error) };
 }
 
 function collectTest(testCase: TestCase): TestTiming {
