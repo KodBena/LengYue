@@ -2,36 +2,51 @@
 /**
  * src/components/modals/HyperparamPromptModal.vue
  * Bind-time prompt for a deck's hyperparameter harness. The caller
- * invokes `open(decls)` and awaits a `Record<name, value>` or `null`
- * on cancel. Per-field validation gates the submit button — values
- * must satisfy the declaration's type, range (numbers), and options
- * (enum / constrained string).
+ * invokes `open(decls)` and awaits a `Record<name, value>` or
+ * `null` on cancel. Per-field validation gates the submit button —
+ * values must satisfy the declaration's type, range (numbers), and
+ * options (enum / constrained string).
+ *
+ * The shared lifecycle owns the accepted declarations and one resolver;
+ * field parsing and validation remain this modal's domain-specific concern.
  *
  * License: Public Domain (The Unlicense).
  */
-import { ref, computed } from 'vue';
+import { ref, computed, watch } from 'vue';
 import type { HyperparamDecl } from '../../types';
 import { useModalKeyboard } from '../../composables/useModalKeyboard';
+import { createPromiseModalLifecycle } from '../../lib/promise-modal-lifecycle';
 
 export type HyperparamValues = Record<string, number | string>;
 
-const isOpen = ref(false);
+const lifecycle = createPromiseModalLifecycle<HyperparamDecl[], HyperparamValues | null>();
+const isOpen = computed(() => lifecycle.state.value.status === 'pending');
+const declarations = computed<HyperparamDecl[]>(() => {
+  const state = lifecycle.state.value;
+  return state.status === 'pending' ? state.input : [];
+});
 const modalContentRef = ref<HTMLElement | null>(null);
-const declarations = ref<HyperparamDecl[]>([]);
 // Per-name raw input strings; numbers are parsed at submit time so
-// the user can type freely. Pre-populated from `default` on open.
+// the user can type freely. Seeded only after an open is accepted.
 const inputs = ref<Record<string, string>>({});
-let resolvePromise: ((result: HyperparamValues | null) => void) | null = null;
+
+watch(
+  lifecycle.state,
+  (state) => {
+    if (state.status !== 'pending') return;
+    const seeded: Record<string, string> = {};
+    for (const declaration of state.input) {
+      seeded[declaration.name] = String(declaration.default);
+    }
+    inputs.value = seeded;
+  },
+  { flush: 'sync' },
+);
 
 defineExpose({
   open(decls: HyperparamDecl[]): Promise<HyperparamValues | null> {
-    declarations.value = decls;
-    const seeded: Record<string, string> = {};
-    for (const d of decls) seeded[d.name] = String(d.default);
-    inputs.value = seeded;
-    isOpen.value = true;
-    return new Promise(resolve => { resolvePromise = resolve; });
-  }
+    return lifecycle.open(decls);
+  },
 });
 
 function fieldError(decl: HyperparamDecl, raw: string): string | null {
@@ -58,34 +73,31 @@ function fieldError(decl: HyperparamDecl, raw: string): string | null {
 }
 
 const allValid = computed(() =>
-  declarations.value.every(d => fieldError(d, inputs.value[d.name] ?? '') === null),
+  declarations.value.every(decl => fieldError(decl, inputs.value[decl.name] ?? '') === null),
 );
 
-function labelFor(d: HyperparamDecl): string {
-  return d.label ?? d.name;
+function labelFor(decl: HyperparamDecl): string {
+  return decl.label ?? decl.name;
 }
 
-function submit() {
+function submit(): void {
   if (!allValid.value) return;
-  const out: HyperparamValues = {};
-  for (const d of declarations.value) {
-    const raw = inputs.value[d.name] ?? '';
-    out[d.name] = d.type === 'number' ? Number(raw) : raw;
+  if (lifecycle.state.value.status !== 'pending') return;
+
+  const values: HyperparamValues = {};
+  for (const declaration of declarations.value) {
+    const raw = inputs.value[declaration.name] ?? '';
+    values[declaration.name] = declaration.type === 'number' ? Number(raw) : raw;
   }
-  isOpen.value = false;
-  resolvePromise?.(out);
-  resolvePromise = null;
+  lifecycle.settle(values);
 }
 
-function cancel() {
-  isOpen.value = false;
-  resolvePromise?.(null);
-  resolvePromise = null;
+function cancel(): void {
+  lifecycle.settle(null);
 }
 
 // Escape → same close path as the Cancel button (ADR-0019 S5);
-// Tab focus trap + initial focus + focus restoration — all one
-// shared mechanism, see useModalKeyboard.ts.
+// focus trap + initial focus + focus restoration — shared mechanism.
 useModalKeyboard(modalContentRef, isOpen, cancel);
 </script>
 

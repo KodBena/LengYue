@@ -4,38 +4,30 @@
  *
  * Destructive-confirm modal for the "Reset all to defaults" action
  * in the Keybindings sub-tab (Phase 4 of keybindings-plan.md).
- * Same promise-returning open() shape as ConfirmLoadModal — caller
- * awaits and acts on the boolean outcome.
+ * Its shared lifecycle owns exactly one pending confirmation.
  *
  * License: Public Domain (The Unlicense)
  */
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 import { useModalKeyboard } from '../../composables/useModalKeyboard';
+import { createPromiseModalLifecycle } from '../../lib/promise-modal-lifecycle';
 
-const isOpen = ref(false);
+const lifecycle = createPromiseModalLifecycle<void, boolean>();
+const isOpen = computed(() => lifecycle.state.value.status === 'pending');
 const modalContentRef = ref<HTMLElement | null>(null);
-let resolvePromise: ((confirmed: boolean) => void) | null = null;
 
 defineExpose({
   open(): Promise<boolean> {
-    isOpen.value = true;
-    return new Promise((resolve) => {
-      resolvePromise = resolve;
-    });
+    return lifecycle.open(undefined);
   },
 });
 
 function handle(confirmed: boolean): void {
-  isOpen.value = false;
-  if (resolvePromise !== null) {
-    resolvePromise(confirmed);
-    resolvePromise = null;
-  }
+  lifecycle.settle(confirmed);
 }
 
 // Escape → same close path as the Cancel button (ADR-0019 S5);
-// Tab focus trap + initial focus + focus restoration — all one
-// shared mechanism, see useModalKeyboard.ts.
+// focus trap + initial focus + focus restoration — shared mechanism.
 useModalKeyboard(modalContentRef, isOpen, () => handle(false));
 </script>
 
