@@ -21,17 +21,18 @@
  * License: Public Domain (The Unlicense)
  */
 
-import { ref, type Ref } from 'vue';
+import type { Ref } from 'vue';
+import { createRequestCounterSignal } from '../../lib/request-counter-signal';
 
-const requestCount: Ref<number> = ref(0);
+const passSignal = createRequestCounterSignal();
 
 /**
  * Read-only signal: increments once per `requestPass()` call.
  * `App.vue` watches this to call its own `handlePass()`.
  */
-export const passRequestCount: Readonly<Ref<number>> = requestCount;
+export const passRequestCount: Readonly<Ref<number>> = passSignal.count;
 
 /** Request that a pass be played on the active board. */
 export function requestPass(): void {
-  requestCount.value++;
+  passSignal.increment();
 }
