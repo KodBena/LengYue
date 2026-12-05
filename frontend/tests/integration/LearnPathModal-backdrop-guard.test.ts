@@ -3,13 +3,14 @@
  *
  * Fresh-context review finding (`.claude/dispatch-reports/
  * wf8-learn-this-path-review.md`, ADVISORY upgraded to REQUIRED by the
- * coordinator): the modal backdrop's `@mousedown.self="close"` had no
- * phase guard, unlike the footer "Close" button's `:disabled` during
- * `'exploring'`. A backdrop click while an `explore()` call was still
- * in flight tore down `exploration.value`/`phase.value` out from under
- * the pending promise — orphaning the walk (it kept mutating the board
- * and adding selection marks) with no reachable discard path once it
- * eventually resolved.
+ * coordinator): the modal-local backdrop handler had no phase guard,
+ * unlike the footer "Close" button's `:disabled` during `'exploring'`.
+ * A backdrop dismissal while an `explore()` call was still in flight
+ * tore down `exploration.value`/`phase.value` out from under the pending
+ * promise — orphaning the walk (it kept mutating the board and adding
+ * selection marks) with no reachable discard path once it eventually
+ * resolved. ModalShell now supplies the shared completed-click gesture;
+ * this test exercises the same guard through that shell contract.
  *
  * Updated for the batch card-minting affordance (ledger rows
  * 926/957/1008): `LearnPathModal` no longer has its own "Mint All"
@@ -61,7 +62,7 @@ describe('LearnPathModal — backdrop close guard during an in-flight explore()'
     expect(explore).toHaveBeenCalledTimes(1);
 
     // Backdrop click during 'exploring': must be absorbed, not torn down.
-    await wrapper.find('.modal-backdrop').trigger('mousedown');
+    await wrapper.find('.modal-backdrop').trigger('click');
     await flushPromises();
 
     expect(discardExploration).not.toHaveBeenCalled();
@@ -82,7 +83,7 @@ describe('LearnPathModal — backdrop close guard during an in-flight explore()'
 
     // A SECOND backdrop click, now that the phase has landed on
     // 'explored', works normally — the guard only blocks mid-flight.
-    await wrapper.find('.modal-backdrop').trigger('mousedown');
+    await wrapper.find('.modal-backdrop').trigger('click');
     await flushPromises();
     expect(discardExploration).toHaveBeenCalledTimes(1);
     expect(wrapper.find('.modal-backdrop').exists()).toBe(false); // closed
