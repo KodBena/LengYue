@@ -23,6 +23,7 @@ import WorkspaceRecoveryGate from '../../src/components/chrome/WorkspaceRecovery
 import AppConfirmDialog from '../../src/components/modals/AppConfirmDialog.vue';
 import { useWorkspaceRecovery } from '../../src/composables/auth-app/useWorkspaceRecovery';
 import type { SyncService } from '../../src/services/sync-service';
+import { currentDialogRequest } from '../../src/composables/useAppDialogs';
 
 function fakeSync(): SyncService {
   return {
@@ -60,6 +61,7 @@ let wrapper: VueWrapper | null = null;
 afterEach(() => {
   wrapper?.unmount();
   wrapper = null;
+  expect(currentDialogRequest.value).toBeNull();
 });
 
 describe('WorkspaceRecoveryGate — continue (default, non-destructive) action', () => {
@@ -88,6 +90,13 @@ describe('WorkspaceRecoveryGate — reset (explicit destructive) action', () => 
     // The confirm dialog is up; the destructive action has not fired yet.
     expect(wrapper.find('[role="dialog"]').exists()).toBe(true);
     expect(sync.resetServerWorkspaceToDefaults).not.toHaveBeenCalled();
+
+    // This test leaves the destructive action untouched; it still owns the
+    // request it opened, so close it through the real cancel affordance.
+    await wrapper.get('[role="dialog"]').get('.btn-secondary').trigger('click');
+    await flushPromises();
+    expect(sync.resetServerWorkspaceToDefaults).not.toHaveBeenCalled();
+    expect(wrapper.find('[role="dialog"]').exists()).toBe(false);
   });
 
   it('cancelling the confirmation dialog never calls resetServerWorkspaceToDefaults()', async () => {
@@ -134,6 +143,10 @@ describe('WorkspaceRecoveryGate — reset (explicit destructive) action', () => 
     const text = dialog.text();
     expect(text).toContain(String(BLOB_VERSION));
     expect(text).toContain(String(APP_VERSION));
+
+    await dialog.get('.btn-secondary').trigger('click');
+    await flushPromises();
+    expect(wrapper.find('[role="dialog"]').exists()).toBe(false);
   });
 });
 

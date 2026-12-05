@@ -131,7 +131,8 @@ describe('MintCardModal — batch mode (non-empty selection at open() time)', ()
     await flushPromises();
     onTestFinished(() => {
       wrapper.unmount();
-      if (currentDialogRequest.value?.kind === 'confirm') settleConfirm(true);
+      const active = currentDialogRequest.value;
+      if (active?.kind === 'confirm') settleConfirm(active.id, true);
     });
     await wrapper.find('.btn-submit').trigger('click');
     await flushPromises();
@@ -240,6 +241,14 @@ describe('MintCardModal — pre-existing-card exclusion, type-level (commissione
     // The modal itself stays open (same "let the user see what happened
     // and decide next" posture as a failed batch).
     expect(wrapper.find('.modal-backdrop').exists()).toBe(true);
+
+    // This alert is intentionally inspected above; settle its exact request
+    // before the test ends so it cannot block a later application dialog.
+    const active = currentDialogRequest.value;
+    if (active?.kind !== 'confirm') throw new Error('All-carded alert was not active');
+    settleConfirm(active.id, true);
+    expect(currentDialogRequest.value).toBeNull();
+    wrapper.unmount();
 
     removeSelectionSlot(boardId);
   });

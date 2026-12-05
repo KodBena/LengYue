@@ -44,6 +44,7 @@ let wrapper: VueWrapper | null = null;
 afterEach(() => {
   wrapper?.unmount();
   wrapper = null;
+  expect(currentDialogRequest.value).toBeNull();
 });
 
 describe('useAppDialogs — confirm()', () => {
