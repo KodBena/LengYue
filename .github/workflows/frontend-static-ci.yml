@@ -47,6 +47,8 @@ jobs:
           npx vitest run --project integration
           tests/integration/request-counter-signal.test.ts
           --reporter=verbose
+      - name: Full configured Vitest suite
+        run: npm run test:run
       - name: Typecheck
         run: npx vue-tsc -b
       - name: Lint
