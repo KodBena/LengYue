@@ -169,7 +169,7 @@ Each work unit has a completion checkbox immediately below its heading. An unche
 
 ### WU-05 — Shared ResizeObserver ownership primitive
 
-- [ ] WU-05 complete
+- [x] WU-05 complete
 
 **Scope:** ResizeObserver sites across composables, components, chart rendering, and LYT assertions.
 
