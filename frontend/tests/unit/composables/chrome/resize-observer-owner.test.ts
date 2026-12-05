@@ -16,6 +16,7 @@ import {
 class FakeResizeObserver {
   static instances: FakeResizeObserver[] = [];
   readonly observed = new Set<Element>();
+  deliverSynchronouslyOnObserve = false;
   readonly observeCalls: Element[] = [];
   readonly unobserveCalls: Element[] = [];
   disconnectCalls = 0;
@@ -27,6 +28,7 @@ class FakeResizeObserver {
   observe(target: Element): void {
     this.observeCalls.push(target);
     this.observed.add(target);
+    if (this.deliverSynchronouslyOnObserve) this.deliver([target]);
   }
 
   unobserve(target: Element): void {
@@ -102,6 +104,21 @@ describe('ResizeObserver owner contract', () => {
     native.deliver([targetA, targetB, targetC]);
     expect(delivered).toEqual([[targetA, targetB], [targetB]]);
     expect(native.unobserveCalls).toEqual([targetA]);
+    owner.dispose();
+  });
+
+  it('claims target ownership before a synchronous native observe callback', () => {
+    vi.stubGlobal('ResizeObserver', FakeResizeObserver);
+    const delivered: Element[][] = [];
+    const owner = requireMultiTargetResizeObserver((entries) => {
+      delivered.push(entries.map((entry) => entry.target));
+    });
+    const native = FakeResizeObserver.instances[0];
+    if (!native) throw new Error('native fake was not constructed');
+    native.deliverSynchronouslyOnObserve = true;
+
+    owner.observe(targetA);
+    expect(delivered).toEqual([[targetA]]);
     owner.dispose();
   });
 

@@ -87,14 +87,27 @@ function acquireNativeOwner(callback: ResizeObserverCallback): NativeOwnerAcquis
     observe: (target) => {
       native.assertOpen();
       if (targets.has(target)) return;
-      observer.observe(target);
+      // Claim ownership before crossing the external boundary: a host shim
+      // or test double may synchronously deliver from observe() itself.
       targets.add(target);
+      try {
+        observer.observe(target);
+      } catch (error) {
+        targets.delete(target);
+        throw error;
+      }
     },
     unobserve: (target) => {
       native.assertOpen();
       if (!targets.has(target)) return;
-      observer.unobserve(target);
+      // Remove callback eligibility before crossing the external boundary.
       targets.delete(target);
+      try {
+        observer.unobserve(target);
+      } catch (error) {
+        targets.add(target);
+        throw error;
+      }
     },
     dispose: () => {
       if (disposed) return;
