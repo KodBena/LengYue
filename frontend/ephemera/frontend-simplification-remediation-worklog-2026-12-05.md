@@ -11,7 +11,7 @@
 - Implementation: new `frontend/src/lib/request-counter-signal.ts`; `useMintDialogSignal.ts` and `board/usePassSignal.ts` delegate to independent factory instances while preserving `mintDialogRequestCount`, `requestMintDialog()`, `passRequestCount`, and `requestPass()`; `frontend/FILES.md` records the helper and adapters.
 - New Tier-3 witness: `frontend/tests/integration/request-counter-signal.test.ts` tests factory independence, runtime read-only enforcement, Vue watch delivery, and adapter independence. Existing mint-counter, keybinding-catalog, and pass-mid-game tests remain unchanged as additional witnesses.
 - Source census: the pre-change AST census and GitHub code search identified exactly the two duplicated source initializations in the modules now adapted; the committed diff removes both and adds one factory-owned `ref(0)`. GitHub code-search results after the branch commit still point to `main`, so they are baseline evidence, not a branch-head search result.
-- Verification: the updated `frontend-static-ci` workflow passed at PR head `542a1089f1406ace2da5cbbe43c882905c102b60` in run [47568374245](https://github.com/KodBena/LengYue/actions/runs/47568374245): both VM regressions, the new request-counter integration test, `vue-tsc -b`, ESLint, and production build all report success. No local checkout is mounted, so no local suite run is claimed. The full configured Vitest suite remains a maintainer-run obligation before merge.
+- Verification: hosted workflow [47568548783](https://github.com/KodBena/LengYue/actions/runs/47568548783) passed on PR code/workflow head `c69faa87c93e006814c370045950937cdc13f2fd`. It passed the locked install, both VM User Timing regressions, the new focused integration test (1 file / 2 tests passed), the full configured suite (308 files passed, 3 skipped; 3,750 tests passed, 8 skipped; 24.36s), `vue-tsc -b`, ESLint, and production build. No local checkout is mounted; evidence is from the hosted Node 26.13.1 / npm 11.20.0 run. `npm ci` printed one low-severity advisory; this PR changes no dependencies, so it remains outside WU-02.
 - No WU-02 checkbox has been changed. Do not mark complete until the behavior test and required suite verification are evidenced, the PR is merged, and the final source census/log are reconciled.
 
 ## Chronology
@@ -202,3 +202,17 @@
 - The implementation and workflow changes are therefore covered by a passing hosted typecheck/lint/build gate and by a passing hosted execution of the new targeted integration test.
 - The full configured Vitest suite (`npm run test:run`) has not been run in this session and remains an explicit pre-merge requirement. No local test result is claimed.
 - PR #526 remains draft; WU-02 remains unchecked and unmerged.
+
+
+### 2026-12-05 — WU-02 full configured suite and final code gate passed
+
+- Added `npm run test:run` to the existing `frontend-static-ci` workflow after the focused request-counter witness. This is an ordinary frontend test command, not a browser/layout, GUI, audit, classifier, token, or scheduled job.
+- CI workflow change commit: `c69faa87c93e006814c370045950937cdc13f2fd`.
+- Final code/workflow run: [47568548783](https://github.com/KodBena/LengYue/actions/runs/47568548783), completed `success` on PR head `c69faa87c93e006814c370045950937cdc13f2fd`. Runtime: Node `v26.13.1`, npm `11.20.0`.
+- Focused request-counter witness command: `npx vitest run --project integration tests/integration/request-counter-signal.test.ts --reporter=verbose`. Result: 1 test file passed, 2 tests passed, duration 729ms. Both the factory-level independence/runtime-readonly/watch-delivery test and the public mint/pass adapter test passed. The intentional attempted readonly write emitted Vue's expected `target is readonly` warning; the counter value remained unchanged.
+- Full configured suite command: `npm run test:run`. Result: 308 test files passed, 3 skipped (311 total); 3,750 tests passed, 8 skipped (3,758 total); 24.36s duration. This is the complete configured suite, not a subset.
+- The two existing VM User Timing regressions passed in both `vmThreads` and `vmForks`. `npx vue-tsc -b`, `npx eslint .`, and `npm run build` all completed successfully. Production build emitted the repository's existing chunk-size and browser-externalization warnings, but succeeded.
+- `npm ci` reported one low-severity vulnerability in the unchanged dependency tree. No dependency or lockfile change belongs to WU-02; this observation is recorded as baseline information and was not folded into this remediation unit.
+- The first full run's detailed job log was retrieved and inspected, including the focused test output and full-suite summary. This supersedes the earlier log-download 404 encountered on the prior targeted-only run.
+- PR #526 is 7 commits ahead of its original `main` base and 0 behind. The WU-02 checkbox remains unchecked because the unit is not merged. The PR remains open; final disposition awaits maintainer review/merge.
+
