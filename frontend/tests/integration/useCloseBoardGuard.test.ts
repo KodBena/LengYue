@@ -30,6 +30,7 @@ import { createInitialBoard } from '../../src/store/board-factory';
 import { loadSgf } from '../../src/engine/sgf-loader';
 import { i18n } from '../../src/i18n';
 import { useCloseBoardGuard } from '../../src/composables/board/useCloseBoardGuard';
+import { PromiseModalAlreadyPendingError } from '../../src/lib/promise-modal-lifecycle';
 import ConfirmCloseBoardModal from '../../src/components/modals/ConfirmCloseBoardModal.vue';
 import type { BoardId, BoardState } from '../../src/types';
 
@@ -121,6 +122,20 @@ describe('useCloseBoardGuard — confirm-before-destroy policy', () => {
     await requestCloseBoard('not-a-real-board-id' as BoardId);
 
     expect(closeBoard).not.toHaveBeenCalled();
+    expect(modalWrapper.find('.modal-backdrop').exists()).toBe(false);
+  });
+
+  it('rejects re-entry without replacing the first board name or resolver', async () => {
+    const first = modalWrapper.vm.open('First board');
+    await flushPromises();
+
+    const second = modalWrapper.vm.open('Second board');
+    await expect(second).rejects.toBeInstanceOf(PromiseModalAlreadyPendingError);
+    expect(modalWrapper.find('.modal-body').text()).toContain('First board');
+    expect(modalWrapper.find('.modal-body').text()).not.toContain('Second board');
+
+    await modalWrapper.find('.btn-cancel').trigger('click');
+    await expect(first).resolves.toBe(false);
     expect(modalWrapper.find('.modal-backdrop').exists()).toBe(false);
   });
 
