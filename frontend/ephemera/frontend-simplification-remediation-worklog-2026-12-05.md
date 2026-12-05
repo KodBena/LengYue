@@ -13,7 +13,7 @@
 - **Application source state:** no application source changed; the new runner is a read-only collection script.
 - **Not run:** the static census, source tests, typecheck, lint, production build, and performance captures. This session had no local repository checkout; the available container has Node 22, while the frontend requires Node 26.x.
 - **Outstanding documentation proof:** the canonical documentation graph generator must be run from a full checkout using node tools/doc-graph/generate.mjs. The graph was not refreshed by this session.
-- **Execution environment limitation:** this context lacks the resources needed to run the project under its autoharn discipline; no ledger operation is claimed.
+- **Execution environment limitation:** this context lacks the resources needed to run the project under autoharn discipline; no ledger operation is claimed.
 
 ### Resume sequence
 
