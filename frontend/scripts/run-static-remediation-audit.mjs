@@ -44,6 +44,7 @@ const toolVersions = {
   astGrep: '0.51.3',
 };
 
+/** @type {AuditStep[]} */
 const steps = [];
 const coverageWarnings = [
   'Knip uses its built-in Vue compiler unless overridden. That compiler extracts imports but does not analyze exports declared inside Vue SFCs; treat .vue unused-export findings as incomplete.',
@@ -52,10 +53,30 @@ const coverageWarnings = [
   'Knip runs with --no-exit-code so ordinary unused-code findings remain data rather than aborting later steps. Execution/configuration failures still return a non-zero status.',
 ];
 
+/**
+ * @typedef {'passed' | 'failed'} StepStatus
+ * @typedef {object} AuditStep
+ * @property {string} id
+ * @property {StepStatus} status
+ * @property {string} [executable]
+ * @property {string[]} [args]
+ * @property {string} [startedAt]
+ * @property {string} [finishedAt]
+ * @property {number} [durationMs]
+ * @property {number | null} [exitCode]
+ * @property {string | null} [signal]
+ * @property {string | null} [spawnError]
+ * @property {string | null} [logWriteError]
+ * @property {string} [stdout]
+ * @property {string} [stderr]
+ * @property {string} [reportDirectory]
+ */
+
 function relativePath(path) {
   return relative(frontendRoot, path).split(sep).join('/');
 }
 
+/** @returns {object} */
 function persistSummary(finalized = false) {
   const failedSteps = steps.filter((step) => step.status !== 'passed');
   const summary = {
@@ -96,7 +117,13 @@ function persistSummary(finalized = false) {
 
 function runStep(id, executable, args, options = {}) {
   const stepDirectory = join(outputDirectory, id);
-  mkdirSync(stepDirectory, { recursive: true });
+  let logWriteError = null;
+  try {
+    mkdirSync(stepDirectory, { recursive: true });
+  } catch (error) {
+    logWriteError = 'Could not create step directory: ' + error.message;
+    console.error('[static-audit] ' + id + ': ' + logWriteError);
+  }
 
   const invocation = {
     executable,
@@ -104,11 +131,18 @@ function runStep(id, executable, args, options = {}) {
     cwd: frontendRoot,
     timeoutMs: options.timeoutMs ?? commandTimeoutMs,
   };
-  writeFileSync(
-    join(stepDirectory, 'command.json'),
-    JSON.stringify(invocation, null, 2) + '\n',
-    'utf8',
-  );
+  try {
+    writeFileSync(
+      join(stepDirectory, 'command.json'),
+      JSON.stringify(invocation, null, 2) + '\n',
+      'utf8',
+    );
+  } catch (error) {
+    logWriteError = logWriteError
+      ? logWriteError + '; could not write command.json: ' + error.message
+      : 'Could not write command.json: ' + error.message;
+    console.error('[static-audit] ' + id + ': ' + logWriteError);
+  }
 
   console.log('\n[static-audit] ' + id);
   console.log('  ' + executable + ' ' + args.join(' '));
@@ -138,7 +172,6 @@ function runStep(id, executable, args, options = {}) {
 
   const stdout = typeof result?.stdout === 'string' ? result.stdout : '';
   const stderr = typeof result?.stderr === 'string' ? result.stderr : '';
-  let logWriteError = null;
   try {
     writeFileSync(join(stepDirectory, 'stdout.txt'), stdout, 'utf8');
     writeFileSync(join(stepDirectory, 'stderr.txt'), stderr, 'utf8');
@@ -155,7 +188,9 @@ function runStep(id, executable, args, options = {}) {
       'utf8',
     );
   } catch (error) {
-    logWriteError = error.message;
+    logWriteError = logWriteError
+      ? logWriteError + '; could not persist step logs: ' + error.message
+      : 'Could not persist step logs: ' + error.message;
     console.error('[static-audit] Could not persist step logs for ' + id + ': ' + error.message);
   }
 
