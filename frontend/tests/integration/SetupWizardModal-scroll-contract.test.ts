@@ -110,39 +110,39 @@ afterEach(() => {
 
 describe('ModalShell — shared scroll contract CSS (source-pinned; jsdom cannot lay these out)', () => {
   it('.modal-content bounds the surface and clips content outside the scroll region', () => {
-    const rule = MODAL_SOURCE.match(/\\.modal-content\\s*\\{[^}]*\\}/);
+    const rule = MODAL_SOURCE.match(/\.modal-content\s*\{[^}]*\}/);
     expect(rule).not.toBeNull();
-    expect(rule![0]).toMatch(/max-width:\\s*92vw/);
-    expect(rule![0]).toMatch(/max-height:\\s*88vh/);
-    expect(rule![0]).toMatch(/overflow:\\s*hidden/);
-    expect(rule![0]).not.toMatch(/overflow-y\\s*:\\s*auto/);
+    expect(rule![0]).toMatch(/max-width:\s*92vw/);
+    expect(rule![0]).toMatch(/max-height:\s*88vh/);
+    expect(rule![0]).toMatch(/overflow:\s*hidden/);
+    expect(rule![0]).not.toMatch(/overflow-y\s*:\s*auto/);
   });
 
   it('.modal-body is the single scroll owner', () => {
-    const rule = MODAL_SOURCE.match(/\\.modal-body\\s*\\{[^}]*\\}/);
+    const rule = MODAL_SOURCE.match(/\.modal-body\s*\{[^}]*\}/);
     expect(rule).not.toBeNull();
-    expect(rule![0]).toMatch(/flex:\\s*1\\s+1\\s+auto/);
-    expect(rule![0]).toMatch(/min-height:\\s*0/);
-    expect(rule![0]).toMatch(/overflow-y:\\s*auto/);
+    expect(rule![0]).toMatch(/flex:\s*1\s+1\s+auto/);
+    expect(rule![0]).toMatch(/min-height:\s*0/);
+    expect(rule![0]).toMatch(/overflow-y:\s*auto/);
   });
 
   it('.modal-footer remains a normal-flow sibling and does not shrink', () => {
-    const rule = MODAL_SOURCE.match(/\\.modal-footer\\s*\\{[^}]*\\}/);
+    const rule = MODAL_SOURCE.match(/\.modal-footer\s*\{[^}]*\}/);
     expect(rule).not.toBeNull();
-    expect(rule![0]).not.toMatch(/position\\s*:/);
-    expect(rule![0]).toMatch(/flex:\\s*none/);
+    expect(rule![0]).not.toMatch(/position\s*:/);
+    expect(rule![0]).toMatch(/flex:\s*none/);
   });
 
   it('the wizard variant changes chrome without introducing another scroll owner', () => {
-    expect(MODAL_SOURCE).toMatch(/\\.wizard-card\\s*\\{[^}]*gap:\\s*var\\(--space-medium\\)/);
-    const wizardHeader = MODAL_SOURCE.match(/\\.wizard-header\\s*\\{[^}]*\\}/);
-    const wizardBody = MODAL_SOURCE.match(/\\.wizard-body\\s*\\{[^}]*\\}/);
-    const wizardFooter = MODAL_SOURCE.match(/\\.wizard-footer\\s*\\{[^}]*\\}/);
+    expect(MODAL_SOURCE).toMatch(/\.wizard-card\s*\{[^}]*gap:\s*var\(--space-medium\)/);
+    const wizardHeader = MODAL_SOURCE.match(/\.wizard-header\s*\{[^}]*\}/);
+    const wizardBody = MODAL_SOURCE.match(/\.wizard-body\s*\{[^}]*\}/);
+    const wizardFooter = MODAL_SOURCE.match(/\.wizard-footer\s*\{[^}]*\}/);
     expect(wizardHeader).not.toBeNull();
     expect(wizardBody).not.toBeNull();
     expect(wizardFooter).not.toBeNull();
-    expect(wizardBody![0]).not.toMatch(/overflow-y\\s*:/);
-    expect(wizardFooter![0]).not.toMatch(/position\\s*:/);
+    expect(wizardBody![0]).not.toMatch(/overflow-y\s*:/);
+    expect(wizardFooter![0]).not.toMatch(/position\s*:/);
   });
 });
 describe('SetupWizardModal — ghost-guard: no step reintroduces a viewport-height budget', () => {

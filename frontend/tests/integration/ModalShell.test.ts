@@ -122,27 +122,27 @@ describe('ModalShell placement and wizard presentation', () => {
 
 describe('ModalShell shared CSS policy', () => {
   it('uses a transparent full-viewport click-capture backdrop', () => {
-    const rule = source.match(/\\.modal-backdrop\\s*\\{[^}]*\\}/);
+    const rule = source.match(/\.modal-backdrop\s*\{[^}]*\}/);
     expect(rule).not.toBeNull();
-    expect(rule![0]).toMatch(/position:\\s*fixed/);
-    expect(rule![0]).toMatch(/inset:\\s*0/);
-    expect(rule![0]).toMatch(/background:\\s*transparent/);
-    expect(rule![0]).not.toMatch(/rgba|color-mix|opacity\\s*:/);
+    expect(rule![0]).toMatch(/position:\s*fixed/);
+    expect(rule![0]).toMatch(/inset:\s*0/);
+    expect(rule![0]).toMatch(/background:\s*transparent/);
+    expect(rule![0]).not.toMatch(/rgba|color-mix|opacity\s*:/);
   });
 
   it('bounds the surface and gives only the body the scroll contract', () => {
-    const surface = source.match(/\\.modal-content\\s*\\{[^}]*\\}/);
-    const body = source.match(/\\.modal-body\\s*\\{[^}]*\\}/);
-    const footer = source.match(/\\.modal-footer\\s*\\{[^}]*\\}/);
+    const surface = source.match(/\.modal-content\s*\{[^}]*\}/);
+    const body = source.match(/\.modal-body\s*\{[^}]*\}/);
+    const footer = source.match(/\.modal-footer\s*\{[^}]*\}/);
     expect(surface).not.toBeNull();
     expect(body).not.toBeNull();
     expect(footer).not.toBeNull();
-    expect(surface![0]).toMatch(/max-width:\\s*92vw/);
-    expect(surface![0]).toMatch(/max-height:\\s*88vh/);
-    expect(surface![0]).toMatch(/overflow:\\s*hidden/);
-    expect(body![0]).toMatch(/flex:\\s*1\\s+1\\s+auto/);
-    expect(body![0]).toMatch(/min-height:\\s*0/);
-    expect(body![0]).toMatch(/overflow-y:\\s*auto/);
-    expect(footer![0]).toMatch(/flex:\\s*none/);
+    expect(surface![0]).toMatch(/max-width:\s*92vw/);
+    expect(surface![0]).toMatch(/max-height:\s*88vh/);
+    expect(surface![0]).toMatch(/overflow:\s*hidden/);
+    expect(body![0]).toMatch(/flex:\s*1\s+1\s+auto/);
+    expect(body![0]).toMatch(/min-height:\s*0/);
+    expect(body![0]).toMatch(/overflow-y:\s*auto/);
+    expect(footer![0]).toMatch(/flex:\s*none/);
   });
 });
