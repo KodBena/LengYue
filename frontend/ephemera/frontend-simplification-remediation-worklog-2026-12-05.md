@@ -4,7 +4,8 @@
 - Active source branch: refactor/frontend-WU-01-error-message-boundary
 - Base branch / starting SHA: main / 165bd6d482a8f6929d2fd9633ef1ee0d2d05442a
 - Latest branch HEAD: bfcdf5bbe878233a7f67c071afe6e957784f3f85
-- Pull request: not yet opened; next step is a draft PR to main.
+- Pull request: [#525 — refactor(frontend): centralize error-to-message conversion](https://github.com/KodBena/LengYue/pull/525), open as draft against main.
+- Latest recorded hosted CI: frontend-static-ci run 47564100148, triggered for PR #525 head 31631b31b7180443f90deae50d0b0d8a313c6103; status was in_progress when recorded. A new run is expected for the worklog-only checkpoint commit below; verify its SHA/status before relying on it.
 - Active work unit: WU-01 — one error-to-message boundary. The authoritative work-order checkbox remains [ ]; do not check it until the §5 exit criteria, proof, residual disposition, and merge are complete.
 - Typed contract: errorToMessage(error: unknown): string is the pure Band-1 boundary. Error and subclasses return .message unchanged; every non-Error value uses JavaScript String(value), including null, undefined, symbols, and custom primitive conversion. Throwing message accessors/coercions propagate unchanged. The function is not a sanitizer and does not invent fallback text.
 - Defect class: multiple callers independently re-authored conversion of unknown thrown values into plain message text.
@@ -12,10 +13,10 @@
 - Implementation: shared helper at frontend/src/lib/error-message.ts; Tier-1 contract tests at frontend/tests/unit/lib/error-message.test.ts; ESLint rule and RuleTester at frontend/eslint-rules/error-message-boundary.js and frontend/tests/unit/eslint-rules/error-message-boundary.test.ts; rule is enabled for frontend source and scripts; frontend/FILES.md records the new [B1] module.
 - Call-site disposition: equivalent display conversions use the helper. Error identity, type classification, wrapping/rethrow, Learn Path's expected-vs-unexpected error presentation, the rejection backstop's Error: de-dup key discriminator, and structured reporter output retain distinct contracts only where source/consumer evidence supports them. Direct String(err) UI conversions in MintCardModal and AnalysisService were also corrected to use message text, as frontend/docs/i18n.md requires for translated backend-error wrappers.
 - Evidence and witnesses added: Tier-1 tests cover primitives, empty messages, subclasses, custom Symbol.toPrimitive, and thrown access/coercion. Integration witnesses cover rejection-backstop dedup semantics, Learn Path's expected/unexpected presentation, failed batch-mint alert text, and analysis-service cache-clear error text.
-- Commits: 7f99128768bc0618b55543dc00f3a9749cd17c5d (shared boundary, call-site migrations, lint net); 5e8451a317396271f2152dbb852d140461a60983 (two additional UI display corrections and witnesses); bfcdf5bbe878233a7f67c071afe6e957784f3f85 (remove unsupported RuleTester.afterAll assignment).
-- Verification state: no local checkout is available in this execution environment and github.com DNS resolution fails. No local Vitest tests, strict typecheck, lint, production build, or full suite have run. These are outstanding proof obligations, not passing results. A draft PR is the next step to obtain hosted static CI; the maintainer must still run npm run test:run under the repository's Node 26.x environment before merge.
-- Residual review posture: GitHub code search results are default-branch-oriented and were not treated as branch-local residual proof. The preserved census also omits direct Vue SFC AST analysis. The explicit migrated inventory and final branch diff remain the evidence base; a local grep/search over the feature checkout is still required.
-- Next: create draft PR to main; inspect exact PR diff; review hosted typecheck/lint/build checks; run targeted Tier-1/integration tests and full configured suite locally; address any failures; update this worklog with immutable run/CI evidence. Keep WU-01 unchecked until all completion criteria are met and merged.
+- Commits: 7f99128768bc0618b55543dc00f3a9749cd17c5d (shared boundary, call-site migrations, lint net); 5e8451a317396271f2152dbb852d140461a60983 (two additional UI display corrections and witnesses); bfcdf5bbe878233a7f67c071afe6e957784f3f85 (remove unsupported RuleTester.afterAll assignment); 31631b31b7180443f90deae50d0b0d8a313c6103 (checkpoint PR/CI provenance).
+- Verification state: no local checkout is available in this execution environment and github.com DNS resolution fails. No local Vitest tests, strict typecheck, lint, production build, or full suite have run. These are outstanding proof obligations, not passing results. Hosted static CI is running; the maintainer must still run npm run test:run under the repository's Node 26.x environment before merge.
+- Residual review posture: GitHub code search results are default-branch-oriented and were not treated as branch-local residual proof. The preserved census also omits direct Vue SFC AST analysis. The explicit migrated inventory and PR diff remain the evidence base; a local grep/search over the feature checkout is still required.
+- Next: verify current PR-head CI; inspect the exact PR diff; run targeted Tier-1/integration tests and full configured suite locally; address failures; update this worklog with immutable run/CI evidence. Keep WU-01 unchecked until all completion criteria are met and merged.
 
 
 ## Chronology
@@ -123,4 +124,13 @@
 - The implementation spans 41 source/config/test/file-map paths in those two implementation commits. No work-order checkbox was changed.
 - Not run: local unit/integration tests, strict TypeScript check, ESLint, production build, and the full Vitest suite. This environment has no LengYue checkout and cannot resolve github.com, so no local execution result is available. The branch has not yet been validated by hosted CI. These remain mandatory proof obligations; no claim of completion is made.
 - Next: open a draft PR against main, inspect its diff, obtain hosted static CI evidence, and arrange the maintainer's Node-26 local targeted and full-suite verification before any merge decision.
+
+
+
+### 2026-12-05 — WU-01 draft PR opened
+
+- Opened draft [PR #525](https://github.com/KodBena/LengYue/pull/525) from `refactor/frontend-WU-01-error-message-boundary` to `main`. GitHub reported 42 changed files (41 implementation/config/test/file-map paths plus this append-only worklog), 495 additions, and 75 deletions at the time of opening.
+- Verified `main` was still exactly `165bd6d482a8f6929d2fd9633ef1ee0d2d05442a`; the PR base SHA matches the branch's starting SHA, so no unrelated main advance needs integration.
+- Hosted `frontend-static-ci` run `47564100148` appeared in progress on PR head `31631b31b7180443f90deae50d0b0d8a313c6103`. This was before the worklog-only provenance checkpoint commit; verify the new head's run separately.
+- PR is deliberately draft. No test, typecheck, lint, or build result is claimed from the execution container. No merge is requested or performed; WU-01 remains unchecked.
 
