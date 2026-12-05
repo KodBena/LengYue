@@ -69,7 +69,7 @@ type NativeOwnerAcquisition =
  * queued entry for a removed target, or any entry after disposal, is ignored.
  */
 function acquireNativeOwner(callback: ResizeObserverCallback): NativeOwnerAcquisition {
-  if (typeof ResizeObserver === 'undefined') return { kind: 'unsupported' };
+  if (typeof ResizeObserver !== 'function') return { kind: 'unsupported' };
 
   const targets = new Set<Element>();
   let disposed = false;

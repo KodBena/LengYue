@@ -1,15 +1,18 @@
 ## Resume here
 
 - Repository: KodBena/LengYue.
-- Active source branch: `refactor/frontend-WU-05-resize-observer-ownership`, created from `main` at `c410c6461c925167f86d6ba1a9894ab104996076`. One work unit per PR; no unrelated branch was modified and no history was rewritten.
-- Work-unit status: WU-01 through WU-04 are complete and merged (PRs #525–#528). WU-05 is in progress; the authoritative checkbox remains `[ ]` until the work unit is merged and closeout evidence is recorded.
-- WU-04 final source/test verification: hosted `frontend-static-ci` run [172](https://github.com/KodBena/LengYue/actions/runs/47582626181) passed against final WU-04 source/test head `af7a0e179b71ed931eb4286142a5584cf0dfcb05`: 311 Vitest files passed, 3 skipped; 3,778 tests passed, 8 skipped; both VM User Timing modes, request-counter contract, typecheck, lint, and production build passed. The current `main` source base is the WU-04 merge plus a documentation-only closeout commit, so this is the available baseline suite evidence for WU-05. No WU-05-specific baseline run or local command is claimed.
-- WU-05 mandate: consolidate the shared `ResizeObserver` resource lifecycle only. Preserve caller-owned geometry, scheduling, window/font events, polling, and domain callbacks; preserve the multi-target LYT assertion, the extra `useElementWidth` settling/recovery paths, and one observer owner per ECharts forest tree.
-- Production census at the WU-05 base: 18 direct `new ResizeObserver` acquisition sites — 10 TypeScript sites across 9 source files (including two independent owners in `useResizablePanel.ts`) and 8 Vue SFC sites. The TypeScript ast-grep artifact covers the former; its runner does not parse SFC script blocks, which were separately inventoried through code search and source inspection.
-- Type contract being implemented: separate single-target and multi-target owner interfaces; a discriminated `available | unsupported` acquisition result; required acquisition fails with a typed error, optional callers keep their explicit fallback; disposal is idempotent and subsequent registration is refused. Callback entries are restricted to currently-owned targets, preventing stale delivery after target removal/disposal.
-- Defect reflex: (a) the generalized defect class is observer-target ownership and disposal represented only by local nullable variables/convention; distinct cardinality owners and explicit acquisition capability make illegal ownership patterns difficult to express. (b) repeated API snippets were copied without a shared typed ownership mechanism or a complete target-cardinality inventory.
-- Environment: this session has no mounted LengYue checkout. All Git operations are through the GitHub connector. No local npm/test/typecheck/lint/build or browser/performance capture may be claimed. The configured hosted workflow currently runs the full Vitest suite, typecheck, lint, and production build.
-- Immediate next steps: add the domain-agnostic owner primitive and unit witnesses; migrate all 18 sites without moving caller policy; update `frontend/FILES.md`; inspect exact diff; open a WU-05 PR and use its hosted run for verification. Keep WU-05 unchecked until merged.
+- Active source branch: `refactor/frontend-WU-05-resize-observer-ownership`, created from `main` at `c410c6461c925167f86d6ba1a9894ab104996076`. No unrelated branch was changed; all branch updates are fast-forward commits.
+- Work-unit status: WU-01 through WU-04 are complete and merged (PRs #525–#528). WU-05 implementation is committed and structurally reviewed; PR creation and hosted CI verification are pending. The authoritative checkbox remains `[ ]`.
+- WU-05 commits: `813e77f7` records baseline/contract; `2cae2990` adds the typed resource owner; `4e3dfdaa` adds owner contract witnesses; `519dd0c6` migrates nine TypeScript modules; `cfe30fc0` migrates eight Vue SFCs; `08dc97f9` completes cleanup and strict capability detection. The branch has not been merged.
+- Production census at baseline: 18 direct constructor sites across 17 source files (10 TypeScript sites plus 8 SFC sites; `useResizablePanel.ts` owns two independent measurements). After migration, all 17 source files were re-read from this branch: zero direct `new ResizeObserver` constructors, zero raw `ResizeObserver | null` owner fields, and zero teardown calls left on native observer variables.
+- Final ownership cardinality: 17 single-target acquisitions and one multi-target acquisition site. The ECharts forest still creates one single-target owner per tree key; `useResizablePanel` still has two distinct owners for `#split-workspace` and `#tree-control-wrapper`; `useLytFitAssertion` still has one multi-target owner per `LytNode` instance.
+- Optional browser capability is explicit at the existing fallback sites: `useContentDemand`, `useLytFitAssertion`, and both `useResizablePanel` measurements use the discriminated `available | unsupported` result. Required sites use `requireSingleTargetResizeObserver` and fail loudly if the constructor is not callable.
+- `useElementWidth`'s synchronous initial measurement, window resize listener, six-frame settle burst, `document.fonts.ready` remeasurement, and 2,000ms stale poll remain caller-owned. Only its observer construction, target registration, callback eligibility, and disposal moved.
+- Added six unit contract witnesses for single-target replacement/clear, multi-target registration/removal and filtering, one native observer per owner, idempotent disposal and post-disposal refusal, stale callback suppression, Vue-scope cleanup, and unsupported capability (including a non-callable `null` global).
+- One pre-existing teardown omission was corrected: `HeatmapChart.vue` previously unobserved its target without disconnecting the observer; it now disposes the owner at component unmount.
+- WU-04 baseline hosted verification: [run 172](https://github.com/KodBena/LengYue/actions/runs/47582626181) passed against final WU-04 head `af7a0e179b71ed931eb4286142a5584cf0dfcb05`: 311 Vitest files passed, 3 skipped; 3,778 tests passed, 8 skipped; VM User Timing (both modes), request-counter contract, typecheck, lint, and production build passed. No WU-05 source/test verification is claimed yet.
+- Environment: no mounted LengYue checkout. No local npm/test/typecheck/lint/build/browser command is claimed. The next verification boundary is the full hosted `frontend-static-ci` workflow on the WU-05 PR head.
+- Do not mark WU-05 complete until the exact PR head passes all gates, the PR is reviewed and merged, the final merged head is verified, and the authoritative work-order checkbox is committed as `[x]`.
 
 ## Chronology
 
@@ -367,3 +370,32 @@
 - **Other semantic dispositions** remain as documented in the PR and preceding worklog entries: wizard dismissal retains the existing cancel/discard semantics; transparent backdrop paint implements commission row 748; body Teleport is retained only for the two evidence-backed containing-block cases; the shell owns the sole bounded body scroll region without adding document/body scroll lock.
 - No local checkout or local verification is claimed in this session; the final hosted run is the verification record.
 - Updated the authoritative WU-04 checkbox to `[x]` on main in the closeout commit following the successful merge.
+
+### 2026-12-06 — WU-05 shared ResizeObserver ownership implemented; verification pending
+
+- Created `refactor/frontend-WU-05-resize-observer-ownership` from exact `main` head `c410c6461c925167f86d6ba1a9894ab104996076`. The branch name carries the required `WU-05` token. No unrelated branch or history was touched.
+- **(a) Generalized defect class and type discipline:** observer target ownership, cardinality, callback eligibility, and disposal were previously encoded through repeated local nullable native-observer variables and conventions. The new `src/lib/resize-observer-owner.ts` gives single-target and multi-target ownership distinct interfaces, explicit target registration/removal, a discriminated `available | unsupported` acquisition, a typed required-acquisition refusal, callback filtering to currently-owned targets, and idempotent disposal with post-disposal mutation refusal.
+- **(b) Operational lapse:** as the codebase expanded, native construction/teardown idioms were copied locally instead of being promoted into a typed shared ownership mechanism; the static inventory also required SFC source inspection because the ast-grep TypeScript scan did not cover Vue script blocks. The migration closes the shared-mechanism gap and records the explicit SFC census rather than claiming the original scan covered it.
+- Baseline census: 18 direct `new ResizeObserver` production acquisitions across 17 files — 10 TypeScript sites and 8 Vue SFC sites. `useResizablePanel.ts` contributes two independent single-target sites. The AST-grep artifact contains the 10 TypeScript hits; the eight SFC blocks were separately inspected.
+- After migration, all 17 affected production source files were fetched from the WU-05 branch and checked: zero direct constructors, zero raw native-observer owner fields, and zero native `.disconnect()` calls remain in the migrated owners. The one helper module is now the sole direct constructor site.
+- Cardinality/ownership ledger (before → after):
+  | Site | Before | After |
+  |---|---|---|
+  | `useViewportFollow` | 1 observer / 1 target | 1 single-target owner / 1 target |
+  | `useVirtualList` | 1 / 1 | 1 single-target owner / 1 target |
+  | `useResizablePanel` row | 1 / 1 | 1 distinct single-target owner / 1 target |
+  | `useResizablePanel` wrapper | 1 / 1 | 1 distinct single-target owner / 1 target |
+  | `useLytFitAssertion` | 1 shared observer / N regions | 1 shared multi-target owner / same N regions |
+  | `useElementWidth` | 1 per composable instance / current element | 1 single-target owner per observe lifecycle / same current element |
+  | `useDeferredContainerBreakpoint` | 1 / 1 | 1 single-target owner / 1 target |
+  | `useContentDemand` | 1 optional / current element | 1 optional single-target owner / same current element |
+  | `useContainerAspectOrientation` | 1 / 1 | 1 single-target owner / 1 target |
+  | `useEChartsForestRender` | 1 observer per live tree | 1 single-target owner per live tree |
+  | `HeatmapChart`, `MiniBoardCanvas`, `DistributionChart`, `AnalysisChartPanel`, `BaseChart`, `HorizontalTimelineVisualizer`, `LibraryTable`, `BoardTab` | 1 observer / 1 target per mounted component | 1 single-target owner / same target per mounted component |
+- Optional-capability behavior was not made mandatory: `useContentDemand` keeps its synchronous measurement when ResizeObserver is absent; `useLytFitAssertion` keeps its mount-time settle check without later geometry notifications; both resizer measurements keep their independent window-resize fallback. Required sites now fail explicitly if the host global is absent or not callable.
+- Caller policy remains local. In particular, `useElementWidth` retains its existing synchronous seed, window fallback, font-ready remeasurement, six-frame rAF settling burst, and stale-poll timer; no geometry calculation or hot-path synchronous layout read was moved into the new library. Per-tree ECharts ownership and LYT multi-target cardinality are unchanged.
+- The owner test suite adds six focused witnesses covering single-target replacement/clear, multi-target add/remove and callback filtering, one native observer per owner, repeated disposal and post-disposal refusal, stale callback suppression, Vue effect-scope cleanup, and unavailable/non-callable capability.
+- The source map now records the new B1 primitive. `HeatmapChart.vue`'s old teardown only called `unobserve`; migration now disposes the full native resource at unmount.
+- Verification status: hosted CI has not yet been run on the final WU-05 PR head. No local test, typecheck, lint, build, browser, or performance result is claimed. WU-05 remains unchecked pending the PR and hosted gates.
+
+

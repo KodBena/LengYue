@@ -166,5 +166,8 @@ describe('ResizeObserver owner contract', () => {
     expect(createMultiTargetResizeObserver(vi.fn())).toEqual({ kind: 'unsupported' });
     expect(() => requireSingleTargetResizeObserver(vi.fn())).toThrow(ResizeObserverUnavailableError);
     expect(() => requireMultiTargetResizeObserver(vi.fn())).toThrow(ResizeObserverUnavailableError);
+
+    vi.stubGlobal('ResizeObserver', null);
+    expect(createSingleTargetResizeObserver(vi.fn())).toEqual({ kind: 'unsupported' });
   });
 });
