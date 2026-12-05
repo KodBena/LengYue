@@ -1,0 +1,359 @@
+# Frontend simplification remediation — work order
+
+- **Date:** 2026-12-05
+- **Authority / baseline:** repository main at commit 6e4499ba176ff3d8891d847a6d494ff3e7d62d6b
+- **Scope:** frontend structural remediation arising from the simplification audit
+- **Disposition:** execution mandate, partitioned into session-sized work units
+- **Companion dispatch:** [static-tooling run instructions](../../dispatch/auditor-to-maintainer-frontend-static-tooling-2026-12-05.md)
+- **Execution log:** [workstream log](../../../frontend/ephemera/frontend-simplification-remediation-worklog-2026-12-05.md)
+
+## 1. Mandate
+
+The goal is to make the frontend's existing design intent real in its structure: one authoritative implementation for each repeated mechanism, types that express the actual contracts, explicit resource ownership, composables that own logic, components that render and wire, and files whose boundaries reflect one responsibility.
+
+This is not a line-count contest. Reduction is a consequence of removing duplicated knowledge and relocating responsibilities to their natural owners. Preserve clarity and runtime behavior; do not compress decision logic, introduce untyped dictionaries, erase meaningful domain distinctions, or substitute one oversized utility for several smaller duplicated implementations.
+
+The audit is reconnaissance, not a proof that every candidate has been found. The static-tooling dispatch is a separate, maintainer-run census. Its results are required before the dead-code disposition unit, but they do not block the independently evidenced remediation units below.
+
+This work order is governed in particular by:
+
+- [Execution Integrity](../adr/0013-execution-integrity.md): the accepted scope defines completion; disclosures do not authorize silent narrowing; every material claim needs an inspectable witness.
+- [The Alpha and the Omega: Type-Driven Design](../adr/0000-the-alpha-and-the-omega-type-driven-design.md): types and signatures are the contract, not decoration after control flow is written.
+- [Compositional and Structural Hygiene](../adr/0012-compositional-and-structural-hygiene.md): single-source-of-truth and derive-don't-duplicate are the default; each collaborator has one owner and a coherent responsibility.
+- [File Size and Information Density](../adr/0007-file-size-and-information-density.md): recover file budgets by extraction or suitable content contraction, never by code golf.
+- [Performance Investigation Discipline](../adr/0009-performance-investigation-discipline.md): structural changes to hot paths require reproducible before/after evidence.
+- [Mechanization Discipline](../adr/0011-mechanization-discipline.md): recurring defects should acquire a proportionate mechanism, measured before adoption.
+
+### Work-status linkage
+
+**not-filed: the connected repository interface does not expose the repo-local autoharn ledger operation, and this session has no repository checkout with which to run ./autoharn led.** This document is not a substitute status ledger. Before implementation begins, the maintainer must create or link the owning work-status record(s) in the autoharn ledger and associate the work units with this work order. Do not write to the retired todo database or use docs/TODO.md as a status authority.
+
+## 2. Baseline observations
+
+The reviewed source snapshot was main at the immutable SHA above. These counts are navigation aids, not acceptance thresholds; approximate effective-line counts depend on comment/blank-line removal and do not replace the source-level responsibility analysis.
+
+- The same error-to-message conversion appears across multiple services, composables, components, and bootstrap paths.
+- Two request-counter signal modules implement the same module-scoped counter/read-only-ref mechanism: useMintDialogSignal.ts and board/usePassSignal.ts.
+- Four promise-returning modals independently own pending resolver state: ConfirmCloseBoardModal.vue, ConfirmLoadModal.vue, ResetAllKeybindingsModal.vue, and HyperparamPromptModal.vue. The lifecycle implementations are not fully symmetric; ConfirmLoadModal does not clear its resolver after settlement.
+- Modal backdrop/content/header/body/footer structures recur across the modal directory. Presentation differences are real, but they are parameter differences within a common structural contract, not grounds for retaining repeated shell machinery.
+- ResizeObserver setup appears at approximately 18 sites across 17 files. Some call sites genuinely differ: one shares an observer across elements; one adds window/font/rAF/polling behavior; the ECharts forest path has per-tree observation.
+- ECharts instance ownership is implemented in BaseChart.vue, HeatmapChart.vue, DistributionChart.vue, and useEChartsForestRender.ts.
+- BaseChart.vue repeatedly decodes more than one point representation in multiple operations.
+- App.vue contains substantial LYT interpretation/layout work as well as engine/session/modal coordination, workspace/bootstrap recovery, and board navigation/input wiring.
+- BaseChart.vue, DistributionChart.vue, HeatmapChart.vue, and MintCardModal.vue exceed the frontend SFC size/section guidance and contain logic that warrants responsibility-level extraction.
+- EngineMatch and editor surfaces contain repeated field/control structures suitable for typed data-driven rendering where their contracts genuinely coincide.
+- useResizablePanel.ts is physically large but its estimated effective script is within the allowance for one coherent state machine. It needs a cohesion review, not an automatic split.
+- CSS has many one-declaration-per-line rules despite the established CSS density convention. This is a formatting-contraction candidate only; it is not a semantic or runtime optimization.
+- Several symbols/files are possible dead-code candidates, but no deletion is authorized by a grep result alone. The companion tooling run and runtime-entrypoint review precede that disposition.
+
+## 3. Execution protocol — applies to every work unit
+
+Each unit is one focused session, one independently reviewable change, and a bounded commit. A session must not silently absorb the next unit because a neighboring concern is visible.
+
+Before authoring a fix for a defect, answer both questions in order and record the answers in the workstream log:
+
+1. **Type question:** What type or typing discipline would have made this defect class unrepresentable? Name the generalized class, not merely the observed instance.
+2. **Operational question:** What operational lapse let this class remain authorable or undetected?
+
+Then define the contract before implementation. Identify the owner, inputs, outputs, state transitions, lifetime, failure modes, and any domain-specific variation. The implementation follows from those types.
+
+For each session:
+
+1. Start from the latest intended main or the explicit predecessor branch/commit named by the dependency table. Verify the starting SHA; do not rewrite history or disturb unrelated branches.
+2. Read the current full contents of every touched source file, the relevant test guidance, and all applicable ADRs/dispatches. The audit's old line positions are only search coordinates.
+3. Establish the current behavior and targeted-test baseline before changing it. Do not rerun an already-known expensive test without a reason; record why each selected verification is sufficient.
+4. Implement only the unit's concern. A new source file requires a same-change entry in frontend/FILES.md, with its purpose and domain-coupling band.
+5. Add or adapt behavior tests at the right tier. Read frontend/tests/CLAUDE.md in full before authoring tests.
+6. Run strict typecheck, lint, production build, and the targeted tests for the changed contract. Run the full configured suite at the appropriate integration milestones and before final closure; never infer a green suite from partial output or a command exit alone.
+7. For hot-path units, follow the performance evidence requirements in §5. Preserve raw capture and exact source SHA.
+8. Inspect the final diff and test output. Update the workstream log before ending the session. Commit a bisectable unit; do not combine unrelated units.
+9. Every discovered defect is fixed in-scope or entered in the canonical work-status ledger with an owner and a reproducible description. A statement that a defect is “known” is not a disposition. If an actual external bound requires changing the mandate, surface the completed work, exact remainder, and proposed change to the ratifier before narrowing.
+
+A unit is complete only when its typed contract, implementation, behavior witnesses, documentation obligations, and residual-defect accounting agree. An unchanged implementation can be an accepted result only when the session demonstrates that the suspected defect is absent and records the evidence.
+
+## 4. Work units
+
+The sequence below is the intended execution order. Independent units may be scheduled separately, but dependencies are real: do not begin a dependent unit against an API that has not landed.
+
+### WU-01 — One error-to-message boundary
+
+**Scope:** repeated conversions using the expression error instanceof Error ? error.message : String(error) across the frontend.
+
+**Design contract:** define one pure boundary whose input is unknown and whose output is a message string. Its implementation and tests must specify the semantics for Error, non-Error values, null, undefined, and values with unusual string conversion behavior. Preserve call-site behavior unless the session proves it incorrect and records the correction.
+
+**Do:** consolidate the equivalent conversion sites onto that function. Keep translation, logging, pushSystemError, retry policy, and service-specific context at their current owners. Do not build an “error handling framework” around a formatting primitive.
+
+**Witness:** unit tests for the conversion contract; search evidence that equivalent hand-written conversions have been removed; strict typecheck, lint, build, and affected tests.
+
+**Dependencies:** none.
+
+### WU-02 — One request-counter signal factory
+
+**Scope:** useMintDialogSignal.ts and board/usePassSignal.ts.
+
+**Design contract:** one factory creates an independent counter signal instance with a read-only observable value and a named increment operation. The factory must not introduce shared state between its instances. Keep each module's current public signal identity and exported operation names unless a typed API migration is explicitly proven safe.
+
+**Do:** derive both module-level signals from the same implementation. Keep boolean open/close state such as useSetupWizardSignal distinct; it is not the same state machine merely because it is also a module-level signal.
+
+**Witness:** tests prove two factory instances do not share a counter, consumers cannot write through the exposed read interface, and both existing modules preserve behavior. Search evidence shows one counter implementation.
+
+**Dependencies:** none.
+
+### WU-03 — Promise-modal lifecycle as a typed state machine
+
+**Scope:** ConfirmCloseBoardModal.vue, ConfirmLoadModal.vue, ResetAllKeybindingsModal.vue, and HyperparamPromptModal.vue.
+
+**Design contract:** represent the modal's pending/closed lifecycle as a discriminated union or an equivalently closed type. The public operation accepts the modal's typed input and returns a promise of its typed result. Settlement must be single-shot, clear the resolver, and make the post-settlement state explicit. Re-entrant open() while a prior request is pending must have a declared policy; it must not overwrite an unresolved resolver or orphan a promise.
+
+**Do:** create a shared composable/state owner for the repeated promise lifecycle, then migrate all four consumers. Keep each modal's domain-specific input, result, validation, and presentation local. Resolve/cancel/close semantics must be explicit per modal.
+
+**Witness:** state-transition tests cover open, resolve, cancel, repeated settlement, close, and re-entrant open. Each modal's public behavior is covered, including the resolver-clear case found in ConfirmLoadModal.
+
+**Dependencies:** none.
+
+### WU-04 — Shared modal shell with typed presentation variation
+
+**Scope:** the actual modal SFCs under frontend/src/components/modals/, excluding non-modal controls; account for the distinct setup wizard separately.
+
+**Design contract:** define the common shell structure once: backdrop, dialog surface, header/body/footer regions, close affordance and the common accessibility/keyboard contract that the present implementations actually share. Model real visual/behavioral differences as named typed variants or explicit slots/props. A variation is data/configuration to the common mechanism when the contract is shared; it is not an excuse to retain a second implementation.
+
+**Do:** migrate the repeated modal structure and matching styles into the shared shell. Preserve the observed backdrop/presentation variants, Teleport behavior, scroll ownership, and modal-specific content. Do not force the setup wizard's distinct scroll model into an ill-fitting universal template.
+
+**Witness:** component-level or integration tests for representative variants, including transparent/dimmed backdrops, header/body/footer presence, keyboard close behavior, and the Teleport case. Compare all migrated consumers before removing their old shell code.
+
+**Dependencies:** WU-03 is the preferred predecessor for modal consumers; the shell's contract may be developed independently, but do not conflate the two abstractions.
+
+### WU-05 — Shared ResizeObserver ownership primitive
+
+**Scope:** ResizeObserver sites across composables, components, chart rendering, and LYT assertions.
+
+**Design contract:** one owner controls observer construction and disposal. Its typed API must express whether it owns one target or several, target registration/removal, callback delivery, and idempotent disposal. Scope-bound cleanup must be explicit. Unsupported environments must be represented or refused deliberately; do not silently pretend that observation occurred.
+
+**Do:** migrate only the common resource-lifecycle mechanism. Callers retain geometry calculation, scheduling, window/font events, polling, and domain-specific callback semantics. Preserve the multi-target observer in useLytFitAssertion, the additional settling behavior in useElementWidth, and the per-tree ownership in the ECharts forest renderer. Do not add synchronous layout reads to hot paths.
+
+**Witness:** tests cover target add/remove, multiple targets, one observer's disposal, repeated disposal, scope unmount, unsupported capability, and callback delivery. Inventory before/after observer cardinality and prove no target loses or gains observation unintentionally.
+
+**Dependencies:** none.
+
+### WU-06 — Shared ECharts instance lifecycle
+
+**Scope:** BaseChart.vue, HeatmapChart.vue, DistributionChart.vue, and useEChartsForestRender.ts.
+
+**Design contract:** one typed collaborator owns the ECharts instance's acquisition and release, and the chart-resize subscription that belongs to that instance. It must expose a valid instance only in the initialized state and must make disposal idempotent. Renderer choice, chart option semantics, retry policy, data updates, zoom/marker state, and forest-specific scheduling remain explicit caller concerns.
+
+**Do:** factor only the common resource ownership and lifecycle. Do not turn BaseChart.vue into a generic “chart utility” or erase distinct chart behavior. Reuse WU-05's observer owner where the lifecycle and cardinality match.
+
+**Witness:** tests cover init/dispose, failed or unavailable host capability, resize subscription and release, remount, and repeated cleanup. Verify all four consumers release their own instances. Capture before/after performance evidence where the render or resize path is affected.
+
+**Dependencies:** WU-05.
+
+### WU-07 — Canonical typed chart-point boundary
+
+**Scope:** repeated point-shape decoding in BaseChart.vue, including visible-Y bounds, display-series construction, and marker update paths.
+
+**Design contract:** express the actual accepted ECharts point forms as a closed input union, normalize once into a canonical point representation, and make downstream chart algorithms consume that canonical type. Any-based shape probing must not remain as a second path. If external data is genuinely unknown, validate it at the boundary and return a typed result or a loud failure; do not broaden internal types to unknown merely to defer validation.
+
+**Do:** identify every point producer and consumer before choosing the union. Preserve metadata that affects rendering, markers, tooltips, or series semantics.
+
+**Witness:** table-driven tests cover every accepted point form and relevant malformed input. The three or more consumers use the canonical representation, with no duplicated tuple/object extraction logic.
+
+**Dependencies:** none; WU-08 consumes this contract.
+
+### WU-08 — BaseChart responsibility decomposition
+
+**Scope:** BaseChart.vue.
+
+**Design contract:** map each behavior to its owner before moving code: instance lifecycle, option/data projection, zoom/navigation, marker handling, and event/interaction surfaces are candidates, not predetermined modules. Each extracted collaborator must own one coherent concept and declare a typed input/output contract. The SFC becomes render/wiring, not a second logic layer.
+
+**Do:** use WU-06 for instance lifecycle and WU-07 for point normalization. Extract by responsibility and preserve the existing public props/emits/slots. Keep render-locality and data-density constraints intact; no reactive high-frequency value should be pulled into a composition node merely to simplify wiring.
+
+**Witness:** contract tests for extracted pure/composable units, unchanged component API tests, visual/interaction regression tests for chart navigation and markers, and before/after profiles for affected hot paths. The SFC's sections return within the file guidance without logic compression.
+
+**Dependencies:** WU-06 and WU-07.
+
+### WU-09 — DistributionChart decomposition
+
+**Scope:** DistributionChart.vue.
+
+**Design contract:** separate any genuinely independent data transformation/option construction from Vue rendering and ECharts lifecycle. Inputs and outputs are typed; chart-specific visual semantics stay with the Distribution chart domain. Reuse shared ECharts ownership from WU-06, not its chart option policy.
+
+**Do:** make the script a renderer/wiring layer and keep the chart's public contract stable. Split only along real ownership boundaries discovered by reading the full file.
+
+**Witness:** pure tests for data projection, component tests for the chart contract, production build, and an SFC section-size review. Record any intentionally retained script logic and why it belongs to this component.
+
+**Dependencies:** WU-06.
+
+### WU-10 — HeatmapChart decomposition
+
+**Scope:** HeatmapChart.vue.
+
+**Design contract:** the heatmap's data-to-pixel transformation and drawing mechanism must have typed inputs, explicit geometry ownership, and no render-path subscription to high-frequency values. The component owns the canvas surface and wires drawing; the rendering unit owns the deterministic mapping/draw steps.
+
+**Do:** preserve the existing canvas approach. Reuse WU-05/WU-06 where contracts match; keep cached geometry and resize-time reads separate from hot-path draws. Do not replace canvas with per-cell DOM/SVG nodes.
+
+**Witness:** deterministic tests for coordinate mapping and drawing inputs, component-level lifecycle/resize tests, render-count or profile evidence for the affected path, and a no-synchronous-layout-read check on the hot path.
+
+**Dependencies:** WU-05 and WU-06 where the common lifecycle is used.
+
+### WU-11 — LYT program model and pure interpretation
+
+**Scope:** the LYT program interpretation region currently embedded in App.vue (approximately the former lines 460–1254 at the baseline SHA; re-identify against the live file).
+
+**Design contract:** define the language/program types and the stages of interpretation explicitly. Distinguish unparsed input, validated program, and executable layout intent using types so downstream operations cannot accept invalid or partially interpreted values. The pure transformation layer must take explicit inputs and return a typed result; errors must identify invalid input rather than silently defaulting.
+
+**Do:** separate pure interpretation/validation from Vue state and DOM effects. The session must discover the actual stages from the full source; names and file split are not prescribed in advance. Keep Go/domain-bound concerns in their proper band and record the intended band for new modules.
+
+**Witness:** pure unit tests for valid programs, invalid forms, boundary values, and exhaustive interpretation branches. App-level call sites consume only the validated output type. Every new source file is entered in frontend/FILES.md.
+
+**Dependencies:** none; WU-12 consumes the resulting contract.
+
+### WU-12 — LYT layout execution and effect ownership
+
+**Scope:** the layout mutation/application portion of the LYT code in App.vue, after WU-11's pure contract exists.
+
+**Design contract:** the executor accepts a validated layout intent and explicitly typed collaborators for store mutation, DOM/layout measurement, scheduling, and cleanup. Separate calculated layout state from applied layout state. Any observer, frame callback, listener, or pending async operation has an explicit owner and disposal/cancellation capability.
+
+**Do:** extract the effectful orchestration from the component. Preserve ordering, frame scheduling, measurement timing, and failure surfacing. Keep the pure interpreter from reaching into the store or DOM.
+
+**Witness:** state-transition/integration tests cover layout application, replacement, cancellation, unmount, and invalidation of pending work. Profile or capture the affected layout path before and after. No observer, callback, or async operation can outlive its declared owner.
+
+**Dependencies:** WU-11; WU-05 if the executor owns resize observation.
+
+### WU-13 — App engine/session/modal coordination
+
+**Scope:** engine, session, and modal orchestration currently concentrated in the early/middle script region of App.vue (approximately the former lines 287–459 at the baseline SHA).
+
+**Design contract:** the component composes typed collaborators; it does not own several unrelated state machines. Define the coordinating inputs/outputs and legal transitions for engine/session/modal interactions before extracting. Resource handles must have explicit owners and teardown.
+
+**Do:** move the state machine(s) to composables or coordinators according to their real ownership. Do not create a single AppController god-object that merely relocates the whole script.
+
+**Witness:** transition tests for the extracted coordinator, integration tests at the service boundary, unchanged app-level behavior, and verified cleanup of every owned effect. Record the responsibility map in the worklog.
+
+**Dependencies:** independent of WU-11/12 except for any directly shared state those sessions identify.
+
+### WU-14 — App bootstrap and workspace recovery
+
+**Scope:** bootstrap/workspace recovery/load paths in App.vue (approximately the former lines 1256–1309 at the baseline SHA), plus the existing bootstrap owner.
+
+**Design contract:** bootstrap phases, recovery outcomes, and owned service connections must be represented explicitly. The current service connection/disposal pattern is the precedent: a started subsystem returns a capability representing its lifetime; ownership is held by the bootstrap owner and released on teardown.
+
+**Do:** move recovery/load orchestration out of the component. Keep the ACL as the only backend wire-shape translation boundary. Make retries, partial recovery, and failure states explicit rather than hiding them in generic catch/fallback code.
+
+**Witness:** tests cover successful startup, recovery, failed load, cancellation/unmount, and disposal. Search for unowned timers/watchers/listeners/async work created by the extracted path.
+
+**Dependencies:** none; coordinate with WU-13 if both touch the same orchestration boundary.
+
+### WU-15 — App board input, navigation, and right-panel wiring
+
+**Scope:** board input/navigation/right-panel surfaces in App.vue (approximately the former lines 1310–1445 at the baseline SHA).
+
+**Design contract:** commands are typed values or typed functions with one owner; navigation state is not duplicated between App and its display leaves. Keep high-frequency reactive reads in the leaf whose job is to display them. App composes board surfaces and forwards explicit commands/accessors.
+
+**Do:** extract command/navigation logic from the root component. Preserve keyboard, pointer, panel, and board interaction semantics; do not introduce a generic event bus where named collaborators suffice.
+
+**Witness:** focused interaction tests for the command and navigation contracts, unchanged leaf props/emits, and render-locality evidence for any changed reactive subscriptions.
+
+**Dependencies:** none; coordinate with WU-13/14 to avoid conflicting App.vue edits.
+
+### WU-16 — MintCardModal decomposition
+
+**Scope:** MintCardModal.vue.
+
+**Design contract:** the component owns presentation; the extracted composable/pure collaborators own card-creation state and transformations. Form state must be typed, with the legal combinations of fields/actions represented explicitly. Repeated controls should use typed descriptors only where the controls share the same contract.
+
+**Do:** use the shared modal shell and promise lifecycle from WU-03/04 where appropriate. Separate independent card-creation logic from the SFC without moving domain rules into a generic UI utility.
+
+**Witness:** form-state unit tests, component behavior tests for submit/cancel/validation, and stable modal/keyboard behavior. The template and script each meet the SFC guidance without compression.
+
+**Dependencies:** WU-03 and WU-04.
+
+### WU-17 — EngineMatch player-field rendering
+
+**Scope:** repeated black/white player override controls in the EngineMatch surface.
+
+**Design contract:** define the player-side vocabulary as a closed type and the field descriptor as a typed mapping from each legal field key to its value/editor behavior. Reuse the existing MatchPlayerOverridesConfig contract as the source, not a string-keyed Record<string, unknown>.
+
+**Do:** replace equivalent repeated field blocks with one renderer/loop over the typed descriptors. Preserve differences in validation, labels, and per-side behavior as explicit typed data.
+
+**Witness:** tests cover both sides and each field's read/write/validation behavior; typecheck proves descriptor keys and values remain aligned with the domain config.
+
+**Dependencies:** none.
+
+### WU-18 — PaletteEditor field/control descriptors
+
+**Scope:** repeated field/control structures in PaletteEditor and its related editor surface.
+
+**Design contract:** derive a descriptor type from the actual editor value model. A descriptor must carry the correct value type and control contract for its field; no Record<string, unknown>, broad casts, or index-signature escape hatch.
+
+**Do:** unify only structures that are truly the same mechanism. If different editors have different value or update semantics, represent those differences with a discriminated union and exhaustive renderer rather than flattening them into a weak generic object.
+
+**Witness:** tests prove each field maps to the correct editor, value type, update path, and validation; no parallel hand-coded field metadata remains for the consolidated structure.
+
+**Dependencies:** none.
+
+### WU-19 — useResizablePanel state-machine and information-density review
+
+**Scope:** useResizablePanel.ts.
+
+**Design contract:** determine whether the module is one coherent state machine with one lifecycle owner or several independent responsibilities. Its approximate effective size is within the allowance for a coherent state machine, so line count alone does not require splitting.
+
+**Do:** if it is one machine, retain that cohesive owner and improve its types/contracts where the review finds genuine ambiguity. If distinct lifecycles or policies are present, separate them by explicit typed interfaces. Do not split for the sake of splitting, and do not leave a proven duplicated mechanism unshared.
+
+**Witness:** a written state/ownership diagram in the worklog, tests for the legal transitions and boundary conditions, and an explicit keep/split disposition tied to source evidence.
+
+**Dependencies:** none.
+
+### WU-20 — CSS density contraction
+
+**Scope:** duplicated one-declaration-per-line CSS formatting across the frontend SFC style blocks.
+
+**Design contract:** this is a formatting-only transformation. CSS declaration order, selector structure, custom properties, cascade, specificity, comments, and at-rule nesting must remain semantically identical.
+
+**Do:** use a PostCSS-based AST-preserving transformation or a carefully bounded formatter. Respect the repository's CSS density convention: short single-property rules can be one line; short multi-property rules can be compacted; long rules remain logically grouped across lines. Do not compress TypeScript logic or HTML templates as a proxy for this unit.
+
+**Witness:** compare parsed CSS ASTs before and after (excluding source-location/formatting metadata only), run production build and relevant style/computed-style tests, and inspect the resulting diff for declaration reordering or dropped comments. Report actual line delta, not an estimated saving.
+
+**Dependencies:** after the component/template restructuring units that touch the same styles.
+
+### WU-21 — Dead-code and inert-registry disposition
+
+**Scope:** only after the maintainer has run and preserved the static-tooling reports in the companion dispatch.
+
+**Candidates requiring corroboration:** useActivePath.ts, filters.ts, the fromObservations factory and its contradictory usage comment, changeCount, lastChangeV, pchipN, ALPHA_KNOTS, defaultVisitColor, keyToPoint, test-only reset helpers, and lyt-capability-registry.ts.
+
+**Design contract:** reachability is a typed graph question with explicit entrypoints. Account for runtime imports, Vue registrations, dynamic imports/globs, route/component registration, tests, generated code, and public exports. A reported unused symbol is a candidate, not proof. For the capability registry, decide whether it is intended authoritative runtime data: either connect its typed capability contract to the real consumer or remove the inert duplicate after its intent and all references are resolved.
+
+**Do:** review each candidate against the whole-tree reports and direct source references. For each one, record one of: live; intentionally retained with its owner/reason; obsolete and deleted with regression coverage; or unresolved and filed in the work-status ledger. Reconcile stale comments rather than preserving contradictory claims.
+
+**Witness:** a candidate-by-candidate disposition table with exact evidence and tests. No delete based solely on a grep count or Knip report. The resulting tree must typecheck, lint, build, and pass the relevant tests.
+
+**Dependencies:** maintainer execution of the static-tooling dispatch; no source deletion before its reports are reviewed.
+
+## 5. Performance and behavior proof
+
+The following units affect resource counts, rendering, layout, or chart processing and therefore require a reproducible before/after investigation when their hot-path behavior is structurally changed: WU-05, WU-06, WU-07, WU-08, WU-09, WU-10, WU-11, WU-12, and WU-15. Use the repository's existing performance capture surfaces where applicable. Record:
+
+- exact source SHA for each side;
+- clean/dirty state and command;
+- browser/runtime, OS, and relevant dependency versions;
+- scenario, cache/engine conditions, and workload;
+- raw capture/report location and the metrics compared.
+
+Preserve observer cardinality, callback timing, render locality, and layout-read timing unless the measured result justifies and proves a change. Do not assert “no regression” without the matched evidence. If a change has no hot-path/performance claim and is structurally trivial, explain that calibration rather than manufacturing a benchmark.
+
+Modal shell, pure error conversion, signal factories, descriptor-only template changes, and formatting-only CSS do not automatically require a performance capture unless investigation shows they affect a measured hot path.
+
+## 6. Final acceptance for the workstream
+
+The workstream is complete only when:
+
+- each WU has a merged, independently reviewable change or a documented evidence-backed disposition that the suspected issue is absent;
+- every newly identified defect has been repaired or filed in the canonical work-status ledger;
+- typed contracts and their implementations agree, with no new unjustified casts or untyped escape hatches;
+- each new source file is mapped in frontend/FILES.md;
+- the session logs are committed with the changes and their evidence;
+- all hot-path changes have the ADR-governed before/after evidence;
+- strict typecheck, lint, production build, targeted tests, and the full configured test suite have passing, inspectable results;
+- the docs graph and any other documentation affected by structural changes are regenerated and validated.
+
+A partial green result does not close a unit. The work order remains open until the unit inventory and its proof obligations reconcile.
