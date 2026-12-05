@@ -11,15 +11,15 @@
 - **Local runner:** [run-static-remediation-audit.mjs](../scripts/run-static-remediation-audit.mjs)
 - **Branch revision:** read the current PR #524 head before resuming; this log is append-only execution context, not a branch-ref authority.
 - **Application source state:** no application source changed; the new runner is a read-only collection script.
-- **Not run:** the static census, source tests, typecheck, lint, production build, and performance captures. This session had no local repository checkout; the available container has Node 22, while the frontend requires Node 26.x.
+- **Static census:** completed under Node 26.13.1 on source revision `54df4f2b7d230e3cc80c4070dac1036e4a5b3300`; 33/33 collector steps passed. Preserved report: [2026-12-05T00-39-31-801Z-67325](static/2026-12-05T00-39-31-801Z-67325/README.md). Source tests, typecheck, lint, production build, and performance captures were not run by this workstream.
 - **Outstanding documentation proof:** the canonical documentation graph generator must be run from a full checkout using node tools/doc-graph/generate.mjs. The graph was not refreshed by this session.
 - **Execution environment limitation:** this context lacks the resources needed to run the project under autoharn discipline; no ledger operation is claimed.
 
 ### Resume sequence
 
 1. Inspect PR #524 and check out its branch in a full local repository clone.
-2. With Node 26.x active, run cd frontend && node scripts/run-static-remediation-audit.mjs.
-3. Review frontend/ephemera/static/<run-id>/README.md and summary.json first; inspect every failed step and preserve the reports.
+2. Review the preserved run in frontend/ephemera/static/2026-12-05T00-39-31-801Z-67325/README.md and summary.json first. Rerun the collectors only when a new source revision or changed coverage requires a fresh census.
+3. Inspect the complete reports and their coverage caveats; do not treat a clean collector exit or static finding as source-level proof.
 4. Run node tools/doc-graph/generate.mjs from the repository root, inspect generated artifacts, and commit the graph refresh if it differs.
 5. Begin WU-01 on a source branch based on then-current main. Re-read all touched source and test guidance; answer the two defect-reflex questions before code; append execution evidence here on the work-bearing branch.
 
@@ -42,3 +42,17 @@
 - Checked the runner's JavaScript syntax; did not execute the collectors because this context has no repository checkout and only Node 22.
 - No source tests, typecheck, lint, build, performance captures, or static tooling were run. The runner is committed but awaits maintainer execution under Node 26.x.
 - Attempted to obtain a local repository checkout for the canonical doc-graph generator; the environment could not resolve github.com. The graph refresh remains outstanding rather than claimed complete.
+
+
+### 2026-12-05 — static census executed and findings adjudicated
+
+- The maintainer ran `frontend/scripts/run-static-remediation-audit.mjs` under Node v26.13.1 / npm 11.20.0 against source revision `54df4f2b7d230e3cc80c4070dac1036e4a5b3300`. Run ID: `2026-12-05T00-39-31-801Z-67325`. All 33 steps completed; zero failed steps. Pinned versions were jscpd 5.4.3, Knip 6.50.0, and ast-grep 0.51.3.
+- The preserved jscpd exact pass reported 659 clone pairs / 8,422 duplicated lines / 4.83%; the identifier-normalized pass reported 887 pairs / 11,513 lines / 6.61%. These are not refactoring quotas. Many findings are same-file or test-fixture repetition; the cross-file modal/editor CSS and selected repeated mechanisms are source-review leads.
+- Knip reported 94 issue-file groups, including unused files, exports/types, duplicates, and unlisted dependencies. Its Vue compiler limitations remain relevant. ast-grep scanned TypeScript under `src/` and `tests/`; Vue SFC script/template/style blocks were not parsed, and the scan's JavaScript sub-runs found no JavaScript files in those roots. Absence of an AST match in a Vue SFC is not evidence that the SFC lacks the construct.
+- The run's `git status --short` recorded untracked `../.jwt_secret`, `../research/lyt/__pycache__/`, `../research/lyt/tests/__pycache__/`, and the intended `ephemera/static/` report directory. The report artifacts were committed; the secret and Python cache paths are not part of PR #524's changed-file list and must remain uncommitted.
+- Verified `filters.ts` path history: only the repository's initial commit `e5c857bc1402d9de987980fc7598a4131dab8150` (2026-04-26). Its predicate exports have no apparent consumers in the inspected source; treat it as a strong, low-priority deletion candidate after one final work-branch reference check and build.
+- Verified `contract.ts` history includes `48cf78b423bac313772bcd09e5477edefa562853` (2026-06-12), which explicitly says it mirrors the new generic `subscribe` API. The adjacent typed-dispatch worklog describes the interface as orphaned and documents signature drift. It is retained pending a deliberate contract-owner decision, not deleted from Knip output. Distinguish upstream `KataGo/docs/Analysis_Engine.md` wire protocol, frontend `types.ts` wire shapes, and `contract.ts` frontend transport/client API.
+- Added the adjacent `useAppDialogs.ts` active-request overwrite case to WU-03's lifecycle review. Added the direct `@codemirror/view` dependency gap to the editor work (WU-18). Recorded the similar requestAnimationFrame batching in `analysis-ledger.ts` and `stability-trajectory-store.ts` for typed-mechanism review, explicitly preserving the ledger's synchronous first-packet/purge and change-set notification semantics.
+- Updated WU-21 to prioritize hidden duplicate behavior and ownership/lifecycle defects over conspicuous dead-code cleanup, and to retain `contract.ts` until its scope and enforcement role are decided. No application source was changed.
+- Verified `frontend-static-ci` run 47456080275 / run 133 completed successfully on PR head `878cba51e188ddc9c663d6cae6959387950341d1`. The current work-order/worklog commits occur after that checked head and will receive their own CI run.
+- Documentation graph generation remains outstanding. This PR remains draft until the graph is regenerated and reviewed.
