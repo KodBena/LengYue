@@ -42,6 +42,11 @@ jobs:
           npx vitest run --project integration --pool=vmForks
           tests/integration/DebugMenu-popover-stress-disabled.test.ts
           --reporter=verbose
+      - name: Request-counter signal contract
+        run: >-
+          npx vitest run --project integration
+          tests/integration/request-counter-signal.test.ts
+          --reporter=verbose
       - name: Typecheck
         run: npx vue-tsc -b
       - name: Lint
