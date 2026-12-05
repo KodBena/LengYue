@@ -6,12 +6,12 @@
 - Starting point: `main` at `69126c28bbb1922e9f5707d9d943c748b9fcdca0`.
 - WU-02 contract checkpoint: `2af4260f08ffdc76c71dee73b444b0ebe36c680a`.
 - WU-02 implementation commit: `f53fd2774e0b63e49055813c971152704f3fa445` — `refactor(frontend): share readonly request counter signal`.
-- Pull request: not opened yet.
+- Pull request: [#526 — refactor(frontend): share readonly request counter signal](https://github.com/KodBena/LengYue/pull/526), open as draft.
 - Typed contract: `RequestCounterSignal` exposes `count: Readonly<Ref<number>>` and `increment(): void`; every factory call owns a fresh private mutable ref, exposes only Vue's runtime-readonly proxy, and freezes the returned capability object.
 - Implementation: new `frontend/src/lib/request-counter-signal.ts`; `useMintDialogSignal.ts` and `board/usePassSignal.ts` delegate to independent factory instances while preserving `mintDialogRequestCount`, `requestMintDialog()`, `passRequestCount`, and `requestPass()`; `frontend/FILES.md` records the helper and adapters.
 - New Tier-3 witness: `frontend/tests/integration/request-counter-signal.test.ts` tests factory independence, runtime read-only enforcement, Vue watch delivery, and adapter independence. Existing mint-counter, keybinding-catalog, and pass-mid-game tests remain unchanged as additional witnesses.
 - Source census: the pre-change AST census and GitHub code search identified exactly the two duplicated source initializations in the modules now adapted; the committed diff removes both and adds one factory-owned `ref(0)`. GitHub code-search results after the branch commit still point to `main`, so they are baseline evidence, not a branch-head search result.
-- Verification: **not run in this session** — no local checkout is mounted. Hosted static CI can check TypeScript, ESLint, and build, but its workflow does not execute the newly added integration test or the full configured suite. The targeted Tier-3 test and full configured Vitest suite remain mandatory before merge.
+- Verification: no local checkout is mounted. The workflow was extended in this WU to execute the new targeted Tier-3 integration test as a PR gate, alongside typecheck, lint, build, and the two existing VM regressions. The initial workflow run before that step was added passed its then-configured steps; the new workflow run is pending. The full configured Vitest suite remains a maintainer-run obligation before merge.
 - No WU-02 checkbox has been changed. Do not mark complete until the behavior test and required suite verification are evidenced, the PR is merged, and the final source census/log are reconciled.
 
 ## Chronology
@@ -182,3 +182,13 @@
 - **Not run:** targeted Vitest, full configured Vitest suite, `vue-tsc -b`, ESLint, and production build. This session has no mounted repository checkout. The hosted static workflow does not execute the new integration test or the full suite. No test/build pass is claimed.
 - The WU-02 checkbox remains unchecked. Next: open a draft PR, inspect CI at the exact PR head, obtain the maintainer's Node-26 targeted integration-test and full-suite results, correct any demonstrated defects, and only then consider merge/closure.
 
+
+
+### 2026-12-05 — WU-02 adds its Tier-3 contract test to the frontend CI gate
+
+- The first `frontend-static-ci` run on PR #526, `47568214804`, passed the locked dependency install, both existing VM User Timing regressions, `vue-tsc -b`, ESLint, and production build. It did not execute the new request-counter integration test because the workflow did not yet name that test.
+- That left the central WU-02 behavior witness dependent on manual execution. Since the existing workflow already runs targeted integration regressions, the same work unit now adds an explicit `Request-counter signal contract` step:
+  `npx vitest run --project integration tests/integration/request-counter-signal.test.ts --reporter=verbose`.
+- Workflow change commit: `8d19aa0fec97ef60287d93149489b2b79332338b`. This remains within the permitted frontend CI surface (ordinary targeted Vitest test); no browser/layout, GUI, documentation, classifier, token, or scheduled job was added.
+- This change triggers a new hosted workflow run at the updated PR head. Its targeted-test result is pending and must be inspected before any claim of behavior-test success.
+- The full configured `npm run test:run` suite remains required for the unit's final closure and is not added as a broad per-PR workflow job. No local test run is claimed.
