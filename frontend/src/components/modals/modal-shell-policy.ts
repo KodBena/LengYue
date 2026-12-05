@@ -27,7 +27,6 @@ export type ModalClosePolicy =
       readonly kind: 'header-button';
       readonly label: string;
       readonly disabled?: boolean;
-      readonly footer: 'caller' | 'absent';
     }
   | { readonly kind: 'footer-button' }
   | { readonly kind: 'primary-action-only' };

@@ -14,7 +14,8 @@ import { buildBatchMintPayload, filterUncardedSelection } from '../../composable
 import { getCachedNodeHash } from '../../state/node-position-hashes';
 import { getKnownPositionHashes } from '../../state/known-positions';
 import { serializeActivePath } from '../../engine/sgf-writer';
-import { useModalKeyboard } from '../../composables/useModalKeyboard';
+import ModalShell from './ModalShell.vue';
+import type { ModalClosePolicy } from './modal-shell-policy';
 import { useAppDialogs } from '../../composables/useAppDialogs';
 import type { BoardId, NodeId } from '../../types';
 import type {
@@ -35,7 +36,6 @@ const {
 } = useMinting();
 
 const isOpen = ref(false);
-const modalContentRef = ref<HTMLElement | null>(null);
 const isLoading = ref(false);
 const draftBoardId = ref<BoardId | null>(null);
 
@@ -181,6 +181,8 @@ const filteredTags = computed(() => {
   ).slice(0, 8); // Max 8 suggestions
 });
 
+const modalClosePolicy: ModalClosePolicy = { kind: 'header-button', label: t('mint.button.cancel') };
+
 defineExpose({
   async open(boardId: BoardId) {
     const board = store.boards.find(b => b.id === boardId);
@@ -225,14 +227,6 @@ function close() {
   resetDuplicateCheck();
 }
 
-// Escape → same close path as the Cancel/× buttons (ADR-0019 S5);
-// Tab focus trap + initial focus + focus restoration — all one
-// shared mechanism, see useModalKeyboard.ts. (The tag input's own
-// Escape handler below, `handleTagKeydown`, stops propagation so
-// a first Escape closes the suggestions dropdown only; a second
-// Escape — dropdown already closed — reaches this and closes the
-// modal.)
-useModalKeyboard(modalContentRef, isOpen, close);
 
 // ─── Tag Management ──────────────────────────────────────────────────────────
 
@@ -459,173 +453,144 @@ async function submit() {
 </script>
 
 <template>
-  <div v-if="isOpen" class="modal-backdrop" @mousedown.self="close">
-    <div ref="modalContentRef" class="modal-content" role="dialog" aria-modal="true" aria-labelledby="mint-card-title" tabindex="-1">
-
-      <div class="modal-header">
-        <h2 id="mint-card-title">{{ $t('mint.title') }}</h2>
-        <button class="close-btn" @click="close">×</button>
-      </div>
-
-      <div class="modal-body" v-if="draft">
-
-        <!-- Batch summary (mintCount > 1) — a batch's per-node parent
-             linkage (ancestor-in-selection -> batch_index, else the
-             board's own lineage) is resolved individually per card at
-             submit time (`buildBatchMintPayload`), not a single value
-             this box could show. -->
-        <div v-if="!isSingleCard" class="lineage-box branch">
-          <span class="lineage-icon">🗂️</span>
-          <div class="lineage-text">
-            <strong>{{ $t('mint.batch.title') }}</strong>
-            <span>{{ $t('mint.batch.summary', { n: mintCount }) }}</span>
-          </div>
-        </div>
-
-        <!-- Lineage Indicator — the degenerate size-1 batch (today's
-             single-mint UX, unchanged display, board-level XOR rule). -->
-        <div v-else class="lineage-box" :class="singleCardParentId ? 'branch' : 'root'">
-          <span class="lineage-icon">{{ singleCardParentId ? '↳' : '🌱' }}</span>
-          <div class="lineage-text">
-            <strong>{{ singleCardParentId ? $t('mint.lineage.branch') : $t('mint.lineage.root') }}</strong>
-            <span v-if="singleCardParentId">{{ $t('mint.lineage.derivedFrom', { id: singleCardParentId }) }}</span>
-            <span v-else>{{ $t('mint.lineage.newOrigin') }}</span>
-          </div>
-        </div>
-
-        <!-- card-position-annotations Stage A: duplicate-position notice.
-             Warning, not a hard block (C10 posture) — the user may
-             proceed deliberately (e.g. a second card with different
-             grading params over the same position). C6: the in-flight
-             lookup renders as "checking", never as a silent
-             no-duplicate-found. Single-card only — `open()` only fires
-             `checkDuplicate` when `mintNodeIds.size === 1` (a batch of
-             N has N positions to check, out of this build's scope). -->
-        <div v-if="isSingleCard && duplicateCheckStatus === 'checking'" class="duplicate-notice duplicate-checking">
-          {{ $t('mint.duplicateCheck.checking') }}
-        </div>
-        <div v-else-if="isSingleCard && duplicateCardId !== null" class="duplicate-notice duplicate-warning">
-          {{ $t('mint.duplicateCheck.warning', { id: duplicateCardId }) }}
-        </div>
-
-        <!-- Basic Settings -->
-        <div class="form-grid">
-          <label>{{ $t('mint.field.targetMoves') }}</label>
-          <input type="number" v-model.number="draft.num_moves" min="1" max="50" class="dark-input" />
-
-          <label>{{ $t('mint.field.defaultVisits') }}</label>
-          <!-- 34b: visits live inside `grading_parameter.data.default_visits`,
-               not at the top level. The OpenAPI-generated wire type leaves
-               that path opaque (`{[key: string]: unknown}`); the typed
-               accessor `defaultVisits` (see <script>) widens at the
-               access boundary. The path is guaranteed to exist because
-               `open()`'s `compileMintGradingParameter` call constructs
-               it before the modal renders. -->
-          <input type="number" v-model.number="defaultVisits" min="1" step="100" class="dark-input" />
-
-          <!-- M21 (audit finding, ledger row 1292): labelled with a
-               bare "Discount γ:" — notation the audience of a
-               flashcard app's most-used dialog doesn't read. Plain
-               domain name in the label; the γ symbol/formula demoted
-               to a `title` tooltip, matching the app's existing
-               tooltip convention (see e.g. KeybindingRow.vue). -->
-          <label :title="$t('mint.field.discountGammaHint')">{{ $t('mint.field.discountGamma') }}</label>
-          <!-- gamma rides in `grading_parameter.data.gamma` alongside
-               default_visits; same opacity story, same typed-accessor
-               pattern (see <script>). Range bounded to (0, 1] —
-               Ebisu's recall-discount semantics. -->
-          <input type="number" v-model.number="gamma" min="0.01" max="1" step="0.01" class="dark-input" :title="$t('mint.field.discountGammaHint')" />
-
-          <label>{{ $t('mint.field.analysisPalette') }}</label>
-          <select v-model="selectedPaletteId" class="dark-select">
-            <option value="active">{{ $t('mint.palette.activeOption') }}</option>
-            <option v-for="p in palettes" :key="p.id" :value="p.id">{{ p.name }}</option>
-          </select>
-
-          <slot name="komiCalibration" :register-before-submit="registerBeforeSubmit" />
-        </div>
-
-        <!-- Tag Autocomplete -->
-        <div class="form-group" style="margin-top: var(--space-tight);">
-          <div class="tag-label-row">
-            <label class="tag-label">{{ $t('mint.field.tags') }}</label>
-            <!-- Explicit dynamic-query affordance (M15, ledger row
-                 1250) — replaces the old "prefix with $" magic
-                 character with a named, discoverable toggle. -->
-            <button
-              type="button"
-              class="tag-mode-toggle"
-              :class="{ active: dynamicQueryMode }"
-              :aria-pressed="dynamicQueryMode"
-              @click="dynamicQueryMode = !dynamicQueryMode"
-            >{{ $t('mint.tags.dynamicToggle') }}</button>
-          </div>
-          <div class="tag-input-wrapper">
-            <div class="tag-badges">
-              <span v-for="(tag, i) in draft.tags" :key="tag" class="tag-badge">
-                {{ tag }}
-                <button class="tag-remove" @click="removeTag(i)">×</button>
-              </span>
-            </div>
-
-            <input
-              type="text"
-              class="tag-input"
-              v-model="tagInput"
-              :placeholder="dynamicQueryMode ? $t('mint.tags.placeholderDynamic') : $t('mint.tags.placeholder')"
-              @keydown="handleTagKeydown"
-              @focus="showSuggestions = true"
-              @blur="hideSuggestionsDelayed"
-            />
-
-            <!-- Dropdown -->
-            <ul v-if="showSuggestions && filteredTags.length > 0" class="suggestions-list">
-              <li v-for="sugg in filteredTags" :key="sugg" @mousedown.prevent="addTag(sugg)">
-                {{ sugg }}
-              </li>
-            </ul>
-          </div>
-          <p class="hint">{{ dynamicQueryMode ? $t('mint.tags.hintDynamic') : $t('mint.tags.hint') }}</p>
-        </div>
-
-      </div>
-
-      <div class="modal-footer">
-        <button class="btn-cancel" @click="close" :disabled="isLoading">{{ $t('mint.button.cancel') }}</button>
-        <button class="btn-submit" @click="submit" :disabled="isLoading">
-          {{ isLoading ? $t('mint.button.minting') : $t('mint.button.mint') }}
-        </button>
-      </div>
-
+<ModalShell :open="isOpen" :accessible-name="{ kind: 'title', id: 'mint-card-title' }"
+  :close-policy="modalClosePolicy" @dismiss="close">
+  <template #title>{{ $t('mint.title') }}</template>
+  <template #default>
+    <div v-if="draft">
+      <!-- Batch summary (mintCount > 1) — a batch's per-node parent
+                   linkage (ancestor-in-selection -> batch_index, else the
+                   board's own lineage) is resolved individually per card at
+                   submit time (`buildBatchMintPayload`), not a single value
+                   this box could show. -->
+              <div v-if="!isSingleCard" class="lineage-box branch">
+                <span class="lineage-icon">🗂️</span>
+                <div class="lineage-text">
+                  <strong>{{ $t('mint.batch.title') }}</strong>
+                  <span>{{ $t('mint.batch.summary', { n: mintCount }) }}</span>
+                </div>
+              </div>
+      
+              <!-- Lineage Indicator — the degenerate size-1 batch (today's
+                   single-mint UX, unchanged display, board-level XOR rule). -->
+              <div v-else class="lineage-box" :class="singleCardParentId ? 'branch' : 'root'">
+                <span class="lineage-icon">{{ singleCardParentId ? '↳' : '🌱' }}</span>
+                <div class="lineage-text">
+                  <strong>{{ singleCardParentId ? $t('mint.lineage.branch') : $t('mint.lineage.root') }}</strong>
+                  <span v-if="singleCardParentId">{{ $t('mint.lineage.derivedFrom', { id: singleCardParentId }) }}</span>
+                  <span v-else>{{ $t('mint.lineage.newOrigin') }}</span>
+                </div>
+              </div>
+      
+              <!-- card-position-annotations Stage A: duplicate-position notice.
+                   Warning, not a hard block (C10 posture) — the user may
+                   proceed deliberately (e.g. a second card with different
+                   grading params over the same position). C6: the in-flight
+                   lookup renders as "checking", never as a silent
+                   no-duplicate-found. Single-card only — `open()` only fires
+                   `checkDuplicate` when `mintNodeIds.size === 1` (a batch of
+                   N has N positions to check, out of this build's scope). -->
+              <div v-if="isSingleCard && duplicateCheckStatus === 'checking'" class="duplicate-notice duplicate-checking">
+                {{ $t('mint.duplicateCheck.checking') }}
+              </div>
+              <div v-else-if="isSingleCard && duplicateCardId !== null" class="duplicate-notice duplicate-warning">
+                {{ $t('mint.duplicateCheck.warning', { id: duplicateCardId }) }}
+              </div>
+      
+              <!-- Basic Settings -->
+              <div class="form-grid">
+                <label>{{ $t('mint.field.targetMoves') }}</label>
+                <input type="number" v-model.number="draft.num_moves" min="1" max="50" class="dark-input" />
+      
+                <label>{{ $t('mint.field.defaultVisits') }}</label>
+                <!-- 34b: visits live inside `grading_parameter.data.default_visits`,
+                     not at the top level. The OpenAPI-generated wire type leaves
+                     that path opaque (`{[key: string]: unknown}`); the typed
+                     accessor `defaultVisits` (see <script>) widens at the
+                     access boundary. The path is guaranteed to exist because
+                     `open()`'s `compileMintGradingParameter` call constructs
+                     it before the modal renders. -->
+                <input type="number" v-model.number="defaultVisits" min="1" step="100" class="dark-input" />
+      
+                <!-- M21 (audit finding, ledger row 1292): labelled with a
+                     bare "Discount γ:" — notation the audience of a
+                     flashcard app's most-used dialog doesn't read. Plain
+                     domain name in the label; the γ symbol/formula demoted
+                     to a `title` tooltip, matching the app's existing
+                     tooltip convention (see e.g. KeybindingRow.vue). -->
+                <label :title="$t('mint.field.discountGammaHint')">{{ $t('mint.field.discountGamma') }}</label>
+                <!-- gamma rides in `grading_parameter.data.gamma` alongside
+                     default_visits; same opacity story, same typed-accessor
+                     pattern (see <script>). Range bounded to (0, 1] —
+                     Ebisu's recall-discount semantics. -->
+                <input type="number" v-model.number="gamma" min="0.01" max="1" step="0.01" class="dark-input" :title="$t('mint.field.discountGammaHint')" />
+      
+                <label>{{ $t('mint.field.analysisPalette') }}</label>
+                <select v-model="selectedPaletteId" class="dark-select">
+                  <option value="active">{{ $t('mint.palette.activeOption') }}</option>
+                  <option v-for="p in palettes" :key="p.id" :value="p.id">{{ p.name }}</option>
+                </select>
+      
+                <slot name="komiCalibration" :register-before-submit="registerBeforeSubmit" />
+              </div>
+      
+              <!-- Tag Autocomplete -->
+              <div class="form-group" style="margin-top: var(--space-tight);">
+                <div class="tag-label-row">
+                  <label class="tag-label">{{ $t('mint.field.tags') }}</label>
+                  <!-- Explicit dynamic-query affordance (M15, ledger row
+                       1250) — replaces the old "prefix with $" magic
+                       character with a named, discoverable toggle. -->
+                  <button
+                    type="button"
+                    class="tag-mode-toggle"
+                    :class="{ active: dynamicQueryMode }"
+                    :aria-pressed="dynamicQueryMode"
+                    @click="dynamicQueryMode = !dynamicQueryMode"
+                  >{{ $t('mint.tags.dynamicToggle') }}</button>
+                </div>
+                <div class="tag-input-wrapper">
+                  <div class="tag-badges">
+                    <span v-for="(tag, i) in draft.tags" :key="tag" class="tag-badge">
+                      {{ tag }}
+                      <button class="tag-remove" @click="removeTag(i)">×</button>
+                    </span>
+                  </div>
+      
+                  <input
+                    type="text"
+                    class="tag-input"
+                    v-model="tagInput"
+                    :placeholder="dynamicQueryMode ? $t('mint.tags.placeholderDynamic') : $t('mint.tags.placeholder')"
+                    @keydown="handleTagKeydown"
+                    @focus="showSuggestions = true"
+                    @blur="hideSuggestionsDelayed"
+                  />
+      
+                  <!-- Dropdown -->
+                  <ul v-if="showSuggestions && filteredTags.length > 0" class="suggestions-list">
+                    <li v-for="sugg in filteredTags" :key="sugg" @mousedown.prevent="addTag(sugg)">
+                      {{ sugg }}
+                    </li>
+                  </ul>
+                </div>
+                <p class="hint">{{ dynamicQueryMode ? $t('mint.tags.hintDynamic') : $t('mint.tags.hint') }}</p>
+              </div>
     </div>
-  </div>
+  </template>
+  <template #footer>
+    <button class="btn-cancel" @click="close" :disabled="isLoading">{{ $t('mint.button.cancel') }}</button>
+            <button class="btn-submit" @click="submit" :disabled="isLoading">
+              {{ isLoading ? $t('mint.button.minting') : $t('mint.button.mint') }}
+            </button>
+  </template>
+</ModalShell>
 </template>
 
 <style scoped>
-.modal-backdrop {
-  position: fixed; top: 0; left: 0; width: 100vw; height: 100vh;
-  background: rgba(0, 0, 0, 0.1);
-  display: flex; align-items: center; justify-content: center; z-index: var(--z-modal);
-}
-
 /* magic-literal: 420px modal width — same design decision as
    ConfirmLoadModal.vue. Modal-width substrate not pursued (3 sites,
    2 widths is a thin cluster). */
-.modal-content {
-  background: var(--surface-0); border: 1px solid var(--border-2); border-radius: var(--radius-default);
-  width: 420px; max-width: 90vw;
-  display: flex; flex-direction: column; font-family: var(--font-sans);
-}
-
-.modal-header {
-  display: flex; justify-content: space-between; align-items: center;
-  padding: var(--space-tight) var(--space-tight); border-bottom: 1px solid var(--surface-3); background: var(--surface-2);
-}
-.modal-header h2 { margin: 0; font-size: var(--text-heading); color: var(--text-0); text-transform: uppercase; letter-spacing: var(--tracking-tight); }
-.close-btn { background: none; border: none; color: var(--text-disabled); font-size: var(--text-heading); cursor: pointer; }
-
-.modal-body { padding: var(--space-tight); }
-
 .lineage-box {
   display: flex; align-items: center; gap: var(--space-tight); padding: var(--space-tight);
   border-radius: var(--radius-default); margin-bottom: var(--space-tight); border: 1px solid transparent;
@@ -724,10 +689,6 @@ async function submit() {
 
 .hint { font-size: var(--text-body); color: var(--text-0); margin: var(--space-tight) 0 0 0; }
 
-.modal-footer {
-  display: flex; justify-content: flex-end; gap: var(--space-tight); padding: var(--space-tight) var(--space-tight);
-  border-top: 1px solid var(--surface-3); background: var(--surface-2);
-}
 .btn-cancel { background: transparent; border: 1px solid var(--border-3); color: var(--text-0); padding: var(--space-tight) var(--space-tight); border-radius: var(--radius-default); cursor: pointer; }
 /* wC-contrast (F9 class, MOVE-95-chip pattern): --surface-1 text on
    an --accent-primary fill measures ~1.84:1 in the default cluster

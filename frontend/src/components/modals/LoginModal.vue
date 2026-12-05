@@ -28,7 +28,8 @@
 import { ref, computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useAuth } from '../../composables/auth-app/useAuth';
-import { useModalKeyboard } from '../../composables/useModalKeyboard';
+import ModalShell from './ModalShell.vue';
+import type { ModalClosePolicy } from './modal-shell-policy';
 
 const { t } = useI18n();
 const { state, login, register, logout } = useAuth();
@@ -37,7 +38,6 @@ const emit = defineEmits<{
   (e: 'close'): void;
 }>();
 
-const modalContentRef = ref<HTMLElement | null>(null);
 
 // ─── Form state (local; not in any store) ───────────────────────────────────
 
@@ -99,93 +99,51 @@ function handleCancel(): void {
   emit('close');
 }
 
-// Escape → same close path as Cancel (ADR-0019 S5); Tab focus trap +
-// initial focus + focus restoration — all one shared mechanism, see
-// useModalKeyboard.ts. This component is mounted only while open
-// (the parent, UserBadge.vue, gates it with `v-if="isModalOpen"`
-// rather than an internal isOpen ref), so `isOpen` here is a
-// constant-true computed — see useModalKeyboard's `isOpen` param
-// doc for why that's the correct shape for this mount pattern.
-useModalKeyboard(modalContentRef, computed(() => true), handleCancel);
+const modalClosePolicy: ModalClosePolicy = { kind: 'footer-button' };
 </script>
 
 <template>
-  <div class="modal-backdrop" @mousedown.self="handleCancel">
-    <div ref="modalContentRef" class="modal-content" role="dialog" aria-modal="true" aria-labelledby="login-modal-title" tabindex="-1">
-      <h3 id="login-modal-title" class="modal-title">{{ $t('auth.title') }}</h3>
-
+<ModalShell :open="true" :accessible-name="{ kind: 'title', id: 'login-modal-title' }"
+  :close-policy="modalClosePolicy" @dismiss="handleCancel" size="compact">
+  <template #title>{{ $t('auth.title') }}</template>
+  <template #default>
+    <div class="login-form-stack">
       <p class="current-identity" v-if="currentIdentity">{{ currentIdentity }}</p>
-
       <div class="form-row">
         <label for="login-username">{{ $t('auth.field.username') }}</label>
-        <input
-          id="login-username"
-          v-model="username"
-          type="text"
-          class="text-input"
-          autocomplete="username"
-          @keyup.enter="submit('login')"
-        />
+        <input id="login-username" v-model="username" type="text" class="text-input" autocomplete="username" @keyup.enter="submit('login')" />
       </div>
-
       <div class="form-row checkbox-row">
         <input id="login-use-password" v-model="usePassword" type="checkbox" />
         <label for="login-use-password">{{ $t('auth.field.usePasswordLabel') }}</label>
       </div>
-
       <div class="form-row" v-if="usePassword">
         <label for="login-password">{{ $t('auth.field.password') }}</label>
-        <input
-          id="login-password"
-          v-model="password"
-          type="password"
-          class="text-input"
-          autocomplete="current-password"
-          @keyup.enter="submit('login')"
-        />
+        <input id="login-password" v-model="password" type="password" class="text-input" autocomplete="current-password" @keyup.enter="submit('login')" />
       </div>
-
       <p class="error-message" v-if="errorMessage">{{ errorMessage }}</p>
-
-      <div class="button-row">
-        <button class="btn btn-secondary" @click="handleCancel" :disabled="inFlight">
-          {{ $t('auth.button.cancel') }}
-        </button>
-        <button v-if="isAuthenticated" class="btn btn-danger" @click="handleSignOut" :disabled="inFlight">
-          {{ $t('auth.button.signOut') }}
-        </button>
-        <button class="btn btn-secondary" @click="submit('register')" :disabled="!canSubmit">
-          {{ $t('auth.button.registerAndSignIn') }}
-        </button>
-        <button class="btn btn-primary" @click="submit('login')" :disabled="!canSubmit">
-          {{ inFlight ? $t('auth.button.signingIn') : $t('auth.button.signIn') }}
-        </button>
-      </div>
     </div>
-  </div>
+  </template>
+  <template #footer>
+    <div class="button-row">
+      <button class="btn btn-secondary" @click="handleCancel" :disabled="inFlight">{{ $t('auth.button.cancel') }}</button>
+      <button v-if="isAuthenticated" class="btn btn-danger" @click="handleSignOut" :disabled="inFlight">{{ $t('auth.button.signOut') }}</button>
+      <button class="btn btn-secondary" @click="submit('register')" :disabled="!canSubmit">{{ $t('auth.button.registerAndSignIn') }}</button>
+      <button class="btn btn-primary" @click="submit('login')" :disabled="!canSubmit">
+        {{ inFlight ? $t('auth.button.signingIn') : $t('auth.button.signIn') }}
+      </button>
+    </div>
+  </template>
+</ModalShell>
 </template>
 
 <style scoped>
-.modal-backdrop {
-  position: fixed; inset: 0; z-index: var(--z-modal);
-  background: rgba(0, 0, 0, 0.6);
-  display: flex; align-items: center; justify-content: center;
-}
-
 /* magic-literal: 360px LoginModal width — narrower than the 420px
    ConfirmLoadModal/MintCardModal pattern because the auth form has
    fewer / shorter fields. 3 modal sites total at 2 widths; modal-
    width substrate not pursued (thin cluster). Renamed from `.modal-card`
    to `.modal-content` (dispatch L5) to match every other modal's own
    content-wrapper class name — no declaration changed. */
-.modal-content {
-  background: var(--surface-2); border: 1px solid var(--border-2); border-radius: var(--radius-default);
-  padding: var(--space-loose); width: 360px; max-width: 90vw;
-  display: flex; flex-direction: column; gap: var(--space-medium);
-  font-family: var(--font-sans);
-}
-
-.modal-title { color: var(--text-0); margin: 0; font-size: var(--text-heading); }
 .current-identity { color: var(--text-0); font-size: var(--text-emphasis); margin: 0 0 var(--space-tight) 0; font-family: var(--font-mono); }
 
 .form-row { display: flex; flex-direction: column; gap: var(--space-tight); }
@@ -203,7 +161,8 @@ useModalKeyboard(modalContentRef, computed(() => true), handleCancel);
 
 .error-message { color: var(--state-attention); font-size: var(--text-emphasis); margin: 0; word-break: break-word; }
 
-.button-row { display: flex; justify-content: flex-end; gap: var(--space-default); margin-top: var(--space-default); flex-wrap: wrap; }
+.login-form-stack { display: flex; flex-direction: column; gap: var(--space-medium); }
+.button-row { display: flex; justify-content: flex-end; gap: var(--space-default); flex-wrap: wrap; }
 
 .btn {
   padding: var(--space-default) var(--space-medium); font-size: var(--text-emphasis); font-family: inherit;

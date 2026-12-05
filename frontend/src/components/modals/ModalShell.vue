@@ -13,7 +13,7 @@
  *
  * License: Public Domain (The Unlicense)
  */
-import { computed, ref } from 'vue';
+import { computed, ref, useSlots } from 'vue';
 import { useModalKeyboard } from '../../composables/useModalKeyboard';
 import type {
   ModalAccessibleName,
@@ -35,6 +35,12 @@ const props = withDefaults(defineProps<{
   placement: 'local',
   presentation: 'dialog',
 });
+
+const slots = useSlots();
+
+if (!slots.footer) {
+  throw new Error('ModalShell requires a footer slot; every dialog must declare its action region.');
+}
 
 const emit = defineEmits<{
   (event: 'dismiss'): void;
@@ -182,10 +188,8 @@ const stackIndex = useModalKeyboard(
 .close-btn:disabled { cursor: not-allowed; opacity: var(--alpha-disabled); }
 
 .modal-body {
-  display: flex;
+  display: block;
   flex: 1 1 auto;
-  flex-direction: column;
-  gap: var(--space-default);
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;

@@ -26,13 +26,13 @@
 import { ref, computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { store, activeBoard } from '../../store';
-import { useModalKeyboard } from '../../composables/useModalKeyboard';
+import ModalShell from './ModalShell.vue';
+import type { ModalClosePolicy } from './modal-shell-policy';
 import type { BoardState, GameNode, NodeId, StoneColor } from '../../types';
 
 const { t } = useI18n();
 
 const isOpen = ref(false);
-const modalContentRef = ref<HTMLElement | null>(null);
 const userColor = ref<StoneColor>('B');
 const engineModel = ref<string | undefined>(undefined);
 const engineVisits = ref(500);
@@ -97,6 +97,8 @@ const emit = defineEmits<{
   (e: 'end-game', nodeId: NodeId): void;
 }>();
 
+const modalClosePolicy: ModalClosePolicy = { kind: 'header-button', label: t('playEngine.button.cancel') };
+
 defineExpose({
   open() {
     // Prefill model from the user's current SELECTOR selection;
@@ -112,10 +114,7 @@ function close() {
   isOpen.value = false;
 }
 
-// Escape → same close path as the Cancel/× buttons (ADR-0019 S5);
-// Tab focus trap + initial focus + focus restoration — all one
-// shared mechanism, see useModalKeyboard.ts.
-useModalKeyboard(modalContentRef, isOpen, close);
+
 
 function submit() {
   emit('start-game', {
@@ -144,106 +143,88 @@ function colorLabel(c: StoneColor): string {
 </script>
 
 <template>
-  <div v-if="isOpen" class="modal-backdrop" @mousedown.self="close">
-    <div ref="modalContentRef" class="modal-content" role="dialog" aria-modal="true" aria-labelledby="play-engine-title" tabindex="-1">
-      <div class="modal-header">
-        <h2 id="play-engine-title">{{ t('playEngine.title') }}</h2>
-        <button class="close-btn" @click="close">×</button>
-      </div>
-
-      <div class="modal-body">
-        <p class="hint">{{ t('playEngine.subtitle') }}</p>
-
-        <!-- ── Active games on this board ─────────────────── -->
-        <div class="section-heading">{{ t('playEngine.activeGamesHeading') }}</div>
-        <div v-if="activeGames.length === 0" class="empty-hint">
-          {{ t('playEngine.activeGamesEmpty') }}
-        </div>
-        <ul v-else class="active-games-list">
-          <li v-for="g in activeGames" :key="g.startNodeId" class="active-game-row">
-            <span class="active-game-label">
-              {{ t('playEngine.activeGameLabel', {
-                start: g.startMoveNumber,
-                head: g.headMoveNumber,
-                color: colorLabel(g.config.userColor),
-                visits: g.config.engineMaxVisits,
-              }) }}
-            </span>
-            <button class="end-btn" @click="endGame(g.startNodeId)">
-              {{ t('playEngine.activeGameEndBtn') }}
+<ModalShell
+  :open="isOpen"
+  :accessible-name="{ kind: 'title', id: 'play-engine-title' }"
+  :close-policy="modalClosePolicy"
+  @dismiss="close"
+  size="standard"
+  placement="local"
+>
+  <template #title>{{ t('playEngine.title') }}</template>
+  <template #default>
+    <p class="hint">{{ t('playEngine.subtitle') }}</p>
+    
+            <!-- ── Active games on this board ─────────────────── -->
+            <div class="section-heading">{{ t('playEngine.activeGamesHeading') }}</div>
+            <div v-if="activeGames.length === 0" class="empty-hint">
+              {{ t('playEngine.activeGamesEmpty') }}
+            </div>
+            <ul v-else class="active-games-list">
+              <li v-for="g in activeGames" :key="g.startNodeId" class="active-game-row">
+                <span class="active-game-label">
+                  {{ t('playEngine.activeGameLabel', {
+                    start: g.startMoveNumber,
+                    head: g.headMoveNumber,
+                    color: colorLabel(g.config.userColor),
+                    visits: g.config.engineMaxVisits,
+                  }) }}
+                </span>
+                <button class="end-btn" @click="endGame(g.startNodeId)">
+                  {{ t('playEngine.activeGameEndBtn') }}
+                </button>
+              </li>
+            </ul>
+    
+            <!-- ── Start new game ─────────────────────────────── -->
+            <div class="section-heading">{{ t('playEngine.startHeading') }}</div>
+    
+            <div v-if="!isSelectorMode" class="single-engine-note">
+              {{ t('playEngine.singleEngineNote', { label: singleEngineLabel }) }}
+            </div>
+    
+            <div class="form-grid">
+              <label>{{ t('playEngine.field.userColor') }}</label>
+              <select v-model="userColor" class="dark-select">
+                <option value="B">{{ t('playEngine.userColorBlack') }}</option>
+                <option value="W">{{ t('playEngine.userColorWhite') }}</option>
+              </select>
+    
+              <template v-if="isSelectorMode">
+                <label>{{ t('playEngine.field.engineModel') }}</label>
+                <select v-model="engineModel" class="dark-select">
+                  <option
+                    v-for="m in availableModels"
+                    :key="m.label"
+                    :value="m.label"
+                  >{{ m.label }}</option>
+                </select>
+              </template>
+    
+              <label>{{ t('playEngine.field.engineVisits') }}</label>
+              <input
+                type="number"
+                v-model.number="engineVisits"
+                min="1"
+                step="100"
+                class="dark-input"
+              />
+            </div>
+  </template>
+  <template #footer>
+    <button class="btn-cancel" @click="close">
+              {{ t('playEngine.button.cancel') }}
             </button>
-          </li>
-        </ul>
-
-        <!-- ── Start new game ─────────────────────────────── -->
-        <div class="section-heading">{{ t('playEngine.startHeading') }}</div>
-
-        <div v-if="!isSelectorMode" class="single-engine-note">
-          {{ t('playEngine.singleEngineNote', { label: singleEngineLabel }) }}
-        </div>
-
-        <div class="form-grid">
-          <label>{{ t('playEngine.field.userColor') }}</label>
-          <select v-model="userColor" class="dark-select">
-            <option value="B">{{ t('playEngine.userColorBlack') }}</option>
-            <option value="W">{{ t('playEngine.userColorWhite') }}</option>
-          </select>
-
-          <template v-if="isSelectorMode">
-            <label>{{ t('playEngine.field.engineModel') }}</label>
-            <select v-model="engineModel" class="dark-select">
-              <option
-                v-for="m in availableModels"
-                :key="m.label"
-                :value="m.label"
-              >{{ m.label }}</option>
-            </select>
-          </template>
-
-          <label>{{ t('playEngine.field.engineVisits') }}</label>
-          <input
-            type="number"
-            v-model.number="engineVisits"
-            min="1"
-            step="100"
-            class="dark-input"
-          />
-        </div>
-      </div>
-
-      <div class="modal-footer">
-        <button class="btn-cancel" @click="close">
-          {{ t('playEngine.button.cancel') }}
-        </button>
-        <button class="btn-submit" :disabled="!canSubmit" @click="submit">
-          {{ t('playEngine.button.start') }}
-        </button>
-      </div>
-    </div>
-  </div>
+            <button class="btn-submit" :disabled="!canSubmit" @click="submit">
+              {{ t('playEngine.button.start') }}
+            </button>
+  </template>
+</ModalShell>
 </template>
 
 <style scoped>
-.modal-backdrop {
-  position: fixed; top: 0; left: 0; width: 100vw; height: 100vh;
-  background: rgba(0, 0, 0, 0.1);
-  display: flex; align-items: center; justify-content: center; z-index: var(--z-modal);
-}
 /* magic-literal: 420px modal width — same design decision as
    EngineMatchModal.vue (sibling modal, intentional parity). */
-.modal-content {
-  background: var(--surface-0); border: 1px solid var(--border-2); border-radius: var(--radius-default);
-  width: 420px; max-width: 90vw;
-  display: flex; flex-direction: column; font-family: var(--font-sans);
-}
-.modal-header {
-  display: flex; justify-content: space-between; align-items: center;
-  padding: var(--space-medium); border-bottom: 1px solid var(--surface-3); background: var(--surface-2);
-}
-.modal-header h2 { margin: 0; font-size: var(--text-heading); color: var(--text-0); text-transform: uppercase; letter-spacing: var(--tracking-tight); }
-.close-btn { background: none; border: none; color: var(--text-disabled); font-size: var(--text-heading); cursor: pointer; }
-.modal-body { padding: var(--space-medium); }
-
 .section-heading {
   font-size: var(--text-emphasis);
   color: var(--text-0);
@@ -329,10 +310,6 @@ function colorLabel(c: StoneColor): string {
 
 .hint { font-size: var(--text-body); color: var(--text-0); margin: 0; }
 
-.modal-footer {
-  display: flex; justify-content: flex-end; gap: var(--space-medium);
-  padding: var(--space-medium); border-top: 1px solid var(--surface-3); background: var(--surface-2);
-}
 .btn-cancel { background: transparent; border: 1px solid var(--border-3); color: var(--text-0); padding: var(--space-default) var(--space-medium); border-radius: var(--radius-default); cursor: pointer; }
 /* wC-contrast (F9 class, MOVE-95-chip pattern): --surface-1 text on
    an --accent-primary fill measures ~1.84:1 in the default cluster

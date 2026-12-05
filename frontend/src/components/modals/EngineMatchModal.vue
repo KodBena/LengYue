@@ -24,13 +24,13 @@
 import { ref, computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { store } from '../../store';
-import { useModalKeyboard } from '../../composables/useModalKeyboard';
+import ModalShell from './ModalShell.vue';
+import type { ModalClosePolicy } from './modal-shell-policy';
 import MatchPlayerOverridesConfig from '../MatchPlayerOverridesConfig.vue';
 
 const { t } = useI18n();
 
 const isOpen = ref(false);
-const modalContentRef = ref<HTMLElement | null>(null);
 const blackModel = ref<string | undefined>(undefined);
 const whiteModel = ref<string | undefined>(undefined);
 const blackVisits = ref(500);
@@ -64,6 +64,8 @@ const emit = defineEmits<{
   }): void;
 }>();
 
+const modalClosePolicy: ModalClosePolicy = { kind: 'header-button', label: t('match.button.cancel') };
+
 defineExpose({
   open() {
     // Prefill model dropdowns from the user's current SELECTOR
@@ -81,10 +83,7 @@ function close() {
   isOpen.value = false;
 }
 
-// Escape → same close path as the Cancel/× buttons (ADR-0019 S5);
-// Tab focus trap + initial focus + focus restoration — all one
-// shared mechanism, see useModalKeyboard.ts.
-useModalKeyboard(modalContentRef, isOpen, close);
+
 
 function submit() {
   emit('start-match', {
@@ -112,97 +111,79 @@ const canSubmit = computed(() => {
 </script>
 
 <template>
-  <div v-if="isOpen" class="modal-backdrop" @mousedown.self="close">
-    <div ref="modalContentRef" class="modal-content" role="dialog" aria-modal="true" aria-labelledby="engine-match-title" tabindex="-1">
-      <div class="modal-header">
-        <h2 id="engine-match-title">{{ t('match.title') }}</h2>
-        <button class="close-btn" @click="close">×</button>
-      </div>
-
-      <div class="modal-body">
-        <p class="hint">{{ t('match.subtitle') }}</p>
-
-        <!-- Single-engine notice when SELECTOR isn't in play. -->
-        <div v-if="!isSelectorMode" class="single-engine-note">
-          {{ t('match.singleEngineNote', { label: singleEngineLabel }) }}
-        </div>
-
-        <!-- Per-color settings grid -->
-        <div class="form-grid">
-          <template v-if="isSelectorMode">
-            <label>{{ t('match.field.blackEngine') }}</label>
-            <select v-model="blackModel" class="dark-select">
-              <option
-                v-for="m in availableModels"
-                :key="m.label"
-                :value="m.label"
-              >{{ m.label }}</option>
-            </select>
-          </template>
-
-          <label>{{ t('match.field.blackVisits') }}</label>
-          <input type="number" v-model.number="blackVisits" min="1" step="100" class="dark-input" />
-
-          <template v-if="isSelectorMode">
-            <label>{{ t('match.field.whiteEngine') }}</label>
-            <select v-model="whiteModel" class="dark-select">
-              <option
-                v-for="m in availableModels"
-                :key="m.label"
-                :value="m.label"
-              >{{ m.label }}</option>
-            </select>
-          </template>
-
-          <label>{{ t('match.field.whiteVisits') }}</label>
-          <input type="number" v-model.number="whiteVisits" min="1" step="100" class="dark-input" />
-
-          <label>{{ t('match.field.numMoves') }}</label>
-          <input type="number" v-model.number="numMoves" min="1" max="500" class="dark-input" />
-        </div>
-
-        <p class="hint">{{ t('match.hint.stopAnytime') }}</p>
-
-        <div class="overrides-section">
-          <h3 class="section-title">{{ t('match.section.overrides') }}</h3>
-          <div class="overrides-grid">
-            <MatchPlayerOverridesConfig player="B" />
-            <MatchPlayerOverridesConfig player="W" />
-          </div>
-        </div>
-      </div>
-
-      <div class="modal-footer">
-        <button class="btn-cancel" @click="close">{{ t('match.button.cancel') }}</button>
-        <button class="btn-submit" :disabled="!canSubmit" @click="submit">
-          {{ t('match.button.start') }}
-        </button>
-      </div>
-    </div>
-  </div>
+<ModalShell
+  :open="isOpen"
+  :accessible-name="{ kind: 'title', id: 'engine-match-title' }"
+  :close-policy="modalClosePolicy"
+  @dismiss="close"
+  size="standard"
+  placement="local"
+>
+  <template #title>{{ t('match.title') }}</template>
+  <template #default>
+    <p class="hint">{{ t('match.subtitle') }}</p>
+    
+            <!-- Single-engine notice when SELECTOR isn't in play. -->
+            <div v-if="!isSelectorMode" class="single-engine-note">
+              {{ t('match.singleEngineNote', { label: singleEngineLabel }) }}
+            </div>
+    
+            <!-- Per-color settings grid -->
+            <div class="form-grid">
+              <template v-if="isSelectorMode">
+                <label>{{ t('match.field.blackEngine') }}</label>
+                <select v-model="blackModel" class="dark-select">
+                  <option
+                    v-for="m in availableModels"
+                    :key="m.label"
+                    :value="m.label"
+                  >{{ m.label }}</option>
+                </select>
+              </template>
+    
+              <label>{{ t('match.field.blackVisits') }}</label>
+              <input type="number" v-model.number="blackVisits" min="1" step="100" class="dark-input" />
+    
+              <template v-if="isSelectorMode">
+                <label>{{ t('match.field.whiteEngine') }}</label>
+                <select v-model="whiteModel" class="dark-select">
+                  <option
+                    v-for="m in availableModels"
+                    :key="m.label"
+                    :value="m.label"
+                  >{{ m.label }}</option>
+                </select>
+              </template>
+    
+              <label>{{ t('match.field.whiteVisits') }}</label>
+              <input type="number" v-model.number="whiteVisits" min="1" step="100" class="dark-input" />
+    
+              <label>{{ t('match.field.numMoves') }}</label>
+              <input type="number" v-model.number="numMoves" min="1" max="500" class="dark-input" />
+            </div>
+    
+            <p class="hint">{{ t('match.hint.stopAnytime') }}</p>
+    
+            <div class="overrides-section">
+              <h3 class="section-title">{{ t('match.section.overrides') }}</h3>
+              <div class="overrides-grid">
+                <MatchPlayerOverridesConfig player="B" />
+                <MatchPlayerOverridesConfig player="W" />
+              </div>
+            </div>
+  </template>
+  <template #footer>
+    <button class="btn-cancel" @click="close">{{ t('match.button.cancel') }}</button>
+            <button class="btn-submit" :disabled="!canSubmit" @click="submit">
+              {{ t('match.button.start') }}
+            </button>
+  </template>
+</ModalShell>
 </template>
 
 <style scoped>
-.modal-backdrop {
-  position: fixed; top: 0; left: 0; width: 100vw; height: 100vh;
-  background: rgba(0, 0, 0, 0.1);
-  display: flex; align-items: center; justify-content: center; z-index: var(--z-modal);
-}
 /* magic-literal: 420px modal width — same design decision as
    ConfirmLoadModal.vue and MintCardModal.vue. */
-.modal-content {
-  background: var(--surface-0); border: 1px solid var(--border-2); border-radius: var(--radius-default);
-  width: 420px; max-width: 90vw;
-  display: flex; flex-direction: column; font-family: var(--font-sans);
-}
-.modal-header {
-  display: flex; justify-content: space-between; align-items: center;
-  padding: var(--space-medium); border-bottom: 1px solid var(--surface-3); background: var(--surface-2);
-}
-.modal-header h2 { margin: 0; font-size: var(--text-heading); color: var(--text-0); text-transform: uppercase; letter-spacing: var(--tracking-tight); }
-.close-btn { background: none; border: none; color: var(--text-disabled); font-size: var(--text-heading); cursor: pointer; }
-.modal-body { padding: var(--space-medium); }
-
 .single-engine-note {
   background: color-mix(in srgb, var(--accent-primary) 10%, transparent);
   border: 1px solid color-mix(in srgb, var(--accent-primary) 30%, transparent);
@@ -244,10 +225,6 @@ const canSubmit = computed(() => {
 .section-title { margin: 0 0 var(--space-default) 0; font-size: var(--text-emphasis); color: var(--text-0); text-transform: uppercase; letter-spacing: var(--tracking-tight); }
 .overrides-grid { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-medium); }
 
-.modal-footer {
-  display: flex; justify-content: flex-end; gap: var(--space-medium);
-  padding: var(--space-medium); border-top: 1px solid var(--surface-3); background: var(--surface-2);
-}
 .btn-cancel { background: transparent; border: 1px solid var(--border-3); color: var(--text-0); padding: var(--space-default) var(--space-medium); border-radius: var(--radius-default); cursor: pointer; }
 /* wC-contrast (F9 class, MOVE-95-chip pattern): --surface-1 text on
    an --accent-primary fill measures ~1.84:1 in the default cluster
