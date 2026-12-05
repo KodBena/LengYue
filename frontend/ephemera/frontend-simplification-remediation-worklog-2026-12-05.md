@@ -12,8 +12,6 @@
 
 ## Chronology
 
-## Chronology
-
 ### 2026-12-05 — audit disposition, work-order revision, and tooling runner
 
 - Confirmed main baseline: 6e4499ba176ff3d8891d847a6d494ff3e7d62d6b.
