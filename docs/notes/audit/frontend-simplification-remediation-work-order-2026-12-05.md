@@ -7,35 +7,52 @@
 - **Companion dispatch:** [static-tooling run instructions](../../dispatch/auditor-to-maintainer-frontend-static-tooling-2026-12-05.md)
 - **Execution log:** [workstream log](../../../frontend/ephemera/frontend-simplification-remediation-worklog-2026-12-05.md)
 
-## 1. Mandate
+## 1. Rationale — why these changes matter
 
-The goal is to make the frontend's existing design intent real in its structure: one authoritative implementation for each repeated mechanism, types that express the actual contracts, explicit resource ownership, composables that own logic, components that render and wire, and files whose boundaries reflect one responsibility.
+The frontend should have one authoritative implementation for each repeated mechanism, types that express real contracts, explicit resource ownership, and components whose structure reflects their responsibilities. Those are not merely aesthetic preferences: duplication stores the same rule in several places, unowned effects make invalid lifetimes representable, and oversized mixed-responsibility files increase the chance that a change misses a relevant invariant.
 
-This is not a line-count contest. Reduction is a consequence of removing duplicated knowledge and relocating responsibilities to their natural owners. Preserve clarity and runtime behavior; do not compress decision logic, introduce untyped dictionaries, erase meaningful domain distinctions, or substitute one oversized utility for several smaller duplicated implementations.
+The present implementation is evidence about what exists, not authority about what ought to exist. An observed difference is not automatically an intentional variation. The modal audit, for example, found differences in backdrop tint, header/footer spacing, Teleport use, and scroll ownership. Each is a candidate for consistency correction until there is a concrete interaction, accessibility, product, or technical reason to preserve it. The correct result may be one common policy, or a smaller closed set of justified variants; the existing distribution does not decide which.
 
-The audit is reconnaissance, not a proof that every candidate has been found. The static-tooling dispatch is a separate, maintainer-run census. Its results are required before the dead-code disposition unit, but they do not block the independently evidenced remediation units below.
+This principle applies beyond modals. A work unit names the paid-for problems that motivated the audit, but it does not exhaust the defects or simplifications that an engineer may notice while reading the surrounding code. The mandate is not a permission slip to ignore adjacent defects.
+
+## 2. Mandate — what must be delivered
+
+Make the rationale above real in the frontend through the 21 session-sized work units below. Remove duplicated knowledge, consolidate recurring mechanisms, repair accidental inconsistency, make ownership and legal state transitions explicit in types, and decompose mixed-responsibility files along coherent boundaries.
+
+This is not a line-count contest. Reduction is a consequence of a better structure. Preserve clarity and runtime behavior; do not compress decision logic, introduce untyped dictionaries, erase meaningful domain distinctions, or substitute one oversized utility for several smaller duplicated implementations.
+
+The audit is reconnaissance, not a proof that every candidate has been found. The static-tooling dispatch and local runner provide a further whole-tree census. Their findings inform the dead-code disposition unit, but do not block the independently evidenced remediation units.
 
 This work order is governed in particular by:
 
-- [Execution Integrity](../../adr/0013-execution-integrity.md): the accepted scope defines completion; disclosures do not authorize silent narrowing; every material claim needs an inspectable witness.
+- [Execution Integrity](../../adr/0013-execution-integrity.md): the mandate defines completion; disclosures do not authorize silent narrowing; verify the artifact, not the claim.
 - [The Alpha and the Omega: Type-Driven Design](../../adr/0000-the-alpha-and-the-omega-type-driven-design.md): types and signatures are the contract, not decoration after control flow is written.
 - [Compositional and Structural Hygiene](../../adr/0012-compositional-and-structural-hygiene.md): single-source-of-truth and derive-don't-duplicate are the default; each collaborator has one owner and a coherent responsibility.
 - [File Size and Information Density](../../adr/0007-file-size-and-information-density.md): recover file budgets by extraction or suitable content contraction, never by code golf.
 - [Performance Investigation Discipline](../../adr/0009-performance-investigation-discipline.md): structural changes to hot paths require reproducible before/after evidence.
 - [Mechanization Discipline](../../adr/0011-mechanization-discipline.md): recurring defects should acquire a proportionate mechanism, measured before adoption.
 
-### Work-status linkage
+## 3. Engineering latitude and in-passing corrections
 
-**not-filed: the connected repository interface does not expose the repo-local autoharn ledger operation, and this session has no repository checkout with which to run ./autoharn led.** This document is not a substitute status ledger. Before implementation begins, the maintainer must create or link the owning work-status record(s) in the autoharn ledger and associate the work units with this work order. Do not write to the retired todo database or use docs/TODO.md as a status authority.
+The work units are session boundaries and execution aids, not an exhaustive allow-list of permissible improvements. An engineer should read enough adjacent code to understand the invariant being changed and should not preserve a defect merely because it was not named in the original audit.
 
-## 2. Baseline observations
+When a defect or simplification opportunity is discovered outside the unit's literal scope:
+
+1. **Resolve it in passing** when its cause and intended behavior are clear, the correction is local to the same responsibility or directly adjacent mechanism, the typed contract can be stated, and the engineer can add the appropriate regression witness and run the relevant verification in the same session. Record the finding, generalized defect class, type-level correction, operational lapse, and evidence in the workstream log. Keep the diff coherent and bisectable.
+2. **Raise it to the maintainer** when it crosses ownership or sub-project boundaries, changes a public contract or user-visible policy whose intent is unclear, affects a hot path without adequate measurement, requires a wider migration, or cannot be verified within the session. The escalation must identify the exact source artifact, the observed behavior, why it conflicts with the rationale, the proposed typed contract/correction, the risk, and the proof still needed. Do not silently drop it, bury it as an unexplained TODO, or treat the original work-unit list as a reason not to act.
+
+This latitude does not authorize unrelated cleanup or speculative redesign. The test is whether the work directly advances the rationale and can be verified at the same engineering boundary. A substantial adjacent correction may become its own work unit after maintainer review; it must still be surfaced now rather than lost.
+
+This execution context does not have the resources needed to run the project under its autoharn discipline; no autoharn ledger operation is claimed here.
+
+## 4. Baseline observations
 
 The reviewed source snapshot was main at the immutable SHA above. These counts are navigation aids, not acceptance thresholds; approximate effective-line counts depend on comment/blank-line removal and do not replace the source-level responsibility analysis.
 
 - The same error-to-message conversion appears across multiple services, composables, components, and bootstrap paths.
 - Two request-counter signal modules implement the same module-scoped counter/read-only-ref mechanism: useMintDialogSignal.ts and board/usePassSignal.ts.
 - Four promise-returning modals independently own pending resolver state: ConfirmCloseBoardModal.vue, ConfirmLoadModal.vue, ResetAllKeybindingsModal.vue, and HyperparamPromptModal.vue. The lifecycle implementations are not fully symmetric; ConfirmLoadModal does not clear its resolver after settlement.
-- Modal backdrop/content/header/body/footer structures recur across the modal directory. Presentation differences are real, but they are parameter differences within a common structural contract, not grounds for retaining repeated shell machinery.
+- Modal backdrop/content/header/body/footer structures recur across the modal directory. Backdrop tint, spacing, Teleport use, and scroll ownership differ. Treat those differences as candidate UI inconsistencies to investigate and correct; retain typed variation only when a concrete product, interaction, accessibility, or technical contract justifies it.
 - ResizeObserver setup appears at approximately 18 sites across 17 files. Some call sites genuinely differ: one shares an observer across elements; one adds window/font/rAF/polling behavior; the ECharts forest path has per-tree observation.
 - ECharts instance ownership is implemented in BaseChart.vue, HeatmapChart.vue, DistributionChart.vue, and useEChartsForestRender.ts.
 - BaseChart.vue repeatedly decodes more than one point representation in multiple operations.
@@ -46,7 +63,7 @@ The reviewed source snapshot was main at the immutable SHA above. These counts a
 - CSS has many one-declaration-per-line rules despite the established CSS density convention. This is a formatting-contraction candidate only; it is not a semantic or runtime optimization.
 - Several symbols/files are possible dead-code candidates, but no deletion is authorized by a grep result alone. The companion tooling run and runtime-entrypoint review precede that disposition.
 
-## 3. Execution protocol — applies to every work unit
+## 5. Execution protocol — applies to every work unit
 
 Each unit is one focused session, one independently reviewable change, and a bounded commit. A session must not silently absorb the next unit because a neighboring concern is visible.
 
@@ -67,11 +84,11 @@ For each session:
 6. Run strict typecheck, lint, production build, and the targeted tests for the changed contract. Run the full configured suite at the appropriate integration milestones and before final closure; never infer a green suite from partial output or a command exit alone.
 7. For hot-path units, follow the performance evidence requirements in §5. Preserve raw capture and exact source SHA.
 8. Inspect the final diff and test output. Update the workstream log before ending the session. Commit a bisectable unit; do not combine unrelated units.
-9. Every discovered defect is fixed in-scope or entered in the canonical work-status ledger with an owner and a reproducible description. A statement that a defect is “known” is not a disposition. If an actual external bound requires changing the mandate, surface the completed work, exact remainder, and proposed change to the ratifier before narrowing.
+9. Every discovered defect is either fixed in-scope/in-passing or raised to the maintainer under §3 with an inspectable artifact and a proposed disposition. A statement that a defect is “known” is not a disposition. If an actual external bound requires changing the mandate, surface the completed work, exact remainder, and proposed change to the ratifier before narrowing.
 
 A unit is complete only when its typed contract, implementation, behavior witnesses, documentation obligations, and residual-defect accounting agree. An unchanged implementation can be an accepted result only when the session demonstrates that the suspected defect is absent and records the evidence.
 
-## 4. Work units
+## 6. Work units
 
 The sequence below is the intended execution order. Independent units may be scheduled separately, but dependencies are real: do not begin a dependent unit against an API that has not landed.
 
@@ -115,11 +132,11 @@ The sequence below is the intended execution order. Independent units may be sch
 
 **Scope:** the actual modal SFCs under frontend/src/components/modals/, excluding non-modal controls; account for the distinct setup wizard separately.
 
-**Design contract:** define the common shell structure once: backdrop, dialog surface, header/body/footer regions, close affordance and the common accessibility/keyboard contract that the present implementations actually share. Model real visual/behavioral differences as named typed variants or explicit slots/props. A variation is data/configuration to the common mechanism when the contract is shared; it is not an excuse to retain a second implementation.
+**Design contract:** define one authoritative modal policy and shell structure: backdrop, dialog surface, header/body/footer regions, close affordance, accessibility, keyboard behavior, and scroll ownership. First decide which current differences are defects and standardize them. Preserve a variant only when a concrete product, interaction, accessibility, or technical requirement justifies it; encode that closed set in types. Teleport and scroll ownership are design questions to resolve, not automatic exceptions because the current files differ.
 
-**Do:** migrate the repeated modal structure and matching styles into the shared shell. Preserve the observed backdrop/presentation variants, Teleport behavior, scroll ownership, and modal-specific content. Do not force the setup wizard's distinct scroll model into an ill-fitting universal template.
+**Do:** audit all actual modals and the setup wizard against the chosen policy. Consolidate structure and styles, fix accidental differences in passing, and make any justified remaining variants explicit. Decide whether Teleport and scroll locking/ownership should be standardized as part of the shell. Keep domain content local; do not retain an inconsistent policy merely to avoid touching an existing consumer.
 
-**Witness:** component-level or integration tests for representative variants, including transparent/dimmed backdrops, header/body/footer presence, keyboard close behavior, and the Teleport case. Compare all migrated consumers before removing their old shell code.
+**Witness:** a policy table covering every modal consumer and every retained variant, with a reason for each non-default choice. Component-level or integration tests cover the standardized backdrop, spacing, header/body/footer, keyboard/close behavior, Teleport/scroll contract, and modal-specific exceptions. Compare all consumers before removing their old shell code.
 
 **Dependencies:** WU-03 is the preferred predecessor for modal consumers; the shell's contract may be developed independently, but do not conflate the two abstractions.
 
@@ -329,7 +346,7 @@ The sequence below is the intended execution order. Independent units may be sch
 
 **Dependencies:** maintainer execution of the static-tooling dispatch; no source deletion before its reports are reviewed.
 
-## 5. Performance and behavior proof
+## 7. Performance and behavior proof
 
 The following units affect resource counts, rendering, layout, or chart processing and therefore require a reproducible before/after investigation when their hot-path behavior is structurally changed: WU-05, WU-06, WU-07, WU-08, WU-09, WU-10, WU-11, WU-12, and WU-15. Use the repository's existing performance capture surfaces where applicable. Record:
 
@@ -343,12 +360,12 @@ Preserve observer cardinality, callback timing, render locality, and layout-read
 
 Modal shell, pure error conversion, signal factories, descriptor-only template changes, and formatting-only CSS do not automatically require a performance capture unless investigation shows they affect a measured hot path.
 
-## 6. Final acceptance for the workstream
+## 8. Final acceptance for the workstream
 
 The workstream is complete only when:
 
 - each WU has a merged, independently reviewable change or a documented evidence-backed disposition that the suspected issue is absent;
-- every newly identified defect has been repaired or filed in the canonical work-status ledger;
+- every newly identified defect has been repaired or explicitly raised to the maintainer under §3, with no silent deferrals;
 - typed contracts and their implementations agree, with no new unjustified casts or untyped escape hatches;
 - each new source file is mapped in frontend/FILES.md;
 - the session logs are committed with the changes and their evidence;
