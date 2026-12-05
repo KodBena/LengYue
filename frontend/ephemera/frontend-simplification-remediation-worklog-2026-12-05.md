@@ -361,3 +361,13 @@
 - Verification for this final behavior revision is pending hosted CI. WU-04 remains unchecked until the exact PR head passes all gates and is merged.
 
 - **Run 171 diagnosis:** the pointer-gesture test revision failed to parse because the second LearnPath gesture redeclared a block-scoped `backdrop` constant in the same test. The compiler stopped the suite before tests ran; 310 files and 3,775 tests passed, with 1 suite failing to parse. The test now reuses the first binding and registers wrapper unmount at creation so teardown runs on both success and failure. This was a test-authoring lapse caught by the compiler, not a production behavior failure.
+
+### 2026-12-06 — WU-04 complete: shared modal shell merged
+
+- **Merged PR:** [#528](https://github.com/KodBena/LengYue/pull/528), merge commit `6e17c03990c1b6d7451daec26ba677857dd5b58f`. Merged with the merge-commit method; the implementation branch's individual commits and history are retained. The final implementation branch head was `af7a0e179b71ed931eb4286142a5584cf0dfcb05`.
+- **Final hosted verification:** [`frontend-static-ci` run 172](https://github.com/KodBena/LengYue/actions/runs/47582626181) passed against that exact final source/test head. Vitest: 311 files passed, 3 skipped; 3,778 tests passed, 8 skipped. Both VM User Timing regression modes, request-counter contract, `vue-tsc -b`, ESLint, and production build passed.
+- The build emitted a non-fatal bundle-size warning (3.24 MB minified, 1.14 MB gzip). This unit did not investigate whether it predates the branch.
+- **Backdrop gesture disposition:** the final shared contract records the pointer ID on primary pointer-down on empty backdrop, then requires a matching pointer-up whose physical hit-test is still the backdrop. A press begun inside the dialog, a release inside the dialog (including pointer-capture retargeting), a mismatched pointer, or pointer cancellation cannot dismiss. The test suite covers both drag directions and retargeted pointerup.
+- **Other semantic dispositions** remain as documented in the PR and preceding worklog entries: wizard dismissal retains the existing cancel/discard semantics; transparent backdrop paint implements commission row 748; body Teleport is retained only for the two evidence-backed containing-block cases; the shell owns the sole bounded body scroll region without adding document/body scroll lock.
+- No local checkout or local verification is claimed in this session; the final hosted run is the verification record.
+- Updated the authoritative WU-04 checkbox to `[x]` on main in the closeout commit following the successful merge.

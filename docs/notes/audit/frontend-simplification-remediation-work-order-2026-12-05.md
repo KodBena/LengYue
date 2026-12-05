@@ -155,7 +155,7 @@ Each work unit has a completion checkbox immediately below its heading. An unche
 
 ### WU-04 — Shared modal shell with typed presentation variation
 
-- [ ] WU-04 complete
+- [x] WU-04 complete
 
 **Scope:** the actual modal SFCs under frontend/src/components/modals/, excluding non-modal controls; account for the distinct setup wizard separately.
 
