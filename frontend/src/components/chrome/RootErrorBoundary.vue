@@ -16,6 +16,7 @@
  *
  * License: Public Domain (The Unlicense).
  */
+import { errorToMessage } from '../../lib/error-message';
 import { ref, onErrorCaptured } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { pushSystemMessage } from '../../store';
@@ -26,7 +27,7 @@ const error = ref<Error | null>(null);
 onErrorCaptured((err, _instance, info) => {
   console.error('[RootErrorBoundary] Caught error:', err, info);
 
-  const msg = err instanceof Error ? err.message : String(err);
+  const msg = errorToMessage(err);
   // pushSystemMessage is mutating store state; if it itself throws
   // (e.g., a future regression in store wiring), don't recurse — log
   // and proceed.

@@ -1,27 +1,24 @@
-# Frontend simplification remediation — workstream log
-
 ## Resume here
 
-- **Repository:** KodBena/LengYue
-- **Documentation / tooling branch:** docs/frontend-simplification-remediation-2026-12-05
-- **Base branch / SHA:** main / 6e4499ba176ff3d8891d847a6d494ff3e7d62d6b
-- **Scope:** commission the frontend simplification remediation, provide a local static-tooling runner, and partition later source changes into WU-01 through WU-21.
-- **Authoritative work order:** [frontend simplification remediation](../../docs/notes/audit/frontend-simplification-remediation-work-order-2026-12-05.md)
-- **Static-tooling dispatch:** [auditor-to-maintainer instructions](../../docs/dispatch/auditor-to-maintainer-frontend-static-tooling-2026-12-05.md)
-- **Local runner:** [run-static-remediation-audit.mjs](../scripts/run-static-remediation-audit.mjs)
-- **Branch revision:** read the current PR #524 head before resuming; this log is append-only execution context, not a branch-ref authority.
-- **Application source state:** no application source changed; the new runner is a read-only collection script.
-- **Static census:** completed under Node 26.13.1 on source revision `54df4f2b7d230e3cc80c4070dac1036e4a5b3300`; 33/33 collector steps passed. Preserved report: [2026-12-05T00-39-31-801Z-67325](static/2026-12-05T00-39-31-801Z-67325/README.md). Source tests, typecheck, lint, production build, and performance captures were not run by this workstream.
-- **Outstanding documentation proof:** the canonical documentation graph generator must be run from a full checkout using node tools/doc-graph/generate.mjs. The graph was not refreshed by this session.
-- **Execution environment limitation:** this context lacks the resources needed to run the project under autoharn discipline; no ledger operation is claimed.
+- Repository: KodBena/LengYue
+- Active source branch: refactor/frontend-WU-01-error-message-boundary
+- Base branch / starting SHA: main / 165bd6d482a8f6929d2fd9633ef1ee0d2d05442a
+- Latest implementation commit: 482de16eaafc15ce9111379472c3bd2e4f875eeb
+- Pull request: [#525 — refactor(frontend): centralize error-to-message conversion](https://github.com/KodBena/LengYue/pull/525), open as draft against main.
+- Latest verified hosted static CI: run 47564420132 passed on implementation commit 482de16eaafc15ce9111379472c3bd2e4f875eeb. It completed locked dependency install, both VM User Timing regression checks, TypeScript typecheck, ESLint, and production build. It does not execute the full Vitest suite.
+- Active work unit: WU-01 — one error-to-message boundary. The authoritative work-order checkbox remains [ ]; do not check it until the §5 exit criteria, full test evidence, residual disposition, and merge are complete.
+- Typed contract: errorToMessage(error: unknown): string is the pure Band-1 boundary. Error and subclasses return .message unchanged; every non-Error value uses JavaScript String(value), including null, undefined, symbols, and custom primitive conversion. Throwing message accessors/coercions propagate unchanged. The function is not a sanitizer and does not invent fallback text.
+- Defect class: multiple callers independently re-authored conversion of unknown thrown values into plain message text.
+- Operational lapse: the June 1 structured-error audit correctly excluded display extraction from its reparse inquiry, but no SSOT function or class-wide preventive gate was created for the separate display-conversion mechanism. Later feature work repeated the inline idiom; the AST census only reported instances and did not prevent new ones.
+- Implementation: shared helper at frontend/src/lib/error-message.ts; Tier-1 contract tests at frontend/tests/unit/lib/error-message.test.ts; ESLint rule and RuleTester at frontend/eslint-rules/error-message-boundary.js and frontend/tests/unit/eslint-rules/error-message-boundary.test.ts; rule is enabled for frontend source and scripts; frontend/FILES.md records the new [B1] module.
+- Call-site disposition: equivalent display conversions use the helper. Error identity, type classification, wrapping/rethrow, Learn Path's expected-vs-unexpected error presentation, the rejection backstop's Error: de-dup key discriminator, and structured reporter output retain distinct contracts only where source/consumer evidence supports them. Direct String(err) UI conversions in MintCardModal and AnalysisService were also corrected to use message text, as frontend/docs/i18n.md requires for translated backend-error wrappers.
+- Additional CI regression and repair: an import insertion temporarily separated an existing @ts-ignore from the @sabaki/sgf import it suppressed. This was introduced by our edit, diagnosed from CI logs, and corrected by restoring adjacency. The original source suppression remains as on base; no broad ambient any declaration was added.
+- Evidence and witnesses added: Tier-1 tests cover primitives, empty messages, subclasses, custom Symbol.toPrimitive, and thrown access/coercion. Integration witnesses cover rejection-backstop dedup semantics, Learn Path's expected/unexpected presentation, failed batch-mint alert text, and analysis-service cache-clear error text.
+- Commits: 7f99128768bc0618b55543dc00f3a9749cd17c5d (shared boundary, call-site migrations, lint net); 5e8451a317396271f2152dbb852d140461a60983 (two additional UI display corrections and witnesses); bfcdf5bbe878233a7f67c071afe6e957784f3f85 (remove unsupported RuleTester.afterAll assignment); 482de16eaafc15ce9111379472c3bd2e4f875eeb (restore the SGF suppression to its intended import).
+- Local verification limitation: no local LengYue checkout is available in this execution environment and github.com DNS resolution fails. No local Vitest tests or full suite have run. The hosted static gate passed, but local npm run test:run under Node 26.x remains required before merge.
+- Residual review posture: GitHub code search results are default-branch-oriented and were not treated as branch-local residual proof. The preserved census also omits direct Vue SFC AST analysis. A local grep/search over the feature checkout remains part of final closure.
+- Next: run the Tier-1 boundary and RuleTester suites plus affected integrations and the full configured suite locally; address failures; inspect final PR diff and evidence; keep WU-01 unchecked until all completion criteria are met and merged.
 
-### Resume sequence
-
-1. Inspect PR #524 and check out its branch in a full local repository clone.
-2. Review the preserved run in frontend/ephemera/static/2026-12-05T00-39-31-801Z-67325/README.md and summary.json first. Rerun the collectors only when a new source revision or changed coverage requires a fresh census.
-3. Inspect the complete reports and their coverage caveats; do not treat a clean collector exit or static finding as source-level proof.
-4. Run node tools/doc-graph/generate.mjs from the repository root, inspect generated artifacts, and commit the graph refresh if it differs.
-5. Begin WU-01 on a source branch based on then-current main, named `refactor/frontend-WU-01-error-message-boundary` (or an equally descriptive prefix retaining the exact `WU-01` token). Every WU implementation branch must include its exact `WU-NN` identifier; keep one unit per branch/PR unless explicitly authorized. Leave its work-order checkbox unchecked until the unit's §5 completion criteria are met and the change/disposition is merged. Re-read all touched source and test guidance; answer the two defect-reflex questions before code; append execution evidence here on the work-bearing branch.
 
 ## Chronology
 
@@ -77,4 +74,75 @@
 - Updated the baseline observations to include the board-geometry finding. These are source-review candidates only; no application source was changed.
 - Work-order update commits: `ca87856c787512b332fd597b81ce8a6995188a77` (candidate detail, checkboxes, branch rule) and `79fffdd318b45a5a8af33ead258f6b6d10c63c79` (baseline/contract-disposition consistency).
 - Documentation graph generation remains outstanding; no graph artifact is claimed regenerated by this documentation update.
+
+
+
+### 2026-12-05 — WU-01 started: error-to-message boundary
+
+- Created source branch `refactor/frontend-WU-01-error-message-boundary` from current `main` at `165bd6d482a8f6929d2fd9633ef1ee0d2d05442a`. This is the latest main, whose first parent is the work order's stated audit baseline `6e4499ba176ff3d8891d847a6d494ff3e7d62d6b`; the documentation commissioning merge is therefore included without changing the historical audit snapshot.
+- No WU-01 implementation code has been authored yet. The work-order checkbox remains unchecked.
+- Initial reconnaissance: the preserved static-tooling run is pinned to source revision `54df4f2b7d230e3cc80c4070dac1036e4a5b3300`; its TypeScript `instanceof Error` AST report contains 29 matches and its JavaScript report is empty. The dispatch says Vue SFCs are not covered by that AST scan. GitHub source search additionally surfaces SFC and script matches; a call-site-by-call-site review is still required.
+- The AST matches include non-equivalent behaviors (for example, error identity rethrow/wrapping and the unhandled-rejection deduplication key); these are not presumed to belong to the message-formatting boundary. The migration set will be decided from full source context, not by mechanically rewriting every `instanceof Error` expression.
+- The execution container has no LengYue checkout and cannot resolve `github.com`; local npm commands and repository tests cannot currently be run here. This is an environment limitation, not test evidence. The branch can still be inspected and changed through the GitHub repository interface; local verification remains an explicit proof obligation before merge.
+- **Type question — pending source review:** identify the generalized duplicate-conversion defect and the exact typed boundary, including the treatment of non-Error values and hostile/throwing string coercion. No implementation contract is claimed settled yet.
+- **Operational question — pending history/source review:** establish why multiple owners each authored the conversion rather than importing a common pure boundary. No causal account is claimed settled yet.
+- Next: finish end-to-end reading of governing frontend/test guidance and applicable ADRs; inspect full source for each in-scope candidate and existing test conventions; settle and record the two reflex answers and contract before editing code.
+
+
+### 2026-12-05 — scope interpretation: no presumption in favor of legacy special cases
+
+- The maintainer reinforced the work order's consistency rule: a caller-specific or historically existing variation is not, by itself, justification for leaving it unrefactored. The default is to investigate and remediate accidental inconsistency.
+- For WU-01, each candidate that remains outside the shared message-extraction contract needs an explicit, evidence-backed disposition: identify its genuinely distinct contract/behavior, the reason that distinction is necessary, and the source/test/history evidence supporting it. “Different call site,” “special purpose,” or “pre-existing” is not sufficient.
+- This is not permission to flatten distinct error semantics. Error identity/classification, wrapping/rethrow, deduplication keys, and pure message extraction are different *candidate contracts*; inspect their consumers and witnesses. Any distinct contract that is correct and required may remain, but only after its necessity is demonstrated (c.f. [ADR-0008](../../docs/adr/0008-classification-discipline.md)). An accidental difference in message conversion is to be corrected, not enshrined as an exception.
+- No implementation change is made by this clarification. WU-01 remains in progress and its completion checkbox remains unchecked.
+
+
+
+### 2026-12-05 — WU-01 defect reflex answered before implementation
+
+**(a) Type/typing discipline that forecloses the class.** The generalized defect is duplicated interpretation of an unknown thrown value as plain message text. Each caller has independently re-authored the same distinction between native `Error` instances and all other thrown values. The one contract is `errorToMessage(error: unknown): string`: it owns the `Error.message` / `String(error)` decision and returns a string. This is a pure Band-1 boundary, independent of translation or UI/service context. It deliberately does not catch an exception thrown by an `Error.message` accessor or by JavaScript string coercion; swallowing either would create a second failure policy. Callers continue to own error classification, domain context, localization, logging, notification, retry, and any identity-preserving rethrow/wrapping. A structural lint over the repeated source shape is required as the prevention mechanism because a TypeScript function signature alone cannot prohibit a caller from re-authoring its body inline.
+
+**(b) Operational lapse (executive/maintainer-owned).** The 2026-06-01 stringly-typed-contract audit filtered this expression as benign display extraction while targeting the separate failure class of encoding structured error data in `.message` and parsing it later. That was a legitimate scope distinction, but it left the display-conversion mechanism without an SSOT owner. Later feature work repeated the idiom at new catch sites. The later static AST census made some instances visible but is a report-only collector; neither it nor review vigilance was a preventive gate. The executive gap was the absence of (1) a shared typed conversion boundary and (2) a class-wide build-time guard against the repeated idiom. WU-01 will install both rather than relying on future authors to remember the convention.
+
+- **Contract edge semantics:** `Error` and subclasses return their `.message` unchanged; non-Error values, including `null` and `undefined`, use the language's `String(value)` conversion. Custom primitive conversion is honored. If `.message` access or non-Error string coercion throws, the exception propagates unchanged. The helper is not a sanitizer and does not invent a fallback message.
+- **Retained variations are proof obligations, not exemptions.** The rejection backstop's `Error:` prefix distinguishes Error instances from string reasons in its deduplication key; its text extraction can still use the common helper. `LearnPathModal` intentionally presents expected `LearnPathError` messages without a class prefix but retains `String(err)` for unexpected errors so their runtime type remains visible; the distinction will be documented at the call site and the expected branch will use the shared helper. `useQeubo` / `usePlayFromPosition` convert unknown values into Error instances while preserving existing Error identity, a different output contract. `RootErrorBoundary` separately normalizes its stored value to an Error. The Vitest reporter's `ErrorSummary` includes the error name and JSON serialization for non-Errors, so it is a separate structured-summary contract. No other special-purpose difference is accepted without source evidence.
+- **No source implementation was authored before these two answers were recorded.** The work-order checkbox remains unchecked.
+
+
+### 2026-12-05 — WU-01 implementation, residual consistency repair, and verification boundary
+
+- Completed the call-site review before authoring the source changes. The generalized type and operational answers above were recorded before implementation, as required by ADR-0000.
+- Added src/lib/error-message.ts with errorToMessage(error: unknown): string. The conversion contract is exact: native Error values return .message; all other values use String(value); exceptions from accessors or coercion are not swallowed.
+- Added Tier-1 tests for Error/subclass/empty message, strings/numbers/booleans/bigints/symbols/null/undefined, a custom Symbol.toPrimitive, and propagation of throwing message access/coercion.
+- Migrated the repeated extraction sites across main.ts, API client, state parsing, setup/auth/SGF/library/review/board composables, sync service, analysis-bundle encoder, qEUBO/editor/tree components, RootErrorBoundary, and scripts. Preserved each caller's own translation, logging, notification, state transition, and retry behavior.
+- Reviewed the non-equivalent cases against consumers and tests. The rejection backstop's Error: prefix remains part of its deduplication key only; human-facing reasonText now delegates to the helper. LearnPathError remains a typed expected-error discriminator; expected failures use message text, while unexpected failures retain the runtime type in their presentation. Error identity is preserved in the qEUBO/play-from-position wrappers and RootErrorBoundary storage path. The Vitest reporter retains its structured {name, message} result and JSON-first non-Error serialization.
+- The full frontend/docs/i18n.md guide was read. Its backend-error section says translated wrappers pass the English message through (err.message), not the Error.toString class prefix. On that evidence, corrected the previously inconsistent direct String(err) UI paths in MintCardModal.vue and AnalysisService.clearCache(); these were not accepted as special-purpose variants.
+- Added explicit witnesses for the retained rejection-backstop key distinction and Learn Path error rendering, plus assertions for the corrected MintCardModal and AnalysisService user-visible text.
+- Added eslint-rules/error-message-boundary.js and a RuleTester suite. The rule catches the repeated ternary and adjacent if/return forms while admitting the explicitly distinct classification/identity/dedup/structured-output examples. It is enabled as an error over src/**/*.ts, src/**/*.vue, and frontend scripts; the helper itself is excluded because it is the one authoritative implementation. The rule documents its syntactic coverage limits rather than claiming arbitrary semantic equivalence detection.
+- Updated frontend/FILES.md for the new Band-1 helper.
+- A review of the ESLint 10 RuleTester API found that afterAll is not a declared static hook. Removed the unsupported RuleTester.afterAll assignment; Vitest describe, it, and it.only remain wired through the supported static hooks. This correction was committed as bfcdf5bbe878233a7f67c071afe6e957784f3f85.
+- Implementation commits: 7f99128768bc0618b55543dc00f3a9749cd17c5d and 5e8451a317396271f2152dbb852d140461a60983; the RuleTester hook correction is bfcdf5bbe878233a7f67c071afe6e957784f3f85.
+- The implementation spans 41 source/config/test/file-map paths in those two implementation commits. No work-order checkbox was changed.
+- Not run: local unit/integration tests, strict TypeScript check, ESLint, production build, and the full Vitest suite. This environment has no LengYue checkout and cannot resolve github.com, so no local execution result is available. The branch has not yet been validated by hosted CI. These remain mandatory proof obligations; no claim of completion is made.
+- Next: open a draft PR against main, inspect its diff, obtain hosted static CI evidence, and arrange the maintainer's Node-26 local targeted and full-suite verification before any merge decision.
+
+
+
+### 2026-12-05 — WU-01 draft PR opened
+
+- Opened draft [PR #525](https://github.com/KodBena/LengYue/pull/525) from `refactor/frontend-WU-01-error-message-boundary` to `main`. GitHub reported 42 changed files (41 implementation/config/test/file-map paths plus this append-only worklog), 495 additions, and 75 deletions at the time of opening.
+- Verified `main` was still exactly `165bd6d482a8f6929d2fd9633ef1ee0d2d05442a`; the PR base SHA matches the branch's starting SHA, so no unrelated main advance needs integration.
+- Hosted `frontend-static-ci` run `47564100148` appeared in progress on PR head `31631b31b7180443f90deae50d0b0d8a313c6103`. This was before the worklog-only provenance checkpoint commit; verify the new head's run separately.
+- PR is deliberately draft. No test, typecheck, lint, or build result is claimed from the execution container. No merge is requested or performed; WU-01 remains unchecked.
+
+
+
+### 2026-12-05 — hosted CI failure diagnosis and correction
+
+- The first two hosted `frontend-static-ci` runs, `47564100148` and `47564151692`, failed at typecheck with `TS7016` for `@sabaki/sgf` in `src/composables/sgf/useSgfLoader.ts`; lint and production build were skipped by the fail-fast job.
+- Compared the file against the exact PR base `165bd6d482a8f6929d2fd9633ef1ee0d2d05442a`. The base had `// @ts-ignore — @sabaki/sgf has no type declarations` immediately above the `@sabaki/sgf` import. Our import insertion placed `errorToMessage` between the directive and its intended import, so the directive suppressed the wrong line. This was an implementation regression, not a pre-existing base failure.
+- **(a) Type/typing discipline.** The durable way to make reliance on a positional suppression unnecessary is a real declaration for the SGF module (the upstream DefinitelyTyped tree contains an `@types/sabaki__sgf` definition with typed parse results). That package/dependency and import-style migration is an independent typing cleanup; it is not needed to correct this WU-01 regression and would require a lockfile update plus local API/type verification. No untyped ambient `any` declaration was introduced.
+- **(b) Operational lapse.** The mechanical import insertion anchored at the first import declaration and failed to preserve the preceding diagnostic directive's attachment to the following import. The corrective operation moved the existing `@ts-ignore` back immediately above `import sgf`, leaving the helper import before it. Commit: `482de16eaafc15ce9111379472c3bd2e4f875eeb`.
+- Hosted `frontend-static-ci` run `47564420132` then passed: locked install, VM User Timing vmThreads and vmForks regression checks, `vue-tsc -b`, ESLint, and production build. This verifies the static PR gate at that exact implementation SHA. It does not run the full configured Vitest suite.
+- No local Vitest test or full-suite result is claimed. WU-01 remains unchecked and PR #525 remains draft pending the maintainer's Node-26 targeted and full-suite verification.
 

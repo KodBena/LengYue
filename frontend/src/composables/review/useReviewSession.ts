@@ -5,6 +5,7 @@
  * License: Public Domain (The Unlicense)
  */
 
+import { errorToMessage } from '../../lib/error-message';
 import { computed, toRaw, type Ref } from 'vue';
 import type { ReviewCard, BoardId, BoardState, NodeId, ReviewStatus, RawAnalysis, StoneColor } from '../../types';
 
@@ -589,7 +590,7 @@ export function useReviewSession(
       // The status reset alone left the user staring at an unchanged
       // board with no explanation; the message names the fault. Same
       // file-trust boundary as the file-pick path in `useSgfLoader`.
-      const detail = err instanceof Error ? err.message : String(err);
+      const detail = errorToMessage(err);
       pushSystemMessage('error', i18n.global.t('sgf.loadFailed', { detail }));
       console.error('[ReviewSession] Failed to load card SGF:', err);
       mutateReviewSession(bId, draft => { draft.status = 'IDLE'; });

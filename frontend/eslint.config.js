@@ -429,6 +429,7 @@ import { storeWriteNeedsOwner } from './eslint-rules/store-write-needs-owner.js'
 import { justificationAdjacency } from './eslint-rules/justification-adjacency.js';
 import { handRolledPathWalk } from './eslint-rules/hand-rolled-path-walk.js';
 import { boardMutationEntryPoint } from './eslint-rules/board-mutation-entry-point.js';
+import { errorMessageBoundary } from './eslint-rules/error-message-boundary.js';
 
 // The wire-type boundary: backend.ts is importable only at the ACL.
 // Applied everywhere EXCEPT src/services/** and src/types.ts (see block
@@ -524,6 +525,7 @@ const LOCAL_RULE_PLUGIN = {
     'justification-adjacency': justificationAdjacency,
     'hand-rolled-path-walk': handRolledPathWalk,
     'board-mutation-entry-point': boardMutationEntryPoint,
+    'error-message-boundary': errorMessageBoundary,
   },
 };
 
@@ -1239,6 +1241,26 @@ export default [
           },
         },
       ],
+    },
+  },
+
+  // ── Unknown-to-message SSOT — error-message-boundary ──
+  // rationale: the 2026-06-01 stringly-contract audit correctly scoped
+  // message extraction outside its reparse inquiry, but that left the
+  // repeated unknown→message conversion without one owner or a preventive
+  // net. The typed pure boundary lives in src/lib/error-message.ts. This
+  // class-wide syntactic rule keeps native Error classification and
+  // caller-owned policies local while preventing the inline conversion
+  // from being independently re-authored. The helper itself is excluded
+  // because it is the one authoritative implementation. The AST predicate
+  // and its limits are documented in the rule file; RuleTester witnesses
+  // both reported and admitted forms.
+  {
+    files: ['src/**/*.ts', 'src/**/*.vue', 'scripts/**/*.ts', 'scripts/**/*.mjs'],
+    ignores: ['src/lib/error-message.ts'],
+    plugins: { local: LOCAL_RULE_PLUGIN },
+    rules: {
+      'local/error-message-boundary': 'error',
     },
   },
 ];

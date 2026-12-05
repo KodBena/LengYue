@@ -64,6 +64,7 @@
  * License: Public Domain (The Unlicense)
  */
 
+import { errorToMessage } from '../lib/error-message';
 import { computed, reactive, type ComputedRef } from 'vue';
 
 /** A validated, parsed per-query overrides object — closed shape, not a raw string splice (ADR-0000). */
@@ -93,7 +94,7 @@ export function parsePerQueryOverrides(
   try {
     parsed = JSON.parse(trimmed);
   } catch (err) {
-    const detail = err instanceof Error ? err.message : String(err);
+    const detail = errorToMessage(err);
     return { kind: 'error', message: detail };
   }
   if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) {

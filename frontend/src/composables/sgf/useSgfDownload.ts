@@ -15,6 +15,7 @@
  * License: Public Domain (The Unlicense)
  */
 
+import { errorToMessage } from '../../lib/error-message';
 import { serializeBoard } from '../../engine/sgf-writer';
 import { store, pushSystemMessage } from '../../store';
 import { i18n } from '../../i18n';
@@ -44,7 +45,7 @@ export function useSgfDownload(): SgfDownloadActions {
     try {
       content = serializeBoard(board);
     } catch (err) {
-      const detail = err instanceof Error ? err.message : String(err);
+      const detail = errorToMessage(err);
       pushSystemMessage('error', i18n.global.t('sgf.serialisationFailed', { detail }));
       console.error('[useSgfDownload] serializeBoard threw:', err);
       return;

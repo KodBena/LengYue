@@ -46,6 +46,7 @@
  * License: Public Domain (The Unlicense)
  */
 
+import { errorToMessage } from '../../lib/error-message';
 import { reactive, ref, shallowReadonly } from 'vue';
 import type { Ref } from 'vue';
 import {
@@ -330,7 +331,7 @@ export function useLibraryImport(
       onImportComplete?.();
     } catch (err) {
       phase.value = 'errored';
-      errorMessage.value = err instanceof Error ? err.message : String(err);
+      errorMessage.value = errorToMessage(err);
     }
   }
 

@@ -27,6 +27,7 @@
   License: Public Domain (The Unlicense)
 -->
 <script setup lang="ts">
+import { errorToMessage } from '../../lib/error-message';
 import { ref, computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { pushSystemMessage } from '../../store';
@@ -127,7 +128,8 @@ async function runExplore() {
       frontiers: exploration.value.frontierCount,
     }));
   } catch (err) {
-    const message = err instanceof LearnPathError ? err.message : String(err);
+    // Expected LearnPathError is user-presentable; unexpected failures retain their runtime type for diagnosis.
+    const message = err instanceof LearnPathError ? errorToMessage(err) : String(err);
     errorMessage.value = message;
     pushSystemMessage('error', t('learnPath.systemMessage.failed', { err: message }));
     phase.value = 'form';

@@ -12,6 +12,7 @@
   License: Public Domain (The Unlicense)
 -->
 <script setup lang="ts">
+import { errorToMessage } from '../../lib/error-message';
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { store, activeBoard, pushSystemMessage, touchSession } from '../../store';
@@ -468,7 +469,7 @@ async function handleCardMetadataPatch(patch: CardMetadataPatch): Promise<void> 
     tree.setCard(updated);
   } catch (err) {
     pushSystemMessage('error', t('cardMetadata.saveFailed', {
-      detail: err instanceof Error ? err.message : String(err),
+      detail: errorToMessage(err),
     }));
   } finally {
     cardMetadataSaving.value = false;

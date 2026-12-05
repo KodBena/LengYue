@@ -3,6 +3,7 @@
  * License: Public Domain (The Unlicense)
  */
 
+import { errorToMessage } from './lib/error-message';
 import { createApp } from 'vue';
 import './style.css';
 import App from './App.vue';
@@ -61,7 +62,7 @@ app.use(i18n);
 app.config.errorHandler = (err, _instance, info) => {
   console.error('[App] Error not captured by any boundary:', err, info);
   try {
-    const msg = err instanceof Error ? err.message : String(err);
+    const msg = errorToMessage(err);
     // Localised error wrapper; English `${msg}` passes through per the
     // (a) backend-error approach (frontend/docs/i18n.md). i18n.global
     // is the Composition-API surface on the plugin instance.

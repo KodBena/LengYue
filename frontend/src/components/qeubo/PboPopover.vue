@@ -61,6 +61,7 @@
   License: Public Domain (The Unlicense)
 -->
 <script setup lang="ts">
+import { errorToMessage } from '../../lib/error-message';
 import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useQeubo } from '../../composables/useQeubo';
@@ -146,7 +147,7 @@ async function onVerdict(preferred: 0 | 1): Promise<void> {
   try {
     await q.submitPreference(preferred);
   } catch (err) {
-    const msg = err instanceof Error ? err.message : String(err);
+    const msg = errorToMessage(err);
     pushSystemMessage('error', t('qeubo.systemMessage.verdictFailed', { msg }));
   }
 }
@@ -155,7 +156,7 @@ function onApply(): void {
   try {
     q.applyEffective();
   } catch (err) {
-    const msg = err instanceof Error ? err.message : String(err);
+    const msg = errorToMessage(err);
     pushSystemMessage('error', t('qeubo.systemMessage.applyFailed', { msg }));
   }
 }
@@ -167,7 +168,7 @@ async function onPin(): Promise<void> {
     q.pinCurrent(name);
     pushSystemMessage('info', t('qeubo.systemMessage.bookmarkSaved', { name: name.trim() }));
   } catch (err) {
-    const msg = err instanceof Error ? err.message : String(err);
+    const msg = errorToMessage(err);
     pushSystemMessage('error', t('qeubo.systemMessage.pinFailed', { msg }));
   }
 }

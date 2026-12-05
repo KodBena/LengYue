@@ -22,6 +22,7 @@ import type {
   RegisterMintBatchPreparation,
 } from '../../composables/cards/mint-batch-preparation';
 import { INTERACTION_DISMISS_DELAY_MS } from '../../lib/timing';
+import { errorToMessage } from '../../lib/error-message';
 
 const { t } = useI18n();
 const dialogs = useAppDialogs();
@@ -440,15 +441,15 @@ async function submit() {
     // separate, permanent fact and stay removed), so the user can
     // retry unchanged.
     //
-    // Sanctioned in-app alert (ADR-0019 S14) wraps the English `${err}`
-    // per the (a) backend-error pass-through approach (see
+    // Sanctioned in-app alert (ADR-0019 S14) translates the wrapper and
+    // passes the English error message through the shared boundary (see
     // frontend/docs/i18n.md). C8: the message names the remediation
     // (retry Mint Card(s)) — the modal stays open on failure so that
     // next action is reachable without navigating anywhere. Not
     // awaited: the dialog is non-blocking, unlike the native alert() it
     // replaces.
     void dialogs.alert({
-      title: t('mint.alert.failed', { err: String(err) }),
+      title: t('mint.alert.failed', { err: errorToMessage(err) }),
       message: t('mint.alert.failedRemediation'),
     });
   } finally {

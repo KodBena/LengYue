@@ -20,7 +20,7 @@
  *
  * License: Public Domain (The Unlicense)
  */
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, onTestFinished, vi } from 'vitest';
 import { mount, flushPromises } from '@vue/test-utils';
 
 vi.mock('../../src/services/backend-service', async () => {
@@ -36,7 +36,7 @@ import MintCardModal from '../../src/components/modals/MintCardModal.vue';
 import { addToSelection, getSelectedNodeIds, removeSelectionSlot } from '../../src/composables/cards/mint-selection';
 import { cacheNodeHash, purgeAllNodeHashes } from '../../src/state/node-position-hashes';
 import { recordKnownPosition } from '../../src/state/known-positions';
-import { currentDialogRequest } from '../../src/composables/useAppDialogs';
+import { currentDialogRequest, settleConfirm } from '../../src/composables/useAppDialogs';
 import { fakeBackendService, resetFakeBackendService } from '../fakes/backend-service';
 import { purgeKnownPositions } from '../../src/state/known-positions';
 import type { BoardId, CardId, ContentHash, GameNode } from '../../src/types';
@@ -129,9 +129,14 @@ describe('MintCardModal — batch mode (non-empty selection at open() time)', ()
     const wrapper = mount(MintCardModal, { global: { plugins: [i18n] } });
     await (wrapper.vm as unknown as { open: (b: BoardId) => Promise<void> }).open(boardId);
     await flushPromises();
+    onTestFinished(() => {
+      wrapper.unmount();
+      if (currentDialogRequest.value?.kind === 'confirm') settleConfirm(true);
+    });
     await wrapper.find('.btn-submit').trigger('click');
     await flushPromises();
 
+    expect(currentDialogRequest.value?.title).toBe('Minting Failed: batch failed: index 1 invalid');
     expect(getSelectedNodeIds(boardId)).toEqual(new Set([c1, c2]));
     // The modal stays open on failure (same posture as the single-mint
     // path) so the user can see the error and retry.

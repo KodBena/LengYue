@@ -30,6 +30,7 @@
  * License: Public Domain (The Unlicense)
  */
 
+import { errorToMessage } from '../../lib/error-message';
 import { ref, type Ref } from 'vue';
 import { KataGoClient } from '../../engine/katago/katago-client';
 import { connectFresh, awaitFinalPacket as sharedAwaitFinalPacket } from '../../engine/katago/fresh-eval';
@@ -793,7 +794,7 @@ export function usePlayMatch(boardIdRef: Ref<BoardId | null>) {
         onMoveApplied: (delta) => reconcileEngineMoveDelta(boardId, delta, 'usePlayMatch'),
       });
     } catch (err) {
-      lastError.value = err instanceof Error ? err : new Error(String(err));
+      lastError.value = err instanceof Error ? err : new Error(errorToMessage(err));
       throw lastError.value;
     } finally {
       isRunning.value = false;
@@ -855,7 +856,7 @@ export function usePlayFromPosition(boardIdRef: Ref<BoardId | null>) {
         onMoveApplied: (delta) => reconcileEngineMoveDelta(boardId, delta, 'usePlayFromPosition'),
       });
     } catch (err) {
-      lastError.value = err instanceof Error ? err : new Error(String(err));
+      lastError.value = err instanceof Error ? err : new Error(errorToMessage(err));
       throw lastError.value;
     } finally {
       isRunning.value = false;

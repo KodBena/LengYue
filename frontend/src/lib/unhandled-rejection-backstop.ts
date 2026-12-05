@@ -40,6 +40,7 @@
  * License: Public Domain (The Unlicense)
  */
 
+import { errorToMessage } from './error-message';
 /**
  * The minimal sink surface the backstop drives. Injected so the de-dup
  * logic is exercisable against spies (the integration test) without a
@@ -84,14 +85,15 @@ export interface RejectionBackstop {
  * label as one anomaly regardless of how many packets carry it.
  */
 function dedupKey(reason: unknown): string {
-  if (reason instanceof Error) return `Error: ${reason.message}`;
-  return String(reason);
+  // The Error tag is part of the de-duplication key, not display text.
+  return reason instanceof Error
+    ? `Error: ${errorToMessage(reason)}`
+    : errorToMessage(reason);
 }
 
 /** Human-readable reason text for the system message + console line. */
 function reasonText(reason: unknown): string {
-  if (reason instanceof Error) return reason.message;
-  return String(reason);
+  return errorToMessage(reason);
 }
 
 /**

@@ -34,6 +34,7 @@
  * License: Public Domain (The Unlicense)
  */
 
+import { errorToMessage } from '../../lib/error-message';
 import { ref, shallowReadonly } from 'vue';
 import type { Ref } from 'vue';
 import { libraryService } from '../../services/library-service';
@@ -115,7 +116,7 @@ export function useWizardImportStaging(): WizardImportStaging {
       phase.value = 'staged';
     } catch (err) {
       phase.value = 'errored';
-      errorMessage.value = err instanceof Error ? err.message : String(err);
+      errorMessage.value = errorToMessage(err);
     }
   }
 

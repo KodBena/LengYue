@@ -21,7 +21,7 @@
  *
  * License: Public Domain (The Unlicense)
  */
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, onTestFinished, vi } from 'vitest';
 import { mount, flushPromises } from '@vue/test-utils';
 
 let resolveExplore!: (v: unknown) => void;
@@ -40,6 +40,7 @@ vi.mock('../../src/composables/cards/useLearnPath', async () => {
 
 import { i18n } from '../../src/i18n';
 import LearnPathModal from '../../src/components/modals/LearnPathModal.vue';
+import { LearnPathError } from '../../src/composables/cards/useLearnPath';
 import type { BoardId } from '../../src/types';
 
 beforeEach(() => {
@@ -105,4 +106,23 @@ describe('LearnPathModal — backdrop close guard during an in-flight explore()'
     });
     await flushPromises();
   });
+
+  it('shows typed LearnPath failures as user text and retains type names for unexpected failures', async () => {
+    const wrapper = mount(LearnPathModal, { global: { plugins: [i18n] } });
+    onTestFinished(() => wrapper.unmount());
+    const vm = wrapper.vm as unknown as { open: (b: BoardId) => void };
+    vm.open('board-a' as BoardId);
+    await wrapper.vm.$nextTick();
+
+    explore.mockRejectedValueOnce(new LearnPathError('expected domain failure'));
+    await wrapper.find('.btn-submit').trigger('click');
+    await flushPromises();
+    expect(wrapper.get('.error-box').text()).toBe('expected domain failure');
+
+    explore.mockRejectedValueOnce(new TypeError('unexpected runtime failure'));
+    await wrapper.find('.btn-submit').trigger('click');
+    await flushPromises();
+    expect(wrapper.get('.error-box').text()).toBe('TypeError: unexpected runtime failure');
+  });
+
 });

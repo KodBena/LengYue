@@ -8,6 +8,7 @@
  * License: Public Domain (The Unlicense)
  */
 
+import { errorToMessage } from '../lib/error-message';
 import { ref, readonly } from 'vue';
 import { API_BASE_URL } from '../config/env';
 import { pushSystemMessage } from './system-message-sink';
@@ -177,7 +178,7 @@ export class ApiClient {
     } catch (err) {
       // fetch() itself rejected — network unreachable, DNS, CORS, etc.
       // No HTTP status is available in this case.
-      const detail = err instanceof Error ? err.message : String(err);
+      const detail = errorToMessage(err);
       const userMsg = i18n.global.t('api.networkError', { method, path, detail });
       pushSystemMessage('error', userMsg);
       console.error('[API]', userMsg, err);

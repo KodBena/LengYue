@@ -49,6 +49,7 @@
  * License: Public Domain (The Unlicense)
  */
 
+import { errorToMessage } from '../lib/error-message';
 import { ref, computed, type Ref, type ComputedRef } from 'vue';
 import { mutateProfile } from './../store/profile-owner';
 import { pushSystemMessage } from '../store';
@@ -178,7 +179,7 @@ export function useSetupWizard(): SetupWizard {
         );
       }
     } catch (err) {
-      const detail = err instanceof Error ? err.message : String(err);
+      const detail = errorToMessage(err);
       pushSystemMessage('error', t('wizard.sgfImport.result.failed', { detail }));
     }
   }
