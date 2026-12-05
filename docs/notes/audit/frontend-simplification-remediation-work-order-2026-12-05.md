@@ -36,6 +36,8 @@ This work order is governed in particular by:
 
 The work units are session boundaries and execution aids, not an exhaustive allow-list of permissible improvements. An engineer should read enough adjacent code to understand the invariant being changed and should not preserve a defect merely because it was not named in the original audit.
 
+This is the execution form of ADR-0000 and ADR-0013 together: the typed contract constrains what a correct correction can be, while execution integrity does not require the engineer to avert their eyes from an adjacent defect. The mandate defines the required outcome; it does not convert the listed audit findings into an exhaustive permission boundary. The in-passing route below preserves that distinction by requiring same-boundary proof, while the escalation route makes wider judgment visible to the maintainer.
+
 When a defect or simplification opportunity is discovered outside the unit's literal scope:
 
 1. **Resolve it in passing** when its cause and intended behavior are clear, the correction is local to the same responsibility or directly adjacent mechanism, the typed contract can be stated, and the engineer can add the appropriate regression witness and run the relevant verification in the same session. Record the finding, generalized defect class, type-level correction, operational lapse, and evidence in the workstream log. Keep the diff coherent and bisectable.
