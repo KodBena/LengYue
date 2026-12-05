@@ -287,3 +287,33 @@
 - Updated the authoritative work order on `main`: `- [x] WU-03 complete`. This checkbox update is commit `58183c5214d54a012e941e6c9d75416c968eaa99`.
 - WU-03 is complete. Its implementation branch `refactor/frontend-WU-03-promise-modal-lifecycle` and all commits are retained.
 
+
+
+### 2026-12-05 — WU-04 implementation recorded: shared modal shell and typed presentation policy
+
+- Source branch: `refactor/frontend-WU-04-modal-shell-policy`, created from main at `2e8ca19dd3d7537fb6c0e8dc3f58327a28db030c`. The branch name carries the exact required `WU-04` token. No unrelated branch was changed and no history was rewritten.
+- The implementation is split into reviewable commits: the first establishes the shared shell and stack-aware keyboard owner; the second migrates the twelve dialog/wizard consumers; subsequent commits add the shell/scroll/placement witnesses, typed inactive/active stack position, and preserve the consumers' action-specific styles.
+- **(a) Type/typing discipline that forecloses the stacked-keyboard defect class.** The generalized defect is independently registered modal instances all claiming the same global Escape/Tab event, despite only one being topmost. A module-level count can represent only “some modal is open”; it cannot identify which modal owns keyboard input. The composable now owns an ordered stack of unique instance tokens and returns a discriminated `ModalStackPosition` (`inactive` or `active { index }`) rather than a numeric sentinel. Only the last registered modal can consume Escape or Tab; the stack index also determines visual layering. When a child closes, focus returns to its opener inside the still-active parent. `anyModalOpen` remains the global-hotkey suppression projection of the same stack.
+- **(b) Operational lapse (executive/maintainer-owned).** The former `useModalKeyboard` registered one independent window listener per modal and used an open counter only for global-hotkey suppression. No owner arbitrated keyboard delivery between stacked dialogs, and the integration witness exercised only one modal at a time. Nested dialogs are a real application behavior (for example, Mint can surface an app-wide alert while its own modal remains open). The correction is a single ordered ownership model and a real two-modal integration witness, not a local event.stopPropagation patch.
+- Added `ModalShell.vue` and the closed `modal-shell-policy.ts` vocabulary. The shell owns backdrop, dialog role and accessible naming, header/body/footer ordering, dismiss routing, stack-aware focus/keyboard, viewport bounds, and the sole scroll region. Domain validation, result contracts, action semantics, action-button styling, and body content stay with each consumer. The footer slot is runtime-required so a shell cannot be mounted without an explicitly authored action region.
+- Migrated all eleven actual modal SFCs and the separate setup wizard. The eleven consumers keep their WU-03 typed promise lifecycles or their existing app-wide FIFO/request identity; this work does not combine promise ownership with presentation.
+- Standardized backdrop paint to transparent (commission row 748 prohibits diffuse tint at any opacity), surface tokens, title treatment, shell spacing, viewport width/height bounds, and one contained body scroll owner. The wizard keeps its documented multi-step presentation: step indicator after header and before the scroll region, navigation footer in normal flow.
+- **Evidence-backed placement variants.** Most dialogs remain local because their actual mounts are in the App-root/modal branch or toolbar cluster without a transform-containing ancestor. HyperparamPrompt declares body placement because ForestDirectory mounts it deep inside the LYT leaf chain; the existing `HyperparamPromptModal-teleport.test.ts` witnesses the fixed-position containing-block defect. ConfirmCloseBoardModal also declares body placement because SidebarWidget is reused inside BoardRailPopoverTrigger's `.board-rail-popover`, whose inline `transform: translateX(...)` establishes a containing block. Its guard tests now query the actual body-teleported surface. These are placement contracts, not ad hoc CSS workarounds.
+- **Typed presentation inventory:**
+  | Consumer | Size / placement / presentation | Close policy and retained reason |
+  |---|---|---|
+  | AppConfirmDialog | standard / local / dialog | Footer cancel when confirm; primary-action-only for `alert()`; dynamic title or accessible message label |
+  | AppPromptDialog | standard / local / dialog | Footer cancel/submit; input label remains request-derived |
+  | ConfirmCloseBoardModal | standard / body / dialog | Footer cancel/confirm; body placement covers the translated rail-popover host |
+  | ConfirmLoadModal | standard / local / dialog | Footer cancel/overwrite/open; remember flag stays local |
+  | EngineMatchModal | standard / local / dialog | Header close plus caller-owned footer actions |
+  | HyperparamPromptModal | standard / body / dialog | Footer cancel/run; body placement covers the witnessed ForestDirectory containing block |
+  | LearnPathModal | standard / local / dialog | Header close plus footer actions; header close is disabled while exploration is in flight |
+  | LoginModal | compact / local / dialog | Footer actions; compact width retained for the narrower auth form |
+  | MintCardModal | standard / local / dialog | Header close plus footer actions; domain preparation slot stays local |
+  | PlayEngineModal | standard / local / dialog | Header close plus footer actions |
+  | ResetAllKeybindingsModal | standard / local / dialog | Footer cancel/confirm |
+  | SetupWizardModal | wide / local / wizard | Header × plus navigation footer; distinct step-indicator placement and flow are the documented wizard contract |
+- Scroll ownership decision: no document/body scroll lock is installed. The app is itself a viewport-locked shell (`#app` and `#main-area` already own `overflow: hidden`); each dialog is bounded to the viewport and its body owns contained vertical scrolling. The fixed footer remains a normal-flow sibling.
+- Added shell structure/CSS/placement tests, redirected the existing wizard scroll-contract witness to ModalShell's CSS, added a two-modal keyboard/focus stack witness, and extended the LearnPath witness to cover the disabled header close during exploration.
+- Verification status: this session has no mounted LengYue checkout, so no local test/typecheck/lint/build command has been run. The branch has not yet been validated by hosted CI. WU-04 remains unchecked; the work-order checkbox will remain `[ ]` until all §5 witnesses pass, the PR is reviewed and merged, and the final record is committed.
