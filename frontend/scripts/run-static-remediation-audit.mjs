@@ -363,6 +363,7 @@ if (cloneRun.status !== 'passed' || normalizedRun.status !== 'passed') {
 }
 
 const knipPackage = 'knip@' + toolVersions.knip;
+runNpmTool('knip-version', knipPackage, 'knip', ['--version']);
 runNpmTool('knip-debug-entrypoint-and-config-census', knipPackage, 'knip', [
   '--debug',
   '--no-progress',
@@ -429,6 +430,8 @@ for (const [id, pattern] of astRules) {
         '--rule',
         relativePath(rulePath),
         '--json=pretty',
+        '--inspect',
+        'summary',
         'src',
         'tests',
       ],
