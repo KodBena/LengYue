@@ -17,12 +17,12 @@ The audit is reconnaissance, not a proof that every candidate has been found. Th
 
 This work order is governed in particular by:
 
-- [Execution Integrity](../adr/0013-execution-integrity.md): the accepted scope defines completion; disclosures do not authorize silent narrowing; every material claim needs an inspectable witness.
-- [The Alpha and the Omega: Type-Driven Design](../adr/0000-the-alpha-and-the-omega-type-driven-design.md): types and signatures are the contract, not decoration after control flow is written.
-- [Compositional and Structural Hygiene](../adr/0012-compositional-and-structural-hygiene.md): single-source-of-truth and derive-don't-duplicate are the default; each collaborator has one owner and a coherent responsibility.
-- [File Size and Information Density](../adr/0007-file-size-and-information-density.md): recover file budgets by extraction or suitable content contraction, never by code golf.
-- [Performance Investigation Discipline](../adr/0009-performance-investigation-discipline.md): structural changes to hot paths require reproducible before/after evidence.
-- [Mechanization Discipline](../adr/0011-mechanization-discipline.md): recurring defects should acquire a proportionate mechanism, measured before adoption.
+- [Execution Integrity](../../adr/0013-execution-integrity.md): the accepted scope defines completion; disclosures do not authorize silent narrowing; every material claim needs an inspectable witness.
+- [The Alpha and the Omega: Type-Driven Design](../../adr/0000-the-alpha-and-the-omega-type-driven-design.md): types and signatures are the contract, not decoration after control flow is written.
+- [Compositional and Structural Hygiene](../../adr/0012-compositional-and-structural-hygiene.md): single-source-of-truth and derive-don't-duplicate are the default; each collaborator has one owner and a coherent responsibility.
+- [File Size and Information Density](../../adr/0007-file-size-and-information-density.md): recover file budgets by extraction or suitable content contraction, never by code golf.
+- [Performance Investigation Discipline](../../adr/0009-performance-investigation-discipline.md): structural changes to hot paths require reproducible before/after evidence.
+- [Mechanization Discipline](../../adr/0011-mechanization-discipline.md): recurring defects should acquire a proportionate mechanism, measured before adoption.
 
 ### Work-status linkage
 
