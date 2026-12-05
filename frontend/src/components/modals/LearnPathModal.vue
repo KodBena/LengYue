@@ -37,7 +37,8 @@ import {
   type LearnPathExploration,
 } from '../../composables/cards/useLearnPath';
 import { getAnalyzingNodeId } from '../../composables/cards/learn-path-progress';
-import { useModalKeyboard } from '../../composables/useModalKeyboard';
+import ModalShell from './ModalShell.vue';
+import type { ModalClosePolicy } from './modal-shell-policy';
 import type { BoardId } from '../../types';
 
 const { t } = useI18n();
@@ -47,8 +48,12 @@ type Phase = 'form' | 'exploring' | 'explored';
 
 const isOpen = ref(false);
 const phase = ref<Phase>('form');
+const modalClosePolicy = computed<ModalClosePolicy>(() => ({
+  kind: 'header-button',
+  label: t('learnPath.button.close'),
+  disabled: phase.value === 'exploring',
+}));
 const boardId = ref<BoardId | null>(null);
-const modalContentRef = ref<HTMLElement | null>(null);
 
 const depth = ref(4);
 const topK = ref(3);
@@ -142,95 +147,72 @@ function runDiscard() {
   phase.value = 'form';
 }
 
-// Space-owner cure, dispatch L5: Escape → the SAME `close()` above
-// (which already no-ops mid-explore) + a real Tab focus trap + initial
-// focus + focus restoration — see this file's own header.
-useModalKeyboard(modalContentRef, isOpen, close);
+
 </script>
 
 <template>
-  <div v-if="isOpen" class="modal-backdrop" @mousedown.self="close">
-    <div ref="modalContentRef" class="modal-content" role="dialog" aria-modal="true" aria-labelledby="learn-path-title" tabindex="-1">
-      <div class="modal-header">
-        <h2 id="learn-path-title">{{ $t('learnPath.title') }}</h2>
-        <button class="close-btn" @click="close">×</button>
-      </div>
-
-      <div class="modal-body">
-        <p class="hint">{{ $t('learnPath.intro') }}</p>
-
-        <div class="form-grid">
-          <label>{{ $t('learnPath.field.depth') }}</label>
-          <input type="number" v-model.number="depth" min="1" max="12" class="dark-input" :disabled="phase !== 'form'" />
-
-          <label>{{ $t('learnPath.field.topK') }}</label>
-          <input type="number" v-model.number="topK" min="1" max="6" class="dark-input" :disabled="phase !== 'form'" />
-        </div>
-
-        <p v-if="errorMessage" class="error-box">{{ errorMessage }}</p>
-
-        <p v-if="phase === 'exploring' && isAnalyzing" class="hint">{{ $t('learnPath.status.analyzing') }}</p>
-        <p v-else-if="phase === 'exploring'" class="hint">{{ $t('learnPath.status.exploring') }}</p>
-
-        <!-- Explored: the tree has grown live in the viewer (with the
-             dashed batch-mint selection ring on every marked position)
-             — this IS the deliverable; nothing is minted from this
-             modal. The user reviews, then hits the toolbar's own
-             "Mint card(s)". -->
-        <div v-if="exploration && phase === 'explored'" class="result-box">
-          <p class="result-line">{{ $t('learnPath.explore.pending', { n: exploration.pendingSeedCount - exploration.existingCount }) }}</p>
-          <p v-if="exploration.existingCount > 0" class="result-line">{{ $t('learnPath.explore.existing', { n: exploration.existingCount }) }}</p>
-          <p v-if="exploration.frontierCount > 0" class="result-line result-line-attention">
-            {{ $t('learnPath.explore.frontiers', { n: exploration.frontierCount }) }}
-          </p>
-          <p v-if="exploration.unplayableCount > 0" class="result-line">{{ $t('learnPath.explore.unplayable', { n: exploration.unplayableCount }) }}</p>
-        </div>
-      </div>
-
-      <div class="modal-footer">
-        <button class="btn-cancel" @click="close" :disabled="phase === 'exploring'">
-          {{ $t('learnPath.button.close') }}
-        </button>
-        <template v-if="phase === 'explored'">
-          <button class="btn-cancel" @click="runDiscard">{{ $t('learnPath.button.discard') }}</button>
-        </template>
-        <button
-          v-else
-          class="btn-submit"
-          @click="runExplore"
-          :disabled="phase === 'exploring'"
-        >
-          {{ phase === 'exploring' ? $t('learnPath.button.exploring') : $t('learnPath.button.explore') }}
-        </button>
-      </div>
-    </div>
-  </div>
+<ModalShell
+  :open="isOpen"
+  :accessible-name="{ kind: 'title', id: 'learn-path-title' }"
+  :close-policy="modalClosePolicy"
+  @dismiss="close"
+  size="standard"
+  placement="local"
+>
+  <template #title>{{ $t('learnPath.title') }}</template>
+  <template #default>
+    <p class="hint">{{ $t('learnPath.intro') }}</p>
+    
+            <div class="form-grid">
+              <label>{{ $t('learnPath.field.depth') }}</label>
+              <input type="number" v-model.number="depth" min="1" max="12" class="dark-input" :disabled="phase !== 'form'" />
+    
+              <label>{{ $t('learnPath.field.topK') }}</label>
+              <input type="number" v-model.number="topK" min="1" max="6" class="dark-input" :disabled="phase !== 'form'" />
+            </div>
+    
+            <p v-if="errorMessage" class="error-box">{{ errorMessage }}</p>
+    
+            <p v-if="phase === 'exploring' && isAnalyzing" class="hint">{{ $t('learnPath.status.analyzing') }}</p>
+            <p v-else-if="phase === 'exploring'" class="hint">{{ $t('learnPath.status.exploring') }}</p>
+    
+            <!-- Explored: the tree has grown live in the viewer (with the
+                 dashed batch-mint selection ring on every marked position)
+                 — this IS the deliverable; nothing is minted from this
+                 modal. The user reviews, then hits the toolbar's own
+                 "Mint card(s)". -->
+            <div v-if="exploration && phase === 'explored'" class="result-box">
+              <p class="result-line">{{ $t('learnPath.explore.pending', { n: exploration.pendingSeedCount - exploration.existingCount }) }}</p>
+              <p v-if="exploration.existingCount > 0" class="result-line">{{ $t('learnPath.explore.existing', { n: exploration.existingCount }) }}</p>
+              <p v-if="exploration.frontierCount > 0" class="result-line result-line-attention">
+                {{ $t('learnPath.explore.frontiers', { n: exploration.frontierCount }) }}
+              </p>
+              <p v-if="exploration.unplayableCount > 0" class="result-line">{{ $t('learnPath.explore.unplayable', { n: exploration.unplayableCount }) }}</p>
+            </div>
+  </template>
+  <template #footer>
+    <button class="btn-cancel" @click="close" :disabled="phase === 'exploring'">
+              {{ $t('learnPath.button.close') }}
+            </button>
+            <template v-if="phase === 'explored'">
+              <button class="btn-cancel" @click="runDiscard">{{ $t('learnPath.button.discard') }}</button>
+            </template>
+            <button
+              v-else
+              class="btn-submit"
+              @click="runExplore"
+              :disabled="phase === 'exploring'"
+            >
+              {{ phase === 'exploring' ? $t('learnPath.button.exploring') : $t('learnPath.button.explore') }}
+            </button>
+  </template>
+</ModalShell>
 </template>
 
 <style scoped>
-.modal-backdrop {
-  position: fixed; top: 0; left: 0; width: 100vw; height: 100vh;
-  background: rgba(0, 0, 0, 0.1);
-  display: flex; align-items: center; justify-content: center; z-index: var(--z-modal);
-}
-
 /* magic-literal: 420px modal width — matches MintCardModal.vue's
    established modal-width decision (3-site cluster, no shared
    substrate pursued there either). */
-.modal-content {
-  background: var(--surface-0); border: 1px solid var(--border-2); border-radius: var(--radius-default);
-  width: 420px; max-width: 90vw;
-  display: flex; flex-direction: column; font-family: var(--font-sans);
-}
-
-.modal-header {
-  display: flex; justify-content: space-between; align-items: center;
-  padding: var(--space-tight) var(--space-tight); border-bottom: 1px solid var(--surface-3); background: var(--surface-2);
-}
-.modal-header h2 { margin: 0; font-size: var(--text-heading); color: var(--text-0); text-transform: uppercase; letter-spacing: var(--tracking-tight); }
-.close-btn { background: none; border: none; color: var(--text-disabled); font-size: var(--text-heading); cursor: pointer; }
-
-.modal-body { padding: var(--space-tight); }
 .hint { font-size: var(--text-body); color: var(--text-0); margin: 0 0 var(--space-tight) 0; }
 
 .form-grid { display: grid; grid-template-columns: 110px 1fr; gap: var(--space-tight); align-items: center; }
@@ -259,10 +241,6 @@ useModalKeyboard(modalContentRef, isOpen, close);
 .result-line:last-child { margin-bottom: 0; }
 .result-line-attention { color: var(--state-attention); }
 
-.modal-footer {
-  display: flex; justify-content: flex-end; gap: var(--space-tight); padding: var(--space-tight) var(--space-tight);
-  border-top: 1px solid var(--surface-3); background: var(--surface-2);
-}
 .btn-cancel { background: transparent; border: 1px solid var(--border-3); color: var(--text-0); padding: var(--space-tight) var(--space-tight); border-radius: var(--radius-default); cursor: pointer; }
 /* wC-contrast (F9 class, MOVE-95-chip pattern): --surface-1 text on
    an --accent-primary fill measures ~1.84:1 in the default cluster

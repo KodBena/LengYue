@@ -154,7 +154,8 @@ describe('SetupWizardModal — dismissal marks onboarded (cancel(), not finish()
       attachTo: document.body,
     });
     const backdrop = wrapper.find('.modal-backdrop');
-    await backdrop.trigger('click');
+    await backdrop.trigger('pointerdown', { pointerId: 10, isPrimary: true, button: 0 });
+    await backdrop.trigger('pointerup', { pointerId: 10, isPrimary: true, button: 0 });
     expect(store.profile.settings.onboarding.completed).toBe(true);
   });
 });

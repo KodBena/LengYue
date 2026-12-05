@@ -2,7 +2,7 @@
  * tests/integration/useModalKeyboard.test.ts
  *
  * Drives the shared modal keyboard/focus mechanism
- * (`src/composables/useModalKeyboard.ts`) end to end against a real
+ * (`src/composables/useModalKeyboard.ts`, consumed only by `ModalShell.vue`) end to end against a real
  * modal component — `ResetAllKeybindingsModal` (destructive-confirm
  * shape, promise-returning `open()`, exactly two focusable controls
  * — the simplest instance of the seven modals it's wired into,
@@ -35,6 +35,7 @@ function dispatchKey(target: EventTarget, key: string, opts: KeyboardEventInit =
 describe('useModalKeyboard — ResetAllKeybindingsModal', () => {
   let opener: HTMLButtonElement;
   let wrapper: VueWrapper | null = null;
+  let nestedWrapper: VueWrapper | null = null;
 
   beforeEach(() => {
     // A real focusable element outside the modal, standing in for
@@ -47,7 +48,10 @@ describe('useModalKeyboard — ResetAllKeybindingsModal', () => {
   });
 
   afterEach(() => {
+    nestedWrapper?.unmount();
+    nestedWrapper = null;
     wrapper?.unmount();
+    wrapper = null;
     opener.remove();
   });
 
@@ -110,4 +114,50 @@ describe('useModalKeyboard — ResetAllKeybindingsModal', () => {
 
     expect(anyModalOpen.value).toBe(false);
   });
+
+  it('only the top modal owns Escape and Tab; closing it restores focus to the underlying modal', async () => {
+    wrapper = mount(ResetAllKeybindingsModal, {
+      attachTo: document.body,
+      global: { plugins: [i18n] },
+    });
+    const outer = wrapper.vm as unknown as ModalInstance;
+    const outerResult = outer.open();
+    await flushPromises();
+
+    const outerCancel = wrapper.get('.btn-cancel').element as HTMLElement;
+    expect(document.activeElement).toBe(outerCancel);
+
+    nestedWrapper = mount(ResetAllKeybindingsModal, {
+      attachTo: document.body,
+      global: { plugins: [i18n] },
+    });
+    const inner = nestedWrapper.vm as unknown as ModalInstance;
+    const innerResult = inner.open();
+    await flushPromises();
+
+    const outerBackdrop = wrapper.find('.modal-backdrop');
+    const innerBackdrop = nestedWrapper.find('.modal-backdrop');
+    expect(anyModalOpen.value).toBe(true);
+    expect(outerBackdrop.attributes('style')).toContain('--modal-stack-index: 0');
+    expect(innerBackdrop.attributes('style')).toContain('--modal-stack-index: 1');
+    expect(document.activeElement).toBe(nestedWrapper.get('.btn-cancel').element);
+
+    // A single Escape settles only the top request. The underlying modal
+    // remains open and receives focus back from the child.
+    dispatchKey(window, 'Escape');
+    await flushPromises();
+    await expect(innerResult).resolves.toBe(false);
+    expect(nestedWrapper.find('.modal-backdrop').exists()).toBe(false);
+    expect(wrapper.find('.modal-backdrop').exists()).toBe(true);
+    expect(document.activeElement).toBe(outerCancel);
+    expect(anyModalOpen.value).toBe(true);
+
+    dispatchKey(window, 'Escape');
+    await flushPromises();
+    await expect(outerResult).resolves.toBe(false);
+    expect(wrapper.find('.modal-backdrop').exists()).toBe(false);
+    expect(document.activeElement).toBe(opener);
+    expect(anyModalOpen.value).toBe(false);
+  });
+
 });

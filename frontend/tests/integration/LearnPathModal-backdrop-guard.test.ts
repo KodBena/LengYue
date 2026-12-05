@@ -3,13 +3,14 @@
  *
  * Fresh-context review finding (`.claude/dispatch-reports/
  * wf8-learn-this-path-review.md`, ADVISORY upgraded to REQUIRED by the
- * coordinator): the modal backdrop's `@mousedown.self="close"` had no
- * phase guard, unlike the footer "Close" button's `:disabled` during
- * `'exploring'`. A backdrop click while an `explore()` call was still
- * in flight tore down `exploration.value`/`phase.value` out from under
- * the pending promise — orphaning the walk (it kept mutating the board
- * and adding selection marks) with no reachable discard path once it
- * eventually resolved.
+ * coordinator): the modal-local backdrop handler had no phase guard,
+ * unlike the footer "Close" button's `:disabled` during `'exploring'`.
+ * A backdrop dismissal while an `explore()` call was still in flight
+ * tore down `exploration.value`/`phase.value` out from under the pending
+ * promise — orphaning the walk (it kept mutating the board and adding
+ * selection marks) with no reachable discard path once it eventually
+ * resolved. ModalShell now supplies the shared pointer-origin/release
+ * gesture; this test exercises the phase guard through that shell contract.
  *
  * Updated for the batch card-minting affordance (ledger rows
  * 926/957/1008): `LearnPathModal` no longer has its own "Mint All"
@@ -49,8 +50,9 @@ beforeEach(() => {
 });
 
 describe('LearnPathModal — backdrop close guard during an in-flight explore()', () => {
-  it('absorbs a backdrop click while exploring — no teardown, walk stays reachable', async () => {
+  it('absorbs a backdrop pointer gesture while exploring — no teardown, walk stays reachable', async () => {
     const wrapper = mount(LearnPathModal, { global: { plugins: [i18n] } });
+    onTestFinished(() => wrapper.unmount());
     const vm = wrapper.vm as unknown as { open: (b: BoardId) => void };
     vm.open('board-a' as BoardId);
     await wrapper.vm.$nextTick();
@@ -61,7 +63,9 @@ describe('LearnPathModal — backdrop close guard during an in-flight explore()'
     expect(explore).toHaveBeenCalledTimes(1);
 
     // Backdrop click during 'exploring': must be absorbed, not torn down.
-    await wrapper.find('.modal-backdrop').trigger('mousedown');
+    const backdrop = wrapper.find('.modal-backdrop');
+    await backdrop.trigger('pointerdown', { pointerId: 11, isPrimary: true, button: 0 });
+    await backdrop.trigger('pointerup', { pointerId: 11, isPrimary: true, button: 0 });
     await flushPromises();
 
     expect(discardExploration).not.toHaveBeenCalled();
@@ -80,9 +84,10 @@ describe('LearnPathModal — backdrop close guard during an in-flight explore()'
     expect(wrapper.find('.result-box').exists()).toBe(true);
     expect(wrapper.text()).toContain('1');
 
-    // A SECOND backdrop click, now that the phase has landed on
-    // 'explored', works normally — the guard only blocks mid-flight.
-    await wrapper.find('.modal-backdrop').trigger('mousedown');
+    // A SECOND gesture, now that the phase has landed on 'explored',
+    // works normally — the guard only blocks mid-flight.
+    await backdrop.trigger('pointerdown', { pointerId: 11, isPrimary: true, button: 0 });
+    await backdrop.trigger('pointerup', { pointerId: 11, isPrimary: true, button: 0 });
     await flushPromises();
     expect(discardExploration).toHaveBeenCalledTimes(1);
     expect(wrapper.find('.modal-backdrop').exists()).toBe(false); // closed
@@ -90,6 +95,7 @@ describe('LearnPathModal — backdrop close guard during an in-flight explore()'
 
   it('the footer Close button remains the equivalent disabled affordance during exploring', async () => {
     const wrapper = mount(LearnPathModal, { global: { plugins: [i18n] } });
+    onTestFinished(() => wrapper.unmount());
     const vm = wrapper.vm as unknown as { open: (b: BoardId) => void };
     vm.open('board-a' as BoardId);
     await wrapper.vm.$nextTick();
@@ -98,6 +104,7 @@ describe('LearnPathModal — backdrop close guard during an in-flight explore()'
 
     const closeBtn = wrapper.find('.btn-cancel');
     expect((closeBtn.element as HTMLButtonElement).disabled).toBe(true);
+    expect((wrapper.get('.close-btn').element as HTMLButtonElement).disabled).toBe(true);
 
     resolveExplore({
       boardId: 'board-a', anchorCardId: null,
