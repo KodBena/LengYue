@@ -36,6 +36,8 @@
 - Hardened the runner so a per-step directory or log-write failure is recorded as that step's failure without stopping later collectors. Interim summaries report running until the full collection completes.
 - Added explicit Knip version capture and ast-grep `--inspect summary` on each rule/language scan so the stderr report records file-discovery/skip counts alongside the structured matches.
 - Re-read the current official CLI references for jscpd 5.4.3, Knip's reporter/output/no-exit-code flags and Vue compiler limitations, and ast-grep's rule/JSON/inspection flags before finalizing those invocations.
+- Parsed the final runner source successfully after the last changes. This is a syntax check only; the runner and collectors remain unexecuted in this environment.
+- GitHub Actions `frontend-static-ci` was observed in `in_progress` on PR #524 head `30ea49e63bec2ed156a9b3fe018c8727d21adf23`; no passing conclusion is recorded.
 - Anchored the in-passing correction rule explicitly in ADR-0000 and ADR-0013: contract-first correction is allowed at the same verification boundary; broader or ambiguous matters are surfaced rather than silently treated as out of scope.
 - Checked the runner's JavaScript syntax; did not execute the collectors because this context has no repository checkout and only Node 22.
 - No source tests, typecheck, lint, build, performance captures, or static tooling were run. The runner is committed but awaits maintainer execution under Node 26.x.
