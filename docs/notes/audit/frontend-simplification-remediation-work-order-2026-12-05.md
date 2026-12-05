@@ -127,7 +127,7 @@ Each work unit has a completion checkbox immediately below its heading. An unche
 
 ### WU-02 — One request-counter signal factory
 
-- [ ] WU-02 complete
+- [x] WU-02 complete
 
 **Scope:** useMintDialogSignal.ts and board/usePassSignal.ts.
 
