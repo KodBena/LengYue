@@ -20,6 +20,7 @@ import { themeColor } from '../../utils/theme-color';
 import { store } from '../../store';
 import { FOREST_RENDER_RETRY_MS, CHART_RENDER_RETRY_TIMEOUT_MS } from '../../lib/timing';
 import { cappedRetry, type CappedRetryHandle } from '../../lib/capped-retry';
+import { requireSingleTargetResizeObserver, type SingleTargetResizeObserverOwner } from '../../lib/resize-observer-owner';
 
 export interface ForestChartConfig<P> {
   /** Per-tree key (stable identifier ECharts instances are stored under). */
@@ -67,7 +68,7 @@ export interface ForestChartHandle<P> {
  */
 export function useEChartsForestRender<P>(): ForestChartHandle<P> {
   const instances = new Map<string, echarts.ECharts>();
-  const observers = new Map<string, ResizeObserver>();
+  const observers = new Map<string, SingleTargetResizeObserverOwner>();
   // Per-tree pending render-retry (cardtrees-fix-next, ledger row 1937 —
   // the capped-retry mechanization of the class named in
   // .claude/dispatch-reports/lyt-cardtrees-regression.md). Tracked so a
@@ -88,7 +89,7 @@ export function useEChartsForestRender<P>(): ForestChartHandle<P> {
     }
     const obs = observers.get(key);
     if (obs) {
-      obs.disconnect();
+      obs.dispose();
       observers.delete(key);
     }
   }
@@ -125,8 +126,8 @@ export function useEChartsForestRender<P>(): ForestChartHandle<P> {
       });
       inst.on('mouseout', () => cfg.onLeave());
 
-      const obs = new ResizeObserver(() => inst?.resize());
-      obs.observe(cfg.el);
+      const obs = requireSingleTargetResizeObserver(() => inst?.resize());
+      obs.setTarget(cfg.el);
       observers.set(cfg.treeKey, obs);
     }
     return inst;

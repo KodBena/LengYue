@@ -57,6 +57,7 @@
  * License: Public Domain (The Unlicense)
  */
 import { onMounted, onUnmounted, ref, watch, type Ref } from 'vue';
+import { createSingleTargetResizeObserver, type SingleTargetResizeObserverOwner } from '../../lib/resize-observer-owner';
 import { px, type Px } from '../../state/feasible-layout';
 import type { LytAxis } from '../../state/lyt-layout-types';
 
@@ -105,7 +106,7 @@ export function useContentDemand(el: Ref<HTMLElement | null>, axis: LytAxis): Re
   }
 
   const demand: Ref<Px | null> = ref(null);
-  let observer: ResizeObserver | null = null;
+  let observer: SingleTargetResizeObserverOwner | null = null;
   let observedEl: HTMLElement | null = null;
 
   function measure(target: HTMLElement): void {
@@ -114,33 +115,30 @@ export function useContentDemand(el: Ref<HTMLElement | null>, axis: LytAxis): Re
   }
 
   function attach(target: HTMLElement | null): void {
-    if (observedEl && observer) observer.unobserve(observedEl);
     observedEl = target;
     if (target) {
       measure(target);
-      observer?.observe(target);
+      ensureObserver()?.setTarget(target);
     } else {
+      observer?.setTarget(null);
       demand.value = null;
     }
   }
 
-  // `typeof ResizeObserver !== 'undefined'` guard: the SAME idiom
-  // `useResizablePanel.ts`'s own `rowObserver`/`wrapperObserver` use — an
-  // environment with no global `ResizeObserver` (a jsdom test that hasn't
-  // stubbed one) still gets the synchronous initial measurement below
-  // (via `watch(..., { immediate: true })`); it simply never re-measures
-  // on a LATER resize, which no current caller needs in that environment.
-  if (typeof ResizeObserver !== 'undefined') {
-    observer = new ResizeObserver((entries) => {
+  // Unsupported environments retain the synchronous measurement path; only
+  // subsequent geometry delivery is optional for this caller.
+  function ensureObserver(): SingleTargetResizeObserverOwner | null {
+    if (observer !== null) return observer;
+    const acquired = createSingleTargetResizeObserver((entries) => {
       for (const entry of entries) {
-        // `ResizeObserverEntry.target` is typed `Element` (the DOM lib's own
-        // generic contract), but the equality check above already narrows
-        // it: only `observedEl` (an `HTMLElement`, this composable's own
-        // sole `.observe()` target) is ever compared equal, so the cast
-        // reflects a fact this closure already established, not a bypass.
+        // The owner filters to the registered target; this cast narrows the
+        // DOM API's Element back to this composable's HTMLElement boundary.
         if (entry.target === observedEl) measure(entry.target as HTMLElement);
       }
     });
+    if (acquired.kind === 'unsupported') return null;
+    observer = acquired.owner;
+    return observer;
   }
 
   // `immediate: true` measures as soon as `el` first resolves — which may
@@ -170,7 +168,7 @@ export function useContentDemand(el: Ref<HTMLElement | null>, axis: LytAxis): Re
   // returning a separate `stop()` for the caller to remember, since every
   // current call site's lifetime is exactly its host component's own.
   onUnmounted(() => {
-    observer?.disconnect();
+    observer?.dispose();
     observer = null;
     observedEl = null;
   });

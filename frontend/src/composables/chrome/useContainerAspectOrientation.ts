@@ -28,6 +28,7 @@
  * License: Public Domain (The Unlicense)
  */
 import { computed, onUnmounted, ref, type ComputedRef, type Ref } from 'vue';
+import { requireSingleTargetResizeObserver, type SingleTargetResizeObserverOwner } from '../../lib/resize-observer-owner';
 
 export type ContainerOrientation = 'horizontal' | 'vertical';
 
@@ -73,29 +74,29 @@ function measureContentBox(el: Element): { width: number; height: number } {
 export function useContainerAspectOrientation(): ContainerAspectOrientation {
   const widthPx = ref(0);
   const heightPx = ref(0);
-  let observer: ResizeObserver | null = null;
+  let observer: SingleTargetResizeObserverOwner | null = null;
 
   const derivedOrientation = computed<ContainerOrientation>(() =>
     heightPx.value > widthPx.value ? 'vertical' : 'horizontal',
   );
 
   function observe(el: Element): void {
-    observer?.disconnect();
+    observer?.dispose();
     const box = measureContentBox(el);
     widthPx.value = box.width;
     heightPx.value = box.height;
-    observer = new ResizeObserver((entries) => {
+    observer = requireSingleTargetResizeObserver((entries) => {
       const rect = entries[0]?.contentRect;
       if (!rect) return;
       if (rect.width === 0 && rect.height === 0) return; // v-show-collapsed / unmeasured
       widthPx.value = rect.width;
       heightPx.value = rect.height;
     });
-    observer.observe(el);
+    observer.setTarget(el);
   }
 
   function stop(): void {
-    observer?.disconnect();
+    observer?.dispose();
     observer = null;
   }
 

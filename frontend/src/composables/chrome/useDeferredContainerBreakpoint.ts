@@ -50,6 +50,7 @@
  */
 import { ref, watch, type Ref } from 'vue';
 import { isAnyPanelResizing } from './useResizablePanel';
+import { requireSingleTargetResizeObserver, type SingleTargetResizeObserverOwner } from '../../lib/resize-observer-owner';
 
 export interface DeferredContainerBreakpoint {
   /** True when the element is at/below the (hysteresis-adjusted)
@@ -80,7 +81,7 @@ export function useDeferredContainerBreakpoint(
 ): DeferredContainerBreakpoint {
   const committed = ref(false);
   let liveNarrow = false;
-  let observer: ResizeObserver | null = null;
+  let observer: SingleTargetResizeObserverOwner | null = null;
 
   function evaluate(widthPx: number) {
     const enterBelow = thresholdPx - hysteresisPx / 2;
@@ -108,18 +109,18 @@ export function useDeferredContainerBreakpoint(
   });
 
   function observe(el: Element) {
-    observer?.disconnect();
-    observer = new ResizeObserver((entries) => {
+    observer?.dispose();
+    observer = requireSingleTargetResizeObserver((entries) => {
       const w = entries[0]?.contentRect.width ?? 0;
       if (w === 0) return; // v-show-collapsed or unmeasured; ignore
       evaluate(w);
       commitIfIdle();
     });
-    observer.observe(el);
+    observer.setTarget(el);
   }
 
   function stop() {
-    observer?.disconnect();
+    observer?.dispose();
     observer = null;
     stopWatch();
   }

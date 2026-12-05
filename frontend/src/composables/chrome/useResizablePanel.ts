@@ -220,6 +220,7 @@
  * License: Public Domain (The Unlicense).
  */
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
+import { createSingleTargetResizeObserver, type SingleTargetResizeObserverOwner } from '../../lib/resize-observer-owner';
 import { store, touchSession } from '../../store';
 import {
   MIN_BOARD_PX,
@@ -675,7 +676,7 @@ export function useResizablePanel() {
   // on unmount.
   const rowWidthPx = ref(0);
   const rowHeightPx = ref(0);
-  let rowObserver: ResizeObserver | null = null;
+  let rowObserver: SingleTargetResizeObserverOwner | null = null;
   // Row 2502/2503 review repair, finding 2 (`.claude/dispatch-reports/
   // lyt-cure-final-repair-review.md` §5, "SCREEN-CLASS FREEZE"): tracks
   // WHICH element is currently observed, so a re-attach can detect the
@@ -725,11 +726,13 @@ export function useResizablePanel() {
     const row = document.getElementById('split-workspace');
     if (!row) return false;
     measureRowDims();
-    if (typeof ResizeObserver === 'undefined') return true;
     if (rowObserver !== null && observedRowEl === row) return true; // already observing the live element
-    rowObserver?.disconnect();
-    rowObserver = new ResizeObserver(measureRowDims);
-    rowObserver.observe(row);
+    if (rowObserver === null) {
+      const acquired = createSingleTargetResizeObserver(measureRowDims);
+      if (acquired.kind === 'unsupported') return true; // the independent window-resize fallback remains active
+      rowObserver = acquired.owner;
+    }
+    rowObserver.setTarget(row);
     observedRowEl = row;
     return true;
   }
@@ -756,7 +759,7 @@ export function useResizablePanel() {
   // in a second file would be the ADR-0012 P1 violation this composable
   // exists to avoid for the sibling case.
   const sideColumnWidthPx = ref(0);
-  let wrapperObserver: ResizeObserver | null = null;
+  let wrapperObserver: SingleTargetResizeObserverOwner | null = null;
   // Row 2502/2503 review repair, finding 2 — see `attachRowObserver`'s
   // own doc above for why THIS element specifically is the one at real
   // risk of identity change across a screen-class swap.
@@ -772,11 +775,13 @@ export function useResizablePanel() {
     const wrapper = document.getElementById('tree-control-wrapper');
     if (!wrapper) return false;
     measureWrapperWidth();
-    if (typeof ResizeObserver === 'undefined') return true;
     if (wrapperObserver !== null && observedWrapperEl === wrapper) return true; // already observing the live element
-    wrapperObserver?.disconnect();
-    wrapperObserver = new ResizeObserver(measureWrapperWidth);
-    wrapperObserver.observe(wrapper);
+    if (wrapperObserver === null) {
+      const acquired = createSingleTargetResizeObserver(measureWrapperWidth);
+      if (acquired.kind === 'unsupported') return true; // the independent window-resize fallback remains active
+      wrapperObserver = acquired.owner;
+    }
+    wrapperObserver.setTarget(wrapper);
     observedWrapperEl = wrapper;
     return true;
   }
@@ -845,10 +850,10 @@ export function useResizablePanel() {
   });
 
   onUnmounted(() => {
-    rowObserver?.disconnect();
+    rowObserver?.dispose();
     rowObserver = null;
     observedRowEl = null;
-    wrapperObserver?.disconnect();
+    wrapperObserver?.dispose();
     wrapperObserver = null;
     observedWrapperEl = null;
     window.removeEventListener('resize', handleWindowResize);

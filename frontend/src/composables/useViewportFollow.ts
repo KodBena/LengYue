@@ -5,6 +5,7 @@
  * License: Public Domain (The Unlicense)
  */
 import { onMounted, onUnmounted, type Ref } from 'vue';
+import { requireSingleTargetResizeObserver, type SingleTargetResizeObserverOwner } from '../lib/resize-observer-owner';
 
 // Edge margin (px): a target within this distance of a viewport edge counts
 // as out-of-bounds and triggers re-centering. Preserves the inline constant
@@ -49,7 +50,7 @@ export function useViewportFollow(el: Ref<HTMLElement | null>) {
 
   // Reads inside a ResizeObserver callback are reflow-free: it fires after
   // the layout pass that changed the size.
-  let resizeObserver: ResizeObserver | null = null;
+  let resizeObserver: SingleTargetResizeObserverOwner | null = null;
   const syncDims = () => {
     const node = el.value;
     if (!node) return;
@@ -66,15 +67,15 @@ export function useViewportFollow(el: Ref<HTMLElement | null>) {
     scrollX = node.scrollLeft;
     scrollY = node.scrollTop;
     node.addEventListener('scroll', onScroll, { passive: true });
-    resizeObserver = new ResizeObserver(syncDims);
-    resizeObserver.observe(node);
+    resizeObserver = requireSingleTargetResizeObserver(syncDims);
+    resizeObserver.setTarget(node);
   });
 
   onUnmounted(() => {
     // Release the listener + observer the composable installed on `el`. Vue
     // does not clean these up — they live outside its reactivity graph.
     el.value?.removeEventListener('scroll', onScroll);
-    resizeObserver?.disconnect();
+    resizeObserver?.dispose();
     resizeObserver = null;
   });
 
