@@ -1,0 +1,9 @@
+{
+  "executable": "git",
+  "args": [
+    "rev-parse",
+    "HEAD"
+  ],
+  "cwd": "/home/bork/wt2/123/LengYue/frontend",
+  "timeoutMs": 1200000
+}

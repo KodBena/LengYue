@@ -1,0 +1,4 @@
+id: promise-construction
+language: JavaScript
+rule:
+  pattern: new Promise($EXECUTOR)

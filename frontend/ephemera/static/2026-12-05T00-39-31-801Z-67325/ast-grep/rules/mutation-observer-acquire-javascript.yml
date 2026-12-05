@@ -1,0 +1,4 @@
+id: mutation-observer-acquire
+language: JavaScript
+rule:
+  pattern: new MutationObserver($CALLBACK)

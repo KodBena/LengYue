@@ -1,0 +1,4 @@
+id: event-listener-add
+language: TypeScript
+rule:
+  pattern: $TARGET.addEventListener($$$ARGS)

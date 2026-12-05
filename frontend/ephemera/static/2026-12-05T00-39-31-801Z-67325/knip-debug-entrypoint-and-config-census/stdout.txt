@@ -1,0 +1,1700 @@
+[*] Unresolved configuration
+{
+  createdFrom: {
+    args: [Object: null prototype] {
+      debug: true,
+      'no-progress': true,
+      'no-exit-code': true
+    }
+  },
+  cacheLocation: '/home/bork/wt2/123/LengYue/frontend/node_modules/.cache/knip',
+  catalog: [
+    {
+      filePath: '/home/bork/wt2/123/LengYue/frontend/package.json',
+      catalog: {},
+      catalogs: {},
+      overrides: undefined
+    }
+  ],
+  config: undefined,
+  configFilePath: undefined,
+  cwd: '/home/bork/wt2/123/LengYue/frontend',
+  cycles: false,
+  dependencies: false,
+  exports: false,
+  files: false,
+  fixTypes: [],
+  gitignore: true,
+  includedIssueTypes: {
+    files: true,
+    subpaths: true,
+    dependencies: true,
+    devDependencies: true,
+    optionalPeerDependencies: true,
+    unlisted: true,
+    binaries: true,
+    unresolved: true,
+    exports: true,
+    nsExports: false,
+    types: true,
+    nsTypes: false,
+    enumMembers: true,
+    namespaceMembers: true,
+    duplicates: true,
+    catalog: true,
+    catalogReferences: true,
+    cycles: false
+  },
+  isCache: false,
+  isDebug: true,
+  isDisableConfigHints: false,
+  isDisableTagHints: false,
+  isFix: false,
+  isFixCatalog: true,
+  isFixDependencies: true,
+  isFixFiles: undefined,
+  isFixUnusedExports: true,
+  isFixUnusedTypes: true,
+  isFormat: false,
+  isIncludeEntryExports: false,
+  isIncludeSubpathExports: false,
+  isProduction: false,
+  isReportDependencies: true,
+  isReportExports: true,
+  isReportCycles: false,
+  isReportFiles: true,
+  isReportTypes: true,
+  isReportValues: true,
+  isSession: false,
+  isShowProgress: false,
+  isStrict: false,
+  isTrace: false,
+  isTreatConfigHintsAsErrors: false,
+  isTreatTagHintsAsErrors: false,
+  isUseTscFiles: undefined,
+  isWatch: false,
+  maxIssues: 0,
+  maxShowIssues: undefined,
+  parsedConfig: {},
+  preprocessor: [],
+  preprocessorInputs: [],
+  preprocessorOptions: '',
+  rules: {
+    files: 'error',
+    subpaths: 'error',
+    dependencies: 'error',
+    devDependencies: 'error',
+    optionalPeerDependencies: 'error',
+    unlisted: 'error',
+    binaries: 'error',
+    unresolved: 'error',
+    exports: 'error',
+    nsExports: 'off',
+    types: 'error',
+    nsTypes: 'off',
+    enumMembers: 'error',
+    namespaceMembers: 'error',
+    duplicates: 'error',
+    catalog: 'error',
+    catalogReferences: 'error',
+    cycles: 'off'
+  },
+  tags: [ [], [] ],
+  traceDependency: undefined,
+  traceExport: undefined,
+  traceFile: undefined,
+  tsConfigFile: undefined,
+  workspace: undefined,
+  workspaces: []
+}
+[*] Included issue types
+{
+  files: true,
+  subpaths: true,
+  dependencies: true,
+  devDependencies: true,
+  optionalPeerDependencies: true,
+  unlisted: true,
+  binaries: true,
+  unresolved: true,
+  exports: true,
+  nsExports: false,
+  types: true,
+  nsTypes: false,
+  enumMembers: true,
+  namespaceMembers: true,
+  duplicates: true,
+  catalog: true,
+  catalogReferences: true,
+  cycles: false
+}
+[*] Included workspaces
+[ 'gogui' ]
+[*] Included workspace configs
+[
+  {
+    pkgName: 'gogui',
+    name: '.',
+    config: {
+      entry: [
+        '{index,cli,main}.{js,mjs,cjs,jsx,ts,tsx,mts,cts}!',
+        'src/{index,cli,main}.{js,mjs,cjs,jsx,ts,tsx,mts,cts}!'
+      ],
+      project: [ '**/*.{js,mjs,cjs,jsx,ts,tsx,mts,cts}!' ],
+      paths: {},
+      ignore: [],
+      ignoreFiles: [],
+      ignoreGlobalBinaries: true,
+      ignoreExportsUsedInFile: false,
+      isIncludeEntryExports: false,
+      isIncludeSubpathExports: false
+    },
+    ancestors: []
+  }
+]
+[.] Finding entry paths from package.json
+{ patterns: [], paths: Set(0) {} }
+[.] Source mapping (package.json) (0)
+[]
+[.] Enabled plugins
+[ 'ESLint', 'Node.js', 'Tauri', 'TypeScript', 'Vite', 'Vitest', 'Vue' ]
+[.] Finding config file
+{
+  patterns: [
+    'eslint.config.{js,cjs,mjs,ts,cts,mts}',
+    '.eslintrc',
+    '.eslintrc.{js,json,cjs}',
+    '.eslintrc.{yml,yaml}',
+    'package.json'
+  ],
+  paths: Set(2) {
+    '/home/bork/wt2/123/LengYue/frontend/eslint.config.js',
+    '/home/bork/wt2/123/LengYue/frontend/package.json'
+  }
+}
+[.] Finding config file
+{ patterns: [], paths: Set(0) {} }
+[.] Finding config file
+{
+  patterns: [
+    'src-tauri/tauri.conf.{json,json5}',
+    'src-tauri/tauri.{macos,linux,windows,android,ios}.conf.{json,json5}',
+    'src-tauri/Tauri.toml',
+    'src-tauri/Tauri.{macos,linux,windows,android,ios}.toml',
+    'tauri.conf.{json,json5}'
+  ],
+  paths: Set(1) {
+    '/home/bork/wt2/123/LengYue/frontend/src-tauri/tauri.conf.json'
+  }
+}
+[.] Finding config file
+{
+  patterns: [ 'tsconfig.json' ],
+  paths: Set(1) { '/home/bork/wt2/123/LengYue/frontend/tsconfig.json' }
+}
+[.] Finding config file
+{
+  patterns: [ 'vite.config.{js,mjs,ts,cjs,mts,cts}' ],
+  paths: Set(1) { '/home/bork/wt2/123/LengYue/frontend/vite.config.ts' }
+}
+[.] Finding config file
+{
+  patterns: [
+    'vitest.config.{js,mjs,ts,cjs,mts,cts}',
+    'vitest.{workspace,projects}.{js,mjs,ts,cjs,mts,cts,json}'
+  ],
+  paths: Set(0) {}
+}
+[.] Finding config file
+{ patterns: [ 'vue.config.{js,cjs,mjs,ts}' ], paths: Set(0) {} }
+[.] Finding config file
+{
+  patterns: [
+    '/home/bork/wt2/123/LengYue/frontend/tsconfig.app.json',
+    '/home/bork/wt2/123/LengYue/frontend/tsconfig.node.json'
+  ],
+  paths: Set(2) {
+    '/home/bork/wt2/123/LengYue/frontend/tsconfig.app.json',
+    '/home/bork/wt2/123/LengYue/frontend/tsconfig.node.json'
+  }
+}
+[.] Plugin dependencies (41)
+[
+  'alias:buffer (vite.config.ts)',
+  'alias:buffer/* (vite.config.ts)',
+  'binary:bash (package.json)',
+  'binary:eslint (package.json)',
+  'binary:node (package.json)',
+  'binary:openapi-typescript (package.json)',
+  'binary:tauri (package.json)',
+  'binary:vite (package.json)',
+  'binary:vitest (package.json)',
+  'binary:vue-tsc (package.json)',
+  'deferResolve:./tests/setup.ts (vite.config.ts)',
+  'deferResolve:node (tsconfig.node.json)',
+  'deferResolve:vite/client (tsconfig.app.json)',
+  'deferResolveEntry:scripts/layout-audit.mjs (package.json)',
+  'deferResolveEntry:scripts/perf-capture.mjs (package.json)',
+  'deferResolveEntry:scripts/perf-heap.mjs (package.json)',
+  'deferResolveEntry:scripts/perf-trace-parse.mjs (package.json)',
+  'deferResolveEntry:scripts/style-tokens-audit.mjs (package.json)',
+  'deferResolveEntry:scripts/test-suite-benchmark.mjs (package.json)',
+  'deferResolveEntry:src/main.ts (package.json)',
+  'deferResolveEntry:src/main.ts (vite.config.ts)',
+  'dependency:@vitest/coverage-v8 (package.json)',
+  'dependency:eslint-import-resolver-typescript (eslint.config.js)',
+  'dependency:jsdom (vite.config.ts)',
+  'entry:**/*.bench.?(c|m)[jt]s?(x) (vite.config.ts)',
+  'entry:**/*.{bench,test,test-d,spec,spec-d}.?(c|m)[jt]s?(x)',
+  'entry:**/*.{bench,test,test-d,spec,spec-d}.?(c|m)[jt]s?(x) (vite.config.ts)',
+  'entry:**/__mocks__/**/*.?(c|m)[jt]s?(x)',
+  'entry:**/__mocks__/**/*.?(c|m)[jt]s?(x) (vite.config.ts)',
+  'entry:eslint.config.js',
+  'entry:server.js',
+  'entry:server.js (package.json)',
+  'entry:src-tauri/tauri.conf.json',
+  'entry:src/vite-env.d.ts (vite.config.ts)',
+  'entry:tests/e2e/**/*.test.ts (vite.config.ts)',
+  'entry:tests/integration/**/*.test.ts (vite.config.ts)',
+  'entry:tests/unit/**/*.test.ts (vite.config.ts)',
+  'entry:tsconfig.app.json',
+  'entry:tsconfig.json',
+  'entry:tsconfig.node.json',
+  'entry:vite.config.ts'
+]
+[.] Finding entry paths
+{
+  patterns: [
+    '{index,cli,main}.{js,mjs,cjs,jsx,ts,tsx,mts,cts,vue}',
+    'src/{index,cli,main}.{js,mjs,cjs,jsx,ts,tsx,mts,cts,vue}'
+  ],
+  paths: Set(1) { '/home/bork/wt2/123/LengYue/frontend/src/main.ts' }
+}
+[.] Finding entry paths from plugins
+{ patterns: [], paths: Set(0) {} }
+[.] Finding entry paths from plugins (ignore exports)
+{
+  patterns: [
+    'eslint.config.js',
+    'server.js',
+    'src-tauri/tauri.conf.json',
+    'tsconfig.json',
+    'src/vite-env.d.ts',
+    '**/*.{bench,test,test-d,spec,spec-d}.?(c|m)[jt]s?(x)',
+    '**/__mocks__/**/*.?(c|m)[jt]s?(x)',
+    'tests/unit/**/*.test.ts',
+    '**/*.bench.?(c|m)[jt]s?(x)',
+    'tests/integration/**/*.test.ts',
+    'tests/e2e/**/*.test.ts',
+    'vite.config.ts',
+    'tsconfig.app.json',
+    'tsconfig.node.json',
+    'server.js'
+  ],
+  paths: Set(314) {
+    '/home/bork/wt2/123/LengYue/frontend/eslint.config.js',
+    '/home/bork/wt2/123/LengYue/frontend/tests/e2e/autonomous-srs-loop.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/e2e/qeubo-smoke.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/e2e/review-session-harness.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/AnalysisChartPanel-empty-state.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/App-boot.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/App-library-cards-promotion.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/BaseChart-collapsed-gate.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/BaseChart-init-retry-leak.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/BoardTab-close-guard.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/CacheReplaySettings.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/CardSetEditor-name-and-destructive-style.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/DebugMenu-popover-stress-disabled.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/EngineQueueTooltip-fixed-anchor.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/FloatingThumbnail.seam.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/HyperparamPromptModal-teleport.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/HyperparameterPanel-constraints-labels.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/IntervalSummaryPanel-column-fit.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/LearnPathModal-backdrop-guard.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/LearnPathModal-keyboard.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/LibraryTab-open-path.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/LibraryTable-column-fit.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/LibraryTable-keyboard-nav.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/LibraryTable-lazyload-race.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/LibraryTable-row-open.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/LibraryTable-sort-header.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/LocalePicker-fixed-anchor.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/LytNode-dom-id-wiring.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/LytNode-exclusive-overflow.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/LytNode-exclusive-rendering.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/LytNode-fit-assertion.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/LytNode-presence-toggle.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/MatchPlayerOverrides-label-association.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/MiniBoardSvg-pv.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/MiniBoardSvg.parity.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/MintCardModal-batch-mint.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/MintCardModal-komi-calibration.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/MintCardModal-tag-sentinel.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/MintCardModal.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/PaletteEditor-first-symbol-select.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/PboPopover-fixed-anchor.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/PreviewBoardPanel-pv.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/SettingsTab-vertical-orientation.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/SetupWizardModal-scroll-contract.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/SetupWizardModal.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/StatusBar-narrow-no-overflow.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/StatusBar-player-names-ample-width.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/StatusBar-setup-mode-indicator.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/StatusBar-ultra-narrow-and-control-height.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/SystemLogPanel-next-action.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/TabWidget-keydown-propagation.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/TabWidget-overflow.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/ToolbarEngineControls-menu-capabilities.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/ToolbarEngineControls-menu-dismissal.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/ToolbarEngineControls-state-invariance.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/ToolbarEngineMetrics-hover-grace.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/ToolbarEngineMetrics-overlap-fix.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/ToolbarMoveNav.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/ToolbarSliderPopover-scroll-anchor.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/TreeWidget-content-demand.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/TreeWidget-mint-selection.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/TreeWidget.default-layout-overflow.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/WizardStepDemoBoard-overflow.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/WizardStepDemoBoard-pv.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/WizardStepIndicator.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/WizardStepLocale.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/WizardStepPalette-overflow.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/WizardStepPalette.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/analysis-ledger-stratified.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/analysis-persistence-fake-fidelity.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/analysis-persistence-watch-contract.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/analysis-service-error-packet-narrowing.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/analysis-service-handicap-query.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/analysis-service-mid-tree-setup-notice.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/analysis-service-moveless-node.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/analysis-service-pass-moves.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/analysis-service-restart-thunk.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/analysis-service-ruleset.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/api-client-isolation.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/auth-lifecycle.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/autonomous-srs.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/chart-panel-preview.seam.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/engine-move-delta-reconcile.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/forest-directory-two-col-narrow-guard.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/forest-directory-two-col-tree-panel-grid.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/hydration-knowntags.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/katago-client-sendcommand-oneshot.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/known-positions-boot-hydrate.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/known-positions.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/library/LibraryPreviewDensity.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/library/LibraryPreviewPane.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/library/useLibraryImport.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/library/useLibraryPlayerSuggest.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/library/useLibraryPreview.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/library/useLibraryQuery.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/library/useWizardImportStaging.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/lyt-default-layout.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/lyt-root-split-live.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/migration-store-roundtrip.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/mint-to-known-position-highlight.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/nncache-session.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/node-position-hashes.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/profile-owner.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/qeubo-apply-bookmark.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/qeubo-knob-reconcile.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/render-count/BoardTab.render-count.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/render-count/ToolbarEngineMetrics.render-count.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/render-count/TreeWidget-pass-node.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/render-count/TreeWidget.render-count.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/resizer-persistence-roundtrip.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/resizer-restore-clamp.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/settings-live-opening.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/setup-tool-board-click-routing.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/setup-tool-label-consistency.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/stability-trajectory-stratified.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/state/layout-model-deferred.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/status-bar-hint-no-reflow.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/status-bar-player-names-ellipsis.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/store-mutators.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/sync-service-future-version.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/sync-session-version.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/teardown-registry-completeness.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/thumbnail-render-resources.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/unhandled-rejection-backstop.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/use-pv-animation-manual-preview.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/use-pv-manual-navigation.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/useAnalysisContext-range-recompute.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/useAnalysisProjection.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/useAnalysisTimeline-branch-range-memory.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/useAppDialogs.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/useAutoSaveAnalyses.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/useBoardMoveRouting.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/useCardTreeData.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/useChartNavigation.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/useCloseBoardGuard.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/useContainerAspectOrientation.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/useContentDemand.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/useDeferredContainerBreakpoint.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/useDeltaViewMode-persistence.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/useDirtyBoardGuard.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/useElementWidth-resize-fallback.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/useElementWidth-stale-poll-fallback.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/useEngineUriEditor.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/useFollowMePonder.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/useForestBrowsePolicy.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/useForestNavigation.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/useIntervalSummary-kernel-witness.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/useIntervalSummary.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/useKnownPositionNodes.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/useLearnPath.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/useLytPresenceMenu.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/useMinting-duplicate-check.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/useModalKeyboard.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/useMoveDeltaAnnotation.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/useNavigation-can-go.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/useNavigation-toggle-memory-cleanup.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/useNodePositionHashes.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/usePlayFromPosition-cursor-independence.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/usePlayFromPosition-engine-pass.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/usePlayVsEngine.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/useProxyUpstreamSetting-inert.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/useProxyUpstreamSetting.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/useReviewSession-deck-repeat.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/useReviewSession.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/useScopedScroll.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/useSetupTools.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/useSetupWizard.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/useSetupWizardDemoBoard.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/useStencilCoverAnnotation.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/useSystemLogToggle.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/useTags.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/useUserIORegistry-nav-home-end.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/useUserIORegistry-pass-mid-game.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/useUserIORegistry.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/wizard-engine-uri-copy-and-test-connection.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/wizard-one-fact-one-home.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/wizard-prose-measure.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/wizard-proxy-upstream-non-tauri.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/wizard-proxy-upstream-tauri-gate.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/workspace-load-gate.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/workspace-recovery-gate.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/workspace-save-gate.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/KeybindingRow-capture-affordance.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/analysis-engine-status-chip.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/analysis-palette-select-label.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/analysis-tabs-reorder-column.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/analysis-timeline-analyse-disabled-reason.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/banned-effects.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/chart-accent-primary-lock.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/charts/card-tree-echarts.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/charts/chart-data.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/cluster-secondary-text-contrast.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/composables/analysis/branch-range-key.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/composables/autonomous-srs-policies.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/composables/batch-mint-core-ordering.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/composables/batch-mint-core.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/composables/board-variations-markers.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/composables/chrome/useLytFitAssertion.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/composables/chrome/useResizablePanel.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/composables/enriched-accumulator.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/composables/ghost-stone.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/composables/keybindings-catalog.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/composables/learn-path-policy.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/composables/mint-selection.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/composables/perf-fixtures.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/composables/plyRangeToColorMoveRange.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/composables/review-domain-adapter.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/composables/review-transient-state-guard.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/composables/tree-review-marker.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/composables/useDeltaViewMode.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/composables/useEngineModelSelection.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/composables/useKomiCalibration-query.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/composables/useMintDialogSignal.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/composables/useModalKeyboard.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/composables/useProxyUpstreamSetting-discovery.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/composables/useVirtualRowList.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/composables/workspace-identity-key.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/contrast-ratio.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/contrast-text-attribute.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/engine/analysis/review-scoring.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/engine/board-renderer.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/engine/handicap.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/engine/katago/cache-context.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/engine/katago/cache-inference.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/engine/katago/capability-injection.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/engine/katago/komi-calibration.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/engine/katago/query-routing.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/engine/katago/version-probe.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/engine/katago/winrate-framing.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/engine/navigator-algebra.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/engine/navigator.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/engine/path-shapes.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/engine/rules.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/engine/rulesets.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/engine/sgf-loader.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/engine/sgf-writer-komi.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/engine/sgf-writer-setup-roundtrip.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/engine/stencil-cover-geometry.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/engine/tree-navigation.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/engine/util.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/eslint-rules/board-mutation-entry-point.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/eslint-rules/clear-needs-ownership.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/eslint-rules/store-write-needs-owner.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/focus-visible-restored-g29.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/gamma-plain-language-labels.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/i18n-messages-compile.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/keybinding-capture-banner.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/keybindings-capture-resolve-label.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/keybindings-table-legibility.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/knob-slider-label-value-adjacency.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/knob-slider-measure.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/labels-text0-named-surfaces.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/layout-audit-key-stability.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/lib/capped-retry.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/lib/dsl-harness.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/lib/engine-uri-probe.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/lib/keybindings-capture.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/lib/keybindings.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/lib/knobs.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/lib/setup-wizard-demo-loader.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/lib/utils.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/lib/ws-url.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/library-filter-placeholder-distinct.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/library-selected-open-contrast.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/library-token-integrity.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/logic-setup.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/logic.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/lyt-activity-invariance.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/lyt-d2-system-log-toggle.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/lyt-path-key-regression.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/lyt-tree-orientation.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/lyt-w4-chrome.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/m8-m11-locale-parity.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/match-player-overrides.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/no-js-shadows.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/per-query-overrides.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/pointer-target-minimum-size.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/scripts/vitest-benchmark-environment.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/scripts/vitest-benchmark-selection.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/services/analysis-bundle-encoder.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/services/analysis-bundle-projection.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/services/analysis-bundle-quantization.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/services/analysis-bundle-storage-error.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/services/analysis-config.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/services/library-service.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/services/system-message-sink.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/settings-registry-geometry.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/shared-chrome-css.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/state/corner-stack.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/state/engine-controls-realization.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/state/feasible-layout-geometry-sweep.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/state/feasible-layout-purity.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/state/feasible-layout.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/state/layout-model.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/state/overlay-contract.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/state/table-column-fit.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/store/board-factory-komi.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/store/defaults.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/store/migrations.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/style-tokens-audit-key-stability.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/tab-idiom-convergence.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/token-integrity-appwide.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/toolbar-stable-activation.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/useAutoPopoverPerf-disconnect-autostop.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/useFixedAnchoredPopover.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/useLytTrackCss.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/user-timing.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/utils/context-id-macros.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/visits-lerp.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tsconfig.app.json',
+    '/home/bork/wt2/123/LengYue/frontend/tsconfig.json',
+    '/home/bork/wt2/123/LengYue/frontend/tsconfig.node.json',
+    '/home/bork/wt2/123/LengYue/frontend/vite.config.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src-tauri/tauri.conf.json'
+  }
+}
+[.] Finding project paths
+{
+  patterns: [ '**/*.{js,mjs,cjs,jsx,ts,tsx,mts,cts,vue}', 'server.js' ],
+  paths: Set(728) {
+    '/home/bork/wt2/123/LengYue/frontend/eslint-rules/board-mutation-entry-point.js',
+    '/home/bork/wt2/123/LengYue/frontend/eslint-rules/clear-needs-ownership.js',
+    '/home/bork/wt2/123/LengYue/frontend/eslint-rules/gate-prop-needs-default.js',
+    '/home/bork/wt2/123/LengYue/frontend/eslint-rules/hand-rolled-path-walk.js',
+    '/home/bork/wt2/123/LengYue/frontend/eslint-rules/justification-adjacency.js',
+    '/home/bork/wt2/123/LengYue/frontend/eslint-rules/module-intent-in-script-setup.js',
+    '/home/bork/wt2/123/LengYue/frontend/eslint-rules/store-write-needs-owner.js',
+    '/home/bork/wt2/123/LengYue/frontend/eslint.config.js',
+    '/home/bork/wt2/123/LengYue/frontend/scratch-shot.mjs',
+    '/home/bork/wt2/123/LengYue/frontend/scripts/layout-audit.mjs',
+    '/home/bork/wt2/123/LengYue/frontend/scripts/lyt-conformance.mjs',
+    '/home/bork/wt2/123/LengYue/frontend/scripts/lyt-w2-usability.mjs',
+    '/home/bork/wt2/123/LengYue/frontend/scripts/perf-capture.mjs',
+    '/home/bork/wt2/123/LengYue/frontend/scripts/perf-heap.mjs',
+    '/home/bork/wt2/123/LengYue/frontend/scripts/perf-trace-parse.mjs',
+    '/home/bork/wt2/123/LengYue/frontend/scripts/repro-followup.mjs',
+    '/home/bork/wt2/123/LengYue/frontend/scripts/run-static-remediation-audit.mjs',
+    '/home/bork/wt2/123/LengYue/frontend/scripts/style-tokens-audit.mjs',
+    '/home/bork/wt2/123/LengYue/frontend/scripts/test-suite-benchmark.mjs',
+    '/home/bork/wt2/123/LengYue/frontend/scripts/tree-scrollbar-repro.mjs',
+    '/home/bork/wt2/123/LengYue/frontend/scripts/vitest-benchmark-reporter.ts',
+    '/home/bork/wt2/123/LengYue/frontend/scripts/vitest-benchmark-selection.ts',
+    '/home/bork/wt2/123/LengYue/frontend/scripts/vitest-project-names.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/App.vue',
+    '/home/bork/wt2/123/LengYue/frontend/src/components/CardMetadataPanel.vue',
+    '/home/bork/wt2/123/LengYue/frontend/src/components/GoCardMetadataFields.vue',
+    '/home/bork/wt2/123/LengYue/frontend/src/components/KeybindingRow.vue',
+    '/home/bork/wt2/123/LengYue/frontend/src/components/KeybindingsView.vue',
+    '/home/bork/wt2/123/LengYue/frontend/src/components/KnobRegistryEditor.vue',
+    '/home/bork/wt2/123/LengYue/frontend/src/components/MatchPlayerOverridesConfig.vue',
+    '/home/bork/wt2/123/LengYue/frontend/src/components/PerQueryOverridesConfig.vue',
+    '/home/bork/wt2/123/LengYue/frontend/src/components/ProxyUpstreamSettingField.vue',
+    '/home/bork/wt2/123/LengYue/frontend/src/components/ReviewSessionPanel.vue',
+    '/home/bork/wt2/123/LengYue/frontend/src/components/VisitsLerpConfig.vue',
+    '/home/bork/wt2/123/LengYue/frontend/src/components/board/BoardDeltaAnnotation.vue',
+    '/home/bork/wt2/123/LengYue/frontend/src/components/board/BoardDisplay.vue',
+    '/home/bork/wt2/123/LengYue/frontend/src/components/board/BoardHeatmapOverlay.vue',
+    '/home/bork/wt2/123/LengYue/frontend/src/components/board/BoardStencilCoverOverlay.vue',
+    '/home/bork/wt2/123/LengYue/frontend/src/components/board/BoardTab.vue',
+    '/home/bork/wt2/123/LengYue/frontend/src/components/board/BoardVariationsOverlay.vue',
+    '/home/bork/wt2/123/LengYue/frontend/src/components/board/BoardWidget.vue',
+    '/home/bork/wt2/123/LengYue/frontend/src/components/board/MiniBoard.vue',
+    '/home/bork/wt2/123/LengYue/frontend/src/components/board/MiniBoardCanvas.vue',
+    '/home/bork/wt2/123/LengYue/frontend/src/components/board/MiniBoardSvg.vue',
+    '/home/bork/wt2/123/LengYue/frontend/src/components/board/MoveSuggestions.vue',
+    '/home/bork/wt2/123/LengYue/frontend/src/components/board/PreviewBoardPanel.vue',
+    '/home/bork/wt2/123/LengYue/frontend/src/components/board/StatusBar.vue',
+    '/home/bork/wt2/123/LengYue/frontend/src/components/charts/AnalysisChartPanel.vue',
+    '/home/bork/wt2/123/LengYue/frontend/src/components/charts/AnalysisDashboard.vue',
+    '/home/bork/wt2/123/LengYue/frontend/src/components/charts/AnalysisTimelinePanel.vue',
+    '/home/bork/wt2/123/LengYue/frontend/src/components/charts/BaseChart.vue',
+    '/home/bork/wt2/123/LengYue/frontend/src/components/charts/CardTreeWidget.vue',
+    '/home/bork/wt2/123/LengYue/frontend/src/components/charts/ChartPreviewBox.vue',
+    '/home/bork/wt2/123/LengYue/frontend/src/components/charts/ColorDebugStrip.vue',
+    '/home/bork/wt2/123/LengYue/frontend/src/components/charts/DeltaDistributionPanel.vue',
+    '/home/bork/wt2/123/LengYue/frontend/src/components/charts/DistributionChart.vue',
+    '/home/bork/wt2/123/LengYue/frontend/src/components/charts/HeatmapChart.vue',
+    '/home/bork/wt2/123/LengYue/frontend/src/components/charts/IntervalSummaryPanel.vue',
+    '/home/bork/wt2/123/LengYue/frontend/src/components/charts/MergedDeltaPanel.vue',
+    '/home/bork/wt2/123/LengYue/frontend/src/components/charts/MistakeGapPanel.vue',
+    '/home/bork/wt2/123/LengYue/frontend/src/components/charts/MultiresolutionIntervalPanel.vue',
+    '/home/bork/wt2/123/LengYue/frontend/src/components/charts/ScoreLeadPanel.vue',
+    '/home/bork/wt2/123/LengYue/frontend/src/components/charts/StabilityCrossCorrelationPanel.vue',
+    '/home/bork/wt2/123/LengYue/frontend/src/components/charts/StabilityPanel.vue',
+    '/home/bork/wt2/123/LengYue/frontend/src/components/charts/analysis-interval-table-columns.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/components/charts/card-tree-echarts.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/components/charts/chart-data.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/components/charts/panel-ids.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/components/charts/panel-registry.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/components/chrome/BoardRailPopoverTrigger.vue',
+    '/home/bork/wt2/123/LengYue/frontend/src/components/chrome/CornerStackHost.vue',
+    '/home/bork/wt2/123/LengYue/frontend/src/components/chrome/DebugMenu.vue',
+    '/home/bork/wt2/123/LengYue/frontend/src/components/chrome/EngineModelSelect.vue',
+    '/home/bork/wt2/123/LengYue/frontend/src/components/chrome/EngineNncacheControl.vue',
+    '/home/bork/wt2/123/LengYue/frontend/src/components/chrome/EngineQueueTooltip.vue',
+    '/home/bork/wt2/123/LengYue/frontend/src/components/chrome/FloatingThumbnail.vue',
+    '/home/bork/wt2/123/LengYue/frontend/src/components/chrome/HandicapPanel.vue',
+    '/home/bork/wt2/123/LengYue/frontend/src/components/chrome/LocalePicker.vue',
+    '/home/bork/wt2/123/LengYue/frontend/src/components/chrome/LytNode.vue',
+    '/home/bork/wt2/123/LengYue/frontend/src/components/chrome/LytPresenceMenu.vue',
+    '/home/bork/wt2/123/LengYue/frontend/src/components/chrome/RootErrorBoundary.vue',
+    '/home/bork/wt2/123/LengYue/frontend/src/components/chrome/SettingsPane.vue',
+    '/home/bork/wt2/123/LengYue/frontend/src/components/chrome/SettingsSubstrip.vue',
+    '/home/bork/wt2/123/LengYue/frontend/src/components/chrome/SetupToolPalette.vue',
+    '/home/bork/wt2/123/LengYue/frontend/src/components/chrome/SidebarWidget.vue',
+    '/home/bork/wt2/123/LengYue/frontend/src/components/chrome/SystemLogPanel.vue',
+    '/home/bork/wt2/123/LengYue/frontend/src/components/chrome/SystemLogToggle.vue',
+    '/home/bork/wt2/123/LengYue/frontend/src/components/chrome/TabWidget.vue',
+    '/home/bork/wt2/123/LengYue/frontend/src/components/chrome/ToolbarAppCluster.vue',
+    '/home/bork/wt2/123/LengYue/frontend/src/components/chrome/ToolbarEngineControls.vue',
+    '/home/bork/wt2/123/LengYue/frontend/src/components/chrome/ToolbarEngineMetrics.vue',
+    '/home/bork/wt2/123/LengYue/frontend/src/components/chrome/ToolbarEngineUri.vue',
+    '/home/bork/wt2/123/LengYue/frontend/src/components/chrome/ToolbarMoveNav.vue',
+    '/home/bork/wt2/123/LengYue/frontend/src/components/chrome/ToolbarSliderPopover.vue',
+    '/home/bork/wt2/123/LengYue/frontend/src/components/chrome/UserBadge.vue',
+    '/home/bork/wt2/123/LengYue/frontend/src/components/chrome/WorkspaceRecoveryGate.vue',
+    '/home/bork/wt2/123/LengYue/frontend/src/components/editors/AnalysisControls.vue',
+    '/home/bork/wt2/123/LengYue/frontend/src/components/editors/AnalysisTabsEditor.vue',
+    '/home/bork/wt2/123/LengYue/frontend/src/components/editors/CacheReplaySettings.vue',
+    '/home/bork/wt2/123/LengYue/frontend/src/components/editors/CardSetEditor.vue',
+    '/home/bork/wt2/123/LengYue/frontend/src/components/editors/HyperparameterPanel.vue',
+    '/home/bork/wt2/123/LengYue/frontend/src/components/editors/PaletteEditor.vue',
+    '/home/bork/wt2/123/LengYue/frontend/src/components/editors/RegistryEditor.vue',
+    '/home/bork/wt2/123/LengYue/frontend/src/components/knobs/KnobSlider.vue',
+    '/home/bork/wt2/123/LengYue/frontend/src/components/library/LibraryImportPanel.vue',
+    '/home/bork/wt2/123/LengYue/frontend/src/components/library/LibraryPlayerFilter.vue',
+    '/home/bork/wt2/123/LengYue/frontend/src/components/library/LibraryPreviewPane.vue',
+    '/home/bork/wt2/123/LengYue/frontend/src/components/library/LibraryTab.vue',
+    '/home/bork/wt2/123/LengYue/frontend/src/components/library/LibraryTable.vue',
+    '/home/bork/wt2/123/LengYue/frontend/src/components/library/library-table-columns.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/components/modals/AppConfirmDialog.vue',
+    '/home/bork/wt2/123/LengYue/frontend/src/components/modals/AppPromptDialog.vue',
+    '/home/bork/wt2/123/LengYue/frontend/src/components/modals/ConfirmCloseBoardModal.vue',
+    '/home/bork/wt2/123/LengYue/frontend/src/components/modals/ConfirmLoadModal.vue',
+    '/home/bork/wt2/123/LengYue/frontend/src/components/modals/EngineMatchModal.vue',
+    '/home/bork/wt2/123/LengYue/frontend/src/components/modals/HyperparamPromptModal.vue',
+    '/home/bork/wt2/123/LengYue/frontend/src/components/modals/KomiCalibrationControls.vue',
+    '/home/bork/wt2/123/LengYue/frontend/src/components/modals/LearnPathModal.vue',
+    '/home/bork/wt2/123/LengYue/frontend/src/components/modals/LoginModal.vue',
+    '/home/bork/wt2/123/LengYue/frontend/src/components/modals/MintCardModal.vue',
+    '/home/bork/wt2/123/LengYue/frontend/src/components/modals/PlayEngineModal.vue',
+    '/home/bork/wt2/123/LengYue/frontend/src/components/modals/ResetAllKeybindingsModal.vue',
+    '/home/bork/wt2/123/LengYue/frontend/src/components/qeubo/PboPopover.vue',
+    '/home/bork/wt2/123/LengYue/frontend/src/components/qeubo/QeuboBookmarks.vue',
+    '/home/bork/wt2/123/LengYue/frontend/src/components/tree/ForestDirectory.vue',
+    '/home/bork/wt2/123/LengYue/frontend/src/components/tree/ForestTreeNav.vue',
+    '/home/bork/wt2/123/LengYue/frontend/src/components/tree/HorizontalTimelineVisualizer.vue',
+    '/home/bork/wt2/123/LengYue/frontend/src/components/tree/TreeWidget.vue',
+    '/home/bork/wt2/123/LengYue/frontend/src/components/wizard/SetupWizardModal.vue',
+    '/home/bork/wt2/123/LengYue/frontend/src/components/wizard/WizardStepIndicator.vue',
+    '/home/bork/wt2/123/LengYue/frontend/src/components/wizard/steps/PvAnimationPreview.vue',
+    '/home/bork/wt2/123/LengYue/frontend/src/components/wizard/steps/WizardStepDemoBoard.vue',
+    '/home/bork/wt2/123/LengYue/frontend/src/components/wizard/steps/WizardStepEngineUri.vue',
+    '/home/bork/wt2/123/LengYue/frontend/src/components/wizard/steps/WizardStepFinish.vue',
+    '/home/bork/wt2/123/LengYue/frontend/src/components/wizard/steps/WizardStepLocale.vue',
+    '/home/bork/wt2/123/LengYue/frontend/src/components/wizard/steps/WizardStepPalette.vue',
+    '/home/bork/wt2/123/LengYue/frontend/src/components/wizard/steps/WizardStepSgfImport.vue',
+    '/home/bork/wt2/123/LengYue/frontend/src/components/wizard/steps/WizardStepTheme.vue',
+    '/home/bork/wt2/123/LengYue/frontend/src/composables/analysis/branch-range-key.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/composables/analysis/enriched-accumulator.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/composables/analysis/useAnalysisContext.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/composables/analysis/useAnalysisPersistence.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/composables/analysis/useAnalysisProjection.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/composables/analysis/useAnalysisTabs.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/composables/analysis/useAnalysisTimeline.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/composables/analysis/useChartNavigation.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/composables/analysis/useDeltaViewMode.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/composables/analysis/useEChartsForestRender.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/composables/analysis/useEnrichedData.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/composables/analysis/useIntervalSummary.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/composables/analysis/useMistakeFinder.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/composables/analysis/useStabilityCrossCorrelations.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/composables/analysis/useStabilityMetrics.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/composables/analysis/useTimelineLogic.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/composables/analysis/useTriangularHeatmap.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/composables/analysis/wait-for-analysis.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/composables/auth-app/contrast-text-attribute.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/composables/auth-app/useAppBootstrap.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/composables/auth-app/useAuth.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/composables/auth-app/useMetadata.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/composables/auth-app/useWorkspaceRecovery.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/composables/auth-app/workspace-identity-key.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/composables/board/autonomous-srs.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/composables/board/board-variations-markers.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/composables/board/engine-move-delta-reconcile.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/composables/board/ghost-stone.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/composables/board/pv-animation-scheduler.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/composables/board/pv-animation-types.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/composables/board/pv-playback-state.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/composables/board/suggestion-color-calibration.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/composables/board/use-move-suggestions.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/composables/board/use-pv-animation.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/composables/board/use-pv-manual-navigation.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/composables/board/useActivePath.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/composables/board/useBoardMoveRouting.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/composables/board/useCloseBoardGuard.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/composables/board/useDirtyBoardGuard.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/composables/board/useEngineResponder.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/composables/board/useFollowMePonder.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/composables/board/useHandicap.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/composables/board/useKnownPositionNodes.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/composables/board/useMoveDeltaAnnotation.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/composables/board/usePassSignal.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/composables/board/usePlayFromPosition.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/composables/board/usePlayVsEngine.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/composables/board/useSetupTools.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/composables/board/useStencilCoverAnnotation.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/composables/board/useVariationPath.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/composables/cards/batch-mint-core.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/composables/cards/board-card-trees.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/composables/cards/learn-path-policy.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/composables/cards/learn-path-progress.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/composables/cards/mint-batch-preparation.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/composables/cards/mint-selection.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/composables/cards/thumbnail-render-resources.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/composables/cards/useCardMetadata.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/composables/cards/useCardThumbnail.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/composables/cards/useCardTreeData.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/composables/cards/useCardTreeHydration.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/composables/cards/useCardTreeProjection.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/composables/cards/useKnownPositions.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/composables/cards/useLearnPath.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/composables/cards/useNodePositionHashes.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/composables/cards/usePreviewSnapshot.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/composables/cards/useTags.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/composables/cards/useThumbnailCache.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/composables/chrome/useContainerAspectOrientation.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/composables/chrome/useContentDemand.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/composables/chrome/useDeferredContainerBreakpoint.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/composables/chrome/useDismissiblePopover.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/composables/chrome/useElementWidth.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/composables/chrome/useEngineControlsRealization.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/composables/chrome/useFixedAnchoredPopover.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/composables/chrome/useHoverPopover.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/composables/chrome/useLocale.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/composables/chrome/useLytActivityInvariance.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/composables/chrome/useLytFitAssertion.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/composables/chrome/useLytOverflowCss.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/composables/chrome/useLytPresenceMenu.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/composables/chrome/useLytProgramIndex.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/composables/chrome/useLytTrackCss.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/composables/chrome/useNncacheControl.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/composables/chrome/usePopoverEdgeClamp.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/composables/chrome/useResizablePanel.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/composables/chrome/useSettingsSubTab.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/composables/chrome/useSideColumnLiveLayout.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/composables/chrome/useSystemLogToggle.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/composables/chrome/useVirtualList.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/composables/forest/tree-review-marker.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/composables/forest/useForestBrowsePolicy.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/composables/forest/useForestNavigation.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/composables/forest/useForestStats.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/composables/forest/useTreeExpansion.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/composables/forest/useTreeLayout.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/composables/keybindings-catalog.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/composables/library/useLibraryImport.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/composables/library/useLibraryPlayerSuggest.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/composables/library/useLibraryPreview.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/composables/library/useLibraryQuery.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/composables/library/useVirtualRowList.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/composables/library/useWizardImportStaging.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/composables/perf/autonav.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/composables/perf/closeAtScale.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/composables/perf/fixtures.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/composables/perf/jankExtended.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/composables/perf/jankSubstrate.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/composables/perf/scenarioContext.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/composables/perf/scenarios.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/composables/perf/stimuli.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/composables/perf/types.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/composables/perf/useJankTest.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/composables/reactive-settle.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/composables/review/blind-mode-prefs.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/composables/review/go-review-adapter.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/composables/review/review-domain-adapter.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/composables/review/useKomiCalibration.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/composables/review/useMinting.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/composables/review/useReviewSession.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/composables/sgf/loadIntoBoard.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/composables/sgf/useSgfDownload.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/composables/sgf/useSgfLoader.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/composables/useAppDialogs.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/composables/useAutoNavigatePerf.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/composables/useAutoPopoverPerf.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/composables/useAutoSaveAnalyses.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/composables/useEngineControls.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/composables/useEngineModelSelection.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/composables/useEngineUriEditor.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/composables/useMintDialogSignal.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/composables/useModalKeyboard.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/composables/useNavigation.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/composables/useProxyUpstreamSetting.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/composables/useQeubo.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/composables/useQueryTelemetry.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/composables/useScopedScroll.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/composables/useSetupWizard.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/composables/useSetupWizardDemoBoard.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/composables/useSetupWizardSignal.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/composables/useThrottledSnapshot.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/composables/useTransientHint.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/composables/useTransientLogReveal.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/composables/useUserIORegistry.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/composables/useViewportFollow.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/config/env.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/engine/analysis/clustering.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/engine/analysis/filters.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/engine/analysis/review-scoring.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/engine/analysis/stability-extractors.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/engine/analysis-config-curation.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/engine/board-geometry.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/engine/board-renderer.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/engine/constants.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/engine/handicap.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/engine/helper.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/engine/katago/cache-context.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/engine/katago/cache-inference.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/engine/katago/capability-injection.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/engine/katago/contract.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/engine/katago/fresh-eval.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/engine/katago/katago-client.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/engine/katago/komi-calibration.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/engine/katago/query-routing.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/engine/katago/subscribe-narrowing.type-test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/engine/katago/types.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/engine/katago/version-probe.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/engine/katago/winrate-framing.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/engine/navigator.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/engine/rules.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/engine/rulesets.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/engine/sgf-loader.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/engine/sgf-writer.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/engine/stencil-cover-geometry.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/engine/suggestion-colors.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/engine/tree-navigation.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/engine/tree.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/engine/util.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/i18n/index.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/i18n/locales.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/i18n/registry-labels.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/lib/capped-retry.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/lib/correlation.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/lib/distributions.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/lib/dsl-harness.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/lib/engine-uri-probe.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/lib/keybindings-capture.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/lib/keybindings.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/lib/knobs.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/lib/ports/board-confirmation.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/lib/setup-wizard-demo-loader.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/lib/stability-trajectory.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/lib/timing.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/lib/unhandled-rejection-backstop.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/lib/utils.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/lib/ws-url.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/logic.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/main.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/services/analysis-bundle/encoder.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/services/analysis-bundle/projection.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/services/analysis-bundle/quantization.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/services/analysis-bundle.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/services/analysis-persistence-service.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/services/analysis-service.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/services/api-client.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/services/backend-service.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/services/engine-connection.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/services/library-service.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/services/nncache-session.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/services/qeubo-service.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/services/query-id.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/services/resource-service.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/services/sync-service.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/services/system-message-sink.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/state/analysis-config.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/state/analysis-ledger.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/state/corner-stack.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/state/engine-controls-realization.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/state/feasible-layout.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/state/known-positions.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/state/layout-model.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/state/lyt-capability-registry.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/state/lyt-layout-portrait.gen.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/state/lyt-layout-types.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/state/lyt-layout.gen.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/state/lyt-solved-layout-asis.gen.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/state/lyt-solved-layout-landscape.gen.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/state/lyt-solved-layout.gen.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/state/lyt-widget-registry.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/state/match-player-overrides.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/state/nncache-context.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/state/node-position-hashes.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/state/overlay-contract.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/state/per-query-overrides.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/state/stability-trajectory-store.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/state/table-column-fit.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/state/visits-lerp.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/store/archived-migrations.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/store/board-factory.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/store/defaults.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/store/index.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/store/migration-witness.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/store/migrations.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/store/profile-owner.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/store/schema.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/store/teardown-registrations.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/store/teardown-registry.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/types/analysis-env.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/types/app.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/types/backend.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/types/cards.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/types/charts.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/types/engine.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/types/game.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/types/ids.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/types/knobs.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/types/library.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/types/lineage.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/types/qeubo.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/types/shared-card-metadata.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/types.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/utils/context-id-macros.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/utils/context-id-macros.type-test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/utils/contrast-ratio.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/utils/modifier-key.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/utils/theme-color.ts',
+    '/home/bork/wt2/123/LengYue/frontend/src/utils/user-timing.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/e2e/autonomous-srs-loop.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/e2e/qeubo-smoke.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/e2e/review-session-harness.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/e2e/seed.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/fakes/analysis-persistence-service.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/fakes/analysis-service.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/fakes/backend-service.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/AnalysisChartPanel-empty-state.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/App-boot.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/App-library-cards-promotion.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/BaseChart-collapsed-gate.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/BaseChart-init-retry-leak.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/BoardTab-close-guard.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/CacheReplaySettings.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/CardSetEditor-name-and-destructive-style.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/DebugMenu-popover-stress-disabled.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/EngineQueueTooltip-fixed-anchor.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/FloatingThumbnail.seam.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/HyperparamPromptModal-teleport.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/HyperparameterPanel-constraints-labels.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/IntervalSummaryPanel-column-fit.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/LearnPathModal-backdrop-guard.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/LearnPathModal-keyboard.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/LibraryTab-open-path.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/LibraryTable-column-fit.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/LibraryTable-keyboard-nav.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/LibraryTable-lazyload-race.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/LibraryTable-row-open.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/LibraryTable-sort-header.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/LocalePicker-fixed-anchor.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/LytNode-dom-id-wiring.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/LytNode-exclusive-overflow.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/LytNode-exclusive-rendering.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/LytNode-fit-assertion.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/LytNode-presence-toggle.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/MatchPlayerOverrides-label-association.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/MiniBoardSvg-pv.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/MiniBoardSvg.parity.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/MintCardModal-batch-mint.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/MintCardModal-komi-calibration.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/MintCardModal-tag-sentinel.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/MintCardModal.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/PaletteEditor-first-symbol-select.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/PboPopover-fixed-anchor.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/PreviewBoardPanel-pv.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/SettingsTab-vertical-orientation.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/SetupWizardModal-scroll-contract.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/SetupWizardModal.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/StatusBar-narrow-no-overflow.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/StatusBar-player-names-ample-width.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/StatusBar-setup-mode-indicator.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/StatusBar-ultra-narrow-and-control-height.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/SystemLogPanel-next-action.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/TabWidget-keydown-propagation.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/TabWidget-overflow.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/ToolbarEngineControls-menu-capabilities.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/ToolbarEngineControls-menu-dismissal.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/ToolbarEngineControls-state-invariance.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/ToolbarEngineMetrics-hover-grace.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/ToolbarEngineMetrics-overlap-fix.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/ToolbarMoveNav.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/ToolbarSliderPopover-scroll-anchor.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/TreeWidget-content-demand.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/TreeWidget-mint-selection.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/TreeWidget.default-layout-overflow.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/WizardStepDemoBoard-overflow.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/WizardStepDemoBoard-pv.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/WizardStepIndicator.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/WizardStepLocale.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/WizardStepPalette-overflow.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/WizardStepPalette.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/__refs__/MiniBoardSvgReference.vue',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/analysis-ledger-stratified.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/analysis-persistence-fake-fidelity.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/analysis-persistence-watch-contract.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/analysis-service-error-packet-narrowing.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/analysis-service-handicap-query.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/analysis-service-mid-tree-setup-notice.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/analysis-service-moveless-node.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/analysis-service-pass-moves.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/analysis-service-restart-thunk.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/analysis-service-ruleset.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/api-client-isolation.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/auth-lifecycle.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/autonomous-srs.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/chart-panel-preview.seam.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/engine-move-delta-reconcile.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/forest-directory-two-col-narrow-guard.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/forest-directory-two-col-tree-panel-grid.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/gate-prop-omission.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/hydration-knowntags.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/katago-client-sendcommand-oneshot.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/known-positions-boot-hydrate.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/known-positions.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/library/LibraryPreviewDensity.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/library/LibraryPreviewPane.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/library/useLibraryImport.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/library/useLibraryPlayerSuggest.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/library/useLibraryPreview.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/library/useLibraryQuery.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/library/useWizardImportStaging.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/lyt-default-layout.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/lyt-root-split-live.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/migration-store-roundtrip.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/mint-to-known-position-highlight.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/nncache-session.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/node-position-hashes.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/profile-owner-vmodel-harness.vue',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/profile-owner.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/qeubo-apply-bookmark.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/qeubo-knob-reconcile.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/render-count/BoardTab.render-count.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/render-count/ToolbarEngineMetrics.render-count.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/render-count/TreeWidget-pass-node.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/render-count/TreeWidget.render-count.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/render-count/jsdom-stubs.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/render-count/render-count.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/resizer-persistence-roundtrip.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/resizer-restore-clamp.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/scoped-sfc-style.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/settings-live-opening.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/setup-tool-board-click-routing.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/setup-tool-label-consistency.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/stability-trajectory-stratified.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/state/layout-model-deferred.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/status-bar-hint-no-reflow.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/status-bar-player-names-ellipsis.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/store-mutators.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/sync-service-future-version.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/sync-session-version.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/teardown-registry-completeness.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/thumbnail-render-resources.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/unhandled-rejection-backstop.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/use-pv-animation-manual-preview.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/use-pv-manual-navigation.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/useAnalysisContext-range-recompute.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/useAnalysisProjection.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/useAnalysisTimeline-branch-range-memory.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/useAppDialogs.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/useAutoSaveAnalyses.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/useBoardMoveRouting.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/useCardTreeData.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/useChartNavigation.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/useCloseBoardGuard.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/useContainerAspectOrientation.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/useContentDemand.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/useDeferredContainerBreakpoint.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/useDeltaViewMode-persistence.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/useDirtyBoardGuard.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/useElementWidth-resize-fallback.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/useElementWidth-stale-poll-fallback.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/useEngineUriEditor.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/useFollowMePonder.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/useForestBrowsePolicy.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/useForestNavigation.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/useIntervalSummary-kernel-witness.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/useIntervalSummary.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/useKnownPositionNodes.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/useLearnPath.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/useLytPresenceMenu.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/useMinting-duplicate-check.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/useModalKeyboard.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/useMoveDeltaAnnotation.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/useNavigation-can-go.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/useNavigation-toggle-memory-cleanup.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/useNodePositionHashes.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/usePlayFromPosition-cursor-independence.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/usePlayFromPosition-engine-pass.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/usePlayVsEngine.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/useProxyUpstreamSetting-inert.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/useProxyUpstreamSetting.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/useReviewSession-deck-repeat.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/useReviewSession.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/useScopedScroll.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/useSetupTools.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/useSetupWizard.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/useSetupWizardDemoBoard.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/useStencilCoverAnnotation.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/useSystemLogToggle.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/useTags.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/useUserIORegistry-nav-home-end.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/useUserIORegistry-pass-mid-game.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/useUserIORegistry.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/with-setup.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/wizard-engine-uri-copy-and-test-connection.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/wizard-one-fact-one-home.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/wizard-prose-measure.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/wizard-proxy-upstream-non-tauri.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/wizard-proxy-upstream-tauri-gate.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/workspace-load-gate.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/workspace-recovery-gate.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/integration/workspace-save-gate.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/setup.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/KeybindingRow-capture-affordance.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/analysis-engine-status-chip.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/analysis-palette-select-label.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/analysis-tabs-reorder-column.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/analysis-timeline-analyse-disabled-reason.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/banned-effects.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/chart-accent-primary-lock.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/charts/card-tree-echarts.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/charts/chart-data.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/cluster-secondary-text-contrast.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/composables/analysis/branch-range-key.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/composables/autonomous-srs-policies.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/composables/batch-mint-core-ordering.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/composables/batch-mint-core.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/composables/board-variations-markers.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/composables/chrome/useLytFitAssertion.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/composables/chrome/useResizablePanel.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/composables/enriched-accumulator.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/composables/ghost-stone.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/composables/keybindings-catalog.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/composables/learn-path-policy.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/composables/mint-selection.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/composables/perf-fixtures.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/composables/plyRangeToColorMoveRange.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/composables/review-domain-adapter.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/composables/review-transient-state-guard.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/composables/tree-review-marker.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/composables/useDeltaViewMode.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/composables/useEngineModelSelection.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/composables/useKomiCalibration-query.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/composables/useMintDialogSignal.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/composables/useModalKeyboard.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/composables/useProxyUpstreamSetting-discovery.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/composables/useVirtualRowList.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/composables/workspace-identity-key.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/contrast-ratio.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/contrast-text-attribute.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/engine/analysis/review-scoring.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/engine/board-renderer.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/engine/handicap.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/engine/katago/cache-context.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/engine/katago/cache-inference.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/engine/katago/capability-injection.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/engine/katago/komi-calibration.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/engine/katago/query-routing.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/engine/katago/version-probe.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/engine/katago/winrate-framing.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/engine/nav-tree-generator.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/engine/navigator-algebra.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/engine/navigator.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/engine/path-shapes.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/engine/rules.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/engine/rulesets.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/engine/sgf-loader.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/engine/sgf-writer-komi.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/engine/sgf-writer-setup-roundtrip.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/engine/stencil-cover-geometry.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/engine/tree-navigation.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/engine/util.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/eslint-rules/board-mutation-entry-point.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/eslint-rules/clear-needs-ownership.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/eslint-rules/store-write-needs-owner.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/focus-visible-restored-g29.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/gamma-plain-language-labels.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/i18n-messages-compile.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/keybinding-capture-banner.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/keybindings-capture-resolve-label.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/keybindings-table-legibility.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/knob-slider-label-value-adjacency.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/knob-slider-measure.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/labels-text0-named-surfaces.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/layout-audit-key-stability.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/lib/capped-retry.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/lib/dsl-harness.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/lib/engine-uri-probe.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/lib/keybindings-capture.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/lib/keybindings.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/lib/knobs.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/lib/setup-wizard-demo-loader.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/lib/utils.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/lib/ws-url.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/library-filter-placeholder-distinct.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/library-selected-open-contrast.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/library-token-integrity.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/logic-setup.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/logic.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/lyt-activity-invariance.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/lyt-d2-system-log-toggle.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/lyt-path-key-regression.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/lyt-tree-orientation.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/lyt-w4-chrome.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/m8-m11-locale-parity.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/match-player-overrides.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/no-js-shadows.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/per-query-overrides.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/pointer-target-minimum-size.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/scripts/vitest-benchmark-environment.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/scripts/vitest-benchmark-selection.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/services/analysis-bundle-encoder.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/services/analysis-bundle-projection.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/services/analysis-bundle-quantization.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/services/analysis-bundle-storage-error.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/services/analysis-config.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/services/library-service.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/services/system-message-sink.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/settings-registry-geometry.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/shared-chrome-css.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/state/corner-stack.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/state/engine-controls-realization.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/state/feasible-layout-fixtures.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/state/feasible-layout-geometry-sweep.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/state/feasible-layout-purity.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/state/feasible-layout.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/state/layout-model.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/state/overlay-contract.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/state/table-column-fit.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/store/board-factory-komi.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/store/defaults.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/store/migrations.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/style-tokens-audit-key-stability.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/tab-idiom-convergence.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/token-integrity-appwide.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/toolbar-stable-activation.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/useAutoPopoverPerf-disconnect-autostop.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/useFixedAnchoredPopover.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/useLytTrackCss.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/user-timing.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/utils/context-id-macros.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/tests/unit/visits-lerp.test.ts',
+    '/home/bork/wt2/123/LengYue/frontend/vite.config.ts'
+  }
+}
+[*] Created 1 principal for 1 workspaces
+[*] Compiled /home/bork/wt2/123/LengYue/frontend/src/App.vue
+[*] Compiled /home/bork/wt2/123/LengYue/frontend/src/components/charts/AnalysisChartPanel.vue
+[*] Compiled /home/bork/wt2/123/LengYue/frontend/src/components/charts/BaseChart.vue
+[*] Compiled /home/bork/wt2/123/LengYue/frontend/src/components/board/BoardTab.vue
+[*] Compiled /home/bork/wt2/123/LengYue/frontend/src/components/editors/CacheReplaySettings.vue
+[*] Compiled /home/bork/wt2/123/LengYue/frontend/src/components/editors/CardSetEditor.vue
+[*] Compiled /home/bork/wt2/123/LengYue/frontend/src/components/chrome/DebugMenu.vue
+[*] Compiled /home/bork/wt2/123/LengYue/frontend/src/components/chrome/EngineQueueTooltip.vue
+[*] Compiled /home/bork/wt2/123/LengYue/frontend/src/components/chrome/FloatingThumbnail.vue
+[*] Compiled /home/bork/wt2/123/LengYue/frontend/src/components/modals/HyperparamPromptModal.vue
+[*] Compiled /home/bork/wt2/123/LengYue/frontend/src/components/editors/HyperparameterPanel.vue
+[*] Compiled /home/bork/wt2/123/LengYue/frontend/src/components/charts/IntervalSummaryPanel.vue
+[*] Compiled /home/bork/wt2/123/LengYue/frontend/src/components/modals/LearnPathModal.vue
+[*] Compiled /home/bork/wt2/123/LengYue/frontend/src/components/library/LibraryTab.vue
+[*] Compiled /home/bork/wt2/123/LengYue/frontend/src/components/library/LibraryTable.vue
+[*] Compiled /home/bork/wt2/123/LengYue/frontend/src/components/chrome/LocalePicker.vue
+[*] Compiled /home/bork/wt2/123/LengYue/frontend/src/components/chrome/LytNode.vue
+[*] Compiled /home/bork/wt2/123/LengYue/frontend/src/components/MatchPlayerOverridesConfig.vue
+[*] Compiled /home/bork/wt2/123/LengYue/frontend/src/components/board/MiniBoardSvg.vue
+[*] Compiled /home/bork/wt2/123/LengYue/frontend/tests/integration/__refs__/MiniBoardSvgReference.vue
+[*] Compiled /home/bork/wt2/123/LengYue/frontend/src/components/modals/MintCardModal.vue
+[*] Compiled /home/bork/wt2/123/LengYue/frontend/src/components/modals/KomiCalibrationControls.vue
+[*] Compiled /home/bork/wt2/123/LengYue/frontend/src/components/editors/PaletteEditor.vue
+[*] Compiled /home/bork/wt2/123/LengYue/frontend/src/components/qeubo/PboPopover.vue
+[*] Compiled /home/bork/wt2/123/LengYue/frontend/src/components/board/PreviewBoardPanel.vue
+[*] Compiled /home/bork/wt2/123/LengYue/frontend/src/components/chrome/TabWidget.vue
+[*] Compiled /home/bork/wt2/123/LengYue/frontend/src/components/wizard/SetupWizardModal.vue
+[*] Compiled /home/bork/wt2/123/LengYue/frontend/src/components/board/StatusBar.vue
+[*] Compiled /home/bork/wt2/123/LengYue/frontend/src/components/chrome/SystemLogPanel.vue
+[*] Compiled /home/bork/wt2/123/LengYue/frontend/src/components/chrome/ToolbarEngineControls.vue
+[*] Compiled /home/bork/wt2/123/LengYue/frontend/src/components/chrome/ToolbarEngineMetrics.vue
+[*] Compiled /home/bork/wt2/123/LengYue/frontend/src/components/chrome/ToolbarMoveNav.vue
+[*] Compiled /home/bork/wt2/123/LengYue/frontend/src/components/chrome/ToolbarSliderPopover.vue
+[*] Compiled /home/bork/wt2/123/LengYue/frontend/src/components/tree/TreeWidget.vue
+[*] Compiled /home/bork/wt2/123/LengYue/frontend/src/components/wizard/steps/WizardStepDemoBoard.vue
+[*] Compiled /home/bork/wt2/123/LengYue/frontend/src/components/wizard/WizardStepIndicator.vue
+[*] Compiled /home/bork/wt2/123/LengYue/frontend/src/components/wizard/steps/WizardStepLocale.vue
+[*] Compiled /home/bork/wt2/123/LengYue/frontend/src/components/wizard/steps/WizardStepPalette.vue
+[*] Compiled /home/bork/wt2/123/LengYue/frontend/src/components/tree/ForestDirectory.vue
+[*] Compiled /home/bork/wt2/123/LengYue/frontend/src/components/library/LibraryPreviewPane.vue
+[*] Compiled /home/bork/wt2/123/LengYue/frontend/tests/integration/profile-owner-vmodel-harness.vue
+[*] Compiled /home/bork/wt2/123/LengYue/frontend/src/components/chrome/SettingsSubstrip.vue
+[*] Compiled /home/bork/wt2/123/LengYue/frontend/src/components/chrome/SettingsPane.vue
+[*] Compiled /home/bork/wt2/123/LengYue/frontend/src/components/chrome/SetupToolPalette.vue
+[*] Compiled /home/bork/wt2/123/LengYue/frontend/src/components/board/BoardWidget.vue
+[*] Compiled /home/bork/wt2/123/LengYue/frontend/src/components/board/BoardDisplay.vue
+[*] Compiled /home/bork/wt2/123/LengYue/frontend/src/components/modals/ResetAllKeybindingsModal.vue
+[*] Compiled /home/bork/wt2/123/LengYue/frontend/src/components/modals/AppConfirmDialog.vue
+[*] Compiled /home/bork/wt2/123/LengYue/frontend/src/components/modals/AppPromptDialog.vue
+[*] Compiled /home/bork/wt2/123/LengYue/frontend/src/components/modals/ConfirmCloseBoardModal.vue
+[*] Compiled /home/bork/wt2/123/LengYue/frontend/src/components/modals/ConfirmLoadModal.vue
+[*] Compiled /home/bork/wt2/123/LengYue/frontend/src/components/wizard/steps/WizardStepEngineUri.vue
+[*] Compiled /home/bork/wt2/123/LengYue/frontend/src/components/wizard/steps/WizardStepTheme.vue
+[*] Compiled /home/bork/wt2/123/LengYue/frontend/src/components/knobs/KnobSlider.vue
+[*] Compiled /home/bork/wt2/123/LengYue/frontend/src/components/chrome/WorkspaceRecoveryGate.vue
+[*] Compiled /home/bork/wt2/123/LengYue/frontend/src/components/KeybindingRow.vue
+[*] Compiled /home/bork/wt2/123/LengYue/frontend/src/components/editors/AnalysisTabsEditor.vue
+[*] Compiled /home/bork/wt2/123/LengYue/frontend/src/components/KnobRegistryEditor.vue
+[*] Compiled /home/bork/wt2/123/LengYue/frontend/src/components/editors/RegistryEditor.vue
+[*] Compiled /home/bork/wt2/123/LengYue/frontend/src/components/editors/AnalysisControls.vue
+[*] Compiled /home/bork/wt2/123/LengYue/frontend/src/components/chrome/ToolbarAppCluster.vue
+[*] Compiled /home/bork/wt2/123/LengYue/frontend/src/components/modals/EngineMatchModal.vue
+[*] Compiled /home/bork/wt2/123/LengYue/frontend/src/components/modals/PlayEngineModal.vue
+[*] Compiled /home/bork/wt2/123/LengYue/frontend/src/components/chrome/RootErrorBoundary.vue
+[*] Compiled /home/bork/wt2/123/LengYue/frontend/src/components/chrome/SidebarWidget.vue
+[*] Compiled /home/bork/wt2/123/LengYue/frontend/src/components/chrome/LytPresenceMenu.vue
+[*] Compiled /home/bork/wt2/123/LengYue/frontend/src/components/chrome/BoardRailPopoverTrigger.vue
+[*] Compiled /home/bork/wt2/123/LengYue/frontend/src/components/chrome/SystemLogToggle.vue
+[*] Compiled /home/bork/wt2/123/LengYue/frontend/src/components/chrome/CornerStackHost.vue
+[*] Compiled /home/bork/wt2/123/LengYue/frontend/src/components/charts/ColorDebugStrip.vue
+[*] Compiled /home/bork/wt2/123/LengYue/frontend/src/components/qeubo/QeuboBookmarks.vue
+[*] Compiled /home/bork/wt2/123/LengYue/frontend/src/components/VisitsLerpConfig.vue
+[*] Compiled /home/bork/wt2/123/LengYue/frontend/src/components/PerQueryOverridesConfig.vue
+[*] Compiled /home/bork/wt2/123/LengYue/frontend/src/components/charts/ChartPreviewBox.vue
+[*] Compiled /home/bork/wt2/123/LengYue/frontend/src/components/board/MiniBoard.vue
+[*] Compiled /home/bork/wt2/123/LengYue/frontend/src/components/library/LibraryImportPanel.vue
+[*] Compiled /home/bork/wt2/123/LengYue/frontend/src/components/library/LibraryPlayerFilter.vue
+[*] Compiled /home/bork/wt2/123/LengYue/frontend/src/components/wizard/steps/WizardStepSgfImport.vue
+[*] Compiled /home/bork/wt2/123/LengYue/frontend/src/components/wizard/steps/WizardStepFinish.vue
+[*] Compiled /home/bork/wt2/123/LengYue/frontend/src/components/chrome/EngineModelSelect.vue
+[*] Compiled /home/bork/wt2/123/LengYue/frontend/src/components/chrome/EngineNncacheControl.vue
+[*] Compiled /home/bork/wt2/123/LengYue/frontend/src/components/wizard/steps/PvAnimationPreview.vue
+[*] Compiled /home/bork/wt2/123/LengYue/frontend/src/components/charts/CardTreeWidget.vue
+[*] Compiled /home/bork/wt2/123/LengYue/frontend/src/components/tree/ForestTreeNav.vue
+[*] Compiled /home/bork/wt2/123/LengYue/frontend/src/components/ReviewSessionPanel.vue
+[*] Compiled /home/bork/wt2/123/LengYue/frontend/src/components/CardMetadataPanel.vue
+[*] Compiled /home/bork/wt2/123/LengYue/frontend/src/components/GoCardMetadataFields.vue
+[*] Compiled /home/bork/wt2/123/LengYue/frontend/src/components/KeybindingsView.vue
+[*] Compiled /home/bork/wt2/123/LengYue/frontend/src/components/ProxyUpstreamSettingField.vue
+[*] Compiled /home/bork/wt2/123/LengYue/frontend/src/components/chrome/HandicapPanel.vue
+[*] Compiled /home/bork/wt2/123/LengYue/frontend/src/components/board/BoardHeatmapOverlay.vue
+[*] Compiled /home/bork/wt2/123/LengYue/frontend/src/components/board/BoardVariationsOverlay.vue
+[*] Compiled /home/bork/wt2/123/LengYue/frontend/src/components/board/BoardDeltaAnnotation.vue
+[*] Compiled /home/bork/wt2/123/LengYue/frontend/src/components/board/BoardStencilCoverOverlay.vue
+[*] Compiled /home/bork/wt2/123/LengYue/frontend/src/components/board/MoveSuggestions.vue
+[*] Compiled /home/bork/wt2/123/LengYue/frontend/src/components/charts/AnalysisDashboard.vue
+[*] Compiled /home/bork/wt2/123/LengYue/frontend/src/components/chrome/ToolbarEngineUri.vue
+[*] Compiled /home/bork/wt2/123/LengYue/frontend/src/components/chrome/UserBadge.vue
+[*] Compiled /home/bork/wt2/123/LengYue/frontend/src/components/board/MiniBoardCanvas.vue
+[*] Compiled /home/bork/wt2/123/LengYue/frontend/src/components/charts/ScoreLeadPanel.vue
+[*] Compiled /home/bork/wt2/123/LengYue/frontend/src/components/charts/MergedDeltaPanel.vue
+[*] Compiled /home/bork/wt2/123/LengYue/frontend/src/components/charts/MultiresolutionIntervalPanel.vue
+[*] Compiled /home/bork/wt2/123/LengYue/frontend/src/components/charts/StabilityPanel.vue
+[*] Compiled /home/bork/wt2/123/LengYue/frontend/src/components/charts/StabilityCrossCorrelationPanel.vue
+[*] Compiled /home/bork/wt2/123/LengYue/frontend/src/components/charts/DeltaDistributionPanel.vue
+[*] Compiled /home/bork/wt2/123/LengYue/frontend/src/components/charts/MistakeGapPanel.vue
+[*] Compiled /home/bork/wt2/123/LengYue/frontend/src/components/charts/AnalysisTimelinePanel.vue
+[*] Compiled /home/bork/wt2/123/LengYue/frontend/src/components/modals/LoginModal.vue
+[*] Compiled /home/bork/wt2/123/LengYue/frontend/src/components/charts/HeatmapChart.vue
+[*] Compiled /home/bork/wt2/123/LengYue/frontend/src/components/charts/DistributionChart.vue
+[*] Compiled /home/bork/wt2/123/LengYue/frontend/src/components/tree/HorizontalTimelineVisualizer.vue
+Unused files (14)
+scratch-shot.mjs                                  
+scripts/lyt-conformance.mjs                       
+scripts/lyt-w2-usability.mjs                      
+scripts/repro-followup.mjs                        
+scripts/run-static-remediation-audit.mjs          
+scripts/tree-scrollbar-repro.mjs                  
+src/composables/board/useActivePath.ts            
+src/engine/analysis/filters.ts                    
+src/engine/katago/contract.ts                     
+src/engine/katago/subscribe-narrowing.type-test.ts
+src/state/lyt-capability-registry.ts              
+src/state/lyt-solved-layout-landscape.gen.ts      
+src/state/lyt-solved-layout.gen.ts                
+src/utils/context-id-macros.type-test.ts          
+Unused dependencies (1)
+buffer  package.json:34:6
+Unlisted dependencies (2)
+@codemirror/view  src/components/editors/CardSetEditor.vue:7:28 
+@codemirror/view  src/components/editors/PaletteEditor.vue:16:28
+Unused exports (66)
+AnalysisContextKey                                  src/composables/analysis/useAnalysisContext.ts:116:14
+PV_DEFAULTS                                         src/composables/board/use-pv-animation.ts:86:14      
+playEngineMatch                           function  src/composables/board/usePlayFromPosition.ts:634:23  
+isBucketKey                               function  src/composables/cards/useCardTreeProjection.ts:109:17
+projectForest                             function  src/composables/cards/useCardTreeProjection.ts:129:17
+useTags                                   function  src/composables/cards/useTags.ts:50:17               
+SETTINGS_SUB_TAB_IDS                                src/composables/chrome/useSettingsSubTab.ts:52:14    
+gameNodeId                                function  src/composables/forest/useForestNavigation.ts:141:17 
+rootNodeId                                function  src/composables/forest/useForestNavigation.ts:145:17 
+gridTreeLayout                                      src/composables/forest/useTreeLayout.ts:46:14        
+TOTAL_BOARDS                                        src/composables/perf/jankSubstrate.ts:44:14          
+SHUSAKU                                             src/composables/perf/jankSubstrate.ts:85:14          
+loadShusakuGame                           function  src/composables/perf/jankSubstrate.ts:154:23         
+sampleRandomGames                         function  src/composables/perf/jankSubstrate.ts:235:23         
+loadGameAsNewBoard                        function  src/composables/perf/jankSubstrate.ts:265:17         
+listScenarios                             function  src/composables/perf/scenarios.ts:232:17             
+runScenarioByName                         function  src/composables/perf/scenarios.ts:240:23             
+createUiPrefSnapshotOwner                 function  src/composables/review/blind-mode-prefs.ts:150:17    
+resolveBoardLineage                       function  src/composables/review/useMinting.ts:104:17          
+abortBoardReview                          function  src/composables/review/useReviewSession.ts:261:17    
+abortAllReviews                           function  src/composables/review/useReviewSession.ts:284:17    
+rewriteSymbolBody                         function  src/engine/analysis-config-curation.ts:84:17         
+extractScoreLeadSign                                src/engine/analysis/stability-extractors.ts:48:14    
+extractWinrateQuintile                              src/engine/analysis/stability-extractors.ts:57:14    
+extractSearchAgreesWithPolicy                       src/engine/analysis/stability-extractors.ts:67:14    
+extractTop1Move                                     src/engine/analysis/stability-extractors.ts:87:14    
+extractTop3Set                                      src/engine/analysis/stability-extractors.ts:99:14    
+extractTop2MarginQuintile                           src/engine/analysis/stability-extractors.ts:118:14   
+HANDICAP_BOARD_SIZES                                src/engine/handicap.ts:60:14                         
+ALPHA_KNOTS                                         src/engine/helper.ts:1:14                            
+pchipN                                    function  src/engine/helper.ts:86:17                           
+defaultVisitColor                                   src/engine/suggestion-colors.ts:265:14               
+keyToPoint                                function  src/engine/util.ts:89:17                             
+UNKNOWN                                             src/lib/stability-trajectory.ts:41:14                
+fromObservations                          function  src/lib/stability-trajectory.ts:112:17               
+valueAt                                   function  src/lib/stability-trajectory.ts:143:17               
+anchoredAtVMax                            function  src/lib/stability-trajectory.ts:313:17               
+longestRunFraction                        function  src/lib/stability-trajectory.ts:355:17               
+changeRateInverse                         function  src/lib/stability-trajectory.ts:399:17               
+stableFractionLogV                                  src/lib/stability-trajectory.ts:428:14               
+changeCount                               function  src/lib/stability-trajectory.ts:481:17               
+lastChangeV                               function  src/lib/stability-trajectory.ts:494:17               
+SUBSCRIBER_PROJECTION_REDRAW_THROTTLE_MS            src/lib/timing.ts:97:14                              
+AUTONAV_TARGET_HZ                                   src/lib/timing.ts:301:14                             
+isObject                                  function  src/lib/utils.ts:35:17                               
+AnalysisPersistenceService                class     src/services/analysis-persistence-service.ts:269:14  
+AnalysisService                           class     src/services/analysis-service.ts:181:14              
+BackendService                            class     src/services/backend-service.ts:111:14               
+PARENT_L1_PREWARM_MAX_BYTES                         src/services/nncache-session.ts:410:14               
+NO_PARENT_SOURCE                                    src/services/nncache-session.ts:433:14               
+_nncacheStateForTesting                             src/services/nncache-session.ts:677:14               
+QeuboService                              class     src/services/qeubo-service.ts:167:14                 
+compileAnalysisDescriptor                 function  src/state/analysis-config.ts:128:17                  
+compileAnalysisDescriptorFromParts        function  src/state/analysis-config.ts:136:17                  
+AnalysisLedger                            class     src/state/analysis-ledger.ts:359:14                  
+AXIS_ASPECT_RATIO_HYSTERESIS                        src/state/layout-model.ts:125:14                     
+TREE_PANEL_DEFAULT_WIDTH_PX                         src/state/layout-model.ts:454:3                      
+LYT_SCREEN_CLASSES                                  src/state/lyt-solved-layout-asis.gen.ts:41:14        
+LYT_SOLVED_LAYOUT                                   src/state/lyt-solved-layout-asis.gen.ts:45:14        
+LYT_WIDGET_REGISTRY_OVERRIDES_BY_CLASS              src/state/lyt-widget-registry.ts:418:14              
+StabilityTrajectoryStore                  class     src/state/stability-trajectory-store.ts:104:14       
+defaultThumbnailSettings                            src/store/defaults.ts:662:14                         
+defaultCardSets                                     src/store/defaults.ts:667:14                         
+activeBoardSize                                     src/store/index.ts:317:14                            
+isPasteModifierHeld                       function  src/utils/modifier-key.ts:25:17                      
+resolveDemotedPresenceForSweep            function  tests/unit/state/feasible-layout-fixtures.ts:57:17   
+Unused exported types (153)
+BenchmarkProjectName         type       scripts/vitest-benchmark-selection.ts:20:13                  
+BenchmarkSelection           type       scripts/vitest-benchmark-selection.ts:22:13                  
+DistributionSeries           type       src/components/charts/DistributionChart.vue:19:13            
+LoadResult                   type       src/components/modals/ConfirmLoadModal.vue:18:13             
+StopReason                   type       src/composables/board/autonomous-srs.ts:71:13                
+PvAnimationPhase             type       src/composables/board/pv-animation-scheduler.ts:13:13        
+FollowingPvAnimation         interface  src/composables/board/pv-playback-state.ts:15:18             
+ManualPvPreviewDisplay       type       src/composables/board/pv-playback-state.ts:19:13             
+PvStoneDisplay               type       src/composables/board/use-pv-animation.ts:78:3               
+EngineMoveApplied            interface  src/composables/board/usePlayFromPosition.ts:287:18          
+MatchMoveApplied             interface  src/composables/board/usePlayFromPosition.ts:547:18          
+PlayEngineMatchOptions       interface  src/composables/board/usePlayFromPosition.ts:567:18          
+StartGameOptions             interface  src/composables/board/usePlayVsEngine.ts:31:18               
+LearnPathRole                type       src/composables/cards/learn-path-policy.ts:58:13             
+RankedCandidate              interface  src/composables/cards/learn-path-policy.ts:61:18             
+RenderStubNode               interface  src/composables/cards/useCardTreeProjection.ts:48:18         
+RenderBucketNode             interface  src/composables/cards/useCardTreeProjection.ts:64:18         
+RenderTreeStats              interface  src/composables/cards/useCardTreeProjection.ts:77:18         
+ContainerOrientation         type       src/composables/chrome/useContainerAspectOrientation.ts:32:13
+LytPresenceMenuTarget        interface  src/composables/chrome/useLytPresenceMenu.ts:200:18          
+VirtualWindow                interface  src/composables/chrome/useVirtualList.ts:43:18               
+ForestNavGameAggregate       interface  src/composables/forest/useForestNavigation.ts:61:18          
+ImportPhase                  type       src/composables/library/useLibraryImport.ts:60:13            
+ImportCounts                 interface  src/composables/library/useLibraryImport.ts:65:18            
+ImportProgressState          interface  src/composables/library/useLibraryImport.ts:71:18            
+StagingPhase                 type       src/composables/library/useWizardImportStaging.ts:48:13      
+ImportStagingCommitProgress  interface  src/composables/library/useWizardImportStaging.ts:50:18      
+ScenarioConfig               interface  src/composables/perf/scenarios.ts:55:18                      
+PerfScenarioGlobal           interface  src/composables/perf/scenarios.ts:249:18                     
+GoMoveInput                  interface  src/composables/review/go-review-adapter.ts:31:18            
+GoReviewAction               type       src/composables/review/go-review-adapter.ts:36:13            
+ConfirmRequest               interface  src/composables/useAppDialogs.ts:66:18                       
+PromptRequest                interface  src/composables/useAppDialogs.ts:77:18                       
+AutoNavMarkerDetail          type       src/composables/useAutoNavigatePerf.ts:32:39                 
+QueryMeta                    interface  src/composables/useQueryTelemetry.ts:46:18                   
+QueryProgress                interface  src/composables/useQueryTelemetry.ts:91:18                   
+StencilCoverQueryMetadata    interface  src/engine/katago/types.ts:164:18                            
+CacheLevel0Admission         type       src/engine/katago/types.ts:471:13                            
+CacheDumpAdmission           type       src/engine/katago/types.ts:477:13                            
+CacheDumpWhat                type       src/engine/katago/types.ts:481:13                            
+StencilCoverPlacement        interface  src/engine/katago/types.ts:608:18                            
+StencilCoverAnnotationV1     interface  src/engine/katago/types.ts:638:18                            
+StencilCoverAnnotationV2     interface  src/engine/katago/types.ts:649:18                            
+CapabilityDegradation        interface  src/engine/katago/version-probe.ts:81:18                     
+StencilCoverRegionOutline    interface  src/engine/stencil-cover-geometry.ts:25:18                   
+StencilCoverTintCell         interface  src/engine/stencil-cover-geometry.ts:35:18                   
+VisitColorFn                 type       src/engine/suggestion-colors.ts:20:13                        
+NodePosition                 interface  src/engine/tree.ts:8:18                                      
+ParseError                   interface  src/lib/dsl-harness.ts:41:18                                 
+ValidationIssue              interface  src/lib/dsl-harness.ts:290:18                                
+KeybindingDispatchMode       type       src/lib/keybindings.ts:67:13                                 
+LoadBoardConfirmationAction  type       src/lib/ports/board-confirmation.ts:17:13                    
+Unknown                      type       src/lib/stability-trajectory.ts:42:13                        
+ChangePoint                  interface  src/lib/stability-trajectory.ts:48:18                        
+BundleSchemaVersion          type       src/services/analysis-bundle.ts:29:13                        
+FormatDescriptor             type       src/services/analysis-bundle/encoder.ts:74:13                
+EncodedBundle                type       src/services/analysis-bundle/encoder.ts:85:13                
+AllowListDriftGate           type       src/services/analysis-bundle/projection.ts:133:13            
+CornerAnchor                 type       src/state/corner-stack.ts:24:13                              
+OverflowDiscipline           type       src/state/feasible-layout.ts:189:13                          
+RegionPresence               type       src/state/feasible-layout.ts:364:13                          
+SideColumnRegionOutcome      interface  src/state/feasible-layout.ts:736:18                          
+RootSplitBoardRegion         interface  src/state/feasible-layout.ts:1237:18                         
+RootSplitSideColumnRegion    interface  src/state/feasible-layout.ts:1249:18                         
+LytAxis                      type       src/state/lyt-layout-portrait.gen.ts:20:3                    
+LytDomain                    type       src/state/lyt-layout-portrait.gen.ts:21:3                    
+LytFacet                     type       src/state/lyt-layout-portrait.gen.ts:22:3                    
+LytLeafNode                  type       src/state/lyt-layout-portrait.gen.ts:23:3                    
+LytBlackboxNode              type       src/state/lyt-layout-portrait.gen.ts:24:3                    
+LytTrackShape                type       src/state/lyt-layout-portrait.gen.ts:25:3                    
+LytSplitNode                 type       src/state/lyt-layout-portrait.gen.ts:26:3                    
+LytExclusiveNode             type       src/state/lyt-layout-portrait.gen.ts:27:3                    
+LytExclusiveChild            type       src/state/lyt-layout-portrait.gen.ts:28:3                    
+LytNodeData                  type       src/state/lyt-layout-portrait.gen.ts:29:3                    
+LytChild                     type       src/state/lyt-layout-portrait.gen.ts:30:3                    
+LytDomain                    type       src/state/lyt-layout-types.ts:31:13                          
+LytFacet                     type       src/state/lyt-layout-types.ts:32:13                          
+LytContentClass              type       src/state/lyt-layout-types.ts:36:13                          
+LytActivityLevel             type       src/state/lyt-layout-types.ts:43:13                          
+LytBlackboxNode              interface  src/state/lyt-layout-types.ts:165:18                         
+LytExclusiveChild            interface  src/state/lyt-layout-types.ts:269:18                         
+LytAxis                      type       src/state/lyt-layout.gen.ts:20:3                             
+LytDomain                    type       src/state/lyt-layout.gen.ts:21:3                             
+LytFacet                     type       src/state/lyt-layout.gen.ts:22:3                             
+LytLeafNode                  type       src/state/lyt-layout.gen.ts:23:3                             
+LytBlackboxNode              type       src/state/lyt-layout.gen.ts:24:3                             
+LytExclusiveChild            type       src/state/lyt-layout.gen.ts:28:3                             
+LytRect                      interface  src/state/lyt-solved-layout-asis.gen.ts:14:18                
+LytSolveStatus               type       src/state/lyt-solved-layout-asis.gen.ts:21:13                
+LytScreenClass               interface  src/state/lyt-solved-layout-asis.gen.ts:23:18                
+OverlayKind                  type       src/state/overlay-contract.ts:34:13                          
+OverlayDismissal             interface  src/state/overlay-contract.ts:45:18                          
+RegistryLeaf                 type       src/store/schema.ts:48:13                                    
+Registry                     interface  src/store/schema.ts:49:18                                    
+MintingSettings              interface  src/store/schema.ts:72:18                                    
+NavigationSettings           interface  src/store/schema.ts:85:18                                    
+BundleCompressionScheme      type       src/store/schema.ts:124:13                                   
+ForestNavState               interface  src/store/schema.ts:1054:18                                  
+CardTreeNavState             interface  src/store/schema.ts:1083:18                                  
+SessionState                 interface  src/store/schema.ts:1108:18                                  
+KataExtra                    type       src/types.ts:82:3                                            
+KataPlayerExtra              type       src/types.ts:83:3                                            
+CapabilityAdvertisement      type       src/types.ts:86:3                                            
+StencilCoverRegion           type       src/types.ts:88:3                                            
+StencilCoverPlacement        type       src/types.ts:89:3                                            
+PvAnimationSettings          type       src/types.ts:94:3                                            
+PvAnnotation                 type       src/types.ts:95:3                                            
+PvMode                       type       src/types.ts:96:3                                            
+SupportedLocale              type       src/types.ts:100:15                                          
+PerBoard                     type       src/types.ts:108:3                                           
+SgfProperties                type       src/types.ts:138:3                                           
+GameMetadata                 type       src/types.ts:139:3                                           
+EnginePlayGameConfig         type       src/types.ts:144:3                                           
+AnalysisMode                 type       src/types.ts:150:3                                           
+EngineState                  type       src/types.ts:152:3                                           
+DistributionSeries           type       src/types.ts:166:3                                           
+NodePayload                  type       src/types.ts:167:3                                           
+EChartsTreeNode              type       src/types.ts:168:3                                           
+KnobWidget                   type       src/types.ts:176:3                                           
+KnobInputDecl                type       src/types.ts:177:3                                           
+KnobOutputDecl               type       src/types.ts:178:3                                           
+ClaimPolicy                  type       src/types.ts:182:3                                           
+QeuboErrorKind               type       src/types.ts:203:3                                           
+Holed                        type       src/types.ts:215:3                                           
+ReviewFeedback               type       src/types.ts:221:3                                           
+CardBatchParentRefCardId     type       src/types.ts:224:3                                           
+CardBatchParentRefIndex      type       src/types.ts:225:3                                           
+SharedCardMetadataPatch      type       src/types.ts:233:15                                          
+WorkspaceLoadState           type       src/types.ts:261:41                                          
+RegistryLeaf                 type       src/types.ts:265:3                                           
+Registry                     type       src/types.ts:266:3                                           
+MintingSettings              type       src/types.ts:269:3                                           
+NavigationSettings           type       src/types.ts:270:3                                           
+BundleCompressionScheme      type       src/types.ts:271:3                                           
+ForestNavState               type       src/types.ts:276:3                                           
+CardTreeNavState             type       src/types.ts:277:3                                           
+SessionState                 type       src/types.ts:279:3                                           
+paths                        interface  src/types/backend.ts:6:18                                    
+webhooks                     type       src/types/backend.ts:857:13                                  
+$defs                        type       src/types/backend.ts:2358:13                                 
+operations                   interface  src/types/backend.ts:2359:18                                 
+Holed                        type       src/types/cards.ts:213:13                                    
+ReviewFeedback               interface  src/types/cards.ts:298:18                                    
+CardBatchParentRefCardId     interface  src/types/cards.ts:339:18                                    
+CardBatchParentRefIndex      interface  src/types/cards.ts:342:18                                    
+AnalysisMode                 type       src/types/engine.ts:24:13                                    
+SgfProperties                type       src/types/game.ts:128:13                                     
+GameMetadata                 interface  src/types/game.ts:130:18                                     
+EnginePlayGameConfig         interface  src/types/game.ts:323:18                                     
+KnobWidget                   type       src/types/knobs.ts:82:13                                     
+KnobInputDecl                interface  src/types/knobs.ts:89:18                                     
+KnobOutputDecl               interface  src/types/knobs.ts:159:18                                    
+ClaimPolicy                  type       src/types/knobs.ts:253:13                                    
+Duplicate exports (2)
+anchoredAtVTerm|stableFractionLogV                                                       src/lib/stability-trajectory.ts
+SUBSCRIBER_PROJECTION_REDRAW_THROTTLE_MS|STABILITY_HEATMAP_REDRAW_THROTTLE_MS|DISTRIBU…  src/lib/timing.ts              

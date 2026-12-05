@@ -1,0 +1,9 @@
+{
+  "executable": "/usr/bin/node26",
+  "args": [
+    "-e",
+    "const major = Number(process.versions.node.split('.')[0]); if (major !== 26) { console.error('Frontend requires Node 26.x; found ' + process.version); process.exit(1); }"
+  ],
+  "cwd": "/home/bork/wt2/123/LengYue/frontend",
+  "timeoutMs": 1200000
+}

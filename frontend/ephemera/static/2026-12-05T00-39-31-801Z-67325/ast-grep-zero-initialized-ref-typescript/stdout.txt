@@ -1,0 +1,1538 @@
+[
+{
+  "text": "ref(0)",
+  "range": {
+    "byteOffset": {
+      "start": 2946,
+      "end": 2952
+    },
+    "start": {
+      "line": 65,
+      "column": 29
+    },
+    "end": {
+      "line": 65,
+      "column": 35
+    }
+  },
+  "file": "src/store/index.ts",
+  "lines": "export const boardsVersion = ref(0);",
+  "charCount": {
+    "leading": 29,
+    "trailing": 1
+  },
+  "language": "TypeScript",
+  "ruleId": "zero-initialized-ref",
+  "severity": "hint",
+  "note": null,
+  "message": "",
+  "labels": [
+    {
+      "text": "ref(0)",
+      "range": {
+        "byteOffset": {
+          "start": 2946,
+          "end": 2952
+        },
+        "start": {
+          "line": 65,
+          "column": 29
+        },
+        "end": {
+          "line": 65,
+          "column": 35
+        }
+      },
+      "style": "primary"
+    }
+  ]
+},
+{
+  "text": "ref(0)",
+  "range": {
+    "byteOffset": {
+      "start": 5038,
+      "end": 5044
+    },
+    "start": {
+      "line": 104,
+      "column": 30
+    },
+    "end": {
+      "line": 104,
+      "column": 36
+    }
+  },
+  "file": "src/store/index.ts",
+  "lines": "export const sessionVersion = ref(0);",
+  "charCount": {
+    "leading": 30,
+    "trailing": 1
+  },
+  "language": "TypeScript",
+  "ruleId": "zero-initialized-ref",
+  "severity": "hint",
+  "note": null,
+  "message": "",
+  "labels": [
+    {
+      "text": "ref(0)",
+      "range": {
+        "byteOffset": {
+          "start": 5038,
+          "end": 5044
+        },
+        "start": {
+          "line": 104,
+          "column": 30
+        },
+        "end": {
+          "line": 104,
+          "column": 36
+        }
+      },
+      "style": "primary"
+    }
+  ]
+},
+{
+  "text": "ref(0)",
+  "range": {
+    "byteOffset": {
+      "start": 6391,
+      "end": 6397
+    },
+    "start": {
+      "line": 136,
+      "column": 32
+    },
+    "end": {
+      "line": 136,
+      "column": 38
+    }
+  },
+  "file": "src/store/index.ts",
+  "lines": "export const boardsSetVersion = ref(0);",
+  "charCount": {
+    "leading": 32,
+    "trailing": 1
+  },
+  "language": "TypeScript",
+  "ruleId": "zero-initialized-ref",
+  "severity": "hint",
+  "note": null,
+  "message": "",
+  "labels": [
+    {
+      "text": "ref(0)",
+      "range": {
+        "byteOffset": {
+          "start": 6391,
+          "end": 6397
+        },
+        "start": {
+          "line": 136,
+          "column": 32
+        },
+        "end": {
+          "line": 136,
+          "column": 38
+        }
+      },
+      "style": "primary"
+    }
+  ]
+},
+{
+  "text": "ref(0)",
+  "range": {
+    "byteOffset": {
+      "start": 4720,
+      "end": 4726
+    },
+    "start": {
+      "line": 95,
+      "column": 8
+    },
+    "end": {
+      "line": 95,
+      "column": 14
+    }
+  },
+  "file": "src/state/analysis-ledger.ts",
+  "lines": "    v = ref(0);",
+  "charCount": {
+    "leading": 8,
+    "trailing": 1
+  },
+  "language": "TypeScript",
+  "ruleId": "zero-initialized-ref",
+  "severity": "hint",
+  "note": null,
+  "message": "",
+  "labels": [
+    {
+      "text": "ref(0)",
+      "range": {
+        "byteOffset": {
+          "start": 4720,
+          "end": 4726
+        },
+        "start": {
+          "line": 95,
+          "column": 8
+        },
+        "end": {
+          "line": 95,
+          "column": 14
+        }
+      },
+      "style": "primary"
+    }
+  ]
+},
+{
+  "text": "ref(0)",
+  "range": {
+    "byteOffset": {
+      "start": 2852,
+      "end": 2858
+    },
+    "start": {
+      "line": 65,
+      "column": 8
+    },
+    "end": {
+      "line": 65,
+      "column": 14
+    }
+  },
+  "file": "src/state/stability-trajectory-store.ts",
+  "lines": "    v = ref(0);",
+  "charCount": {
+    "leading": 8,
+    "trailing": 1
+  },
+  "language": "TypeScript",
+  "ruleId": "zero-initialized-ref",
+  "severity": "hint",
+  "note": null,
+  "message": "",
+  "labels": [
+    {
+      "text": "ref(0)",
+      "range": {
+        "byteOffset": {
+          "start": 2852,
+          "end": 2858
+        },
+        "start": {
+          "line": 65,
+          "column": 8
+        },
+        "end": {
+          "line": 65,
+          "column": 14
+        }
+      },
+      "style": "primary"
+    }
+  ]
+},
+{
+  "text": "ref(0)",
+  "range": {
+    "byteOffset": {
+      "start": 864,
+      "end": 870
+    },
+    "start": {
+      "line": 24,
+      "column": 19
+    },
+    "end": {
+      "line": 24,
+      "column": 25
+    }
+  },
+  "file": "tests/unit/composables/useVirtualRowList.test.ts",
+  "lines": "      scrollTopPx: ref(0),",
+  "charCount": {
+    "leading": 19,
+    "trailing": 1
+  },
+  "language": "TypeScript",
+  "ruleId": "zero-initialized-ref",
+  "severity": "hint",
+  "note": null,
+  "message": "",
+  "labels": [
+    {
+      "text": "ref(0)",
+      "range": {
+        "byteOffset": {
+          "start": 864,
+          "end": 870
+        },
+        "start": {
+          "line": 24,
+          "column": 19
+        },
+        "end": {
+          "line": 24,
+          "column": 25
+        }
+      },
+      "style": "primary"
+    }
+  ]
+},
+{
+  "text": "ref(0)",
+  "range": {
+    "byteOffset": {
+      "start": 1159,
+      "end": 1165
+    },
+    "start": {
+      "line": 34,
+      "column": 18
+    },
+    "end": {
+      "line": 34,
+      "column": 24
+    }
+  },
+  "file": "tests/unit/composables/useVirtualRowList.test.ts",
+  "lines": "      totalCount: ref(0),",
+  "charCount": {
+    "leading": 18,
+    "trailing": 1
+  },
+  "language": "TypeScript",
+  "ruleId": "zero-initialized-ref",
+  "severity": "hint",
+  "note": null,
+  "message": "",
+  "labels": [
+    {
+      "text": "ref(0)",
+      "range": {
+        "byteOffset": {
+          "start": 1159,
+          "end": 1165
+        },
+        "start": {
+          "line": 34,
+          "column": 18
+        },
+        "end": {
+          "line": 34,
+          "column": 24
+        }
+      },
+      "style": "primary"
+    }
+  ]
+},
+{
+  "text": "ref(0)",
+  "range": {
+    "byteOffset": {
+      "start": 1251,
+      "end": 1257
+    },
+    "start": {
+      "line": 37,
+      "column": 19
+    },
+    "end": {
+      "line": 37,
+      "column": 25
+    }
+  },
+  "file": "tests/unit/composables/useVirtualRowList.test.ts",
+  "lines": "      scrollTopPx: ref(0),",
+  "charCount": {
+    "leading": 19,
+    "trailing": 1
+  },
+  "language": "TypeScript",
+  "ruleId": "zero-initialized-ref",
+  "severity": "hint",
+  "note": null,
+  "message": "",
+  "labels": [
+    {
+      "text": "ref(0)",
+      "range": {
+        "byteOffset": {
+          "start": 1251,
+          "end": 1257
+        },
+        "start": {
+          "line": 37,
+          "column": 19
+        },
+        "end": {
+          "line": 37,
+          "column": 25
+        }
+      },
+      "style": "primary"
+    }
+  ]
+},
+{
+  "text": "ref(0)",
+  "range": {
+    "byteOffset": {
+      "start": 1573,
+      "end": 1579
+    },
+    "start": {
+      "line": 49,
+      "column": 19
+    },
+    "end": {
+      "line": 49,
+      "column": 25
+    }
+  },
+  "file": "tests/unit/composables/useVirtualRowList.test.ts",
+  "lines": "      scrollTopPx: ref(0),",
+  "charCount": {
+    "leading": 19,
+    "trailing": 1
+  },
+  "language": "TypeScript",
+  "ruleId": "zero-initialized-ref",
+  "severity": "hint",
+  "note": null,
+  "message": "",
+  "labels": [
+    {
+      "text": "ref(0)",
+      "range": {
+        "byteOffset": {
+          "start": 1573,
+          "end": 1579
+        },
+        "start": {
+          "line": 49,
+          "column": 19
+        },
+        "end": {
+          "line": 49,
+          "column": 25
+        }
+      },
+      "style": "primary"
+    }
+  ]
+},
+{
+  "text": "ref(0)",
+  "range": {
+    "byteOffset": {
+      "start": 1990,
+      "end": 1996
+    },
+    "start": {
+      "line": 63,
+      "column": 19
+    },
+    "end": {
+      "line": 63,
+      "column": 25
+    }
+  },
+  "file": "tests/unit/composables/useVirtualRowList.test.ts",
+  "lines": "      scrollTopPx: ref(0),",
+  "charCount": {
+    "leading": 19,
+    "trailing": 1
+  },
+  "language": "TypeScript",
+  "ruleId": "zero-initialized-ref",
+  "severity": "hint",
+  "note": null,
+  "message": "",
+  "labels": [
+    {
+      "text": "ref(0)",
+      "range": {
+        "byteOffset": {
+          "start": 1990,
+          "end": 1996
+        },
+        "start": {
+          "line": 63,
+          "column": 19
+        },
+        "end": {
+          "line": 63,
+          "column": 25
+        }
+      },
+      "style": "primary"
+    }
+  ]
+},
+{
+  "text": "ref(0)",
+  "range": {
+    "byteOffset": {
+      "start": 2656,
+      "end": 2662
+    },
+    "start": {
+      "line": 85,
+      "column": 24
+    },
+    "end": {
+      "line": 85,
+      "column": 30
+    }
+  },
+  "file": "tests/unit/composables/useVirtualRowList.test.ts",
+  "lines": "    const scrollTopPx = ref(0);",
+  "charCount": {
+    "leading": 24,
+    "trailing": 1
+  },
+  "language": "TypeScript",
+  "ruleId": "zero-initialized-ref",
+  "severity": "hint",
+  "note": null,
+  "message": "",
+  "labels": [
+    {
+      "text": "ref(0)",
+      "range": {
+        "byteOffset": {
+          "start": 2656,
+          "end": 2662
+        },
+        "start": {
+          "line": 85,
+          "column": 24
+        },
+        "end": {
+          "line": 85,
+          "column": 30
+        }
+      },
+      "style": "primary"
+    }
+  ]
+},
+{
+  "text": "ref(0)",
+  "range": {
+    "byteOffset": {
+      "start": 3654,
+      "end": 3660
+    },
+    "start": {
+      "line": 118,
+      "column": 19
+    },
+    "end": {
+      "line": 118,
+      "column": 25
+    }
+  },
+  "file": "tests/unit/composables/useVirtualRowList.test.ts",
+  "lines": "      scrollTopPx: ref(0),",
+  "charCount": {
+    "leading": 19,
+    "trailing": 1
+  },
+  "language": "TypeScript",
+  "ruleId": "zero-initialized-ref",
+  "severity": "hint",
+  "note": null,
+  "message": "",
+  "labels": [
+    {
+      "text": "ref(0)",
+      "range": {
+        "byteOffset": {
+          "start": 3654,
+          "end": 3660
+        },
+        "start": {
+          "line": 118,
+          "column": 19
+        },
+        "end": {
+          "line": 118,
+          "column": 25
+        }
+      },
+      "style": "primary"
+    }
+  ]
+},
+{
+  "text": "ref(0)",
+  "range": {
+    "byteOffset": {
+      "start": 3933,
+      "end": 3939
+    },
+    "start": {
+      "line": 129,
+      "column": 19
+    },
+    "end": {
+      "line": 129,
+      "column": 25
+    }
+  },
+  "file": "tests/unit/composables/useVirtualRowList.test.ts",
+  "lines": "      scrollTopPx: ref(0),",
+  "charCount": {
+    "leading": 19,
+    "trailing": 1
+  },
+  "language": "TypeScript",
+  "ruleId": "zero-initialized-ref",
+  "severity": "hint",
+  "note": null,
+  "message": "",
+  "labels": [
+    {
+      "text": "ref(0)",
+      "range": {
+        "byteOffset": {
+          "start": 3933,
+          "end": 3939
+        },
+        "start": {
+          "line": 129,
+          "column": 19
+        },
+        "end": {
+          "line": 129,
+          "column": 25
+        }
+      },
+      "style": "primary"
+    }
+  ]
+},
+{
+  "text": "ref(0)",
+  "range": {
+    "byteOffset": {
+      "start": 4335,
+      "end": 4341
+    },
+    "start": {
+      "line": 142,
+      "column": 19
+    },
+    "end": {
+      "line": 142,
+      "column": 25
+    }
+  },
+  "file": "tests/unit/composables/useVirtualRowList.test.ts",
+  "lines": "      scrollTopPx: ref(0),",
+  "charCount": {
+    "leading": 19,
+    "trailing": 1
+  },
+  "language": "TypeScript",
+  "ruleId": "zero-initialized-ref",
+  "severity": "hint",
+  "note": null,
+  "message": "",
+  "labels": [
+    {
+      "text": "ref(0)",
+      "range": {
+        "byteOffset": {
+          "start": 4335,
+          "end": 4341
+        },
+        "start": {
+          "line": 142,
+          "column": 19
+        },
+        "end": {
+          "line": 142,
+          "column": 25
+        }
+      },
+      "style": "primary"
+    }
+  ]
+},
+{
+  "text": "ref(0)",
+  "range": {
+    "byteOffset": {
+      "start": 5451,
+      "end": 5457
+    },
+    "start": {
+      "line": 181,
+      "column": 19
+    },
+    "end": {
+      "line": 181,
+      "column": 25
+    }
+  },
+  "file": "tests/unit/composables/useVirtualRowList.test.ts",
+  "lines": "      scrollTopPx: ref(0),",
+  "charCount": {
+    "leading": 19,
+    "trailing": 1
+  },
+  "language": "TypeScript",
+  "ruleId": "zero-initialized-ref",
+  "severity": "hint",
+  "note": null,
+  "message": "",
+  "labels": [
+    {
+      "text": "ref(0)",
+      "range": {
+        "byteOffset": {
+          "start": 5451,
+          "end": 5457
+        },
+        "start": {
+          "line": 181,
+          "column": 19
+        },
+        "end": {
+          "line": 181,
+          "column": 25
+        }
+      },
+      "style": "primary"
+    }
+  ]
+},
+{
+  "text": "ref(0)",
+  "range": {
+    "byteOffset": {
+      "start": 3169,
+      "end": 3175
+    },
+    "start": {
+      "line": 66,
+      "column": 31
+    },
+    "end": {
+      "line": 66,
+      "column": 37
+    }
+  },
+  "file": "src/services/api-client.ts",
+  "lines": "const _authSessionRejections = ref(0);",
+  "charCount": {
+    "leading": 31,
+    "trailing": 1
+  },
+  "language": "TypeScript",
+  "ruleId": "zero-initialized-ref",
+  "severity": "hint",
+  "note": null,
+  "message": "",
+  "labels": [
+    {
+      "text": "ref(0)",
+      "range": {
+        "byteOffset": {
+          "start": 3169,
+          "end": 3175
+        },
+        "start": {
+          "line": 66,
+          "column": 31
+        },
+        "end": {
+          "line": 66,
+          "column": 37
+        }
+      },
+      "style": "primary"
+    }
+  ]
+},
+{
+  "text": "ref(0)",
+  "range": {
+    "byteOffset": {
+      "start": 6631,
+      "end": 6637
+    },
+    "start": {
+      "line": 130,
+      "column": 20
+    },
+    "end": {
+      "line": 130,
+      "column": 26
+    }
+  },
+  "file": "src/composables/useSetupWizard.ts",
+  "lines": "  const stepIndex = ref(0);",
+  "charCount": {
+    "leading": 20,
+    "trailing": 1
+  },
+  "language": "TypeScript",
+  "ruleId": "zero-initialized-ref",
+  "severity": "hint",
+  "note": null,
+  "message": "",
+  "labels": [
+    {
+      "text": "ref(0)",
+      "range": {
+        "byteOffset": {
+          "start": 6631,
+          "end": 6637
+        },
+        "start": {
+          "line": 130,
+          "column": 20
+        },
+        "end": {
+          "line": 130,
+          "column": 26
+        }
+      },
+      "style": "primary"
+    }
+  ]
+},
+{
+  "text": "ref(0)",
+  "range": {
+    "byteOffset": {
+      "start": 7288,
+      "end": 7294
+    },
+    "start": {
+      "line": 173,
+      "column": 13
+    },
+    "end": {
+      "line": 173,
+      "column": 19
+    }
+  },
+  "file": "src/composables/useQueryTelemetry.ts",
+  "lines": "const tick = ref(0);",
+  "charCount": {
+    "leading": 13,
+    "trailing": 1
+  },
+  "language": "TypeScript",
+  "ruleId": "zero-initialized-ref",
+  "severity": "hint",
+  "note": null,
+  "message": "",
+  "labels": [
+    {
+      "text": "ref(0)",
+      "range": {
+        "byteOffset": {
+          "start": 7288,
+          "end": 7294
+        },
+        "start": {
+          "line": 173,
+          "column": 13
+        },
+        "end": {
+          "line": 173,
+          "column": 19
+        }
+      },
+      "style": "primary"
+    }
+  ]
+},
+{
+  "text": "ref(0)",
+  "range": {
+    "byteOffset": {
+      "start": 5375,
+      "end": 5381
+    },
+    "start": {
+      "line": 94,
+      "column": 36
+    },
+    "end": {
+      "line": 94,
+      "column": 42
+    }
+  },
+  "file": "src/composables/useModalKeyboard.ts",
+  "lines": "const openModalCount: Ref<number> = ref(0);",
+  "charCount": {
+    "leading": 36,
+    "trailing": 1
+  },
+  "language": "TypeScript",
+  "ruleId": "zero-initialized-ref",
+  "severity": "hint",
+  "note": null,
+  "message": "",
+  "labels": [
+    {
+      "text": "ref(0)",
+      "range": {
+        "byteOffset": {
+          "start": 5375,
+          "end": 5381
+        },
+        "start": {
+          "line": 94,
+          "column": 36
+        },
+        "end": {
+          "line": 94,
+          "column": 42
+        }
+      },
+      "style": "primary"
+    }
+  ]
+},
+{
+  "text": "ref(0)",
+  "range": {
+    "byteOffset": {
+      "start": 2524,
+      "end": 2530
+    },
+    "start": {
+      "line": 47,
+      "column": 34
+    },
+    "end": {
+      "line": 47,
+      "column": 40
+    }
+  },
+  "file": "src/composables/useMintDialogSignal.ts",
+  "lines": "const requestCount: Ref<number> = ref(0);",
+  "charCount": {
+    "leading": 34,
+    "trailing": 1
+  },
+  "language": "TypeScript",
+  "ruleId": "zero-initialized-ref",
+  "severity": "hint",
+  "note": null,
+  "message": "",
+  "labels": [
+    {
+      "text": "ref(0)",
+      "range": {
+        "byteOffset": {
+          "start": 2524,
+          "end": 2530
+        },
+        "start": {
+          "line": 47,
+          "column": 34
+        },
+        "end": {
+          "line": 47,
+          "column": 40
+        }
+      },
+      "style": "primary"
+    }
+  ]
+},
+{
+  "text": "ref(0)",
+  "range": {
+    "byteOffset": {
+      "start": 4287,
+      "end": 4293
+    },
+    "start": {
+      "line": 107,
+      "column": 24
+    },
+    "end": {
+      "line": 107,
+      "column": 30
+    }
+  },
+  "file": "src/composables/library/useLibraryPreview.ts",
+  "lines": "  const scrubPosition = ref(0);",
+  "charCount": {
+    "leading": 24,
+    "trailing": 1
+  },
+  "language": "TypeScript",
+  "ruleId": "zero-initialized-ref",
+  "severity": "hint",
+  "note": null,
+  "message": "",
+  "labels": [
+    {
+      "text": "ref(0)",
+      "range": {
+        "byteOffset": {
+          "start": 4287,
+          "end": 4293
+        },
+        "start": {
+          "line": 107,
+          "column": 24
+        },
+        "end": {
+          "line": 107,
+          "column": 30
+        }
+      },
+      "style": "primary"
+    }
+  ]
+},
+{
+  "text": "ref(0)",
+  "range": {
+    "byteOffset": {
+      "start": 3208,
+      "end": 3214
+    },
+    "start": {
+      "line": 74,
+      "column": 20
+    },
+    "end": {
+      "line": 74,
+      "column": 26
+    }
+  },
+  "file": "src/composables/chrome/useVirtualList.ts",
+  "lines": "  const scrollTop = ref(0);",
+  "charCount": {
+    "leading": 20,
+    "trailing": 1
+  },
+  "language": "TypeScript",
+  "ruleId": "zero-initialized-ref",
+  "severity": "hint",
+  "note": null,
+  "message": "",
+  "labels": [
+    {
+      "text": "ref(0)",
+      "range": {
+        "byteOffset": {
+          "start": 3208,
+          "end": 3214
+        },
+        "start": {
+          "line": 74,
+          "column": 20
+        },
+        "end": {
+          "line": 74,
+          "column": 26
+        }
+      },
+      "style": "primary"
+    }
+  ]
+},
+{
+  "text": "ref(0)",
+  "range": {
+    "byteOffset": {
+      "start": 3236,
+      "end": 3242
+    },
+    "start": {
+      "line": 75,
+      "column": 20
+    },
+    "end": {
+      "line": 75,
+      "column": 26
+    }
+  },
+  "file": "src/composables/chrome/useVirtualList.ts",
+  "lines": "  const viewportH = ref(0);",
+  "charCount": {
+    "leading": 20,
+    "trailing": 1
+  },
+  "language": "TypeScript",
+  "ruleId": "zero-initialized-ref",
+  "severity": "hint",
+  "note": null,
+  "message": "",
+  "labels": [
+    {
+      "text": "ref(0)",
+      "range": {
+        "byteOffset": {
+          "start": 3236,
+          "end": 3242
+        },
+        "start": {
+          "line": 75,
+          "column": 20
+        },
+        "end": {
+          "line": 75,
+          "column": 26
+        }
+      },
+      "style": "primary"
+    }
+  ]
+},
+{
+  "text": "ref(0)",
+  "range": {
+    "byteOffset": {
+      "start": 36530,
+      "end": 36536
+    },
+    "start": {
+      "line": 675,
+      "column": 21
+    },
+    "end": {
+      "line": 675,
+      "column": 27
+    }
+  },
+  "file": "src/composables/chrome/useResizablePanel.ts",
+  "lines": "  const rowWidthPx = ref(0);",
+  "charCount": {
+    "leading": 21,
+    "trailing": 1
+  },
+  "language": "TypeScript",
+  "ruleId": "zero-initialized-ref",
+  "severity": "hint",
+  "note": null,
+  "message": "",
+  "labels": [
+    {
+      "text": "ref(0)",
+      "range": {
+        "byteOffset": {
+          "start": 36530,
+          "end": 36536
+        },
+        "start": {
+          "line": 675,
+          "column": 21
+        },
+        "end": {
+          "line": 675,
+          "column": 27
+        }
+      },
+      "style": "primary"
+    }
+  ]
+},
+{
+  "text": "ref(0)",
+  "range": {
+    "byteOffset": {
+      "start": 36560,
+      "end": 36566
+    },
+    "start": {
+      "line": 676,
+      "column": 22
+    },
+    "end": {
+      "line": 676,
+      "column": 28
+    }
+  },
+  "file": "src/composables/chrome/useResizablePanel.ts",
+  "lines": "  const rowHeightPx = ref(0);",
+  "charCount": {
+    "leading": 22,
+    "trailing": 1
+  },
+  "language": "TypeScript",
+  "ruleId": "zero-initialized-ref",
+  "severity": "hint",
+  "note": null,
+  "message": "",
+  "labels": [
+    {
+      "text": "ref(0)",
+      "range": {
+        "byteOffset": {
+          "start": 36560,
+          "end": 36566
+        },
+        "start": {
+          "line": 676,
+          "column": 22
+        },
+        "end": {
+          "line": 676,
+          "column": 28
+        }
+      },
+      "style": "primary"
+    }
+  ]
+},
+{
+  "text": "ref(0)",
+  "range": {
+    "byteOffset": {
+      "start": 41193,
+      "end": 41199
+    },
+    "start": {
+      "line": 757,
+      "column": 28
+    },
+    "end": {
+      "line": 757,
+      "column": 34
+    }
+  },
+  "file": "src/composables/chrome/useResizablePanel.ts",
+  "lines": "  const sideColumnWidthPx = ref(0);",
+  "charCount": {
+    "leading": 28,
+    "trailing": 1
+  },
+  "language": "TypeScript",
+  "ruleId": "zero-initialized-ref",
+  "severity": "hint",
+  "note": null,
+  "message": "",
+  "labels": [
+    {
+      "text": "ref(0)",
+      "range": {
+        "byteOffset": {
+          "start": 41193,
+          "end": 41199
+        },
+        "start": {
+          "line": 757,
+          "column": 28
+        },
+        "end": {
+          "line": 757,
+          "column": 34
+        }
+      },
+      "style": "primary"
+    }
+  ]
+},
+{
+  "text": "ref(0)",
+  "range": {
+    "byteOffset": {
+      "start": 7526,
+      "end": 7532
+    },
+    "start": {
+      "line": 130,
+      "column": 22
+    },
+    "end": {
+      "line": 130,
+      "column": 28
+    }
+  },
+  "file": "src/composables/chrome/useEngineControlsRealization.ts",
+  "lines": "  const rowHeightPx = ref(0);",
+  "charCount": {
+    "leading": 22,
+    "trailing": 1
+  },
+  "language": "TypeScript",
+  "ruleId": "zero-initialized-ref",
+  "severity": "hint",
+  "note": null,
+  "message": "",
+  "labels": [
+    {
+      "text": "ref(0)",
+      "range": {
+        "byteOffset": {
+          "start": 7526,
+          "end": 7532
+        },
+        "start": {
+          "line": 130,
+          "column": 22
+        },
+        "end": {
+          "line": 130,
+          "column": 28
+        }
+      },
+      "style": "primary"
+    }
+  ]
+},
+{
+  "text": "ref(0)",
+  "range": {
+    "byteOffset": {
+      "start": 7553,
+      "end": 7559
+    },
+    "start": {
+      "line": 131,
+      "column": 19
+    },
+    "end": {
+      "line": 131,
+      "column": 25
+    }
+  },
+  "file": "src/composables/chrome/useEngineControlsRealization.ts",
+  "lines": "  const rowGapPx = ref(0);",
+  "charCount": {
+    "leading": 19,
+    "trailing": 1
+  },
+  "language": "TypeScript",
+  "ruleId": "zero-initialized-ref",
+  "severity": "hint",
+  "note": null,
+  "message": "",
+  "labels": [
+    {
+      "text": "ref(0)",
+      "range": {
+        "byteOffset": {
+          "start": 7553,
+          "end": 7559
+        },
+        "start": {
+          "line": 131,
+          "column": 19
+        },
+        "end": {
+          "line": 131,
+          "column": 25
+        }
+      },
+      "style": "primary"
+    }
+  ]
+},
+{
+  "text": "ref(0)",
+  "range": {
+    "byteOffset": {
+      "start": 10026,
+      "end": 10032
+    },
+    "start": {
+      "line": 173,
+      "column": 18
+    },
+    "end": {
+      "line": 173,
+      "column": 24
+    }
+  },
+  "file": "src/composables/chrome/useElementWidth.ts",
+  "lines": "  const widthPx = ref(0);",
+  "charCount": {
+    "leading": 18,
+    "trailing": 1
+  },
+  "language": "TypeScript",
+  "ruleId": "zero-initialized-ref",
+  "severity": "hint",
+  "note": null,
+  "message": "",
+  "labels": [
+    {
+      "text": "ref(0)",
+      "range": {
+        "byteOffset": {
+          "start": 10026,
+          "end": 10032
+        },
+        "start": {
+          "line": 173,
+          "column": 18
+        },
+        "end": {
+          "line": 173,
+          "column": 24
+        }
+      },
+      "style": "primary"
+    }
+  ]
+},
+{
+  "text": "ref(0)",
+  "range": {
+    "byteOffset": {
+      "start": 3407,
+      "end": 3413
+    },
+    "start": {
+      "line": 73,
+      "column": 18
+    },
+    "end": {
+      "line": 73,
+      "column": 24
+    }
+  },
+  "file": "src/composables/chrome/useContainerAspectOrientation.ts",
+  "lines": "  const widthPx = ref(0);",
+  "charCount": {
+    "leading": 18,
+    "trailing": 1
+  },
+  "language": "TypeScript",
+  "ruleId": "zero-initialized-ref",
+  "severity": "hint",
+  "note": null,
+  "message": "",
+  "labels": [
+    {
+      "text": "ref(0)",
+      "range": {
+        "byteOffset": {
+          "start": 3407,
+          "end": 3413
+        },
+        "start": {
+          "line": 73,
+          "column": 18
+        },
+        "end": {
+          "line": 73,
+          "column": 24
+        }
+      },
+      "style": "primary"
+    }
+  ]
+},
+{
+  "text": "ref(0)",
+  "range": {
+    "byteOffset": {
+      "start": 3434,
+      "end": 3440
+    },
+    "start": {
+      "line": 74,
+      "column": 19
+    },
+    "end": {
+      "line": 74,
+      "column": 25
+    }
+  },
+  "file": "src/composables/chrome/useContainerAspectOrientation.ts",
+  "lines": "  const heightPx = ref(0);",
+  "charCount": {
+    "leading": 19,
+    "trailing": 1
+  },
+  "language": "TypeScript",
+  "ruleId": "zero-initialized-ref",
+  "severity": "hint",
+  "note": null,
+  "message": "",
+  "labels": [
+    {
+      "text": "ref(0)",
+      "range": {
+        "byteOffset": {
+          "start": 3434,
+          "end": 3440
+        },
+        "start": {
+          "line": 74,
+          "column": 19
+        },
+        "end": {
+          "line": 74,
+          "column": 25
+        }
+      },
+      "style": "primary"
+    }
+  ]
+},
+{
+  "text": "ref(0)",
+  "range": {
+    "byteOffset": {
+      "start": 1093,
+      "end": 1099
+    },
+    "start": {
+      "line": 25,
+      "column": 34
+    },
+    "end": {
+      "line": 25,
+      "column": 40
+    }
+  },
+  "file": "src/composables/board/usePassSignal.ts",
+  "lines": "const requestCount: Ref<number> = ref(0);",
+  "charCount": {
+    "leading": 34,
+    "trailing": 1
+  },
+  "language": "TypeScript",
+  "ruleId": "zero-initialized-ref",
+  "severity": "hint",
+  "note": null,
+  "message": "",
+  "labels": [
+    {
+      "text": "ref(0)",
+      "range": {
+        "byteOffset": {
+          "start": 1093,
+          "end": 1099
+        },
+        "start": {
+          "line": 25,
+          "column": 34
+        },
+        "end": {
+          "line": 25,
+          "column": 40
+        }
+      },
+      "style": "primary"
+    }
+  ]
+}
+]

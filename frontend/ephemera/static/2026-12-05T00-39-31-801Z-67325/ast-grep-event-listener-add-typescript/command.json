@@ -1,0 +1,20 @@
+{
+  "executable": "npm",
+  "args": [
+    "exec",
+    "--yes",
+    "--package=@ast-grep/cli@0.51.3",
+    "--",
+    "ast-grep",
+    "scan",
+    "--rule",
+    "ephemera/static/2026-12-05T00-39-31-801Z-67325/ast-grep/rules/event-listener-add-typescript.yml",
+    "--json=pretty",
+    "--inspect",
+    "summary",
+    "src",
+    "tests"
+  ],
+  "cwd": "/home/bork/wt2/123/LengYue/frontend",
+  "timeoutMs": 1200000
+}

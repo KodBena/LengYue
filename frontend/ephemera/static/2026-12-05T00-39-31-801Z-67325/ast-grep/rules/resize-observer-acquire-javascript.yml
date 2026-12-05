@@ -1,0 +1,4 @@
+id: resize-observer-acquire
+language: JavaScript
+rule:
+  pattern: new ResizeObserver($CALLBACK)

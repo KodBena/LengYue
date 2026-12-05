@@ -1,0 +1,4 @@
+id: promise-construction
+language: TypeScript
+rule:
+  pattern: new Promise($EXECUTOR)

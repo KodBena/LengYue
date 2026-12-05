@@ -1,0 +1,4 @@
+id: zero-initialized-ref
+language: JavaScript
+rule:
+  pattern: ref(0)

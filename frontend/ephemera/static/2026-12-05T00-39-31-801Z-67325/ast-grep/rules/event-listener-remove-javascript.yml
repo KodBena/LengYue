@@ -1,0 +1,4 @@
+id: event-listener-remove
+language: JavaScript
+rule:
+  pattern: $TARGET.removeEventListener($$$ARGS)

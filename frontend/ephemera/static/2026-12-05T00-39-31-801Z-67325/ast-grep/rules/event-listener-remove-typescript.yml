@@ -1,0 +1,4 @@
+id: event-listener-remove
+language: TypeScript
+rule:
+  pattern: $TARGET.removeEventListener($$$ARGS)
