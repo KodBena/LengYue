@@ -9,8 +9,8 @@
  * tore down `exploration.value`/`phase.value` out from under the pending
  * promise — orphaning the walk (it kept mutating the board and adding
  * selection marks) with no reachable discard path once it eventually
- * resolved. ModalShell now supplies the shared completed-click gesture;
- * this test exercises the same guard through that shell contract.
+ * resolved. ModalShell now supplies the shared pointer-origin/release
+ * gesture; this test exercises the phase guard through that shell contract.
  *
  * Updated for the batch card-minting affordance (ledger rows
  * 926/957/1008): `LearnPathModal` no longer has its own "Mint All"
@@ -50,8 +50,9 @@ beforeEach(() => {
 });
 
 describe('LearnPathModal — backdrop close guard during an in-flight explore()', () => {
-  it('absorbs a backdrop click while exploring — no teardown, walk stays reachable', async () => {
+  it('absorbs a backdrop pointer gesture while exploring — no teardown, walk stays reachable', async () => {
     const wrapper = mount(LearnPathModal, { global: { plugins: [i18n] } });
+    onTestFinished(() => wrapper.unmount());
     const vm = wrapper.vm as unknown as { open: (b: BoardId) => void };
     vm.open('board-a' as BoardId);
     await wrapper.vm.$nextTick();
@@ -83,9 +84,8 @@ describe('LearnPathModal — backdrop close guard during an in-flight explore()'
     expect(wrapper.find('.result-box').exists()).toBe(true);
     expect(wrapper.text()).toContain('1');
 
-    // A SECOND backdrop click, now that the phase has landed on
-    // 'explored', works normally — the guard only blocks mid-flight.
-    const backdrop = wrapper.find('.modal-backdrop');
+    // A SECOND gesture, now that the phase has landed on 'explored',
+    // works normally — the guard only blocks mid-flight.
     await backdrop.trigger('pointerdown', { pointerId: 11, isPrimary: true, button: 0 });
     await backdrop.trigger('pointerup', { pointerId: 11, isPrimary: true, button: 0 });
     await flushPromises();
@@ -95,6 +95,7 @@ describe('LearnPathModal — backdrop close guard during an in-flight explore()'
 
   it('the footer Close button remains the equivalent disabled affordance during exploring', async () => {
     const wrapper = mount(LearnPathModal, { global: { plugins: [i18n] } });
+    onTestFinished(() => wrapper.unmount());
     const vm = wrapper.vm as unknown as { open: (b: BoardId) => void };
     vm.open('board-a' as BoardId);
     await wrapper.vm.$nextTick();
