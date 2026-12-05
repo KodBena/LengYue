@@ -91,3 +91,11 @@
 - **Type question — pending source review:** identify the generalized duplicate-conversion defect and the exact typed boundary, including the treatment of non-Error values and hostile/throwing string coercion. No implementation contract is claimed settled yet.
 - **Operational question — pending history/source review:** establish why multiple owners each authored the conversion rather than importing a common pure boundary. No causal account is claimed settled yet.
 - Next: finish end-to-end reading of governing frontend/test guidance and applicable ADRs; inspect full source for each in-scope candidate and existing test conventions; settle and record the two reflex answers and contract before editing code.
+
+
+### 2026-12-05 — scope interpretation: no presumption in favor of legacy special cases
+
+- The maintainer reinforced the work order's consistency rule: a caller-specific or historically existing variation is not, by itself, justification for leaving it unrefactored. The default is to investigate and remediate accidental inconsistency.
+- For WU-01, each candidate that remains outside the shared message-extraction contract needs an explicit, evidence-backed disposition: identify its genuinely distinct contract/behavior, the reason that distinction is necessary, and the source/test/history evidence supporting it. “Different call site,” “special purpose,” or “pre-existing” is not sufficient.
+- This is not permission to flatten distinct error semantics. Error identity/classification, wrapping/rethrow, deduplication keys, and pure message extraction are different *candidate contracts*; inspect their consumers and witnesses. Any distinct contract that is correct and required may remain, but only after its necessity is demonstrated. An accidental difference in message conversion is to be corrected, not enshrined as an exception.
+- No implementation change is made by this clarification. WU-01 remains in progress and its completion checkbox remains unchecked.
