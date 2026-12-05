@@ -13,7 +13,7 @@
  *
  * License: Public Domain (The Unlicense)
  */
-import { computed, ref, useSlots } from 'vue';
+import { computed, ref, useSlots, watch } from 'vue';
 import { useModalKeyboard } from '../../composables/useModalKeyboard';
 import type {
   ModalAccessibleName,
@@ -36,6 +36,12 @@ const props = withDefaults(defineProps<{
   presentation: 'dialog',
 });
 
+type BackdropPointerGesture =
+  | { readonly kind: 'idle' }
+  | { readonly kind: 'pressed-on-backdrop'; readonly pointerId: number };
+
+const backdropPointerGesture = ref<BackdropPointerGesture>({ kind: 'idle' });
+
 const slots = useSlots();
 
 if (!slots.footer) {
@@ -47,10 +53,53 @@ const emit = defineEmits<{
 }>();
 
 const dialogRef = ref<HTMLElement | null>(null);
+
+function dismiss(): void {
+  backdropPointerGesture.value = { kind: 'idle' };
+  emit('dismiss');
+}
+
+function beginBackdropPointer(event: PointerEvent): void {
+  if (
+    event.target !== event.currentTarget ||
+    !event.isPrimary ||
+    event.button !== 0
+  ) {
+    return;
+  }
+  backdropPointerGesture.value = {
+    kind: 'pressed-on-backdrop',
+    pointerId: event.pointerId,
+  };
+}
+
+function finishBackdropPointer(event: PointerEvent): void {
+  const gesture = backdropPointerGesture.value;
+  if (gesture.kind !== 'pressed-on-backdrop' || gesture.pointerId !== event.pointerId) return;
+
+  backdropPointerGesture.value = { kind: 'idle' };
+  // Pointer capture (notably for touch) may retarget pointerup to the
+  // original backdrop. Hit-test the physical release point to distinguish
+  // a release over the dialog from one that actually ends on empty backdrop.
+  const releaseTarget = document.elementFromPoint(event.clientX, event.clientY) ?? event.target;
+  if (releaseTarget === event.currentTarget) dismiss();
+}
+
+function cancelBackdropPointer(event: PointerEvent): void {
+  const gesture = backdropPointerGesture.value;
+  if (gesture.kind === 'pressed-on-backdrop' && gesture.pointerId === event.pointerId) {
+    backdropPointerGesture.value = { kind: 'idle' };
+  }
+}
+
+watch(() => props.open, (open) => {
+  if (!open) backdropPointerGesture.value = { kind: 'idle' };
+});
+
 const stackPosition = useModalKeyboard(
   dialogRef,
   computed(() => props.open),
-  () => emit('dismiss'),
+  dismiss,
 );
 </script>
 
@@ -60,7 +109,9 @@ const stackPosition = useModalKeyboard(
       v-if="props.open"
       class="modal-backdrop"
       :style="{ '--modal-stack-index': stackPosition.kind === 'active' ? stackPosition.index : 0 }"
-      @click.self="emit('dismiss')"
+      @pointerdown.self="beginBackdropPointer"
+      @pointerup="finishBackdropPointer"
+      @pointercancel="cancelBackdropPointer"
     >
       <section
         ref="dialogRef"
@@ -93,7 +144,7 @@ const stackPosition = useModalKeyboard(
             :aria-label="props.closePolicy.label"
             :title="props.closePolicy.label"
             :disabled="props.closePolicy.disabled"
-            @click="emit('dismiss')"
+            @click="dismiss"
           >×</button>
         </header>
 

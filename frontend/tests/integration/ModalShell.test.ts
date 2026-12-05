@@ -77,6 +77,42 @@ describe('ModalShell structure and accessibility', () => {
     expect(wrapper.find('.close-btn').exists()).toBe(false);
   });
 
+type ModalPointerEventName = 'pointerdown' | 'pointerup' | 'pointercancel';
+
+function dispatchPointer(
+  target: Element,
+  name: ModalPointerEventName,
+  pointerId: number,
+): void {
+  const event = new Event(name, { bubbles: true, cancelable: true });
+  Object.defineProperties(event, {
+    pointerId: { value: pointerId },
+    isPrimary: { value: true },
+    button: { value: 0 },
+    clientX: { value: 10 },
+    clientY: { value: 10 },
+  });
+  target.dispatchEvent(event);
+}
+
+function withHitTestTarget<T>(target: Element, run: () => T): T {
+  const original = Object.getOwnPropertyDescriptor(document, 'elementFromPoint');
+  Object.defineProperty(document, 'elementFromPoint', {
+    configurable: true,
+    writable: true,
+    value: () => target,
+  });
+  try {
+    return run();
+  } finally {
+    if (original) {
+      Object.defineProperty(document, 'elementFromPoint', original);
+    } else {
+      Reflect.deleteProperty(document, 'elementFromPoint');
+    }
+  }
+}
+
   it('dismisses on close-button or completed backdrop click, not pointer-down or dialog content', async () => {
     const wrapper = mountShell();
     await wrapper.get('.modal-body').trigger('click');
@@ -86,6 +122,49 @@ describe('ModalShell structure and accessibility', () => {
     await wrapper.get('.close-btn').trigger('click');
     await wrapper.get('.modal-backdrop').trigger('click');
     expect(wrapper.emitted('dismiss')).toHaveLength(2);
+  });
+
+  it('dismisses only when the primary pointer starts and physically releases on the backdrop', () => {
+    const wrapper = mountShell();
+    const backdrop = wrapper.get('.modal-backdrop').element;
+    withHitTestTarget(backdrop, () => {
+      dispatchPointer(backdrop, 'pointerdown', 1);
+      dispatchPointer(backdrop, 'pointerup', 1);
+    });
+    expect(wrapper.emitted('dismiss')).toHaveLength(1);
+  });
+
+  it('does not dismiss when a backdrop press releases over the dialog, even if pointerup is retargeted', () => {
+    const wrapper = mountShell();
+    const backdrop = wrapper.get('.modal-backdrop').element;
+    const dialog = wrapper.get('[role="dialog"]').element;
+
+    // Simulate pointer capture: pointerup is dispatched to the backdrop,
+    // but the hit-test says the pointer physically ended over the dialog.
+    withHitTestTarget(dialog, () => {
+      dispatchPointer(backdrop, 'pointerdown', 2);
+      dispatchPointer(backdrop, 'pointerup', 2);
+    });
+    expect(wrapper.emitted('dismiss')).toBeUndefined();
+
+    // The reverse drag also cannot dismiss: the press began inside the dialog.
+    withHitTestTarget(backdrop, () => {
+      dispatchPointer(dialog, 'pointerdown', 3);
+      dispatchPointer(backdrop, 'pointerup', 3);
+    });
+    expect(wrapper.emitted('dismiss')).toBeUndefined();
+  });
+
+  it('cancels a matching pointer sequence and ignores unrelated pointer ids', () => {
+    const wrapper = mountShell();
+    const backdrop = wrapper.get('.modal-backdrop').element;
+    withHitTestTarget(backdrop, () => {
+      dispatchPointer(backdrop, 'pointerdown', 4);
+      dispatchPointer(backdrop, 'pointerup', 5);
+      dispatchPointer(backdrop, 'pointercancel', 4);
+      dispatchPointer(backdrop, 'pointerup', 4);
+    });
+    expect(wrapper.emitted('dismiss')).toBeUndefined();
   });
 
   it('supports a one-positive-action surface without adding a close button', () => {

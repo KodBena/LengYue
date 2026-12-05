@@ -343,3 +343,11 @@
 - The production build emitted a non-fatal chunk-size advisory for the 3.24 MB minified application bundle (1.14 MB gzip). The build succeeded; this work unit did not investigate whether that advisory predates the branch.
 - No local test/typecheck/lint/build command is claimed: the session has no mounted LengYue checkout. The hosted CI run supplies verification for the source/test head above.
 - WU-04 remains unchecked because the draft PR has not been reviewed and merged. The work-order completion rule still applies; passing CI alone does not close the unit.
+
+### 2026-12-06 — WU-04 backdrop gesture endpoint correction
+
+- **Defect class:** a backdrop click can be retargeted to the backdrop as the common ancestor when the press begins outside the dialog and ends inside it. A click-level `self` modifier therefore does not prove that the pointer physically ended on the backdrop.
+- **(a) Type/typing discipline:** the gesture now has a closed `BackdropPointerGesture` state (`idle` or `pressed-on-backdrop { pointerId }`). Dismissal is only an allowed transition for the same primary pointer when its physical release hit-test is the backdrop. A different pointer ID, a press that began inside the dialog, or a cancelled sequence cannot produce that transition.
+- **(b) Operational lapse:** the initial shell treated a retargetable `click.self` as proof of both gesture endpoints. Tests covered a standalone pointer-down and completed click, but not a paired press/release whose DOM event target was retargeted by pointer capture or common-ancestor click rules.
+- The shell now records the primary pointer on backdrop down, resolves a matching release against `document.elementFromPoint` (falling back to the event target where the environment has no layout hit-test), clears state on pointerup/pointercancel/dismiss/close, and dismisses only when the physical release point is empty backdrop. This covers the mouse drag noted by the maintainer and preserves the same boundary under pointer capture.
+- Added tests for a completed backdrop press/release, backdrop-down/dialog-release with a retargeted pointerup, the reverse drag, pointer-id mismatch, and pointer cancellation. Hosted CI verification is pending on this correction head; WU-04 remains unchecked until that run passes and the PR is merged.
