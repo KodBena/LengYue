@@ -2,41 +2,27 @@
  * src/composables/useAppDialogs.ts
  *
  * Promise-based replacement for native `window.prompt` / `confirm` /
- * `alert` (ADR-0019 audit S14 — "17 native prompt()/confirm()/alert()
- * call sites... browser prompts are unstyled, unthemed, unvalidated,
- * not keyboard-configurable"). One cross-layer request signal, in the
- * same module-scoped-ref shape as `useSetupWizardSignal.ts` /
- * `useMintDialogSignal.ts` / `useModalKeyboard.ts`'s `openModalCount`
- * — a module-scoped `ref` exported read-only, mutated only through
- * named functions — plus a `resolve` callback carried on the request
- * itself so the two dialog components (`AppConfirmDialog.vue`,
- * `AppPromptDialog.vue`, mounted once at `App.vue` level) can settle
- * the caller's promise without a second signal channel.
+ * `alert` (ADR-0019 audit S14). The two application-level dialog
+ * components are mounted once at App.vue; this module owns arbitration
+ * for every caller and exposes only the active resolver-free request view.
  *
- * Only one request is live at a time — the `activeRequest` slot holds
- * at most one `ConfirmRequest | PromptRequest`, mirroring the app's
- * existing one-modal-at-a-time posture (no site in this sweep opens a
- * second dialog from within a first). A second call while one is
- * pending overwrites the slot; the app has no caller that does this
- * today, so surfacing it as a hard error would be over-engineering
- * ahead of a witnessed need.
+ * The application API has a different cardinality from a component-local
+ * modal: multiple independent callers must be preserved. Requests therefore
+ * enter a FIFO queue. Each internal queue entry owns its own resolver; the
+ * renderer receives an immutable request plus an opaque id, and settlement
+ * must match both the active kind and id. Queue advancement occurs before
+ * the completed caller's resolver is invoked, so stale/double events cannot
+ * accidentally settle the next request.
  *
  * `alert()` is a `confirm()` whose `cancelLabel` is `null` — the
- * component pair renders a single OK button in that case rather than
- * a second, distinct dialog component (per commission: "alert = confirm
- * with single button").
- *
- * Cancellation always resolves rather than rejects (`false` / `null`),
- * and never mutates any state the caller already holds — every one of
- * the 17 converted call sites does its own `if (!name) return;` /
- * `if (!ok) return;` guard on the resolved value, so a cancelled
- * dialog is a no-op exactly like the native primitive it replaces
- * (C16: the caller's own draft, if any, is untouched by a cancel).
+ * component renders one OK button. Cancellation always resolves rather
+ * than rejects (`false` / `null`), preserving the native primitive's
+ * no-op cancellation behavior at all converted call sites.
  *
  * License: Public Domain (The Unlicense)
  */
 
-import { ref, type Ref } from 'vue';
+import { computed, shallowRef, type ComputedRef } from 'vue';
 import { useI18n } from 'vue-i18n';
 
 export interface ConfirmDialogOptions {
@@ -63,7 +49,20 @@ export interface PromptDialogOptions {
   readonly cancelLabel?: string;
 }
 
+const dialogRequestIdBrand: unique symbol = Symbol('DialogRequestId');
+
+/** Opaque identity used to bind a rendered action to the request it represents. */
+export interface DialogRequestId {
+  readonly [dialogRequestIdBrand]: true;
+}
+
+function createDialogRequestId(): DialogRequestId {
+  const requestId: DialogRequestId = { [dialogRequestIdBrand]: true };
+  return Object.freeze(requestId);
+}
+
 export interface ConfirmRequest {
+  readonly id: DialogRequestId;
   readonly kind: 'confirm';
   readonly title: string;
   readonly message: string;
@@ -71,10 +70,10 @@ export interface ConfirmRequest {
   /** `null` renders a single OK button — the alert() shape. */
   readonly cancelLabel: string | null;
   readonly danger: boolean;
-  readonly resolve: (value: boolean) => void;
 }
 
 export interface PromptRequest {
+  readonly id: DialogRequestId;
   readonly kind: 'prompt';
   readonly title: string;
   readonly message: string;
@@ -82,72 +81,131 @@ export interface PromptRequest {
   readonly placeholder: string;
   readonly confirmLabel: string;
   readonly cancelLabel: string;
-  readonly resolve: (value: string | null) => void;
 }
 
 export type DialogRequest = ConfirmRequest | PromptRequest | null;
 
-const activeRequest: Ref<DialogRequest> = ref(null);
+type PendingConfirmRequest = {
+  readonly kind: 'confirm';
+  readonly request: ConfirmRequest;
+  readonly resolve: (value: boolean) => void;
+};
 
-/** Read-only signal: `AppConfirmDialog` / `AppPromptDialog` render off this. */
-export const currentDialogRequest: Readonly<Ref<DialogRequest>> = activeRequest;
+type PendingPromptRequest = {
+  readonly kind: 'prompt';
+  readonly request: PromptRequest;
+  readonly resolve: (value: string | null) => void;
+};
 
-/** Called by `AppConfirmDialog` on its OK / Cancel / Escape paths. */
-export function settleConfirm(value: boolean): void {
-  const req = activeRequest.value;
-  if (req === null || req.kind !== 'confirm') return;
-  activeRequest.value = null;
-  req.resolve(value);
-}
+type PendingDialogRequest = PendingConfirmRequest | PendingPromptRequest;
 
-/** Called by `AppPromptDialog` on its OK / Cancel / Escape paths. */
-export function settlePrompt(value: string | null): void {
-  const req = activeRequest.value;
-  if (req === null || req.kind !== 'prompt') return;
-  activeRequest.value = null;
-  req.resolve(value);
+type DialogQueueState =
+  | { readonly status: 'idle' }
+  | {
+      readonly status: 'active';
+      readonly active: PendingDialogRequest;
+      readonly waiting: readonly PendingDialogRequest[];
+    };
+
+const queue = shallowRef<DialogQueueState>({ status: 'idle' });
+
+/** Active render model only; resolver callbacks remain private to the queue. */
+export const currentDialogRequest: ComputedRef<DialogRequest> = computed(() => {
+  const state = queue.value;
+  return state.status === 'idle' ? null : state.active.request;
+});
+
+function enqueue(request: PendingDialogRequest): void {
+  const current = queue.value;
+  if (current.status === 'idle') {
+    queue.value = { status: 'active', active: request, waiting: [] };
+    return;
+  }
+
+  queue.value = {
+    status: 'active',
+    active: current.active,
+    waiting: [...current.waiting, request],
+  };
 }
 
 /**
- * In-app replacements for `window.confirm` / `alert` / `prompt`.
- * Called from a component's `<script setup>` (uses `useI18n()` for
- * the default button labels), so every call site keeps the
- * `useI18n()` + `t()` pattern it already had.
+ * Claim only the exact active request and advance the queue before invoking
+ * its resolver. A late event from the previous DOM/request is a no-op.
+ */
+function takeActiveRequest(
+  expectedKind: 'confirm' | 'prompt',
+  requestId: DialogRequestId,
+): PendingDialogRequest | null {
+  const current = queue.value;
+  if (current.status === 'idle') return null;
+
+  const active = current.active;
+  if (active.kind !== expectedKind || active.request.id !== requestId) return null;
+
+  const [next, ...waiting] = current.waiting;
+  queue.value = next === undefined
+    ? { status: 'idle' }
+    : { status: 'active', active: next, waiting };
+  return active;
+}
+
+/** Called by AppConfirmDialog on the matching request's OK path. */
+export function settleConfirm(requestId: DialogRequestId, value: boolean): void {
+  const active = takeActiveRequest('confirm', requestId);
+  if (active?.kind !== 'confirm') return;
+  active.resolve(value);
+}
+
+/** Called by AppPromptDialog on the matching request's OK path. */
+export function settlePrompt(requestId: DialogRequestId, value: string | null): void {
+  const active = takeActiveRequest('prompt', requestId);
+  if (active?.kind !== 'prompt') return;
+  active.resolve(value);
+}
+
+/**
+ * In-app replacements for window.confirm / alert / prompt.
+ * Called from a component's script setup (uses useI18n() for default labels).
+ * Calls from any component enter the same application-wide FIFO.
  */
 export function useAppDialogs() {
   const { t } = useI18n();
 
   function confirm(options: ConfirmDialogOptions): Promise<boolean> {
     return new Promise<boolean>((resolve) => {
-      activeRequest.value = {
+      const request: ConfirmRequest = Object.freeze<ConfirmRequest>({
+        id: createDialogRequestId(),
         kind: 'confirm',
         title: options.title ?? '',
         message: options.message,
         confirmLabel: options.confirmLabel ?? t('dialogs.confirm.defaultConfirm'),
         cancelLabel: options.cancelLabel ?? t('dialogs.confirm.defaultCancel'),
         danger: options.danger ?? false,
-        resolve,
-      };
+      });
+      enqueue({ kind: 'confirm', request, resolve });
     });
   }
 
   function alert(options: AlertDialogOptions): Promise<void> {
     return new Promise<void>((resolve) => {
-      activeRequest.value = {
+      const request: ConfirmRequest = Object.freeze<ConfirmRequest>({
+        id: createDialogRequestId(),
         kind: 'confirm',
         title: options.title ?? t('dialogs.alert.defaultTitle'),
         message: options.message,
         confirmLabel: options.okLabel ?? t('dialogs.alert.defaultOk'),
         cancelLabel: null,
         danger: false,
-        resolve: () => resolve(),
-      };
+      });
+      enqueue({ kind: 'confirm', request, resolve: () => resolve() });
     });
   }
 
   function prompt(options: PromptDialogOptions): Promise<string | null> {
     return new Promise<string | null>((resolve) => {
-      activeRequest.value = {
+      const request: PromptRequest = Object.freeze<PromptRequest>({
+        id: createDialogRequestId(),
         kind: 'prompt',
         title: options.title ?? '',
         message: options.message ?? '',
@@ -155,8 +213,8 @@ export function useAppDialogs() {
         placeholder: options.placeholder ?? '',
         confirmLabel: options.confirmLabel ?? t('dialogs.prompt.defaultConfirm'),
         cancelLabel: options.cancelLabel ?? t('dialogs.prompt.defaultCancel'),
-        resolve,
-      };
+      });
+      enqueue({ kind: 'prompt', request, resolve });
     });
   }
 

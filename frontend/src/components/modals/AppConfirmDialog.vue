@@ -1,43 +1,49 @@
 <script setup lang="ts">
 /**
  * src/components/modals/AppConfirmDialog.vue
- * Sanctioned in-app replacement for `window.confirm` / `window.alert`
- * (ADR-0019 audit S14). Mounted once at `App.vue` level; renders
- * whenever `useAppDialogs.ts`'s `currentDialogRequest` holds a
- * `'confirm'` request. `alert()` is the same request shape with
- * `cancelLabel === null`, rendered with a single OK button.
+ * Sanctioned in-app replacement for window.confirm / window.alert
+ * (ADR-0019 audit S14). Mounted once at App.vue; renders the active
+ * request from useAppDialogs' application-wide FIFO.
+ *
+ * Every action carries the id from the rendered request. This prevents a
+ * delayed/double event from an old dialog from settling its successor.
  *
  * License: Public Domain (The Unlicense)
  */
 import { computed, ref } from 'vue';
-import { currentDialogRequest, settleConfirm } from '../../composables/useAppDialogs';
+import {
+  currentDialogRequest,
+  settleConfirm,
+  type DialogRequestId,
+} from '../../composables/useAppDialogs';
 import { useModalKeyboard } from '../../composables/useModalKeyboard';
 
 const modalContentRef = ref<HTMLElement | null>(null);
 
-const request = computed(() =>
-  currentDialogRequest.value?.kind === 'confirm' ? currentDialogRequest.value : null,
-);
+const request = computed(() => {
+  const active = currentDialogRequest.value;
+  return active?.kind === 'confirm' ? active : null;
+});
 const isOpen = computed(() => request.value !== null);
 
-function accept(): void {
-  settleConfirm(true);
+function accept(requestId: DialogRequestId): void {
+  settleConfirm(requestId, true);
 }
-function cancel(): void {
-  settleConfirm(false);
+function cancel(requestId: DialogRequestId): void {
+  settleConfirm(requestId, false);
+}
+function cancelActive(): void {
+  const active = request.value;
+  if (active !== null) cancel(active.id);
 }
 
-// Escape → same close path as Cancel/backdrop (ADR-0019 S5); focus
-// trap + initial focus + focus restoration — shared mechanism, see
-// useModalKeyboard.ts. A single-button (alert) dialog has no Cancel
-// path visually, but Escape must still resolve the promise, so it
-// routes to `cancel()` the same as every other dialog — the caller
-// never awaits a promise that can hang forever.
-useModalKeyboard(modalContentRef, isOpen, cancel);
+// Escape resolves only the request currently being presented. Template
+// pointer/keyboard actions are separately correlated to their rendered id.
+useModalKeyboard(modalContentRef, isOpen, cancelActive);
 </script>
 
 <template>
-  <div v-if="request" class="modal-backdrop" @mousedown.self="cancel">
+  <div v-if="request" class="modal-backdrop" @mousedown.self="cancel(request.id)">
     <div
       ref="modalContentRef"
       class="modal-content"
@@ -54,14 +60,14 @@ useModalKeyboard(modalContentRef, isOpen, cancel);
         <p>{{ request.message }}</p>
       </div>
       <div class="modal-footer">
-        <button v-if="request.cancelLabel !== null" type="button" class="btn btn-secondary" @click="cancel">
+        <button v-if="request.cancelLabel !== null" type="button" class="btn btn-secondary" @click="cancel(request.id)">
           {{ request.cancelLabel }}
         </button>
         <button
           type="button"
           class="btn"
           :class="request.danger ? 'btn-danger' : 'btn-primary'"
-          @click="accept"
+          @click="accept(request.id)"
         >{{ request.confirmLabel }}</button>
       </div>
     </div>

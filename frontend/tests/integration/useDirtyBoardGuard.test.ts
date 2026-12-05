@@ -21,6 +21,7 @@ import { store, addBoard, resetWorkspace, mutateBoard } from '../../src/store';
 import { createInitialBoard, asNodeId } from '../../src/store/board-factory';
 import { i18n } from '../../src/i18n';
 import { useDirtyBoardGuard } from '../../src/composables/board/useDirtyBoardGuard';
+import { PromiseModalAlreadyPendingError } from '../../src/lib/promise-modal-lifecycle';
 import ConfirmLoadModal from '../../src/components/modals/ConfirmLoadModal.vue';
 import type { BoardId, LibraryGame } from '../../src/types';
 import type { GameDisplayOrdinal, GameSourceId } from '../../src/types/ids';
@@ -165,6 +166,26 @@ describe('useDirtyBoardGuard — open-path modal "meaningful state" policy', () 
 
     await modalWrapper.find('.btn-cancel').trigger('click');
     await pending;
+  });
+
+  it('rejects re-entry, clears the settled resolver, and permits a fresh request', async () => {
+    const first = modalWrapper.vm.open();
+    await flushPromises();
+
+    await modalWrapper.find('#remember-cb').setValue(true);
+    const rejected = modalWrapper.vm.open();
+    await expect(rejected).rejects.toBeInstanceOf(PromiseModalAlreadyPendingError);
+
+    // Re-entry did not reset or replace the accepted request's local state.
+    await modalWrapper.find('.btn-overwrite').trigger('click');
+    await expect(first).resolves.toEqual({ action: 'overwrite', remember: true });
+    expect(modalWrapper.find('.modal-backdrop').exists()).toBe(false);
+
+    // A subsequent open starts clean; ConfirmLoad's old resolver is gone.
+    const next = modalWrapper.vm.open();
+    await flushPromises();
+    await modalWrapper.find('.btn-cancel').trigger('click');
+    await expect(next).resolves.toEqual({ action: 'cancel', remember: false });
   });
 
   it('fails loudly if the modal ref is unmounted when a confirm-worthy load is requested (ADR-0002)', async () => {

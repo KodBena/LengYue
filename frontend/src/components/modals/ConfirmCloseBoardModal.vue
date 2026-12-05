@@ -12,57 +12,35 @@
  * there is nothing to lose. See `useCloseBoardGuard.ts` for the policy
  * and its rationale.
  *
- * Same open/resolve shape as ConfirmLoadModal.vue (isOpen ref +
- * promise-resolve pattern) but resolves a plain boolean rather than a
- * structured action, since close has only two outcomes: confirmed or
- * cancelled. Keyboard/focus handling (Escape → Cancel, Tab focus trap,
- * initial focus, focus restoration) is `useModalKeyboard` — the shared
- * mechanism every modal in this directory uses (ADR-0019 audit S5).
- * (An earlier revision of this file, authored against a worktree whose
- * branch point predated useModalKeyboard existing, carried a small
- * self-contained Escape/focus mechanism instead; that was swapped for
- * the real composable once a merge brought S5 in — no functional loss,
- * this file is exactly the "thin dedicated component" that swap was
- * always meant to land on.)
- *
- * Backdrop is deliberately `background: transparent` — no dimming tint —
- * per the commissioner's standing instruction for this dispatch (a
- * departure from the older modals' `rgba(...)` backdrops in this same
- * directory). Card background is `var(--surface-0)`, the blessed control
- * background token. S14 note honored: this is a thin, single-purpose
- * modal, not a new generic confirm/prompt primitive.
+ * The shared lifecycle owns the accepted board name and its one resolver.
+ * A second open while pending is rejected without replacing the first.
  *
  * License: Public Domain (The Unlicense).
  */
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 import { useModalKeyboard } from '../../composables/useModalKeyboard';
+import { createPromiseModalLifecycle } from '../../lib/promise-modal-lifecycle';
 
-const isOpen = ref(false);
-const boardName = ref('');
+const lifecycle = createPromiseModalLifecycle<string, boolean>();
+const isOpen = computed(() => lifecycle.state.value.status === 'pending');
+const boardName = computed(() => {
+  const state = lifecycle.state.value;
+  return state.status === 'pending' ? state.input : '';
+});
 const modalContentRef = ref<HTMLElement | null>(null);
-let resolvePromise: ((confirmed: boolean) => void) | null = null;
 
 defineExpose({
   open(name: string): Promise<boolean> {
-    boardName.value = name;
-    isOpen.value = true;
-    return new Promise(resolve => {
-      resolvePromise = resolve;
-    });
-  }
+    return lifecycle.open(name);
+  },
 });
 
-function handle(confirmed: boolean) {
-  isOpen.value = false;
-  if (resolvePromise) {
-    resolvePromise(confirmed);
-    resolvePromise = null;
-  }
+function handle(confirmed: boolean): void {
+  lifecycle.settle(confirmed);
 }
 
 // Escape → same close path as Cancel (ADR-0019 S5); Tab focus trap +
-// initial focus + focus restoration — all one shared mechanism, see
-// useModalKeyboard.ts.
+// initial focus + focus restoration — all one shared mechanism.
 useModalKeyboard(modalContentRef, isOpen, () => handle(false));
 </script>
 

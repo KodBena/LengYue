@@ -7,45 +7,47 @@
  * the remember flag (typically by persisting `action` as the user's
  * default for the next dirty-board encounter).
  *
+ * The shared lifecycle owns the pending request and clears its resolver on
+ * every settlement. The local remember flag resets only after an accepted open.
+ *
  * License: Public Domain (The Unlicense).
  */
-import { ref } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { useModalKeyboard } from '../../composables/useModalKeyboard';
 import type { LoadBoardConfirmationResult } from '../../lib/ports/board-confirmation';
+import { createPromiseModalLifecycle } from '../../lib/promise-modal-lifecycle';
 
-// Preserve the component's existing public type name while sourcing the
-// decision shape from the policy/UI boundary contract.
 export type LoadResult = LoadBoardConfirmationResult;
 type LoadAction = LoadBoardConfirmationResult['action'];
 
-const isOpen = ref(false);
+const lifecycle = createPromiseModalLifecycle<void, LoadResult>();
+const isOpen = computed(() => lifecycle.state.value.status === 'pending');
 const remember = ref(false);
 const modalContentRef = ref<HTMLElement | null>(null);
-let resolvePromise: ((result: LoadResult) => void) | null = null;
+
+watch(
+  lifecycle.state,
+  (state) => {
+    if (state.status === 'pending') remember.value = false;
+  },
+  { flush: 'sync' },
+);
 
 defineExpose({
   open(): Promise<LoadResult> {
-    isOpen.value = true;
-    remember.value = false;
-    return new Promise(resolve => {
-      resolvePromise = resolve;
-    });
-  }
+    return lifecycle.open(undefined);
+  },
 });
 
-function handle(action: LoadAction) {
-  isOpen.value = false;
-  if (resolvePromise) {
-    resolvePromise({
-      action,
-      remember: remember.value && action !== 'cancel',
-    });
-  }
+function handle(action: LoadAction): void {
+  lifecycle.settle({
+    action,
+    remember: remember.value && action !== 'cancel',
+  });
 }
 
 // Escape → same close path as the Cancel button (ADR-0019 S5);
-// Tab focus trap + initial focus + focus restoration — all one
-// shared mechanism, see useModalKeyboard.ts.
+// focus trap + initial focus + focus restoration — shared mechanism.
 useModalKeyboard(modalContentRef, isOpen, () => handle('cancel'));
 </script>
 
