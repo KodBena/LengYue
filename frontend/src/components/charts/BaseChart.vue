@@ -20,7 +20,6 @@
  * License: Public Domain (The Unlicense)
  */
 import { reactive } from 'vue';
-import { requireSingleTargetResizeObserver, type SingleTargetResizeObserverOwner } from '../../lib/resize-observer-owner';
 
 /**
  * Module-scoped singleton. Preserves user legend selections
@@ -40,6 +39,7 @@ export const globalLegendState: Record<string, boolean> = reactive({});
 
 <script setup lang="ts">
 import { ref, onMounted, onUnmounted, watch, nextTick } from 'vue';
+import { requireSingleTargetResizeObserver, type SingleTargetResizeObserverOwner } from '../../lib/resize-observer-owner';
 import * as echarts from 'echarts';
 import { themeColor } from '../../utils/theme-color';
 import { CHART_MARKER_DEBOUNCE_MS as DEBOUNCE_MS, BASE_CHART_REDRAW_THROTTLE_MS, CHART_INIT_RETRY_MS, CHART_RENDER_RETRY_TIMEOUT_MS } from '../../lib/timing';
