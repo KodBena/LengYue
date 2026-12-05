@@ -1,22 +1,18 @@
 ## Resume here
 
 - Repository: KodBena/LengYue
-- Completed source branch: `refactor/frontend-WU-01-error-message-boundary` (merged; retained on the remote for traceability).
-- Work unit status: **WU-01 complete**. The authoritative work-order checkbox is checked. The next independent unit is WU-02; it has not been started by this work.
-- Starting point: `main` at `165bd6d482a8f6929d2fd9633ef1ee0d2d05442a`.
-- Pull request: [#525 — refactor(frontend): centralize error-to-message conversion](https://github.com/KodBena/LengYue/pull/525), merged on 2026-12-05.
-- Merge commit: `5cb9bcc7c46d26f81220815f80e1fe752b3800a3`. Its parents are the original base and reviewed branch head `8271643de90ec0aeefa822c8e7021aadda7e99aa`. All twelve branch commits are preserved; no squash or history rewrite was used.
-- Hosted static verification: [run 47564543519](https://github.com/KodBena/LengYue/actions/runs/47564543519) passed on the exact PR head `8271643de90ec0aeefa822c8e7021aadda7e99aa`: locked install, VM User Timing regression checks, TypeScript typecheck, ESLint, and production build.
-- Maintainer-reported runtime verification (2026-12-05): the full configured frontend test suite passed, and the changes were exercised in the browser with expected behavior. This is a maintainer report, not a hosted CI artifact; no local stdout or browser recording was attached.
-- Typed contract: `errorToMessage(error: unknown): string` is the pure Band-1 boundary. Native Error instances return `.message`; all other values use `String(value)`, including null, undefined, symbols, and custom primitive conversion. Throwing message accessors/coercions propagate unchanged. No fallback or sanitization is invented.
-- Defect class: multiple callers independently re-authored conversion of unknown thrown values into plain message text.
-- Operational lapse: the June 1 structured-error audit correctly excluded display extraction from its reparse inquiry, but no SSOT function or class-wide preventive gate was created for this separate conversion. Later feature work repeated the inline idiom; the AST census only reported instances and did not prevent new ones.
-- Implementation: shared helper at `frontend/src/lib/error-message.ts`; Tier-1 contract tests at `frontend/tests/unit/lib/error-message.test.ts`; ESLint rule and RuleTester at `frontend/eslint-rules/error-message-boundary.js` and `frontend/tests/unit/eslint-rules/error-message-boundary.test.ts`; rule is enabled for frontend source and scripts; `frontend/FILES.md` records the new [B1] module.
-- Call-site disposition: equivalent display conversions use the helper. Error identity, type classification, wrapping/rethrow, Learn Path's expected-vs-unexpected error presentation, the rejection backstop's Error-vs-string de-dup discriminator, and structured reporter output retain distinct contracts only where source/consumer evidence supports them. Direct `String(err)` UI conversions in MintCardModal and AnalysisService were also corrected to use message text, as `frontend/docs/i18n.md` requires for translated backend-error wrappers.
-- Residual source census at the immutable merge commit: inspected all 28 matches in the preserved TypeScript AST report (19 files), all nine Vue SFCs changed by this PR, both changed frontend scripts, and `frontend/src/services/analysis-service.ts`. No duplicate plain-message conversion remains in these candidates. Remaining forms are the canonical ternary inside `error-message.ts`; Error-vs-string classification in the rejection-backstop dedup key; identity-preserving unknown-to-Error wrapping in `useQeubo` and `usePlayFromPosition`; Error normalization in `RootErrorBoundary`; Learn Path's typed expected-error/message vs unexpected-error/type-prefix presentation; and the benchmark reporter's structured error summary. The static audit runner's string conversion remains a command/step status contract, not UI error-message extraction.
-- Search caveat: GitHub code-search results still linked to the pre-merge base SHA `165bd6d...`; those stale index results were not treated as source evidence. Candidate files were read directly at merge commit `5cb9bcc7...`.
-- CI regression and repair: an import insertion temporarily separated an existing `@ts-ignore` from the `@sabaki/sgf` import it suppressed. This was diagnosed from CI logs and corrected by restoring adjacency; no broad ambient `any` declaration was added.
-- No WU-01 work remains open. Begin WU-02 from the latest `main`, record its starting SHA, and use a branch name containing the exact token `WU-02`.
+- Active source branch: `refactor/frontend-WU-02-request-counter-signal` (WU-02 in progress; retained independently from WU-01).
+- Work unit status: **WU-01 complete; WU-02 implementation committed but not verified or merged**. The authoritative WU-02 checkbox remains unchecked.
+- Starting point: `main` at `69126c28bbb1922e9f5707d9d943c748b9fcdca0`.
+- WU-02 contract checkpoint: `2af4260f08ffdc76c71dee73b444b0ebe36c680a`.
+- WU-02 implementation commit: `f53fd2774e0b63e49055813c971152704f3fa445` — `refactor(frontend): share readonly request counter signal`.
+- Pull request: [#526 — refactor(frontend): share readonly request counter signal](https://github.com/KodBena/LengYue/pull/526), open as draft.
+- Typed contract: `RequestCounterSignal` exposes `count: Readonly<Ref<number>>` and `increment(): void`; every factory call owns a fresh private mutable ref, exposes only Vue's runtime-readonly proxy, and freezes the returned capability object.
+- Implementation: new `frontend/src/lib/request-counter-signal.ts`; `useMintDialogSignal.ts` and `board/usePassSignal.ts` delegate to independent factory instances while preserving `mintDialogRequestCount`, `requestMintDialog()`, `passRequestCount`, and `requestPass()`; `frontend/FILES.md` records the helper and adapters.
+- New Tier-3 witness: `frontend/tests/integration/request-counter-signal.test.ts` tests factory independence, runtime read-only enforcement, Vue watch delivery, and adapter independence. Existing mint-counter, keybinding-catalog, and pass-mid-game tests remain unchanged as additional witnesses.
+- Source census: the pre-change AST census and GitHub code search identified exactly the two duplicated source initializations in the modules now adapted; the committed diff removes both and adds one factory-owned `ref(0)`. GitHub code-search results after the branch commit still point to `main`, so they are baseline evidence, not a branch-head search result.
+- Verification: hosted workflow [47568548783](https://github.com/KodBena/LengYue/actions/runs/47568548783) passed on PR code/workflow head `c69faa87c93e006814c370045950937cdc13f2fd`. It passed the locked install, both VM User Timing regressions, the new focused integration test (1 file / 2 tests passed), the full configured suite (308 files passed, 3 skipped; 3,750 tests passed, 8 skipped; 24.36s), `vue-tsc -b`, ESLint, and production build. No local checkout is mounted; evidence is from the hosted Node 26.13.1 / npm 11.20.0 run. `npm ci` printed one low-severity advisory; this PR changes no dependencies, so it remains outside WU-02.
+- No WU-02 checkbox has been changed. Do not mark complete until the behavior test and required suite verification are evidenced, the PR is merged, and the final source census/log are reconciled.
 
 ## Chronology
 
@@ -155,3 +151,68 @@
 - Performed the final candidate-source census at the immutable merge commit rather than trusting GitHub's still-stale code-search index: inspected all 28 entries in the preserved TypeScript AST report across 19 files, all nine Vue SFCs changed by this PR, both changed frontend scripts, and `analysis-service.ts`. The only remaining conversion-shaped branches are the documented classification/identity/diagnostic/structured-summary contracts listed in the Resume section; no duplicate plain-message extraction remains in the reviewed candidates.
 - The SGF import suppression regression from the first static CI attempts was corrected before the final passing run. No unrelated source migration was added.
 - Marked WU-01 complete in the authoritative work order only after merge and this completion record. The next unit remains WU-02.
+
+
+### 2026-12-05 — WU-02 started: request-counter signal factory
+
+- Created source branch `refactor/frontend-WU-02-request-counter-signal` from the exact latest `main` head `69126c28bbb1922e9f5707d9d943c748b9fcdca0` (the WU-01 completion merge). WU-02 has no predecessor dependency and no branch with the exact `WU-02` token existed at branch creation. No history was rewritten.
+- Read the current full WU-02 scope and exit criteria, root contributor instructions, frontend architecture/test guidance, ADR-0000, ADR-0001, ADR-0002, ADR-0011, ADR-0012, ADR-0013, the relevant dispatch/status records, and both source modules plus their existing consumers/tests.
+- Baseline source contracts:
+  - `useMintDialogSignal.ts` exports `mintDialogRequestCount` and `requestMintDialog()`; App.vue watches the counter and the keybinding catalog calls the operation.
+  - `board/usePassSignal.ts` exports `passRequestCount` and `requestPass()`; App.vue and the pass-mid-game integration test watch the ref, while the keybinding catalog calls the operation.
+  - Both current refs are initialized independently, but their public `Readonly<Ref<number>>` annotations alias the underlying mutable refs. TypeScript prevents writes through that static view; it does not prevent JavaScript/runtime mutation. The modules also duplicate the same counter-and-increment mechanism.
+  - `useSetupWizardSignal.ts` is a boolean level-state with open/close semantics. It is not a request counter and stays separate.
+- **(a) Type/typing discipline that forecloses the class.** The generalized defect is duplicated request-counter implementations with an exposed reference whose claimed read-only contract is only a TypeScript annotation, leaving the underlying Vue ref writable at runtime. The shared type is `RequestCounterSignal`: a per-instance factory result with a `count: Readonly<Ref<number>>` view and a named `increment(): void` operation. The factory privately owns a new mutable `Ref<number>` for each call and exposes only Vue's `readonly()` proxy. This makes consumer writes unrepresentable through the TypeScript API and refuses them at the runtime proxy; independent construction makes cross-instance state sharing impossible by construction. The module-level adapters retain their existing exported names and observable ref identities.
+- **(b) Operational lapse (executive/maintainer-owned).** There was no shared owner for the repeated counter mechanism, and the original review/test contract treated `Readonly<Ref<number>>` as sufficient without testing Vue's runtime write barrier. Existing tests proved that the two public operations increment their counters, but did not prove factory-instance independence or that the published read view actually rejects writes. The executive correction is one shared typed owner plus behavior tests over the general factory and both exported module adapters; a source census confirms the two callers contain no remaining counter implementation.
+- **Verification tier.** The factory contract is explicitly about Vue reactivity and Vue's runtime readonly proxy, so a Tier-1 test (which excludes Vue reactivity) is the wrong tier. The new behavior test belongs in `tests/integration/`, where it will witness independence, read-only runtime behavior, observation through `watch()`, and both existing module exports. Existing keybinding-catalog and pass-mid-game tests remain relevant witnesses.
+- **Implementation contract to preserve:** one private mutable counter per factory invocation; `count` starts at zero; only `increment()` mutates it; `count` remains a genuine Vue observable ref and is runtime-readonly; calling one instance does not affect another. `mintDialogRequestCount`, `requestMintDialog()`, `passRequestCount`, and `requestPass()` keep their names and behavior. No shared singleton is introduced by the factory.
+- **Environment boundary:** this session has no LengYue checkout mounted and the prior worklog records that this environment cannot resolve GitHub for a local clone. No local Node/npm commands can be run here. The hosted `frontend-static-ci` workflow runs two other VM User Timing integration regressions, typecheck, lint, and build; it does not execute this new behavior test or the full configured suite. Those test results remain open proof obligations; no green result is inferred from static CI.
+- No WU-02 source implementation or test has been authored before these two answers were recorded. The work-order checkbox remains unchecked.
+- Next: add the Band-1 factory and `frontend/FILES.md` entry; adapt both modules without changing their public exports; add Tier-3 behavior tests; inspect the full changed-file diff and source search; use hosted CI for static checks and require a maintainer-run targeted/full suite before merge.
+
+
+### 2026-12-05 — WU-02 implementation committed; verification outstanding
+
+- Implemented `frontend/src/lib/request-counter-signal.ts` as the sole common owner. Its `RequestCounterSignal` interface exposes a readonly reactive count plus an explicit `increment(): void`; each factory call creates a new private `ref(0)`, exposes `readonly(count)`, and freezes the returned capability object.
+- Replaced the duplicated counter construction and mutation in `useMintDialogSignal.ts` and `board/usePassSignal.ts` with two independent factory instances. Preserved all four existing public export names and left the boolean `useSetupWizardSignal` outside this abstraction.
+- Added Tier-3 integration coverage for two independent instances, Vue's runtime-readonly proxy, observer delivery across increments, and independent mint/pass module adapters. Watchers are explicitly stopped in `finally`.
+- Updated `frontend/FILES.md` in the same commit, recording the shared [B1] helper and both adapters' ownership.
+- Implementation commit: `f53fd2774e0b63e49055813c971152704f3fa445`. The diff was fetched and inspected; it contains the five intended paths only. The new helper contains the only new `ref(0)` implementation; both old modules now delegate through `increment()`.
+- Baseline duplicate census: the preserved ast-grep TypeScript report and pre-change source search found the two and only two live `requestCount: Ref<number> = ref(0)` initializations, in these modules. The post-commit GitHub code-search index continued to return links at the old `main` SHA and was not misrepresented as a search of the feature branch.
+- **Not run:** targeted Vitest, full configured Vitest suite, `vue-tsc -b`, ESLint, and production build. This session has no mounted repository checkout. The hosted static workflow does not execute the new integration test or the full suite. No test/build pass is claimed.
+- The WU-02 checkbox remains unchecked. Next: open a draft PR, inspect CI at the exact PR head, obtain the maintainer's Node-26 targeted integration-test and full-suite results, correct any demonstrated defects, and only then consider merge/closure.
+
+
+
+### 2026-12-05 — WU-02 adds its Tier-3 contract test to the frontend CI gate
+
+- The first `frontend-static-ci` run on PR #526, `47568214804`, passed the locked dependency install, both existing VM User Timing regressions, `vue-tsc -b`, ESLint, and production build. It did not execute the new request-counter integration test because the workflow did not yet name that test.
+- That left the central WU-02 behavior witness dependent on manual execution. Since the existing workflow already runs targeted integration regressions, the same work unit now adds an explicit `Request-counter signal contract` step:
+  `npx vitest run --project integration tests/integration/request-counter-signal.test.ts --reporter=verbose`.
+- Workflow change commit: `8d19aa0fec97ef60287d93149489b2b79332338b`. This remains within the permitted frontend CI surface (ordinary targeted Vitest test); no browser/layout, GUI, documentation, classifier, token, or scheduled job was added.
+- This change triggers a new hosted workflow run at the updated PR head. Its targeted-test result is pending and must be inspected before any claim of behavior-test success.
+- The full configured `npm run test:run` suite remains required for the unit's final closure and is not added as a broad per-PR workflow job. No local test run is claimed.
+
+
+### 2026-12-05 — updated WU-02 PR gate passed
+
+- The expanded workflow run [47568374245](https://github.com/KodBena/LengYue/actions/runs/47568374245) completed successfully on PR head `542a1089f1406ace2da5cbbe43c882905c102b60`.
+- Its per-step results are all successful: locked dependency install; VM User Timing regression under `vmThreads`; VM User Timing regression under `vmForks`; the new `Request-counter signal contract` integration test; `npx vue-tsc -b`; `npx eslint .`; and `npm run build`.
+- This is the first run that actually executes the new Tier-3 request-counter test. The step result is green. The job-log download endpoint returned a 404 in this session, so no test count or detailed test stdout is claimed; the recorded evidence is GitHub's successful step and workflow conclusion.
+- The implementation and workflow changes are therefore covered by a passing hosted typecheck/lint/build gate and by a passing hosted execution of the new targeted integration test.
+- The full configured Vitest suite (`npm run test:run`) has not been run in this session and remains an explicit pre-merge requirement. No local test result is claimed.
+- PR #526 remains draft; WU-02 remains unchecked and unmerged.
+
+
+### 2026-12-05 — WU-02 full configured suite and final code gate passed
+
+- Added `npm run test:run` to the existing `frontend-static-ci` workflow after the focused request-counter witness. This is an ordinary frontend test command, not a browser/layout, GUI, audit, classifier, token, or scheduled job.
+- CI workflow change commit: `c69faa87c93e006814c370045950937cdc13f2fd`.
+- Final code/workflow run: [47568548783](https://github.com/KodBena/LengYue/actions/runs/47568548783), completed `success` on PR head `c69faa87c93e006814c370045950937cdc13f2fd`. Runtime: Node `v26.13.1`, npm `11.20.0`.
+- Focused request-counter witness command: `npx vitest run --project integration tests/integration/request-counter-signal.test.ts --reporter=verbose`. Result: 1 test file passed, 2 tests passed, duration 729ms. Both the factory-level independence/runtime-readonly/watch-delivery test and the public mint/pass adapter test passed. The intentional attempted readonly write emitted Vue's expected `target is readonly` warning; the counter value remained unchanged.
+- Full configured suite command: `npm run test:run`. Result: 308 test files passed, 3 skipped (311 total); 3,750 tests passed, 8 skipped (3,758 total); 24.36s duration. This is the complete configured suite, not a subset.
+- The two existing VM User Timing regressions passed in both `vmThreads` and `vmForks`. `npx vue-tsc -b`, `npx eslint .`, and `npm run build` all completed successfully. Production build emitted the repository's existing chunk-size and browser-externalization warnings, but succeeded.
+- `npm ci` reported one low-severity vulnerability in the unchanged dependency tree. No dependency or lockfile change belongs to WU-02; this observation is recorded as baseline information and was not folded into this remediation unit.
+- The first full run's detailed job log was retrieved and inspected, including the focused test output and full-suite summary. This supersedes the earlier log-download 404 encountered on the prior targeted-only run.
+- PR #526 is 7 commits ahead of its original `main` base and 0 behind. The WU-02 checkbox remains unchecked because the unit is not merged. The PR remains open; final disposition awaits maintainer review/merge.
+

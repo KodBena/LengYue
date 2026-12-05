@@ -43,17 +43,18 @@
  * License: Public Domain (The Unlicense)
  */
 
-import { ref, type Ref } from 'vue';
+import type { Ref } from 'vue';
+import { createRequestCounterSignal } from '../lib/request-counter-signal';
 
-const requestCount: Ref<number> = ref(0);
+const mintDialogSignal = createRequestCounterSignal();
 
 /**
  * Read-only signal: increments once per `requestMintDialog()` call.
  * `App.vue` watches this to open `MintCardModal` via its ref.
  */
-export const mintDialogRequestCount: Readonly<Ref<number>> = requestCount;
+export const mintDialogRequestCount: Readonly<Ref<number>> = mintDialogSignal.count;
 
 /** Request that the mint dialog open for the current active board. */
 export function requestMintDialog(): void {
-  requestCount.value++;
+  mintDialogSignal.increment();
 }
