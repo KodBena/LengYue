@@ -141,7 +141,7 @@ Each work unit has a completion checkbox immediately below its heading. An unche
 
 ### WU-03 — Promise-modal lifecycle as a typed state machine
 
-- [ ] WU-03 complete
+- [x] WU-03 complete
 
 **Scope:** ConfirmCloseBoardModal.vue, ConfirmLoadModal.vue, ResetAllKeybindingsModal.vue, and HyperparamPromptModal.vue. Also review the active-request slot in `useAppDialogs.ts`, whose own module comment says a second request overwrites a pending one. Treat it as the same lifecycle defect class, but do not force it into the modal composable if its application-level API requires a distinct contract.
 
