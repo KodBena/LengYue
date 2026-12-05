@@ -1,19 +1,20 @@
 <script setup lang="ts">
 /**
  * src/components/modals/AppPromptDialog.vue
- * Sanctioned in-app replacement for `window.prompt` (ADR-0019 audit
- * S14). Mounted once at `App.vue` level; renders whenever
- * `useAppDialogs.ts`'s `currentDialogRequest` holds a `'prompt'`
- * request. Resolves to the entered string (possibly empty — matches
- * native `prompt()`'s "OK on an empty field returns ''") or `null` on
- * Cancel/Escape/backdrop, the same three-way outcome the 6 renamed
- * call sites already branch on.
+ * Sanctioned in-app replacement for window.prompt (ADR-0019 S14).
+ * Mounted once at App.vue; renders the active prompt in useAppDialogs'
+ * application-wide FIFO. The request id binds rendered actions to the
+ * request whose prompt/input they were created for.
  *
  * License: Public Domain (The Unlicense)
  */
 import { computed, nextTick, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { currentDialogRequest, settlePrompt } from '../../composables/useAppDialogs';
+import {
+  currentDialogRequest,
+  settlePrompt,
+  type DialogRequestId,
+} from '../../composables/useAppDialogs';
 import { useModalKeyboard } from '../../composables/useModalKeyboard';
 
 const { t } = useI18n();
@@ -27,45 +28,35 @@ const request = computed(() =>
 );
 const isOpen = computed(() => request.value !== null);
 
-// The input's accessible name (review finding, ADR-0019 C20): the
-// prior template rendered the prompt's message as a plain <p>, which
-// gives the <input> no programmatic label at all — several call sites
-// pass no `placeholder` either, so those inputs had zero accessible
-// name for assistive tech. A real `<label for>` on the visible prompt
-// text (message, falling back to title, falling back to a generic
-// catalog string) closes this for EVERY call site at once, per
-// `HyperparamPromptModal.vue`'s existing `<label :for>` precedent —
-// no call site has to remember to pass a label itself.
+// Provide a real programmatic name for every prompt input (ADR-0019 C20).
 const INPUT_ID = 'app-prompt-input';
-const inputLabel = computed(() => request.value?.message || request.value?.title || t('dialogs.prompt.defaultLabel'));
+const inputLabel = computed(() =>
+  request.value?.message || request.value?.title || t('dialogs.prompt.defaultLabel'),
+);
 
-// Seed the draft from `defaultValue` each time a NEW request opens
-// (mirrors native `prompt(message, defaultValue)`). Re-seeding is
-// scoped to the open transition, not every re-render, so a value the
-// user is mid-typing is never clobbered by the same request's own
-// reactivity — the request object itself is replaced wholesale by
-// `useAppDialogs`, so `request` only changes identity on a new call.
-watch(request, (req) => {
-  if (req === null) return;
-  value.value = req.defaultValue;
-  // useModalKeyboard's own nextTick already focuses the first
-  // focusable element (this input); select its seeded text so typing
-  // replaces it, matching native prompt()'s pre-selected default.
+// Seed once when this request becomes active, never on an ordinary render.
+watch(request, (active) => {
+  if (active === null) return;
+  value.value = active.defaultValue;
   void nextTick(() => inputRef.value?.select());
 });
 
-function submit(): void {
-  settlePrompt(value.value);
+function submit(requestId: DialogRequestId): void {
+  settlePrompt(requestId, value.value);
 }
-function cancel(): void {
-  settlePrompt(null);
+function cancel(requestId: DialogRequestId): void {
+  settlePrompt(requestId, null);
+}
+function cancelActive(): void {
+  const active = request.value;
+  if (active !== null) cancel(active.id);
 }
 
-useModalKeyboard(modalContentRef, isOpen, cancel);
+useModalKeyboard(modalContentRef, isOpen, cancelActive);
 </script>
 
 <template>
-  <div v-if="request" class="modal-backdrop" @mousedown.self="cancel">
+  <div v-if="request" class="modal-backdrop" @mousedown.self="cancel(request.id)">
     <div
       ref="modalContentRef"
       class="modal-content"
@@ -87,12 +78,12 @@ useModalKeyboard(modalContentRef, isOpen, cancel);
           type="text"
           class="dark-input"
           :placeholder="request.placeholder"
-          @keydown.enter="submit"
+          @keydown.enter="submit(request.id)
         />
       </div>
       <div class="modal-footer">
-        <button type="button" class="btn btn-secondary" @click="cancel">{{ request.cancelLabel }}</button>
-        <button type="button" class="btn btn-primary" @click="submit">{{ request.confirmLabel }}</button>
+        <button type="button" class="btn btn-secondary" @click="cancel(request.id)">{{ request.cancelLabel }}</button>
+        <button type="button" class="btn btn-primary" @click="submit(request.id)">{{ request.confirmLabel }}</button>
       </div>
     </div>
   </div>

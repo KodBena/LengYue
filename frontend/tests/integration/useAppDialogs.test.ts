@@ -18,7 +18,7 @@ import { describe, it, expect, afterEach } from 'vitest';
 import { defineComponent, nextTick } from 'vue';
 import { mount, flushPromises, type VueWrapper } from '@vue/test-utils';
 import { i18n } from '../../src/i18n';
-import { useAppDialogs } from '../../src/composables/useAppDialogs';
+import { currentDialogRequest, settleConfirm, useAppDialogs } from '../../src/composables/useAppDialogs';
 import AppConfirmDialog from '../../src/components/modals/AppConfirmDialog.vue';
 import AppPromptDialog from '../../src/components/modals/AppPromptDialog.vue';
 import CardSetEditor from '../../src/components/editors/CardSetEditor.vue';
@@ -181,8 +181,7 @@ describe('useAppDialogs — prompt()', () => {
     expect(label.text()).toBe('Rename');
     expect(label.attributes('for')).toBe(input.attributes('id'));
 
-    // Settle this request before starting the next one (only one
-    // request is live at a time — see useAppDialogs.ts's header).
+    // Settle this active request before the next queued prompt is started.
     await dialog.get('.btn-secondary').trigger('click');
     await flushPromises();
 
@@ -195,6 +194,10 @@ describe('useAppDialogs — prompt()', () => {
     input = dialog.get('input.dark-input');
     expect(label.text().length).toBeGreaterThan(0);
     expect(label.attributes('for')).toBe(input.attributes('id'));
+
+    // Leave the application-wide queue empty when this mounted host is torn down.
+    await dialog.get('.btn-secondary').trigger('click');
+    await flushPromises();
   });
 
   it('resolves null (not empty string) when cancelled — distinguishable from an empty submit', async () => {
@@ -291,5 +294,104 @@ describe('CardSetEditor — "add deck" via the new prompt (converted call site, 
     await flushPromises();
 
     expect(wrapper.emitted('update')).toBeFalsy();
+  });
+});
+
+
+describe('useAppDialogs — FIFO arbitration', () => {
+  it('preserves a queued prompt behind an active confirm and resolves both callers', async () => {
+    wrapper = mount(DialogHost, { attachTo: document.body, global: { plugins: [i18n] } });
+    const vm = wrapper.vm as unknown as HostVm;
+
+    let confirmResult: boolean | undefined;
+    let promptResult: string | null | undefined;
+    void vm.dialogs.confirm({ message: 'First request?' }).then((result) => {
+      confirmResult = result;
+    });
+    void vm.dialogs.prompt({ message: 'Second request?', defaultValue: 'seed' }).then((result) => {
+      promptResult = result;
+    });
+
+    await flushPromises();
+    await nextTick();
+    expect(wrapper.get('[role="dialog"]').text()).toContain('First request?');
+    expect(wrapper.find('input.dark-input').exists()).toBe(false);
+
+    await wrapper.get('.btn-primary').trigger('click');
+    await flushPromises();
+    await nextTick();
+
+    expect(confirmResult).toBe(true);
+    expect(wrapper.get('[role="dialog"]').text()).toContain('Second request?');
+    const input = wrapper.get('input.dark-input');
+    expect((input.element as HTMLInputElement).value).toBe('seed');
+    await input.setValue('completed prompt');
+    await wrapper.get('.btn-primary').trigger('click');
+    await flushPromises();
+
+    expect(promptResult).toBe('completed prompt');
+    expect(wrapper.find('[role="dialog"]').exists()).toBe(false);
+  });
+
+  it('preserves a queued confirm behind an active prompt and resolves both callers', async () => {
+    wrapper = mount(DialogHost, { attachTo: document.body, global: { plugins: [i18n] } });
+    const vm = wrapper.vm as unknown as HostVm;
+
+    let promptResult: string | null | undefined;
+    let confirmResult: boolean | undefined;
+    void vm.dialogs.prompt({ message: 'First prompt?', defaultValue: 'draft' }).then((result) => {
+      promptResult = result;
+    });
+    void vm.dialogs.confirm({ message: 'Second confirm?', danger: true }).then((result) => {
+      confirmResult = result;
+    });
+
+    await flushPromises();
+    await nextTick();
+    expect(wrapper.get('[role="dialog"]').text()).toContain('First prompt?');
+
+    await wrapper.get('.btn-secondary').trigger('click');
+    await flushPromises();
+    await nextTick();
+
+    expect(promptResult).toBeNull();
+    expect(wrapper.get('[role="dialog"]').text()).toContain('Second confirm?');
+    await wrapper.get('.btn-danger').trigger('click');
+    await flushPromises();
+
+    expect(confirmResult).toBe(true);
+    expect(wrapper.find('[role="dialog"]').exists()).toBe(false);
+  });
+
+  it('ignores a stale settlement id after advancing to the next queued confirm', async () => {
+    wrapper = mount(DialogHost, { attachTo: document.body, global: { plugins: [i18n] } });
+    const vm = wrapper.vm as unknown as HostVm;
+
+    let firstResult: boolean | undefined;
+    let secondResult: boolean | undefined;
+    void vm.dialogs.confirm({ message: 'First?' }).then((result) => { firstResult = result; });
+    void vm.dialogs.confirm({ message: 'Second?' }).then((result) => { secondResult = result; });
+    await flushPromises();
+
+    const first = currentDialogRequest.value;
+    if (first === null || first.kind !== 'confirm') throw new Error('First confirm was not active');
+    settleConfirm(first.id, true);
+    await flushPromises();
+
+    const second = currentDialogRequest.value;
+    if (second === null || second.kind !== 'confirm') throw new Error('Second confirm was not promoted');
+    expect(second.id).not.toBe(first.id);
+    expect(firstResult).toBe(true);
+    expect(secondResult).toBeUndefined();
+
+    // A duplicated/delayed event from the first rendered request is inert.
+    settleConfirm(first.id, false);
+    expect(currentDialogRequest.value?.id).toBe(second.id);
+    expect(secondResult).toBeUndefined();
+
+    settleConfirm(second.id, false);
+    await flushPromises();
+    expect(secondResult).toBe(false);
+    expect(currentDialogRequest.value).toBeNull();
   });
 });

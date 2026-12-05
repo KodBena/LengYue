@@ -197,7 +197,7 @@ frontend/src/
 │       └── WizardStepFinish.vue       [B1]  Read-only summary of the cells the wizard touched, read straight from the live store — Settings shows the identical values immediately after.
 │
 ├── composables/                             Logic layer. Pure-ish functions over reactive refs.
-│   ├── useAppDialogs.ts               [B1]  Promise-based `confirm()`/`alert()`/`prompt()` replacing the 17 native call sites (ADR-0019 S14). Module-scoped `currentDialogRequest` signal (`ConfirmRequest | PromptRequest | null`) carrying its own `resolve` callback, same shape as `useSetupWizardSignal.ts` / `useMintDialogSignal.ts`; consumed by `AppConfirmDialog.vue` / `AppPromptDialog.vue`.
+│   ├── useAppDialogs.ts               [B1]  Promise-based `confirm()`/`alert()`/`prompt()` replacing the 17 native call sites (ADR-0019 S14). A private typed FIFO queue preserves every caller's resolver; `currentDialogRequest` exposes only the active immutable request view with an opaque id correlated into renderer actions.
 │   ├── keybindings-catalog.ts       [B3]  Ordered interleave of GENERIC_KEYBINDINGS (SRS/card), GAME_TREE_KEYBINDINGS (B2) and GO_KEYBINDINGS (B3); persisted ids and dispatch machinery remain in lib/keybindings.ts.
 │   ├── promise-modal-lifecycle.ts     [B1]  Typed single-instance modal lifecycle: closed/pending discriminated state, resolver ownership only while pending, rejection of re-entrant opens, and single-shot settlement.
 │   ├── reactive-settle.ts             [B1]  waitForCondition — the reactive-settle bridge (resolve a promise when a reactive predicate flips true). Shared by the autonomous-SRS driver and the perf-scenario context.
