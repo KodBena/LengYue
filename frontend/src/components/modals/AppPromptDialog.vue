@@ -79,7 +79,7 @@ useModalKeyboard(modalContentRef, isOpen, cancelActive);
           type="text"
           class="dark-input"
           :placeholder="request.placeholder"
-          @keydown.enter="submit(request.id)
+          @keydown.enter="submit(request.id)"
         />
       </div>
       <div class="modal-footer">
