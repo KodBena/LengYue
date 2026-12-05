@@ -45,7 +45,7 @@ When a defect or simplification opportunity is discovered outside the unit's lit
 
 This latitude does not authorize unrelated cleanup or speculative redesign. The test is whether the work directly advances the rationale and can be verified at the same engineering boundary. A substantial adjacent correction may become its own work unit after maintainer review; it must still be surfaced now rather than lost.
 
-This execution context does not have the resources needed to run the project under its autoharn discipline; no autoharn ledger operation is claimed here.
+This execution context lacks the resources needed to run the project under autoharn discipline; no ledger operation is claimed here.
 
 ## 4. Baseline observations
 
