@@ -21,7 +21,7 @@ Make the rationale above real in the frontend through the 21 session-sized work 
 
 This is not a line-count contest. Reduction is a consequence of a better structure. Preserve clarity and runtime behavior; do not compress decision logic, introduce untyped dictionaries, erase meaningful domain distinctions, or substitute one oversized utility for several smaller duplicated implementations.
 
-The audit is reconnaissance, not a proof that every candidate has been found. The static-tooling dispatch and local runner provide a further whole-tree census. Their findings inform the dead-code disposition unit, but do not block the independently evidenced remediation units.
+The audit is reconnaissance, not a proof that every candidate has been found. The static-tooling dispatch and local runner provide a further source-and-test census. Their findings inform the dead-code disposition unit, but do not block the independently evidenced remediation units.
 
 This work order is governed in particular by:
 
