@@ -21,7 +21,7 @@
 2. Review the preserved run in frontend/ephemera/static/2026-12-05T00-39-31-801Z-67325/README.md and summary.json first. Rerun the collectors only when a new source revision or changed coverage requires a fresh census.
 3. Inspect the complete reports and their coverage caveats; do not treat a clean collector exit or static finding as source-level proof.
 4. Run node tools/doc-graph/generate.mjs from the repository root, inspect generated artifacts, and commit the graph refresh if it differs.
-5. Begin WU-01 on a source branch based on then-current main. Re-read all touched source and test guidance; answer the two defect-reflex questions before code; append execution evidence here on the work-bearing branch.
+5. Begin WU-01 on a source branch based on then-current main, named `refactor/frontend-WU-01-error-message-boundary` (or an equally descriptive prefix retaining the exact `WU-01` token). Every WU implementation branch must include its exact `WU-NN` identifier; keep one unit per branch/PR unless explicitly authorized. Leave its work-order checkbox unchecked until the unit's §5 completion criteria are met and the change/disposition is merged. Re-read all touched source and test guidance; answer the two defect-reflex questions before code; append execution evidence here on the work-bearing branch.
 
 ## Chronology
 
@@ -64,3 +64,17 @@
 - Supersedes the preceding addendum's “retained pending contract-owner decision” line. WU-21 now treats `contract.ts` as a probable obsolete parallel sketch: repeat exact reference and history checks on the work-bearing branch, then delete it if no importer, implementation, generated consumer, or external public contract appears. Do not repair a dead interface solely to justify retaining it.
 - WU-03's witness now explicitly includes `useAppDialogs` re-entrancy: tests must prove a second request cannot silently orphan a pending promise.
 - No application source was changed in this documentation revision.
+
+
+### 2026-12-05 — WU-21 behavioral candidates, completion ledger, and branch identity
+
+- Re-opened the preserved census and the current `main` source at the work-order baseline to explicate three higher-value behavioral-duplication candidates before lower-priority dead-code cleanup.
+- **qEUBO pin-current workflow:** the jscpd report identifies the same 11-line prompt/cancel/`q.pinCurrent`/success/error flow in `PboPopover.vue::onPin` and `QeuboBookmarks.vue::onNewFromCurrent`. Confirmed both call sites and `useQeubo.ts::pinCurrent`: the duplicate is the UI orchestration, not the domain mutation. The work order now pins cancellation, name forwarding/trimmed success display, and error-reporting semantics as witnesses; rename/delete flows remain distinct.
+- **Engine-model mode interpretation:** confirmed the SELECTOR-capability and `availableModels` derivations in `EngineModelSelect.vue`, `EngineMatchModal.vue`, and `PlayEngineModal.vue`, plus the modal-only single-engine label fallback. Also inspected `types/engine.ts`, `useEngineModelSelection.ts`, `keybindings-catalog.ts`, and the service-side probe/routing context. The existing composable owns cycle/swap actions, not presentation derivation; the work order requires that ownership decision before creating a competing helper and preserves the context-specific connection/probe gates.
+- **Board overlay geometry:** confirmed `BoardHeatmapOverlay.vue` and `BoardVariationsOverlay.vue` independently compute pad/cell and point-to-SVG projection while `engine/board-geometry.ts::boardGeometry` already owns pad, cell, stone radius, and `toSVG(Point)`, and has consumers in other renderers. The work order makes overlay styling/ring policy local, coordinate projection shared, and calls out the raw `size: number` / `size - 1` denominator as a precondition/type question rather than assuming the current API rejects invalid sizes.
+- Added one Markdown completion checkbox under each of WU-01 through WU-21. `[ ]` means not done and `[x]` means done; a unit is checked only after its §5 exit criteria, proof, log, and merge/disposition are complete. Added the mandatory exact `WU-NN` token to source branch names, with `refactor/frontend-WU-01-error-message-boundary` as the canonical example and one-WU-per-branch/PR as the default. The documentation/commissioning branch is explicitly exempt.
+- Reconciled the earlier §4 statement that `contract.ts` should be retained pending a contract-owner decision. That statement was stale after the later owner clarification; §4 and WU-21 now consistently treat it as a probable obsolete frontend interface whose deletion is expected after final branch-local history and reference checks.
+- Updated the baseline observations to include the board-geometry finding. These are source-review candidates only; no application source was changed.
+- Work-order update commits: `ca87856c787512b332fd597b81ce8a6995188a77` (candidate detail, checkboxes, branch rule) and `79fffdd318b45a5a8af33ead258f6b6d10c63c79` (baseline/contract-disposition consistency).
+- Documentation graph generation remains outstanding; no graph artifact is claimed regenerated by this documentation update.
+
