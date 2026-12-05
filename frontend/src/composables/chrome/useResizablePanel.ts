@@ -727,11 +727,13 @@ export function useResizablePanel() {
     if (!row) return false;
     measureRowDims();
     if (rowObserver !== null && observedRowEl === row) return true; // already observing the live element
-    if (rowObserver === null) {
-      const acquired = createSingleTargetResizeObserver(measureRowDims);
-      if (acquired.kind === 'unsupported') return true; // the independent window-resize fallback remains active
-      rowObserver = acquired.owner;
-    }
+    // Element identity changed: preserve the prior resource boundary and
+    // acquire a fresh owner, rather than retargeting the old native observer.
+    rowObserver?.dispose();
+    rowObserver = null;
+    const acquired = createSingleTargetResizeObserver(measureRowDims);
+    if (acquired.kind === 'unsupported') return true; // the independent window-resize fallback remains active
+    rowObserver = acquired.owner;
     rowObserver.setTarget(row);
     observedRowEl = row;
     return true;
@@ -776,11 +778,13 @@ export function useResizablePanel() {
     if (!wrapper) return false;
     measureWrapperWidth();
     if (wrapperObserver !== null && observedWrapperEl === wrapper) return true; // already observing the live element
-    if (wrapperObserver === null) {
-      const acquired = createSingleTargetResizeObserver(measureWrapperWidth);
-      if (acquired.kind === 'unsupported') return true; // the independent window-resize fallback remains active
-      wrapperObserver = acquired.owner;
-    }
+    // Element identity changed: dispose the previous owner and native
+    // observer before acquiring one for the replacement DOM node.
+    wrapperObserver?.dispose();
+    wrapperObserver = null;
+    const acquired = createSingleTargetResizeObserver(measureWrapperWidth);
+    if (acquired.kind === 'unsupported') return true; // the independent window-resize fallback remains active
+    wrapperObserver = acquired.owner;
     wrapperObserver.setTarget(wrapper);
     observedWrapperEl = wrapper;
     return true;

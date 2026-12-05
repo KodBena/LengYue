@@ -396,7 +396,10 @@ describe('App.vue — live resize across the landscape/portrait threshold (no re
     unobserve(): void {}
     disconnect(): void {}
     fire(): void {
-      this.callback([] as unknown as ResizeObserverEntry[], this as unknown as ResizeObserver);
+      const target = this.observed[0];
+      if (!target) throw new Error('cannot deliver a resize entry before observing a target');
+      const entry = { target } as ResizeObserverEntry; // useResizablePanel reads live geometry and only needs the owned target identity
+      this.callback([entry], this as unknown as ResizeObserver); // fake supplies only callback identity; native methods are not used
     }
   }
 

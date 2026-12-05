@@ -41,10 +41,10 @@ class FakeResizeObserver {
   unobserve() {}
   disconnect() {}
   fire(widthPx: number) {
-    this.callback(
-      [{ contentRect: { width: widthPx } } as ResizeObserverEntry],
-      this as unknown as ResizeObserver,
-    );
+    const target = this.observed[0];
+    if (!target) throw new Error('cannot deliver a resize entry before observing a target');
+    const entry = { target, contentRect: { width: widthPx } } as ResizeObserverEntry; // callback consumes target ownership and contentRect.width
+    this.callback([entry], this as unknown as ResizeObserver); // fake supplies only callback identity; native methods are not used
   }
 }
 
