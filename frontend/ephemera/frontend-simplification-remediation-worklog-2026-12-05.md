@@ -1,18 +1,18 @@
 ## Resume here
 
 - Repository: KodBena/LengYue
-- Active source branch: `refactor/frontend-WU-03-promise-modal-lifecycle`; isolated WU-03 branch, based on the exact `main` baseline `d4770a1dc1a3b62db7e808b806dd38572739a95b`. No other branch was touched and no history was rewritten.
-- Work-unit status: WU-01 and WU-02 are complete and merged (PR #525 and #526). WU-03 implementation is complete and is in PR #527 for review; it is not merged. The authoritative WU-03 checkbox remains unchecked.
-- Component lifecycle owner: `frontend/src/lib/promise-modal-lifecycle.ts` exports `createPromiseModalLifecycle<Input, Result>()`, with a resolver-free `closed | pending` public state, typed re-entry rejection, and single-shot settlement that clears ownership before resolving.
+- Active source branch: `refactor/frontend-WU-03-promise-modal-lifecycle`; WU-03 is complete and merged. The retained source branch contains the independently reviewable implementation history.
+- Work-unit status: WU-01, WU-02, and WU-03 are complete and merged (PRs #525, #526, and #527). The authoritative work-order checkboxes are marked complete.
+- WU-03 merge: PR [#527](https://github.com/KodBena/LengYue/pull/527), merged 2026-12-05 using GitHub's normal merge method. Merge commit: `e4399452353a9983f081190a78262562987591b2`. All 12 PR commits are retained; no squash, rebase, or force update was used.
+- Merged component lifecycle owner: `frontend/src/lib/promise-modal-lifecycle.ts` exports `createPromiseModalLifecycle<Input, Result>()`, with a resolver-free `closed | pending` public state, typed re-entry rejection, and single-shot settlement that clears ownership before resolving.
 - Migrated components: `ConfirmCloseBoardModal.vue`, `ConfirmLoadModal.vue`, `ResetAllKeybindingsModal.vue`, and `HyperparamPromptModal.vue`. Their domain-specific inputs/results, validation, focus, Teleport, templates, and styles remain local; component templates/styles were byte-compared against baseline and unchanged.
-- Application-wide dialog owner: `useAppDialogs.ts` now uses a distinct typed FIFO queue for independent confirm/alert/prompt callers. Renderer state is immutable and resolver-free; branded request identity is carried into settlement so stale/double actions cannot settle a successor.
-- Witnesses cover lifecycle transitions, all four component contracts, both FIFO orderings, stale request settlement, and queue-idle teardown for global dialog-owning integration suites. Existing mint and workspace-recovery tests were migrated to discharge their exact dialog requests.
+- Application-wide dialog owner: `useAppDialogs.ts` uses a distinct typed FIFO queue for independent confirm/alert/prompt callers. Renderer state is immutable and resolver-free; branded request identity is carried into settlement so stale/double actions cannot settle a successor.
+- Witnesses cover lifecycle transitions, all four component contracts, both FIFO orderings, stale request settlement, and queue-idle teardown for global dialog-owning integration suites. Existing mint and workspace-recovery tests discharge their exact dialog requests.
 - `frontend/FILES.md` describes the shared component lifecycle and separate app-wide FIFO owner.
-- Latest exact-head hosted CI: run [47572799146](https://github.com/KodBena/LengYue/actions/runs/47572799146), completed successfully on `20fcf42a75aa54d1ddf6c832744df9140c91bfa2`. Full configured suite: 310 test files passed, 3 skipped; 3,761 tests passed, 8 skipped. Both VM User Timing regressions, request-counter contract, strict Vue typecheck, ESLint, and production build also passed.
-- The latest source/test CI run before the ownership-map documentation update was [47572659012](https://github.com/KodBena/LengYue/actions/runs/47572659012), success on `b79ca15ae91dfe78936a534031c46a64e1565cc5`; the later 47572799146 run also passed all gates.
-- PR: [#527 — refactor(frontend): type promise modal lifecycles (WU-03)](https://github.com/KodBena/LengYue/pull/527), base `main`, source head `9afa2ee21e02978f2bf0dbb4dd8368d9a0e3cf5a`. It is marked ready for review, open, mergeable, and unmerged.
-- Environment: no mounted LengYue checkout in this session; no local npm commands are claimed. Verification evidence is the hosted workflow above.
-- No merge has been requested or performed. Do not mark WU-03 complete in the work order until an explicitly authorized successful merge.
+- Final exact merged-head hosted CI: run [47573109046](https://github.com/KodBena/LengYue/actions/runs/47573109046), completed successfully on PR head `638a2a4466aedf7e0267e6a3d97cef2e3e0f954b`. Full configured suite: 310 test files passed, 3 skipped; 3,761 tests passed, 8 skipped. Both VM User Timing regressions, request-counter contract, strict Vue typecheck, ESLint, and production build passed.
+- The user additionally reported a separate local `npm run test:run` with no regression. This is recorded as the maintainer's manual report, not as independently captured local output.
+- Latest `main` head immediately after merge: `e4399452353a9983f081190a78262562987591b2`. The WU-03 checkbox was changed to `[x]` only after GitHub confirmed `merged: true`.
+- Environment note: this session had no mounted LengYue checkout; no local npm commands are claimed. Verification evidence is the hosted workflow above.
 
 
 ## Chronology
@@ -275,4 +275,15 @@
 - Rechecked the final source/documentation head `9afa2ee21e02978f2bf0dbb4dd8368d9a0e3cf5a` against `main`: 11 commits ahead, 0 behind. The latest exact-head `frontend-static-ci` run [47572956037](https://github.com/KodBena/LengYue/actions/runs/47572956037) completed successfully, including all 310 passing test files, the three configured skips, all 3,761 passing tests, eight configured skips, both VM User Timing variants, the request-counter witness, Vue typecheck, ESLint, and production build.
 - Updated PR #527's description to cite that exact-head evidence, then marked it ready for review. GitHub confirmed `draft: false`, `state: open`, `mergeable: true`, `merged: false`, base `main`, and the same source head.
 - No merge was performed. The WU-03 work-order checkbox remains `[ ]` pending review and explicit merge authorization.
+
+
+
+### 2026-12-05 — WU-03 merged and closed
+
+- Before merge, rechecked PR #527: open, ready for review, mergeable, base `main` at `d4770a1dc1a3b62db7e808b806dd38572739a95b`, head `638a2a4466aedf7e0267e6a3d97cef2e3e0f954b), 12 commits ahead and 0 behind. No review comments or review threads were outstanding.
+- The exact PR-head workflow [47573109046](https://github.com/KodBena/LengYue/actions/runs/47573109046) was completed successfully before merge. It passed the full configured suite (310 files passed, 3 skipped; 3,761 tests passed, 8 skipped), both VM User Timing modes, the request-counter witness, Vue typecheck, ESLint, and production build. The maintainer separately reported running `npm run test:run` locally with no regression.
+- Merged PR #527 using GitHub's normal `merge` method with expected PR head `638a2a4466aedf7e0267e6a3d97cef2e3e0f954b`. GitHub returned `merged: true`, merge commit `e4399452353a9983f081190a78262562987591b2`. All 12 PR commits remain in history; no squash, rebase, force update, or unrelated branch operation occurred.
+- GitHub confirmed PR #527 closed/merged at `2026-12-05T21:53:58Z`; `main` advanced to merge commit `e4399452353a9983f081190a78262562987591b2`.
+- Updated the authoritative work order on `main`: `- [x] WU-03 complete`. This checkbox update is commit `58183c5214d54a012e941e6c9d75416c968eaa99`.
+- WU-03 is complete. Its implementation branch `refactor/frontend-WU-03-promise-modal-lifecycle` and all commits are retained.
 
