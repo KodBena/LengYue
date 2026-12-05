@@ -28,6 +28,7 @@
 -->
 <script setup lang="ts">
 import { ref, computed, onMounted, onUnmounted, watch, nextTick } from 'vue';
+import { requireSingleTargetResizeObserver, type SingleTargetResizeObserverOwner } from '../../lib/resize-observer-owner';
 import * as echarts from 'echarts';
 import {
   histogram,
@@ -65,7 +66,7 @@ const props = defineProps<{
 const expanded = ref(true);
 const chartRef = ref<HTMLElement | null>(null);
 let chartInstance: echarts.ECharts | null = null;
-let resizeObserver: ResizeObserver | null = null;
+let resizeObserver: SingleTargetResizeObserverOwner | null = null;
 
 // Last-rendered ECharts series structure signature (cohort names ×
 // types × count). When it is unchanged we merge data into the live
@@ -307,8 +308,8 @@ onMounted(() => {
   if (!chartRef.value) return;
   chartInstance = echarts.init(chartRef.value);
   renderChart();
-  resizeObserver = new ResizeObserver(() => chartInstance?.resize());
-  resizeObserver.observe(chartRef.value);
+  resizeObserver = requireSingleTargetResizeObserver(() => chartInstance?.resize());
+  resizeObserver.setTarget(chartRef.value);
 });
 
 onUnmounted(() => {
@@ -316,7 +317,7 @@ onUnmounted(() => {
   // redraw firing after dispose() would setOption on a disposed chart.
   // Cancel it before disposal (ordering is load-bearing).
   renderThrottle.cancel();
-  resizeObserver?.disconnect();
+  resizeObserver?.dispose();
   resizeObserver = null;
   chartInstance?.dispose();
   chartInstance = null;

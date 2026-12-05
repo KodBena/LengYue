@@ -5,6 +5,7 @@
 -->
 <script setup lang="ts">
 import { ref, onMounted, onUnmounted, watch } from 'vue';
+import { requireSingleTargetResizeObserver, type SingleTargetResizeObserverOwner } from '../../lib/resize-observer-owner';
 import * as echarts from 'echarts';
 import { themeColor } from '../../utils/theme-color';
 import {
@@ -36,7 +37,7 @@ const emit = defineEmits<{
 
 const chartRef = ref<HTMLElement | null>(null);
 let chartInstance: echarts.ECharts | null = null;
-let resizeObserver: ResizeObserver | null = null;
+let resizeObserver: SingleTargetResizeObserverOwner | null = null;
 // Init-retry handle (cardtrees-fix-next, ledger row 1937 — the
 // capped-retry mechanization of the class named in
 // .claude/dispatch-reports/lyt-cardtrees-regression.md). Bounded via
@@ -233,11 +234,11 @@ const attemptInitChart = (): boolean => {
   chartInstance.on('mouseout', () => emit('cell-leave'));
   chartInstance.on('globalout', () => emit('cell-leave'));
 
-  resizeObserver = new ResizeObserver(() => {
+  resizeObserver = requireSingleTargetResizeObserver(() => {
     if (!chartRef.value || chartRef.value.clientWidth < 10) return;
     chartInstance?.resize();
   });
-  resizeObserver.observe(chartRef.value);
+  resizeObserver.setTarget(chartRef.value);
 
   applyFull();
   return true;
@@ -284,7 +285,8 @@ onUnmounted(() => {
   // markerTimer cleanup).
   updateThrottle.cancel();
   initRetry?.cancel();
-  if (resizeObserver && chartRef.value) resizeObserver.unobserve(chartRef.value);
+  resizeObserver?.dispose();
+  resizeObserver = null;
   chartInstance?.dispose();
 });
 </script>

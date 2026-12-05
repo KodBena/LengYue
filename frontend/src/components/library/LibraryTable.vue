@@ -96,6 +96,7 @@
  * License: Public Domain (The Unlicense)
  */
 import { computed, nextTick, onMounted, onUnmounted, ref, watch, type Ref } from 'vue';
+import { requireSingleTargetResizeObserver, type SingleTargetResizeObserverOwner } from '../../lib/resize-observer-owner';
 import { useVirtualRowList } from '../../composables/library/useVirtualRowList';
 import { useElementWidth } from '../../composables/chrome/useElementWidth';
 import { fitColumns } from '../../state/table-column-fit';
@@ -238,7 +239,7 @@ watch(
   { immediate: true },
 );
 
-let resizeObserver: ResizeObserver | null = null;
+let resizeObserver: SingleTargetResizeObserverOwner | null = null;
 
 function onScroll(): void {
   const el = scrollContainer.value;
@@ -250,15 +251,15 @@ onMounted(() => {
   if (!el) return;
   containerHeight.value = el.clientHeight;
   el.addEventListener('scroll', onScroll, { passive: true });
-  resizeObserver = new ResizeObserver(() => {
+  resizeObserver = requireSingleTargetResizeObserver(() => {
     containerHeight.value = el.clientHeight;
   });
-  resizeObserver.observe(el);
+  resizeObserver.setTarget(el);
 
   if (headerEl.value) headerWidth.observe(headerEl.value);
 });
 onUnmounted(() => {
-  resizeObserver?.disconnect();
+  resizeObserver?.dispose();
   scrollContainer.value?.removeEventListener('scroll', onScroll);
   headerWidth.stop();
 });

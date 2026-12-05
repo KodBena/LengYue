@@ -33,6 +33,7 @@
 -->
 <script setup lang="ts">
 import { ref, watch, onMounted, onUnmounted } from 'vue';
+import { requireSingleTargetResizeObserver, type SingleTargetResizeObserverOwner } from '../../lib/resize-observer-owner';
 import { BOARD_PX, BOARD_COLOR, LINE_COLOR, MARKER_INNER_RATIO } from '../../engine/constants';
 import { boardGeometry, gridLines, type BoardSnapshot } from '../../engine/board-geometry';
 import {
@@ -63,7 +64,7 @@ const GRID_ALPHA = 0.3;
 const PV_OPACITY = 0.55;
 
 const canvasEl = ref<HTMLCanvasElement | null>(null);
-let resizeObserver: ResizeObserver | null = null;
+let resizeObserver: SingleTargetResizeObserverOwner | null = null;
 // Cached CSS dimensions, written ONLY from the ResizeObserver's contentRect (a
 // layout-clean callback). draw() never reads clientWidth/Height — doing so on
 // the per-nav redraw path forces a synchronous reflow (ADR-0010 imperative-
@@ -178,12 +179,12 @@ onMounted(() => {
   // layout-clean size, cached here and consumed by draw() — so the per-nav
   // redraw never forces a reflow. The observer fires once on observe (initial
   // size), which is what performs the first paint.
-  resizeObserver = new ResizeObserver((entries) => {
+  resizeObserver = requireSingleTargetResizeObserver((entries) => {
     const r = entries[0]?.contentRect;
     if (r) { cssW = r.width; cssH = r.height; }
     draw();
   });
-  if (canvasEl.value) resizeObserver.observe(canvasEl.value);
+  resizeObserver.setTarget(canvasEl.value);
 });
 
 // Redraw imperatively on snapshot / marker change — no Vue render on the nav
@@ -195,7 +196,7 @@ onUnmounted(() => {
   // Resource ownership at mutation sites: release the ResizeObserver and the
   // shared-wood waiter — both live outside Vue's reactivity graph and nothing
   // else frees them.
-  resizeObserver?.disconnect();
+  resizeObserver?.dispose();
   resizeObserver = null;
   removeWoodWaiter(draw);
 });

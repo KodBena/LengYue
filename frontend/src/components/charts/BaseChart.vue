@@ -20,6 +20,7 @@
  * License: Public Domain (The Unlicense)
  */
 import { reactive } from 'vue';
+import { requireSingleTargetResizeObserver, type SingleTargetResizeObserverOwner } from '../../lib/resize-observer-owner';
 
 /**
  * Module-scoped singleton. Preserves user legend selections
@@ -553,7 +554,7 @@ const debouncedUpdateMarker = () => {
   }
 };
 
-let resizeObserver: ResizeObserver | null = null;
+let resizeObserver: SingleTargetResizeObserverOwner | null = null;
 // Init-retry handle: captured so onUnmounted can cancel it. Failure mode if
 // uncancelled — a chart unmounted while a retry is pending (TabWidget lazy
 // unmount, App.vue's `:key`-driven board remount) leaves a closure that
@@ -573,10 +574,10 @@ const attemptInitChart = (): boolean => {
   chartInstance = echarts.init(chartRef.value, 'dark');
 
   // FLUID RESIZE: Listen to the actual DOM element, not the window.
-  resizeObserver = new ResizeObserver(() => {
+  resizeObserver = requireSingleTargetResizeObserver(() => {
     chartInstance?.resize();
   });
-  resizeObserver.observe(chartRef.value);
+  resizeObserver.setTarget(chartRef.value);
 
   chartInstance.on('legendselectchanged', (params: any) => {
     Object.assign(globalLegendState, params.selected);
@@ -681,10 +682,8 @@ onUnmounted(() => {
   // chartRef/chartInstance (see the declaration comment above). Mirrors
   // HeatmapChart.vue's `initRetry` cleanup.
   initRetry?.cancel();
-  if (resizeObserver && chartRef.value) {
-    resizeObserver.unobserve(chartRef.value);
-    resizeObserver.disconnect();
-  }
+  resizeObserver?.dispose();
+  resizeObserver = null;
   chartInstance?.dispose();
 });
 </script>

@@ -8,6 +8,7 @@
 -->
 <script setup lang="ts">
 import { computed, ref, watch, onMounted, onUnmounted } from 'vue';
+import { requireSingleTargetResizeObserver, type SingleTargetResizeObserverOwner } from '../../lib/resize-observer-owner';
 import { getIntensityColorLinear } from '../../engine/suggestion-colors';
 import { store } from '../../store';
 import type { BoardId, BoardState } from '../../types';
@@ -172,7 +173,7 @@ const rugPlot = computed<string[]>(() => {
 const meterRef = ref<HTMLCanvasElement | null>(null);
 let meterW = 0; // CSS px, cached from the ResizeObserver (avoids a layout read per draw)
 let meterH = 0;
-let resizeObs: ResizeObserver | null = null;
+let resizeObs: SingleTargetResizeObserverOwner | null = null;
 
 function drawMeter(): void {
   const canvas = meterRef.value;
@@ -202,13 +203,13 @@ function drawMeter(): void {
 onMounted(() => {
   const canvas = meterRef.value;
   if (!canvas) return;
-  resizeObs = new ResizeObserver(() => {
+  resizeObs = requireSingleTargetResizeObserver(() => {
     // Reads inside the RO callback are post-layout, so no forced reflow.
     meterW = canvas.clientWidth;
     meterH = canvas.clientHeight;
     drawMeter();
   });
-  resizeObs.observe(canvas);
+  resizeObs.setTarget(canvas);
   // Seed once (the RO callback fires async).
   meterW = canvas.clientWidth;
   meterH = canvas.clientHeight;
@@ -220,7 +221,7 @@ onMounted(() => {
 watch(rugPlot, drawMeter);
 
 onUnmounted(() => {
-  resizeObs?.disconnect();
+  resizeObs?.dispose();
   resizeObs = null;
 });
 </script>
