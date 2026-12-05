@@ -51,32 +51,6 @@ afterEach(() => {
   document.body.querySelectorAll(':scope > .modal-backdrop').forEach(element => element.remove());
 });
 
-describe('ModalShell structure and accessibility', () => {
-  it('renders a named dialog with one scroll body and a footer sibling', () => {
-    const wrapper = mountShell();
-    const dialog = wrapper.get('[role="dialog"]');
-    expect(dialog.attributes('aria-modal')).toBe('true');
-    expect(dialog.attributes('aria-labelledby')).toBe('shell-title');
-    expect(dialog.attributes('aria-label')).toBeUndefined();
-    expect(wrapper.get('#shell-title').text()).toBe('Dialog title');
-    expect(wrapper.get('[data-modal-scroll-owner="dialog-body"]').text()).toContain('Dialog body content');
-    expect(Array.from(dialog.element.children).map(node => node.className)).toEqual([
-      'modal-header', 'modal-body', 'modal-footer',
-    ]);
-  });
-
-  it('uses the accessible label when no visible title exists', () => {
-    const wrapper = mountShell({
-      accessibleName: { kind: 'label', text: 'Discard these changes?' },
-      closePolicy: { kind: 'primary-action-only' },
-    }, { title: '' });
-    const dialog = wrapper.get('[role="dialog"]');
-    expect(dialog.attributes('aria-label')).toBe('Discard these changes?');
-    expect(dialog.attributes('aria-labelledby')).toBeUndefined();
-    expect(wrapper.find('.modal-header').exists()).toBe(false);
-    expect(wrapper.find('.close-btn').exists()).toBe(false);
-  });
-
 type ModalPointerEventName = 'pointerdown' | 'pointerup' | 'pointercancel';
 
 function dispatchPointer(
@@ -113,15 +87,36 @@ function withHitTestTarget<T>(target: Element, run: () => T): T {
   }
 }
 
-  it('dismisses on close-button or completed backdrop click, not pointer-down or dialog content', async () => {
+describe('ModalShell structure and accessibility', () => {
+  it('renders a named dialog with one scroll body and a footer sibling', () => {
     const wrapper = mountShell();
-    await wrapper.get('.modal-body').trigger('click');
-    await wrapper.get('.modal-backdrop').trigger('mousedown');
-    expect(wrapper.emitted('dismiss')).toBeUndefined();
+    const dialog = wrapper.get('[role="dialog"]');
+    expect(dialog.attributes('aria-modal')).toBe('true');
+    expect(dialog.attributes('aria-labelledby')).toBe('shell-title');
+    expect(dialog.attributes('aria-label')).toBeUndefined();
+    expect(wrapper.get('#shell-title').text()).toBe('Dialog title');
+    expect(wrapper.get('[data-modal-scroll-owner="dialog-body"]').text()).toContain('Dialog body content');
+    expect(Array.from(dialog.element.children).map(node => node.className)).toEqual([
+      'modal-header', 'modal-body', 'modal-footer',
+    ]);
+  });
 
+  it('uses the accessible label when no visible title exists', () => {
+    const wrapper = mountShell({
+      accessibleName: { kind: 'label', text: 'Discard these changes?' },
+      closePolicy: { kind: 'primary-action-only' },
+    }, { title: '' });
+    const dialog = wrapper.get('[role="dialog"]');
+    expect(dialog.attributes('aria-label')).toBe('Discard these changes?');
+    expect(dialog.attributes('aria-labelledby')).toBeUndefined();
+    expect(wrapper.find('.modal-header').exists()).toBe(false);
+    expect(wrapper.find('.close-btn').exists()).toBe(false);
+  });
+
+  it('routes close-button dismissal through the shell event', async () => {
+    const wrapper = mountShell();
     await wrapper.get('.close-btn').trigger('click');
-    await wrapper.get('.modal-backdrop').trigger('click');
-    expect(wrapper.emitted('dismiss')).toHaveLength(2);
+    expect(wrapper.emitted('dismiss')).toHaveLength(1);
   });
 
   it('dismisses only when the primary pointer starts and physically releases on the backdrop', () => {
