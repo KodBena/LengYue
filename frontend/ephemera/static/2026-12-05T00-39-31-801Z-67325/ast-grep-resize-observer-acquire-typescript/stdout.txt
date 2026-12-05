@@ -1,0 +1,712 @@
+[
+{
+  "text": "new ResizeObserver(syncDims)",
+  "range": {
+    "byteOffset": {
+      "start": 2833,
+      "end": 2861
+    },
+    "start": {
+      "line": 68,
+      "column": 21
+    },
+    "end": {
+      "line": 68,
+      "column": 49
+    }
+  },
+  "file": "src/composables/useViewportFollow.ts",
+  "lines": "    resizeObserver = new ResizeObserver(syncDims);",
+  "charCount": {
+    "leading": 21,
+    "trailing": 1
+  },
+  "language": "TypeScript",
+  "metaVariables": {
+    "single": {
+      "CALLBACK": {
+        "text": "syncDims",
+        "range": {
+          "byteOffset": {
+            "start": 2852,
+            "end": 2860
+          },
+          "start": {
+            "line": 68,
+            "column": 40
+          },
+          "end": {
+            "line": 68,
+            "column": 48
+          }
+        }
+      }
+    },
+    "multi": {},
+    "transformed": {}
+  },
+  "ruleId": "resize-observer-acquire",
+  "severity": "hint",
+  "note": null,
+  "message": "",
+  "labels": [
+    {
+      "text": "new ResizeObserver(syncDims)",
+      "range": {
+        "byteOffset": {
+          "start": 2833,
+          "end": 2861
+        },
+        "start": {
+          "line": 68,
+          "column": 21
+        },
+        "end": {
+          "line": 68,
+          "column": 49
+        }
+      },
+      "style": "primary"
+    }
+  ]
+},
+{
+  "text": "new ResizeObserver(() => {\n      // Post-layout read inside the RO callback — no forced reflow.\n      viewportH.value = el.clientHeight;\n    })",
+  "range": {
+    "byteOffset": {
+      "start": 3872,
+      "end": 4017
+    },
+    "start": {
+      "line": 95,
+      "column": 16
+    },
+    "end": {
+      "line": 98,
+      "column": 6
+    }
+  },
+  "file": "src/composables/chrome/useVirtualList.ts",
+  "lines": "    resizeObs = new ResizeObserver(() => {\n      // Post-layout read inside the RO callback — no forced reflow.\n      viewportH.value = el.clientHeight;\n    });",
+  "charCount": {
+    "leading": 16,
+    "trailing": 1
+  },
+  "language": "TypeScript",
+  "metaVariables": {
+    "single": {
+      "CALLBACK": {
+        "text": "() => {\n      // Post-layout read inside the RO callback — no forced reflow.\n      viewportH.value = el.clientHeight;\n    }",
+        "range": {
+          "byteOffset": {
+            "start": 3891,
+            "end": 4016
+          },
+          "start": {
+            "line": 95,
+            "column": 35
+          },
+          "end": {
+            "line": 98,
+            "column": 5
+          }
+        }
+      }
+    },
+    "multi": {},
+    "transformed": {}
+  },
+  "ruleId": "resize-observer-acquire",
+  "severity": "hint",
+  "note": null,
+  "message": "",
+  "labels": [
+    {
+      "text": "new ResizeObserver(() => {\n      // Post-layout read inside the RO callback — no forced reflow.\n      viewportH.value = el.clientHeight;\n    })",
+      "range": {
+        "byteOffset": {
+          "start": 3872,
+          "end": 4017
+        },
+        "start": {
+          "line": 95,
+          "column": 16
+        },
+        "end": {
+          "line": 98,
+          "column": 6
+        }
+      },
+      "style": "primary"
+    }
+  ]
+},
+{
+  "text": "new ResizeObserver(measureRowDims)",
+  "range": {
+    "byteOffset": {
+      "start": 39623,
+      "end": 39657
+    },
+    "start": {
+      "line": 730,
+      "column": 18
+    },
+    "end": {
+      "line": 730,
+      "column": 52
+    }
+  },
+  "file": "src/composables/chrome/useResizablePanel.ts",
+  "lines": "    rowObserver = new ResizeObserver(measureRowDims);",
+  "charCount": {
+    "leading": 18,
+    "trailing": 1
+  },
+  "language": "TypeScript",
+  "metaVariables": {
+    "single": {
+      "CALLBACK": {
+        "text": "measureRowDims",
+        "range": {
+          "byteOffset": {
+            "start": 39642,
+            "end": 39656
+          },
+          "start": {
+            "line": 730,
+            "column": 37
+          },
+          "end": {
+            "line": 730,
+            "column": 51
+          }
+        }
+      }
+    },
+    "multi": {},
+    "transformed": {}
+  },
+  "ruleId": "resize-observer-acquire",
+  "severity": "hint",
+  "note": null,
+  "message": "",
+  "labels": [
+    {
+      "text": "new ResizeObserver(measureRowDims)",
+      "range": {
+        "byteOffset": {
+          "start": 39623,
+          "end": 39657
+        },
+        "start": {
+          "line": 730,
+          "column": 18
+        },
+        "end": {
+          "line": 730,
+          "column": 52
+        }
+      },
+      "style": "primary"
+    }
+  ]
+},
+{
+  "text": "new ResizeObserver(measureWrapperWidth)",
+  "range": {
+    "byteOffset": {
+      "start": 42131,
+      "end": 42170
+    },
+    "start": {
+      "line": 777,
+      "column": 22
+    },
+    "end": {
+      "line": 777,
+      "column": 61
+    }
+  },
+  "file": "src/composables/chrome/useResizablePanel.ts",
+  "lines": "    wrapperObserver = new ResizeObserver(measureWrapperWidth);",
+  "charCount": {
+    "leading": 22,
+    "trailing": 1
+  },
+  "language": "TypeScript",
+  "metaVariables": {
+    "single": {
+      "CALLBACK": {
+        "text": "measureWrapperWidth",
+        "range": {
+          "byteOffset": {
+            "start": 42150,
+            "end": 42169
+          },
+          "start": {
+            "line": 777,
+            "column": 41
+          },
+          "end": {
+            "line": 777,
+            "column": 60
+          }
+        }
+      }
+    },
+    "multi": {},
+    "transformed": {}
+  },
+  "ruleId": "resize-observer-acquire",
+  "severity": "hint",
+  "note": null,
+  "message": "",
+  "labels": [
+    {
+      "text": "new ResizeObserver(measureWrapperWidth)",
+      "range": {
+        "byteOffset": {
+          "start": 42131,
+          "end": 42170
+        },
+        "start": {
+          "line": 777,
+          "column": 22
+        },
+        "end": {
+          "line": 777,
+          "column": 61
+        }
+      },
+      "style": "primary"
+    }
+  ]
+},
+{
+  "text": "new ResizeObserver((entries) => {\n        for (const entry of entries) {\n          for (const [region, el] of tracked) {\n            if (el === entry.target) {\n              scheduleSettleCheck(region);\n              break;\n            }\n          }\n        }\n      })",
+  "range": {
+    "byteOffset": {
+      "start": 10992,
+      "end": 11260
+    },
+    "start": {
+      "line": 203,
+      "column": 17
+    },
+    "end": {
+      "line": 212,
+      "column": 8
+    }
+  },
+  "file": "src/composables/chrome/useLytFitAssertion.ts",
+  "lines": "      observer = new ResizeObserver((entries) => {\n        for (const entry of entries) {\n          for (const [region, el] of tracked) {\n            if (el === entry.target) {\n              scheduleSettleCheck(region);\n              break;\n            }\n          }\n        }\n      });",
+  "charCount": {
+    "leading": 17,
+    "trailing": 1
+  },
+  "language": "TypeScript",
+  "metaVariables": {
+    "single": {
+      "CALLBACK": {
+        "text": "(entries) => {\n        for (const entry of entries) {\n          for (const [region, el] of tracked) {\n            if (el === entry.target) {\n              scheduleSettleCheck(region);\n              break;\n            }\n          }\n        }\n      }",
+        "range": {
+          "byteOffset": {
+            "start": 11011,
+            "end": 11259
+          },
+          "start": {
+            "line": 203,
+            "column": 36
+          },
+          "end": {
+            "line": 212,
+            "column": 7
+          }
+        }
+      }
+    },
+    "multi": {},
+    "transformed": {}
+  },
+  "ruleId": "resize-observer-acquire",
+  "severity": "hint",
+  "note": null,
+  "message": "",
+  "labels": [
+    {
+      "text": "new ResizeObserver((entries) => {\n        for (const entry of entries) {\n          for (const [region, el] of tracked) {\n            if (el === entry.target) {\n              scheduleSettleCheck(region);\n              break;\n            }\n          }\n        }\n      })",
+      "range": {
+        "byteOffset": {
+          "start": 10992,
+          "end": 11260
+        },
+        "start": {
+          "line": 203,
+          "column": 17
+        },
+        "end": {
+          "line": 212,
+          "column": 8
+        }
+      },
+      "style": "primary"
+    }
+  ]
+},
+{
+  "text": "new ResizeObserver((entries) => {\n      const w = entries[0]?.contentRect.width ?? 0;\n      if (w === 0) return; // v-show-collapsed / unmeasured; not evidence of anything\n      widthPx.value = w;\n    })",
+  "range": {
+    "byteOffset": {
+      "start": 12996,
+      "end": 13199
+    },
+    "start": {
+      "line": 242,
+      "column": 15
+    },
+    "end": {
+      "line": 246,
+      "column": 6
+    }
+  },
+  "file": "src/composables/chrome/useElementWidth.ts",
+  "lines": "    observer = new ResizeObserver((entries) => {\n      const w = entries[0]?.contentRect.width ?? 0;\n      if (w === 0) return; // v-show-collapsed / unmeasured; not evidence of anything\n      widthPx.value = w;\n    });",
+  "charCount": {
+    "leading": 15,
+    "trailing": 1
+  },
+  "language": "TypeScript",
+  "metaVariables": {
+    "single": {
+      "CALLBACK": {
+        "text": "(entries) => {\n      const w = entries[0]?.contentRect.width ?? 0;\n      if (w === 0) return; // v-show-collapsed / unmeasured; not evidence of anything\n      widthPx.value = w;\n    }",
+        "range": {
+          "byteOffset": {
+            "start": 13015,
+            "end": 13198
+          },
+          "start": {
+            "line": 242,
+            "column": 34
+          },
+          "end": {
+            "line": 246,
+            "column": 5
+          }
+        }
+      }
+    },
+    "multi": {},
+    "transformed": {}
+  },
+  "ruleId": "resize-observer-acquire",
+  "severity": "hint",
+  "note": null,
+  "message": "",
+  "labels": [
+    {
+      "text": "new ResizeObserver((entries) => {\n      const w = entries[0]?.contentRect.width ?? 0;\n      if (w === 0) return; // v-show-collapsed / unmeasured; not evidence of anything\n      widthPx.value = w;\n    })",
+      "range": {
+        "byteOffset": {
+          "start": 12996,
+          "end": 13199
+        },
+        "start": {
+          "line": 242,
+          "column": 15
+        },
+        "end": {
+          "line": 246,
+          "column": 6
+        }
+      },
+      "style": "primary"
+    }
+  ]
+},
+{
+  "text": "new ResizeObserver((entries) => {\n      const w = entries[0]?.contentRect.width ?? 0;\n      if (w === 0) return; // v-show-collapsed or unmeasured; ignore\n      evaluate(w);\n      commitIfIdle();\n    })",
+  "range": {
+    "byteOffset": {
+      "start": 5467,
+      "end": 5669
+    },
+    "start": {
+      "line": 111,
+      "column": 15
+    },
+    "end": {
+      "line": 116,
+      "column": 6
+    }
+  },
+  "file": "src/composables/chrome/useDeferredContainerBreakpoint.ts",
+  "lines": "    observer = new ResizeObserver((entries) => {\n      const w = entries[0]?.contentRect.width ?? 0;\n      if (w === 0) return; // v-show-collapsed or unmeasured; ignore\n      evaluate(w);\n      commitIfIdle();\n    });",
+  "charCount": {
+    "leading": 15,
+    "trailing": 1
+  },
+  "language": "TypeScript",
+  "metaVariables": {
+    "single": {
+      "CALLBACK": {
+        "text": "(entries) => {\n      const w = entries[0]?.contentRect.width ?? 0;\n      if (w === 0) return; // v-show-collapsed or unmeasured; ignore\n      evaluate(w);\n      commitIfIdle();\n    }",
+        "range": {
+          "byteOffset": {
+            "start": 5486,
+            "end": 5668
+          },
+          "start": {
+            "line": 111,
+            "column": 34
+          },
+          "end": {
+            "line": 116,
+            "column": 5
+          }
+        }
+      }
+    },
+    "multi": {},
+    "transformed": {}
+  },
+  "ruleId": "resize-observer-acquire",
+  "severity": "hint",
+  "note": null,
+  "message": "",
+  "labels": [
+    {
+      "text": "new ResizeObserver((entries) => {\n      const w = entries[0]?.contentRect.width ?? 0;\n      if (w === 0) return; // v-show-collapsed or unmeasured; ignore\n      evaluate(w);\n      commitIfIdle();\n    })",
+      "range": {
+        "byteOffset": {
+          "start": 5467,
+          "end": 5669
+        },
+        "start": {
+          "line": 111,
+          "column": 15
+        },
+        "end": {
+          "line": 116,
+          "column": 6
+        }
+      },
+      "style": "primary"
+    }
+  ]
+},
+{
+  "text": "new ResizeObserver((entries) => {\n      for (const entry of entries) {\n        // `ResizeObserverEntry.target` is typed `Element` (the DOM lib's own\n        // generic contract), but the equality check above already narrows\n        // it: only `observedEl` (an `HTMLElement`, this composable's own\n        // sole `.observe()` target) is ever compared equal, so the cast\n        // reflects a fact this closure already established, not a bypass.\n        if (entry.target === observedEl) measure(entry.target as HTMLElement);\n      }\n    })",
+  "range": {
+    "byteOffset": {
+      "start": 7289,
+      "end": 7828
+    },
+    "start": {
+      "line": 133,
+      "column": 15
+    },
+    "end": {
+      "line": 142,
+      "column": 6
+    }
+  },
+  "file": "src/composables/chrome/useContentDemand.ts",
+  "lines": "    observer = new ResizeObserver((entries) => {\n      for (const entry of entries) {\n        // `ResizeObserverEntry.target` is typed `Element` (the DOM lib's own\n        // generic contract), but the equality check above already narrows\n        // it: only `observedEl` (an `HTMLElement`, this composable's own\n        // sole `.observe()` target) is ever compared equal, so the cast\n        // reflects a fact this closure already established, not a bypass.\n        if (entry.target === observedEl) measure(entry.target as HTMLElement);\n      }\n    });",
+  "charCount": {
+    "leading": 15,
+    "trailing": 1
+  },
+  "language": "TypeScript",
+  "metaVariables": {
+    "single": {
+      "CALLBACK": {
+        "text": "(entries) => {\n      for (const entry of entries) {\n        // `ResizeObserverEntry.target` is typed `Element` (the DOM lib's own\n        // generic contract), but the equality check above already narrows\n        // it: only `observedEl` (an `HTMLElement`, this composable's own\n        // sole `.observe()` target) is ever compared equal, so the cast\n        // reflects a fact this closure already established, not a bypass.\n        if (entry.target === observedEl) measure(entry.target as HTMLElement);\n      }\n    }",
+        "range": {
+          "byteOffset": {
+            "start": 7308,
+            "end": 7827
+          },
+          "start": {
+            "line": 133,
+            "column": 34
+          },
+          "end": {
+            "line": 142,
+            "column": 5
+          }
+        }
+      }
+    },
+    "multi": {},
+    "transformed": {}
+  },
+  "ruleId": "resize-observer-acquire",
+  "severity": "hint",
+  "note": null,
+  "message": "",
+  "labels": [
+    {
+      "text": "new ResizeObserver((entries) => {\n      for (const entry of entries) {\n        // `ResizeObserverEntry.target` is typed `Element` (the DOM lib's own\n        // generic contract), but the equality check above already narrows\n        // it: only `observedEl` (an `HTMLElement`, this composable's own\n        // sole `.observe()` target) is ever compared equal, so the cast\n        // reflects a fact this closure already established, not a bypass.\n        if (entry.target === observedEl) measure(entry.target as HTMLElement);\n      }\n    })",
+      "range": {
+        "byteOffset": {
+          "start": 7289,
+          "end": 7828
+        },
+        "start": {
+          "line": 133,
+          "column": 15
+        },
+        "end": {
+          "line": 142,
+          "column": 6
+        }
+      },
+      "style": "primary"
+    }
+  ]
+},
+{
+  "text": "new ResizeObserver((entries) => {\n      const rect = entries[0]?.contentRect;\n      if (!rect) return;\n      if (rect.width === 0 && rect.height === 0) return; // v-show-collapsed / unmeasured\n      widthPx.value = rect.width;\n      heightPx.value = rect.height;\n    })",
+  "range": {
+    "byteOffset": {
+      "start": 3811,
+      "end": 4080
+    },
+    "start": {
+      "line": 86,
+      "column": 15
+    },
+    "end": {
+      "line": 92,
+      "column": 6
+    }
+  },
+  "file": "src/composables/chrome/useContainerAspectOrientation.ts",
+  "lines": "    observer = new ResizeObserver((entries) => {\n      const rect = entries[0]?.contentRect;\n      if (!rect) return;\n      if (rect.width === 0 && rect.height === 0) return; // v-show-collapsed / unmeasured\n      widthPx.value = rect.width;\n      heightPx.value = rect.height;\n    });",
+  "charCount": {
+    "leading": 15,
+    "trailing": 1
+  },
+  "language": "TypeScript",
+  "metaVariables": {
+    "single": {
+      "CALLBACK": {
+        "text": "(entries) => {\n      const rect = entries[0]?.contentRect;\n      if (!rect) return;\n      if (rect.width === 0 && rect.height === 0) return; // v-show-collapsed / unmeasured\n      widthPx.value = rect.width;\n      heightPx.value = rect.height;\n    }",
+        "range": {
+          "byteOffset": {
+            "start": 3830,
+            "end": 4079
+          },
+          "start": {
+            "line": 86,
+            "column": 34
+          },
+          "end": {
+            "line": 92,
+            "column": 5
+          }
+        }
+      }
+    },
+    "multi": {},
+    "transformed": {}
+  },
+  "ruleId": "resize-observer-acquire",
+  "severity": "hint",
+  "note": null,
+  "message": "",
+  "labels": [
+    {
+      "text": "new ResizeObserver((entries) => {\n      const rect = entries[0]?.contentRect;\n      if (!rect) return;\n      if (rect.width === 0 && rect.height === 0) return; // v-show-collapsed / unmeasured\n      widthPx.value = rect.width;\n      heightPx.value = rect.height;\n    })",
+      "range": {
+        "byteOffset": {
+          "start": 3811,
+          "end": 4080
+        },
+        "start": {
+          "line": 86,
+          "column": 15
+        },
+        "end": {
+          "line": 92,
+          "column": 6
+        }
+      },
+      "style": "primary"
+    }
+  ]
+},
+{
+  "text": "new ResizeObserver(() => inst?.resize())",
+  "range": {
+    "byteOffset": {
+      "start": 5781,
+      "end": 5821
+    },
+    "start": {
+      "line": 127,
+      "column": 18
+    },
+    "end": {
+      "line": 127,
+      "column": 58
+    }
+  },
+  "file": "src/composables/analysis/useEChartsForestRender.ts",
+  "lines": "      const obs = new ResizeObserver(() => inst?.resize());",
+  "charCount": {
+    "leading": 18,
+    "trailing": 1
+  },
+  "language": "TypeScript",
+  "metaVariables": {
+    "single": {
+      "CALLBACK": {
+        "text": "() => inst?.resize()",
+        "range": {
+          "byteOffset": {
+            "start": 5800,
+            "end": 5820
+          },
+          "start": {
+            "line": 127,
+            "column": 37
+          },
+          "end": {
+            "line": 127,
+            "column": 57
+          }
+        }
+      }
+    },
+    "multi": {},
+    "transformed": {}
+  },
+  "ruleId": "resize-observer-acquire",
+  "severity": "hint",
+  "note": null,
+  "message": "",
+  "labels": [
+    {
+      "text": "new ResizeObserver(() => inst?.resize())",
+      "range": {
+        "byteOffset": {
+          "start": 5781,
+          "end": 5821
+        },
+        "start": {
+          "line": 127,
+          "column": 18
+        },
+        "end": {
+          "line": 127,
+          "column": 58
+        }
+      },
+      "style": "primary"
+    }
+  ]
+}
+]

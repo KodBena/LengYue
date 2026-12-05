@@ -1,0 +1,9 @@
+{
+  "executable": "git",
+  "args": [
+    "branch",
+    "--show-current"
+  ],
+  "cwd": "/home/bork/wt2/123/LengYue/frontend",
+  "timeoutMs": 1200000
+}

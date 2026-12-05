@@ -1,0 +1,4 @@
+id: zero-initialized-ref
+language: TypeScript
+rule:
+  pattern: ref(0)

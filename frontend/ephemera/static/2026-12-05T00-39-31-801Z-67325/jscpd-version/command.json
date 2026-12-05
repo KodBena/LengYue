@@ -1,0 +1,13 @@
+{
+  "executable": "npm",
+  "args": [
+    "exec",
+    "--yes",
+    "--package=jscpd@5.4.3",
+    "--",
+    "jscpd",
+    "--version"
+  ],
+  "cwd": "/home/bork/wt2/123/LengYue/frontend",
+  "timeoutMs": 1200000
+}

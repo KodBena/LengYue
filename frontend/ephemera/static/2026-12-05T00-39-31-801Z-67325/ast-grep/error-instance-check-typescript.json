@@ -1,0 +1,1990 @@
+[
+{
+  "text": "err instanceof Error",
+  "range": {
+    "byteOffset": {
+      "start": 4990,
+      "end": 5010
+    },
+    "start": {
+      "line": 95,
+      "column": 19
+    },
+    "end": {
+      "line": 95,
+      "column": 39
+    }
+  },
+  "file": "src/state/per-query-overrides.ts",
+  "lines": "    const detail = err instanceof Error ? err.message : String(err);",
+  "charCount": {
+    "leading": 19,
+    "trailing": 29
+  },
+  "language": "TypeScript",
+  "metaVariables": {
+    "single": {
+      "ERROR": {
+        "text": "err",
+        "range": {
+          "byteOffset": {
+            "start": 4990,
+            "end": 4993
+          },
+          "start": {
+            "line": 95,
+            "column": 19
+          },
+          "end": {
+            "line": 95,
+            "column": 22
+          }
+        }
+      }
+    },
+    "multi": {},
+    "transformed": {}
+  },
+  "ruleId": "error-instance-check",
+  "severity": "hint",
+  "note": null,
+  "message": "",
+  "labels": [
+    {
+      "text": "err instanceof Error",
+      "range": {
+        "byteOffset": {
+          "start": 4990,
+          "end": 5010
+        },
+        "start": {
+          "line": 95,
+          "column": 19
+        },
+        "end": {
+          "line": 95,
+          "column": 39
+        }
+      },
+      "style": "primary"
+    }
+  ]
+},
+{
+  "text": "err instanceof Error",
+  "range": {
+    "byteOffset": {
+      "start": 15489,
+      "end": 15509
+    },
+    "start": {
+      "line": 347,
+      "column": 22
+    },
+    "end": {
+      "line": 347,
+      "column": 42
+    }
+  },
+  "file": "src/services/sync-service.ts",
+  "lines": "      const message = err instanceof Error ? err.message : String(err);",
+  "charCount": {
+    "leading": 22,
+    "trailing": 29
+  },
+  "language": "TypeScript",
+  "metaVariables": {
+    "single": {
+      "ERROR": {
+        "text": "err",
+        "range": {
+          "byteOffset": {
+            "start": 15489,
+            "end": 15492
+          },
+          "start": {
+            "line": 347,
+            "column": 22
+          },
+          "end": {
+            "line": 347,
+            "column": 25
+          }
+        }
+      }
+    },
+    "multi": {},
+    "transformed": {}
+  },
+  "ruleId": "error-instance-check",
+  "severity": "hint",
+  "note": null,
+  "message": "",
+  "labels": [
+    {
+      "text": "err instanceof Error",
+      "range": {
+        "byteOffset": {
+          "start": 15489,
+          "end": 15509
+        },
+        "start": {
+          "line": 347,
+          "column": 22
+        },
+        "end": {
+          "line": 347,
+          "column": 42
+        }
+      },
+      "style": "primary"
+    }
+  ]
+},
+{
+  "text": "err instanceof Error",
+  "range": {
+    "byteOffset": {
+      "start": 29175,
+      "end": 29195
+    },
+    "start": {
+      "line": 641,
+      "column": 22
+    },
+    "end": {
+      "line": 641,
+      "column": 42
+    }
+  },
+  "file": "src/services/sync-service.ts",
+  "lines": "      const message = err instanceof Error ? err.message : String(err);",
+  "charCount": {
+    "leading": 22,
+    "trailing": 29
+  },
+  "language": "TypeScript",
+  "metaVariables": {
+    "single": {
+      "ERROR": {
+        "text": "err",
+        "range": {
+          "byteOffset": {
+            "start": 29175,
+            "end": 29178
+          },
+          "start": {
+            "line": 641,
+            "column": 22
+          },
+          "end": {
+            "line": 641,
+            "column": 25
+          }
+        }
+      }
+    },
+    "multi": {},
+    "transformed": {}
+  },
+  "ruleId": "error-instance-check",
+  "severity": "hint",
+  "note": null,
+  "message": "",
+  "labels": [
+    {
+      "text": "err instanceof Error",
+      "range": {
+        "byteOffset": {
+          "start": 29175,
+          "end": 29195
+        },
+        "start": {
+          "line": 641,
+          "column": 22
+        },
+        "end": {
+          "line": 641,
+          "column": 42
+        }
+      },
+      "style": "primary"
+    }
+  ]
+},
+{
+  "text": "err instanceof Error",
+  "range": {
+    "byteOffset": {
+      "start": 8592,
+      "end": 8612
+    },
+    "start": {
+      "line": 179,
+      "column": 21
+    },
+    "end": {
+      "line": 179,
+      "column": 41
+    }
+  },
+  "file": "src/services/api-client.ts",
+  "lines": "      const detail = err instanceof Error ? err.message : String(err);",
+  "charCount": {
+    "leading": 21,
+    "trailing": 29
+  },
+  "language": "TypeScript",
+  "metaVariables": {
+    "single": {
+      "ERROR": {
+        "text": "err",
+        "range": {
+          "byteOffset": {
+            "start": 8592,
+            "end": 8595
+          },
+          "start": {
+            "line": 179,
+            "column": 21
+          },
+          "end": {
+            "line": 179,
+            "column": 24
+          }
+        }
+      }
+    },
+    "multi": {},
+    "transformed": {}
+  },
+  "ruleId": "error-instance-check",
+  "severity": "hint",
+  "note": null,
+  "message": "",
+  "labels": [
+    {
+      "text": "err instanceof Error",
+      "range": {
+        "byteOffset": {
+          "start": 8592,
+          "end": 8612
+        },
+        "start": {
+          "line": 179,
+          "column": 21
+        },
+        "end": {
+          "line": 179,
+          "column": 41
+        }
+      },
+      "style": "primary"
+    }
+  ]
+},
+{
+  "text": "e instanceof Error",
+  "range": {
+    "byteOffset": {
+      "start": 6766,
+      "end": 6784
+    },
+    "start": {
+      "line": 171,
+      "column": 42
+    },
+    "end": {
+      "line": 171,
+      "column": 60
+    }
+  },
+  "file": "src/services/analysis-bundle/encoder.ts",
+  "lines": "        `'${JSON_PROJECTED_V1_SCHEME}': ${e instanceof Error ? e.message : String(e)}`,",
+  "charCount": {
+    "leading": 42,
+    "trailing": 27
+  },
+  "language": "TypeScript",
+  "metaVariables": {
+    "single": {
+      "ERROR": {
+        "text": "e",
+        "range": {
+          "byteOffset": {
+            "start": 6766,
+            "end": 6767
+          },
+          "start": {
+            "line": 171,
+            "column": 42
+          },
+          "end": {
+            "line": 171,
+            "column": 43
+          }
+        }
+      }
+    },
+    "multi": {},
+    "transformed": {}
+  },
+  "ruleId": "error-instance-check",
+  "severity": "hint",
+  "note": null,
+  "message": "",
+  "labels": [
+    {
+      "text": "e instanceof Error",
+      "range": {
+        "byteOffset": {
+          "start": 6766,
+          "end": 6784
+        },
+        "start": {
+          "line": 171,
+          "column": 42
+        },
+        "end": {
+          "line": 171,
+          "column": 60
+        }
+      },
+      "style": "primary"
+    }
+  ]
+},
+{
+  "text": "e instanceof Error",
+  "range": {
+    "byteOffset": {
+      "start": 16979,
+      "end": 16997
+    },
+    "start": {
+      "line": 434,
+      "column": 26
+    },
+    "end": {
+      "line": 434,
+      "column": 44
+    }
+  },
+  "file": "src/services/analysis-bundle/encoder.ts",
+  "lines": "          `'${scheme}': ${e instanceof Error ? e.message : String(e)}`,",
+  "charCount": {
+    "leading": 26,
+    "trailing": 27
+  },
+  "language": "TypeScript",
+  "metaVariables": {
+    "single": {
+      "ERROR": {
+        "text": "e",
+        "range": {
+          "byteOffset": {
+            "start": 16979,
+            "end": 16980
+          },
+          "start": {
+            "line": 434,
+            "column": 26
+          },
+          "end": {
+            "line": 434,
+            "column": 27
+          }
+        }
+      }
+    },
+    "multi": {},
+    "transformed": {}
+  },
+  "ruleId": "error-instance-check",
+  "severity": "hint",
+  "note": null,
+  "message": "",
+  "labels": [
+    {
+      "text": "e instanceof Error",
+      "range": {
+        "byteOffset": {
+          "start": 16979,
+          "end": 16997
+        },
+        "start": {
+          "line": 434,
+          "column": 26
+        },
+        "end": {
+          "line": 434,
+          "column": 44
+        }
+      },
+      "style": "primary"
+    }
+  ]
+},
+{
+  "text": "err instanceof Error",
+  "range": {
+    "byteOffset": {
+      "start": 3181,
+      "end": 3201
+    },
+    "start": {
+      "line": 63,
+      "column": 16
+    },
+    "end": {
+      "line": 63,
+      "column": 36
+    }
+  },
+  "file": "src/main.ts",
+  "lines": "    const msg = err instanceof Error ? err.message : String(err);",
+  "charCount": {
+    "leading": 16,
+    "trailing": 29
+  },
+  "language": "TypeScript",
+  "metaVariables": {
+    "single": {
+      "ERROR": {
+        "text": "err",
+        "range": {
+          "byteOffset": {
+            "start": 3181,
+            "end": 3184
+          },
+          "start": {
+            "line": 63,
+            "column": 16
+          },
+          "end": {
+            "line": 63,
+            "column": 19
+          }
+        }
+      }
+    },
+    "multi": {},
+    "transformed": {}
+  },
+  "ruleId": "error-instance-check",
+  "severity": "hint",
+  "note": null,
+  "message": "",
+  "labels": [
+    {
+      "text": "err instanceof Error",
+      "range": {
+        "byteOffset": {
+          "start": 3181,
+          "end": 3201
+        },
+        "start": {
+          "line": 63,
+          "column": 16
+        },
+        "end": {
+          "line": 63,
+          "column": 36
+        }
+      },
+      "style": "primary"
+    }
+  ]
+},
+{
+  "text": "reason instanceof Error",
+  "range": {
+    "byteOffset": {
+      "start": 4057,
+      "end": 4080
+    },
+    "start": {
+      "line": 86,
+      "column": 6
+    },
+    "end": {
+      "line": 86,
+      "column": 29
+    }
+  },
+  "file": "src/lib/unhandled-rejection-backstop.ts",
+  "lines": "  if (reason instanceof Error) return `Error: ${reason.message}`;",
+  "charCount": {
+    "leading": 6,
+    "trailing": 36
+  },
+  "language": "TypeScript",
+  "metaVariables": {
+    "single": {
+      "ERROR": {
+        "text": "reason",
+        "range": {
+          "byteOffset": {
+            "start": 4057,
+            "end": 4063
+          },
+          "start": {
+            "line": 86,
+            "column": 6
+          },
+          "end": {
+            "line": 86,
+            "column": 12
+          }
+        }
+      }
+    },
+    "multi": {},
+    "transformed": {}
+  },
+  "ruleId": "error-instance-check",
+  "severity": "hint",
+  "note": null,
+  "message": "",
+  "labels": [
+    {
+      "text": "reason instanceof Error",
+      "range": {
+        "byteOffset": {
+          "start": 4057,
+          "end": 4080
+        },
+        "start": {
+          "line": 86,
+          "column": 6
+        },
+        "end": {
+          "line": 86,
+          "column": 29
+        }
+      },
+      "style": "primary"
+    }
+  ]
+},
+{
+  "text": "reason instanceof Error",
+  "range": {
+    "byteOffset": {
+      "start": 4271,
+      "end": 4294
+    },
+    "start": {
+      "line": 92,
+      "column": 6
+    },
+    "end": {
+      "line": 92,
+      "column": 29
+    }
+  },
+  "file": "src/lib/unhandled-rejection-backstop.ts",
+  "lines": "  if (reason instanceof Error) return reason.message;",
+  "charCount": {
+    "leading": 6,
+    "trailing": 24
+  },
+  "language": "TypeScript",
+  "metaVariables": {
+    "single": {
+      "ERROR": {
+        "text": "reason",
+        "range": {
+          "byteOffset": {
+            "start": 4271,
+            "end": 4277
+          },
+          "start": {
+            "line": 92,
+            "column": 6
+          },
+          "end": {
+            "line": 92,
+            "column": 12
+          }
+        }
+      }
+    },
+    "multi": {},
+    "transformed": {}
+  },
+  "ruleId": "error-instance-check",
+  "severity": "hint",
+  "note": null,
+  "message": "",
+  "labels": [
+    {
+      "text": "reason instanceof Error",
+      "range": {
+        "byteOffset": {
+          "start": 4271,
+          "end": 4294
+        },
+        "start": {
+          "line": 92,
+          "column": 6
+        },
+        "end": {
+          "line": 92,
+          "column": 29
+        }
+      },
+      "style": "primary"
+    }
+  ]
+},
+{
+  "text": "err instanceof Error",
+  "range": {
+    "byteOffset": {
+      "start": 5119,
+      "end": 5139
+    },
+    "start": {
+      "line": 111,
+      "column": 20
+    },
+    "end": {
+      "line": 111,
+      "column": 40
+    }
+  },
+  "file": "src/composables/useSetupWizardDemoBoard.ts",
+  "lines": "    const message = err instanceof Error ? err.message : String(err);",
+  "charCount": {
+    "leading": 20,
+    "trailing": 29
+  },
+  "language": "TypeScript",
+  "metaVariables": {
+    "single": {
+      "ERROR": {
+        "text": "err",
+        "range": {
+          "byteOffset": {
+            "start": 5119,
+            "end": 5122
+          },
+          "start": {
+            "line": 111,
+            "column": 20
+          },
+          "end": {
+            "line": 111,
+            "column": 23
+          }
+        }
+      }
+    },
+    "multi": {},
+    "transformed": {}
+  },
+  "ruleId": "error-instance-check",
+  "severity": "hint",
+  "note": null,
+  "message": "",
+  "labels": [
+    {
+      "text": "err instanceof Error",
+      "range": {
+        "byteOffset": {
+          "start": 5119,
+          "end": 5139
+        },
+        "start": {
+          "line": 111,
+          "column": 20
+        },
+        "end": {
+          "line": 111,
+          "column": 40
+        }
+      },
+      "style": "primary"
+    }
+  ]
+},
+{
+  "text": "err instanceof Error",
+  "range": {
+    "byteOffset": {
+      "start": 8926,
+      "end": 8946
+    },
+    "start": {
+      "line": 180,
+      "column": 21
+    },
+    "end": {
+      "line": 180,
+      "column": 41
+    }
+  },
+  "file": "src/composables/useSetupWizard.ts",
+  "lines": "      const detail = err instanceof Error ? err.message : String(err);",
+  "charCount": {
+    "leading": 21,
+    "trailing": 29
+  },
+  "language": "TypeScript",
+  "metaVariables": {
+    "single": {
+      "ERROR": {
+        "text": "err",
+        "range": {
+          "byteOffset": {
+            "start": 8926,
+            "end": 8929
+          },
+          "start": {
+            "line": 180,
+            "column": 21
+          },
+          "end": {
+            "line": 180,
+            "column": 24
+          }
+        }
+      }
+    },
+    "multi": {},
+    "transformed": {}
+  },
+  "ruleId": "error-instance-check",
+  "severity": "hint",
+  "note": null,
+  "message": "",
+  "labels": [
+    {
+      "text": "err instanceof Error",
+      "range": {
+        "byteOffset": {
+          "start": 8926,
+          "end": 8946
+        },
+        "start": {
+          "line": 180,
+          "column": 21
+        },
+        "end": {
+          "line": 180,
+          "column": 41
+        }
+      },
+      "style": "primary"
+    }
+  ]
+},
+{
+  "text": "err instanceof Error",
+  "range": {
+    "byteOffset": {
+      "start": 28905,
+      "end": 28925
+    },
+    "start": {
+      "line": 623,
+      "column": 10
+    },
+    "end": {
+      "line": 623,
+      "column": 30
+    }
+  },
+  "file": "src/composables/useQeubo.ts",
+  "lines": "    throw err instanceof Error ? err : new Error(String(err));",
+  "charCount": {
+    "leading": 10,
+    "trailing": 32
+  },
+  "language": "TypeScript",
+  "metaVariables": {
+    "single": {
+      "ERROR": {
+        "text": "err",
+        "range": {
+          "byteOffset": {
+            "start": 28905,
+            "end": 28908
+          },
+          "start": {
+            "line": 623,
+            "column": 10
+          },
+          "end": {
+            "line": 623,
+            "column": 13
+          }
+        }
+      }
+    },
+    "multi": {},
+    "transformed": {}
+  },
+  "ruleId": "error-instance-check",
+  "severity": "hint",
+  "note": null,
+  "message": "",
+  "labels": [
+    {
+      "text": "err instanceof Error",
+      "range": {
+        "byteOffset": {
+          "start": 28905,
+          "end": 28925
+        },
+        "start": {
+          "line": 623,
+          "column": 10
+        },
+        "end": {
+          "line": 623,
+          "column": 30
+        }
+      },
+      "style": "primary"
+    }
+  ]
+},
+{
+  "text": "err instanceof Error",
+  "range": {
+    "byteOffset": {
+      "start": 3516,
+      "end": 3536
+    },
+    "start": {
+      "line": 68,
+      "column": 21
+    },
+    "end": {
+      "line": 68,
+      "column": 41
+    }
+  },
+  "file": "src/composables/sgf/useSgfLoader.ts",
+  "lines": "      const detail = err instanceof Error ? err.message : String(err);",
+  "charCount": {
+    "leading": 21,
+    "trailing": 29
+  },
+  "language": "TypeScript",
+  "metaVariables": {
+    "single": {
+      "ERROR": {
+        "text": "err",
+        "range": {
+          "byteOffset": {
+            "start": 3516,
+            "end": 3519
+          },
+          "start": {
+            "line": 68,
+            "column": 21
+          },
+          "end": {
+            "line": 68,
+            "column": 24
+          }
+        }
+      }
+    },
+    "multi": {},
+    "transformed": {}
+  },
+  "ruleId": "error-instance-check",
+  "severity": "hint",
+  "note": null,
+  "message": "",
+  "labels": [
+    {
+      "text": "err instanceof Error",
+      "range": {
+        "byteOffset": {
+          "start": 3516,
+          "end": 3536
+        },
+        "start": {
+          "line": 68,
+          "column": 21
+        },
+        "end": {
+          "line": 68,
+          "column": 41
+        }
+      },
+      "style": "primary"
+    }
+  ]
+},
+{
+  "text": "err instanceof Error",
+  "range": {
+    "byteOffset": {
+      "start": 1732,
+      "end": 1752
+    },
+    "start": {
+      "line": 46,
+      "column": 21
+    },
+    "end": {
+      "line": 46,
+      "column": 41
+    }
+  },
+  "file": "src/composables/sgf/useSgfDownload.ts",
+  "lines": "      const detail = err instanceof Error ? err.message : String(err);",
+  "charCount": {
+    "leading": 21,
+    "trailing": 29
+  },
+  "language": "TypeScript",
+  "metaVariables": {
+    "single": {
+      "ERROR": {
+        "text": "err",
+        "range": {
+          "byteOffset": {
+            "start": 1732,
+            "end": 1735
+          },
+          "start": {
+            "line": 46,
+            "column": 21
+          },
+          "end": {
+            "line": 46,
+            "column": 24
+          }
+        }
+      }
+    },
+    "multi": {},
+    "transformed": {}
+  },
+  "ruleId": "error-instance-check",
+  "severity": "hint",
+  "note": null,
+  "message": "",
+  "labels": [
+    {
+      "text": "err instanceof Error",
+      "range": {
+        "byteOffset": {
+          "start": 1732,
+          "end": 1752
+        },
+        "start": {
+          "line": 46,
+          "column": 21
+        },
+        "end": {
+          "line": 46,
+          "column": 41
+        }
+      },
+      "style": "primary"
+    }
+  ]
+},
+{
+  "text": "err instanceof Error",
+  "range": {
+    "byteOffset": {
+      "start": 27897,
+      "end": 27917
+    },
+    "start": {
+      "line": 591,
+      "column": 21
+    },
+    "end": {
+      "line": 591,
+      "column": 41
+    }
+  },
+  "file": "src/composables/review/useReviewSession.ts",
+  "lines": "      const detail = err instanceof Error ? err.message : String(err);",
+  "charCount": {
+    "leading": 21,
+    "trailing": 29
+  },
+  "language": "TypeScript",
+  "metaVariables": {
+    "single": {
+      "ERROR": {
+        "text": "err",
+        "range": {
+          "byteOffset": {
+            "start": 27897,
+            "end": 27900
+          },
+          "start": {
+            "line": 591,
+            "column": 21
+          },
+          "end": {
+            "line": 591,
+            "column": 24
+          }
+        }
+      }
+    },
+    "multi": {},
+    "transformed": {}
+  },
+  "ruleId": "error-instance-check",
+  "severity": "hint",
+  "note": null,
+  "message": "",
+  "labels": [
+    {
+      "text": "err instanceof Error",
+      "range": {
+        "byteOffset": {
+          "start": 27897,
+          "end": 27917
+        },
+        "start": {
+          "line": 591,
+          "column": 21
+        },
+        "end": {
+          "line": 591,
+          "column": 41
+        }
+      },
+      "style": "primary"
+    }
+  ]
+},
+{
+  "text": "err instanceof Error",
+  "range": {
+    "byteOffset": {
+      "start": 12735,
+      "end": 12755
+    },
+    "start": {
+      "line": 332,
+      "column": 27
+    },
+    "end": {
+      "line": 332,
+      "column": 47
+    }
+  },
+  "file": "src/composables/library/useLibraryImport.ts",
+  "lines": "      errorMessage.value = err instanceof Error ? err.message : String(err);",
+  "charCount": {
+    "leading": 27,
+    "trailing": 29
+  },
+  "language": "TypeScript",
+  "metaVariables": {
+    "single": {
+      "ERROR": {
+        "text": "err",
+        "range": {
+          "byteOffset": {
+            "start": 12735,
+            "end": 12738
+          },
+          "start": {
+            "line": 332,
+            "column": 27
+          },
+          "end": {
+            "line": 332,
+            "column": 30
+          }
+        }
+      }
+    },
+    "multi": {},
+    "transformed": {}
+  },
+  "ruleId": "error-instance-check",
+  "severity": "hint",
+  "note": null,
+  "message": "",
+  "labels": [
+    {
+      "text": "err instanceof Error",
+      "range": {
+        "byteOffset": {
+          "start": 12735,
+          "end": 12755
+        },
+        "start": {
+          "line": 332,
+          "column": 27
+        },
+        "end": {
+          "line": 332,
+          "column": 47
+        }
+      },
+      "style": "primary"
+    }
+  ]
+},
+{
+  "text": "err instanceof Error",
+  "range": {
+    "byteOffset": {
+      "start": 5026,
+      "end": 5046
+    },
+    "start": {
+      "line": 117,
+      "column": 27
+    },
+    "end": {
+      "line": 117,
+      "column": 47
+    }
+  },
+  "file": "src/composables/library/useWizardImportStaging.ts",
+  "lines": "      errorMessage.value = err instanceof Error ? err.message : String(err);",
+  "charCount": {
+    "leading": 27,
+    "trailing": 29
+  },
+  "language": "TypeScript",
+  "metaVariables": {
+    "single": {
+      "ERROR": {
+        "text": "err",
+        "range": {
+          "byteOffset": {
+            "start": 5026,
+            "end": 5029
+          },
+          "start": {
+            "line": 117,
+            "column": 27
+          },
+          "end": {
+            "line": 117,
+            "column": 30
+          }
+        }
+      }
+    },
+    "multi": {},
+    "transformed": {}
+  },
+  "ruleId": "error-instance-check",
+  "severity": "hint",
+  "note": null,
+  "message": "",
+  "labels": [
+    {
+      "text": "err instanceof Error",
+      "range": {
+        "byteOffset": {
+          "start": 5026,
+          "end": 5046
+        },
+        "start": {
+          "line": 117,
+          "column": 27
+        },
+        "end": {
+          "line": 117,
+          "column": 47
+        }
+      },
+      "style": "primary"
+    }
+  ]
+},
+{
+  "text": "treeErr instanceof Error",
+  "range": {
+    "byteOffset": {
+      "start": 13691,
+      "end": 13715
+    },
+    "start": {
+      "line": 300,
+      "column": 24
+    },
+    "end": {
+      "line": 300,
+      "column": 48
+    }
+  },
+  "file": "src/composables/cards/useCardTreeData.ts",
+  "lines": "                reason: treeErr instanceof Error ? treeErr.message : String(treeErr),",
+  "charCount": {
+    "leading": 24,
+    "trailing": 37
+  },
+  "language": "TypeScript",
+  "metaVariables": {
+    "single": {
+      "ERROR": {
+        "text": "treeErr",
+        "range": {
+          "byteOffset": {
+            "start": 13691,
+            "end": 13698
+          },
+          "start": {
+            "line": 300,
+            "column": 24
+          },
+          "end": {
+            "line": 300,
+            "column": 31
+          }
+        }
+      }
+    },
+    "multi": {},
+    "transformed": {}
+  },
+  "ruleId": "error-instance-check",
+  "severity": "hint",
+  "note": null,
+  "message": "",
+  "labels": [
+    {
+      "text": "treeErr instanceof Error",
+      "range": {
+        "byteOffset": {
+          "start": 13691,
+          "end": 13715
+        },
+        "start": {
+          "line": 300,
+          "column": 24
+        },
+        "end": {
+          "line": 300,
+          "column": 48
+        }
+      },
+      "style": "primary"
+    }
+  ]
+},
+{
+  "text": "treeErr instanceof Error",
+  "range": {
+    "byteOffset": {
+      "start": 21226,
+      "end": 21250
+    },
+    "start": {
+      "line": 485,
+      "column": 22
+    },
+    "end": {
+      "line": 485,
+      "column": 46
+    }
+  },
+  "file": "src/composables/cards/useCardTreeData.ts",
+  "lines": "              reason: treeErr instanceof Error ? treeErr.message : String(treeErr),",
+  "charCount": {
+    "leading": 22,
+    "trailing": 37
+  },
+  "language": "TypeScript",
+  "metaVariables": {
+    "single": {
+      "ERROR": {
+        "text": "treeErr",
+        "range": {
+          "byteOffset": {
+            "start": 21226,
+            "end": 21233
+          },
+          "start": {
+            "line": 485,
+            "column": 22
+          },
+          "end": {
+            "line": 485,
+            "column": 29
+          }
+        }
+      }
+    },
+    "multi": {},
+    "transformed": {}
+  },
+  "ruleId": "error-instance-check",
+  "severity": "hint",
+  "note": null,
+  "message": "",
+  "labels": [
+    {
+      "text": "treeErr instanceof Error",
+      "range": {
+        "byteOffset": {
+          "start": 21226,
+          "end": 21250
+        },
+        "start": {
+          "line": 485,
+          "column": 22
+        },
+        "end": {
+          "line": 485,
+          "column": 46
+        }
+      },
+      "style": "primary"
+    }
+  ]
+},
+{
+  "text": "err instanceof Error",
+  "range": {
+    "byteOffset": {
+      "start": 24408,
+      "end": 24428
+    },
+    "start": {
+      "line": 581,
+      "column": 6
+    },
+    "end": {
+      "line": 581,
+      "column": 26
+    }
+  },
+  "file": "src/composables/cards/useCardTreeData.ts",
+  "lines": "  if (err instanceof Error) return err.message;",
+  "charCount": {
+    "leading": 6,
+    "trailing": 21
+  },
+  "language": "TypeScript",
+  "metaVariables": {
+    "single": {
+      "ERROR": {
+        "text": "err",
+        "range": {
+          "byteOffset": {
+            "start": 24408,
+            "end": 24411
+          },
+          "start": {
+            "line": 581,
+            "column": 6
+          },
+          "end": {
+            "line": 581,
+            "column": 9
+          }
+        }
+      }
+    },
+    "multi": {},
+    "transformed": {}
+  },
+  "ruleId": "error-instance-check",
+  "severity": "hint",
+  "note": null,
+  "message": "",
+  "labels": [
+    {
+      "text": "err instanceof Error",
+      "range": {
+        "byteOffset": {
+          "start": 24408,
+          "end": 24428
+        },
+        "start": {
+          "line": 581,
+          "column": 6
+        },
+        "end": {
+          "line": 581,
+          "column": 26
+        }
+      },
+      "style": "primary"
+    }
+  ]
+},
+{
+  "text": "err instanceof Error",
+  "range": {
+    "byteOffset": {
+      "start": 37207,
+      "end": 37227
+    },
+    "start": {
+      "line": 795,
+      "column": 24
+    },
+    "end": {
+      "line": 795,
+      "column": 44
+    }
+  },
+  "file": "src/composables/board/usePlayFromPosition.ts",
+  "lines": "      lastError.value = err instanceof Error ? err : new Error(String(err));",
+  "charCount": {
+    "leading": 24,
+    "trailing": 32
+  },
+  "language": "TypeScript",
+  "metaVariables": {
+    "single": {
+      "ERROR": {
+        "text": "err",
+        "range": {
+          "byteOffset": {
+            "start": 37207,
+            "end": 37210
+          },
+          "start": {
+            "line": 795,
+            "column": 24
+          },
+          "end": {
+            "line": 795,
+            "column": 27
+          }
+        }
+      }
+    },
+    "multi": {},
+    "transformed": {}
+  },
+  "ruleId": "error-instance-check",
+  "severity": "hint",
+  "note": null,
+  "message": "",
+  "labels": [
+    {
+      "text": "err instanceof Error",
+      "range": {
+        "byteOffset": {
+          "start": 37207,
+          "end": 37227
+        },
+        "start": {
+          "line": 795,
+          "column": 24
+        },
+        "end": {
+          "line": 795,
+          "column": 44
+        }
+      },
+      "style": "primary"
+    }
+  ]
+},
+{
+  "text": "err instanceof Error",
+  "range": {
+    "byteOffset": {
+      "start": 39459,
+      "end": 39479
+    },
+    "start": {
+      "line": 857,
+      "column": 24
+    },
+    "end": {
+      "line": 857,
+      "column": 44
+    }
+  },
+  "file": "src/composables/board/usePlayFromPosition.ts",
+  "lines": "      lastError.value = err instanceof Error ? err : new Error(String(err));",
+  "charCount": {
+    "leading": 24,
+    "trailing": 32
+  },
+  "language": "TypeScript",
+  "metaVariables": {
+    "single": {
+      "ERROR": {
+        "text": "err",
+        "range": {
+          "byteOffset": {
+            "start": 39459,
+            "end": 39462
+          },
+          "start": {
+            "line": 857,
+            "column": 24
+          },
+          "end": {
+            "line": 857,
+            "column": 27
+          }
+        }
+      }
+    },
+    "multi": {},
+    "transformed": {}
+  },
+  "ruleId": "error-instance-check",
+  "severity": "hint",
+  "note": null,
+  "message": "",
+  "labels": [
+    {
+      "text": "err instanceof Error",
+      "range": {
+        "byteOffset": {
+          "start": 39459,
+          "end": 39479
+        },
+        "start": {
+          "line": 857,
+          "column": 24
+        },
+        "end": {
+          "line": 857,
+          "column": 44
+        }
+      },
+      "style": "primary"
+    }
+  ]
+},
+{
+  "text": "err instanceof Error",
+  "range": {
+    "byteOffset": {
+      "start": 6663,
+      "end": 6683
+    },
+    "start": {
+      "line": 166,
+      "column": 18
+    },
+    "end": {
+      "line": 166,
+      "column": 38
+    }
+  },
+  "file": "src/composables/board/useEngineResponder.ts",
+  "lines": "      const msg = err instanceof Error ? err.message : String(err);",
+  "charCount": {
+    "leading": 18,
+    "trailing": 29
+  },
+  "language": "TypeScript",
+  "metaVariables": {
+    "single": {
+      "ERROR": {
+        "text": "err",
+        "range": {
+          "byteOffset": {
+            "start": 6663,
+            "end": 6666
+          },
+          "start": {
+            "line": 166,
+            "column": 18
+          },
+          "end": {
+            "line": 166,
+            "column": 21
+          }
+        }
+      }
+    },
+    "multi": {},
+    "transformed": {}
+  },
+  "ruleId": "error-instance-check",
+  "severity": "hint",
+  "note": null,
+  "message": "",
+  "labels": [
+    {
+      "text": "err instanceof Error",
+      "range": {
+        "byteOffset": {
+          "start": 6663,
+          "end": 6683
+        },
+        "start": {
+          "line": 166,
+          "column": 18
+        },
+        "end": {
+          "line": 166,
+          "column": 38
+        }
+      },
+      "style": "primary"
+    }
+  ]
+},
+{
+  "text": "err instanceof Error",
+  "range": {
+    "byteOffset": {
+      "start": 10381,
+      "end": 10401
+    },
+    "start": {
+      "line": 272,
+      "column": 42
+    },
+    "end": {
+      "line": 272,
+      "column": 62
+    }
+  },
+  "file": "src/composables/board/autonomous-srs.ts",
+  "lines": "        failureMessage = `policy error: ${err instanceof Error ? err.message : String(err)}`;",
+  "charCount": {
+    "leading": 42,
+    "trailing": 31
+  },
+  "language": "TypeScript",
+  "metaVariables": {
+    "single": {
+      "ERROR": {
+        "text": "err",
+        "range": {
+          "byteOffset": {
+            "start": 10381,
+            "end": 10384
+          },
+          "start": {
+            "line": 272,
+            "column": 42
+          },
+          "end": {
+            "line": 272,
+            "column": 45
+          }
+        }
+      }
+    },
+    "multi": {},
+    "transformed": {}
+  },
+  "ruleId": "error-instance-check",
+  "severity": "hint",
+  "note": null,
+  "message": "",
+  "labels": [
+    {
+      "text": "err instanceof Error",
+      "range": {
+        "byteOffset": {
+          "start": 10381,
+          "end": 10401
+        },
+        "start": {
+          "line": 272,
+          "column": 42
+        },
+        "end": {
+          "line": 272,
+          "column": 62
+        }
+      },
+      "style": "primary"
+    }
+  ]
+},
+{
+  "text": "err instanceof Error",
+  "range": {
+    "byteOffset": {
+      "start": 10544,
+      "end": 10564
+    },
+    "start": {
+      "line": 187,
+      "column": 16
+    },
+    "end": {
+      "line": 187,
+      "column": 36
+    }
+  },
+  "file": "src/composables/auth-app/useAuth.ts",
+  "lines": "    const msg = err instanceof Error ? err.message : String(err);",
+  "charCount": {
+    "leading": 16,
+    "trailing": 29
+  },
+  "language": "TypeScript",
+  "metaVariables": {
+    "single": {
+      "ERROR": {
+        "text": "err",
+        "range": {
+          "byteOffset": {
+            "start": 10544,
+            "end": 10547
+          },
+          "start": {
+            "line": 187,
+            "column": 16
+          },
+          "end": {
+            "line": 187,
+            "column": 19
+          }
+        }
+      }
+    },
+    "multi": {},
+    "transformed": {}
+  },
+  "ruleId": "error-instance-check",
+  "severity": "hint",
+  "note": null,
+  "message": "",
+  "labels": [
+    {
+      "text": "err instanceof Error",
+      "range": {
+        "byteOffset": {
+          "start": 10544,
+          "end": 10564
+        },
+        "start": {
+          "line": 187,
+          "column": 16
+        },
+        "end": {
+          "line": 187,
+          "column": 36
+        }
+      },
+      "style": "primary"
+    }
+  ]
+},
+{
+  "text": "err instanceof Error",
+  "range": {
+    "byteOffset": {
+      "start": 14421,
+      "end": 14441
+    },
+    "start": {
+      "line": 279,
+      "column": 20
+    },
+    "end": {
+      "line": 279,
+      "column": 40
+    }
+  },
+  "file": "src/composables/auth-app/useAuth.ts",
+  "lines": "    const message = err instanceof Error ? err.message : String(err);",
+  "charCount": {
+    "leading": 20,
+    "trailing": 29
+  },
+  "language": "TypeScript",
+  "metaVariables": {
+    "single": {
+      "ERROR": {
+        "text": "err",
+        "range": {
+          "byteOffset": {
+            "start": 14421,
+            "end": 14424
+          },
+          "start": {
+            "line": 279,
+            "column": 20
+          },
+          "end": {
+            "line": 279,
+            "column": 23
+          }
+        }
+      }
+    },
+    "multi": {},
+    "transformed": {}
+  },
+  "ruleId": "error-instance-check",
+  "severity": "hint",
+  "note": null,
+  "message": "",
+  "labels": [
+    {
+      "text": "err instanceof Error",
+      "range": {
+        "byteOffset": {
+          "start": 14421,
+          "end": 14441
+        },
+        "start": {
+          "line": 279,
+          "column": 20
+        },
+        "end": {
+          "line": 279,
+          "column": 40
+        }
+      },
+      "style": "primary"
+    }
+  ]
+},
+{
+  "text": "err instanceof Error",
+  "range": {
+    "byteOffset": {
+      "start": 15710,
+      "end": 15730
+    },
+    "start": {
+      "line": 311,
+      "column": 20
+    },
+    "end": {
+      "line": 311,
+      "column": 40
+    }
+  },
+  "file": "src/composables/auth-app/useAuth.ts",
+  "lines": "    const message = err instanceof Error ? err.message : String(err);",
+  "charCount": {
+    "leading": 20,
+    "trailing": 29
+  },
+  "language": "TypeScript",
+  "metaVariables": {
+    "single": {
+      "ERROR": {
+        "text": "err",
+        "range": {
+          "byteOffset": {
+            "start": 15710,
+            "end": 15713
+          },
+          "start": {
+            "line": 311,
+            "column": 20
+          },
+          "end": {
+            "line": 311,
+            "column": 23
+          }
+        }
+      }
+    },
+    "multi": {},
+    "transformed": {}
+  },
+  "ruleId": "error-instance-check",
+  "severity": "hint",
+  "note": null,
+  "message": "",
+  "labels": [
+    {
+      "text": "err instanceof Error",
+      "range": {
+        "byteOffset": {
+          "start": 15710,
+          "end": 15730
+        },
+        "start": {
+          "line": 311,
+          "column": 20
+        },
+        "end": {
+          "line": 311,
+          "column": 40
+        }
+      },
+      "style": "primary"
+    }
+  ]
+},
+{
+  "text": "err instanceof Error",
+  "range": {
+    "byteOffset": {
+      "start": 16065,
+      "end": 16085
+    },
+    "start": {
+      "line": 321,
+      "column": 20
+    },
+    "end": {
+      "line": 321,
+      "column": 40
+    }
+  },
+  "file": "src/composables/auth-app/useAuth.ts",
+  "lines": "    const message = err instanceof Error ? err.message : String(err);",
+  "charCount": {
+    "leading": 20,
+    "trailing": 29
+  },
+  "language": "TypeScript",
+  "metaVariables": {
+    "single": {
+      "ERROR": {
+        "text": "err",
+        "range": {
+          "byteOffset": {
+            "start": 16065,
+            "end": 16068
+          },
+          "start": {
+            "line": 321,
+            "column": 20
+          },
+          "end": {
+            "line": 321,
+            "column": 23
+          }
+        }
+      }
+    },
+    "multi": {},
+    "transformed": {}
+  },
+  "ruleId": "error-instance-check",
+  "severity": "hint",
+  "note": null,
+  "message": "",
+  "labels": [
+    {
+      "text": "err instanceof Error",
+      "range": {
+        "byteOffset": {
+          "start": 16065,
+          "end": 16085
+        },
+        "start": {
+          "line": 321,
+          "column": 20
+        },
+        "end": {
+          "line": 321,
+          "column": 40
+        }
+      },
+      "style": "primary"
+    }
+  ]
+}
+]

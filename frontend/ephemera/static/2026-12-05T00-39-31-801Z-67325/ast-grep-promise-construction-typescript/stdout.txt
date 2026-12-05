@@ -1,0 +1,3197 @@
+[
+{
+  "text": "new Promise((r) => setTimeout(r, DEBOUNCE_MS + 5))",
+  "range": {
+    "byteOffset": {
+      "start": 10386,
+      "end": 10436
+    },
+    "start": {
+      "line": 222,
+      "column": 8
+    },
+    "end": {
+      "line": 222,
+      "column": 58
+    }
+  },
+  "file": "tests/integration/sync-session-version.test.ts",
+  "lines": "  await new Promise((r) => setTimeout(r, DEBOUNCE_MS + 5)); // debounce elapses → sendSync",
+  "charCount": {
+    "leading": 8,
+    "trailing": 32
+  },
+  "language": "TypeScript",
+  "metaVariables": {
+    "single": {
+      "EXECUTOR": {
+        "text": "(r) => setTimeout(r, DEBOUNCE_MS + 5)",
+        "range": {
+          "byteOffset": {
+            "start": 10398,
+            "end": 10435
+          },
+          "start": {
+            "line": 222,
+            "column": 20
+          },
+          "end": {
+            "line": 222,
+            "column": 57
+          }
+        }
+      }
+    },
+    "multi": {},
+    "transformed": {}
+  },
+  "ruleId": "promise-construction",
+  "severity": "hint",
+  "note": null,
+  "message": "",
+  "labels": [
+    {
+      "text": "new Promise((r) => setTimeout(r, DEBOUNCE_MS + 5))",
+      "range": {
+        "byteOffset": {
+          "start": 10386,
+          "end": 10436
+        },
+        "start": {
+          "line": 222,
+          "column": 8
+        },
+        "end": {
+          "line": 222,
+          "column": 58
+        }
+      },
+      "style": "primary"
+    }
+  ]
+},
+{
+  "text": "new Promise((r) => setTimeout(r, DEBOUNCE_MS + 5))",
+  "range": {
+    "byteOffset": {
+      "start": 11646,
+      "end": 11696
+    },
+    "start": {
+      "line": 254,
+      "column": 8
+    },
+    "end": {
+      "line": 254,
+      "column": 58
+    }
+  },
+  "file": "tests/integration/sync-session-version.test.ts",
+  "lines": "  await new Promise((r) => setTimeout(r, DEBOUNCE_MS + 5));",
+  "charCount": {
+    "leading": 8,
+    "trailing": 1
+  },
+  "language": "TypeScript",
+  "metaVariables": {
+    "single": {
+      "EXECUTOR": {
+        "text": "(r) => setTimeout(r, DEBOUNCE_MS + 5)",
+        "range": {
+          "byteOffset": {
+            "start": 11658,
+            "end": 11695
+          },
+          "start": {
+            "line": 254,
+            "column": 20
+          },
+          "end": {
+            "line": 254,
+            "column": 57
+          }
+        }
+      }
+    },
+    "multi": {},
+    "transformed": {}
+  },
+  "ruleId": "promise-construction",
+  "severity": "hint",
+  "note": null,
+  "message": "",
+  "labels": [
+    {
+      "text": "new Promise((r) => setTimeout(r, DEBOUNCE_MS + 5))",
+      "range": {
+        "byteOffset": {
+          "start": 11646,
+          "end": 11696
+        },
+        "start": {
+          "line": 254,
+          "column": 8
+        },
+        "end": {
+          "line": 254,
+          "column": 58
+        }
+      },
+      "style": "primary"
+    }
+  ]
+},
+{
+  "text": "new Promise((resolve) => setTimeout(resolve, DEBOUNCE_MS + 5))",
+  "range": {
+    "byteOffset": {
+      "start": 12158,
+      "end": 12220
+    },
+    "start": {
+      "line": 271,
+      "column": 10
+    },
+    "end": {
+      "line": 271,
+      "column": 72
+    }
+  },
+  "file": "tests/integration/sync-session-version.test.ts",
+  "lines": "    await new Promise((resolve) => setTimeout(resolve, DEBOUNCE_MS + 5));",
+  "charCount": {
+    "leading": 10,
+    "trailing": 1
+  },
+  "language": "TypeScript",
+  "metaVariables": {
+    "single": {
+      "EXECUTOR": {
+        "text": "(resolve) => setTimeout(resolve, DEBOUNCE_MS + 5)",
+        "range": {
+          "byteOffset": {
+            "start": 12170,
+            "end": 12219
+          },
+          "start": {
+            "line": 271,
+            "column": 22
+          },
+          "end": {
+            "line": 271,
+            "column": 71
+          }
+        }
+      }
+    },
+    "multi": {},
+    "transformed": {}
+  },
+  "ruleId": "promise-construction",
+  "severity": "hint",
+  "note": null,
+  "message": "",
+  "labels": [
+    {
+      "text": "new Promise((resolve) => setTimeout(resolve, DEBOUNCE_MS + 5))",
+      "range": {
+        "byteOffset": {
+          "start": 12158,
+          "end": 12220
+        },
+        "start": {
+          "line": 271,
+          "column": 10
+        },
+        "end": {
+          "line": 271,
+          "column": 72
+        }
+      },
+      "style": "primary"
+    }
+  ]
+},
+{
+  "text": "new Promise((resolve) => setTimeout(resolve, DEBOUNCE_MS + 5))",
+  "range": {
+    "byteOffset": {
+      "start": 12472,
+      "end": 12534
+    },
+    "start": {
+      "line": 278,
+      "column": 10
+    },
+    "end": {
+      "line": 278,
+      "column": 72
+    }
+  },
+  "file": "tests/integration/sync-session-version.test.ts",
+  "lines": "    await new Promise((resolve) => setTimeout(resolve, DEBOUNCE_MS + 5));",
+  "charCount": {
+    "leading": 10,
+    "trailing": 1
+  },
+  "language": "TypeScript",
+  "metaVariables": {
+    "single": {
+      "EXECUTOR": {
+        "text": "(resolve) => setTimeout(resolve, DEBOUNCE_MS + 5)",
+        "range": {
+          "byteOffset": {
+            "start": 12484,
+            "end": 12533
+          },
+          "start": {
+            "line": 278,
+            "column": 22
+          },
+          "end": {
+            "line": 278,
+            "column": 71
+          }
+        }
+      }
+    },
+    "multi": {},
+    "transformed": {}
+  },
+  "ruleId": "promise-construction",
+  "severity": "hint",
+  "note": null,
+  "message": "",
+  "labels": [
+    {
+      "text": "new Promise((resolve) => setTimeout(resolve, DEBOUNCE_MS + 5))",
+      "range": {
+        "byteOffset": {
+          "start": 12472,
+          "end": 12534
+        },
+        "start": {
+          "line": 278,
+          "column": 10
+        },
+        "end": {
+          "line": 278,
+          "column": 72
+        }
+      },
+      "style": "primary"
+    }
+  ]
+},
+{
+  "text": "new Promise((r) => setTimeout(r, DEBOUNCE_MS + 5))",
+  "range": {
+    "byteOffset": {
+      "start": 13353,
+      "end": 13403
+    },
+    "start": {
+      "line": 300,
+      "column": 10
+    },
+    "end": {
+      "line": 300,
+      "column": 60
+    }
+  },
+  "file": "tests/integration/sync-session-version.test.ts",
+  "lines": "    await new Promise((r) => setTimeout(r, DEBOUNCE_MS + 5));",
+  "charCount": {
+    "leading": 10,
+    "trailing": 1
+  },
+  "language": "TypeScript",
+  "metaVariables": {
+    "single": {
+      "EXECUTOR": {
+        "text": "(r) => setTimeout(r, DEBOUNCE_MS + 5)",
+        "range": {
+          "byteOffset": {
+            "start": 13365,
+            "end": 13402
+          },
+          "start": {
+            "line": 300,
+            "column": 22
+          },
+          "end": {
+            "line": 300,
+            "column": 59
+          }
+        }
+      }
+    },
+    "multi": {},
+    "transformed": {}
+  },
+  "ruleId": "promise-construction",
+  "severity": "hint",
+  "note": null,
+  "message": "",
+  "labels": [
+    {
+      "text": "new Promise((r) => setTimeout(r, DEBOUNCE_MS + 5))",
+      "range": {
+        "byteOffset": {
+          "start": 13353,
+          "end": 13403
+        },
+        "start": {
+          "line": 300,
+          "column": 10
+        },
+        "end": {
+          "line": 300,
+          "column": 60
+        }
+      },
+      "style": "primary"
+    }
+  ]
+},
+{
+  "text": "new Promise((r) => setTimeout(r, DEBOUNCE_MS + 5))",
+  "range": {
+    "byteOffset": {
+      "start": 19437,
+      "end": 19487
+    },
+    "start": {
+      "line": 423,
+      "column": 10
+    },
+    "end": {
+      "line": 423,
+      "column": 60
+    }
+  },
+  "file": "tests/integration/sync-session-version.test.ts",
+  "lines": "    await new Promise((r) => setTimeout(r, DEBOUNCE_MS + 5));",
+  "charCount": {
+    "leading": 10,
+    "trailing": 1
+  },
+  "language": "TypeScript",
+  "metaVariables": {
+    "single": {
+      "EXECUTOR": {
+        "text": "(r) => setTimeout(r, DEBOUNCE_MS + 5)",
+        "range": {
+          "byteOffset": {
+            "start": 19449,
+            "end": 19486
+          },
+          "start": {
+            "line": 423,
+            "column": 22
+          },
+          "end": {
+            "line": 423,
+            "column": 59
+          }
+        }
+      }
+    },
+    "multi": {},
+    "transformed": {}
+  },
+  "ruleId": "promise-construction",
+  "severity": "hint",
+  "note": null,
+  "message": "",
+  "labels": [
+    {
+      "text": "new Promise((r) => setTimeout(r, DEBOUNCE_MS + 5))",
+      "range": {
+        "byteOffset": {
+          "start": 19437,
+          "end": 19487
+        },
+        "start": {
+          "line": 423,
+          "column": 10
+        },
+        "end": {
+          "line": 423,
+          "column": 60
+        }
+      },
+      "style": "primary"
+    }
+  ]
+},
+{
+  "text": "new Promise((r) => setTimeout(r, DEBOUNCE_MS + 50))",
+  "range": {
+    "byteOffset": {
+      "start": 10765,
+      "end": 10816
+    },
+    "start": {
+      "line": 227,
+      "column": 8
+    },
+    "end": {
+      "line": 227,
+      "column": 59
+    }
+  },
+  "file": "tests/integration/sync-service-future-version.test.ts",
+  "lines": "  await new Promise((r) => setTimeout(r, DEBOUNCE_MS + 50));",
+  "charCount": {
+    "leading": 8,
+    "trailing": 1
+  },
+  "language": "TypeScript",
+  "metaVariables": {
+    "single": {
+      "EXECUTOR": {
+        "text": "(r) => setTimeout(r, DEBOUNCE_MS + 50)",
+        "range": {
+          "byteOffset": {
+            "start": 10777,
+            "end": 10815
+          },
+          "start": {
+            "line": 227,
+            "column": 20
+          },
+          "end": {
+            "line": 227,
+            "column": 58
+          }
+        }
+      }
+    },
+    "multi": {},
+    "transformed": {}
+  },
+  "ruleId": "promise-construction",
+  "severity": "hint",
+  "note": null,
+  "message": "",
+  "labels": [
+    {
+      "text": "new Promise((r) => setTimeout(r, DEBOUNCE_MS + 50))",
+      "range": {
+        "byteOffset": {
+          "start": 10765,
+          "end": 10816
+        },
+        "start": {
+          "line": 227,
+          "column": 8
+        },
+        "end": {
+          "line": 227,
+          "column": 59
+        }
+      },
+      "style": "primary"
+    }
+  ]
+},
+{
+  "text": "new Promise((r) => setTimeout(r, DEBOUNCE_MS + 50))",
+  "range": {
+    "byteOffset": {
+      "start": 13302,
+      "end": 13353
+    },
+    "start": {
+      "line": 293,
+      "column": 10
+    },
+    "end": {
+      "line": 293,
+      "column": 61
+    }
+  },
+  "file": "tests/integration/sync-service-future-version.test.ts",
+  "lines": "    await new Promise((r) => setTimeout(r, DEBOUNCE_MS + 50));",
+  "charCount": {
+    "leading": 10,
+    "trailing": 1
+  },
+  "language": "TypeScript",
+  "metaVariables": {
+    "single": {
+      "EXECUTOR": {
+        "text": "(r) => setTimeout(r, DEBOUNCE_MS + 50)",
+        "range": {
+          "byteOffset": {
+            "start": 13314,
+            "end": 13352
+          },
+          "start": {
+            "line": 293,
+            "column": 22
+          },
+          "end": {
+            "line": 293,
+            "column": 60
+          }
+        }
+      }
+    },
+    "multi": {},
+    "transformed": {}
+  },
+  "ruleId": "promise-construction",
+  "severity": "hint",
+  "note": null,
+  "message": "",
+  "labels": [
+    {
+      "text": "new Promise((r) => setTimeout(r, DEBOUNCE_MS + 50))",
+      "range": {
+        "byteOffset": {
+          "start": 13302,
+          "end": 13353
+        },
+        "start": {
+          "line": 293,
+          "column": 10
+        },
+        "end": {
+          "line": 293,
+          "column": 61
+        }
+      },
+      "style": "primary"
+    }
+  ]
+},
+{
+  "text": "new Promise((r) => setTimeout(r, DEBOUNCE_MS + 50))",
+  "range": {
+    "byteOffset": {
+      "start": 14541,
+      "end": 14592
+    },
+    "start": {
+      "line": 333,
+      "column": 10
+    },
+    "end": {
+      "line": 333,
+      "column": 61
+    }
+  },
+  "file": "tests/integration/sync-service-future-version.test.ts",
+  "lines": "    await new Promise((r) => setTimeout(r, DEBOUNCE_MS + 50));",
+  "charCount": {
+    "leading": 10,
+    "trailing": 1
+  },
+  "language": "TypeScript",
+  "metaVariables": {
+    "single": {
+      "EXECUTOR": {
+        "text": "(r) => setTimeout(r, DEBOUNCE_MS + 50)",
+        "range": {
+          "byteOffset": {
+            "start": 14553,
+            "end": 14591
+          },
+          "start": {
+            "line": 333,
+            "column": 22
+          },
+          "end": {
+            "line": 333,
+            "column": 60
+          }
+        }
+      }
+    },
+    "multi": {},
+    "transformed": {}
+  },
+  "ruleId": "promise-construction",
+  "severity": "hint",
+  "note": null,
+  "message": "",
+  "labels": [
+    {
+      "text": "new Promise((r) => setTimeout(r, DEBOUNCE_MS + 50))",
+      "range": {
+        "byteOffset": {
+          "start": 14541,
+          "end": 14592
+        },
+        "start": {
+          "line": 333,
+          "column": 10
+        },
+        "end": {
+          "line": 333,
+          "column": 61
+        }
+      },
+      "style": "primary"
+    }
+  ]
+},
+{
+  "text": "new Promise((r) => setTimeout(r, DEBOUNCE_MS + 50))",
+  "range": {
+    "byteOffset": {
+      "start": 17797,
+      "end": 17848
+    },
+    "start": {
+      "line": 398,
+      "column": 10
+    },
+    "end": {
+      "line": 398,
+      "column": 61
+    }
+  },
+  "file": "tests/integration/sync-service-future-version.test.ts",
+  "lines": "    await new Promise((r) => setTimeout(r, DEBOUNCE_MS + 50));",
+  "charCount": {
+    "leading": 10,
+    "trailing": 1
+  },
+  "language": "TypeScript",
+  "metaVariables": {
+    "single": {
+      "EXECUTOR": {
+        "text": "(r) => setTimeout(r, DEBOUNCE_MS + 50)",
+        "range": {
+          "byteOffset": {
+            "start": 17809,
+            "end": 17847
+          },
+          "start": {
+            "line": 398,
+            "column": 22
+          },
+          "end": {
+            "line": 398,
+            "column": 60
+          }
+        }
+      }
+    },
+    "multi": {},
+    "transformed": {}
+  },
+  "ruleId": "promise-construction",
+  "severity": "hint",
+  "note": null,
+  "message": "",
+  "labels": [
+    {
+      "text": "new Promise((r) => setTimeout(r, DEBOUNCE_MS + 50))",
+      "range": {
+        "byteOffset": {
+          "start": 17797,
+          "end": 17848
+        },
+        "start": {
+          "line": 398,
+          "column": 10
+        },
+        "end": {
+          "line": 398,
+          "column": 61
+        }
+      },
+      "style": "primary"
+    }
+  ]
+},
+{
+  "text": "new Promise((r) => setTimeout(r, DEBOUNCE_MS + 50))",
+  "range": {
+    "byteOffset": {
+      "start": 18755,
+      "end": 18806
+    },
+    "start": {
+      "line": 421,
+      "column": 10
+    },
+    "end": {
+      "line": 421,
+      "column": 61
+    }
+  },
+  "file": "tests/integration/sync-service-future-version.test.ts",
+  "lines": "    await new Promise((r) => setTimeout(r, DEBOUNCE_MS + 50));",
+  "charCount": {
+    "leading": 10,
+    "trailing": 1
+  },
+  "language": "TypeScript",
+  "metaVariables": {
+    "single": {
+      "EXECUTOR": {
+        "text": "(r) => setTimeout(r, DEBOUNCE_MS + 50)",
+        "range": {
+          "byteOffset": {
+            "start": 18767,
+            "end": 18805
+          },
+          "start": {
+            "line": 421,
+            "column": 22
+          },
+          "end": {
+            "line": 421,
+            "column": 60
+          }
+        }
+      }
+    },
+    "multi": {},
+    "transformed": {}
+  },
+  "ruleId": "promise-construction",
+  "severity": "hint",
+  "note": null,
+  "message": "",
+  "labels": [
+    {
+      "text": "new Promise((r) => setTimeout(r, DEBOUNCE_MS + 50))",
+      "range": {
+        "byteOffset": {
+          "start": 18755,
+          "end": 18806
+        },
+        "start": {
+          "line": 421,
+          "column": 10
+        },
+        "end": {
+          "line": 421,
+          "column": 61
+        }
+      },
+      "style": "primary"
+    }
+  ]
+},
+{
+  "text": "new Promise((r) => setTimeout(r, DEBOUNCE_MS + 50))",
+  "range": {
+    "byteOffset": {
+      "start": 18928,
+      "end": 18979
+    },
+    "start": {
+      "line": 426,
+      "column": 10
+    },
+    "end": {
+      "line": 426,
+      "column": 61
+    }
+  },
+  "file": "tests/integration/sync-service-future-version.test.ts",
+  "lines": "    await new Promise((r) => setTimeout(r, DEBOUNCE_MS + 50));",
+  "charCount": {
+    "leading": 10,
+    "trailing": 1
+  },
+  "language": "TypeScript",
+  "metaVariables": {
+    "single": {
+      "EXECUTOR": {
+        "text": "(r) => setTimeout(r, DEBOUNCE_MS + 50)",
+        "range": {
+          "byteOffset": {
+            "start": 18940,
+            "end": 18978
+          },
+          "start": {
+            "line": 426,
+            "column": 22
+          },
+          "end": {
+            "line": 426,
+            "column": 60
+          }
+        }
+      }
+    },
+    "multi": {},
+    "transformed": {}
+  },
+  "ruleId": "promise-construction",
+  "severity": "hint",
+  "note": null,
+  "message": "",
+  "labels": [
+    {
+      "text": "new Promise((r) => setTimeout(r, DEBOUNCE_MS + 50))",
+      "range": {
+        "byteOffset": {
+          "start": 18928,
+          "end": 18979
+        },
+        "start": {
+          "line": 426,
+          "column": 10
+        },
+        "end": {
+          "line": 426,
+          "column": 61
+        }
+      },
+      "style": "primary"
+    }
+  ]
+},
+{
+  "text": "new Promise(resolve => { resolveImport = resolve; })",
+  "range": {
+    "byteOffset": {
+      "start": 13260,
+      "end": 13312
+    },
+    "start": {
+      "line": 326,
+      "column": 35
+    },
+    "end": {
+      "line": 326,
+      "column": 87
+    }
+  },
+  "file": "tests/integration/useSetupWizard.test.ts",
+  "lines": "    mockImport.mockReturnValueOnce(new Promise(resolve => { resolveImport = resolve; }));",
+  "charCount": {
+    "leading": 35,
+    "trailing": 2
+  },
+  "language": "TypeScript",
+  "metaVariables": {
+    "single": {
+      "EXECUTOR": {
+        "text": "resolve => { resolveImport = resolve; }",
+        "range": {
+          "byteOffset": {
+            "start": 13272,
+            "end": 13311
+          },
+          "start": {
+            "line": 326,
+            "column": 47
+          },
+          "end": {
+            "line": 326,
+            "column": 86
+          }
+        }
+      }
+    },
+    "multi": {},
+    "transformed": {}
+  },
+  "ruleId": "promise-construction",
+  "severity": "hint",
+  "note": null,
+  "message": "",
+  "labels": [
+    {
+      "text": "new Promise(resolve => { resolveImport = resolve; })",
+      "range": {
+        "byteOffset": {
+          "start": 13260,
+          "end": 13312
+        },
+        "start": {
+          "line": 326,
+          "column": 35
+        },
+        "end": {
+          "line": 326,
+          "column": 87
+        }
+      },
+      "style": "primary"
+    }
+  ]
+},
+{
+  "text": "new Promise(resolve => { resolveImport = resolve; })",
+  "range": {
+    "byteOffset": {
+      "start": 14007,
+      "end": 14059
+    },
+    "start": {
+      "line": 345,
+      "column": 35
+    },
+    "end": {
+      "line": 345,
+      "column": 87
+    }
+  },
+  "file": "tests/integration/useSetupWizard.test.ts",
+  "lines": "    mockImport.mockReturnValueOnce(new Promise(resolve => { resolveImport = resolve; }));",
+  "charCount": {
+    "leading": 35,
+    "trailing": 2
+  },
+  "language": "TypeScript",
+  "metaVariables": {
+    "single": {
+      "EXECUTOR": {
+        "text": "resolve => { resolveImport = resolve; }",
+        "range": {
+          "byteOffset": {
+            "start": 14019,
+            "end": 14058
+          },
+          "start": {
+            "line": 345,
+            "column": 47
+          },
+          "end": {
+            "line": 345,
+            "column": 86
+          }
+        }
+      }
+    },
+    "multi": {},
+    "transformed": {}
+  },
+  "ruleId": "promise-construction",
+  "severity": "hint",
+  "note": null,
+  "message": "",
+  "labels": [
+    {
+      "text": "new Promise(resolve => { resolveImport = resolve; })",
+      "range": {
+        "byteOffset": {
+          "start": 14007,
+          "end": 14059
+        },
+        "start": {
+          "line": 345,
+          "column": 35
+        },
+        "end": {
+          "line": 345,
+          "column": 87
+        }
+      },
+      "style": "primary"
+    }
+  ]
+},
+{
+  "text": "new Promise((resolve) => {\n    let settled = false;\n    let ws: WebSocket;\n    try {\n      ws = new WebSocket(uri);\n    } catch {\n      resolve({ ok: false, reason: 'error' });\n      return;\n    }\n\n    const finish = (result: EngineUriProbeResult): void => {\n      if (settled) return;\n      settled = true;\n      clearTimeout(timer);\n      ws.onopen = null;\n      ws.onerror = null;\n      try {\n        ws.close();\n      } catch {\n        // Already closed/closing — nothing to do.\n      }\n      resolve(result);\n    };\n\n    const timer = setTimeout(() => finish({ ok: false, reason: 'timeout' }), timeoutMs);\n\n    ws.onopen = () => finish({ ok: true });\n    ws.onerror = () => finish({ ok: false, reason: 'error' });\n  })",
+  "range": {
+    "byteOffset": {
+      "start": 2112,
+      "end": 2837
+    },
+    "start": {
+      "line": 45,
+      "column": 9
+    },
+    "end": {
+      "line": 73,
+      "column": 4
+    }
+  },
+  "file": "src/lib/engine-uri-probe.ts",
+  "lines": "  return new Promise((resolve) => {\n    let settled = false;\n    let ws: WebSocket;\n    try {\n      ws = new WebSocket(uri);\n    } catch {\n      resolve({ ok: false, reason: 'error' });\n      return;\n    }\n\n    const finish = (result: EngineUriProbeResult): void => {\n      if (settled) return;\n      settled = true;\n      clearTimeout(timer);\n      ws.onopen = null;\n      ws.onerror = null;\n      try {\n        ws.close();\n      } catch {\n        // Already closed/closing — nothing to do.\n      }\n      resolve(result);\n    };\n\n    const timer = setTimeout(() => finish({ ok: false, reason: 'timeout' }), timeoutMs);\n\n    ws.onopen = () => finish({ ok: true });\n    ws.onerror = () => finish({ ok: false, reason: 'error' });\n  });",
+  "charCount": {
+    "leading": 9,
+    "trailing": 1
+  },
+  "language": "TypeScript",
+  "metaVariables": {
+    "single": {
+      "EXECUTOR": {
+        "text": "(resolve) => {\n    let settled = false;\n    let ws: WebSocket;\n    try {\n      ws = new WebSocket(uri);\n    } catch {\n      resolve({ ok: false, reason: 'error' });\n      return;\n    }\n\n    const finish = (result: EngineUriProbeResult): void => {\n      if (settled) return;\n      settled = true;\n      clearTimeout(timer);\n      ws.onopen = null;\n      ws.onerror = null;\n      try {\n        ws.close();\n      } catch {\n        // Already closed/closing — nothing to do.\n      }\n      resolve(result);\n    };\n\n    const timer = setTimeout(() => finish({ ok: false, reason: 'timeout' }), timeoutMs);\n\n    ws.onopen = () => finish({ ok: true });\n    ws.onerror = () => finish({ ok: false, reason: 'error' });\n  }",
+        "range": {
+          "byteOffset": {
+            "start": 2124,
+            "end": 2836
+          },
+          "start": {
+            "line": 45,
+            "column": 21
+          },
+          "end": {
+            "line": 73,
+            "column": 3
+          }
+        }
+      }
+    },
+    "multi": {},
+    "transformed": {}
+  },
+  "ruleId": "promise-construction",
+  "severity": "hint",
+  "note": null,
+  "message": "",
+  "labels": [
+    {
+      "text": "new Promise((resolve) => {\n    let settled = false;\n    let ws: WebSocket;\n    try {\n      ws = new WebSocket(uri);\n    } catch {\n      resolve({ ok: false, reason: 'error' });\n      return;\n    }\n\n    const finish = (result: EngineUriProbeResult): void => {\n      if (settled) return;\n      settled = true;\n      clearTimeout(timer);\n      ws.onopen = null;\n      ws.onerror = null;\n      try {\n        ws.close();\n      } catch {\n        // Already closed/closing — nothing to do.\n      }\n      resolve(result);\n    };\n\n    const timer = setTimeout(() => finish({ ok: false, reason: 'timeout' }), timeoutMs);\n\n    ws.onopen = () => finish({ ok: true });\n    ws.onerror = () => finish({ ok: false, reason: 'error' });\n  })",
+      "range": {
+        "byteOffset": {
+          "start": 2112,
+          "end": 2837
+        },
+        "start": {
+          "line": 45,
+          "column": 9
+        },
+        "end": {
+          "line": 73,
+          "column": 4
+        }
+      },
+      "style": "primary"
+    }
+  ]
+},
+{
+  "text": "new Promise((resolve) => {\n      const cleanup = this.subscribe(query, (res) => {\n        cleanup();\n        resolve(res);\n      });\n    })",
+  "range": {
+    "byteOffset": {
+      "start": 6449,
+      "end": 6588
+    },
+    "start": {
+      "line": 172,
+      "column": 11
+    },
+    "end": {
+      "line": 177,
+      "column": 6
+    }
+  },
+  "file": "src/engine/katago/katago-client.ts",
+  "lines": "    return new Promise((resolve) => {\n      const cleanup = this.subscribe(query, (res) => {\n        cleanup();\n        resolve(res);\n      });\n    });",
+  "charCount": {
+    "leading": 11,
+    "trailing": 1
+  },
+  "language": "TypeScript",
+  "metaVariables": {
+    "single": {
+      "EXECUTOR": {
+        "text": "(resolve) => {\n      const cleanup = this.subscribe(query, (res) => {\n        cleanup();\n        resolve(res);\n      });\n    }",
+        "range": {
+          "byteOffset": {
+            "start": 6461,
+            "end": 6587
+          },
+          "start": {
+            "line": 172,
+            "column": 23
+          },
+          "end": {
+            "line": 177,
+            "column": 5
+          }
+        }
+      }
+    },
+    "multi": {},
+    "transformed": {}
+  },
+  "ruleId": "promise-construction",
+  "severity": "hint",
+  "note": null,
+  "message": "",
+  "labels": [
+    {
+      "text": "new Promise((resolve) => {\n      const cleanup = this.subscribe(query, (res) => {\n        cleanup();\n        resolve(res);\n      });\n    })",
+      "range": {
+        "byteOffset": {
+          "start": 6449,
+          "end": 6588
+        },
+        "start": {
+          "line": 172,
+          "column": 11
+        },
+        "end": {
+          "line": 177,
+          "column": 6
+        }
+      },
+      "style": "primary"
+    }
+  ]
+},
+{
+  "text": "new Promise((resolve, reject) => {\n    let opened = false;\n    let settled = false;\n    const settle = (fn: () => void) => {\n      if (settled) return;\n      settled = true;\n      fn();\n    };\n    const client = new KataGoClient('');\n    client.connect(url, {\n      onConnect: () => {\n        opened = true;\n        settle(() => resolve(client));\n      },\n      onDisconnect: (code, reason) => {\n        if (!opened) {\n          settle(() => reject(\n            new Error(`KataGo WS closed before open (code=${code}, reason=${reason || 'n/a'}, url=${url})`),\n          ));\n        }\n      },\n      onError: (errorMsg) => {\n        if (!opened) {\n          settle(() => reject(\n            new Error(`KataGo WS error before open: ${errorMsg} (url=${url})`),\n          ));\n        }\n      },\n    });\n  })",
+  "range": {
+    "byteOffset": {
+      "start": 2212,
+      "end": 3014
+    },
+    "start": {
+      "line": 42,
+      "column": 9
+    },
+    "end": {
+      "line": 71,
+      "column": 4
+    }
+  },
+  "file": "src/engine/katago/fresh-eval.ts",
+  "lines": "  return new Promise((resolve, reject) => {\n    let opened = false;\n    let settled = false;\n    const settle = (fn: () => void) => {\n      if (settled) return;\n      settled = true;\n      fn();\n    };\n    const client = new KataGoClient('');\n    client.connect(url, {\n      onConnect: () => {\n        opened = true;\n        settle(() => resolve(client));\n      },\n      onDisconnect: (code, reason) => {\n        if (!opened) {\n          settle(() => reject(\n            new Error(`KataGo WS closed before open (code=${code}, reason=${reason || 'n/a'}, url=${url})`),\n          ));\n        }\n      },\n      onError: (errorMsg) => {\n        if (!opened) {\n          settle(() => reject(\n            new Error(`KataGo WS error before open: ${errorMsg} (url=${url})`),\n          ));\n        }\n      },\n    });\n  });",
+  "charCount": {
+    "leading": 9,
+    "trailing": 1
+  },
+  "language": "TypeScript",
+  "metaVariables": {
+    "single": {
+      "EXECUTOR": {
+        "text": "(resolve, reject) => {\n    let opened = false;\n    let settled = false;\n    const settle = (fn: () => void) => {\n      if (settled) return;\n      settled = true;\n      fn();\n    };\n    const client = new KataGoClient('');\n    client.connect(url, {\n      onConnect: () => {\n        opened = true;\n        settle(() => resolve(client));\n      },\n      onDisconnect: (code, reason) => {\n        if (!opened) {\n          settle(() => reject(\n            new Error(`KataGo WS closed before open (code=${code}, reason=${reason || 'n/a'}, url=${url})`),\n          ));\n        }\n      },\n      onError: (errorMsg) => {\n        if (!opened) {\n          settle(() => reject(\n            new Error(`KataGo WS error before open: ${errorMsg} (url=${url})`),\n          ));\n        }\n      },\n    });\n  }",
+        "range": {
+          "byteOffset": {
+            "start": 2224,
+            "end": 3013
+          },
+          "start": {
+            "line": 42,
+            "column": 21
+          },
+          "end": {
+            "line": 71,
+            "column": 3
+          }
+        }
+      }
+    },
+    "multi": {},
+    "transformed": {}
+  },
+  "ruleId": "promise-construction",
+  "severity": "hint",
+  "note": null,
+  "message": "",
+  "labels": [
+    {
+      "text": "new Promise((resolve, reject) => {\n    let opened = false;\n    let settled = false;\n    const settle = (fn: () => void) => {\n      if (settled) return;\n      settled = true;\n      fn();\n    };\n    const client = new KataGoClient('');\n    client.connect(url, {\n      onConnect: () => {\n        opened = true;\n        settle(() => resolve(client));\n      },\n      onDisconnect: (code, reason) => {\n        if (!opened) {\n          settle(() => reject(\n            new Error(`KataGo WS closed before open (code=${code}, reason=${reason || 'n/a'}, url=${url})`),\n          ));\n        }\n      },\n      onError: (errorMsg) => {\n        if (!opened) {\n          settle(() => reject(\n            new Error(`KataGo WS error before open: ${errorMsg} (url=${url})`),\n          ));\n        }\n      },\n    });\n  })",
+      "range": {
+        "byteOffset": {
+          "start": 2212,
+          "end": 3014
+        },
+        "start": {
+          "line": 42,
+          "column": 9
+        },
+        "end": {
+          "line": 71,
+          "column": 4
+        }
+      },
+      "style": "primary"
+    }
+  ]
+},
+{
+  "text": "new Promise((resolve, reject) => {\n    let unsub: (() => void) | null = null;\n    let settled = false;\n    const settle = (fn: () => void) => {\n      if (settled) return;\n      settled = true;\n      clearTimeout(timer);\n      unsub?.();\n      hooks.onSettle?.();\n      fn();\n    };\n    hooks.armCancel?.((err) => settle(() => reject(err)));\n    const timer = setTimeout(() => {\n      settle(() => reject(\n        new Error(`No final packet for turn ${expectedTurn} within ${timeoutMs}ms (queryId=${query.id})`),\n      ));\n    }, timeoutMs);\n    unsub = client.subscribe(query, (res) => {\n      // `query` is a KataGoAnalysisQuery, so the generic `subscribe<Q>`\n      // types `res` as `KataAnalysisResponse | KataErrorResponse`. The\n      // `'error' in res` discriminant narrows the `else` to\n      // `KataAnalysisResponse` with no cast.\n      if ('error' in res) {\n        settle(() => reject(\n          new Error(`KataGo error for queryId=${query.id}: ${res.error}`),\n        ));\n        return;\n      }\n      hooks.onPacket?.(res);\n      if (res.turnNumber === expectedTurn && res.isDuringSearch === false) {\n        settle(() => resolve(res));\n      }\n    });\n  })",
+  "range": {
+    "byteOffset": {
+      "start": 4813,
+      "end": 5983
+    },
+    "start": {
+      "line": 115,
+      "column": 9
+    },
+    "end": {
+      "line": 148,
+      "column": 4
+    }
+  },
+  "file": "src/engine/katago/fresh-eval.ts",
+  "lines": "  return new Promise((resolve, reject) => {\n    let unsub: (() => void) | null = null;\n    let settled = false;\n    const settle = (fn: () => void) => {\n      if (settled) return;\n      settled = true;\n      clearTimeout(timer);\n      unsub?.();\n      hooks.onSettle?.();\n      fn();\n    };\n    hooks.armCancel?.((err) => settle(() => reject(err)));\n    const timer = setTimeout(() => {\n      settle(() => reject(\n        new Error(`No final packet for turn ${expectedTurn} within ${timeoutMs}ms (queryId=${query.id})`),\n      ));\n    }, timeoutMs);\n    unsub = client.subscribe(query, (res) => {\n      // `query` is a KataGoAnalysisQuery, so the generic `subscribe<Q>`\n      // types `res` as `KataAnalysisResponse | KataErrorResponse`. The\n      // `'error' in res` discriminant narrows the `else` to\n      // `KataAnalysisResponse` with no cast.\n      if ('error' in res) {\n        settle(() => reject(\n          new Error(`KataGo error for queryId=${query.id}: ${res.error}`),\n        ));\n        return;\n      }\n      hooks.onPacket?.(res);\n      if (res.turnNumber === expectedTurn && res.isDuringSearch === false) {\n        settle(() => resolve(res));\n      }\n    });\n  });",
+  "charCount": {
+    "leading": 9,
+    "trailing": 1
+  },
+  "language": "TypeScript",
+  "metaVariables": {
+    "single": {
+      "EXECUTOR": {
+        "text": "(resolve, reject) => {\n    let unsub: (() => void) | null = null;\n    let settled = false;\n    const settle = (fn: () => void) => {\n      if (settled) return;\n      settled = true;\n      clearTimeout(timer);\n      unsub?.();\n      hooks.onSettle?.();\n      fn();\n    };\n    hooks.armCancel?.((err) => settle(() => reject(err)));\n    const timer = setTimeout(() => {\n      settle(() => reject(\n        new Error(`No final packet for turn ${expectedTurn} within ${timeoutMs}ms (queryId=${query.id})`),\n      ));\n    }, timeoutMs);\n    unsub = client.subscribe(query, (res) => {\n      // `query` is a KataGoAnalysisQuery, so the generic `subscribe<Q>`\n      // types `res` as `KataAnalysisResponse | KataErrorResponse`. The\n      // `'error' in res` discriminant narrows the `else` to\n      // `KataAnalysisResponse` with no cast.\n      if ('error' in res) {\n        settle(() => reject(\n          new Error(`KataGo error for queryId=${query.id}: ${res.error}`),\n        ));\n        return;\n      }\n      hooks.onPacket?.(res);\n      if (res.turnNumber === expectedTurn && res.isDuringSearch === false) {\n        settle(() => resolve(res));\n      }\n    });\n  }",
+        "range": {
+          "byteOffset": {
+            "start": 4825,
+            "end": 5982
+          },
+          "start": {
+            "line": 115,
+            "column": 21
+          },
+          "end": {
+            "line": 148,
+            "column": 3
+          }
+        }
+      }
+    },
+    "multi": {},
+    "transformed": {}
+  },
+  "ruleId": "promise-construction",
+  "severity": "hint",
+  "note": null,
+  "message": "",
+  "labels": [
+    {
+      "text": "new Promise((resolve, reject) => {\n    let unsub: (() => void) | null = null;\n    let settled = false;\n    const settle = (fn: () => void) => {\n      if (settled) return;\n      settled = true;\n      clearTimeout(timer);\n      unsub?.();\n      hooks.onSettle?.();\n      fn();\n    };\n    hooks.armCancel?.((err) => settle(() => reject(err)));\n    const timer = setTimeout(() => {\n      settle(() => reject(\n        new Error(`No final packet for turn ${expectedTurn} within ${timeoutMs}ms (queryId=${query.id})`),\n      ));\n    }, timeoutMs);\n    unsub = client.subscribe(query, (res) => {\n      // `query` is a KataGoAnalysisQuery, so the generic `subscribe<Q>`\n      // types `res` as `KataAnalysisResponse | KataErrorResponse`. The\n      // `'error' in res` discriminant narrows the `else` to\n      // `KataAnalysisResponse` with no cast.\n      if ('error' in res) {\n        settle(() => reject(\n          new Error(`KataGo error for queryId=${query.id}: ${res.error}`),\n        ));\n        return;\n      }\n      hooks.onPacket?.(res);\n      if (res.turnNumber === expectedTurn && res.isDuringSearch === false) {\n        settle(() => resolve(res));\n      }\n    });\n  })",
+      "range": {
+        "byteOffset": {
+          "start": 4813,
+          "end": 5983
+        },
+        "start": {
+          "line": 115,
+          "column": 9
+        },
+        "end": {
+          "line": 148,
+          "column": 4
+        }
+      },
+      "style": "primary"
+    }
+  ]
+},
+{
+  "text": "new Promise(resolve => { resolveExplore = resolve; })",
+  "range": {
+    "byteOffset": {
+      "start": 1816,
+      "end": 1869
+    },
+    "start": {
+      "line": 34,
+      "column": 28
+    },
+    "end": {
+      "line": 34,
+      "column": 81
+    }
+  },
+  "file": "tests/integration/LearnPathModal-keyboard.test.ts",
+  "lines": "const explore = vi.fn(() => new Promise(resolve => { resolveExplore = resolve; }));",
+  "charCount": {
+    "leading": 28,
+    "trailing": 2
+  },
+  "language": "TypeScript",
+  "metaVariables": {
+    "single": {
+      "EXECUTOR": {
+        "text": "resolve => { resolveExplore = resolve; }",
+        "range": {
+          "byteOffset": {
+            "start": 1828,
+            "end": 1868
+          },
+          "start": {
+            "line": 34,
+            "column": 40
+          },
+          "end": {
+            "line": 34,
+            "column": 80
+          }
+        }
+      }
+    },
+    "multi": {},
+    "transformed": {}
+  },
+  "ruleId": "promise-construction",
+  "severity": "hint",
+  "note": null,
+  "message": "",
+  "labels": [
+    {
+      "text": "new Promise(resolve => { resolveExplore = resolve; })",
+      "range": {
+        "byteOffset": {
+          "start": 1816,
+          "end": 1869
+        },
+        "start": {
+          "line": 34,
+          "column": 28
+        },
+        "end": {
+          "line": 34,
+          "column": 81
+        }
+      },
+      "style": "primary"
+    }
+  ]
+},
+{
+  "text": "new Promise(resolve => { resolveExplore = resolve; })",
+  "range": {
+    "byteOffset": {
+      "start": 1374,
+      "end": 1427
+    },
+    "start": {
+      "line": 27,
+      "column": 28
+    },
+    "end": {
+      "line": 27,
+      "column": 81
+    }
+  },
+  "file": "tests/integration/LearnPathModal-backdrop-guard.test.ts",
+  "lines": "const explore = vi.fn(() => new Promise(resolve => { resolveExplore = resolve; }));",
+  "charCount": {
+    "leading": 28,
+    "trailing": 2
+  },
+  "language": "TypeScript",
+  "metaVariables": {
+    "single": {
+      "EXECUTOR": {
+        "text": "resolve => { resolveExplore = resolve; }",
+        "range": {
+          "byteOffset": {
+            "start": 1386,
+            "end": 1426
+          },
+          "start": {
+            "line": 27,
+            "column": 40
+          },
+          "end": {
+            "line": 27,
+            "column": 80
+          }
+        }
+      }
+    },
+    "multi": {},
+    "transformed": {}
+  },
+  "ruleId": "promise-construction",
+  "severity": "hint",
+  "note": null,
+  "message": "",
+  "labels": [
+    {
+      "text": "new Promise(resolve => { resolveExplore = resolve; })",
+      "range": {
+        "byteOffset": {
+          "start": 1374,
+          "end": 1427
+        },
+        "start": {
+          "line": 27,
+          "column": 28
+        },
+        "end": {
+          "line": 27,
+          "column": 81
+        }
+      },
+      "style": "primary"
+    }
+  ]
+},
+{
+  "text": "new Promise(r => { resolve = r; })",
+  "range": {
+    "byteOffset": {
+      "start": 2364,
+      "end": 2398
+    },
+    "start": {
+      "line": 81,
+      "column": 6
+    },
+    "end": {
+      "line": 81,
+      "column": 40
+    }
+  },
+  "file": "tests/integration/library/useLibraryQuery.test.ts",
+  "lines": "      new Promise(r => { resolve = r; }) as Promise<any>,",
+  "charCount": {
+    "leading": 6,
+    "trailing": 17
+  },
+  "language": "TypeScript",
+  "metaVariables": {
+    "single": {
+      "EXECUTOR": {
+        "text": "r => { resolve = r; }",
+        "range": {
+          "byteOffset": {
+            "start": 2376,
+            "end": 2397
+          },
+          "start": {
+            "line": 81,
+            "column": 18
+          },
+          "end": {
+            "line": 81,
+            "column": 39
+          }
+        }
+      }
+    },
+    "multi": {},
+    "transformed": {}
+  },
+  "ruleId": "promise-construction",
+  "severity": "hint",
+  "note": null,
+  "message": "",
+  "labels": [
+    {
+      "text": "new Promise(r => { resolve = r; })",
+      "range": {
+        "byteOffset": {
+          "start": 2364,
+          "end": 2398
+        },
+        "start": {
+          "line": 81,
+          "column": 6
+        },
+        "end": {
+          "line": 81,
+          "column": 40
+        }
+      },
+      "style": "primary"
+    }
+  ]
+},
+{
+  "text": "new Promise(r => { resolve = r; })",
+  "range": {
+    "byteOffset": {
+      "start": 3364,
+      "end": 3398
+    },
+    "start": {
+      "line": 106,
+      "column": 6
+    },
+    "end": {
+      "line": 106,
+      "column": 40
+    }
+  },
+  "file": "tests/integration/library/useLibraryQuery.test.ts",
+  "lines": "      new Promise(r => { resolve = r; }) as Promise<any>,",
+  "charCount": {
+    "leading": 6,
+    "trailing": 17
+  },
+  "language": "TypeScript",
+  "metaVariables": {
+    "single": {
+      "EXECUTOR": {
+        "text": "r => { resolve = r; }",
+        "range": {
+          "byteOffset": {
+            "start": 3376,
+            "end": 3397
+          },
+          "start": {
+            "line": 106,
+            "column": 18
+          },
+          "end": {
+            "line": 106,
+            "column": 39
+          }
+        }
+      }
+    },
+    "multi": {},
+    "transformed": {}
+  },
+  "ruleId": "promise-construction",
+  "severity": "hint",
+  "note": null,
+  "message": "",
+  "labels": [
+    {
+      "text": "new Promise(r => { resolve = r; })",
+      "range": {
+        "byteOffset": {
+          "start": 3364,
+          "end": 3398
+        },
+        "start": {
+          "line": 106,
+          "column": 6
+        },
+        "end": {
+          "line": 106,
+          "column": 40
+        }
+      },
+      "style": "primary"
+    }
+  ]
+},
+{
+  "text": "new Promise(r => setTimeout(r, 0))",
+  "range": {
+    "byteOffset": {
+      "start": 4448,
+      "end": 4482
+    },
+    "start": {
+      "line": 136,
+      "column": 10
+    },
+    "end": {
+      "line": 136,
+      "column": 44
+    }
+  },
+  "file": "tests/integration/library/useLibraryQuery.test.ts",
+  "lines": "    await new Promise(r => setTimeout(r, 0));",
+  "charCount": {
+    "leading": 10,
+    "trailing": 1
+  },
+  "language": "TypeScript",
+  "metaVariables": {
+    "single": {
+      "EXECUTOR": {
+        "text": "r => setTimeout(r, 0)",
+        "range": {
+          "byteOffset": {
+            "start": 4460,
+            "end": 4481
+          },
+          "start": {
+            "line": 136,
+            "column": 22
+          },
+          "end": {
+            "line": 136,
+            "column": 43
+          }
+        }
+      }
+    },
+    "multi": {},
+    "transformed": {}
+  },
+  "ruleId": "promise-construction",
+  "severity": "hint",
+  "note": null,
+  "message": "",
+  "labels": [
+    {
+      "text": "new Promise(r => setTimeout(r, 0))",
+      "range": {
+        "byteOffset": {
+          "start": 4448,
+          "end": 4482
+        },
+        "start": {
+          "line": 136,
+          "column": 10
+        },
+        "end": {
+          "line": 136,
+          "column": 44
+        }
+      },
+      "style": "primary"
+    }
+  ]
+},
+{
+  "text": "new Promise(r => setTimeout(r, 0))",
+  "range": {
+    "byteOffset": {
+      "start": 4494,
+      "end": 4528
+    },
+    "start": {
+      "line": 137,
+      "column": 10
+    },
+    "end": {
+      "line": 137,
+      "column": 44
+    }
+  },
+  "file": "tests/integration/library/useLibraryQuery.test.ts",
+  "lines": "    await new Promise(r => setTimeout(r, 0));",
+  "charCount": {
+    "leading": 10,
+    "trailing": 1
+  },
+  "language": "TypeScript",
+  "metaVariables": {
+    "single": {
+      "EXECUTOR": {
+        "text": "r => setTimeout(r, 0)",
+        "range": {
+          "byteOffset": {
+            "start": 4506,
+            "end": 4527
+          },
+          "start": {
+            "line": 137,
+            "column": 22
+          },
+          "end": {
+            "line": 137,
+            "column": 43
+          }
+        }
+      }
+    },
+    "multi": {},
+    "transformed": {}
+  },
+  "ruleId": "promise-construction",
+  "severity": "hint",
+  "note": null,
+  "message": "",
+  "labels": [
+    {
+      "text": "new Promise(r => setTimeout(r, 0))",
+      "range": {
+        "byteOffset": {
+          "start": 4494,
+          "end": 4528
+        },
+        "start": {
+          "line": 137,
+          "column": 10
+        },
+        "end": {
+          "line": 137,
+          "column": 44
+        }
+      },
+      "style": "primary"
+    }
+  ]
+},
+{
+  "text": "new Promise(r => setTimeout(r, 0))",
+  "range": {
+    "byteOffset": {
+      "start": 5008,
+      "end": 5042
+    },
+    "start": {
+      "line": 151,
+      "column": 10
+    },
+    "end": {
+      "line": 151,
+      "column": 44
+    }
+  },
+  "file": "tests/integration/library/useLibraryQuery.test.ts",
+  "lines": "    await new Promise(r => setTimeout(r, 0));",
+  "charCount": {
+    "leading": 10,
+    "trailing": 1
+  },
+  "language": "TypeScript",
+  "metaVariables": {
+    "single": {
+      "EXECUTOR": {
+        "text": "r => setTimeout(r, 0)",
+        "range": {
+          "byteOffset": {
+            "start": 5020,
+            "end": 5041
+          },
+          "start": {
+            "line": 151,
+            "column": 22
+          },
+          "end": {
+            "line": 151,
+            "column": 43
+          }
+        }
+      }
+    },
+    "multi": {},
+    "transformed": {}
+  },
+  "ruleId": "promise-construction",
+  "severity": "hint",
+  "note": null,
+  "message": "",
+  "labels": [
+    {
+      "text": "new Promise(r => setTimeout(r, 0))",
+      "range": {
+        "byteOffset": {
+          "start": 5008,
+          "end": 5042
+        },
+        "start": {
+          "line": 151,
+          "column": 10
+        },
+        "end": {
+          "line": 151,
+          "column": 44
+        }
+      },
+      "style": "primary"
+    }
+  ]
+},
+{
+  "text": "new Promise(r => setTimeout(r, 0))",
+  "range": {
+    "byteOffset": {
+      "start": 5054,
+      "end": 5088
+    },
+    "start": {
+      "line": 152,
+      "column": 10
+    },
+    "end": {
+      "line": 152,
+      "column": 44
+    }
+  },
+  "file": "tests/integration/library/useLibraryQuery.test.ts",
+  "lines": "    await new Promise(r => setTimeout(r, 0));",
+  "charCount": {
+    "leading": 10,
+    "trailing": 1
+  },
+  "language": "TypeScript",
+  "metaVariables": {
+    "single": {
+      "EXECUTOR": {
+        "text": "r => setTimeout(r, 0)",
+        "range": {
+          "byteOffset": {
+            "start": 5066,
+            "end": 5087
+          },
+          "start": {
+            "line": 152,
+            "column": 22
+          },
+          "end": {
+            "line": 152,
+            "column": 43
+          }
+        }
+      }
+    },
+    "multi": {},
+    "transformed": {}
+  },
+  "ruleId": "promise-construction",
+  "severity": "hint",
+  "note": null,
+  "message": "",
+  "labels": [
+    {
+      "text": "new Promise(r => setTimeout(r, 0))",
+      "range": {
+        "byteOffset": {
+          "start": 5054,
+          "end": 5088
+        },
+        "start": {
+          "line": 152,
+          "column": 10
+        },
+        "end": {
+          "line": 152,
+          "column": 44
+        }
+      },
+      "style": "primary"
+    }
+  ]
+},
+{
+  "text": "new Promise(r => { resolveFirst = r; })",
+  "range": {
+    "byteOffset": {
+      "start": 5915,
+      "end": 5954
+    },
+    "start": {
+      "line": 176,
+      "column": 8
+    },
+    "end": {
+      "line": 176,
+      "column": 47
+    }
+  },
+  "file": "tests/integration/library/useLibraryQuery.test.ts",
+  "lines": "        new Promise(r => { resolveFirst = r; }) as Promise<any>,",
+  "charCount": {
+    "leading": 8,
+    "trailing": 17
+  },
+  "language": "TypeScript",
+  "metaVariables": {
+    "single": {
+      "EXECUTOR": {
+        "text": "r => { resolveFirst = r; }",
+        "range": {
+          "byteOffset": {
+            "start": 5927,
+            "end": 5953
+          },
+          "start": {
+            "line": 176,
+            "column": 20
+          },
+          "end": {
+            "line": 176,
+            "column": 46
+          }
+        }
+      }
+    },
+    "multi": {},
+    "transformed": {}
+  },
+  "ruleId": "promise-construction",
+  "severity": "hint",
+  "note": null,
+  "message": "",
+  "labels": [
+    {
+      "text": "new Promise(r => { resolveFirst = r; })",
+      "range": {
+        "byteOffset": {
+          "start": 5915,
+          "end": 5954
+        },
+        "start": {
+          "line": 176,
+          "column": 8
+        },
+        "end": {
+          "line": 176,
+          "column": 47
+        }
+      },
+      "style": "primary"
+    }
+  ]
+},
+{
+  "text": "new Promise(r => setTimeout(r, 0))",
+  "range": {
+    "byteOffset": {
+      "start": 6222,
+      "end": 6256
+    },
+    "start": {
+      "line": 186,
+      "column": 10
+    },
+    "end": {
+      "line": 186,
+      "column": 44
+    }
+  },
+  "file": "tests/integration/library/useLibraryQuery.test.ts",
+  "lines": "    await new Promise(r => setTimeout(r, 0));",
+  "charCount": {
+    "leading": 10,
+    "trailing": 1
+  },
+  "language": "TypeScript",
+  "metaVariables": {
+    "single": {
+      "EXECUTOR": {
+        "text": "r => setTimeout(r, 0)",
+        "range": {
+          "byteOffset": {
+            "start": 6234,
+            "end": 6255
+          },
+          "start": {
+            "line": 186,
+            "column": 22
+          },
+          "end": {
+            "line": 186,
+            "column": 43
+          }
+        }
+      }
+    },
+    "multi": {},
+    "transformed": {}
+  },
+  "ruleId": "promise-construction",
+  "severity": "hint",
+  "note": null,
+  "message": "",
+  "labels": [
+    {
+      "text": "new Promise(r => setTimeout(r, 0))",
+      "range": {
+        "byteOffset": {
+          "start": 6222,
+          "end": 6256
+        },
+        "start": {
+          "line": 186,
+          "column": 10
+        },
+        "end": {
+          "line": 186,
+          "column": 44
+        }
+      },
+      "style": "primary"
+    }
+  ]
+},
+{
+  "text": "new Promise(r => setTimeout(r, 0))",
+  "range": {
+    "byteOffset": {
+      "start": 6268,
+      "end": 6302
+    },
+    "start": {
+      "line": 187,
+      "column": 10
+    },
+    "end": {
+      "line": 187,
+      "column": 44
+    }
+  },
+  "file": "tests/integration/library/useLibraryQuery.test.ts",
+  "lines": "    await new Promise(r => setTimeout(r, 0));",
+  "charCount": {
+    "leading": 10,
+    "trailing": 1
+  },
+  "language": "TypeScript",
+  "metaVariables": {
+    "single": {
+      "EXECUTOR": {
+        "text": "r => setTimeout(r, 0)",
+        "range": {
+          "byteOffset": {
+            "start": 6280,
+            "end": 6301
+          },
+          "start": {
+            "line": 187,
+            "column": 22
+          },
+          "end": {
+            "line": 187,
+            "column": 43
+          }
+        }
+      }
+    },
+    "multi": {},
+    "transformed": {}
+  },
+  "ruleId": "promise-construction",
+  "severity": "hint",
+  "note": null,
+  "message": "",
+  "labels": [
+    {
+      "text": "new Promise(r => setTimeout(r, 0))",
+      "range": {
+        "byteOffset": {
+          "start": 6268,
+          "end": 6302
+        },
+        "start": {
+          "line": 187,
+          "column": 10
+        },
+        "end": {
+          "line": 187,
+          "column": 44
+        }
+      },
+      "style": "primary"
+    }
+  ]
+},
+{
+  "text": "new Promise(r => setTimeout(r, 0))",
+  "range": {
+    "byteOffset": {
+      "start": 2648,
+      "end": 2682
+    },
+    "start": {
+      "line": 86,
+      "column": 10
+    },
+    "end": {
+      "line": 86,
+      "column": 44
+    }
+  },
+  "file": "tests/integration/library/useLibraryPreview.test.ts",
+  "lines": "    await new Promise(r => setTimeout(r, 0));",
+  "charCount": {
+    "leading": 10,
+    "trailing": 1
+  },
+  "language": "TypeScript",
+  "metaVariables": {
+    "single": {
+      "EXECUTOR": {
+        "text": "r => setTimeout(r, 0)",
+        "range": {
+          "byteOffset": {
+            "start": 2660,
+            "end": 2681
+          },
+          "start": {
+            "line": 86,
+            "column": 22
+          },
+          "end": {
+            "line": 86,
+            "column": 43
+          }
+        }
+      }
+    },
+    "multi": {},
+    "transformed": {}
+  },
+  "ruleId": "promise-construction",
+  "severity": "hint",
+  "note": null,
+  "message": "",
+  "labels": [
+    {
+      "text": "new Promise(r => setTimeout(r, 0))",
+      "range": {
+        "byteOffset": {
+          "start": 2648,
+          "end": 2682
+        },
+        "start": {
+          "line": 86,
+          "column": 10
+        },
+        "end": {
+          "line": 86,
+          "column": 44
+        }
+      },
+      "style": "primary"
+    }
+  ]
+},
+{
+  "text": "new Promise(r => setTimeout(r, 0))",
+  "range": {
+    "byteOffset": {
+      "start": 3192,
+      "end": 3226
+    },
+    "start": {
+      "line": 99,
+      "column": 10
+    },
+    "end": {
+      "line": 99,
+      "column": 44
+    }
+  },
+  "file": "tests/integration/library/useLibraryPreview.test.ts",
+  "lines": "    await new Promise(r => setTimeout(r, 0));",
+  "charCount": {
+    "leading": 10,
+    "trailing": 1
+  },
+  "language": "TypeScript",
+  "metaVariables": {
+    "single": {
+      "EXECUTOR": {
+        "text": "r => setTimeout(r, 0)",
+        "range": {
+          "byteOffset": {
+            "start": 3204,
+            "end": 3225
+          },
+          "start": {
+            "line": 99,
+            "column": 22
+          },
+          "end": {
+            "line": 99,
+            "column": 43
+          }
+        }
+      }
+    },
+    "multi": {},
+    "transformed": {}
+  },
+  "ruleId": "promise-construction",
+  "severity": "hint",
+  "note": null,
+  "message": "",
+  "labels": [
+    {
+      "text": "new Promise(r => setTimeout(r, 0))",
+      "range": {
+        "byteOffset": {
+          "start": 3192,
+          "end": 3226
+        },
+        "start": {
+          "line": 99,
+          "column": 10
+        },
+        "end": {
+          "line": 99,
+          "column": 44
+        }
+      },
+      "style": "primary"
+    }
+  ]
+},
+{
+  "text": "new Promise(r => setTimeout(r, 0))",
+  "range": {
+    "byteOffset": {
+      "start": 4049,
+      "end": 4083
+    },
+    "start": {
+      "line": 119,
+      "column": 10
+    },
+    "end": {
+      "line": 119,
+      "column": 44
+    }
+  },
+  "file": "tests/integration/library/useLibraryPreview.test.ts",
+  "lines": "    await new Promise(r => setTimeout(r, 0));",
+  "charCount": {
+    "leading": 10,
+    "trailing": 1
+  },
+  "language": "TypeScript",
+  "metaVariables": {
+    "single": {
+      "EXECUTOR": {
+        "text": "r => setTimeout(r, 0)",
+        "range": {
+          "byteOffset": {
+            "start": 4061,
+            "end": 4082
+          },
+          "start": {
+            "line": 119,
+            "column": 22
+          },
+          "end": {
+            "line": 119,
+            "column": 43
+          }
+        }
+      }
+    },
+    "multi": {},
+    "transformed": {}
+  },
+  "ruleId": "promise-construction",
+  "severity": "hint",
+  "note": null,
+  "message": "",
+  "labels": [
+    {
+      "text": "new Promise(r => setTimeout(r, 0))",
+      "range": {
+        "byteOffset": {
+          "start": 4049,
+          "end": 4083
+        },
+        "start": {
+          "line": 119,
+          "column": 10
+        },
+        "end": {
+          "line": 119,
+          "column": 44
+        }
+      },
+      "style": "primary"
+    }
+  ]
+},
+{
+  "text": "new Promise(r => setTimeout(r, 0))",
+  "range": {
+    "byteOffset": {
+      "start": 4474,
+      "end": 4508
+    },
+    "start": {
+      "line": 130,
+      "column": 10
+    },
+    "end": {
+      "line": 130,
+      "column": 44
+    }
+  },
+  "file": "tests/integration/library/useLibraryPreview.test.ts",
+  "lines": "    await new Promise(r => setTimeout(r, 0));",
+  "charCount": {
+    "leading": 10,
+    "trailing": 1
+  },
+  "language": "TypeScript",
+  "metaVariables": {
+    "single": {
+      "EXECUTOR": {
+        "text": "r => setTimeout(r, 0)",
+        "range": {
+          "byteOffset": {
+            "start": 4486,
+            "end": 4507
+          },
+          "start": {
+            "line": 130,
+            "column": 22
+          },
+          "end": {
+            "line": 130,
+            "column": 43
+          }
+        }
+      }
+    },
+    "multi": {},
+    "transformed": {}
+  },
+  "ruleId": "promise-construction",
+  "severity": "hint",
+  "note": null,
+  "message": "",
+  "labels": [
+    {
+      "text": "new Promise(r => setTimeout(r, 0))",
+      "range": {
+        "byteOffset": {
+          "start": 4474,
+          "end": 4508
+        },
+        "start": {
+          "line": 130,
+          "column": 10
+        },
+        "end": {
+          "line": 130,
+          "column": 44
+        }
+      },
+      "style": "primary"
+    }
+  ]
+},
+{
+  "text": "new Promise(r => setTimeout(r, 0))",
+  "range": {
+    "byteOffset": {
+      "start": 4973,
+      "end": 5007
+    },
+    "start": {
+      "line": 143,
+      "column": 10
+    },
+    "end": {
+      "line": 143,
+      "column": 44
+    }
+  },
+  "file": "tests/integration/library/useLibraryPreview.test.ts",
+  "lines": "    await new Promise(r => setTimeout(r, 0));",
+  "charCount": {
+    "leading": 10,
+    "trailing": 1
+  },
+  "language": "TypeScript",
+  "metaVariables": {
+    "single": {
+      "EXECUTOR": {
+        "text": "r => setTimeout(r, 0)",
+        "range": {
+          "byteOffset": {
+            "start": 4985,
+            "end": 5006
+          },
+          "start": {
+            "line": 143,
+            "column": 22
+          },
+          "end": {
+            "line": 143,
+            "column": 43
+          }
+        }
+      }
+    },
+    "multi": {},
+    "transformed": {}
+  },
+  "ruleId": "promise-construction",
+  "severity": "hint",
+  "note": null,
+  "message": "",
+  "labels": [
+    {
+      "text": "new Promise(r => setTimeout(r, 0))",
+      "range": {
+        "byteOffset": {
+          "start": 4973,
+          "end": 5007
+        },
+        "start": {
+          "line": 143,
+          "column": 10
+        },
+        "end": {
+          "line": 143,
+          "column": 44
+        }
+      },
+      "style": "primary"
+    }
+  ]
+},
+{
+  "text": "new Promise(r => { resolveFirst = r; })",
+  "range": {
+    "byteOffset": {
+      "start": 5472,
+      "end": 5511
+    },
+    "start": {
+      "line": 159,
+      "column": 8
+    },
+    "end": {
+      "line": 159,
+      "column": 47
+    }
+  },
+  "file": "tests/integration/library/useLibraryPreview.test.ts",
+  "lines": "        new Promise(r => { resolveFirst = r; }) as Promise<LibraryGame | null>,",
+  "charCount": {
+    "leading": 8,
+    "trailing": 32
+  },
+  "language": "TypeScript",
+  "metaVariables": {
+    "single": {
+      "EXECUTOR": {
+        "text": "r => { resolveFirst = r; }",
+        "range": {
+          "byteOffset": {
+            "start": 5484,
+            "end": 5510
+          },
+          "start": {
+            "line": 159,
+            "column": 20
+          },
+          "end": {
+            "line": 159,
+            "column": 46
+          }
+        }
+      }
+    },
+    "multi": {},
+    "transformed": {}
+  },
+  "ruleId": "promise-construction",
+  "severity": "hint",
+  "note": null,
+  "message": "",
+  "labels": [
+    {
+      "text": "new Promise(r => { resolveFirst = r; })",
+      "range": {
+        "byteOffset": {
+          "start": 5472,
+          "end": 5511
+        },
+        "start": {
+          "line": 159,
+          "column": 8
+        },
+        "end": {
+          "line": 159,
+          "column": 47
+        }
+      },
+      "style": "primary"
+    }
+  ]
+},
+{
+  "text": "new Promise(r => setTimeout(r, 0))",
+  "range": {
+    "byteOffset": {
+      "start": 5851,
+      "end": 5885
+    },
+    "start": {
+      "line": 169,
+      "column": 10
+    },
+    "end": {
+      "line": 169,
+      "column": 44
+    }
+  },
+  "file": "tests/integration/library/useLibraryPreview.test.ts",
+  "lines": "    await new Promise(r => setTimeout(r, 0));",
+  "charCount": {
+    "leading": 10,
+    "trailing": 1
+  },
+  "language": "TypeScript",
+  "metaVariables": {
+    "single": {
+      "EXECUTOR": {
+        "text": "r => setTimeout(r, 0)",
+        "range": {
+          "byteOffset": {
+            "start": 5863,
+            "end": 5884
+          },
+          "start": {
+            "line": 169,
+            "column": 22
+          },
+          "end": {
+            "line": 169,
+            "column": 43
+          }
+        }
+      }
+    },
+    "multi": {},
+    "transformed": {}
+  },
+  "ruleId": "promise-construction",
+  "severity": "hint",
+  "note": null,
+  "message": "",
+  "labels": [
+    {
+      "text": "new Promise(r => setTimeout(r, 0))",
+      "range": {
+        "byteOffset": {
+          "start": 5851,
+          "end": 5885
+        },
+        "start": {
+          "line": 169,
+          "column": 10
+        },
+        "end": {
+          "line": 169,
+          "column": 44
+        }
+      },
+      "style": "primary"
+    }
+  ]
+},
+{
+  "text": "new Promise(r => setTimeout(r, 0))",
+  "range": {
+    "byteOffset": {
+      "start": 6027,
+      "end": 6061
+    },
+    "start": {
+      "line": 172,
+      "column": 10
+    },
+    "end": {
+      "line": 172,
+      "column": 44
+    }
+  },
+  "file": "tests/integration/library/useLibraryPreview.test.ts",
+  "lines": "    await new Promise(r => setTimeout(r, 0));",
+  "charCount": {
+    "leading": 10,
+    "trailing": 1
+  },
+  "language": "TypeScript",
+  "metaVariables": {
+    "single": {
+      "EXECUTOR": {
+        "text": "r => setTimeout(r, 0)",
+        "range": {
+          "byteOffset": {
+            "start": 6039,
+            "end": 6060
+          },
+          "start": {
+            "line": 172,
+            "column": 22
+          },
+          "end": {
+            "line": 172,
+            "column": 43
+          }
+        }
+      }
+    },
+    "multi": {},
+    "transformed": {}
+  },
+  "ruleId": "promise-construction",
+  "severity": "hint",
+  "note": null,
+  "message": "",
+  "labels": [
+    {
+      "text": "new Promise(r => setTimeout(r, 0))",
+      "range": {
+        "byteOffset": {
+          "start": 6027,
+          "end": 6061
+        },
+        "start": {
+          "line": 172,
+          "column": 10
+        },
+        "end": {
+          "line": 172,
+          "column": 44
+        }
+      },
+      "style": "primary"
+    }
+  ]
+},
+{
+  "text": "new Promise(r => { resolve = r; })",
+  "range": {
+    "byteOffset": {
+      "start": 2458,
+      "end": 2492
+    },
+    "start": {
+      "line": 69,
+      "column": 6
+    },
+    "end": {
+      "line": 69,
+      "column": 40
+    }
+  },
+  "file": "tests/integration/library/useLibraryPlayerSuggest.test.ts",
+  "lines": "      new Promise(r => { resolve = r; }) as Promise<readonly PlayerCount[]>,",
+  "charCount": {
+    "leading": 6,
+    "trailing": 36
+  },
+  "language": "TypeScript",
+  "metaVariables": {
+    "single": {
+      "EXECUTOR": {
+        "text": "r => { resolve = r; }",
+        "range": {
+          "byteOffset": {
+            "start": 2470,
+            "end": 2491
+          },
+          "start": {
+            "line": 69,
+            "column": 18
+          },
+          "end": {
+            "line": 69,
+            "column": 39
+          }
+        }
+      }
+    },
+    "multi": {},
+    "transformed": {}
+  },
+  "ruleId": "promise-construction",
+  "severity": "hint",
+  "note": null,
+  "message": "",
+  "labels": [
+    {
+      "text": "new Promise(r => { resolve = r; })",
+      "range": {
+        "byteOffset": {
+          "start": 2458,
+          "end": 2492
+        },
+        "start": {
+          "line": 69,
+          "column": 6
+        },
+        "end": {
+          "line": 69,
+          "column": 40
+        }
+      },
+      "style": "primary"
+    }
+  ]
+},
+{
+  "text": "new Promise((r) => setTimeout(r, 0))",
+  "range": {
+    "byteOffset": {
+      "start": 4412,
+      "end": 4448
+    },
+    "start": {
+      "line": 114,
+      "column": 8
+    },
+    "end": {
+      "line": 114,
+      "column": 44
+    }
+  },
+  "file": "tests/integration/library/LibraryPreviewPane.test.ts",
+  "lines": "  await new Promise((r) => setTimeout(r, 0));",
+  "charCount": {
+    "leading": 8,
+    "trailing": 1
+  },
+  "language": "TypeScript",
+  "metaVariables": {
+    "single": {
+      "EXECUTOR": {
+        "text": "(r) => setTimeout(r, 0)",
+        "range": {
+          "byteOffset": {
+            "start": 4424,
+            "end": 4447
+          },
+          "start": {
+            "line": 114,
+            "column": 20
+          },
+          "end": {
+            "line": 114,
+            "column": 43
+          }
+        }
+      }
+    },
+    "multi": {},
+    "transformed": {}
+  },
+  "ruleId": "promise-construction",
+  "severity": "hint",
+  "note": null,
+  "message": "",
+  "labels": [
+    {
+      "text": "new Promise((r) => setTimeout(r, 0))",
+      "range": {
+        "byteOffset": {
+          "start": 4412,
+          "end": 4448
+        },
+        "start": {
+          "line": 114,
+          "column": 8
+        },
+        "end": {
+          "line": 114,
+          "column": 44
+        }
+      },
+      "style": "primary"
+    }
+  ]
+},
+{
+  "text": "new Promise((r) => setTimeout(r, 0))",
+  "range": {
+    "byteOffset": {
+      "start": 6586,
+      "end": 6622
+    },
+    "start": {
+      "line": 166,
+      "column": 8
+    },
+    "end": {
+      "line": 166,
+      "column": 44
+    }
+  },
+  "file": "tests/integration/library/LibraryPreviewDensity.test.ts",
+  "lines": "  await new Promise((r) => setTimeout(r, 0));",
+  "charCount": {
+    "leading": 8,
+    "trailing": 1
+  },
+  "language": "TypeScript",
+  "metaVariables": {
+    "single": {
+      "EXECUTOR": {
+        "text": "(r) => setTimeout(r, 0)",
+        "range": {
+          "byteOffset": {
+            "start": 6598,
+            "end": 6621
+          },
+          "start": {
+            "line": 166,
+            "column": 20
+          },
+          "end": {
+            "line": 166,
+            "column": 43
+          }
+        }
+      }
+    },
+    "multi": {},
+    "transformed": {}
+  },
+  "ruleId": "promise-construction",
+  "severity": "hint",
+  "note": null,
+  "message": "",
+  "labels": [
+    {
+      "text": "new Promise((r) => setTimeout(r, 0))",
+      "range": {
+        "byteOffset": {
+          "start": 6586,
+          "end": 6622
+        },
+        "start": {
+          "line": 166,
+          "column": 8
+        },
+        "end": {
+          "line": 166,
+          "column": 44
+        }
+      },
+      "style": "primary"
+    }
+  ]
+},
+{
+  "text": "new Promise((resolve) => {\n    if (predicate()) {\n      resolve();\n      return;\n    }\n    const stop = watchEffect(() => {\n      if (predicate()) {\n        stop();\n        resolve();\n      }\n    });\n  })",
+  "range": {
+    "byteOffset": {
+      "start": 1833,
+      "end": 2037
+    },
+    "start": {
+      "line": 42,
+      "column": 9
+    },
+    "end": {
+      "line": 53,
+      "column": 4
+    }
+  },
+  "file": "src/composables/reactive-settle.ts",
+  "lines": "  return new Promise((resolve) => {\n    if (predicate()) {\n      resolve();\n      return;\n    }\n    const stop = watchEffect(() => {\n      if (predicate()) {\n        stop();\n        resolve();\n      }\n    });\n  });",
+  "charCount": {
+    "leading": 9,
+    "trailing": 1
+  },
+  "language": "TypeScript",
+  "metaVariables": {
+    "single": {
+      "EXECUTOR": {
+        "text": "(resolve) => {\n    if (predicate()) {\n      resolve();\n      return;\n    }\n    const stop = watchEffect(() => {\n      if (predicate()) {\n        stop();\n        resolve();\n      }\n    });\n  }",
+        "range": {
+          "byteOffset": {
+            "start": 1845,
+            "end": 2036
+          },
+          "start": {
+            "line": 42,
+            "column": 21
+          },
+          "end": {
+            "line": 53,
+            "column": 3
+          }
+        }
+      }
+    },
+    "multi": {},
+    "transformed": {}
+  },
+  "ruleId": "promise-construction",
+  "severity": "hint",
+  "note": null,
+  "message": "",
+  "labels": [
+    {
+      "text": "new Promise((resolve) => {\n    if (predicate()) {\n      resolve();\n      return;\n    }\n    const stop = watchEffect(() => {\n      if (predicate()) {\n        stop();\n        resolve();\n      }\n    });\n  })",
+      "range": {
+        "byteOffset": {
+          "start": 1833,
+          "end": 2037
+        },
+        "start": {
+          "line": 42,
+          "column": 9
+        },
+        "end": {
+          "line": 53,
+          "column": 4
+        }
+      },
+      "style": "primary"
+    }
+  ]
+},
+{
+  "text": "new Promise((resolve, reject) => {\n    reader.readEntries(resolve, reject);\n  })",
+  "range": {
+    "byteOffset": {
+      "start": 6352,
+      "end": 6432
+    },
+    "start": {
+      "line": 166,
+      "column": 9
+    },
+    "end": {
+      "line": 168,
+      "column": 4
+    }
+  },
+  "file": "src/composables/library/useLibraryImport.ts",
+  "lines": "  return new Promise((resolve, reject) => {\n    reader.readEntries(resolve, reject);\n  });",
+  "charCount": {
+    "leading": 9,
+    "trailing": 1
+  },
+  "language": "TypeScript",
+  "metaVariables": {
+    "single": {
+      "EXECUTOR": {
+        "text": "(resolve, reject) => {\n    reader.readEntries(resolve, reject);\n  }",
+        "range": {
+          "byteOffset": {
+            "start": 6364,
+            "end": 6431
+          },
+          "start": {
+            "line": 166,
+            "column": 21
+          },
+          "end": {
+            "line": 168,
+            "column": 3
+          }
+        }
+      }
+    },
+    "multi": {},
+    "transformed": {}
+  },
+  "ruleId": "promise-construction",
+  "severity": "hint",
+  "note": null,
+  "message": "",
+  "labels": [
+    {
+      "text": "new Promise((resolve, reject) => {\n    reader.readEntries(resolve, reject);\n  })",
+      "range": {
+        "byteOffset": {
+          "start": 6352,
+          "end": 6432
+        },
+        "start": {
+          "line": 166,
+          "column": 9
+        },
+        "end": {
+          "line": 168,
+          "column": 4
+        }
+      },
+      "style": "primary"
+    }
+  ]
+},
+{
+  "text": "new Promise((resolve, reject) => {\n    entry.file(resolve, reject);\n  })",
+  "range": {
+    "byteOffset": {
+      "start": 6501,
+      "end": 6573
+    },
+    "start": {
+      "line": 172,
+      "column": 9
+    },
+    "end": {
+      "line": 174,
+      "column": 4
+    }
+  },
+  "file": "src/composables/library/useLibraryImport.ts",
+  "lines": "  return new Promise((resolve, reject) => {\n    entry.file(resolve, reject);\n  });",
+  "charCount": {
+    "leading": 9,
+    "trailing": 1
+  },
+  "language": "TypeScript",
+  "metaVariables": {
+    "single": {
+      "EXECUTOR": {
+        "text": "(resolve, reject) => {\n    entry.file(resolve, reject);\n  }",
+        "range": {
+          "byteOffset": {
+            "start": 6513,
+            "end": 6572
+          },
+          "start": {
+            "line": 172,
+            "column": 21
+          },
+          "end": {
+            "line": 174,
+            "column": 3
+          }
+        }
+      }
+    },
+    "multi": {},
+    "transformed": {}
+  },
+  "ruleId": "promise-construction",
+  "severity": "hint",
+  "note": null,
+  "message": "",
+  "labels": [
+    {
+      "text": "new Promise((resolve, reject) => {\n    entry.file(resolve, reject);\n  })",
+      "range": {
+        "byteOffset": {
+          "start": 6501,
+          "end": 6573
+        },
+        "start": {
+          "line": 172,
+          "column": 9
+        },
+        "end": {
+          "line": 174,
+          "column": 4
+        }
+      },
+      "style": "primary"
+    }
+  ]
+},
+{
+  "text": "new Promise(resolve => requestAnimationFrame(() => resolve()))",
+  "range": {
+    "byteOffset": {
+      "start": 28195,
+      "end": 28257
+    },
+    "start": {
+      "line": 481,
+      "column": 9
+    },
+    "end": {
+      "line": 481,
+      "column": 71
+    }
+  },
+  "file": "src/composables/cards/useLearnPath.ts",
+  "lines": "  return new Promise(resolve => requestAnimationFrame(() => resolve()));",
+  "charCount": {
+    "leading": 9,
+    "trailing": 1
+  },
+  "language": "TypeScript",
+  "metaVariables": {
+    "single": {
+      "EXECUTOR": {
+        "text": "resolve => requestAnimationFrame(() => resolve())",
+        "range": {
+          "byteOffset": {
+            "start": 28207,
+            "end": 28256
+          },
+          "start": {
+            "line": 481,
+            "column": 21
+          },
+          "end": {
+            "line": 481,
+            "column": 70
+          }
+        }
+      }
+    },
+    "multi": {},
+    "transformed": {}
+  },
+  "ruleId": "promise-construction",
+  "severity": "hint",
+  "note": null,
+  "message": "",
+  "labels": [
+    {
+      "text": "new Promise(resolve => requestAnimationFrame(() => resolve()))",
+      "range": {
+        "byteOffset": {
+          "start": 28195,
+          "end": 28257
+        },
+        "start": {
+          "line": 481,
+          "column": 9
+        },
+        "end": {
+          "line": 481,
+          "column": 71
+        }
+      },
+      "style": "primary"
+    }
+  ]
+},
+{
+  "text": "new Promise((resolve, reject) => {\n    // Defensive early-exit: if already aborted, fail fast without\n    // setting up any machinery.\n    if (options.signal?.aborted) {\n      reject(new AnalysisWaitError('aborted'));\n      return;\n    }\n\n    // Synchronous initial check. Two reasons:\n    //   1. If the packet is already in the ledger, we resolve without\n    //      setting up a watcher or a timer at all.\n    //   2. Using watch(..., { immediate: true }) would trigger the\n    //      callback synchronously before `unwatch` and `timerId` are\n    //      initialized — a temporal-dead-zone hazard. Manual initial\n    //      check lets us use watch() with the default (lazy) behavior.\n    const initial = matchesTarget(ledger.getRaw(rawKey, nodeId), turnNumber);\n    if (initial) {\n      resolve(initial);\n      return;\n    }\n\n    let settled = false;\n\n    // Single teardown point. All three exit paths call settle() which\n    // then invokes the appropriate resolve/reject. Idempotent by\n    // construction: the `settled` flag makes re-entry a no-op.\n    const settle = (fn: () => void): void => {\n      if (settled) return;\n      settled = true;\n      clearTimeout(timerId);\n      unwatch();\n      options.signal?.removeEventListener('abort', onAbort);\n      fn();\n    };\n\n    const onAbort = (): void => settle(() => reject(new AnalysisWaitError('aborted')));\n\n    const unwatch = watch(\n      () => ledger.getRaw(rawKey, nodeId),\n      (packet) => {\n        const matched = matchesTarget(packet, turnNumber);\n        if (matched) settle(() => resolve(matched));\n      }\n    );\n\n    const timerId = window.setTimeout(() => {\n      settle(() => reject(new AnalysisWaitError('timeout')));\n    }, options.timeoutMs);\n\n    options.signal?.addEventListener('abort', onAbort);\n  })",
+  "range": {
+    "byteOffset": {
+      "start": 2794,
+      "end": 4580
+    },
+    "start": {
+      "line": 82,
+      "column": 9
+    },
+    "end": {
+      "line": 132,
+      "column": 4
+    }
+  },
+  "file": "src/composables/analysis/wait-for-analysis.ts",
+  "lines": "  return new Promise((resolve, reject) => {\n    // Defensive early-exit: if already aborted, fail fast without\n    // setting up any machinery.\n    if (options.signal?.aborted) {\n      reject(new AnalysisWaitError('aborted'));\n      return;\n    }\n\n    // Synchronous initial check. Two reasons:\n    //   1. If the packet is already in the ledger, we resolve without\n    //      setting up a watcher or a timer at all.\n    //   2. Using watch(..., { immediate: true }) would trigger the\n    //      callback synchronously before `unwatch` and `timerId` are\n    //      initialized — a temporal-dead-zone hazard. Manual initial\n    //      check lets us use watch() with the default (lazy) behavior.\n    const initial = matchesTarget(ledger.getRaw(rawKey, nodeId), turnNumber);\n    if (initial) {\n      resolve(initial);\n      return;\n    }\n\n    let settled = false;\n\n    // Single teardown point. All three exit paths call settle() which\n    // then invokes the appropriate resolve/reject. Idempotent by\n    // construction: the `settled` flag makes re-entry a no-op.\n    const settle = (fn: () => void): void => {\n      if (settled) return;\n      settled = true;\n      clearTimeout(timerId);\n      unwatch();\n      options.signal?.removeEventListener('abort', onAbort);\n      fn();\n    };\n\n    const onAbort = (): void => settle(() => reject(new AnalysisWaitError('aborted')));\n\n    const unwatch = watch(\n      () => ledger.getRaw(rawKey, nodeId),\n      (packet) => {\n        const matched = matchesTarget(packet, turnNumber);\n        if (matched) settle(() => resolve(matched));\n      }\n    );\n\n    const timerId = window.setTimeout(() => {\n      settle(() => reject(new AnalysisWaitError('timeout')));\n    }, options.timeoutMs);\n\n    options.signal?.addEventListener('abort', onAbort);\n  });",
+  "charCount": {
+    "leading": 9,
+    "trailing": 1
+  },
+  "language": "TypeScript",
+  "metaVariables": {
+    "single": {
+      "EXECUTOR": {
+        "text": "(resolve, reject) => {\n    // Defensive early-exit: if already aborted, fail fast without\n    // setting up any machinery.\n    if (options.signal?.aborted) {\n      reject(new AnalysisWaitError('aborted'));\n      return;\n    }\n\n    // Synchronous initial check. Two reasons:\n    //   1. If the packet is already in the ledger, we resolve without\n    //      setting up a watcher or a timer at all.\n    //   2. Using watch(..., { immediate: true }) would trigger the\n    //      callback synchronously before `unwatch` and `timerId` are\n    //      initialized — a temporal-dead-zone hazard. Manual initial\n    //      check lets us use watch() with the default (lazy) behavior.\n    const initial = matchesTarget(ledger.getRaw(rawKey, nodeId), turnNumber);\n    if (initial) {\n      resolve(initial);\n      return;\n    }\n\n    let settled = false;\n\n    // Single teardown point. All three exit paths call settle() which\n    // then invokes the appropriate resolve/reject. Idempotent by\n    // construction: the `settled` flag makes re-entry a no-op.\n    const settle = (fn: () => void): void => {\n      if (settled) return;\n      settled = true;\n      clearTimeout(timerId);\n      unwatch();\n      options.signal?.removeEventListener('abort', onAbort);\n      fn();\n    };\n\n    const onAbort = (): void => settle(() => reject(new AnalysisWaitError('aborted')));\n\n    const unwatch = watch(\n      () => ledger.getRaw(rawKey, nodeId),\n      (packet) => {\n        const matched = matchesTarget(packet, turnNumber);\n        if (matched) settle(() => resolve(matched));\n      }\n    );\n\n    const timerId = window.setTimeout(() => {\n      settle(() => reject(new AnalysisWaitError('timeout')));\n    }, options.timeoutMs);\n\n    options.signal?.addEventListener('abort', onAbort);\n  }",
+        "range": {
+          "byteOffset": {
+            "start": 2806,
+            "end": 4579
+          },
+          "start": {
+            "line": 82,
+            "column": 21
+          },
+          "end": {
+            "line": 132,
+            "column": 3
+          }
+        }
+      }
+    },
+    "multi": {},
+    "transformed": {}
+  },
+  "ruleId": "promise-construction",
+  "severity": "hint",
+  "note": null,
+  "message": "",
+  "labels": [
+    {
+      "text": "new Promise((resolve, reject) => {\n    // Defensive early-exit: if already aborted, fail fast without\n    // setting up any machinery.\n    if (options.signal?.aborted) {\n      reject(new AnalysisWaitError('aborted'));\n      return;\n    }\n\n    // Synchronous initial check. Two reasons:\n    //   1. If the packet is already in the ledger, we resolve without\n    //      setting up a watcher or a timer at all.\n    //   2. Using watch(..., { immediate: true }) would trigger the\n    //      callback synchronously before `unwatch` and `timerId` are\n    //      initialized — a temporal-dead-zone hazard. Manual initial\n    //      check lets us use watch() with the default (lazy) behavior.\n    const initial = matchesTarget(ledger.getRaw(rawKey, nodeId), turnNumber);\n    if (initial) {\n      resolve(initial);\n      return;\n    }\n\n    let settled = false;\n\n    // Single teardown point. All three exit paths call settle() which\n    // then invokes the appropriate resolve/reject. Idempotent by\n    // construction: the `settled` flag makes re-entry a no-op.\n    const settle = (fn: () => void): void => {\n      if (settled) return;\n      settled = true;\n      clearTimeout(timerId);\n      unwatch();\n      options.signal?.removeEventListener('abort', onAbort);\n      fn();\n    };\n\n    const onAbort = (): void => settle(() => reject(new AnalysisWaitError('aborted')));\n\n    const unwatch = watch(\n      () => ledger.getRaw(rawKey, nodeId),\n      (packet) => {\n        const matched = matchesTarget(packet, turnNumber);\n        if (matched) settle(() => resolve(matched));\n      }\n    );\n\n    const timerId = window.setTimeout(() => {\n      settle(() => reject(new AnalysisWaitError('timeout')));\n    }, options.timeoutMs);\n\n    options.signal?.addEventListener('abort', onAbort);\n  })",
+      "range": {
+        "byteOffset": {
+          "start": 2794,
+          "end": 4580
+        },
+        "start": {
+          "line": 82,
+          "column": 9
+        },
+        "end": {
+          "line": 132,
+          "column": 4
+        }
+      },
+      "style": "primary"
+    }
+  ]
+}
+]

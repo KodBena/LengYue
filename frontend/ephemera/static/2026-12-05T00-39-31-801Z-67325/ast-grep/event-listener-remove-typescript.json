@@ -1,0 +1,2922 @@
+[
+{
+  "text": "window.removeEventListener('keydown', windowListener)",
+  "range": {
+    "byteOffset": {
+      "start": 1657,
+      "end": 1710
+    },
+    "start": {
+      "line": 44,
+      "column": 6
+    },
+    "end": {
+      "line": 44,
+      "column": 59
+    }
+  },
+  "file": "tests/integration/TabWidget-keydown-propagation.test.ts",
+  "lines": "      window.removeEventListener('keydown', windowListener);",
+  "charCount": {
+    "leading": 6,
+    "trailing": 1
+  },
+  "language": "TypeScript",
+  "metaVariables": {
+    "single": {
+      "TARGET": {
+        "text": "window",
+        "range": {
+          "byteOffset": {
+            "start": 1657,
+            "end": 1663
+          },
+          "start": {
+            "line": 44,
+            "column": 6
+          },
+          "end": {
+            "line": 44,
+            "column": 12
+          }
+        }
+      }
+    },
+    "multi": {
+      "ARGS": [
+        {
+          "text": "'keydown'",
+          "range": {
+            "byteOffset": {
+              "start": 1684,
+              "end": 1693
+            },
+            "start": {
+              "line": 44,
+              "column": 33
+            },
+            "end": {
+              "line": 44,
+              "column": 42
+            }
+          }
+        },
+        {
+          "text": ",",
+          "range": {
+            "byteOffset": {
+              "start": 1693,
+              "end": 1694
+            },
+            "start": {
+              "line": 44,
+              "column": 42
+            },
+            "end": {
+              "line": 44,
+              "column": 43
+            }
+          }
+        },
+        {
+          "text": "windowListener",
+          "range": {
+            "byteOffset": {
+              "start": 1695,
+              "end": 1709
+            },
+            "start": {
+              "line": 44,
+              "column": 44
+            },
+            "end": {
+              "line": 44,
+              "column": 58
+            }
+          }
+        }
+      ]
+    },
+    "transformed": {}
+  },
+  "ruleId": "event-listener-remove",
+  "severity": "hint",
+  "note": null,
+  "message": "",
+  "labels": [
+    {
+      "text": "window.removeEventListener('keydown', windowListener)",
+      "range": {
+        "byteOffset": {
+          "start": 1657,
+          "end": 1710
+        },
+        "start": {
+          "line": 44,
+          "column": 6
+        },
+        "end": {
+          "line": 44,
+          "column": 59
+        }
+      },
+      "style": "primary"
+    }
+  ]
+},
+{
+  "text": "window.removeEventListener('keydown', handleKeyDown)",
+  "range": {
+    "byteOffset": {
+      "start": 11105,
+      "end": 11157
+    },
+    "start": {
+      "line": 217,
+      "column": 4
+    },
+    "end": {
+      "line": 217,
+      "column": 56
+    }
+  },
+  "file": "src/composables/useUserIORegistry.ts",
+  "lines": "    window.removeEventListener('keydown', handleKeyDown);",
+  "charCount": {
+    "leading": 4,
+    "trailing": 1
+  },
+  "language": "TypeScript",
+  "metaVariables": {
+    "single": {
+      "TARGET": {
+        "text": "window",
+        "range": {
+          "byteOffset": {
+            "start": 11105,
+            "end": 11111
+          },
+          "start": {
+            "line": 217,
+            "column": 4
+          },
+          "end": {
+            "line": 217,
+            "column": 10
+          }
+        }
+      }
+    },
+    "multi": {
+      "ARGS": [
+        {
+          "text": "'keydown'",
+          "range": {
+            "byteOffset": {
+              "start": 11132,
+              "end": 11141
+            },
+            "start": {
+              "line": 217,
+              "column": 31
+            },
+            "end": {
+              "line": 217,
+              "column": 40
+            }
+          }
+        },
+        {
+          "text": ",",
+          "range": {
+            "byteOffset": {
+              "start": 11141,
+              "end": 11142
+            },
+            "start": {
+              "line": 217,
+              "column": 40
+            },
+            "end": {
+              "line": 217,
+              "column": 41
+            }
+          }
+        },
+        {
+          "text": "handleKeyDown",
+          "range": {
+            "byteOffset": {
+              "start": 11143,
+              "end": 11156
+            },
+            "start": {
+              "line": 217,
+              "column": 42
+            },
+            "end": {
+              "line": 217,
+              "column": 55
+            }
+          }
+        }
+      ]
+    },
+    "transformed": {}
+  },
+  "ruleId": "event-listener-remove",
+  "severity": "hint",
+  "note": null,
+  "message": "",
+  "labels": [
+    {
+      "text": "window.removeEventListener('keydown', handleKeyDown)",
+      "range": {
+        "byteOffset": {
+          "start": 11105,
+          "end": 11157
+        },
+        "start": {
+          "line": 217,
+          "column": 4
+        },
+        "end": {
+          "line": 217,
+          "column": 56
+        }
+      },
+      "style": "primary"
+    }
+  ]
+},
+{
+  "text": "el.removeEventListener('wheel', handleWheel)",
+  "range": {
+    "byteOffset": {
+      "start": 4753,
+      "end": 4797
+    },
+    "start": {
+      "line": 102,
+      "column": 6
+    },
+    "end": {
+      "line": 102,
+      "column": 50
+    }
+  },
+  "file": "src/composables/useScopedScroll.ts",
+  "lines": "      el.removeEventListener('wheel', handleWheel)",
+  "charCount": {
+    "leading": 6,
+    "trailing": 0
+  },
+  "language": "TypeScript",
+  "metaVariables": {
+    "single": {
+      "TARGET": {
+        "text": "el",
+        "range": {
+          "byteOffset": {
+            "start": 4753,
+            "end": 4755
+          },
+          "start": {
+            "line": 102,
+            "column": 6
+          },
+          "end": {
+            "line": 102,
+            "column": 8
+          }
+        }
+      }
+    },
+    "multi": {
+      "ARGS": [
+        {
+          "text": "'wheel'",
+          "range": {
+            "byteOffset": {
+              "start": 4776,
+              "end": 4783
+            },
+            "start": {
+              "line": 102,
+              "column": 29
+            },
+            "end": {
+              "line": 102,
+              "column": 36
+            }
+          }
+        },
+        {
+          "text": ",",
+          "range": {
+            "byteOffset": {
+              "start": 4783,
+              "end": 4784
+            },
+            "start": {
+              "line": 102,
+              "column": 36
+            },
+            "end": {
+              "line": 102,
+              "column": 37
+            }
+          }
+        },
+        {
+          "text": "handleWheel",
+          "range": {
+            "byteOffset": {
+              "start": 4785,
+              "end": 4796
+            },
+            "start": {
+              "line": 102,
+              "column": 38
+            },
+            "end": {
+              "line": 102,
+              "column": 49
+            }
+          }
+        }
+      ]
+    },
+    "transformed": {}
+  },
+  "ruleId": "event-listener-remove",
+  "severity": "hint",
+  "note": null,
+  "message": "",
+  "labels": [
+    {
+      "text": "el.removeEventListener('wheel', handleWheel)",
+      "range": {
+        "byteOffset": {
+          "start": 4753,
+          "end": 4797
+        },
+        "start": {
+          "line": 102,
+          "column": 6
+        },
+        "end": {
+          "line": 102,
+          "column": 50
+        }
+      },
+      "style": "primary"
+    }
+  ]
+},
+{
+  "text": "window.removeEventListener('keydown', handleKeydown)",
+  "range": {
+    "byteOffset": {
+      "start": 10858,
+      "end": 10910
+    },
+    "start": {
+      "line": 222,
+      "column": 4
+    },
+    "end": {
+      "line": 222,
+      "column": 56
+    }
+  },
+  "file": "src/composables/useModalKeyboard.ts",
+  "lines": "    window.removeEventListener('keydown', handleKeydown);",
+  "charCount": {
+    "leading": 4,
+    "trailing": 1
+  },
+  "language": "TypeScript",
+  "metaVariables": {
+    "single": {
+      "TARGET": {
+        "text": "window",
+        "range": {
+          "byteOffset": {
+            "start": 10858,
+            "end": 10864
+          },
+          "start": {
+            "line": 222,
+            "column": 4
+          },
+          "end": {
+            "line": 222,
+            "column": 10
+          }
+        }
+      }
+    },
+    "multi": {
+      "ARGS": [
+        {
+          "text": "'keydown'",
+          "range": {
+            "byteOffset": {
+              "start": 10885,
+              "end": 10894
+            },
+            "start": {
+              "line": 222,
+              "column": 31
+            },
+            "end": {
+              "line": 222,
+              "column": 40
+            }
+          }
+        },
+        {
+          "text": ",",
+          "range": {
+            "byteOffset": {
+              "start": 10894,
+              "end": 10895
+            },
+            "start": {
+              "line": 222,
+              "column": 40
+            },
+            "end": {
+              "line": 222,
+              "column": 41
+            }
+          }
+        },
+        {
+          "text": "handleKeydown",
+          "range": {
+            "byteOffset": {
+              "start": 10896,
+              "end": 10909
+            },
+            "start": {
+              "line": 222,
+              "column": 42
+            },
+            "end": {
+              "line": 222,
+              "column": 55
+            }
+          }
+        }
+      ]
+    },
+    "transformed": {}
+  },
+  "ruleId": "event-listener-remove",
+  "severity": "hint",
+  "note": null,
+  "message": "",
+  "labels": [
+    {
+      "text": "window.removeEventListener('keydown', handleKeydown)",
+      "range": {
+        "byteOffset": {
+          "start": 10858,
+          "end": 10910
+        },
+        "start": {
+          "line": 222,
+          "column": 4
+        },
+        "end": {
+          "line": 222,
+          "column": 56
+        }
+      },
+      "style": "primary"
+    }
+  ]
+},
+{
+  "text": "el.removeEventListener('scroll', onScroll)",
+  "range": {
+    "byteOffset": {
+      "start": 4202,
+      "end": 4244
+    },
+    "start": {
+      "line": 106,
+      "column": 12
+    },
+    "end": {
+      "line": 106,
+      "column": 54
+    }
+  },
+  "file": "src/composables/chrome/useVirtualList.ts",
+  "lines": "    if (el) el.removeEventListener('scroll', onScroll);",
+  "charCount": {
+    "leading": 12,
+    "trailing": 1
+  },
+  "language": "TypeScript",
+  "metaVariables": {
+    "single": {
+      "TARGET": {
+        "text": "el",
+        "range": {
+          "byteOffset": {
+            "start": 4202,
+            "end": 4204
+          },
+          "start": {
+            "line": 106,
+            "column": 12
+          },
+          "end": {
+            "line": 106,
+            "column": 14
+          }
+        }
+      }
+    },
+    "multi": {
+      "ARGS": [
+        {
+          "text": "'scroll'",
+          "range": {
+            "byteOffset": {
+              "start": 4225,
+              "end": 4233
+            },
+            "start": {
+              "line": 106,
+              "column": 35
+            },
+            "end": {
+              "line": 106,
+              "column": 43
+            }
+          }
+        },
+        {
+          "text": ",",
+          "range": {
+            "byteOffset": {
+              "start": 4233,
+              "end": 4234
+            },
+            "start": {
+              "line": 106,
+              "column": 43
+            },
+            "end": {
+              "line": 106,
+              "column": 44
+            }
+          }
+        },
+        {
+          "text": "onScroll",
+          "range": {
+            "byteOffset": {
+              "start": 4235,
+              "end": 4243
+            },
+            "start": {
+              "line": 106,
+              "column": 45
+            },
+            "end": {
+              "line": 106,
+              "column": 53
+            }
+          }
+        }
+      ]
+    },
+    "transformed": {}
+  },
+  "ruleId": "event-listener-remove",
+  "severity": "hint",
+  "note": null,
+  "message": "",
+  "labels": [
+    {
+      "text": "el.removeEventListener('scroll', onScroll)",
+      "range": {
+        "byteOffset": {
+          "start": 4202,
+          "end": 4244
+        },
+        "start": {
+          "line": 106,
+          "column": 12
+        },
+        "end": {
+          "line": 106,
+          "column": 54
+        }
+      },
+      "style": "primary"
+    }
+  ]
+},
+{
+  "text": "window.removeEventListener('keydown', onKeydown)",
+  "range": {
+    "byteOffset": {
+      "start": 7748,
+      "end": 7796
+    },
+    "start": {
+      "line": 158,
+      "column": 9
+    },
+    "end": {
+      "line": 158,
+      "column": 57
+    }
+  },
+  "file": "src/composables/chrome/useHoverPopover.ts",
+  "lines": "    else window.removeEventListener('keydown', onKeydown);",
+  "charCount": {
+    "leading": 9,
+    "trailing": 1
+  },
+  "language": "TypeScript",
+  "metaVariables": {
+    "single": {
+      "TARGET": {
+        "text": "window",
+        "range": {
+          "byteOffset": {
+            "start": 7748,
+            "end": 7754
+          },
+          "start": {
+            "line": 158,
+            "column": 9
+          },
+          "end": {
+            "line": 158,
+            "column": 15
+          }
+        }
+      }
+    },
+    "multi": {
+      "ARGS": [
+        {
+          "text": "'keydown'",
+          "range": {
+            "byteOffset": {
+              "start": 7775,
+              "end": 7784
+            },
+            "start": {
+              "line": 158,
+              "column": 36
+            },
+            "end": {
+              "line": 158,
+              "column": 45
+            }
+          }
+        },
+        {
+          "text": ",",
+          "range": {
+            "byteOffset": {
+              "start": 7784,
+              "end": 7785
+            },
+            "start": {
+              "line": 158,
+              "column": 45
+            },
+            "end": {
+              "line": 158,
+              "column": 46
+            }
+          }
+        },
+        {
+          "text": "onKeydown",
+          "range": {
+            "byteOffset": {
+              "start": 7786,
+              "end": 7795
+            },
+            "start": {
+              "line": 158,
+              "column": 47
+            },
+            "end": {
+              "line": 158,
+              "column": 56
+            }
+          }
+        }
+      ]
+    },
+    "transformed": {}
+  },
+  "ruleId": "event-listener-remove",
+  "severity": "hint",
+  "note": null,
+  "message": "",
+  "labels": [
+    {
+      "text": "window.removeEventListener('keydown', onKeydown)",
+      "range": {
+        "byteOffset": {
+          "start": 7748,
+          "end": 7796
+        },
+        "start": {
+          "line": 158,
+          "column": 9
+        },
+        "end": {
+          "line": 158,
+          "column": 57
+        }
+      },
+      "style": "primary"
+    }
+  ]
+},
+{
+  "text": "window.removeEventListener('keydown', onKeydown)",
+  "range": {
+    "byteOffset": {
+      "start": 8709,
+      "end": 8757
+    },
+    "start": {
+      "line": 189,
+      "column": 4
+    },
+    "end": {
+      "line": 189,
+      "column": 52
+    }
+  },
+  "file": "src/composables/chrome/useHoverPopover.ts",
+  "lines": "    window.removeEventListener('keydown', onKeydown);",
+  "charCount": {
+    "leading": 4,
+    "trailing": 1
+  },
+  "language": "TypeScript",
+  "metaVariables": {
+    "single": {
+      "TARGET": {
+        "text": "window",
+        "range": {
+          "byteOffset": {
+            "start": 8709,
+            "end": 8715
+          },
+          "start": {
+            "line": 189,
+            "column": 4
+          },
+          "end": {
+            "line": 189,
+            "column": 10
+          }
+        }
+      }
+    },
+    "multi": {
+      "ARGS": [
+        {
+          "text": "'keydown'",
+          "range": {
+            "byteOffset": {
+              "start": 8736,
+              "end": 8745
+            },
+            "start": {
+              "line": 189,
+              "column": 31
+            },
+            "end": {
+              "line": 189,
+              "column": 40
+            }
+          }
+        },
+        {
+          "text": ",",
+          "range": {
+            "byteOffset": {
+              "start": 8745,
+              "end": 8746
+            },
+            "start": {
+              "line": 189,
+              "column": 40
+            },
+            "end": {
+              "line": 189,
+              "column": 41
+            }
+          }
+        },
+        {
+          "text": "onKeydown",
+          "range": {
+            "byteOffset": {
+              "start": 8747,
+              "end": 8756
+            },
+            "start": {
+              "line": 189,
+              "column": 42
+            },
+            "end": {
+              "line": 189,
+              "column": 51
+            }
+          }
+        }
+      ]
+    },
+    "transformed": {}
+  },
+  "ruleId": "event-listener-remove",
+  "severity": "hint",
+  "note": null,
+  "message": "",
+  "labels": [
+    {
+      "text": "window.removeEventListener('keydown', onKeydown)",
+      "range": {
+        "byteOffset": {
+          "start": 8709,
+          "end": 8757
+        },
+        "start": {
+          "line": 189,
+          "column": 4
+        },
+        "end": {
+          "line": 189,
+          "column": 52
+        }
+      },
+      "style": "primary"
+    }
+  ]
+},
+{
+  "text": "window.removeEventListener('scroll', recomputeStyle, { capture: true })",
+  "range": {
+    "byteOffset": {
+      "start": 9285,
+      "end": 9356
+    },
+    "start": {
+      "line": 173,
+      "column": 4
+    },
+    "end": {
+      "line": 173,
+      "column": 75
+    }
+  },
+  "file": "src/composables/chrome/useFixedAnchoredPopover.ts",
+  "lines": "    window.removeEventListener('scroll', recomputeStyle, { capture: true });",
+  "charCount": {
+    "leading": 4,
+    "trailing": 1
+  },
+  "language": "TypeScript",
+  "metaVariables": {
+    "single": {
+      "TARGET": {
+        "text": "window",
+        "range": {
+          "byteOffset": {
+            "start": 9285,
+            "end": 9291
+          },
+          "start": {
+            "line": 173,
+            "column": 4
+          },
+          "end": {
+            "line": 173,
+            "column": 10
+          }
+        }
+      }
+    },
+    "multi": {
+      "ARGS": [
+        {
+          "text": "'scroll'",
+          "range": {
+            "byteOffset": {
+              "start": 9312,
+              "end": 9320
+            },
+            "start": {
+              "line": 173,
+              "column": 31
+            },
+            "end": {
+              "line": 173,
+              "column": 39
+            }
+          }
+        },
+        {
+          "text": ",",
+          "range": {
+            "byteOffset": {
+              "start": 9320,
+              "end": 9321
+            },
+            "start": {
+              "line": 173,
+              "column": 39
+            },
+            "end": {
+              "line": 173,
+              "column": 40
+            }
+          }
+        },
+        {
+          "text": "recomputeStyle",
+          "range": {
+            "byteOffset": {
+              "start": 9322,
+              "end": 9336
+            },
+            "start": {
+              "line": 173,
+              "column": 41
+            },
+            "end": {
+              "line": 173,
+              "column": 55
+            }
+          }
+        },
+        {
+          "text": ",",
+          "range": {
+            "byteOffset": {
+              "start": 9336,
+              "end": 9337
+            },
+            "start": {
+              "line": 173,
+              "column": 55
+            },
+            "end": {
+              "line": 173,
+              "column": 56
+            }
+          }
+        },
+        {
+          "text": "{ capture: true }",
+          "range": {
+            "byteOffset": {
+              "start": 9338,
+              "end": 9355
+            },
+            "start": {
+              "line": 173,
+              "column": 57
+            },
+            "end": {
+              "line": 173,
+              "column": 74
+            }
+          }
+        }
+      ]
+    },
+    "transformed": {}
+  },
+  "ruleId": "event-listener-remove",
+  "severity": "hint",
+  "note": null,
+  "message": "",
+  "labels": [
+    {
+      "text": "window.removeEventListener('scroll', recomputeStyle, { capture: true })",
+      "range": {
+        "byteOffset": {
+          "start": 9285,
+          "end": 9356
+        },
+        "start": {
+          "line": 173,
+          "column": 4
+        },
+        "end": {
+          "line": 173,
+          "column": 75
+        }
+      },
+      "style": "primary"
+    }
+  ]
+},
+{
+  "text": "window.removeEventListener('resize', recomputeStyle)",
+  "range": {
+    "byteOffset": {
+      "start": 9362,
+      "end": 9414
+    },
+    "start": {
+      "line": 174,
+      "column": 4
+    },
+    "end": {
+      "line": 174,
+      "column": 56
+    }
+  },
+  "file": "src/composables/chrome/useFixedAnchoredPopover.ts",
+  "lines": "    window.removeEventListener('resize', recomputeStyle);",
+  "charCount": {
+    "leading": 4,
+    "trailing": 1
+  },
+  "language": "TypeScript",
+  "metaVariables": {
+    "single": {
+      "TARGET": {
+        "text": "window",
+        "range": {
+          "byteOffset": {
+            "start": 9362,
+            "end": 9368
+          },
+          "start": {
+            "line": 174,
+            "column": 4
+          },
+          "end": {
+            "line": 174,
+            "column": 10
+          }
+        }
+      }
+    },
+    "multi": {
+      "ARGS": [
+        {
+          "text": "'resize'",
+          "range": {
+            "byteOffset": {
+              "start": 9389,
+              "end": 9397
+            },
+            "start": {
+              "line": 174,
+              "column": 31
+            },
+            "end": {
+              "line": 174,
+              "column": 39
+            }
+          }
+        },
+        {
+          "text": ",",
+          "range": {
+            "byteOffset": {
+              "start": 9397,
+              "end": 9398
+            },
+            "start": {
+              "line": 174,
+              "column": 39
+            },
+            "end": {
+              "line": 174,
+              "column": 40
+            }
+          }
+        },
+        {
+          "text": "recomputeStyle",
+          "range": {
+            "byteOffset": {
+              "start": 9399,
+              "end": 9413
+            },
+            "start": {
+              "line": 174,
+              "column": 41
+            },
+            "end": {
+              "line": 174,
+              "column": 55
+            }
+          }
+        }
+      ]
+    },
+    "transformed": {}
+  },
+  "ruleId": "event-listener-remove",
+  "severity": "hint",
+  "note": null,
+  "message": "",
+  "labels": [
+    {
+      "text": "window.removeEventListener('resize', recomputeStyle)",
+      "range": {
+        "byteOffset": {
+          "start": 9362,
+          "end": 9414
+        },
+        "start": {
+          "line": 174,
+          "column": 4
+        },
+        "end": {
+          "line": 174,
+          "column": 56
+        }
+      },
+      "style": "primary"
+    }
+  ]
+},
+{
+  "text": "window.removeEventListener('resize', remeasure)",
+  "range": {
+    "byteOffset": {
+      "start": 13908,
+      "end": 13955
+    },
+    "start": {
+      "line": 266,
+      "column": 4
+    },
+    "end": {
+      "line": 266,
+      "column": 51
+    }
+  },
+  "file": "src/composables/chrome/useElementWidth.ts",
+  "lines": "    window.removeEventListener('resize', remeasure);",
+  "charCount": {
+    "leading": 4,
+    "trailing": 1
+  },
+  "language": "TypeScript",
+  "metaVariables": {
+    "single": {
+      "TARGET": {
+        "text": "window",
+        "range": {
+          "byteOffset": {
+            "start": 13908,
+            "end": 13914
+          },
+          "start": {
+            "line": 266,
+            "column": 4
+          },
+          "end": {
+            "line": 266,
+            "column": 10
+          }
+        }
+      }
+    },
+    "multi": {
+      "ARGS": [
+        {
+          "text": "'resize'",
+          "range": {
+            "byteOffset": {
+              "start": 13935,
+              "end": 13943
+            },
+            "start": {
+              "line": 266,
+              "column": 31
+            },
+            "end": {
+              "line": 266,
+              "column": 39
+            }
+          }
+        },
+        {
+          "text": ",",
+          "range": {
+            "byteOffset": {
+              "start": 13943,
+              "end": 13944
+            },
+            "start": {
+              "line": 266,
+              "column": 39
+            },
+            "end": {
+              "line": 266,
+              "column": 40
+            }
+          }
+        },
+        {
+          "text": "remeasure",
+          "range": {
+            "byteOffset": {
+              "start": 13945,
+              "end": 13954
+            },
+            "start": {
+              "line": 266,
+              "column": 41
+            },
+            "end": {
+              "line": 266,
+              "column": 50
+            }
+          }
+        }
+      ]
+    },
+    "transformed": {}
+  },
+  "ruleId": "event-listener-remove",
+  "severity": "hint",
+  "note": null,
+  "message": "",
+  "labels": [
+    {
+      "text": "window.removeEventListener('resize', remeasure)",
+      "range": {
+        "byteOffset": {
+          "start": 13908,
+          "end": 13955
+        },
+        "start": {
+          "line": 266,
+          "column": 4
+        },
+        "end": {
+          "line": 266,
+          "column": 51
+        }
+      },
+      "style": "primary"
+    }
+  ]
+},
+{
+  "text": "document.removeEventListener('pointerdown', onDocumentPointerDown, true)",
+  "range": {
+    "byteOffset": {
+      "start": 7672,
+      "end": 7744
+    },
+    "start": {
+      "line": 149,
+      "column": 24
+    },
+    "end": {
+      "line": 149,
+      "column": 96
+    }
+  },
+  "file": "src/composables/chrome/useDismissiblePopover.ts",
+  "lines": "      if (outsideClick) document.removeEventListener('pointerdown', onDocumentPointerDown, true);",
+  "charCount": {
+    "leading": 24,
+    "trailing": 1
+  },
+  "language": "TypeScript",
+  "metaVariables": {
+    "single": {
+      "TARGET": {
+        "text": "document",
+        "range": {
+          "byteOffset": {
+            "start": 7672,
+            "end": 7680
+          },
+          "start": {
+            "line": 149,
+            "column": 24
+          },
+          "end": {
+            "line": 149,
+            "column": 32
+          }
+        }
+      }
+    },
+    "multi": {
+      "ARGS": [
+        {
+          "text": "'pointerdown'",
+          "range": {
+            "byteOffset": {
+              "start": 7701,
+              "end": 7714
+            },
+            "start": {
+              "line": 149,
+              "column": 53
+            },
+            "end": {
+              "line": 149,
+              "column": 66
+            }
+          }
+        },
+        {
+          "text": ",",
+          "range": {
+            "byteOffset": {
+              "start": 7714,
+              "end": 7715
+            },
+            "start": {
+              "line": 149,
+              "column": 66
+            },
+            "end": {
+              "line": 149,
+              "column": 67
+            }
+          }
+        },
+        {
+          "text": "onDocumentPointerDown",
+          "range": {
+            "byteOffset": {
+              "start": 7716,
+              "end": 7737
+            },
+            "start": {
+              "line": 149,
+              "column": 68
+            },
+            "end": {
+              "line": 149,
+              "column": 89
+            }
+          }
+        },
+        {
+          "text": ",",
+          "range": {
+            "byteOffset": {
+              "start": 7737,
+              "end": 7738
+            },
+            "start": {
+              "line": 149,
+              "column": 89
+            },
+            "end": {
+              "line": 149,
+              "column": 90
+            }
+          }
+        },
+        {
+          "text": "true",
+          "range": {
+            "byteOffset": {
+              "start": 7739,
+              "end": 7743
+            },
+            "start": {
+              "line": 149,
+              "column": 91
+            },
+            "end": {
+              "line": 149,
+              "column": 95
+            }
+          }
+        }
+      ]
+    },
+    "transformed": {}
+  },
+  "ruleId": "event-listener-remove",
+  "severity": "hint",
+  "note": null,
+  "message": "",
+  "labels": [
+    {
+      "text": "document.removeEventListener('pointerdown', onDocumentPointerDown, true)",
+      "range": {
+        "byteOffset": {
+          "start": 7672,
+          "end": 7744
+        },
+        "start": {
+          "line": 149,
+          "column": 24
+        },
+        "end": {
+          "line": 149,
+          "column": 96
+        }
+      },
+      "style": "primary"
+    }
+  ]
+},
+{
+  "text": "document.removeEventListener('keydown', onKeydown, true)",
+  "range": {
+    "byteOffset": {
+      "start": 7752,
+      "end": 7808
+    },
+    "start": {
+      "line": 150,
+      "column": 6
+    },
+    "end": {
+      "line": 150,
+      "column": 62
+    }
+  },
+  "file": "src/composables/chrome/useDismissiblePopover.ts",
+  "lines": "      document.removeEventListener('keydown', onKeydown, true);",
+  "charCount": {
+    "leading": 6,
+    "trailing": 1
+  },
+  "language": "TypeScript",
+  "metaVariables": {
+    "single": {
+      "TARGET": {
+        "text": "document",
+        "range": {
+          "byteOffset": {
+            "start": 7752,
+            "end": 7760
+          },
+          "start": {
+            "line": 150,
+            "column": 6
+          },
+          "end": {
+            "line": 150,
+            "column": 14
+          }
+        }
+      }
+    },
+    "multi": {
+      "ARGS": [
+        {
+          "text": "'keydown'",
+          "range": {
+            "byteOffset": {
+              "start": 7781,
+              "end": 7790
+            },
+            "start": {
+              "line": 150,
+              "column": 35
+            },
+            "end": {
+              "line": 150,
+              "column": 44
+            }
+          }
+        },
+        {
+          "text": ",",
+          "range": {
+            "byteOffset": {
+              "start": 7790,
+              "end": 7791
+            },
+            "start": {
+              "line": 150,
+              "column": 44
+            },
+            "end": {
+              "line": 150,
+              "column": 45
+            }
+          }
+        },
+        {
+          "text": "onKeydown",
+          "range": {
+            "byteOffset": {
+              "start": 7792,
+              "end": 7801
+            },
+            "start": {
+              "line": 150,
+              "column": 46
+            },
+            "end": {
+              "line": 150,
+              "column": 55
+            }
+          }
+        },
+        {
+          "text": ",",
+          "range": {
+            "byteOffset": {
+              "start": 7801,
+              "end": 7802
+            },
+            "start": {
+              "line": 150,
+              "column": 55
+            },
+            "end": {
+              "line": 150,
+              "column": 56
+            }
+          }
+        },
+        {
+          "text": "true",
+          "range": {
+            "byteOffset": {
+              "start": 7803,
+              "end": 7807
+            },
+            "start": {
+              "line": 150,
+              "column": 57
+            },
+            "end": {
+              "line": 150,
+              "column": 61
+            }
+          }
+        }
+      ]
+    },
+    "transformed": {}
+  },
+  "ruleId": "event-listener-remove",
+  "severity": "hint",
+  "note": null,
+  "message": "",
+  "labels": [
+    {
+      "text": "document.removeEventListener('keydown', onKeydown, true)",
+      "range": {
+        "byteOffset": {
+          "start": 7752,
+          "end": 7808
+        },
+        "start": {
+          "line": 150,
+          "column": 6
+        },
+        "end": {
+          "line": 150,
+          "column": 62
+        }
+      },
+      "style": "primary"
+    }
+  ]
+},
+{
+  "text": "document.removeEventListener('pointerdown', onDocumentPointerDown, true)",
+  "range": {
+    "byteOffset": {
+      "start": 7870,
+      "end": 7942
+    },
+    "start": {
+      "line": 154,
+      "column": 22
+    },
+    "end": {
+      "line": 154,
+      "column": 94
+    }
+  },
+  "file": "src/composables/chrome/useDismissiblePopover.ts",
+  "lines": "    if (outsideClick) document.removeEventListener('pointerdown', onDocumentPointerDown, true);",
+  "charCount": {
+    "leading": 22,
+    "trailing": 1
+  },
+  "language": "TypeScript",
+  "metaVariables": {
+    "single": {
+      "TARGET": {
+        "text": "document",
+        "range": {
+          "byteOffset": {
+            "start": 7870,
+            "end": 7878
+          },
+          "start": {
+            "line": 154,
+            "column": 22
+          },
+          "end": {
+            "line": 154,
+            "column": 30
+          }
+        }
+      }
+    },
+    "multi": {
+      "ARGS": [
+        {
+          "text": "'pointerdown'",
+          "range": {
+            "byteOffset": {
+              "start": 7899,
+              "end": 7912
+            },
+            "start": {
+              "line": 154,
+              "column": 51
+            },
+            "end": {
+              "line": 154,
+              "column": 64
+            }
+          }
+        },
+        {
+          "text": ",",
+          "range": {
+            "byteOffset": {
+              "start": 7912,
+              "end": 7913
+            },
+            "start": {
+              "line": 154,
+              "column": 64
+            },
+            "end": {
+              "line": 154,
+              "column": 65
+            }
+          }
+        },
+        {
+          "text": "onDocumentPointerDown",
+          "range": {
+            "byteOffset": {
+              "start": 7914,
+              "end": 7935
+            },
+            "start": {
+              "line": 154,
+              "column": 66
+            },
+            "end": {
+              "line": 154,
+              "column": 87
+            }
+          }
+        },
+        {
+          "text": ",",
+          "range": {
+            "byteOffset": {
+              "start": 7935,
+              "end": 7936
+            },
+            "start": {
+              "line": 154,
+              "column": 87
+            },
+            "end": {
+              "line": 154,
+              "column": 88
+            }
+          }
+        },
+        {
+          "text": "true",
+          "range": {
+            "byteOffset": {
+              "start": 7937,
+              "end": 7941
+            },
+            "start": {
+              "line": 154,
+              "column": 89
+            },
+            "end": {
+              "line": 154,
+              "column": 93
+            }
+          }
+        }
+      ]
+    },
+    "transformed": {}
+  },
+  "ruleId": "event-listener-remove",
+  "severity": "hint",
+  "note": null,
+  "message": "",
+  "labels": [
+    {
+      "text": "document.removeEventListener('pointerdown', onDocumentPointerDown, true)",
+      "range": {
+        "byteOffset": {
+          "start": 7870,
+          "end": 7942
+        },
+        "start": {
+          "line": 154,
+          "column": 22
+        },
+        "end": {
+          "line": 154,
+          "column": 94
+        }
+      },
+      "style": "primary"
+    }
+  ]
+},
+{
+  "text": "document.removeEventListener('keydown', onKeydown, true)",
+  "range": {
+    "byteOffset": {
+      "start": 7948,
+      "end": 8004
+    },
+    "start": {
+      "line": 155,
+      "column": 4
+    },
+    "end": {
+      "line": 155,
+      "column": 60
+    }
+  },
+  "file": "src/composables/chrome/useDismissiblePopover.ts",
+  "lines": "    document.removeEventListener('keydown', onKeydown, true);",
+  "charCount": {
+    "leading": 4,
+    "trailing": 1
+  },
+  "language": "TypeScript",
+  "metaVariables": {
+    "single": {
+      "TARGET": {
+        "text": "document",
+        "range": {
+          "byteOffset": {
+            "start": 7948,
+            "end": 7956
+          },
+          "start": {
+            "line": 155,
+            "column": 4
+          },
+          "end": {
+            "line": 155,
+            "column": 12
+          }
+        }
+      }
+    },
+    "multi": {
+      "ARGS": [
+        {
+          "text": "'keydown'",
+          "range": {
+            "byteOffset": {
+              "start": 7977,
+              "end": 7986
+            },
+            "start": {
+              "line": 155,
+              "column": 33
+            },
+            "end": {
+              "line": 155,
+              "column": 42
+            }
+          }
+        },
+        {
+          "text": ",",
+          "range": {
+            "byteOffset": {
+              "start": 7986,
+              "end": 7987
+            },
+            "start": {
+              "line": 155,
+              "column": 42
+            },
+            "end": {
+              "line": 155,
+              "column": 43
+            }
+          }
+        },
+        {
+          "text": "onKeydown",
+          "range": {
+            "byteOffset": {
+              "start": 7988,
+              "end": 7997
+            },
+            "start": {
+              "line": 155,
+              "column": 44
+            },
+            "end": {
+              "line": 155,
+              "column": 53
+            }
+          }
+        },
+        {
+          "text": ",",
+          "range": {
+            "byteOffset": {
+              "start": 7997,
+              "end": 7998
+            },
+            "start": {
+              "line": 155,
+              "column": 53
+            },
+            "end": {
+              "line": 155,
+              "column": 54
+            }
+          }
+        },
+        {
+          "text": "true",
+          "range": {
+            "byteOffset": {
+              "start": 7999,
+              "end": 8003
+            },
+            "start": {
+              "line": 155,
+              "column": 55
+            },
+            "end": {
+              "line": 155,
+              "column": 59
+            }
+          }
+        }
+      ]
+    },
+    "transformed": {}
+  },
+  "ruleId": "event-listener-remove",
+  "severity": "hint",
+  "note": null,
+  "message": "",
+  "labels": [
+    {
+      "text": "document.removeEventListener('keydown', onKeydown, true)",
+      "range": {
+        "byteOffset": {
+          "start": 7948,
+          "end": 8004
+        },
+        "start": {
+          "line": 155,
+          "column": 4
+        },
+        "end": {
+          "line": 155,
+          "column": 60
+        }
+      },
+      "style": "primary"
+    }
+  ]
+},
+{
+  "text": "document.removeEventListener('mousemove', onMouseMoveInner)",
+  "range": {
+    "byteOffset": {
+      "start": 29684,
+      "end": 29743
+    },
+    "start": {
+      "line": 533,
+      "column": 4
+    },
+    "end": {
+      "line": 533,
+      "column": 63
+    }
+  },
+  "file": "src/composables/chrome/useResizablePanel.ts",
+  "lines": "    document.removeEventListener('mousemove', onMouseMoveInner);",
+  "charCount": {
+    "leading": 4,
+    "trailing": 1
+  },
+  "language": "TypeScript",
+  "metaVariables": {
+    "single": {
+      "TARGET": {
+        "text": "document",
+        "range": {
+          "byteOffset": {
+            "start": 29684,
+            "end": 29692
+          },
+          "start": {
+            "line": 533,
+            "column": 4
+          },
+          "end": {
+            "line": 533,
+            "column": 12
+          }
+        }
+      }
+    },
+    "multi": {
+      "ARGS": [
+        {
+          "text": "'mousemove'",
+          "range": {
+            "byteOffset": {
+              "start": 29713,
+              "end": 29724
+            },
+            "start": {
+              "line": 533,
+              "column": 33
+            },
+            "end": {
+              "line": 533,
+              "column": 44
+            }
+          }
+        },
+        {
+          "text": ",",
+          "range": {
+            "byteOffset": {
+              "start": 29724,
+              "end": 29725
+            },
+            "start": {
+              "line": 533,
+              "column": 44
+            },
+            "end": {
+              "line": 533,
+              "column": 45
+            }
+          }
+        },
+        {
+          "text": "onMouseMoveInner",
+          "range": {
+            "byteOffset": {
+              "start": 29726,
+              "end": 29742
+            },
+            "start": {
+              "line": 533,
+              "column": 46
+            },
+            "end": {
+              "line": 533,
+              "column": 62
+            }
+          }
+        }
+      ]
+    },
+    "transformed": {}
+  },
+  "ruleId": "event-listener-remove",
+  "severity": "hint",
+  "note": null,
+  "message": "",
+  "labels": [
+    {
+      "text": "document.removeEventListener('mousemove', onMouseMoveInner)",
+      "range": {
+        "byteOffset": {
+          "start": 29684,
+          "end": 29743
+        },
+        "start": {
+          "line": 533,
+          "column": 4
+        },
+        "end": {
+          "line": 533,
+          "column": 63
+        }
+      },
+      "style": "primary"
+    }
+  ]
+},
+{
+  "text": "document.removeEventListener('mouseup', stopResizeInner)",
+  "range": {
+    "byteOffset": {
+      "start": 29749,
+      "end": 29805
+    },
+    "start": {
+      "line": 534,
+      "column": 4
+    },
+    "end": {
+      "line": 534,
+      "column": 60
+    }
+  },
+  "file": "src/composables/chrome/useResizablePanel.ts",
+  "lines": "    document.removeEventListener('mouseup', stopResizeInner);",
+  "charCount": {
+    "leading": 4,
+    "trailing": 1
+  },
+  "language": "TypeScript",
+  "metaVariables": {
+    "single": {
+      "TARGET": {
+        "text": "document",
+        "range": {
+          "byteOffset": {
+            "start": 29749,
+            "end": 29757
+          },
+          "start": {
+            "line": 534,
+            "column": 4
+          },
+          "end": {
+            "line": 534,
+            "column": 12
+          }
+        }
+      }
+    },
+    "multi": {
+      "ARGS": [
+        {
+          "text": "'mouseup'",
+          "range": {
+            "byteOffset": {
+              "start": 29778,
+              "end": 29787
+            },
+            "start": {
+              "line": 534,
+              "column": 33
+            },
+            "end": {
+              "line": 534,
+              "column": 42
+            }
+          }
+        },
+        {
+          "text": ",",
+          "range": {
+            "byteOffset": {
+              "start": 29787,
+              "end": 29788
+            },
+            "start": {
+              "line": 534,
+              "column": 42
+            },
+            "end": {
+              "line": 534,
+              "column": 43
+            }
+          }
+        },
+        {
+          "text": "stopResizeInner",
+          "range": {
+            "byteOffset": {
+              "start": 29789,
+              "end": 29804
+            },
+            "start": {
+              "line": 534,
+              "column": 44
+            },
+            "end": {
+              "line": 534,
+              "column": 59
+            }
+          }
+        }
+      ]
+    },
+    "transformed": {}
+  },
+  "ruleId": "event-listener-remove",
+  "severity": "hint",
+  "note": null,
+  "message": "",
+  "labels": [
+    {
+      "text": "document.removeEventListener('mouseup', stopResizeInner)",
+      "range": {
+        "byteOffset": {
+          "start": 29749,
+          "end": 29805
+        },
+        "start": {
+          "line": 534,
+          "column": 4
+        },
+        "end": {
+          "line": 534,
+          "column": 60
+        }
+      },
+      "style": "primary"
+    }
+  ]
+},
+{
+  "text": "document.removeEventListener('mousemove', onMouseMoveOuter)",
+  "range": {
+    "byteOffset": {
+      "start": 34926,
+      "end": 34985
+    },
+    "start": {
+      "line": 645,
+      "column": 4
+    },
+    "end": {
+      "line": 645,
+      "column": 63
+    }
+  },
+  "file": "src/composables/chrome/useResizablePanel.ts",
+  "lines": "    document.removeEventListener('mousemove', onMouseMoveOuter);",
+  "charCount": {
+    "leading": 4,
+    "trailing": 1
+  },
+  "language": "TypeScript",
+  "metaVariables": {
+    "single": {
+      "TARGET": {
+        "text": "document",
+        "range": {
+          "byteOffset": {
+            "start": 34926,
+            "end": 34934
+          },
+          "start": {
+            "line": 645,
+            "column": 4
+          },
+          "end": {
+            "line": 645,
+            "column": 12
+          }
+        }
+      }
+    },
+    "multi": {
+      "ARGS": [
+        {
+          "text": "'mousemove'",
+          "range": {
+            "byteOffset": {
+              "start": 34955,
+              "end": 34966
+            },
+            "start": {
+              "line": 645,
+              "column": 33
+            },
+            "end": {
+              "line": 645,
+              "column": 44
+            }
+          }
+        },
+        {
+          "text": ",",
+          "range": {
+            "byteOffset": {
+              "start": 34966,
+              "end": 34967
+            },
+            "start": {
+              "line": 645,
+              "column": 44
+            },
+            "end": {
+              "line": 645,
+              "column": 45
+            }
+          }
+        },
+        {
+          "text": "onMouseMoveOuter",
+          "range": {
+            "byteOffset": {
+              "start": 34968,
+              "end": 34984
+            },
+            "start": {
+              "line": 645,
+              "column": 46
+            },
+            "end": {
+              "line": 645,
+              "column": 62
+            }
+          }
+        }
+      ]
+    },
+    "transformed": {}
+  },
+  "ruleId": "event-listener-remove",
+  "severity": "hint",
+  "note": null,
+  "message": "",
+  "labels": [
+    {
+      "text": "document.removeEventListener('mousemove', onMouseMoveOuter)",
+      "range": {
+        "byteOffset": {
+          "start": 34926,
+          "end": 34985
+        },
+        "start": {
+          "line": 645,
+          "column": 4
+        },
+        "end": {
+          "line": 645,
+          "column": 63
+        }
+      },
+      "style": "primary"
+    }
+  ]
+},
+{
+  "text": "document.removeEventListener('mouseup', stopResizeOuter)",
+  "range": {
+    "byteOffset": {
+      "start": 34991,
+      "end": 35047
+    },
+    "start": {
+      "line": 646,
+      "column": 4
+    },
+    "end": {
+      "line": 646,
+      "column": 60
+    }
+  },
+  "file": "src/composables/chrome/useResizablePanel.ts",
+  "lines": "    document.removeEventListener('mouseup', stopResizeOuter);",
+  "charCount": {
+    "leading": 4,
+    "trailing": 1
+  },
+  "language": "TypeScript",
+  "metaVariables": {
+    "single": {
+      "TARGET": {
+        "text": "document",
+        "range": {
+          "byteOffset": {
+            "start": 34991,
+            "end": 34999
+          },
+          "start": {
+            "line": 646,
+            "column": 4
+          },
+          "end": {
+            "line": 646,
+            "column": 12
+          }
+        }
+      }
+    },
+    "multi": {
+      "ARGS": [
+        {
+          "text": "'mouseup'",
+          "range": {
+            "byteOffset": {
+              "start": 35020,
+              "end": 35029
+            },
+            "start": {
+              "line": 646,
+              "column": 33
+            },
+            "end": {
+              "line": 646,
+              "column": 42
+            }
+          }
+        },
+        {
+          "text": ",",
+          "range": {
+            "byteOffset": {
+              "start": 35029,
+              "end": 35030
+            },
+            "start": {
+              "line": 646,
+              "column": 42
+            },
+            "end": {
+              "line": 646,
+              "column": 43
+            }
+          }
+        },
+        {
+          "text": "stopResizeOuter",
+          "range": {
+            "byteOffset": {
+              "start": 35031,
+              "end": 35046
+            },
+            "start": {
+              "line": 646,
+              "column": 44
+            },
+            "end": {
+              "line": 646,
+              "column": 59
+            }
+          }
+        }
+      ]
+    },
+    "transformed": {}
+  },
+  "ruleId": "event-listener-remove",
+  "severity": "hint",
+  "note": null,
+  "message": "",
+  "labels": [
+    {
+      "text": "document.removeEventListener('mouseup', stopResizeOuter)",
+      "range": {
+        "byteOffset": {
+          "start": 34991,
+          "end": 35047
+        },
+        "start": {
+          "line": 646,
+          "column": 4
+        },
+        "end": {
+          "line": 646,
+          "column": 60
+        }
+      },
+      "style": "primary"
+    }
+  ]
+},
+{
+  "text": "window.removeEventListener('resize', handleWindowResize)",
+  "range": {
+    "byteOffset": {
+      "start": 45769,
+      "end": 45825
+    },
+    "start": {
+      "line": 853,
+      "column": 4
+    },
+    "end": {
+      "line": 853,
+      "column": 60
+    }
+  },
+  "file": "src/composables/chrome/useResizablePanel.ts",
+  "lines": "    window.removeEventListener('resize', handleWindowResize);",
+  "charCount": {
+    "leading": 4,
+    "trailing": 1
+  },
+  "language": "TypeScript",
+  "metaVariables": {
+    "single": {
+      "TARGET": {
+        "text": "window",
+        "range": {
+          "byteOffset": {
+            "start": 45769,
+            "end": 45775
+          },
+          "start": {
+            "line": 853,
+            "column": 4
+          },
+          "end": {
+            "line": 853,
+            "column": 10
+          }
+        }
+      }
+    },
+    "multi": {
+      "ARGS": [
+        {
+          "text": "'resize'",
+          "range": {
+            "byteOffset": {
+              "start": 45796,
+              "end": 45804
+            },
+            "start": {
+              "line": 853,
+              "column": 31
+            },
+            "end": {
+              "line": 853,
+              "column": 39
+            }
+          }
+        },
+        {
+          "text": ",",
+          "range": {
+            "byteOffset": {
+              "start": 45804,
+              "end": 45805
+            },
+            "start": {
+              "line": 853,
+              "column": 39
+            },
+            "end": {
+              "line": 853,
+              "column": 40
+            }
+          }
+        },
+        {
+          "text": "handleWindowResize",
+          "range": {
+            "byteOffset": {
+              "start": 45806,
+              "end": 45824
+            },
+            "start": {
+              "line": 853,
+              "column": 41
+            },
+            "end": {
+              "line": 853,
+              "column": 59
+            }
+          }
+        }
+      ]
+    },
+    "transformed": {}
+  },
+  "ruleId": "event-listener-remove",
+  "severity": "hint",
+  "note": null,
+  "message": "",
+  "labels": [
+    {
+      "text": "window.removeEventListener('resize', handleWindowResize)",
+      "range": {
+        "byteOffset": {
+          "start": 45769,
+          "end": 45825
+        },
+        "start": {
+          "line": 853,
+          "column": 4
+        },
+        "end": {
+          "line": 853,
+          "column": 60
+        }
+      },
+      "style": "primary"
+    }
+  ]
+},
+{
+  "text": "window.removeEventListener('keydown', onShiftDown)",
+  "range": {
+    "byteOffset": {
+      "start": 1744,
+      "end": 1794
+    },
+    "start": {
+      "line": 51,
+      "column": 4
+    },
+    "end": {
+      "line": 51,
+      "column": 54
+    }
+  },
+  "file": "src/composables/board/use-pv-manual-navigation.ts",
+  "lines": "    window.removeEventListener('keydown', onShiftDown);",
+  "charCount": {
+    "leading": 4,
+    "trailing": 1
+  },
+  "language": "TypeScript",
+  "metaVariables": {
+    "single": {
+      "TARGET": {
+        "text": "window",
+        "range": {
+          "byteOffset": {
+            "start": 1744,
+            "end": 1750
+          },
+          "start": {
+            "line": 51,
+            "column": 4
+          },
+          "end": {
+            "line": 51,
+            "column": 10
+          }
+        }
+      }
+    },
+    "multi": {
+      "ARGS": [
+        {
+          "text": "'keydown'",
+          "range": {
+            "byteOffset": {
+              "start": 1771,
+              "end": 1780
+            },
+            "start": {
+              "line": 51,
+              "column": 31
+            },
+            "end": {
+              "line": 51,
+              "column": 40
+            }
+          }
+        },
+        {
+          "text": ",",
+          "range": {
+            "byteOffset": {
+              "start": 1780,
+              "end": 1781
+            },
+            "start": {
+              "line": 51,
+              "column": 40
+            },
+            "end": {
+              "line": 51,
+              "column": 41
+            }
+          }
+        },
+        {
+          "text": "onShiftDown",
+          "range": {
+            "byteOffset": {
+              "start": 1782,
+              "end": 1793
+            },
+            "start": {
+              "line": 51,
+              "column": 42
+            },
+            "end": {
+              "line": 51,
+              "column": 53
+            }
+          }
+        }
+      ]
+    },
+    "transformed": {}
+  },
+  "ruleId": "event-listener-remove",
+  "severity": "hint",
+  "note": null,
+  "message": "",
+  "labels": [
+    {
+      "text": "window.removeEventListener('keydown', onShiftDown)",
+      "range": {
+        "byteOffset": {
+          "start": 1744,
+          "end": 1794
+        },
+        "start": {
+          "line": 51,
+          "column": 4
+        },
+        "end": {
+          "line": 51,
+          "column": 54
+        }
+      },
+      "style": "primary"
+    }
+  ]
+},
+{
+  "text": "window.removeEventListener('keyup', onShiftUp)",
+  "range": {
+    "byteOffset": {
+      "start": 1800,
+      "end": 1846
+    },
+    "start": {
+      "line": 52,
+      "column": 4
+    },
+    "end": {
+      "line": 52,
+      "column": 50
+    }
+  },
+  "file": "src/composables/board/use-pv-manual-navigation.ts",
+  "lines": "    window.removeEventListener('keyup', onShiftUp);",
+  "charCount": {
+    "leading": 4,
+    "trailing": 1
+  },
+  "language": "TypeScript",
+  "metaVariables": {
+    "single": {
+      "TARGET": {
+        "text": "window",
+        "range": {
+          "byteOffset": {
+            "start": 1800,
+            "end": 1806
+          },
+          "start": {
+            "line": 52,
+            "column": 4
+          },
+          "end": {
+            "line": 52,
+            "column": 10
+          }
+        }
+      }
+    },
+    "multi": {
+      "ARGS": [
+        {
+          "text": "'keyup'",
+          "range": {
+            "byteOffset": {
+              "start": 1827,
+              "end": 1834
+            },
+            "start": {
+              "line": 52,
+              "column": 31
+            },
+            "end": {
+              "line": 52,
+              "column": 38
+            }
+          }
+        },
+        {
+          "text": ",",
+          "range": {
+            "byteOffset": {
+              "start": 1834,
+              "end": 1835
+            },
+            "start": {
+              "line": 52,
+              "column": 38
+            },
+            "end": {
+              "line": 52,
+              "column": 39
+            }
+          }
+        },
+        {
+          "text": "onShiftUp",
+          "range": {
+            "byteOffset": {
+              "start": 1836,
+              "end": 1845
+            },
+            "start": {
+              "line": 52,
+              "column": 40
+            },
+            "end": {
+              "line": 52,
+              "column": 49
+            }
+          }
+        }
+      ]
+    },
+    "transformed": {}
+  },
+  "ruleId": "event-listener-remove",
+  "severity": "hint",
+  "note": null,
+  "message": "",
+  "labels": [
+    {
+      "text": "window.removeEventListener('keyup', onShiftUp)",
+      "range": {
+        "byteOffset": {
+          "start": 1800,
+          "end": 1846
+        },
+        "start": {
+          "line": 52,
+          "column": 4
+        },
+        "end": {
+          "line": 52,
+          "column": 50
+        }
+      },
+      "style": "primary"
+    }
+  ]
+},
+{
+  "text": "window.removeEventListener('blur', onWindowBlur)",
+  "range": {
+    "byteOffset": {
+      "start": 1852,
+      "end": 1900
+    },
+    "start": {
+      "line": 53,
+      "column": 4
+    },
+    "end": {
+      "line": 53,
+      "column": 52
+    }
+  },
+  "file": "src/composables/board/use-pv-manual-navigation.ts",
+  "lines": "    window.removeEventListener('blur', onWindowBlur);",
+  "charCount": {
+    "leading": 4,
+    "trailing": 1
+  },
+  "language": "TypeScript",
+  "metaVariables": {
+    "single": {
+      "TARGET": {
+        "text": "window",
+        "range": {
+          "byteOffset": {
+            "start": 1852,
+            "end": 1858
+          },
+          "start": {
+            "line": 53,
+            "column": 4
+          },
+          "end": {
+            "line": 53,
+            "column": 10
+          }
+        }
+      }
+    },
+    "multi": {
+      "ARGS": [
+        {
+          "text": "'blur'",
+          "range": {
+            "byteOffset": {
+              "start": 1879,
+              "end": 1885
+            },
+            "start": {
+              "line": 53,
+              "column": 31
+            },
+            "end": {
+              "line": 53,
+              "column": 37
+            }
+          }
+        },
+        {
+          "text": ",",
+          "range": {
+            "byteOffset": {
+              "start": 1885,
+              "end": 1886
+            },
+            "start": {
+              "line": 53,
+              "column": 37
+            },
+            "end": {
+              "line": 53,
+              "column": 38
+            }
+          }
+        },
+        {
+          "text": "onWindowBlur",
+          "range": {
+            "byteOffset": {
+              "start": 1887,
+              "end": 1899
+            },
+            "start": {
+              "line": 53,
+              "column": 39
+            },
+            "end": {
+              "line": 53,
+              "column": 51
+            }
+          }
+        }
+      ]
+    },
+    "transformed": {}
+  },
+  "ruleId": "event-listener-remove",
+  "severity": "hint",
+  "note": null,
+  "message": "",
+  "labels": [
+    {
+      "text": "window.removeEventListener('blur', onWindowBlur)",
+      "range": {
+        "byteOffset": {
+          "start": 1852,
+          "end": 1900
+        },
+        "start": {
+          "line": 53,
+          "column": 4
+        },
+        "end": {
+          "line": 53,
+          "column": 52
+        }
+      },
+      "style": "primary"
+    }
+  ]
+}
+]

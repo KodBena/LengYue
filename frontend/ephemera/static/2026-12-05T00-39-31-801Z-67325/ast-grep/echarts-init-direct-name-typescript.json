@@ -1,0 +1,143 @@
+[
+{
+  "text": "echarts.init(cfg.el, undefined, { renderer: 'svg' })",
+  "range": {
+    "byteOffset": {
+      "start": 4623,
+      "end": 4675
+    },
+    "start": {
+      "line": 107,
+      "column": 13
+    },
+    "end": {
+      "line": 107,
+      "column": 65
+    }
+  },
+  "file": "src/composables/analysis/useEChartsForestRender.ts",
+  "lines": "      inst = echarts.init(cfg.el, undefined, { renderer: 'svg' });",
+  "charCount": {
+    "leading": 13,
+    "trailing": 1
+  },
+  "language": "TypeScript",
+  "metaVariables": {
+    "single": {},
+    "multi": {
+      "ARGS": [
+        {
+          "text": "cfg.el",
+          "range": {
+            "byteOffset": {
+              "start": 4636,
+              "end": 4642
+            },
+            "start": {
+              "line": 107,
+              "column": 26
+            },
+            "end": {
+              "line": 107,
+              "column": 32
+            }
+          }
+        },
+        {
+          "text": ",",
+          "range": {
+            "byteOffset": {
+              "start": 4642,
+              "end": 4643
+            },
+            "start": {
+              "line": 107,
+              "column": 32
+            },
+            "end": {
+              "line": 107,
+              "column": 33
+            }
+          }
+        },
+        {
+          "text": "undefined",
+          "range": {
+            "byteOffset": {
+              "start": 4644,
+              "end": 4653
+            },
+            "start": {
+              "line": 107,
+              "column": 34
+            },
+            "end": {
+              "line": 107,
+              "column": 43
+            }
+          }
+        },
+        {
+          "text": ",",
+          "range": {
+            "byteOffset": {
+              "start": 4653,
+              "end": 4654
+            },
+            "start": {
+              "line": 107,
+              "column": 43
+            },
+            "end": {
+              "line": 107,
+              "column": 44
+            }
+          }
+        },
+        {
+          "text": "{ renderer: 'svg' }",
+          "range": {
+            "byteOffset": {
+              "start": 4655,
+              "end": 4674
+            },
+            "start": {
+              "line": 107,
+              "column": 45
+            },
+            "end": {
+              "line": 107,
+              "column": 64
+            }
+          }
+        }
+      ]
+    },
+    "transformed": {}
+  },
+  "ruleId": "echarts-init-direct-name",
+  "severity": "hint",
+  "note": null,
+  "message": "",
+  "labels": [
+    {
+      "text": "echarts.init(cfg.el, undefined, { renderer: 'svg' })",
+      "range": {
+        "byteOffset": {
+          "start": 4623,
+          "end": 4675
+        },
+        "start": {
+          "line": 107,
+          "column": 13
+        },
+        "end": {
+          "line": 107,
+          "column": 65
+        }
+      },
+      "style": "primary"
+    }
+  ]
+}
+]

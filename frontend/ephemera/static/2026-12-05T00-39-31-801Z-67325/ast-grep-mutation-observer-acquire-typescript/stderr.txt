@@ -1,0 +1,3 @@
+sg: summary|project: isProject=false
+sg: summary|file: scannedFileCount=593,skippedFileCount=0
+sg: summary|rule: effectiveRuleCount=1,skippedRuleCount=0

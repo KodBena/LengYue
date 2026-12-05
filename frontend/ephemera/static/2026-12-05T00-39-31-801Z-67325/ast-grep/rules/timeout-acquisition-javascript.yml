@@ -1,0 +1,4 @@
+id: timeout-acquisition
+language: JavaScript
+rule:
+  pattern: setTimeout($$$ARGS)

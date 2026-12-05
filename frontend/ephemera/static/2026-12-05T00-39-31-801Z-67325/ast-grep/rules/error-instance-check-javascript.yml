@@ -1,0 +1,4 @@
+id: error-instance-check
+language: JavaScript
+rule:
+  pattern: $ERROR instanceof Error

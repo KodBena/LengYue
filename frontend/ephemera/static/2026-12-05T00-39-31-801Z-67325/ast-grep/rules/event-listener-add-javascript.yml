@@ -1,0 +1,4 @@
+id: event-listener-add
+language: JavaScript
+rule:
+  pattern: $TARGET.addEventListener($$$ARGS)

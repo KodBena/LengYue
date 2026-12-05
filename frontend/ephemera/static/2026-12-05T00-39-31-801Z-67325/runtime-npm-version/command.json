@@ -1,0 +1,8 @@
+{
+  "executable": "npm",
+  "args": [
+    "--version"
+  ],
+  "cwd": "/home/bork/wt2/123/LengYue/frontend",
+  "timeoutMs": 1200000
+}

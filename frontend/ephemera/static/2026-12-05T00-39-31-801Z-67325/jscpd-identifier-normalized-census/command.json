@@ -1,0 +1,25 @@
+{
+  "executable": "npm",
+  "args": [
+    "exec",
+    "--yes",
+    "--package=jscpd@5.4.3",
+    "--",
+    "jscpd",
+    "src",
+    "tests",
+    "--format=javascript,typescript,vue,css",
+    "--cross-formats=javascript,typescript",
+    "--skip-comments",
+    "--ignore-identifiers=consistent",
+    "--min-tokens=50",
+    "--min-lines=5",
+    "--reporters=console,json",
+    "--output=ephemera/static/2026-12-05T00-39-31-801Z-67325/jscpd",
+    "--report-name=clone-census-identifiers-normalized",
+    "--threshold=100",
+    "--fail-on-empty"
+  ],
+  "cwd": "/home/bork/wt2/123/LengYue/frontend",
+  "timeoutMs": 1200000
+}

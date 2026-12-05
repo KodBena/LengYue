@@ -1,0 +1,4 @@
+?? ../.jwt_secret
+?? ephemera/static/
+?? ../research/lyt/__pycache__/
+?? ../research/lyt/tests/__pycache__/

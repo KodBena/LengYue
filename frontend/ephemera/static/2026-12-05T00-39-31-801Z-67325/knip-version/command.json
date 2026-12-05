@@ -1,0 +1,13 @@
+{
+  "executable": "npm",
+  "args": [
+    "exec",
+    "--yes",
+    "--package=knip@6.50.0",
+    "--",
+    "knip",
+    "--version"
+  ],
+  "cwd": "/home/bork/wt2/123/LengYue/frontend",
+  "timeoutMs": 1200000
+}

@@ -1,0 +1,4 @@
+id: echarts-init-direct-name
+language: TypeScript
+rule:
+  pattern: echarts.init($$$ARGS)

@@ -1,0 +1,4 @@
+id: timeout-acquisition
+language: TypeScript
+rule:
+  pattern: setTimeout($$$ARGS)
