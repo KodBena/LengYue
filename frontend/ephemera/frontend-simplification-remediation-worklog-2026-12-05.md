@@ -87,7 +87,7 @@
 
 - The maintainer reinforced the work order's consistency rule: a caller-specific or historically existing variation is not, by itself, justification for leaving it unrefactored. The default is to investigate and remediate accidental inconsistency.
 - For WU-01, each candidate that remains outside the shared message-extraction contract needs an explicit, evidence-backed disposition: identify its genuinely distinct contract/behavior, the reason that distinction is necessary, and the source/test/history evidence supporting it. “Different call site,” “special purpose,” or “pre-existing” is not sufficient.
-- This is not permission to flatten distinct error semantics. Error identity/classification, wrapping/rethrow, deduplication keys, and pure message extraction are different *candidate contracts*; inspect their consumers and witnesses. Any distinct contract that is correct and required may remain, but only after its necessity is demonstrated (c.f. [ADR-0008](../docs/adr/0008-classification-discipline.md)). An accidental difference in message conversion is to be corrected, not enshrined as an exception.
+- This is not permission to flatten distinct error semantics. Error identity/classification, wrapping/rethrow, deduplication keys, and pure message extraction are different *candidate contracts*; inspect their consumers and witnesses. Any distinct contract that is correct and required may remain, but only after its necessity is demonstrated (c.f. [ADR-0008](../../docs/adr/0008-classification-discipline.md)). An accidental difference in message conversion is to be corrected, not enshrined as an exception.
 - No implementation change is made by this clarification. WU-01 remains in progress and its completion checkbox remains unchecked.
 
 
