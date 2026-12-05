@@ -113,7 +113,7 @@ Each work unit has a completion checkbox immediately below its heading. An unche
 
 ### WU-01 — One error-to-message boundary
 
-- [ ] WU-01 complete
+- [x] WU-01 complete
 
 **Scope:** repeated conversions using the expression error instanceof Error ? error.message : String(error) across the frontend.
 
