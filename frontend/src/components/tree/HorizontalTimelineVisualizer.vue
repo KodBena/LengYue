@@ -61,6 +61,7 @@
 
 <script setup lang="ts">
 import { computed, ref, watch, onMounted, onUnmounted, toRefs } from 'vue';
+import { requireSingleTargetResizeObserver, type SingleTargetResizeObserverOwner } from '../../lib/resize-observer-owner';
 import { useTimelineLogic, type Segment } from '../../composables/analysis/useTimelineLogic';
 import { getIntensityColorLinear } from '../../engine/suggestion-colors';
 
@@ -240,7 +241,7 @@ const processedSegments = computed(() => {
 const dataCanvas = ref<HTMLCanvasElement | null>(null);
 let trackW = 0;
 let trackH = 0;
-let trackResizeObs: ResizeObserver | null = null;
+let trackResizeObs: SingleTargetResizeObserverOwner | null = null;
 
 function drawTrack(): void {
   const canvas = dataCanvas.value;
@@ -289,12 +290,12 @@ const onDataMouseDown = (e: MouseEvent | TouchEvent) => {
 onMounted(() => {
   const canvas = dataCanvas.value;
   if (!canvas) return;
-  trackResizeObs = new ResizeObserver(() => {
+  trackResizeObs = requireSingleTargetResizeObserver(() => {
     trackW = canvas.clientWidth;
     trackH = canvas.clientHeight;
     drawTrack();
   });
-  trackResizeObs.observe(canvas);
+  trackResizeObs.setTarget(canvas);
   trackW = canvas.clientWidth;
   trackH = canvas.clientHeight;
   drawTrack();
@@ -406,7 +407,7 @@ const attachListeners = () => {
 
 onUnmounted(() => {
   stopDragging();
-  trackResizeObs?.disconnect();
+  trackResizeObs?.dispose();
   trackResizeObs = null;
 });
 </script>

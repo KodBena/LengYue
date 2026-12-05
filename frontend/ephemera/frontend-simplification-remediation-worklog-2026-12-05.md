@@ -1,19 +1,22 @@
 ## Resume here
 
-- Repository: KodBena/LengYue
-- Active source branch: `refactor/frontend-WU-03-promise-modal-lifecycle`; WU-03 is complete and merged. The retained source branch contains the independently reviewable implementation history.
-- Work-unit status: WU-01, WU-02, and WU-03 are complete and merged (PRs #525, #526, and #527). The authoritative work-order checkboxes are marked complete.
-- WU-03 merge: PR [#527](https://github.com/KodBena/LengYue/pull/527), merged 2026-12-05 using GitHub's normal merge method. Merge commit: `e4399452353a9983f081190a78262562987591b2`. All 12 PR commits are retained; no squash, rebase, or force update was used.
-- Merged component lifecycle owner: `frontend/src/lib/promise-modal-lifecycle.ts` exports `createPromiseModalLifecycle<Input, Result>()`, with a resolver-free `closed | pending` public state, typed re-entry rejection, and single-shot settlement that clears ownership before resolving.
-- Migrated components: `ConfirmCloseBoardModal.vue`, `ConfirmLoadModal.vue`, `ResetAllKeybindingsModal.vue`, and `HyperparamPromptModal.vue`. Their domain-specific inputs/results, validation, focus, Teleport, templates, and styles remain local; component templates/styles were byte-compared against baseline and unchanged.
-- Application-wide dialog owner: `useAppDialogs.ts` uses a distinct typed FIFO queue for independent confirm/alert/prompt callers. Renderer state is immutable and resolver-free; branded request identity is carried into settlement so stale/double actions cannot settle a successor.
-- Witnesses cover lifecycle transitions, all four component contracts, both FIFO orderings, stale request settlement, and queue-idle teardown for global dialog-owning integration suites. Existing mint and workspace-recovery tests discharge their exact dialog requests.
-- `frontend/FILES.md` describes the shared component lifecycle and separate app-wide FIFO owner.
-- Final exact merged-head hosted CI: run [47573109046](https://github.com/KodBena/LengYue/actions/runs/47573109046), completed successfully on PR head `638a2a4466aedf7e0267e6a3d97cef2e3e0f954b`. Full configured suite: 310 test files passed, 3 skipped; 3,761 tests passed, 8 skipped. Both VM User Timing regressions, request-counter contract, strict Vue typecheck, ESLint, and production build passed.
-- The user additionally reported a separate local `npm run test:run` with no regression. This is recorded as the maintainer's manual report, not as independently captured local output.
-- Latest `main` head immediately after merge: `e4399452353a9983f081190a78262562987591b2`. The WU-03 checkbox was changed to `[x]` only after GitHub confirmed `merged: true`.
-- Environment note: this session had no mounted LengYue checkout; no local npm commands are claimed. Verification evidence is the hosted workflow above.
+- Repository: KodBena/LengYue.
+- Active source branch: `refactor/frontend-WU-05-resize-observer-ownership`, created from `main` at `c410c6461c925167f86d6ba1a9894ab104996076`. The branch has only fast-forward commits; no unrelated branch or history was changed.
+- Work-unit status: WU-01 through WU-04 are complete and merged (PRs #525–#528). WU-05 implementation and regression work are complete, and all hosted checks passed on source/test head `3960c7b977afcc763d4870d65fbbe1d99bca5381` in run 178. The worklog closeout itself is the current documentation-only addition and receives a fresh exact-head run. PR #529 remains draft/open pending maintainer review and merge. The authoritative checkbox remains `[ ]`.
+- WU-05 branch commits through the verified source/test head: `813e77f7` records baseline/contract; `2cae2990` adds the typed resource owner; `4e3dfdaa` adds initial owner contract witnesses; `519dd0c6` migrates nine TypeScript modules; `cfe30fc0` migrates eight Vue SFCs; `08dc97f9` completes cleanup and strict capability detection; `c7bedf46` records the census/source map; `12f90d77` corrects BaseChart's setup-scope import; `42d1b2b3` makes callback eligibility precede native observation and adds the re-entrancy witness; `82d9038b` repairs ResizeObserver fakes and preserves resizer observer replacement; `3960c7b9` repairs the synchronous ForestDirectory fake to include its target.
+- Baseline census: 18 direct `new ResizeObserver` production acquisitions across 17 source files (10 TypeScript sites plus 8 Vue SFC sites; `useResizablePanel.ts` owns two independent measurements). After migration, all 17 affected production source files were fetched from the branch and checked: zero direct constructors, zero raw `ResizeObserver | null` owner fields, and zero teardown calls left on native observer variables. The new helper is the sole direct production constructor site.
+- Final ownership cardinality: 17 single-target acquisition sites and one multi-target acquisition site. ECharts still creates one owner per live tree; `useResizablePanel` retains two independent owners for `#split-workspace` and `#tree-control-wrapper`; `useLytFitAssertion` retains one multi-target owner per `LytNode`.
+- Optional browser capability is explicit at the existing fallback sites: `useContentDemand`, `useLytFitAssertion`, and both `useResizablePanel` measurements use the discriminated `available | unsupported` result. Required sites use `requireSingleTargetResizeObserver` and refuse a missing or non-callable global with a typed error.
+- `useElementWidth`'s synchronous initial measurement, window resize listener, six-frame settle burst, `document.fonts.ready` remeasurement, and 2,000ms stale poll remain caller-owned. Geometry, scheduling, window/font events, polling, and domain callbacks were not moved into the shared primitive.
+- The owner test suite now has seven focused witnesses covering single-target replacement/clear, multi-target registration/removal/filtering, one observer per owner, idempotent disposal and post-disposal refusal, stale callback suppression, synchronous delivery during `observe()`, Vue-scope cleanup, and unsupported/non-callable capability.
+- Eight integration-test fakes were brought up to the native `ResizeObserverEntry` contract by supplying the observed `target`; the forest fake remains intentionally synchronous to exercise re-entrant initial notification. `useResizablePanel` retains its existing dispose/reacquire boundary when a DOM element identity changes.
+- One pre-existing teardown omission was corrected: `HeatmapChart.vue` previously unobserved its target without disconnecting the observer; it now disposes the owner at component unmount.
+- **Authoritative source/test verification:** [`frontend-static-ci` run 178](https://github.com/KodBena/LengYue/actions/runs/47584702083), exact source/test head `3960c7b977afcc763d4870d65fbbe1d99bca5381`, passed. Vitest: 312 files passed, 3 skipped; 3,786 tests passed, 8 skipped. Both VM User Timing modes, request-counter contract, TypeScript/Vue typecheck, ESLint, and production build passed. This run preceded only the present worklog-only addendum; a new run is required for the exact latest PR head.
+- WU-04 baseline hosted verification remains [run 172](https://github.com/KodBena/LengYue/actions/runs/47582626181) on final WU-04 source/test head `af7a0e179b71ed931eb4286142a5584cf0dfcb05`.
+- Environment: no mounted LengYue checkout. No local npm/test/typecheck/lint/build/browser/performance command is claimed; the verification evidence above is from hosted GitHub Actions.
+- Do not mark WU-05 complete until the exact latest PR head passes all configured gates, the PR is reviewed and merged, the final merged head is verified, and the authoritative work-order checkbox is committed as `[x]`.
 
+## Chronology
 
 ## Chronology
 
@@ -371,3 +374,50 @@
 - **Other semantic dispositions** remain as documented in the PR and preceding worklog entries: wizard dismissal retains the existing cancel/discard semantics; transparent backdrop paint implements commission row 748; body Teleport is retained only for the two evidence-backed containing-block cases; the shell owns the sole bounded body scroll region without adding document/body scroll lock.
 - No local checkout or local verification is claimed in this session; the final hosted run is the verification record.
 - Updated the authoritative WU-04 checkbox to `[x]` on main in the closeout commit following the successful merge.
+
+### 2026-12-06 — WU-05 shared ResizeObserver ownership implemented; verification pending
+
+- Created `refactor/frontend-WU-05-resize-observer-ownership` from exact `main` head `c410c6461c925167f86d6ba1a9894ab104996076`. The branch name carries the required `WU-05` token. No unrelated branch or history was touched.
+- **(a) Generalized defect class and type discipline:** observer target ownership, cardinality, callback eligibility, and disposal were previously encoded through repeated local nullable native-observer variables and conventions. The new `src/lib/resize-observer-owner.ts` gives single-target and multi-target ownership distinct interfaces, explicit target registration/removal, a discriminated `available | unsupported` acquisition, a typed required-acquisition refusal, callback filtering to currently-owned targets, and idempotent disposal with post-disposal mutation refusal.
+- **(b) Operational lapse:** as the codebase expanded, native construction/teardown idioms were copied locally instead of being promoted into a typed shared ownership mechanism; the static inventory also required SFC source inspection because the ast-grep TypeScript scan did not cover Vue script blocks. The migration closes the shared-mechanism gap and records the explicit SFC census rather than claiming the original scan covered it.
+- Baseline census: 18 direct `new ResizeObserver` production acquisitions across 17 files — 10 TypeScript sites and 8 Vue SFC sites. `useResizablePanel.ts` contributes two independent single-target sites. The AST-grep artifact contains the 10 TypeScript hits; the eight SFC blocks were separately inspected.
+- After migration, all 17 affected production source files were fetched from the WU-05 branch and checked: zero direct constructors, zero raw native-observer owner fields, and zero native `.disconnect()` calls remain in the migrated owners. The one helper module is now the sole direct constructor site.
+- Cardinality/ownership ledger (before → after):
+  | Site | Before | After |
+  |---|---|---|
+  | `useViewportFollow` | 1 observer / 1 target | 1 single-target owner / 1 target |
+  | `useVirtualList` | 1 / 1 | 1 single-target owner / 1 target |
+  | `useResizablePanel` row | 1 / 1 | 1 distinct single-target owner / 1 target |
+  | `useResizablePanel` wrapper | 1 / 1 | 1 distinct single-target owner / 1 target |
+  | `useLytFitAssertion` | 1 shared observer / N regions | 1 shared multi-target owner / same N regions |
+  | `useElementWidth` | 1 per composable instance / current element | 1 single-target owner per observe lifecycle / same current element |
+  | `useDeferredContainerBreakpoint` | 1 / 1 | 1 single-target owner / 1 target |
+  | `useContentDemand` | 1 optional / current element | 1 optional single-target owner / same current element |
+  | `useContainerAspectOrientation` | 1 / 1 | 1 single-target owner / 1 target |
+  | `useEChartsForestRender` | 1 observer per live tree | 1 single-target owner per live tree |
+  | `HeatmapChart`, `MiniBoardCanvas`, `DistributionChart`, `AnalysisChartPanel`, `BaseChart`, `HorizontalTimelineVisualizer`, `LibraryTable`, `BoardTab` | 1 observer / 1 target per mounted component | 1 single-target owner / same target per mounted component |
+- Optional-capability behavior was not made mandatory: `useContentDemand` keeps its synchronous measurement when ResizeObserver is absent; `useLytFitAssertion` keeps its mount-time settle check without later geometry notifications; both resizer measurements keep their independent window-resize fallback. Required sites now fail explicitly if the host global is absent or not callable.
+- Caller policy remains local. In particular, `useElementWidth` retains its existing synchronous seed, window fallback, font-ready remeasurement, six-frame rAF settling burst, and stale-poll timer; no geometry calculation or hot-path synchronous layout read was moved into the new library. Per-tree ECharts ownership and LYT multi-target cardinality are unchanged.
+- The owner test suite adds six focused witnesses covering single-target replacement/clear, multi-target add/remove and callback filtering, one native observer per owner, repeated disposal and post-disposal refusal, stale callback suppression, Vue effect-scope cleanup, and unavailable/non-callable capability.
+- The source map now records the new B1 primitive. `HeatmapChart.vue`'s old teardown only called `unobserve`; migration now disposes the full native resource at unmount.
+- Verification status: hosted CI has not yet been run on the final WU-05 PR head. No local test, typecheck, lint, build, browser, or performance result is claimed. WU-05 remains unchecked pending the PR and hosted gates.
+
+### 2026-12-06 — WU-05 callback ownership defects diagnosed and corrected
+
+- **Run 175 diagnosis:** the first migrated branch head failed 8 test files / 19 tests; 304 files passed and 3 were skipped. The failures were traced to a production boundary-ordering defect plus stale test fakes, not to an arbitrary need to weaken target filtering.
+- **(a) Type/typing discipline — re-entrant observer acquisition:** target ownership must be established before crossing the external `ResizeObserver.observe(target)` boundary. A host shim or test double may invoke the callback synchronously from `observe()`; callback eligibility must therefore already include the target. The owner now inserts the target into its owned set before calling native `observe`, and rolls that insertion back if native acquisition throws. Symmetrically, it removes callback eligibility before native `unobserve` and restores it if native removal throws. A dedicated unit witness synchronously delivers from the fake's `observe()` and proves the entry is forwarded.
+- **(b) Operational lapse:** the initial owner test suite only delivered entries after `observe()` returned, so it did not cover re-entrant callback delivery at the external boundary. The first implementation consequently added the target too late.
+- **(a) Type/typing discipline — malformed test entries:** the callback contract requires each `ResizeObserverEntry` to identify its `target`. The migration's callback filter correctly refuses entries for targets the owner does not own; therefore a fake whose entry has no target does not model the native contract. The integration fakes now construct target-bearing entries from the element each fake actually observed.
+- **(b) Operational lapse:** several old fakes used double assertions to fabricate `ResizeObserverEntry` objects with `contentRect` but no `target`, because their previous callbacks ignored target identity. This bypassed the very field the shared ownership contract now relies upon. The fixtures were repaired; target filtering was not weakened.
+- Restored `useResizablePanel`'s established identity-change resource boundary: a changed `#split-workspace` or `#tree-control-wrapper` element disposes its prior observer owner and acquires a new one. The initial migration had reused a single native observer via `setTarget`, violating the existing reattachment witness that the old observer is disconnected. The two measurements remain independent owners.
+- The ForestDirectory fake remains synchronous and now includes its actual observed target in the entry. This preserves a useful re-entrant integration witness rather than changing the fake to asynchronous delivery.
+- Intermediate hosted run 177 was reduced to one remaining failure, the missing `target` in the ForestDirectory fake. That fixture was corrected in the next append-only commit.
+
+### 2026-12-06 — WU-05 hosted verification passed on source/test head
+
+- **Authoritative run:** [`frontend-static-ci` run 178](https://github.com/KodBena/LengYue/actions/runs/47584702083), exact head `3960c7b977afcc763d4870d65fbbe1d99bca5381`.
+- **Full configured Vitest suite:** 312 test files passed, 3 skipped (315 total); 3,786 tests passed, 8 skipped (3,794 total).
+- **Other gates:** VM User Timing regression (`vmThreads` and `vmForks`), request-counter signal contract, TypeScript/Vue typecheck, ESLint, and production build all passed. The job completed successfully.
+- The run verifies the helper, all 18 migrated production acquisition sites, seven new owner tests, and the eight corrected integration fakes. No source or test change has been made after this run; the only next change is this worklog addendum.
+- PR [#529](https://github.com/KodBena/LengYue/pull/529) remains open/draft and is 11 commits ahead, 0 behind `main`, from the exact base `c410c6461c925167f86d6ba1a9894ab104996076`. It has not been merged. WU-05 remains unchecked pending the exact latest-head run, review, and merge.
+

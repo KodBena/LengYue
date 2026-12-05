@@ -87,6 +87,7 @@
  * License: Public Domain (The Unlicense)
  */
 import { pushSystemMessage } from '../../services/system-message-sink';
+import { createMultiTargetResizeObserver, type MultiTargetResizeObserverOwner } from '../../lib/resize-observer-owner';
 
 export interface LytFitAssertionApi {
   /**
@@ -145,7 +146,7 @@ const SETTLE_QUIET_FRAMES = 2;
 export function useLytFitAssertion(): LytFitAssertionApi {
   const tracked = new Map<string, HTMLElement>();
   const pendingSettle = new Map<string, number>(); // region -> rAF id of its debounce chain
-  let observer: ResizeObserver | null = null;
+  let observer: MultiTargetResizeObserverOwner | null = null;
 
   function cancelPendingSettle(region: string): void {
     const rafId = pendingSettle.get(region);
@@ -192,26 +193,22 @@ export function useLytFitAssertion(): LytFitAssertionApi {
     pendingSettle.set(region, requestAnimationFrame(tick));
   }
 
-  // `typeof ResizeObserver !== 'undefined'` guard: the SAME idiom
-  // `useResizablePanel.ts`'s own `rowObserver`/`wrapperObserver` use — an
-  // environment with no global `ResizeObserver` (a jsdom test that hasn't
-  // stubbed one) still gets the settle-debounced mount-time check below
-  // (the "on mount" half of this composable's own contract); it simply
-  // never re-checks on a LATER geometry transition, which no current
-  // test exercises without its own stub already in place.
-  function ensureObserver(): ResizeObserver | null {
-    if (observer === null && typeof ResizeObserver !== 'undefined') {
-      observer = new ResizeObserver((entries) => {
-        for (const entry of entries) {
-          for (const [region, el] of tracked) {
-            if (el === entry.target) {
-              scheduleSettleCheck(region);
-              break;
-            }
+  // Missing browser support disables geometry-transition notifications but
+  // leaves the caller's independent mount-time settle check intact.
+  function ensureObserver(): MultiTargetResizeObserverOwner | null {
+    if (observer !== null) return observer;
+    const acquired = createMultiTargetResizeObserver((entries) => {
+      for (const entry of entries) {
+        for (const [region, el] of tracked) {
+          if (el === entry.target) {
+            scheduleSettleCheck(region);
+            break;
           }
         }
-      });
-    }
+      }
+    });
+    if (acquired.kind === 'unsupported') return null;
+    observer = acquired.owner;
     return observer;
   }
 
@@ -229,7 +226,7 @@ export function useLytFitAssertion(): LytFitAssertionApi {
   }
 
   function stop(): void {
-    observer?.disconnect();
+    observer?.dispose();
     observer = null;
     tracked.clear();
     for (const region of Array.from(pendingSettle.keys())) cancelPendingSettle(region);

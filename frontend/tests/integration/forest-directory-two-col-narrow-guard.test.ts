@@ -59,10 +59,8 @@ class FakeResizeObserver {
     // synchronously, and the observer's own `evaluate()`/`commitIfIdle()`
     // (useDeferredContainerBreakpoint.ts) apply the reading immediately
     // when `isAnyPanelResizing` is false (its default, unset here).
-    this.cb(
-      [{ contentRect: { width: currentWidthPx, height: 100 } } as unknown as ResizeObserverEntry],
-      this as unknown as ResizeObserver,
-    );
+    const entry = { target, contentRect: { width: currentWidthPx, height: 100 } } as ResizeObserverEntry; // the owner filters by target; the callback consumes width and height
+    this.cb([entry], this as unknown as ResizeObserver); // fake supplies only callback identity; native methods are not used
   }
   unobserve() {}
   disconnect() {}

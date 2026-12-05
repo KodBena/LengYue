@@ -59,18 +59,21 @@ import { fitColumns } from '../../src/state/table-column-fit';
 class FakeResizeObserver {
   static instances: FakeResizeObserver[] = [];
   callback: ResizeObserverCallback;
+  observedTarget: Element | null = null;
   constructor(callback: ResizeObserverCallback) {
     this.callback = callback;
     FakeResizeObserver.instances.push(this);
   }
-  observe() {}
+  observe(target: Element) {
+    this.observedTarget = target;
+  }
   unobserve() {}
   disconnect() {}
   fire(widthPx: number) {
-    this.callback(
-      [{ contentRect: { width: widthPx } } as ResizeObserverEntry],
-      this as unknown as ResizeObserver,
-    );
+    const target = this.observedTarget;
+    if (!target) throw new Error('cannot deliver a resize entry before observing a target');
+    const entry = { target, contentRect: { width: widthPx } } as ResizeObserverEntry; // callback consumes target ownership and contentRect.width
+    this.callback([entry], this as unknown as ResizeObserver); // fake supplies only callback identity; native methods are not used
   }
 }
 

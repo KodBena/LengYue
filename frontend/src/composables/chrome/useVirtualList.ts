@@ -39,6 +39,7 @@ import {
   type Ref,
   type ComputedRef,
 } from 'vue';
+import { requireSingleTargetResizeObserver, type SingleTargetResizeObserverOwner } from '../../lib/resize-observer-owner';
 
 export interface VirtualWindow<T> {
   /** Absolute index of the first rendered item. */
@@ -88,16 +89,16 @@ export function useVirtualList<T>(opts: UseVirtualListOptions<T>): UseVirtualLis
     });
   }
 
-  let resizeObs: ResizeObserver | null = null;
+  let resizeObs: SingleTargetResizeObserverOwner | null = null;
   onMounted(() => {
     const el = opts.containerRef.value;
     if (!el) return;
     el.addEventListener('scroll', onScroll, { passive: true });
-    resizeObs = new ResizeObserver(() => {
+    resizeObs = requireSingleTargetResizeObserver(() => {
       // Post-layout read inside the RO callback — no forced reflow.
       viewportH.value = el.clientHeight;
     });
-    resizeObs.observe(el);
+    resizeObs.setTarget(el);
     viewportH.value = el.clientHeight;
     scrollTop.value = el.scrollTop;
   });
@@ -105,7 +106,7 @@ export function useVirtualList<T>(opts: UseVirtualListOptions<T>): UseVirtualLis
   onUnmounted(() => {
     const el = opts.containerRef.value;
     if (el) el.removeEventListener('scroll', onScroll);
-    resizeObs?.disconnect();
+    resizeObs?.dispose();
     resizeObs = null;
   });
 

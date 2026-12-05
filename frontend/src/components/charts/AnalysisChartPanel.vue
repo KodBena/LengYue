@@ -10,6 +10,7 @@
 -->
 <script setup lang="ts">
 import { computed, ref, onMounted, onUnmounted } from 'vue';
+import { requireSingleTargetResizeObserver, type SingleTargetResizeObserverOwner } from '../../lib/resize-observer-owner';
 import BaseChart from './BaseChart.vue';
 import ChartPreviewBox from './ChartPreviewBox.vue';
 import { seriesHasData } from './chart-data';
@@ -74,7 +75,7 @@ const hasData = computed(() => seriesHasData(props.series));
 const PREVIEW_HIDE_BELOW_PX = 399;
 const contentEl = ref<HTMLElement | null>(null);
 const narrow = ref(false);
-let previewWidthObserver: ResizeObserver | null = null;
+let previewWidthObserver: SingleTargetResizeObserverOwner | null = null;
 
 onMounted(() => {
   const el = contentEl.value;
@@ -83,11 +84,11 @@ onMounted(() => {
   // on the observer's own layout-clean callback, never synchronously on a hot
   // path. A 0 width (the v-show-collapsed state) is treated as not-narrow; the
   // observer re-fires with the real width on re-expand.
-  previewWidthObserver = new ResizeObserver((entries) => {
+  previewWidthObserver = requireSingleTargetResizeObserver((entries) => {
     const w = entries[0]?.contentRect.width ?? 0;
     narrow.value = w > 0 && w <= PREVIEW_HIDE_BELOW_PX;
   });
-  previewWidthObserver.observe(el);
+  previewWidthObserver.setTarget(el);
 });
 
 // Resource ownership at mutation sites (frontend CLAUDE.md) + ADR-0010
@@ -95,7 +96,7 @@ onMounted(() => {
 // graph and MUST be released, or every mounted analysis panel leaks an observer
 // for the component's lifetime.
 onUnmounted(() => {
-  previewWidthObserver?.disconnect();
+  previewWidthObserver?.dispose();
   previewWidthObserver = null;
 });
 </script>

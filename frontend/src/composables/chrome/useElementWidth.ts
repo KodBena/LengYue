@@ -124,6 +124,7 @@
  * License: Public Domain (The Unlicense)
  */
 import { onUnmounted, ref, type Ref } from 'vue';
+import { requireSingleTargetResizeObserver, type SingleTargetResizeObserverOwner } from '../../lib/resize-observer-owner';
 
 export interface MeasuredElementWidth {
   /** Live content-box width in px. 0 before the first measurement. */
@@ -172,7 +173,7 @@ const STALE_POLL_INTERVAL_MS = 2000;
 
 export function useElementWidth(): MeasuredElementWidth {
   const widthPx = ref(0);
-  let observer: ResizeObserver | null = null;
+  let observer: SingleTargetResizeObserverOwner | null = null;
   let observedEl: Element | null = null;
   let settleRafId: number | null = null;
   let fontsReadyCancelled = false;
@@ -235,17 +236,17 @@ export function useElementWidth(): MeasuredElementWidth {
   }
 
   function observe(el: Element): void {
-    observer?.disconnect();
+    observer?.dispose();
     cancelSettleRemeasure();
     if (stalePollId !== null) clearInterval(stalePollId);
     observedEl = el;
     widthPx.value = measureContentBoxWidth(el);
-    observer = new ResizeObserver((entries) => {
+    observer = requireSingleTargetResizeObserver((entries) => {
       const w = entries[0]?.contentRect.width ?? 0;
       if (w === 0) return; // v-show-collapsed / unmeasured; not evidence of anything
       widthPx.value = w;
     });
-    observer.observe(el);
+    observer.setTarget(el);
     scheduleSettleRemeasure();
     // Stale-poll fallback (see this file's own header) — unconditional,
     // decoupled from ResizeObserver delivery, window.resize, AND the
@@ -256,7 +257,7 @@ export function useElementWidth(): MeasuredElementWidth {
   }
 
   function stop(): void {
-    observer?.disconnect();
+    observer?.dispose();
     observer = null;
     observedEl = null;
     cancelSettleRemeasure();
