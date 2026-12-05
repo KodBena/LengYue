@@ -8,11 +8,10 @@
  * License: Public Domain (The Unlicense)
  */
 import { RuleTester } from 'eslint';
-import { afterAll, describe, it } from 'vitest';
+import { describe, it } from 'vitest';
 import { errorMessageBoundary } from '../../../eslint-rules/error-message-boundary.js';
 
 // ESLint's RuleTester defaults to Mocha-style globals; wire it to vitest.
-RuleTester.afterAll = afterAll;
 RuleTester.describe = describe;
 RuleTester.it = it;
 RuleTester.itOnly = it.only;
