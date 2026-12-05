@@ -15,8 +15,8 @@
  * License: Public Domain (The Unlicense)
  */
 
-// @ts-ignore — @sabaki/sgf has no type declarations
 import { errorToMessage } from '../../lib/error-message';
+// @ts-ignore — @sabaki/sgf has no type declarations
 import sgf from '@sabaki/sgf';
 import { loadSgf } from '../../engine/sgf-loader';
 import { navigateTo } from '../../engine/navigator';
