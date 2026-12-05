@@ -11,7 +11,7 @@
 - Implementation: new `frontend/src/lib/request-counter-signal.ts`; `useMintDialogSignal.ts` and `board/usePassSignal.ts` delegate to independent factory instances while preserving `mintDialogRequestCount`, `requestMintDialog()`, `passRequestCount`, and `requestPass()`; `frontend/FILES.md` records the helper and adapters.
 - New Tier-3 witness: `frontend/tests/integration/request-counter-signal.test.ts` tests factory independence, runtime read-only enforcement, Vue watch delivery, and adapter independence. Existing mint-counter, keybinding-catalog, and pass-mid-game tests remain unchanged as additional witnesses.
 - Source census: the pre-change AST census and GitHub code search identified exactly the two duplicated source initializations in the modules now adapted; the committed diff removes both and adds one factory-owned `ref(0)`. GitHub code-search results after the branch commit still point to `main`, so they are baseline evidence, not a branch-head search result.
-- Verification: no local checkout is mounted. The workflow was extended in this WU to execute the new targeted Tier-3 integration test as a PR gate, alongside typecheck, lint, build, and the two existing VM regressions. The initial workflow run before that step was added passed its then-configured steps; the new workflow run is pending. The full configured Vitest suite remains a maintainer-run obligation before merge.
+- Verification: the updated `frontend-static-ci` workflow passed at PR head `542a1089f1406ace2da5cbbe43c882905c102b60` in run [47568374245](https://github.com/KodBena/LengYue/actions/runs/47568374245): both VM regressions, the new request-counter integration test, `vue-tsc -b`, ESLint, and production build all report success. No local checkout is mounted, so no local suite run is claimed. The full configured Vitest suite remains a maintainer-run obligation before merge.
 - No WU-02 checkbox has been changed. Do not mark complete until the behavior test and required suite verification are evidenced, the PR is merged, and the final source census/log are reconciled.
 
 ## Chronology
@@ -192,3 +192,13 @@
 - Workflow change commit: `8d19aa0fec97ef60287d93149489b2b79332338b`. This remains within the permitted frontend CI surface (ordinary targeted Vitest test); no browser/layout, GUI, documentation, classifier, token, or scheduled job was added.
 - This change triggers a new hosted workflow run at the updated PR head. Its targeted-test result is pending and must be inspected before any claim of behavior-test success.
 - The full configured `npm run test:run` suite remains required for the unit's final closure and is not added as a broad per-PR workflow job. No local test run is claimed.
+
+
+### 2026-12-05 — updated WU-02 PR gate passed
+
+- The expanded workflow run [47568374245](https://github.com/KodBena/LengYue/actions/runs/47568374245) completed successfully on PR head `542a1089f1406ace2da5cbbe43c882905c102b60`.
+- Its per-step results are all successful: locked dependency install; VM User Timing regression under `vmThreads`; VM User Timing regression under `vmForks`; the new `Request-counter signal contract` integration test; `npx vue-tsc -b`; `npx eslint .`; and `npm run build`.
+- This is the first run that actually executes the new Tier-3 request-counter test. The step result is green. The job-log download endpoint returned a 404 in this session, so no test count or detailed test stdout is claimed; the recorded evidence is GitHub's successful step and workflow conclusion.
+- The implementation and workflow changes are therefore covered by a passing hosted typecheck/lint/build gate and by a passing hosted execution of the new targeted integration test.
+- The full configured Vitest suite (`npm run test:run`) has not been run in this session and remains an explicit pre-merge requirement. No local test result is claimed.
+- PR #526 remains draft; WU-02 remains unchecked and unmerged.
