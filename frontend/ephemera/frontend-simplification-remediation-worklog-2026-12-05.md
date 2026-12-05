@@ -9,7 +9,7 @@
 - **Authoritative work order:** [frontend simplification remediation](../../docs/notes/audit/frontend-simplification-remediation-work-order-2026-12-05.md)
 - **Static-tooling dispatch:** [auditor-to-maintainer instructions](../../docs/dispatch/auditor-to-maintainer-frontend-static-tooling-2026-12-05.md)
 - **Local runner:** [run-static-remediation-audit.mjs](../scripts/run-static-remediation-audit.mjs)
-- **Latest branch revision at this checkpoint:** 988c0b0410295f24844eea8d8b06cd0f51c70aea (before the dispatch/worklog updates in this checkpoint; refresh from GitHub before resuming).
+- **Branch revision:** read the current PR #524 head before resuming; this log is append-only execution context, not a branch-ref authority.
 - **Application source state:** no application source changed; the new runner is a read-only collection script.
 - **Not run:** the static census, source tests, typecheck, lint, production build, and performance captures. This session had no local repository checkout; the available container has Node 22, while the frontend requires Node 26.x.
 - **Outstanding documentation proof:** the canonical documentation graph generator must be run from a full checkout using node tools/doc-graph/generate.mjs. The graph was not refreshed by this session.
