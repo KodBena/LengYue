@@ -334,3 +334,12 @@
 
 - **Second hosted run (run 166) and residual test migration:** after the SFC and wizard-click corrections, the full suite reported 310 files passed, 1 failed, 3 skipped; 3,774 tests passed, 1 failed, 8 skipped. The sole failure was `LearnPathModal-backdrop-guard.test.ts`, whose two backdrop gestures still dispatched `mousedown`. The migrated shell intentionally dispatches its close event only on completed `click`; the modal's existing `close()` phase guard remains unchanged. Both test gestures now use `click`, and the test's opening explanation describes the shared-shell contract rather than the removed local `mousedown` handler.
 - **Scope correction to the behavior disposition above:** the baseline interaction inventory is eleven modal SFCs using `mousedown` plus the separate setup wizard using `click`, not two modal consumers plus the wizard. The intentional normalization therefore changes the trigger boundary for all eleven dialogs. It does not change their close outcomes, cancellation/result policies, or phase guards. The reason is to make a *completed outside click* the single close gesture; a press or drag that never completes as a click no longer dismisses. The new negative `mousedown` witness and the migrated LearnPath in-flight guard test exercise that contract.
+
+### 2026-12-06 — WU-04 hosted verification passed
+
+- **Authoritative run:** [`frontend-static-ci` run 167](https://github.com/KodBena/LengYue/actions/runs/47581008236), on PR #528 head `98765b91e2e26e38bedbd104b55d38851e33413e`.
+- **Full configured Vitest suite:** 311 test files passed, 3 skipped (314 total); 3,775 tests passed, 8 skipped (3,783 total).
+- **Other gates:** VM User Timing regression (`vmThreads` and `vmForks`), request-counter signal contract, `npx vue-tsc -b`, ESLint, and production build all passed. The job completed successfully.
+- The production build emitted a non-fatal chunk-size advisory for the 3.24 MB minified application bundle (1.14 MB gzip). The build succeeded; this work unit did not investigate whether that advisory predates the branch.
+- No local test/typecheck/lint/build command is claimed: the session has no mounted LengYue checkout. The hosted CI run supplies verification for the source/test head above.
+- WU-04 remains unchecked because the draft PR has not been reviewed and merged. The work-order completion rule still applies; passing CI alone does not close the unit.
