@@ -45,6 +45,7 @@ vi.mock('../../src/services/analysis-persistence-service', async () => {
 import { loadSgf } from '../../src/engine/sgf-loader';
 import { addBoard, clearSystemMessages, resetWorkspace, store } from '../../src/store';
 import { analysisService } from '../../src/services/analysis-service';
+import { KataGoClient } from '../../src/engine/katago/katago-client';
 import { getActiveVariationPath } from '../../src/engine/util';
 import { resetFakeAnalysisPersistenceService } from '../fakes/analysis-persistence-service';
 import { useQueryTelemetry, __resetQueryTelemetryForTests } from '../../src/composables/useQueryTelemetry';
@@ -299,4 +300,17 @@ describe('AnalysisService subscribe-callback union narrowing (error packets)', (
     analysisService.restartActiveAnalyses();
     expect(ws.analysisQueries().length).toBe(queriesBefore);
   });
+
+  it('uses Error.message for clear-cache failures instead of the Error.toString prefix', async () => {
+    const sendCommand = vi.spyOn(KataGoClient.prototype, 'sendCommand')
+      .mockRejectedValue(new Error('cache unavailable'));
+    try {
+      await analysisService.clearCache();
+      const message = store.engine.messages.find(m => m.type === 'error');
+      expect(message?.text).toBe('Clear cache failed: cache unavailable');
+    } finally {
+      sendCommand.mockRestore();
+    }
+  });
+
 });

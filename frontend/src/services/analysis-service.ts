@@ -87,6 +87,7 @@ import {
   ENGINE_METRICS_TICK_MS,
   ENGINE_HEARTBEAT_POLL_MS,
 } from '../lib/timing';
+import { errorToMessage } from '../lib/error-message';
 import { i18n } from '../i18n';
 import { useQueryTelemetry } from '../composables/useQueryTelemetry';
 
@@ -655,7 +656,7 @@ export class AnalysisService {
         i18n.global.t(lookupCacheOn ? 'engine.clearCache.okButLookupCache' : 'engine.clearCache.ok'),
       );
     } catch (err) {
-      pushSystemMessage('error', i18n.global.t('engine.clearCache.failed', { error: String(err) }));
+      pushSystemMessage('error', i18n.global.t('engine.clearCache.failed', { error: errorToMessage(err) }));
     }
   }
 
