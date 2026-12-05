@@ -40,28 +40,7 @@ const modalClosePolicy: ModalClosePolicy = { kind: 'footer-button' };
 >
   <template #title>{{ $t('keybindings.resetAll.title') }}</template>
 
-<style scoped>
-.btn-cancel {
-  background: transparent;
-  border: 1px solid var(--border-3);
-  color: var(--text-0);
-  padding: var(--space-default) var(--space-medium);
-  border-radius: var(--radius-default);
-  cursor: pointer;
-}
-.btn-destructive {
-  background: transparent;
-  border: 1px solid var(--state-attention);
-  color: var(--state-attention);
-  padding: var(--space-default) var(--space-medium);
-  border-radius: var(--radius-default);
-  cursor: pointer;
-}
-.btn-destructive:hover {
-  background: var(--state-attention);
-  color: var(--surface-1);
-}
-</style>
+
   <template #default>
     <p>{{ $t('keybindings.resetAll.body') }}</p>
   </template>

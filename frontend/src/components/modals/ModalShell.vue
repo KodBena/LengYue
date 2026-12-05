@@ -60,7 +60,7 @@ const stackPosition = useModalKeyboard(
       v-if="props.open"
       class="modal-backdrop"
       :style="{ '--modal-stack-index': stackPosition.kind === 'active' ? stackPosition.index : 0 }"
-      @mousedown.self="emit('dismiss')"
+      @click.self="emit('dismiss')"
     >
       <section
         ref="dialogRef"

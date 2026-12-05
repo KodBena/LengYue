@@ -77,10 +77,14 @@ describe('ModalShell structure and accessibility', () => {
     expect(wrapper.find('.close-btn').exists()).toBe(false);
   });
 
-  it('routes close-button and backdrop dismissal through one event', async () => {
+  it('dismisses on close-button or completed backdrop click, not pointer-down or dialog content', async () => {
     const wrapper = mountShell();
-    await wrapper.get('.close-btn').trigger('click');
+    await wrapper.get('.modal-body').trigger('click');
     await wrapper.get('.modal-backdrop').trigger('mousedown');
+    expect(wrapper.emitted('dismiss')).toBeUndefined();
+
+    await wrapper.get('.close-btn').trigger('click');
+    await wrapper.get('.modal-backdrop').trigger('click');
     expect(wrapper.emitted('dismiss')).toHaveLength(2);
   });
 
