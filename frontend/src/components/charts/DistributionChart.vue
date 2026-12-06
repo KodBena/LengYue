@@ -19,7 +19,8 @@
   chart/resize-observer lifetime.
 
   License: Public Domain (The Unlicense)
---><script setup lang="ts">
+-->
+<script setup lang="ts">
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
 import * as echarts from 'echarts';
 import { ResizeObserverUnavailableError } from '../../lib/resize-observer-owner';
