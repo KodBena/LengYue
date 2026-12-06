@@ -3,15 +3,17 @@
 - Repository: KodBena/LengYue.
 - Current work unit: **WU-10 — HeatmapChart decomposition**.
 - **Branch:** `refactor/frontend-WU-10-heatmap-chart-decomposition`.
-- **Base:** exact `main` SHA `833feccf4b188b885b03aafefbd3aca13d36fffb` (WU-09 merge + documentation closeout).
-- **PR:** not opened yet.
-- **Current design:** analysis produces semantic `HeatmapCell` values only. A chart-owned pure projector converts those typed cells into ECharts category coordinates (Black upper triangle, White lower triangle); ECharts itself owns grid-to-pixel transformation and canvas drawing. The component remains the canvas host and effect/lifecycle wiring layer.
-- **Additional boundary:** zoom range is an absolute-ply range and should use `PlyIndex`, not an unqualified number tuple. ECharts callback arguments enter as `unknown`; only a validated heatmap-series event can become a typed cell interaction.
-- **Preserved behavior:** keep the ECharts canvas renderer, progressive rendering, `full > data > axes` update promotion, 250 ms coalescing, latest-props-at-flush behavior, `lazyUpdate`, resize eligibility, capped init retry, WU-05 ResizeObserver ownership, WU-06 ECharts owner, and cancel-before-dispose teardown. No per-cell DOM/SVG nodes or custom canvas engine.
-- **Validation constraint:** work is performed through the GitHub repository interface. No local checkout or runtime is available to this session; no local Vitest, typecheck, lint, build, browser or performance run is claimed.
-- **Performance disposition:** the structural work relocates the coordinate projection from packet-driven analysis recomputation into the chart’s throttled render path. Deterministic unit/render-count and mounted lifecycle witnesses are being added, but no paired browser profile can be produced in this environment. No quantitative speedup/regression claim will be made; the remaining ADR-0009 evidence status will be stated explicitly.
-- **WU-10 status:** in progress; the work-order checkbox remains `[ ]` pending implementation, witnesses, review, merge, and post-merge verification.
+- **Base:** exact `main` SHA `833feccf4b188b885b03aafefbd3aca13d36fffb`.
+- **Implementation commit:** `ce9fe9ed96bd405da2fa7650830d3c4958b70025` — shared semantic heatmap types, renderer options/event modules, source-port wiring, and analysis consumer migration.
+- **Witness commit:** `49157742cc0986394453d3349cf5564ea5935c94` — pure projection/event tests, interval-summary consumer updates, mounted ECharts option/update/lifecycle test, no-layout-read witness, and HeatmapChart render-count test.
+- **PR:** not yet opened; exact-head hosted CI is the next validation step.
+- **Design:** `useTriangularHeatmap` returns semantic `HeatmapCell` values only. `heatmap-chart-options.ts` owns the colour-dependent ECharts category-coordinate projection and typed full/data/axes option frames. `heatmap-chart-events.ts` validates unknown ECharts event envelopes before emitting a semantic cell interaction. ECharts retains grid-to-pixel projection and canvas drawing.
+- **Read-locality:** the panel passes one stable `HeatmapChartSource` port. HeatmapChart reads it only in its watchers and imperative updates; the parent template does not access the packet-driven computed result. The 250 ms throttle still reads the latest source snapshot at flush time.
+- **Preserved chart contract:** canvas renderer; `full > data > axes` promotion; 250 ms trailing coalescing; `lazyUpdate`; current categories/zoom semantics; progressive rendering; WU-05 ResizeObserver and WU-06 ECharts owner; capped init retry; cancel-before-dispose teardown; no per-cell DOM/SVG nodes.
+- **Validation state:** no local checkout/runtime is available. Local npm/Vitest/typecheck/lint/build/browser commands are not claimed. Hosted PR CI is pending. The render-count and no-synchronous-layout-read tests are deterministic witnesses, not a browser performance profile; no quantitative performance claim is made.
+- **WU-10 status:** in progress; the work-order checkbox remains `[ ]` pending exact-head CI, maintainer review, any requested live verification, merge, and post-merge CI.
 
+## Chronology
 ## Chronology
 
 ## Chronology
@@ -46,4 +48,17 @@
 - Split deterministic option construction / update patches from the SFC's Vue, timer, ECharts instance, and resize-observer effects. Keep theme reads in the component at the option boundary and pass resolved theme values into the pure builder.
 - Decode ECharts events at one `unknown` boundary; no raw `any` and no unchecked assertion to `HeatmapCell`.
 - Prove with pure projection/option/event tests, mounted ECharts option/update/lifecycle tests, a render-count guard (with a live positive control), and a client-dimension read-count witness showing that data/axes updates do not synchronously read layout. The only post-initialization size read should be at the ResizeObserver callback/resize boundary.
+
+
+
+### 2026-12-06 — WU-10 semantic and renderer boundary implemented
+
+- **Semantic contract:** moved `HeatmapCell` into `src/types/charts.ts`, alongside `HeatmapResult` and the stable `HeatmapChartSource.read()` port. `useTriangularHeatmap` now returns `cells: readonly HeatmapCell[]`; it no longer constructs ECharts tuples or swaps White's axes. Its one aggregation authority remains the source for both the chart panel and `useIntervalSummary`; the summary still looks up the producer's actual cell values rather than recomputing them.
+- **Renderer policy:** added `heatmap-chart-options.ts`. It owns the Black-upper / White-lower ECharts category-coordinate mapping, absolute-ply zoom-to-category-axis window, and typed full/data/axes option frames. ECharts still owns Cartesian grid-to-pixel transformation and canvas graphics; no second drawing engine or per-cell DOM nodes were added.
+- **Event boundary:** added `heatmap-chart-events.ts`. ECharts event input is `unknown`; the decoder verifies series identity, semantic cell shape/range, and that the emitted data tuple agrees with the cell's colour-dependent projection. Malformed/foreign events produce no host event. Click/hover/leave remain a closed interaction union.
+- **Read locality:** `MultiresolutionIntervalPanel` creates one stable `HeatmapChartSource` object over the computed analysis result and passes that object to HeatmapChart. Its template no longer reads the packet-driven result. HeatmapChart subscribes through effect-only watchers and reads the latest result at the throttled flush, so packet changes do not become component props or render dependencies.
+- **Preserved lifecycle/update semantics:** retained canvas `echarts.init`, progressive settings, `full > data > axes` mode promotion, 250 ms trailing throttle, latest-snapshot-at-flush behavior, `lazyUpdate`, resize eligibility, capped init retry, WU-05 observer/WU-06 ECharts ownership, and throttle cancel before disposal. The axes patch does not traverse cells or read layout; only initialization/retry and the observer callback inspect container dimensions.
+- **Tests added/updated:** pure coordinate/axis/option tests; event-decoder acceptance/rejection tests; live shared-cell interval-summary and no-parallel-recompute witnesses migrated to semantic cells; mounted ECharts consumer test covers canvas initialization, projected values, event forwarding/rejection, axes-only patch, data-only patch, simultaneous full/data/axes promotion, resize/disposal, and client-dimension read counts; render-count guard proves packet source changes redraw ECharts without invoking the component render function, with a prop-change positive control.
+- **File map:** registered both new chart modules and updated the descriptions of the semantic producer and interval-summary consumers.
+- **Performance evidence:** the deterministic render-count and no-layout-read witnesses cover the intended structural invariants. No live browser before/after profile is available in this execution environment; no quantitative performance improvement or non-regression claim is made. ADR-0009 live profile evidence remains explicitly unsubstantiated for maintainer-side review rather than being represented as captured.
 
