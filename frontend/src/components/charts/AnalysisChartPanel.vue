@@ -14,11 +14,13 @@ import { requireSingleTargetResizeObserver, type SingleTargetResizeObserverOwner
 import BaseChart from './BaseChart.vue';
 import ChartPreviewBox from './ChartPreviewBox.vue';
 import { seriesHasData } from './chart-data';
+import { normalizeChartSeries } from './chart-point';
+import type { ChartSeriesInput, ChartTooltipParam } from '../../types';
 import type { BoardSnapshot } from '../../engine/board-geometry';
 
 const props = defineProps<{
   label: string;
-  series: any[];
+  series: readonly ChartSeriesInput[];
   activeIndexAccessor?: () => number | null;
   zoomRange: [number, number];
   // Accessor (not a value) for the hover / position thumbnail, rendered by
@@ -45,7 +47,7 @@ const props = defineProps<{
   formatXTooltip?: (val: number) => string;
   /** Forwarded to BaseChart; full-tooltip override. See BaseChart's
    *  `tooltipFormatter` prop docs. */
-  tooltipFormatter?: (params: any[]) => string;
+  tooltipFormatter?: (params: readonly ChartTooltipParam[]) => string;
 }>();
 
 const expanded = ref(true);
@@ -57,7 +59,8 @@ const expanded = ref(true);
 // series it has nothing to plot) and an actual empty-state message —
 // replacing the framed-but-empty axes/grid entirely rather than
 // leaving them to render over nothing.
-const hasData = computed(() => seriesHasData(props.series));
+const normalizedSeries = computed(() => normalizeChartSeries(props.series));
+const hasData = computed(() => seriesHasData(normalizedSeries.value));
 
 // Responsive preview-hide WITHOUT a container query. `container-type:
 // inline-size` + `@container (max-width: …)` re-evaluated on every style flush,
@@ -121,7 +124,7 @@ onUnmounted(() => {
         </div>
         <BaseChart
           v-else
-          :series="series"
+          :series="normalizedSeries"
           :active="expanded"
           :active-index-accessor="activeIndexAccessor"
           :zoom-range="zoomRange"

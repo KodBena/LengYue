@@ -36,6 +36,8 @@
  */
 
 import type { MetricId } from '../types';
+import type { StabilityMetricAnchor, StabilityMetricResult, StabilityMetricUnavailableReason } from '../types/analysis';
+export type { StabilityMetricResult } from '../types/analysis';
 
 /** Sentinel for "extractor returned null at this packet". */
 export const UNKNOWN: unique symbol = Symbol('stability-trajectory-unknown');
@@ -149,37 +151,10 @@ export function valueAt<Q extends StabilityValue>(
   return t.changepoints[idx].value;
 }
 
-export interface StabilityMetricResult {
-  /** Stability score in [0, 1] where 1 = most stable. Semantics
-   *  varies per metric — see each metric function's docs:
-   *
-   *  - `anchoredAtVTerm`: fraction of [anchorV, V_max] log-V
-   *    matching the value at the V_term-or-lenient anchor.
-   *  - `anchoredAtVMax`: fraction of [V_term, V_max] log-V
-   *    matching the value at V_max ("did the final value
-   *    dominate the earlier window too?").
-   *  - `longestRunFraction`: log-V fraction of the window
-   *    occupied by the longest-held value (mode-fraction,
-   *    anchor-independent).
-   *  - `changeRateInverse`: `1 / (1 + nChanges/log(V_max/V_term))` —
-   *    volatility-flavoured (anchor-independent).
-   *
-   *  NaN when the metric is undefined for this trajectory (window
-   *  empty, no known values, etc.). */
-  value: number;
-  /** True iff value ≥ threshold and value is finite. */
-  isStable: boolean;
-  /** Anchor V for anchor-based metrics (V_term or the lenient
-   *  forward-fallback; V_max for the V_max-anchored variant). NaN
-   *  for anchor-independent metrics or when no anchor exists. */
-  anchorV: number;
-  /** Diagnostic: number of distinct-value transitions counted
-   *  inside the [V_term, V_upper] window (skipping UNKNOWN-bridging
-   *  pairs). Same definition across all metrics; computed once and
-   *  surfaced as an honest volatility companion to whatever
-   *  stability value the chosen metric reports. */
-  nChanges: number;
-}
+/**
+ * A metric result is either defined or unavailable for a named reason.
+ * Anchor absence is independently discriminated and never encoded as NaN.
+ */
 
 /**
  * Internal: walk the changepoint stream inside [V_term, V_upper],
@@ -232,6 +207,39 @@ function countChanges<Q extends StabilityValue>(
   return n;
 }
 
+function unavailableMetric(
+  reason: StabilityMetricUnavailableReason,
+  anchor: StabilityMetricAnchor,
+  nChanges: number,
+): StabilityMetricResult {
+  return { kind: 'unavailable', reason, isStable: false, anchor, nChanges };
+}
+
+function definedMetric(
+  value: number,
+  anchor: StabilityMetricAnchor,
+  nChanges: number,
+  threshold: number,
+): StabilityMetricResult {
+  if (!Number.isFinite(value)) throw new Error('stability metric produced a non-finite value');
+  return { kind: 'defined', value, isStable: value >= threshold, anchor, nChanges };
+}
+
+function metricWindowIsOpen(V_term: number, V_upper: number): boolean {
+  return Number.isFinite(V_term) && Number.isFinite(V_upper) && V_term > 0 && V_upper > V_term;
+}
+
+function hasKnownWindowValue<Q extends StabilityValue>(
+  t: StabilityTrajectory<Q>,
+  V_term: number,
+  V_upper: number,
+): boolean {
+  for (const segment of walkWindow(t, V_term, V_upper)) {
+    if (segment.value !== UNKNOWN && segment.next_V > segment.prev_V) return true;
+  }
+  return false;
+}
+
 /**
  * Log-V-weighted stability fraction over [anchorV, V_max], anchored
  * at value_at(V_term) — or, with the lenient-anchor fallback, at the
@@ -255,8 +263,8 @@ export function anchoredAtVTerm<Q extends StabilityValue>(
   const threshold = options.threshold ?? 0.97;
   const nChanges = countChanges(t, V_term, V_upper);
 
-  if (V_term <= 0 || V_upper <= V_term) {
-    return { value: NaN, isStable: false, anchorV: NaN, nChanges };
+  if (!metricWindowIsOpen(V_term, V_upper)) {
+    return unavailableMetric('window-not-open', { kind: 'unavailable', reason: 'window-not-open' }, nChanges);
   }
 
   // Anchor selection: prefer the value at V_term, but if that's
@@ -282,7 +290,7 @@ export function anchoredAtVTerm<Q extends StabilityValue>(
     }
   }
   if (target === UNKNOWN) {
-    return { value: NaN, isStable: false, anchorV: NaN, nChanges };
+    return unavailableMetric('no-anchor-value-at-v-term', { kind: 'unavailable', reason: 'no-anchor-value-at-v-term' }, nChanges);
   }
 
   let totalKnown = 0;
@@ -296,10 +304,10 @@ export function anchoredAtVTerm<Q extends StabilityValue>(
   }
 
   if (totalKnown <= 0) {
-    return { value: NaN, isStable: false, anchorV, nChanges };
+    return unavailableMetric('no-known-values-in-window', { kind: 'at', visits: anchorV }, nChanges);
   }
   const value = totalMatch / totalKnown;
-  return { value, isStable: value >= threshold, anchorV, nChanges };
+  return definedMetric(value, { kind: 'at', visits: anchorV }, nChanges, threshold);
 }
 
 /**
@@ -319,13 +327,13 @@ export function anchoredAtVMax<Q extends StabilityValue>(
   const threshold = options.threshold ?? 0.97;
   const nChanges = countChanges(t, V_term, V_upper);
 
-  if (V_term <= 0 || V_upper <= V_term) {
-    return { value: NaN, isStable: false, anchorV: NaN, nChanges };
+  if (!metricWindowIsOpen(V_term, V_upper)) {
+    return unavailableMetric('window-not-open', { kind: 'unavailable', reason: 'window-not-open' }, nChanges);
   }
 
   const target = valueAt(t, V_upper);
   if (target === UNKNOWN) {
-    return { value: NaN, isStable: false, anchorV: NaN, nChanges };
+    return unavailableMetric('no-value-at-v-max', { kind: 'unavailable', reason: 'no-value-at-v-max' }, nChanges);
   }
 
   let totalKnown = 0;
@@ -339,10 +347,10 @@ export function anchoredAtVMax<Q extends StabilityValue>(
   }
 
   if (totalKnown <= 0) {
-    return { value: NaN, isStable: false, anchorV: V_upper, nChanges };
+    return unavailableMetric('no-known-values-in-window', { kind: 'at', visits: V_upper }, nChanges);
   }
   const value = totalMatch / totalKnown;
-  return { value, isStable: value >= threshold, anchorV: V_upper, nChanges };
+  return definedMetric(value, { kind: 'at', visits: V_upper }, nChanges, threshold);
 }
 
 /**
@@ -361,8 +369,8 @@ export function longestRunFraction<Q extends StabilityValue>(
   const threshold = options.threshold ?? 0.97;
   const nChanges = countChanges(t, V_term, V_upper);
 
-  if (V_term <= 0 || V_upper <= V_term) {
-    return { value: NaN, isStable: false, anchorV: NaN, nChanges };
+  if (!metricWindowIsOpen(V_term, V_upper)) {
+    return unavailableMetric('window-not-open', { kind: 'not-applicable' }, nChanges);
   }
 
   const durations = new Map<Q, number>();
@@ -377,14 +385,14 @@ export function longestRunFraction<Q extends StabilityValue>(
   }
 
   if (totalKnown <= 0) {
-    return { value: NaN, isStable: false, anchorV: NaN, nChanges };
+    return unavailableMetric('no-known-values-in-window', { kind: 'not-applicable' }, nChanges);
   }
   let maxDuration = 0;
   for (const d of durations.values()) {
     if (d > maxDuration) maxDuration = d;
   }
   const value = maxDuration / totalKnown;
-  return { value, isStable: value >= threshold, anchorV: NaN, nChanges };
+  return definedMetric(value, { kind: 'not-applicable' }, nChanges, threshold);
 }
 
 /**
@@ -405,17 +413,20 @@ export function changeRateInverse<Q extends StabilityValue>(
   const threshold = options.threshold ?? 0.97;
   const nChanges = countChanges(t, V_term, V_upper);
 
-  if (V_term <= 0 || V_upper <= V_term) {
-    return { value: NaN, isStable: false, anchorV: NaN, nChanges };
+  if (!metricWindowIsOpen(V_term, V_upper)) {
+    return unavailableMetric('window-not-open', { kind: 'not-applicable' }, nChanges);
+  }
+  if (!hasKnownWindowValue(t, V_term, V_upper)) {
+    return unavailableMetric('no-known-values-in-window', { kind: 'not-applicable' }, nChanges);
   }
 
   const logWindow = Math.log(V_upper / V_term);
   if (logWindow <= 0) {
-    return { value: NaN, isStable: false, anchorV: NaN, nChanges };
+    return unavailableMetric('window-not-open', { kind: 'not-applicable' }, nChanges);
   }
   const rate = nChanges / logWindow;
   const value = 1 / (1 + rate);
-  return { value, isStable: value >= threshold, anchorV: NaN, nChanges };
+  return definedMetric(value, { kind: 'not-applicable' }, nChanges, threshold);
 }
 
 /**

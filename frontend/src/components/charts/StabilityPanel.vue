@@ -35,11 +35,10 @@ import {
   STABILITY_METRIC_EXPLANATIONS,
   DEFAULT_METRIC_ID,
 } from '../../lib/stability-trajectory';
-import type { ExtractorId, MetricId } from '../../types';
+import type { ChartPointObject, ChartTooltipParam, ChartSeriesInput, ExtractorId, MetricId } from '../../types';
 import { mutateBoard } from '../../store';
 import { navigateTo } from '../../engine/navigator';
 import { themeColor } from '../../utils/theme-color';
-import type { EnrichedSeries } from '../../composables/analysis/useEnrichedData';
 import { injectAnalysisContext } from '../../composables/analysis/useAnalysisContext';
 
 // Phase-0 projection seam: self-source from the injected AnalysisContext.
@@ -58,7 +57,7 @@ const selectionRange = ctx.selectionRange;
 const V_TERM = 20;
 
 // Default extractor: top1_move is the most-stable extractor in
-// practice and produces non-NaN fractions earliest in the search
+// practice and produces defined fractions earliest in the search
 // trajectory — useful as a starting view that "shows something"
 // even with light analysis.
 const selectedExtractor = ref<ExtractorId>(DEFAULT_EXTRACTOR_ID);
@@ -110,26 +109,33 @@ const helpTitle = computed(() => {
 
 const metrics = useStabilityMetrics(variationPath, selectedExtractor, selectedMetric);
 
-const series = computed<EnrichedSeries[]>(() => {
-  // Per-datum object shape: ECharts honours `value: [x, y]` as the
-  // chart coordinates and exposes the rest of the object to the
-  // tooltip formatter via `params[i].data`. Carrying nPackets and
-  // vMax alongside the fraction is what makes the diagnostic
-  // tooltip (below) possible.
-  const data = metrics.value.map(m => ({
-    value: [m.turn, Number.isNaN(m.fraction) ? null : m.fraction] as [number, number | null], // fix the 2-element literal to ECharts' tuple shape
-    nPackets: m.nPackets,
-    vMin: m.vMin,
-    vMax: m.vMax,
-    anchorV: m.anchorV,
-    nChanges: m.nChanges,
-  }));
+const series = computed<ChartSeriesInput[]>(() => {
+  const data: ChartPointObject[] = metrics.value.map((metric): ChartPointObject => {
+    const stability = {
+      nPackets: metric.nPackets,
+      vMin: metric.vMin,
+      vMax: metric.vMax,
+      anchor: metric.anchor,
+      nChanges: metric.nChanges,
+    };
+    if (metric.fraction.kind === 'defined') {
+      return {
+        value: [metric.turn, metric.fraction.value],
+        stability,
+      };
+    }
+    return {
+      value: [metric.turn, null],
+      absenceReason: metric.fraction.reason,
+      stability,
+    };
+  });
   return [{
     name: 'Stability',
-    data: data as unknown as [number, number | null][], // ECharts accepts per-point {value, ...extra} objects but its data type is narrower; the extra fields ride along for the tooltip formatter (the intervening unknown is for the structural mismatch)
+    data,
     // Data-series color, not chrome: reads the chart-series-locked
-    // '--accent-primary-canonical' (not '--accent-primary') so the
-    // high-contrast-text override can't silently recolor this line.
+    // canonical accent so the high-contrast-text override cannot
+    // silently recolor this line.
     color: themeColor('--accent-primary-canonical'),
   }];
 });
@@ -153,74 +159,50 @@ function formatXTooltip(val: number): string {
   return `Turn ${Math.round(val)}`;
 }
 
-// Custom diagnostic tooltip — surfaces n_packets, V_min, and V_max
-// so a NaN value on the chart has a self-evident reason. The
-// stability fraction is NaN under four genuinely-distinct
-// conditions (each gets a tailored explanation):
-//
-//   1. n_packets = 0           — no analysis packet ever arrived
-//   2. V_max < V_term          — trajectory too short to reach the
-//                                window's lower bound
-//   3. V_min > V_term          — anchor at V_term is undefined
-//                                (first observation already past it)
-//   4. else (NaN with packets) — anchor value at V_term was null
-//                                (extractor returned null there)
-//
-// Plus the valid-value case (5). All five render with consistent
-// wording so the user can tell "no signal" from "computation
-// blocked" at a glance.
-//
-// Colors stay on var(--text-0) (the body default per style.css and
-// the SPA's canonical popover convention; matches EngineQueueTooltip).
-// BaseChart's containerBackgroundColor handles the surrounding
-// surface-0 background; this formatter contributes the body only.
-function tooltipFormatter(params: any[]): string {
-  const item = params[0];
-  if (!item) return '';
-  const xVal = Array.isArray(item.value) ? item.value[0] : item.value;
-  const yVal = Array.isArray(item.value) ? item.value[1] : item.value;
-  const nPackets = item.data?.nPackets ?? 0;
-  const vMin = item.data?.vMin ?? 0;
-  const vMax = item.data?.vMax ?? 0;
-  const anchorV = item.data?.anchorV ?? NaN;
-  const nChanges = item.data?.nChanges ?? 0;
+// Diagnostic tooltip reads the point's explicit absence reason and
+// carried metric metadata. It does not infer a cause from V_min/V_max.
+function tooltipFormatter(params: readonly ChartTooltipParam[]): string {
+  const point = params[0]?.point;
+  if (!point) return '';
+  const metadata = point.metadata.stability;
+  if (!metadata) throw new Error('StabilityPanel tooltip received a point without stability metadata');
 
   let valueLine: string;
   let anchorNote = '';
-  if (typeof yVal === 'number' && !Number.isNaN(yVal)) {
-    valueLine = `<b>${yVal.toFixed(3)}</b>`;
-    // Anchor-based metrics may shift anchorV forward when V_term's
-    // value is UNKNOWN (anchored_at_v_term's lenient fallback) or
-    // pin to V_max (anchored_at_v_max). Anchor-independent metrics
-    // (longest_run, change_rate) report NaN — no note.
-    if (Number.isFinite(anchorV) && anchorV !== V_TERM) {
-      anchorNote = ` <span style="opacity: 0.7;">(anchored at V=${anchorV})</span>`;
+  if (point.y !== null) {
+    valueLine = `<b>${point.y.toFixed(3)}</b>`;
+    if (metadata.anchor.kind === 'at' && metadata.anchor.visits !== V_TERM) {
+      anchorNote = ` <span style="opacity: 0.7;">(anchored at V=${metadata.anchor.visits})</span>`;
     }
-  } else if (nPackets === 0) {
-    valueLine = `no analysis (engine has not reached this turn)`;
-  } else if (vMax < V_TERM) {
-    valueLine = `trajectory too short (V_max ${vMax} &lt; V_term ${V_TERM})`;
-  } else if (vMin > V_TERM) {
-    valueLine = `first packet at V=${vMin}, after V_term ${V_TERM}`;
   } else {
-    // Metric-undefined-on-this-trajectory bucket: for anchored
-    // metrics, all observations in the window were UNKNOWN; for
-    // anchor-independent metrics, the same condition or the
-    // window collapsed to a single point. Same wording either way.
-    valueLine = `metric undefined (no usable observations in window)`;
+    switch (point.absenceReason) {
+      case 'no-analysis-packets':
+        valueLine = 'no analysis (engine has not reached this turn)';
+        break;
+      case 'window-not-open':
+        valueLine = `metric window not open (V_max ${metadata.vMax}, V_term ${V_TERM})`;
+        break;
+      case 'no-anchor-value-at-v-term':
+        valueLine = `no known anchor value at or after V_term ${V_TERM}`;
+        break;
+      case 'no-value-at-v-max':
+        valueLine = 'final value at V_max is unknown';
+        break;
+      case 'no-known-values-in-window':
+        valueLine = 'metric undefined (no usable observations in window)';
+        break;
+      default:
+        throw new Error('StabilityPanel received a null point without an absence reason');
+    }
   }
 
-  // Always-shown diagnostic line: packet count, V range, and the
-  // raw transition count inside the window. nChanges is useful
-  // regardless of which metric is selected — it's the "how many
-  // times the value actually changed" companion.
-  const rangeLine = nPackets === 0
-    ? `0 packets`
-    : `${nPackets} packet${nPackets === 1 ? '' : 's'}, V ∈ [${vMin}, ${vMax}], ${nChanges} transition${nChanges === 1 ? '' : 's'}`;
+  const rangeLine = metadata.nPackets === 0
+    ? '0 packets'
+    : `${metadata.nPackets} packet${metadata.nPackets === 1 ? '' : 's'}, V ∈ [${metadata.vMin}, ${metadata.vMax}], ${metadata.nChanges} transition${metadata.nChanges === 1 ? '' : 's'}`;
 
   return `
     <div style="line-height: 1.4; padding: var(--space-tight);">
-      <b style="font-size: var(--text-body);">Turn ${Math.round(xVal)}</b>
+      <b style="font-size: var(--text-body);">Turn ${Math.round(point.x)}</b>
       <div style="margin-top: 4px;">Stability: ${valueLine}${anchorNote}</div>
       <div style="margin-top: 2px; font-size: var(--text-small);">${rangeLine}</div>
     </div>

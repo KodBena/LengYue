@@ -17,7 +17,7 @@ import {
   type ForestChartConfig,
   type ForestChartHandle,
 } from '../../src/composables/analysis/useEChartsForestRender';
-import type { CardId } from '../../src/types';
+import type { CardId, CanonicalChartSeries } from '../../src/types';
 import type { EChartsTreeNode, NodePayload } from '../../src/types/charts';
 import { installRenderEnvStubs, removeRenderEnvStubs } from './render-count/jsdom-stubs';
 
@@ -67,6 +67,14 @@ let priorResizeObserver: PropertyDescriptor | undefined;
 let priorClientWidth: PropertyDescriptor | undefined;
 let priorClientHeight: PropertyDescriptor | undefined;
 const charts: FakeChart[] = [];
+
+const SERIES: readonly CanonicalChartSeries[] = [{
+  name: 'series',
+  points: [
+    { x: 0, y: 1, metadata: {} },
+    { x: 1, y: 2, metadata: {} },
+  ],
+}];
 
 function makeChart(): FakeChart {
   return {
@@ -126,7 +134,7 @@ afterEach(() => {
 describe('ECharts instance ownership consumers', () => {
   it('BaseChart releases its chart and resize subscription, then remounts with a fresh pair', async () => {
     const first = track(mount(BaseChart, {
-      props: { series: [{ name: 'series', data: [[0, 1], [1, 2]] }] },
+      props: { series: SERIES },
     }));
     await flushPromises();
 
@@ -142,7 +150,7 @@ describe('ECharts instance ownership consumers', () => {
     expect(charts[0].resize).toHaveBeenCalledTimes(1);
 
     const second = track(mount(BaseChart, {
-      props: { series: [{ name: 'series', data: [[0, 1], [1, 2]] }] },
+      props: { series: SERIES },
     }));
     await flushPromises();
     expect(charts).toHaveLength(2);

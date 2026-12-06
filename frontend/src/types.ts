@@ -12,6 +12,7 @@
  *   - `types/game.ts`         — Go value objects, game-tree state, game-coupled brands.
  *   - `types/engine.ts`       — engine-connection state (EngineState / EngineInfo / metrics).
  *   - `types/analysis-env.ts` — analysis-palette / analysis-environment vocabulary.
+ *   - `types/analysis.ts`    — typed per-turn analysis metric values and absence reasons.
  *   - `types/charts.ts`      — component-independent chart data contracts shared across analysis composables and rendering adapters.
  *   - `types/knobs.ts`        — knob-registry substrate vocabulary.
  *   - `types/qeubo.ts`        — qEUBO calibration domain + `QeuboError` + bookmarks.
@@ -161,11 +162,35 @@ export type {
   AnalysisEnvironment,
 } from './types/analysis-env';
 
+// ── Per-turn analysis result values ────────────────────────────────────────────
+export type {
+  StabilityMetricUnavailableReason,
+  StabilityAnchorUnavailableReason,
+  StabilityMetricAnchor,
+  StabilityMetricResult,
+  StabilityPointAbsenceReason,
+  StabilityFraction,
+} from './types/analysis';
+
 // ── Shared chart contracts (component-independent) ────────────────────────────
 export type {
   DistributionSeries,
   NodePayload,
   EChartsTreeNode,
+  ChartPointAbsenceReason,
+  ChartPointItemStyle,
+  StabilityChartPointMetadata,
+  ChartPointMetadata,
+  ChartPointTuple,
+  ChartPointObjectWithValue,
+  ChartPointObjectWithoutValue,
+  ChartPointObject,
+  ChartPointInput,
+  ChartSeriesInput,
+  CanonicalChartPointBase,
+  CanonicalChartPoint,
+  CanonicalChartSeries,
+  ChartTooltipParam,
 } from './types/charts';
 
 // ── Knob-registry substrate vocabulary ────────────────────────────────────────

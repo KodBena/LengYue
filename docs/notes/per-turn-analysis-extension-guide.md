@@ -148,9 +148,13 @@ shape doesn't prohibit this, it just hasn't been needed yet.
 
 A stability metric is a function over the trajectory:
 `(t: StabilityTrajectory<Q>, V_term: number, options?) =>
-StabilityMetricResult`. Returns `value ∈ [0, 1]` (1 = most
-stable per the metric's semantics) plus diagnostic fields
-(`anchorV`, `nChanges`, `isStable`).
+StabilityMetricResult`. Returns a discriminated `defined` /
+`unavailable` result. A defined result carries a finite `value ∈ [0, 1]`,
+`isStable`, and an explicit `anchor`; an unavailable result carries a
+closed reason (for example, `window-not-open` or
+`no-known-values-in-window`). Anchor state is independently typed as a
+visit count, `not-applicable`, or unavailable for a named reason. No NaN
+sentinel is part of the metric contract.
 
 Recipe:
 

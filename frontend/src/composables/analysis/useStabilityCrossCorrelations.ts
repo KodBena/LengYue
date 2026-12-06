@@ -37,8 +37,8 @@ export interface CorrelationMatrix {
   /** Human-readable labels per id (parallel to ids). */
   labels: string[];
   /** matrix[i][j] = correlation of ids[i] against ids[j]. Symmetric;
-   *  diagonal is { value: 1, n: count-of-finite-entries-in-that-series }
-   *  when the series itself is non-empty. */
+   *  diagonal is 1 only when at least two valid, non-constant samples exist;
+   *  otherwise it carries the same explicit undefined reason as any cell. */
   matrix: CorrelationResult[][];
 }
 
@@ -65,16 +65,16 @@ function computeSeries(
   metricFn: (typeof STABILITY_METRICS) extends ReadonlyMap<MetricId, infer F> ? F : never,
   vTerm: number,
   threshold: number,
-): number[] {
-  const out: number[] = new Array(path.length);
+): (number | null)[] {
+  const out: (number | null)[] = new Array(path.length);
   for (let i = 0; i < path.length; i++) {
     const trajectory = stabilityTrajectoryStore.getTrajectory(rawKey, extractorId, path[i]);
     if (!trajectory) {
-      out[i] = NaN;
+      out[i] = null;
       continue;
     }
-    const { value } = metricFn(trajectory, vTerm, { threshold });
-    out[i] = value;
+    const result = metricFn(trajectory, vTerm, { threshold });
+    out[i] = result.kind === 'defined' ? result.value : null;
   }
   return out;
 }
@@ -82,15 +82,15 @@ function computeSeries(
 function buildMatrix<Id extends string>(
   ids: Id[],
   labels: string[],
-  seriesById: Map<Id, number[]>,
+  seriesById: Map<Id, (number | null)[]>,
 ): CorrelationMatrix {
   // Compute every cell. Pearson is symmetric so the lower-triangle-
   // only optimisation is tempting, but mirroring requires that the
   // earlier row already be allocated — which doesn't hold during
   // row-major iteration when reading matrix[j][i] for j > i. With
   // 6×6 and 4×4 matrices the redundant work is ~25 extra Pearson
-  // calls, each O(turns) — trivial. Diagonal cells get r=1 (or
-  // NaN if the series is constant — zero variance is undefined).
+  // calls, each O(turns) — trivial. Diagonal cells are 1 only when Pearson
+  // is defined; constant or undersampled series retain typed undefined reasons.
   const matrix: CorrelationResult[][] = new Array(ids.length);
   for (let i = 0; i < ids.length; i++) {
     matrix[i] = new Array(ids.length);
@@ -123,7 +123,7 @@ export function useStabilityCrossCorrelations(
       id => STABILITY_EXTRACTOR_LABELS.get(id) ?? id,
     );
     const metricFn = STABILITY_METRICS.get(fixedMetric);
-    const extractorSeries = new Map<ExtractorId, number[]>();
+    const extractorSeries = new Map<ExtractorId, (number | null)[]>();
     if (metricFn) {
       for (const id of extractorIds) {
         extractorSeries.set(id, computeSeries(path, rawKey, id, metricFn, vTerm, threshold));
@@ -137,7 +137,7 @@ export function useStabilityCrossCorrelations(
     const metricLabels = metricIds.map(
       id => STABILITY_METRIC_LABELS.get(id) ?? id,
     );
-    const metricSeries = new Map<MetricId, number[]>();
+    const metricSeries = new Map<MetricId, (number | null)[]>();
     for (const id of metricIds) {
       const fn = STABILITY_METRICS.get(id);
       if (!fn) {

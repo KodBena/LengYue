@@ -32,6 +32,7 @@ import { STABILITY_EXTRACTOR_LABELS, DEFAULT_EXTRACTOR_ID } from '../../engine/a
 import { STABILITY_METRIC_LABELS, DEFAULT_METRIC_ID } from '../../lib/stability-trajectory';
 import { injectAnalysisContext } from '../../composables/analysis/useAnalysisContext';
 import type { ExtractorId, MetricId } from '../../types';
+import type { CorrelationResult } from '../../lib/correlation';
 
 // Phase-0 projection seam: self-source the variation path from the
 // injected AnalysisContext rather than a prop.
@@ -62,10 +63,11 @@ const correlations = useStabilityCrossCorrelations(
  * Cell tint for a correlation value. Sign drives hue (blue=positive,
  * red=negative); magnitude drives alpha (zero correlation → fully
  * transparent, |r|=1 → fully saturated). Returns an rgba() that
- * lays over the panel's --surface-0 base. NaN cells get no tint.
+ * lays over the panel's --surface-0 base. Undefined cells get no tint.
  */
-function cellStyle(r: number): Record<string, string> {
-  if (!Number.isFinite(r)) return { background: 'transparent' };
+function cellStyle(result: CorrelationResult): Record<string, string> {
+  if (result.kind === 'undefined') return { background: 'transparent' };
+  const r = result.value;
   const alpha = Math.min(1, Math.abs(r)) * 0.55;
   if (r >= 0) {
     return { background: `rgba(60, 130, 220, ${alpha})` };
@@ -73,20 +75,21 @@ function cellStyle(r: number): Record<string, string> {
   return { background: `rgba(220, 70, 70, ${alpha})` };
 }
 
-function formatCell(r: number): string {
-  if (!Number.isFinite(r)) return '—';
+function formatCell(result: CorrelationResult): string {
+  if (result.kind === 'undefined') return '—';
   // Two decimals is the standard correlation-matrix resolution;
   // a leading sign for negative values keeps the column widths
   // aligned with positives.
-  const s = r.toFixed(2);
-  return r >= 0 ? `+${s}` : s;
+  const s = result.value.toFixed(2);
+  return result.value >= 0 ? `+${s}` : s;
 }
 
-function cellTitle(r: number, n: number, rowLabel: string, colLabel: string): string {
-  if (!Number.isFinite(r)) {
-    return `${rowLabel} × ${colLabel}: undefined (insufficient data, n=${n})`;
+function cellTitle(result: CorrelationResult, rowLabel: string, colLabel: string): string {
+  if (result.kind === 'undefined') {
+    const reason = result.reason === 'insufficient-pairs' ? 'insufficient data' : 'zero variance';
+    return `${rowLabel} × ${colLabel}: undefined (${reason}, n=${result.n})`;
   }
-  return `${rowLabel} × ${colLabel}: r = ${r.toFixed(3)}, n = ${n}`;
+  return `${rowLabel} × ${colLabel}: r = ${result.value.toFixed(3)}, n=${result.n}`;
 }
 
 /**
@@ -160,9 +163,9 @@ function diagonalN(matrix: CorrelationMatrix, idx: number): number {
               <td
                 v-for="(cell, j) in correlations.extractor.matrix[i]"
                 :key="`ec-${i}-${j}`"
-                :style="cellStyle(cell.value)"
-                :title="cellTitle(cell.value, cell.n, correlations.extractor.labels[i], correlations.extractor.labels[j])"
-              >{{ formatCell(cell.value) }}</td>
+                :style="cellStyle(cell)"
+                :title="cellTitle(cell, correlations.extractor.labels[i], correlations.extractor.labels[j])"
+              >{{ formatCell(cell) }}</td>
             </tr>
           </tbody>
         </table>
@@ -190,9 +193,9 @@ function diagonalN(matrix: CorrelationMatrix, idx: number): number {
               <td
                 v-for="(cell, j) in correlations.metric.matrix[i]"
                 :key="`mc-${i}-${j}`"
-                :style="cellStyle(cell.value)"
-                :title="cellTitle(cell.value, cell.n, correlations.metric.labels[i], correlations.metric.labels[j])"
-              >{{ formatCell(cell.value) }}</td>
+                :style="cellStyle(cell)"
+                :title="cellTitle(cell, correlations.metric.labels[i], correlations.metric.labels[j])"
+              >{{ formatCell(cell) }}</td>
             </tr>
           </tbody>
         </table>

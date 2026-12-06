@@ -76,7 +76,8 @@ import {
   isColorVisibleInMode,
   DELTA_VIEW_MODE_LABEL,
 } from '../../composables/analysis/useDeltaViewMode';
-import type { ColorMoveIndex } from '../../types';
+import type { ChartPointObject, ChartSeriesInput, ColorMoveIndex } from '../../types';
+import { chartTuple } from './chart-point';
 
 // Phase-0 projection seam: self-source from the injected AnalysisContext
 // rather than prop-drilled slices. activeMergedIndex keeps its own
@@ -118,100 +119,57 @@ const modeTitle = computed(() =>
 // (render-coupling postmortem, 2026-05-29).
 const { getPreview, showPreview, reset } = usePreviewSnapshot(boardId);
 
-// Re-index each side's colour-local data onto a shared
-// parity-interleaved x-axis: black move K → x=2K, white
-// move K → x=2K+1. Mistake-finder dots ride on the same
-// chart as a scatter series whose datums carry per-point
-// itemStyle (severity-gradient hue / always-red for unpunished)
-// and symbolSize (severity-scaled / fixed-larger for unpunished).
-// `any[]` because the scatter series carries fields (type,
-// showPoints, per-datum object datums) that don't fit
-// EnrichedSeries's tighter line-only shape; BaseChart's prop
-// is `any[]` anyway, so the loosening doesn't propagate.
-const mergedSeries = computed<any[]>(() => {
-  const out: any[] = [];
-  // Colour is applied here (presentation), not in the data projection.
-  // Reads through effectiveBlack/WhiteSeries (seriesForMode), not
-  // blackSeries/whiteSeries directly: in a per-colour mode the hidden
-  // colour's array is [] here, so its line is absent from the ECharts
-  // option this chart renders — the same projection colorAt (below)
-  // reads for click dispatch, per the header comment's ADR-0000 note.
-  // In 'shared' mode effectiveBlack/WhiteSeries ARE blackSeries.value /
-  // whiteSeries.value (reference-equal, per seriesForMode's contract),
-  // so this loop's output is unchanged from before this feature.
-  for (const s of effectiveBlackSeries.value) {
+// Re-index each side's colour-local data onto a shared parity-interleaved
+// x-axis. Mistake scatter points retain their explicit per-point style.
+const mergedSeries = computed<ChartSeriesInput[]>(() => {
+  const out: ChartSeriesInput[] = [];
+  for (const series of effectiveBlackSeries.value) {
     out.push({
-      ...s,
+      name: series.name,
       color: themeColor('--player-black'),
-      data: s.data.map(([k, v]) => [2 * k, v] as [number, number | null]), // fix the 2-element literal to ECharts' tuple-data shape
+      data: series.data.map(([k, value]) => chartTuple(2 * k, value)),
     });
   }
-  for (const s of effectiveWhiteSeries.value) {
+  for (const series of effectiveWhiteSeries.value) {
     out.push({
-      ...s,
+      name: series.name,
       color: themeColor('--player-white'),
-      data: s.data.map(([k, v]) => [2 * k + 1, v] as [number, number | null]), // fix the 2-element literal to ECharts' tuple-data shape
+      data: series.data.map(([k, value]) => chartTuple(2 * k + 1, value)),
     });
   }
   const visibleMistakes = mistakes.value.filter(m => {
     // Per-color filter: when the user hides "Black Delta" or
     // "White Delta" via the chart legend, the corresponding dots
-    // disappear too. Pedagogy framing (per the project author's
-    // 2026-05-28 clarification): a stronger player reviewing a
-    // weaker student's game doesn't need their own mistakes
-    // surfaced — but the un-punished-by-opponent class still
-    // composes correctly because un-punished is a property of
-    // the move at ply P (not its follow-up); hiding the
-    // opponent's chart doesn't change which of *your* mistakes
-    // they failed to punish, only the visual reminder of theirs.
+    // disappear too. The un-punished class is a property of the move,
+    // not its follow-up, so the two colour-local filters stay aligned.
     if (m.color === 'B' && globalLegendState['Black Delta'] === false) return false;
     if (m.color === 'W' && globalLegendState['White Delta'] === false) return false;
-    // Per-colour view-mode filter: a hidden colour's mistake dots would
-    // otherwise render with no click semantics under that colour (colorAt
-    // never resolves them once effectiveBlack/WhiteSeries excludes the
-    // colour), which reads as a broken dot rather than a deliberate view.
-    // No-op in 'shared' mode (isColorVisibleInMode returns true for both
-    // colours there), so shared-mode output is unaffected.
-    if (!isColorVisibleInMode(mode.value, m.color)) return false;
-    return true;
+    // A hidden colour's dots would have no click semantics under that
+    // colour because colorAt resolves only the currently visible series.
+    // Shared mode keeps both colours visible.
+    return isColorVisibleInMode(mode.value, m.color);
   });
   if (visibleMistakes.length > 0) {
     const blackRing = themeColor('--player-black');
     const whiteRing = themeColor('--player-white');
+    const data: ChartPointObject[] = visibleMistakes.map((m): ChartPointObject => ({
+      value: [m.ply, m.deltaValue],
+      itemStyle: {
+        color: m.unpunished
+          ? '#ff2828'
+          : `hsla(35, 95%, 55%, ${0.45 + 0.55 * m.severity})`,
+        borderColor: m.color === 'B' ? blackRing : whiteRing,
+        borderWidth: m.unpunished ? 3 : 2,
+      },
+      symbolSize: m.unpunished ? 14 : 8 + 6 * m.severity,
+    }));
     out.push({
       name: 'Mistakes',
       type: 'scatter',
-      // showPoints: true gives BaseChart's series mapping a 'circle'
-      // symbol at series level — required because scatter series
-      // would otherwise inherit the line-default `symbol: 'none'`
-      // and render no dots. Per-datum symbolSize and itemStyle
-      // override the series-level defaults below.
+      // Scatter defaults to a hidden line symbol in BaseChart; this enables dots.
       showPoints: true,
-      // z above the lines so dots aren't occluded by overlapping
-      // segments.
       z: 10,
-      data: visibleMistakes.map(m => ({
-        value: [m.ply, m.deltaValue],
-        itemStyle: {
-          // Fill: severity-gradient warm orange/amber by default;
-          // bright red when un-punished (the consecutive user-
-          // mistake → opponent-mistake pattern the pedagogy note
-          // demands surface with emphasis the user cannot
-          // accidentally hide).
-          color: m.unpunished
-            ? '#ff2828'
-            : `hsla(35, 95%, 55%, ${0.45 + 0.55 * m.severity})`,
-          // Outer ring identifies the player whose mistake it is
-          // (themeColor() reads the live --player-black / --player-white
-          // tokens — they're tuned to be legible against the chart
-          // background). Un-punished gets a thicker ring so the
-          // player-identity signal stays visible alongside the
-          // alert-red fill.
-          borderColor: m.color === 'B' ? blackRing : whiteRing,
-          borderWidth: m.unpunished ? 3 : 2,
-        },
-        symbolSize: m.unpunished ? 14 : 8 + 6 * m.severity,
-      })),
+      data,
     });
   }
   return out;

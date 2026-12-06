@@ -9,6 +9,7 @@
  * License: Public Domain (The Unlicense).
  */
 import type { CardId, CardTreeExpandKey } from './ids';
+import type { StabilityMetricAnchor, StabilityPointAbsenceReason } from './analysis';
 
 /** Series data accepted by the generic distribution-chart component. */
 export interface DistributionSeries {
@@ -37,4 +38,91 @@ export interface EChartsTreeNode {
   label?: Record<string, unknown>;
   symbolSize?: number;
   payload: NodePayload;
+}
+
+
+/** Named reason attached to an object-form chart point whose Y value is absent. */
+export type ChartPointAbsenceReason = 'source-value-absent' | StabilityPointAbsenceReason;
+
+/** The supported per-datum ECharts style subset used by chart producers. */
+export interface ChartPointItemStyle {
+  readonly color?: string;
+  readonly borderColor?: string;
+  readonly borderWidth?: number;
+}
+
+/** Diagnostic payload rendered by the StabilityPanel tooltip. */
+export interface StabilityChartPointMetadata {
+  readonly nPackets: number;
+  readonly vMin: number;
+  readonly vMax: number;
+  readonly anchor: StabilityMetricAnchor;
+  readonly nChanges: number;
+}
+
+/** Explicit metadata accepted on object-form points. */
+export interface ChartPointMetadata {
+  readonly itemStyle?: ChartPointItemStyle;
+  readonly symbolSize?: number;
+  readonly stability?: StabilityChartPointMetadata;
+}
+
+/** Null tuple Y has the single meaning source-value-absent; object gaps carry specific reasons. */
+export type ChartPointTuple = readonly [x: number, y: number | null];
+
+/** Object point with a defined Y coordinate. */
+export type ChartPointObjectWithValue = ChartPointMetadata & {
+  readonly value: readonly [x: number, y: number];
+  readonly absenceReason?: never;
+};
+
+/** Object point with an absent Y coordinate and an explicit reason. */
+export type ChartPointObjectWithoutValue = ChartPointMetadata & {
+  readonly value: readonly [x: number, y: null];
+  readonly absenceReason: ChartPointAbsenceReason;
+};
+
+/** Closed set of chart datum forms accepted at the chart adapter boundary. */
+export type ChartPointObject = ChartPointObjectWithValue | ChartPointObjectWithoutValue;
+export type ChartPointInput = ChartPointTuple | ChartPointObject;
+
+/** Series contract accepted from analysis and review chart producers. */
+export interface ChartSeriesInput {
+  readonly name: string;
+  readonly data: readonly ChartPointInput[];
+  readonly color?: string;
+  readonly type?: 'line' | 'scatter';
+  readonly showPoints?: boolean;
+  readonly z?: number;
+}
+
+/** Shared coordinates/metadata for a canonical chart point. */
+export interface CanonicalChartPointBase {
+  readonly x: number;
+  readonly metadata: ChartPointMetadata;
+}
+
+/**
+ * Canonical point union: a null Y can never exist without a closed absence
+ * reason. Consumers narrow the reason through the Y discriminator.
+ */
+export type CanonicalChartPoint =
+  | (CanonicalChartPointBase & { readonly y: number; readonly absenceReason?: never })
+  | (CanonicalChartPointBase & { readonly y: null; readonly absenceReason: ChartPointAbsenceReason });
+
+/** Canonical series passed to BaseChart after the single input decoder. */
+export interface CanonicalChartSeries {
+  readonly name: string;
+  readonly points: readonly CanonicalChartPoint[];
+  readonly color?: string;
+  readonly type?: 'line' | 'scatter';
+  readonly showPoints?: boolean;
+  readonly z?: number;
+}
+
+/** Custom tooltip arguments are resolved to canonical points before reaching consumers. */
+export interface ChartTooltipParam {
+  readonly seriesName: string;
+  readonly marker: string;
+  readonly point: CanonicalChartPoint;
 }
