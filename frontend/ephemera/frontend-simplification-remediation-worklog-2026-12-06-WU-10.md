@@ -4,13 +4,15 @@
 - Current work unit: **WU-10 — HeatmapChart decomposition**.
 - **Branch:** `refactor/frontend-WU-10-heatmap-chart-decomposition`.
 - **Base:** exact `main` SHA `833feccf4b188b885b03aafefbd3aca13d36fffb`.
+- **PR:** [#534](https://github.com/KodBena/LengYue/pull/534), draft, targeting `main`.
 - **Implementation commit:** `ce9fe9ed96bd405da2fa7650830d3c4958b70025` — shared semantic heatmap types, renderer options/event modules, source-port wiring, and analysis consumer migration.
 - **Witness commit:** `49157742cc0986394453d3349cf5564ea5935c94` — pure projection/event tests, interval-summary consumer updates, mounted ECharts option/update/lifecycle test, no-layout-read witness, and HeatmapChart render-count test.
-- **PR:** not yet opened; exact-head hosted CI is the next validation step.
+- **Latest PR head before the current correction:** `178de7069c13bfe03bf8ca2b1ffe231da15d872b`.
+- **Hosted CI #209:** VM User Timing (both modes) and request-counter contract passed. Vitest reported **3,901 passed, 8 skipped, 1 failed**; the only failure was the final full-mode integration expectation using a stale cell value. Typecheck/lint/build were skipped after the test job failed.
 - **Design:** `useTriangularHeatmap` returns semantic `HeatmapCell` values only. `heatmap-chart-options.ts` owns the colour-dependent ECharts category-coordinate projection and typed full/data/axes option frames. `heatmap-chart-events.ts` validates unknown ECharts event envelopes before emitting a semantic cell interaction. ECharts retains grid-to-pixel projection and canvas drawing.
 - **Read-locality:** the panel passes one stable `HeatmapChartSource` port. HeatmapChart reads it only in its watchers and imperative updates; the parent template does not access the packet-driven computed result. The 250 ms throttle still reads the latest source snapshot at flush time.
 - **Preserved chart contract:** canvas renderer; `full > data > axes` promotion; 250 ms trailing coalescing; `lazyUpdate`; current categories/zoom semantics; progressive rendering; WU-05 ResizeObserver and WU-06 ECharts owner; capped init retry; cancel-before-dispose teardown; no per-cell DOM/SVG nodes.
-- **Validation state:** no local checkout/runtime is available. Local npm/Vitest/typecheck/lint/build/browser commands are not claimed. Hosted PR CI is pending. The render-count and no-synchronous-layout-read tests are deterministic witnesses, not a browser performance profile; no quantitative performance claim is made.
+- **Validation state:** no local checkout/runtime is available. Local npm/Vitest/typecheck/lint/build/browser commands are not claimed. One test oracle is being corrected from the exact hosted diagnostic; a new exact-head CI run must pass all checks. The render-count and no-synchronous-layout-read tests are deterministic witnesses, not a browser performance profile; no quantitative performance claim is made.
 - **WU-10 status:** in progress; the work-order checkbox remains `[ ]` pending exact-head CI, maintainer review, any requested live verification, merge, and post-merge CI.
 
 ## Chronology
@@ -61,4 +63,13 @@
 - **Tests added/updated:** pure coordinate/axis/option tests; event-decoder acceptance/rejection tests; live shared-cell interval-summary and no-parallel-recompute witnesses migrated to semantic cells; mounted ECharts consumer test covers canvas initialization, projected values, event forwarding/rejection, axes-only patch, data-only patch, simultaneous full/data/axes promotion, resize/disposal, and client-dimension read counts; render-count guard proves packet source changes redraw ECharts without invoking the component render function, with a prop-change positive control.
 - **File map:** registered both new chart modules and updated the descriptions of the semantic producer and interval-summary consumers.
 - **Performance evidence:** the deterministic render-count and no-layout-read witnesses cover the intended structural invariants. No live browser before/after profile is available in this execution environment; no quantitative performance improvement or non-regression claim is made. ADR-0009 live profile evidence remains explicitly unsubstantiated for maintainer-side review rather than being represented as captured.
+
+
+
+### 2026-12-06 — WU-10 test-oracle mismatch found by CI; defect reflex before correction
+
+- **Observed diagnostic:** PR workflow [#209](https://github.com/KodBena/LengYue/actions/runs/47657721831) passed both VM User Timing modes and the request-counter contract. Vitest ran 3,910 tests: 3,901 passed, 8 skipped, and one failed in the mounted HeatmapChart update-path integration witness. The failure is the expected projected tuple value `0.5` disagreeing with the final snapshot's actual `HeatmapCell.value` of `0.4`; the earlier data-only step had changed a different snapshot to `0.5`, but the next full snapshot re-created a cell from the original `0.4` fixture.
+- **(a) Type/discipline that forecloses the class:** the generalized class is an expected-value oracle duplicating state independently from the typed input fixture. The test should create one immutable, typed `HeatmapCell` for the full-mode snapshot and derive the expected ECharts tuple's score and coordinates from that same cell (`[x, y, cell.value]`). This makes a mismatched fixture value and expected datum impossible to author as separate numeric claims in this witness. The pure projection suite remains the independent oracle for the colour-dependent coordinate mapping.
+- **(b) Operational lapse:** when the test transitioned from the data-only update (`0.5`) to the full-mode promotion, it changed the cell's `t` coordinate but reused the original `blackCell` fixture without carrying forward its updated `value`. The expected tuple then hard-coded `0.5`. The authored test was not executed locally before commit because this session has no checkout/runtime; the first hosted full-suite run exposed the stale fixture.
+- **Disposition:** correct only the test fixture/oracle relationship. No production code change is indicated by this failure. Re-run the exact PR-head workflow through completion before treating source/type/build validation as green.
 
