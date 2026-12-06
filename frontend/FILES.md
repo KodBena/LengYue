@@ -254,7 +254,7 @@ frontend/src/
 │   │   ├── useStabilityCrossCorrelations.ts [B3] Pairwise Pearson over the extractor and metric axes of stability series.
 │   │   ├── useStabilityMetrics.ts     [B3]  Per-move stability fractions from the trajectory store for a chosen extractor + metric.
 │   │   ├── useTimelineLogic.ts        [B2]  Contiguous-segment calc + selection range + debounced updates.
-│   │   ├── useTriangularHeatmap.ts    [B3]  Extracts proxy-side triangular heatmap from the ledger for a path; sole authority for the PlyIndex ↔ ColorMoveIndex conversion (colorMoveToPly + its reverse plyRangeToColorMoveRange).
+│   │   ├── useTriangularHeatmap.ts    [B3]  Extracts semantic triangular HeatmapCell values from the ledger; owns only colour-local ↔ absolute-ply conversions, not ECharts coordinate projection.
 │   │   └── wait-for-analysis.ts       [B3]  Primitive: wait for a specific KataGo packet (with timeout, abort).
 │   │
 │   ├── auth-app/                             Auth + app cold-start.
