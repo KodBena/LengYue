@@ -83,15 +83,13 @@ export function useMoveDeltaAnnotation(
     if (plyIdx === -1) return null; // current node off the active line (transient mid-navigation)
 
     const color = node.move.color;
-    const colorLocalIdx = plyToColorMove(plyIdx as PlyIndex, color); // brand mint: node's own position on the active line
+    const colorLocalIdx = plyToColorMove(plyIdx as PlyIndex, color); // PlyIndex mint: this node's index in the current root-anchored variation path.
+    if (colorLocalIdx === null) return null; // a path position with the wrong colour parity is not a colour-local move index.
 
     const series = color === 'B' ? enriched.value.deltaSeries.black : enriched.value.deltaSeries.white;
-    // brand erase ColorMoveIndex → number: `s.data`'s key `k` is a raw
-    // numeric colour-local index (see useAnalysisContext.ts's "Mapping
-    // anchor" doc on EnrichedSeries.data), so the branded colorLocalIdx
-    // must be erased to compare against it — the same erasure
-    // valuesFromSeriesInRange's sibling reads perform.
-    const entry = series[0]?.data.find(([k]) => k === (colorLocalIdx as number));
+    // ColorMoveIndex remains assignable to number, so it can be compared
+    // directly with the raw numeric key in EnrichedSeries.data.
+    const entry = series[0]?.data.find(([k]) => k === colorLocalIdx);
     const delta = entry?.[1];
     // Absence contract: no delta in the ledger yet (parent and/or child not
     // both evaluated) renders nothing — never a zero placeholder (ADR-0002:

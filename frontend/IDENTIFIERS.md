@@ -192,8 +192,8 @@ bugs — the two count moves in different spaces.
 
 | Name | Prim. | Origin | Construction | Lifetime | Cardinality | Status / notes |
 |------|-------|--------|-------------|----------|-------------|----------------|
-| `ColorMoveIndex` | number | derived index — 0-indexed within one colour's move sequence (native to KataProxy's triangular heatmap) | `composables/analysis/useTriangularHeatmap.ts:63,64,75,76`; `useAnalysisProjection.ts:75`; justified re-mints at `MergedDeltaPanel.vue:259,276,288` | ephemeral (per-render) | bounded ~340 | Sound by design. Conversion to `PlyIndex` through the single named boundary `colorMoveToPly` (`useTriangularHeatmap.ts:103`). Rationale at `src/types/game.ts:23-42`. |
-| `PlyIndex` | number | derived index — 0-indexed position into a `variationPath: NodeId[]` (PlyIndex 0 = root) | output of `colorMoveToPly` (`useTriangularHeatmap.ts:103`); endpoints in `BoardState.analysisRange: [PlyIndex, PlyIndex]` (`src/types/game.ts:110`) | ephemeral; range endpoints persist | bounded ~340 | Sound by design; same pair as above. |
+| `ColorMoveIndex` | number | derived index — 0-indexed within one colour's move sequence (native to KataProxy's triangular heatmap) | checked mint at `composables/analysis/useTriangularHeatmap.ts::colorMoveIndexFromNumber`; `useAnalysisProjection.ts:75`; justified re-mints at `MergedDeltaPanel.vue:259,276,288` | ephemeral (per-render) | bounded ~340 | Sound by design. Forward conversion to `PlyIndex` through `colorMoveToPly`; inverse `plyToColorMove` rejects wrong-parity plies (`null`). Rationale at `src/types/game.ts:23-42`. |
+| `PlyIndex` | number | derived index — 0-indexed position into a `variationPath: NodeId[]` (PlyIndex 0 = root) | output of `colorMoveToPly` in `useTriangularHeatmap.ts`; endpoints in `BoardState.analysisRange: [PlyIndex, PlyIndex]` (`src/types/game.ts:110`) | ephemeral; range endpoints persist | bounded ~340 | Sound by design; `plyToColorMove` accepts only the parity belonging to its colour and returns `null` otherwise. |
 
 ### Template-literal id
 

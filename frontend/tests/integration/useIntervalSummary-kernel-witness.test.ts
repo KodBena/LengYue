@@ -46,7 +46,10 @@ vi.mock('../../src/composables/analysis/useTriangularHeatmap', async (importOrig
     // yield — the summary can only surface them by READING this matrix.
     useTriangularHeatmap: () =>
       computed(() => ({
-        matrix: [{ cell: SENTINEL_B }, { cell: SENTINEL_W }],
+        cells: [SENTINEL_B, SENTINEL_W],
+        min: -777.25,
+        max: 123.456,
+        moveCount: 3,
       })),
   };
 });
@@ -56,7 +59,7 @@ import { withSetup } from './with-setup';
 import type { PlyIndex, RootToLeafPath } from '../../src/types';
 
 describe('useIntervalSummary — kernel witness (no parallel recompute)', () => {
-  it('surfaces the kernel matrix cells BY REFERENCE for the projected (s, t)', () => {
+  it('surfaces the kernel cell collection cells BY REFERENCE for the projected (s, t)', () => {
     // Ply range [1, 6] projects to colour-local (0, 2) for both colours
     // (real plyRangeToColorMoveRange; see its unit suite) — matching the
     // sentinel cells' coordinates.

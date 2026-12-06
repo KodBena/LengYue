@@ -175,6 +175,9 @@ export type {
 // ── Shared chart contracts (component-independent) ────────────────────────────
 export type {
   DistributionSeries,
+  HeatmapCell,
+  HeatmapResult,
+  HeatmapChartSource,
   NodePayload,
   EChartsTreeNode,
   ChartPointAbsenceReason,

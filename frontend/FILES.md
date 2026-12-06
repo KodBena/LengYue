@@ -105,9 +105,11 @@ frontend/src/
 │   │   ├── CardTreeWidget.vue         [B2]  Card-tree forest display (one tree-section per CardLineageTree, accordion).
 │   │   ├── ChartPreviewBox.vue        [B3]  Isolated leaf rendering a panel's hover/position thumbnail (MiniBoard) via a `() => BoardSnapshot` accessor — keeps the per-nav preview update off the chart host's render.
 │   │   ├── ColorDebugStrip.vue        [B1]  Dual-track gradient-calibration debug strip.
-│   │   ├── HeatmapChart.vue           [B1]  Stateless generic ECharts heatmap renderer; emits cell-click / cell-hover / cell-leave (no tooltip — the host renders any preview).
+│   │   ├── HeatmapChart.vue           [B1]  Imperative ECharts canvas host; reads a stable semantic-cell source in watchers and emits validated cell interactions.
+│   │   ├── heatmap-chart-options.ts    [B1]  Pure triangular-cell → ECharts coordinate projection and typed option/update construction.
+│   │   ├── heatmap-chart-events.ts     [B1]  Validates ECharts' unknown event envelope before producing typed cell interactions.
 │   │   ├── MergedDeltaPanel.vue       [B3]  Both-players delta chart on a parity-interleaved x-axis; shared/black/white view-cycle button disambiguates click-to-navigate.
-│   │   ├── IntervalSummaryPanel.vue   [B3]  Compact per-colour summary table for the current analysis interval (Basic tab, on by default); looks the value up in useTriangularHeatmap's own matrix — no parallel recompute.
+│   │   ├── IntervalSummaryPanel.vue   [B3]  Compact per-colour summary table for the current analysis interval (Basic tab, on by default); looks the value up in useTriangularHeatmap's semantic cells — no parallel recompute.
 │   │   ├── ScoreLeadPanel.vue         [B3]  ScoreLead chart panel.
 │   │   ├── DistributionChart.vue      [B1]  Generic histogram/KDE primitive (variant-dispatched ECharts mount).
 │   │   ├── distribution-chart-options.ts [B1] Pure histogram/KDE ECharts series and option construction.
@@ -247,12 +249,12 @@ frontend/src/
 │   │   ├── useEChartsForestRender.ts  [B2]  Per-tree ECharts lifecycle (init, dispose, resize) for card-tree forests.
 │   │   ├── enriched-accumulator.ts    [B3]  Pure incremental derivation of the enriched series (patchNode O(1) vs full O(N) rebuild); last-path-order delta arbitration. Equivalence-tested.
 │   │   ├── useEnrichedData.ts         [B3]  Reactive enriched series — shallowRef driven by structural watch (rebuild) + ledger changed-key signal (incremental patch); no per-frame O(N) re-derive.
-│   │   ├── useIntervalSummary.ts      [B3]  Per-colour summary row for the current selectionRange; projects the ply range onto each colour's local move-range (useTriangularHeatmap's own `plyRangeToColorMoveRange`) and looks the cell up in its matrix — shared kernel, not a recompute.
+│   │   ├── useIntervalSummary.ts      [B3]  Per-colour summary row for the current selectionRange; projects the ply range onto each colour's local move-range (useTriangularHeatmap's own `plyRangeToColorMoveRange`) and looks the cell up in its semantic cell collection — shared kernel, not a recompute.
 │   │   ├── useMistakeFinder.ts        [B3]  Calculated property: per-move mistake severity + un-punished red-flag.
 │   │   ├── useStabilityCrossCorrelations.ts [B3] Pairwise Pearson over the extractor and metric axes of stability series.
 │   │   ├── useStabilityMetrics.ts     [B3]  Per-move stability fractions from the trajectory store for a chosen extractor + metric.
 │   │   ├── useTimelineLogic.ts        [B2]  Contiguous-segment calc + selection range + debounced updates.
-│   │   ├── useTriangularHeatmap.ts    [B3]  Extracts proxy-side triangular heatmap from the ledger for a path; sole authority for the PlyIndex ↔ ColorMoveIndex conversion (colorMoveToPly + its reverse plyRangeToColorMoveRange).
+│   │   ├── useTriangularHeatmap.ts    [B3]  Extracts semantic triangular HeatmapCell values from the ledger; owns colour-local ↔ absolute-ply conversions, not ECharts coordinate projection.
 │   │   └── wait-for-analysis.ts       [B3]  Primitive: wait for a specific KataGo packet (with timeout, abort).
 │   │
 │   ├── auth-app/                             Auth + app cold-start.

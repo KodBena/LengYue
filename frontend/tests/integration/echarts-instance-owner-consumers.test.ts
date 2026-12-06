@@ -7,7 +7,7 @@
  * License: Public Domain (The Unlicense)
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { defineComponent } from 'vue';
+import { defineComponent, shallowRef } from 'vue';
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils';
 import BaseChart from '../../src/components/charts/BaseChart.vue';
 import HeatmapChart from '../../src/components/charts/HeatmapChart.vue';
@@ -18,7 +18,8 @@ import {
   type ForestChartHandle,
 } from '../../src/composables/analysis/useEChartsForestRender';
 import type { CardId, CanonicalChartSeries } from '../../src/types';
-import type { EChartsTreeNode, NodePayload } from '../../src/types/charts';
+import type { ColorMoveIndex, PlyIndex } from '../../src/types/game';
+import type { EChartsTreeNode, HeatmapCell, HeatmapChartSource, HeatmapResult, NodePayload } from '../../src/types/charts';
 import { installRenderEnvStubs, removeRenderEnvStubs } from './render-count/jsdom-stubs';
 
 const echartsMock = vi.hoisted(() => ({ init: vi.fn() }));
@@ -39,6 +40,7 @@ interface FakeChart {
   containPixel: ReturnType<typeof vi.fn>;
   convertFromPixel: ReturnType<typeof vi.fn>;
   readonly rendererEvents: Map<string, PointerHandler>;
+  readonly chartEvents: Map<string, (params: unknown) => void>;
   resize: ReturnType<typeof vi.fn>;
   dispose: ReturnType<typeof vi.fn>;
 }
@@ -74,6 +76,8 @@ const activeWrappers = new Set<VueWrapper>();
 let priorResizeObserver: PropertyDescriptor | undefined;
 let priorClientWidth: PropertyDescriptor | undefined;
 let priorClientHeight: PropertyDescriptor | undefined;
+let clientWidthReads = 0;
+let clientHeightReads = 0;
 const charts: FakeChart[] = [];
 
 const SERIES: readonly CanonicalChartSeries[] = [{
@@ -86,9 +90,10 @@ const SERIES: readonly CanonicalChartSeries[] = [{
 
 function makeChart(): FakeChart {
   const rendererEvents = new Map<string, PointerHandler>();
+  const chartEvents = new Map<string, (params: unknown) => void>();
   return {
     setOption: vi.fn(),
-    on: vi.fn(),
+    on: vi.fn((name: string, handler: (params: unknown) => void) => { chartEvents.set(name, handler); }),
     getZr: vi.fn(() => ({
       on: vi.fn((name: string, handler: PointerHandler) => {
         rendererEvents.set(name, handler);
@@ -97,6 +102,7 @@ function makeChart(): FakeChart {
     containPixel: vi.fn(() => false),
     convertFromPixel: vi.fn(() => [0, 0]),
     rendererEvents,
+    chartEvents,
     resize: vi.fn(),
     dispose: vi.fn(),
   };
@@ -122,8 +128,10 @@ beforeEach(() => {
   });
   priorClientWidth = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'clientWidth');
   priorClientHeight = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'clientHeight');
-  Object.defineProperty(HTMLElement.prototype, 'clientWidth', { configurable: true, get: () => 320 });
-  Object.defineProperty(HTMLElement.prototype, 'clientHeight', { configurable: true, get: () => 240 });
+  clientWidthReads = 0;
+  clientHeightReads = 0;
+  Object.defineProperty(HTMLElement.prototype, 'clientWidth', { configurable: true, get: () => { clientWidthReads++; return 320; } });
+  Object.defineProperty(HTMLElement.prototype, 'clientHeight', { configurable: true, get: () => { clientHeightReads++; return 240; } });
   RecordingResizeObserver.instances = [];
   charts.length = 0;
   echartsMock.init.mockReset();
@@ -206,19 +214,167 @@ describe('ECharts instance ownership consumers', () => {
     expect(RecordingResizeObserver.instances[1].disconnectCalls).toBe(1);
   });
 
-  it('HeatmapChart releases its canvas chart and its target observer', async () => {
+  it('HeatmapChart preserves projection, update-path promotion, event validation, and resize-local reads', async () => {
+    vi.useFakeTimers();
+
+    // Test fixture mints: these values represent the producer's colour-local indices.
+    const blackCell: HeatmapCell = {
+      color: 'B',
+      s: 0 as ColorMoveIndex,
+      t: 1 as ColorMoveIndex,
+      value: 0.4,
+    };
+    const whiteCell: HeatmapCell = {
+      color: 'W',
+      s: 0 as ColorMoveIndex,
+      t: 1 as ColorMoveIndex,
+      value: -0.2,
+    };
+    const snapshot = shallowRef<HeatmapResult>({
+      cells: [blackCell, whiteCell],
+      min: -0.2,
+      max: 0.4,
+      moveCount: 2,
+    });
+    const source: HeatmapChartSource = { read: () => snapshot.value };
+
     const wrapper = track(mount(HeatmapChart, {
-      props: { data: [], maxMoveIndex: 0, minVal: 0, maxVal: 1 },
+      props: { source },
     }));
     await flushPromises();
 
     expect(charts).toHaveLength(1);
+    expect(echartsMock.init).toHaveBeenCalledWith(
+      expect.any(HTMLElement),
+      'dark',
+      { renderer: 'canvas' },
+    );
+    const chart = charts[0];
+    const fullOption = chart.setOption.mock.calls[0]?.[0];
+    expect(fullOption).toMatchObject({
+      tooltip: { show: false },
+      xAxis: { type: 'category', data: ['0', '1', '2'] },
+      yAxis: { type: 'category', data: ['0', '1', '2'] },
+      visualMap: { min: -0.2, max: 0.4 },
+      series: [{
+        type: 'heatmap',
+        progressive: 1000,
+        progressiveThreshold: 3000,
+        data: [
+          { value: [0, 1, 0.4], cell: blackCell },
+          { value: [1, 0, -0.2], cell: whiteCell },
+        ],
+      }],
+    });
+    expect(chart.setOption.mock.calls[0]?.[1]).toEqual({ notMerge: false, lazyUpdate: true });
+
+    // The ECharts event boundary returns semantic cells, never raw event data.
+    chart.chartEvents.get('click')?.({
+      componentType: 'series',
+      seriesType: 'heatmap',
+      data: { value: [0, 1, 0.4], cell: blackCell },
+    });
+    chart.chartEvents.get('mouseover')?.({
+      componentType: 'series',
+      seriesType: 'heatmap',
+      data: { value: [1, 0, -0.2], cell: whiteCell },
+    });
+    chart.chartEvents.get('click')?.({
+      componentType: 'series',
+      seriesType: 'heatmap',
+      data: { value: [9, 0, 0.4], cell: blackCell },
+    });
+    chart.chartEvents.get('click')?.({
+      componentType: 'xAxis',
+      seriesType: 'heatmap',
+      data: { value: [0, 1, 0.4], cell: blackCell },
+    });
+    chart.chartEvents.get('globalout')?.(null);
+    expect(wrapper.emitted('cell-click')).toEqual([[blackCell]]);
+    expect(wrapper.emitted('cell-hover')).toEqual([[whiteCell]]);
+    expect(wrapper.emitted('cell-leave')).toEqual([[]]);
+
+    // Initialization may inspect the element once. Subsequent size changes
+    // are owned by the ResizeObserver callback; data/axis updates must not
+    // synchronously read layout dimensions.
+    clientWidthReads = 0;
+    clientHeightReads = 0;
     const observer = RecordingResizeObserver.instances[0];
     observer.deliver(observer.targets[0]);
-    expect(charts[0].resize).toHaveBeenCalledTimes(1);
+    expect(chart.resize).toHaveBeenCalledTimes(1);
+    expect(clientWidthReads).toBe(1);
+    expect(clientHeightReads).toBe(0);
+    const resizeReadCounts = { width: clientWidthReads, height: clientHeightReads };
+
+    // Axes-only update must not walk or replace the heatmap series.
+    const firstRange = [1, 3] as [PlyIndex, PlyIndex]; // PlyIndex mint: this test uses absolute root-anchored path positions.
+    await wrapper.setProps({ zoomRange: firstRange });
+    await vi.advanceTimersByTimeAsync(250);
+    const axesPatch = chart.setOption.mock.calls[1]?.[0];
+    expect(axesPatch).toMatchObject({
+      xAxis: { min: 0, max: 2 },
+      yAxis: { min: 0, max: 2 },
+    });
+    expect(axesPatch).not.toHaveProperty('series');
+    expect(chart.setOption.mock.calls[1]?.[1]).toEqual({ notMerge: false, lazyUpdate: true });
+    expect(clientWidthReads).toBe(resizeReadCounts.width);
+    expect(clientHeightReads).toBe(resizeReadCounts.height);
+
+    // Data-only update patches visualMap + series data, keeping axes intact.
+    snapshot.value = {
+      ...snapshot.value,
+      cells: [{ ...blackCell, value: 0.5 }, whiteCell],
+      min: -0.2,
+      max: 0.5,
+    };
+    await vi.advanceTimersByTimeAsync(250);
+    const dataPatch = chart.setOption.mock.calls[2]?.[0];
+    expect(dataPatch).toMatchObject({
+      visualMap: { min: -0.2, max: 0.5 },
+      series: [{
+        data: [
+          { value: [0, 1, 0.5], cell: { ...blackCell, value: 0.5 } },
+          { value: [1, 0, -0.2], cell: whiteCell },
+        ],
+      }],
+    });
+    expect(dataPatch).not.toHaveProperty('xAxis');
+    expect(clientWidthReads).toBe(resizeReadCounts.width);
+    expect(clientHeightReads).toBe(resizeReadCounts.height);
+
+    // Same-flush moveCount + cell + zoom changes promote the work to full.
+    const promotedBlackCell: HeatmapCell = {
+      ...blackCell,
+      t: 2 as ColorMoveIndex, // ColorMoveIndex mint: the enlarged test result contains this colour-local endpoint.
+      value: 0.5,
+    };
+    const widenedRange = [2, 5] as [PlyIndex, PlyIndex]; // PlyIndex mint: absolute path positions.
+    const propUpdate = wrapper.setProps({ zoomRange: widenedRange });
+    snapshot.value = {
+      cells: [promotedBlackCell, whiteCell],
+      min: -0.2,
+      max: promotedBlackCell.value,
+      moveCount: 3,
+    };
+    await propUpdate;
+    await vi.advanceTimersByTimeAsync(250);
+    const promotedFull = chart.setOption.mock.calls[3]?.[0];
+    expect(promotedFull).toMatchObject({
+      xAxis: { data: ['0', '1', '2', '3'], min: 1, max: 3 },
+      yAxis: { data: ['0', '1', '2', '3'], min: 1, max: 3 },
+      series: [{
+        data: [
+          { value: [0, 2, promotedBlackCell.value], cell: promotedBlackCell },
+          { value: [1, 0, whiteCell.value], cell: whiteCell },
+        ],
+      }],
+    });
+    expect(chart.setOption.mock.calls[3]?.[1]).toEqual({ notMerge: false, lazyUpdate: true });
+    expect(clientWidthReads).toBe(resizeReadCounts.width);
+    expect(clientHeightReads).toBe(resizeReadCounts.height);
 
     unmount(wrapper);
-    expect(charts[0].dispose).toHaveBeenCalledTimes(1);
+    expect(chart.dispose).toHaveBeenCalledTimes(1);
     expect(observer.disconnectCalls).toBe(1);
   });
 

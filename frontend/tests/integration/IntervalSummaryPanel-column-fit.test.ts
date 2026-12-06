@@ -25,7 +25,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { mount } from '@vue/test-utils';
 import { nextTick, ref } from 'vue';
-import type { HeatmapCell } from '../../src/composables/analysis/useTriangularHeatmap';
+import type { HeatmapCell } from '../../src/types/charts';
 
 const fakeVariationPath = ref([]);
 const fakeSelectionRange = ref([0, 10]);

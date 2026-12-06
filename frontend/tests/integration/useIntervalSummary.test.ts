@@ -100,12 +100,12 @@ describe('useIntervalSummary — shared-kernel equality with the multiresolution
     const heatmap = withSetup(() => useTriangularHeatmap(path));
     const summary = withSetup(() => useIntervalSummary(path, selectionRange));
 
-    const heatmapBlackCell = heatmap.value.matrix.find(
-      (d) => d.cell.color === 'B' && d.cell.s === 0 && d.cell.t === 2,
-    )?.cell;
-    const heatmapWhiteCell = heatmap.value.matrix.find(
-      (d) => d.cell.color === 'W' && d.cell.s === 0 && d.cell.t === 2,
-    )?.cell;
+    const heatmapBlackCell = heatmap.value.cells.find(
+      (cell) => cell.color === 'B' && cell.s === 0 && cell.t === 2,
+    );
+    const heatmapWhiteCell = heatmap.value.cells.find(
+      (cell) => cell.color === 'W' && cell.s === 0 && cell.t === 2,
+    );
     expect(heatmapBlackCell).toBeDefined();
     expect(heatmapWhiteCell).toBeDefined();
 
