@@ -65,13 +65,21 @@ const chartRef = ref<HTMLElement | null>(null);
 let chartState: EChartsInstanceState = { kind: 'uninitialized' };
 let lastStructureSig = '';
 
-const projection = computed<DistributionChartProjection>(() => projectDistributionChart({
-  variant: props.variant,
-  series: props.series,
-  histogramOptions: props.histogramOptions,
-  kdeOptions: props.kdeOptions,
-  showUncertainty: props.showUncertainty,
-}));
+const projection = computed<DistributionChartProjection>(() => {
+  if (props.variant === 'kde') {
+    return projectDistributionChart({
+      variant: 'kde',
+      series: props.series,
+      kdeOptions: props.kdeOptions,
+      showUncertainty: props.showUncertainty,
+    });
+  }
+  return projectDistributionChart({
+    variant: 'histogram',
+    series: props.series,
+    histogramOptions: props.histogramOptions,
+  });
+});
 
 function renderChart(): void {
   const instance = readEChartsInstance(chartState);

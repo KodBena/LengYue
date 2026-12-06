@@ -17,13 +17,22 @@ import {
 } from '../../lib/distributions';
 import type { DistributionSeries } from '../../types/charts';
 
-export interface DistributionChartProjectionInput {
-  readonly variant: 'histogram' | 'kde';
+export interface HistogramDistributionProjectionInput {
+  readonly variant: 'histogram';
   readonly series: readonly DistributionSeries[];
   readonly histogramOptions?: HistogramOptions;
+}
+
+export interface KdeDistributionProjectionInput {
+  readonly variant: 'kde';
+  readonly series: readonly DistributionSeries[];
   readonly kdeOptions?: KdeOptions;
   readonly showUncertainty?: boolean;
 }
+
+export type DistributionChartProjectionInput =
+  | HistogramDistributionProjectionInput
+  | KdeDistributionProjectionInput;
 
 export interface HistogramDistributionProjection {
   readonly variant: 'histogram';
