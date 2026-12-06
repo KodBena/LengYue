@@ -105,5 +105,13 @@
 - **Final exact-head hosted CI:** [`frontend-static-ci` run #218](https://github.com/KodBena/LengYue/actions/runs/47658913157) passed: VM User Timing vmThreads/vmForks, request-counter signal contract, full configured Vitest (**326 files passed / 3 skipped; 3,904 tests passed / 8 skipped**), Vue/TypeScript typecheck, ESLint, and production build.
 - **PR status:** #534 is ready for review, open, and unmerged. It has 19 commits ahead of its exact base `833feccf4b188b885b03aafefbd3aca13d36fffb`, zero commits behind. No force-update, squash, rebase, or history rewrite was used.
 - **Remaining maintainer evidence:** manually exercise the multiresolution chart, cell click/hover/leave and interval-summary consistency, and resize behavior in the live SPA. No local browser session or ADR-0009 before/after profile was produced by this assistant. The deterministic render-count and no-layout-read witnesses are green; no quantitative performance claim is made.
-- WU-10 remains unchecked until maintainer review, any required live evidence, merge, and post-merge CI are complete.
+- At this review handoff, WU-10 remained unchecked pending maintainer SPA review, merge, and post-merge CI; the completed closeout is recorded below.
 
+### 2026-12-06 — WU-10 maintainer review, merge, and closure
+
+- **Maintainer SPA review:** the maintainer reported that tests pass and the SPA behaves as expected. This closes the manual review items for heatmap rendering, cell interaction, interval-summary consistency, and resize behavior.
+- **Merge:** PR [#534](https://github.com/KodBena/LengYue/pull/534) was merged into `main` using GitHub's normal `merge` method. No squash, rebase, force-push, or history rewrite was used.
+- **Merge commit:** `9f8bc28bb7ec9059c38439018e9722a8322f7ec8`. The `main` branch was verified to point to this commit.
+- **Post-merge verification:** [`frontend-static-ci` run #220](https://github.com/KodBena/LengYue/actions/runs/47660178127) completed successfully against the merge commit. Both VM User Timing modes and the request-counter signal contract passed; the full configured suite reported **326 files passed / 3 skipped; 3,904 tests passed / 8 skipped**; typecheck, ESLint, and production build all passed.
+- **Performance evidence boundary:** the deterministic render-count witness and no-synchronous-layout-read witness passed. No live before/after browser profile was captured, so this closeout makes no quantitative performance-improvement or latency non-regression claim. The WU-10 work-order witness permits render-count evidence as the alternative to a profile.
+- **Disposition:** implementation, semantic projection/event boundaries, behavior witnesses, source documentation, maintainer SPA review, merge, and post-merge CI are complete. WU-10 is therefore marked `[x]` in the work order.
