@@ -122,9 +122,6 @@ watch(hoveredCell, () => {
       <div class="heatmap-chart-area">
         <HeatmapChart
           :source="heatmapSource"
-          :max-move-index="heatmapResults.moveCount"
-          :min-val="heatmapResults.min"
-          :max-val="heatmapResults.max"
           :zoom-range="selectionRange"
           @cell-click="handleCellClick"
           @cell-hover="hoveredCell = $event"
