@@ -28,7 +28,13 @@
 -->
 <script setup lang="ts">
 import { ref, computed, onMounted, onUnmounted, watch, nextTick } from 'vue';
-import { requireSingleTargetResizeObserver, type SingleTargetResizeObserverOwner } from '../../lib/resize-observer-owner';
+import { ResizeObserverUnavailableError } from '../../lib/resize-observer-owner';
+import {
+  createEChartsInstanceOwner,
+  disposeEChartsInstanceState,
+  readEChartsInstance,
+  type EChartsInstanceState,
+} from '../../lib/echarts-instance-owner';
 import * as echarts from 'echarts';
 import {
   histogram,
@@ -65,8 +71,7 @@ const props = defineProps<{
 
 const expanded = ref(true);
 const chartRef = ref<HTMLElement | null>(null);
-let chartInstance: echarts.ECharts | null = null;
-let resizeObserver: SingleTargetResizeObserverOwner | null = null;
+let chartState: EChartsInstanceState = { kind: 'uninitialized' };
 
 // Last-rendered ECharts series structure signature (cohort names ×
 // types × count). When it is unchanged we merge data into the live
@@ -264,7 +269,8 @@ function buildOption() {
 }
 
 function renderChart() {
-  if (!chartInstance) return;
+  const instance = readEChartsInstance(chartState);
+  if (!instance) return;
   const option = buildOption();
   // Incremental-merge unless the series STRUCTURE changes. ECharts
   // merges each series' `data` cheaply with notMerge:false, but a
@@ -286,7 +292,7 @@ function renderChart() {
   const sig = option.series.map((s: { name: string; type: string }) => `${s.name}:${s.type}`).join('|');
   const structureChanged = sig !== lastStructureSig;
   lastStructureSig = sig;
-  chartInstance.setOption(option, { notMerge: structureChanged });
+  instance.setOption(option, { notMerge: structureChanged });
 }
 
 /**
@@ -301,15 +307,24 @@ const renderThrottle = createTrailingThrottle(renderChart, THROTTLE_MS);
 function scheduleRender() {
   // Collapsed panels schedule nothing (see the doc above); the shared
   // subscriber-projection throttle owns the timer.
-  if (chartInstance && expanded.value) renderThrottle.schedule();
+  if (readEChartsInstance(chartState) && expanded.value) renderThrottle.schedule();
 }
 
 onMounted(() => {
-  if (!chartRef.value) return;
-  chartInstance = echarts.init(chartRef.value);
-  renderChart();
-  resizeObserver = requireSingleTargetResizeObserver(() => chartInstance?.resize());
-  resizeObserver.setTarget(chartRef.value);
+  const element = chartRef.value;
+  if (!element) return;
+  const acquisition = createEChartsInstanceOwner({
+    element,
+    initialize: () => echarts.init(element),
+  });
+  chartState = acquisition;
+  if (acquisition.kind === 'unsupported') throw new ResizeObserverUnavailableError();
+  try {
+    renderChart();
+  } catch (error) {
+    chartState = disposeEChartsInstanceState(chartState);
+    throw error;
+  }
 });
 
 onUnmounted(() => {
@@ -317,10 +332,7 @@ onUnmounted(() => {
   // redraw firing after dispose() would setOption on a disposed chart.
   // Cancel it before disposal (ordering is load-bearing).
   renderThrottle.cancel();
-  resizeObserver?.dispose();
-  resizeObserver = null;
-  chartInstance?.dispose();
-  chartInstance = null;
+  chartState = disposeEChartsInstanceState(chartState);
 });
 
 watch(
@@ -335,11 +347,12 @@ watch(
   { deep: true },
 );
 watch(expanded, async (now) => {
-  if (now && chartInstance) {
-    await nextTick();
-    chartInstance.resize();
-    renderChart();
-  }
+  if (!now) return;
+  await nextTick();
+  const instance = readEChartsInstance(chartState);
+  if (!instance) return;
+  instance.resize();
+  renderChart();
 });
 </script>
 

@@ -20,7 +20,8 @@ import { themeColor } from '../../utils/theme-color';
 import { store } from '../../store';
 import { FOREST_RENDER_RETRY_MS, CHART_RENDER_RETRY_TIMEOUT_MS } from '../../lib/timing';
 import { cappedRetry, type CappedRetryHandle } from '../../lib/capped-retry';
-import { requireSingleTargetResizeObserver, type SingleTargetResizeObserverOwner } from '../../lib/resize-observer-owner';
+import { ResizeObserverUnavailableError } from '../../lib/resize-observer-owner';
+import { createEChartsInstanceOwner, type EChartsInstanceOwner } from '../../lib/echarts-instance-owner';
 
 export interface ForestChartConfig<P> {
   /** Per-tree key (stable identifier ECharts instances are stored under). */
@@ -67,8 +68,7 @@ export interface ForestChartHandle<P> {
  * watch they own.
  */
 export function useEChartsForestRender<P>(): ForestChartHandle<P> {
-  const instances = new Map<string, echarts.ECharts>();
-  const observers = new Map<string, SingleTargetResizeObserverOwner>();
+  const instances = new Map<string, EChartsInstanceOwner>();
   // Per-tree pending render-retry (cardtrees-fix-next, ledger row 1937 —
   // the capped-retry mechanization of the class named in
   // .claude/dispatch-reports/lyt-cardtrees-regression.md). Tracked so a
@@ -82,55 +82,56 @@ export function useEChartsForestRender<P>(): ForestChartHandle<P> {
   function destroy(key: string): void {
     pendingRetries.get(key)?.cancel();
     pendingRetries.delete(key);
-    const inst = instances.get(key);
-    if (inst) {
-      inst.dispose();
+    const owner = instances.get(key);
+    if (owner) {
+      owner.dispose();
       instances.delete(key);
-    }
-    const obs = observers.get(key);
-    if (obs) {
-      obs.dispose();
-      observers.delete(key);
     }
   }
 
   function ensure(cfg: ForestChartConfig<P>): echarts.ECharts | null {
     if (cfg.el.clientWidth < 10 || cfg.el.clientHeight < 10) return null;
-    let inst = instances.get(cfg.treeKey);
-    if (!inst) {
-      // No ECharts theme passed — the built-in 'dark' theme would
-      // overlay a dark canvas backgroundColor and a dark default
-      // lineStyle that ignores the app's substrate. We set every
-      // visible color via the explicit setOption below (canvas
-      // backgroundColor: 'transparent' lets the container's CSS bg
-      // show through; lineStyle.color reads from --border-3 via
-      // themeColor()), so the chart inherits the active theme rather
-      // than ECharts' theme defaults.
-      inst = echarts.init(cfg.el, undefined, { renderer: 'svg' });
-      instances.set(cfg.treeKey, inst);
 
-      // ECharts' callback param shape is loose; the `data` field on
-      // a tree-series datum is exactly what we passed in
-      // (`EChartsTreeNode`), so the payload field is recoverable
-      // with a localized cast. Localized to this file so the SFC
-      // doesn't need its own ECharts-shape assertions.
-      type ParamWithData = { data?: { payload?: P }; event?: { offsetX: number; offsetY: number } };
-      inst.on('click', (params) => {
-        const data = (params as ParamWithData).data; // narrow ECharts' loose callback param to the datum shape we passed in (see comment above)
-        if (data?.payload !== undefined) cfg.onClick(data.payload);
-      });
-      inst.on('mouseover', (params) => {
-        const p = params as ParamWithData; // narrow ECharts' loose callback param to the datum shape we passed in (see comment above)
-        if (p.data?.payload === undefined || !p.event) return;
-        cfg.onHover(p.data.payload, p.event.offsetX, p.event.offsetY);
-      });
-      inst.on('mouseout', () => cfg.onLeave());
-
-      const obs = requireSingleTargetResizeObserver(() => inst?.resize());
-      obs.setTarget(cfg.el);
-      observers.set(cfg.treeKey, obs);
+    let owner = instances.get(cfg.treeKey);
+    if (owner && owner.element !== cfg.el) {
+      // A stable tree key does not prove a stable DOM host. Release both
+      // resources before binding that key to the replacement element.
+      destroy(cfg.treeKey);
+      owner = undefined;
     }
-    return inst;
+
+    if (!owner) {
+      // No ECharts theme passed — visible colors are supplied in setOption
+      // so the chart inherits the active theme rather than theme defaults.
+      const acquisition = createEChartsInstanceOwner({
+        element: cfg.el,
+        initialize: () => echarts.init(cfg.el, undefined, { renderer: 'svg' }),
+      });
+      if (acquisition.kind === 'unsupported') throw new ResizeObserverUnavailableError();
+      owner = acquisition.owner;
+      instances.set(cfg.treeKey, owner);
+
+      try {
+        // ECharts' callback param shape is loose; the data field on a tree
+        // datum is the EChartsTreeNode supplied by this adapter.
+        type ParamWithData = { data?: { payload?: P }; event?: { offsetX: number; offsetY: number } };
+        const instance = owner.instance;
+        instance.on('click', (params) => {
+          const data = (params as ParamWithData).data; // narrow ECharts' loose callback param to the datum shape supplied by this adapter
+          if (data?.payload !== undefined) cfg.onClick(data.payload);
+        });
+        instance.on('mouseover', (params) => {
+          const p = params as ParamWithData; // narrow ECharts' loose callback param to the datum shape supplied by this adapter
+          if (p.data?.payload === undefined || !p.event) return;
+          cfg.onHover(p.data.payload, p.event.offsetX, p.event.offsetY);
+        });
+        instance.on('mouseout', () => cfg.onLeave());
+      } catch (error) {
+        destroy(cfg.treeKey);
+        throw error;
+      }
+    }
+    return owner.instance;
   }
 
   function render(cfg: ForestChartConfig<P>): void {

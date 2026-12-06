@@ -5,7 +5,13 @@
 -->
 <script setup lang="ts">
 import { ref, onMounted, onUnmounted, watch } from 'vue';
-import { requireSingleTargetResizeObserver, type SingleTargetResizeObserverOwner } from '../../lib/resize-observer-owner';
+import { ResizeObserverUnavailableError } from '../../lib/resize-observer-owner';
+import {
+  createEChartsInstanceOwner,
+  disposeEChartsInstanceState,
+  readEChartsInstance,
+  type EChartsInstanceState,
+} from '../../lib/echarts-instance-owner';
 import * as echarts from 'echarts';
 import { themeColor } from '../../utils/theme-color';
 import {
@@ -36,8 +42,7 @@ const emit = defineEmits<{
 }>();
 
 const chartRef = ref<HTMLElement | null>(null);
-let chartInstance: echarts.ECharts | null = null;
-let resizeObserver: SingleTargetResizeObserverOwner | null = null;
+let chartState: EChartsInstanceState = { kind: 'uninitialized' };
 // Init-retry handle (cardtrees-fix-next, ledger row 1937 — the
 // capped-retry mechanization of the class named in
 // .claude/dispatch-reports/lyt-cardtrees-regression.md). Bounded via
@@ -138,8 +143,9 @@ const buildOptions = () => {
 // (maxMoveIndex) take this path because xAxis/yAxis.data must be
 // regenerated for the new category count.
 const applyFull = () => {
-  if (!chartInstance) return;
-  chartInstance.setOption(buildOptions(), { notMerge: false, lazyUpdate: true });
+  const instance = readEChartsInstance(chartState);
+  if (!instance) return;
+  instance.setOption(buildOptions(), { notMerge: false, lazyUpdate: true });
 };
 
 // Data-only setOption: skips tooltip-formatter / axis-categories
@@ -148,8 +154,9 @@ const applyFull = () => {
 // per-cell redraw cost is unchanged; the saving is in option-merge
 // validation, which is small but free given the split exists.
 const applyData = () => {
-  if (!chartInstance) return;
-  chartInstance.setOption({
+  const instance = readEChartsInstance(chartState);
+  if (!instance) return;
+  instance.setOption({
     visualMap: {
       min: props.minVal,
       max: props.maxVal
@@ -165,8 +172,9 @@ const applyData = () => {
 // than a full rebuild because ECharts doesn't need to revalidate the
 // series or visualMap; just the axis bounds.
 const applyAxes = () => {
-  if (!chartInstance) return;
-  chartInstance.setOption({
+  const instance = readEChartsInstance(chartState);
+  if (!instance) return;
+  instance.setOption({
     xAxis: {
       min: props.zoomRange ? Math.floor(props.zoomRange[0]/2) : 0,
       max: props.zoomRange ? Math.ceil(props.zoomRange[1]/2) : props.maxMoveIndex
@@ -181,7 +189,7 @@ const applyAxes = () => {
 const flushUpdate = () => {
   const mode = pendingMode;
   pendingMode = null;
-  if (!chartInstance || !mode) return;
+  if (!readEChartsInstance(chartState) || !mode) return;
   if (mode === 'full') applyFull();
   else if (mode === 'data') applyData();
   else applyAxes();
@@ -196,7 +204,7 @@ const updateThrottle = createTrailingThrottle(flushUpdate, THROTTLE_MS);
 // during the window (full > data > axes), so a sequence of (axes, then
 // data) collapses correctly into a single data update.
 const scheduleUpdate = (mode: UpdateMode) => {
-  if (!chartInstance) return;
+  if (!readEChartsInstance(chartState)) return;
   if (pendingMode === null || modeRank[mode] > modeRank[pendingMode]) {
     pendingMode = mode;
   }
@@ -204,45 +212,45 @@ const scheduleUpdate = (mode: UpdateMode) => {
 };
 
 const attemptInitChart = (): boolean => {
-  if (!chartRef.value) return false;
+  const element = chartRef.value;
+  if (!element) return false;
+  if (element.clientWidth < 10 || element.clientHeight < 10) return false;
 
-  if (chartRef.value.clientWidth < 10 || chartRef.value.clientHeight < 10) return false;
-
-  // Canvas renderer: substantially faster than SVG for heatmaps with
-  // thousands of cells (the SVG path produces one DOM <rect> per cell
-  // and incurs SVG-DOM diff cost on every redraw). The previous "Use
-  // SVG renderer for Firefox stability" comment carried no recorded
-  // provenance — no worklog, no commit message, no dispatch — and was
-  // replaced with canvas as part of the heatmap-throttle change. If a
-  // Firefox-specific regression surfaces, revert this single line; the
-  // rest of this module is renderer-agnostic.
-  chartInstance = echarts.init(chartRef.value, 'dark', { renderer: 'canvas' });
-
-  chartInstance.on('click', (params: any) => {
-    if (params.componentType === 'series' && params.seriesType === 'heatmap' && params.data?.cell) {
-      emit('cell-click', params.data.cell as HeatmapCell); // narrow the loose ECharts param's `data.cell` to the HeatmapCell we attached when building the series
-    }
+  // Canvas renderer and width-sensitive resize eligibility are heatmap
+  // policy; the shared owner pairs this instance with its target observer.
+  const acquisition = createEChartsInstanceOwner({
+    element,
+    initialize: () => echarts.init(element, 'dark', { renderer: 'canvas' }),
+    shouldResize: target => target === chartRef.value && target.clientWidth >= 10,
   });
+  chartState = acquisition;
+  if (acquisition.kind === 'unsupported') throw new ResizeObserverUnavailableError();
+  const instance = acquisition.owner.instance;
 
-  // Hover drives the host's fixed preview window (replaces the old thumbnail
-  // tooltip). `globalout` fires when the cursor leaves the chart entirely.
-  chartInstance.on('mouseover', (params: any) => {
-    if (params.componentType === 'series' && params.seriesType === 'heatmap' && params.data?.cell) {
-      emit('cell-hover', params.data.cell as HeatmapCell); // narrow the loose ECharts param's `data.cell` to the HeatmapCell we attached when building the series
-    }
-  });
-  chartInstance.on('mouseout', () => emit('cell-leave'));
-  chartInstance.on('globalout', () => emit('cell-leave'));
+  try {
+    instance.on('click', (params: any) => {
+      if (params.componentType === 'series' && params.seriesType === 'heatmap' && params.data?.cell) {
+        emit('cell-click', params.data.cell as HeatmapCell); // narrow ECharts' loose param to the HeatmapCell attached to this datum
+      }
+    });
 
-  resizeObserver = requireSingleTargetResizeObserver(() => {
-    if (!chartRef.value || chartRef.value.clientWidth < 10) return;
-    chartInstance?.resize();
-  });
-  resizeObserver.setTarget(chartRef.value);
+    // Hover drives the host's fixed preview window; globalout fires when
+    // the cursor leaves the chart entirely.
+    instance.on('mouseover', (params: any) => {
+      if (params.componentType === 'series' && params.seriesType === 'heatmap' && params.data?.cell) {
+        emit('cell-hover', params.data.cell as HeatmapCell); // narrow ECharts' loose param to the HeatmapCell attached to this datum
+      }
+    });
+    instance.on('mouseout', () => emit('cell-leave'));
+    instance.on('globalout', () => emit('cell-leave'));
 
-  applyFull();
-  return true;
-};
+    applyFull();
+    return true;
+  } catch (error) {
+    chartState = disposeEChartsInstanceState(chartState);
+    throw error;
+  }
+}
 
 const initChart = () => {
   // Re-init poll interval — gives the ECharts container time to acquire
@@ -285,9 +293,7 @@ onUnmounted(() => {
   // markerTimer cleanup).
   updateThrottle.cancel();
   initRetry?.cancel();
-  resizeObserver?.dispose();
-  resizeObserver = null;
-  chartInstance?.dispose();
+  chartState = disposeEChartsInstanceState(chartState);
 });
 </script>
 
