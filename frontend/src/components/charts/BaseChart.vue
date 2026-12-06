@@ -12,6 +12,7 @@ export { globalLegendState } from '../../state/base-chart-legend-state';
 </script>
 
 <script setup lang="ts">
+import { ref } from 'vue';
 import { useBaseChart } from '../../composables/useBaseChart';
 import type { BaseChartEmit, BaseChartProps } from './base-chart-contract';
 
@@ -21,7 +22,8 @@ const props = withDefaults(defineProps<BaseChartProps>(), {
   active: true,
 });
 const emit = defineEmits<BaseChartEmit>();
-const chartRef = useBaseChart(props, emit);
+const chartRef = ref<HTMLElement | null>(null);
+useBaseChart(props, emit, chartRef);
 </script>
 
 <template>

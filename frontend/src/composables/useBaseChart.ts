@@ -12,7 +12,7 @@
  *
  * License: Public Domain (The Unlicense)
  */
-import { ref, nextTick, onMounted, onUnmounted, watch } from 'vue';
+import { nextTick, onMounted, onUnmounted, watch, type Ref } from 'vue';
 import * as echarts from 'echarts';
 import {
   ResizeObserverUnavailableError,
@@ -66,8 +66,8 @@ type BaseChartUpdateOutcome =
 export function useBaseChart(
   props: Readonly<BaseChartProps>,
   emit: BaseChartEmit,
+  chartRef: Ref<HTMLElement | null>,
 ) {
-  const chartRef = ref<HTMLElement | null>(null);
   let chartState: EChartsInstanceState = { kind: 'uninitialized' };
   let initRetry: CappedRetryHandle | null = null;
   let markerTimer: number | null = null;
@@ -320,5 +320,4 @@ export function useBaseChart(
     chartState = disposeEChartsInstanceState(chartState);
   });
 
-  return chartRef;
 }
