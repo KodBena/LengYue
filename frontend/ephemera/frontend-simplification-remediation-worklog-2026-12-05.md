@@ -470,3 +470,9 @@
 - **(a) Defect-class typing:** the component prop is now `readonly CanonicalChartSeries[]`; direct test fixtures must be constructed as that contract, not as ECharts inputs. Canonical fixtures carry `CanonicalChartPoint` values with explicit `x`, `y`, and `metadata`, so this entire legacy-shape mismatch is compile-time visible as well as runtime visible.
 - **(b) Operational lapse:** the initial producer migration census covered application call sites and component consumers but omitted tests mounting `BaseChart` directly. GitHub code search also located a third direct-mount test (`BaseChart-init-retry-leak.test.ts`) whose zero-height path had not surfaced in the first CI run but still supplied the old shape. All three direct-mount test fixtures are being migrated; no compatibility decoder is being added back into `BaseChart`.
 - Hosted suite outcome is recorded as a failure, not silently treated as a completed gate. Typecheck, lint, and production build did not execute because the workflow stopped after the full-suite failure.
+
+### 2026-12-06 — WU-07 CI correction: validate ECharts legend events at their boundary
+
+- After the full configured Vitest suite passed (317 files passed, 3 skipped; 3,825 tests passed, 8 skipped), `vue-tsc -b` found one error: the ECharts `instance.on` callback contract supplies `unknown[]`, so a callback parameter annotated directly as `{ selected: Record<string, boolean> }` violated parameter contravariance.
+- The event listener now accepts `unknown` and delegates to a validating decoder that requires an object with a `selected` object whose every value is boolean. Only the resulting `Record<string, boolean>` reaches `globalLegendState`. This is a genuine external event boundary, not a type assertion or widened internal contract.
+- The workflow stopped at typecheck; lint and production build did not execute. The exact-head workflow is being rerun after this correction.

@@ -179,6 +179,20 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
+function decodeLegendSelectionEvent(value: unknown): Record<string, boolean> {
+  if (!isRecord(value) || !isRecord(value.selected)) {
+    throw new Error('BaseChart legend event: selected must be a boolean map');
+  }
+  const entries: [string, boolean][] = [];
+  for (const [name, selected] of Object.entries(value.selected)) {
+    if (typeof selected !== 'boolean') {
+      throw new Error(`BaseChart legend event: selected["${name}"] must be boolean`);
+    }
+    entries.push([name, selected]);
+  }
+  return Object.fromEntries(entries);
+}
+
 function readTooltipIndex(value: unknown, field: string): number {
   if (typeof value !== 'number' || !Number.isInteger(value) || value < 0) {
     throw new Error(`BaseChart tooltip: ECharts ${field} is not a non-negative integer`);
@@ -574,8 +588,9 @@ const attemptInitChart = (): boolean => {
   const instance = acquisition.owner.instance;
 
   try {
-    instance.on('legendselectchanged', (params: { selected: Record<string, boolean> }) => {
-      Object.assign(globalLegendState, params.selected);
+    instance.on('legendselectchanged', (raw: unknown) => {
+      const selected = decodeLegendSelectionEvent(raw);
+      Object.assign(globalLegendState, selected);
       updateAxisOnly();
     });
 
