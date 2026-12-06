@@ -65,16 +65,16 @@ function computeSeries(
   metricFn: (typeof STABILITY_METRICS) extends ReadonlyMap<MetricId, infer F> ? F : never,
   vTerm: number,
   threshold: number,
-): number[] {
-  const out: number[] = new Array(path.length);
+): (number | null)[] {
+  const out: (number | null)[] = new Array(path.length);
   for (let i = 0; i < path.length; i++) {
     const trajectory = stabilityTrajectoryStore.getTrajectory(rawKey, extractorId, path[i]);
     if (!trajectory) {
-      out[i] = NaN;
+      out[i] = null;
       continue;
     }
-    const { value } = metricFn(trajectory, vTerm, { threshold });
-    out[i] = value;
+    const result = metricFn(trajectory, vTerm, { threshold });
+    out[i] = result.kind === 'defined' ? result.value : null;
   }
   return out;
 }
@@ -82,7 +82,7 @@ function computeSeries(
 function buildMatrix<Id extends string>(
   ids: Id[],
   labels: string[],
-  seriesById: Map<Id, number[]>,
+  seriesById: Map<Id, (number | null)[]>,
 ): CorrelationMatrix {
   // Compute every cell. Pearson is symmetric so the lower-triangle-
   // only optimisation is tempting, but mirroring requires that the
@@ -123,7 +123,7 @@ export function useStabilityCrossCorrelations(
       id => STABILITY_EXTRACTOR_LABELS.get(id) ?? id,
     );
     const metricFn = STABILITY_METRICS.get(fixedMetric);
-    const extractorSeries = new Map<ExtractorId, number[]>();
+    const extractorSeries = new Map<ExtractorId, (number | null)[]>();
     if (metricFn) {
       for (const id of extractorIds) {
         extractorSeries.set(id, computeSeries(path, rawKey, id, metricFn, vTerm, threshold));
@@ -137,7 +137,7 @@ export function useStabilityCrossCorrelations(
     const metricLabels = metricIds.map(
       id => STABILITY_METRIC_LABELS.get(id) ?? id,
     );
-    const metricSeries = new Map<MetricId, number[]>();
+    const metricSeries = new Map<MetricId, (number | null)[]>();
     for (const id of metricIds) {
       const fn = STABILITY_METRICS.get(id);
       if (!fn) {

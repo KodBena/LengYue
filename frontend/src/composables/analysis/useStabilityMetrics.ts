@@ -34,6 +34,7 @@ import {
   anchoredAtVTerm,
 } from '../../lib/stability-trajectory';
 import type { NodeId, RootToLeafPath, ExtractorId, MetricId } from '../../types';
+import type { StabilityFraction, StabilityMetricAnchor } from '../../types/analysis';
 
 export interface TurnStabilityMetric {
   nodeId: NodeId;
@@ -42,12 +43,10 @@ export interface TurnStabilityMetric {
    *  fixed nomenclature: a turn is a position (a game state), a
    *  move is a transition between turns. Stability is per-turn. */
   turn: number;
-  /** `stable_fraction_logV` over the trajectory's `[V_term, V_max]`
-   *  window. NaN if the trajectory has fewer than two observations
-   *  or never reached `V_term` (the position is too lightly analyzed
-   *  for the metric to be meaningful). Consumers should render NaN
-   *  as "no data" rather than zero. */
-  fraction: number;
+  /** Defined score or a typed reason why the metric has no value. */
+  fraction: StabilityFraction;
+  /** The anchor is either a concrete visit count, inapplicable, or unavailable for a named reason. */
+  anchor: StabilityMetricAnchor;
   /** Number of packets that have arrived for this turn's trajectory.
    *  0 means no analysis packet ever reached this turn (engine
    *  hasn't analyzed it, or the configHash changed and discarded
@@ -125,22 +124,30 @@ export function useStabilityMetrics(
       const trajectory = stabilityTrajectoryStore.getTrajectory(rawKey, extractor, nodeId);
       if (!trajectory) {
         out[turn] = {
-          nodeId, turn, fraction: NaN,
-          nPackets: 0, vMax: 0, vMin: 0, anchorV: NaN, nChanges: 0,
+          nodeId,
+          turn,
+          fraction: { kind: 'unavailable', reason: 'no-analysis-packets' },
+          nPackets: 0,
+          vMax: 0,
+          vMin: 0,
+          anchor: { kind: 'unavailable', reason: 'no-analysis-packets' },
+          nChanges: 0,
         };
         continue;
       }
-      const { value, anchorV, nChanges } = metricFn(trajectory, vTerm, { threshold });
+      const result = metricFn(trajectory, vTerm, { threshold });
       const cps = trajectory.changepoints;
       out[turn] = {
         nodeId,
         turn,
-        fraction: value,
+        fraction: result.kind === 'defined'
+          ? { kind: 'defined', value: result.value }
+          : { kind: 'unavailable', reason: result.reason },
         nPackets: trajectory.n_packets,
         vMax: trajectory.V_max,
         vMin: cps.length > 0 ? cps[0].V : 0,
-        anchorV,
-        nChanges,
+        anchor: result.anchor,
+        nChanges: result.nChanges,
       };
     }
     return out;
