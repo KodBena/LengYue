@@ -25,12 +25,20 @@ const echartsMock = vi.hoisted(() => ({ init: vi.fn() }));
 vi.mock('echarts', () => echartsMock);
 vi.mock('../../src/utils/theme-color', () => ({ themeColor: () => '#222222' }));
 
+interface PointerEvent {
+  readonly offsetX: number;
+  readonly offsetY: number;
+}
+
+type PointerHandler = (event: PointerEvent) => void;
+
 interface FakeChart {
   setOption: ReturnType<typeof vi.fn>;
   on: ReturnType<typeof vi.fn>;
   getZr: ReturnType<typeof vi.fn>;
   containPixel: ReturnType<typeof vi.fn>;
   convertFromPixel: ReturnType<typeof vi.fn>;
+  readonly rendererEvents: Map<string, PointerHandler>;
   resize: ReturnType<typeof vi.fn>;
   dispose: ReturnType<typeof vi.fn>;
 }
@@ -77,12 +85,18 @@ const SERIES: readonly CanonicalChartSeries[] = [{
 }];
 
 function makeChart(): FakeChart {
+  const rendererEvents = new Map<string, PointerHandler>();
   return {
     setOption: vi.fn(),
     on: vi.fn(),
-    getZr: vi.fn(() => ({ on: vi.fn() })),
+    getZr: vi.fn(() => ({
+      on: vi.fn((name: string, handler: PointerHandler) => {
+        rendererEvents.set(name, handler);
+      }),
+    })),
     containPixel: vi.fn(() => false),
     convertFromPixel: vi.fn(() => [0, 0]),
+    rendererEvents,
     resize: vi.fn(),
     dispose: vi.fn(),
   };
@@ -132,6 +146,38 @@ afterEach(() => {
 });
 
 describe('ECharts instance ownership consumers', () => {
+  it('BaseChart translates ZRender click and hover events into its public index events', async () => {
+    const wrapper = track(mount(BaseChart, {
+      props: { series: SERIES },
+    }));
+    await flushPromises();
+
+    const chart = charts[0];
+    chart.containPixel.mockReturnValue(true);
+    chart.convertFromPixel.mockReturnValue([4.6, 0.625]);
+
+    const click = chart.rendererEvents.get('click');
+    const move = chart.rendererEvents.get('mousemove');
+    expect(click).toBeDefined();
+    expect(move).toBeDefined();
+
+    const pointer = { offsetX: 120, offsetY: 64 };
+    click?.(pointer);
+    move?.(pointer);
+
+    expect(wrapper.emitted('index-click')).toEqual([[5, 0.625]]);
+    expect(wrapper.emitted('index-hover')).toEqual([[5, 0.625]]);
+
+    // Events outside the plot grid are intentionally ignored.
+    chart.containPixel.mockReturnValue(false);
+    click?.(pointer);
+    move?.(pointer);
+    expect(wrapper.emitted('index-click')).toHaveLength(1);
+    expect(wrapper.emitted('index-hover')).toHaveLength(1);
+
+    unmount(wrapper);
+  });
+
   it('BaseChart releases its chart and resize subscription, then remounts with a fresh pair', async () => {
     const first = track(mount(BaseChart, {
       props: { series: SERIES },
