@@ -39,7 +39,13 @@ export const globalLegendState: Record<string, boolean> = reactive({});
 
 <script setup lang="ts">
 import { ref, onMounted, onUnmounted, watch, nextTick } from 'vue';
-import { requireSingleTargetResizeObserver, type SingleTargetResizeObserverOwner } from '../../lib/resize-observer-owner';
+import { ResizeObserverUnavailableError } from '../../lib/resize-observer-owner';
+import {
+  createEChartsInstanceOwner,
+  disposeEChartsInstanceState,
+  readEChartsInstance,
+  type EChartsInstanceState,
+} from '../../lib/echarts-instance-owner';
 import * as echarts from 'echarts';
 import { themeColor } from '../../utils/theme-color';
 import { CHART_MARKER_DEBOUNCE_MS as DEBOUNCE_MS, BASE_CHART_REDRAW_THROTTLE_MS, CHART_INIT_RETRY_MS, CHART_RENDER_RETRY_TIMEOUT_MS } from '../../lib/timing';
@@ -157,7 +163,7 @@ let isInitialized = false;
 
 const emit = defineEmits(['index-click', 'index-hover']);
 const chartRef = ref<HTMLElement | null>(null);
-let chartInstance: echarts.ECharts | null = null;
+let chartState: EChartsInstanceState = { kind: 'uninitialized' };
 // Set when a data/marker redraw was suppressed because the chart was
 // inactive (collapsed); flushed by the `active` watch on re-expand.
 let pendingRedraw = false;
@@ -260,7 +266,8 @@ const getSelectionMap = () => {
  * Detects if a full re-render is needed based on array reference changes.
  */
 const updateOptions = () => {
-  if (!chartInstance) return;
+  const instance = readEChartsInstance(chartState);
+  if (!instance) return;
   // Collapsed: skip the ECharts option-merge entirely (the per-packet cost
   // this gate exists to eliminate) and remember to catch up on re-expand.
   if (props.active === false) { pendingRedraw = true; return; }
@@ -319,7 +326,7 @@ const updateOptions = () => {
 
   const bounds = getVisibleYBounds();
 
-  chartInstance.setOption({
+  instance.setOption({
     animation: false,
     backgroundColor: 'transparent',
     legend: {
@@ -461,9 +468,10 @@ const updateOptions = () => {
 };
 
 const updateAxisOnly = () => {
-  if (!chartInstance || !isInitialized) return;
+  const instance = readEChartsInstance(chartState);
+  if (!instance || !isInitialized) return;
   const bounds = getVisibleYBounds();
-  chartInstance.setOption({
+  instance.setOption({
     xAxis: { 
       min: props.zoomRange ? props.zoomRange[0] : 'dataMin',
       max: props.zoomRange ? props.zoomRange[1] : 'dataMax'
@@ -481,9 +489,10 @@ const updateMarker = () => {
   // Read the cursor through the accessor; the marker path is this function +
   // the watch below, decoupled from the Vue render tree.
   const activeIdx = props.activeIndexAccessor ? props.activeIndexAccessor() : null;
-  if (!chartInstance || activeIdx == null || !isInitialized) {
-    if (chartInstance) {
-      chartInstance.setOption({
+  const instance = readEChartsInstance(chartState);
+  if (!instance || activeIdx == null || !isInitialized) {
+    if (instance) {
+      instance.setOption({
         series: props.series.map(() => ({ markPoint: { data: [] } }))
       }, false);
     }
@@ -537,7 +546,7 @@ const updateMarker = () => {
     };
   });
 
-  chartInstance.setOption({ series: seriesUpdates }, { notMerge: false, lazyUpdate: true });
+  instance.setOption({ series: seriesUpdates }, { notMerge: false, lazyUpdate: true });
 };
 
 const debouncedUpdateMarker = () => {
@@ -554,11 +563,10 @@ const debouncedUpdateMarker = () => {
   }
 };
 
-let resizeObserver: SingleTargetResizeObserverOwner | null = null;
 // Init-retry handle: captured so onUnmounted can cancel it. Failure mode if
 // uncancelled — a chart unmounted while a retry is pending (TabWidget lazy
 // unmount, App.vue's `:key`-driven board remount) leaves a closure that
-// reschedules itself forever against a dead `chartRef`/`chartInstance`,
+// reschedules itself forever against a dead `chartRef` and a disposed chart owner,
 // never satisfying `chartRef.value` and never calling `echarts.init` for
 // that mount (mirrors HeatmapChart's `initRetry` cleanup, HeatmapChart.vue).
 // Bounded via cappedRetry (lib/capped-retry.ts) rather than a raw
@@ -569,54 +577,51 @@ let resizeObserver: SingleTargetResizeObserverOwner | null = null;
 let initRetry: CappedRetryHandle | null = null;
 
 const attemptInitChart = (): boolean => {
-  if (!chartRef.value || chartRef.value.clientHeight === 0) return false;
+  const element = chartRef.value;
+  if (!element || element.clientHeight === 0) return false;
 
-  chartInstance = echarts.init(chartRef.value, 'dark');
-
-  // FLUID RESIZE: Listen to the actual DOM element, not the window.
-  resizeObserver = requireSingleTargetResizeObserver(() => {
-    chartInstance?.resize();
+  const acquisition = createEChartsInstanceOwner({
+    element,
+    initialize: () => echarts.init(element, 'dark'),
   });
-  resizeObserver.setTarget(chartRef.value);
+  chartState = acquisition;
+  if (acquisition.kind === 'unsupported') throw new ResizeObserverUnavailableError();
+  const instance = acquisition.owner.instance;
 
-  chartInstance.on('legendselectchanged', (params: any) => {
-    Object.assign(globalLegendState, params.selected);
-    updateAxisOnly();
-  });
+  try {
+    instance.on('legendselectchanged', (params: any) => {
+      Object.assign(globalLegendState, params.selected);
+      updateAxisOnly();
+    });
 
-  const zr = chartInstance.getZr();
-  // Click/hover emit two args: the rounded x-coordinate (in
-  // seriesIndex-0's space) and the raw y-coordinate at the
-  // pixel under the cursor. Existing single-arg listeners
-  // (ScoreLeadPanel, PlayerPanel) ignore the y harmlessly via
-  // JavaScript's positional-args slack; the merged-delta panel
-  // consumes the y to disambiguate which of its overlaid series
-  // the user clicked closest to (per-color move dispatch).
-  // `containPixel` dereferences the chart's internal `_model`, which is
-  // only built by the first `setOption` (updateOptions). A chart can be
-  // init'd-but-not-yet-configured — e.g. it mounts while collapsed
-  // (`active === false`) and the gate defers the first setOption. Guard on
-  // `isInitialized` (set true exactly when setOption first runs) so a stray
-  // pointer event over an unconfigured instance is a no-op, not a crash.
-  zr.on('click', (params) => {
-    if (!isInitialized) return;
-    const point = [params.offsetX, params.offsetY];
-    if (chartInstance!.containPixel('grid', point)) {
-      const data = chartInstance!.convertFromPixel({ seriesIndex: 0 }, point);
-      emit('index-click', Math.round(data[0]), data[1]);
-    }
-  });
-  zr.on('mousemove', (params) => {
-    if (!isInitialized) return;
-    const point = [params.offsetX, params.offsetY];
-    if (chartInstance!.containPixel('grid', point)) {
-      const data = chartInstance!.convertFromPixel({ seriesIndex: 0 }, point);
-      emit('index-hover', Math.round(data[0]), data[1]);
-    }
-  });
+    const zr = instance.getZr();
+    // Read the current lifecycle state at event delivery time so a late
+    // renderer event after disposal cannot use a stale chart instance.
+    zr.on('click', (params) => {
+      const current = readEChartsInstance(chartState);
+      if (!isInitialized || !current) return;
+      const point = [params.offsetX, params.offsetY];
+      if (current.containPixel('grid', point)) {
+        const data = current.convertFromPixel({ seriesIndex: 0 }, point);
+        emit('index-click', Math.round(data[0]), data[1]);
+      }
+    });
+    zr.on('mousemove', (params) => {
+      const current = readEChartsInstance(chartState);
+      if (!isInitialized || !current) return;
+      const point = [params.offsetX, params.offsetY];
+      if (current.containPixel('grid', point)) {
+        const data = current.convertFromPixel({ seriesIndex: 0 }, point);
+        emit('index-hover', Math.round(data[0]), data[1]);
+      }
+    });
 
-  updateOptions();
-  return true;
+    updateOptions();
+    return true;
+  } catch (error) {
+    chartState = disposeEChartsInstanceState(chartState);
+    throw error;
+  }
 };
 
 const initChart = async () => {
@@ -670,21 +675,19 @@ watch(() => props.active, (now) => {
 onMounted(initChart);
 onUnmounted(() => {
   // Clear the debounced marker timer first so its callback doesn't
-  // fire post-unmount and read a now-disposed chartInstance. The
-  // existing callback's null-check would short-circuit safely, but
+  // fire post-unmount and try to read a disposed chart owner. The
+  // lifecycle-state read returns no instance after disposal, but
   // releasing the timer on unmount is the discipline-correct shape.
   if (markerTimer) clearTimeout(markerTimer);
   // Release the data-redraw throttle timer too, so a pending setOption
-  // can't fire into a disposed chartInstance.
+  // can't fire into a disposed chart.
   dataThrottle.cancel();
   // Release the init-retry: without this, a chart unmounted while a retry
   // is pending leaks a closure that keeps polling a dead
-  // chartRef/chartInstance (see the declaration comment above). Mirrors
+  // chartRef/owner (see the declaration comment above). Mirrors
   // HeatmapChart.vue's `initRetry` cleanup.
   initRetry?.cancel();
-  resizeObserver?.dispose();
-  resizeObserver = null;
-  chartInstance?.dispose();
+  chartState = disposeEChartsInstanceState(chartState);
 });
 </script>
 
