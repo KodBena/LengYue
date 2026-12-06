@@ -63,7 +63,7 @@
 <script setup lang="ts">
 import { computed, watch } from 'vue';
 import AnalysisChartPanel from './AnalysisChartPanel.vue';
-import { globalLegendState } from './BaseChart.vue';
+import { globalLegendState } from '../../state/base-chart-legend-state';
 import { usePreviewSnapshot } from '../../composables/cards/usePreviewSnapshot';
 import { mutateBoard, store } from '../../store';
 import { navigateTo } from '../../engine/navigator';
