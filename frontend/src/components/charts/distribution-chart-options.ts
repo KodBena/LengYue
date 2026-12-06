@@ -14,6 +14,8 @@ import type {
   KdeDistributionProjection,
 } from './distribution-chart-projection';
 
+type DistributionEChartsSeriesOption = Extract<NonNullable<EChartsOption['series']>, readonly unknown[]>[number];
+
 export interface DistributionChartTheme {
   readonly text: string;
   readonly surface: string;
@@ -28,11 +30,7 @@ export interface DistributionChartOptionInput {
   readonly theme: DistributionChartTheme;
 }
 
-/**
- * Convert a CSS color string into rgba() with the requested alpha.
- * Handles the rgb/rgba and short/long hex forms returned by theme tokens.
- * Unknown CSS color forms are kept unchanged rather than guessed.
- */
+/** Convert rgb/rgba and short/long hex colors; preserve unknown CSS forms. */
 function withAlpha(color: string, alpha: number): string {
   const trimmed = color.trim();
   if (trimmed.startsWith('rgba(')) {
@@ -59,7 +57,7 @@ function withAlpha(color: string, alpha: number): string {
 
 function buildKdeSeries(
   entry: KdeDistributionProjection['series'][number],
-) {
+): DistributionEChartsSeriesOption[] {
   const { meta, points } = entry;
   // Two dashed bounds share the density series name, so one ECharts legend
   // entry toggles the entire curve rather than leaving silent helper series.
@@ -108,7 +106,7 @@ function buildKdeSeries(
 function buildHistogramSeries(
   entry: HistogramDistributionProjection['series'][number],
   index: number,
-) {
+): DistributionEChartsSeriesOption {
   const { meta, bins } = entry;
   return {
     name: meta.name,
