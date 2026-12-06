@@ -476,3 +476,13 @@
 - After the full configured Vitest suite passed (317 files passed, 3 skipped; 3,825 tests passed, 8 skipped), `vue-tsc -b` found one error: the ECharts `instance.on` callback contract supplies `unknown[]`, so a callback parameter annotated directly as `{ selected: Record<string, boolean> }` violated parameter contravariance.
 - The event listener now accepts `unknown` and delegates to a validating decoder that requires an object with a `selected` object whose every value is boolean. Only the resulting `Record<string, boolean>` reaches `globalLegendState`. This is a genuine external event boundary, not a type assertion or widened internal contract.
 - The workflow stopped at typecheck; lint and production build did not execute. The exact-head workflow is being rerun after this correction.
+
+### 2026-12-06 — WU-07 code-bearing head validated
+
+- GitHub Actions run [47591155691](https://github.com/KodBena/LengYue/actions/runs/47591155691) passed on code-bearing head `d5f072e4d54a00f847d9e3e675e6637cf30d6a93`.
+- Full configured Vitest suite: **317 files passed, 3 skipped (320 total); 3,825 tests passed, 8 skipped (3,833 total)**.
+- Both VM User Timing regression jobs (`vmThreads`, `vmForks`) and the request-counter signal contract passed.
+- `npx vue-tsc -b`, `npx eslint .`, and `npm run build` all passed.
+- Vite emitted dependency externalization notices for `fs` / `string_decoder` and its standard large-chunk advisory; the production build still completed successfully. These warnings were not expanded into this work unit.
+- No local browser, manual interaction, or performance-capture verification has been performed by this session.
+- PR #531 remains a draft and unmerged. WU-07 remains unchecked until review, merge, and post-merge verification on `main`.
