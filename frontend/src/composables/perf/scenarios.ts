@@ -13,6 +13,8 @@
  *   - `nav-range`           — autonav while a full-game range analysis streams
  *                             (regime-B: the interleaving case).
  *   - `full-stress`         — `nav-range` plus concurrent popover churn.
+ *   - `distribution-nav-range` — `nav-range` pinned to Distributions so both
+ *                             DistributionChart consumers render under packet load.
  *   - `stability-nav-range` — `nav-range` but pinned to the Stability sub-tab
  *                             so `StabilityPanel` mounts and
  *                             `useStabilityMetrics` runs under packet load.
@@ -115,6 +117,26 @@ async function prepareAnalysis(ctx: ScenarioContext, cfg: ScenarioConfig): Promi
   return loadAndHome(ctx, cfg);
 }
 
+
+/**
+ * Shared regime-B fixture: one cold-cache full-range query streams while a
+ * deterministic root-to-leaf navigation pass renders a pinned panel set.
+ */
+function analysisNavRangeScenario(name: string, subTab: string): ScenarioFactory {
+  return (cfg) => ({
+    name,
+    async run(ctx) {
+      const boardId = await prepareAnalysis(ctx, cfg);
+      const query = ctx.analyzeRange(boardId, {
+        full: true,
+        visits: cfg.visits ?? DEFAULT_VISITS,
+      });
+      await ctx.measure('drive', () => ctx.autonav({ subTab }));
+      query.stop();
+    },
+  });
+}
+
 const REGISTRY: ReadonlyMap<string, ScenarioFactory> = new Map<string, ScenarioFactory>([
   [
     'nav-only',
@@ -128,34 +150,17 @@ const REGISTRY: ReadonlyMap<string, ScenarioFactory> = new Map<string, ScenarioF
   ],
   [
     'nav-range',
-    (cfg) => ({
-      name: 'nav-range',
-      async run(ctx) {
-        const boardId = await prepareAnalysis(ctx, cfg);
-        const q = ctx.analyzeRange(boardId, { full: true, visits: cfg.visits ?? DEFAULT_VISITS });
-        await ctx.measure('drive', () => ctx.autonav());
-        q.stop();
-      },
-    }),
+    analysisNavRangeScenario('nav-range', 'basic'),
   ],
   [
-    // Same regime-B interleave as `nav-range`, but the autonav walk pins
-    // the *Stability* sub-tab (not Basic), so `StabilityPanel` is mounted
-    // and `useStabilityMetrics` recomputes under the same streaming packet
-    // load. This is the measurement substrate for the stability-panel
-    // per-packet cost — the question the usestabilitymetrics-incremental
-    // re-profile-first clause poses. Makes no perf *claim* (ADR-0009); it
-    // is the harness, not a result.
+    // The distributions tab mounts both DistributionChart consumers:
+    // delta KDE (with uncertainty) and mistake-gap histogram.
+    'distribution-nav-range',
+    analysisNavRangeScenario('distribution-nav-range', 'distributions'),
+  ],
+  [
     'stability-nav-range',
-    (cfg) => ({
-      name: 'stability-nav-range',
-      async run(ctx) {
-        const boardId = await prepareAnalysis(ctx, cfg);
-        const q = ctx.analyzeRange(boardId, { full: true, visits: cfg.visits ?? DEFAULT_VISITS });
-        await ctx.measure('drive', () => ctx.autonav({ subTab: 'stability' }));
-        q.stop();
-      },
-    }),
+    analysisNavRangeScenario('stability-nav-range', 'stability'),
   ],
   [
     // Workspace-reset churn — the leak-churn target for `resetWorkspace`
