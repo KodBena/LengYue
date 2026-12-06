@@ -16,6 +16,7 @@ import { describe, it, expect } from 'vitest';
 import {
   colorMoveToPly,
   plyRangeToColorMoveRange,
+  plyToColorMove,
 } from '../../../src/composables/analysis/useTriangularHeatmap';
 import type { ColorMoveIndex, PlyIndex } from '../../../src/types';
 
@@ -59,5 +60,20 @@ describe('plyRangeToColorMoveRange', () => {
     const range = [0, 0] as [PlyIndex, PlyIndex];
     expect(plyRangeToColorMoveRange(range[0], range[1], 'B')).toBeNull();
     expect(plyRangeToColorMoveRange(range[0], range[1], 'W')).toBeNull();
+  });
+});
+
+
+describe('plyToColorMove', () => {
+  it('inverts colorMoveToPly for the matching colour', () => {
+    expect(plyToColorMove(colorMoveToPly(0 as ColorMoveIndex, 'B'), 'B')).toBe(0);
+    expect(plyToColorMove(colorMoveToPly(2 as ColorMoveIndex, 'B'), 'B')).toBe(2);
+    expect(plyToColorMove(colorMoveToPly(1 as ColorMoveIndex, 'W'), 'W')).toBe(1);
+  });
+
+  it('rejects root and wrong-colour parity instead of minting a fractional index', () => {
+    expect(plyToColorMove(0 as PlyIndex, 'B')).toBeNull();
+    expect(plyToColorMove(2 as PlyIndex, 'B')).toBeNull();
+    expect(plyToColorMove(1 as PlyIndex, 'W')).toBeNull();
   });
 });
