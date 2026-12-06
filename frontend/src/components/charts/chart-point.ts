@@ -11,7 +11,6 @@ import type {
   CanonicalChartPoint,
   CanonicalChartSeries,
   ChartPointAbsenceReason,
-  ChartPointInput,
   ChartPointItemStyle,
   ChartSeriesInput,
   StabilityChartPointMetadata,
@@ -190,7 +189,13 @@ function decodeChartPoint(input: unknown, seriesName: string, index: number): Ca
   if (Object.prototype.hasOwnProperty.call(input, 'stability')) {
     metadata.stability = decodeStabilityMetadata(input.stability, location);
   }
-  return { x, y, metadata, ...(absenceReason ? { absenceReason } : {}) };
+  if (y === null) {
+    // The branch carries the mandatory typed absence reason into the
+    // canonical discriminated union.
+    if (absenceReason === undefined) return fail(location, 'null Y requires an absence reason');
+    return { x, y, metadata, absenceReason };
+  }
+  return { x, y, metadata };
 }
 
 function decodeSeries(input: unknown, index: number): CanonicalChartSeries {
@@ -258,7 +263,7 @@ export function chartTuple(x: number, y: number): readonly [number, number] {
 }
 
 /** An absent sample has a generic but explicit reason rather than a bare null tuple. */
-export function chartGap(x: number): ChartPointObject {
+export function chartGap(x: number): import('../../types').ChartPointObjectWithoutValue {
   return { value: [x, null], absenceReason: 'source-value-absent' };
 }
 

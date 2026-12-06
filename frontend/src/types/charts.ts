@@ -67,7 +67,7 @@ export interface ChartPointMetadata {
   readonly stability?: StabilityChartPointMetadata;
 }
 
-/** A plain ECharts coordinate pair; null Y is an ordinary empty sample. */
+/** A tuple point always has a finite Y value; absence requires a reasoned object point. */
 export type ChartPointTuple = readonly [x: number, y: number];
 
 /** Object point with a defined Y coordinate. */
@@ -96,13 +96,19 @@ export interface ChartSeriesInput {
   readonly z?: number;
 }
 
-/** One normalized point; rendering algorithms consume x/y, never ECharts datum shapes. */
-export interface CanonicalChartPoint {
+/** Shared coordinates/metadata for a canonical chart point. */
+export interface CanonicalChartPointBase {
   readonly x: number;
-  readonly y: number | null;
   readonly metadata: ChartPointMetadata;
-  readonly absenceReason?: ChartPointAbsenceReason;
 }
+
+/**
+ * Canonical point union: a null Y can never exist without a closed absence
+ * reason. Consumers narrow the reason through the Y discriminator.
+ */
+export type CanonicalChartPoint =
+  | (CanonicalChartPointBase & { readonly y: number; readonly absenceReason?: never })
+  | (CanonicalChartPointBase & { readonly y: null; readonly absenceReason: ChartPointAbsenceReason });
 
 /** Canonical series passed to BaseChart after the single input decoder. */
 export interface CanonicalChartSeries {

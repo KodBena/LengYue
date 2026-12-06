@@ -574,7 +574,7 @@ const attemptInitChart = (): boolean => {
   const instance = acquisition.owner.instance;
 
   try {
-    instance.on('legendselectchanged', (params: any) => {
+    instance.on('legendselectchanged', (params: { selected: Record<string, boolean> }) => {
       Object.assign(globalLegendState, params.selected);
       updateAxisOnly();
     });

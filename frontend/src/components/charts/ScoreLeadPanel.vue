@@ -6,17 +6,23 @@
   License: Public Domain (The Unlicense)
 -->
 <script setup lang="ts">
-import { watch } from 'vue';
+import { computed, watch } from 'vue';
 import AnalysisChartPanel from './AnalysisChartPanel.vue';
 import { usePreviewSnapshot } from '../../composables/cards/usePreviewSnapshot';
 import { injectAnalysisContext } from '../../composables/analysis/useAnalysisContext';
+import { chartGap, chartTuple } from './chart-point';
+import type { ChartSeriesInput } from '../../types';
 
 // Phase-0 projection seam: self-source the chart's view-model from the
 // injected AnalysisContext rather than prop-drilled slices, so the
 // dashboard no longer re-renders to feed this panel. The local names
 // mirror the prior props, so the template bindings are unchanged.
 const ctx = injectAnalysisContext();
-const series         = ctx.mainSeries;
+const series = computed<ChartSeriesInput[]>(() => ctx.mainSeries.value.map(source => ({
+  name: source.name,
+  data: source.data.map(([x, y]) => y === null ? chartGap(x) : chartTuple(x, y)),
+  ...(source.color !== undefined ? { color: source.color } : {}),
+})));
 const boardId        = ctx.boardId;
 const variationPath  = ctx.variationPath;
 const selectionRange = ctx.selectionRange;

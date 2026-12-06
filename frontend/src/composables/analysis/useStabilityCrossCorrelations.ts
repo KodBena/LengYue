@@ -37,7 +37,7 @@ export interface CorrelationMatrix {
   /** Human-readable labels per id (parallel to ids). */
   labels: string[];
   /** matrix[i][j] = correlation of ids[i] against ids[j]. Symmetric;
-   *  diagonal is { value: 1, n: count-of-finite-entries-in-that-series }
+   *  diagonal is a defined correlation of 1, with n equal to valid samples
    *  when the series itself is non-empty. */
   matrix: CorrelationResult[][];
 }
@@ -90,7 +90,7 @@ function buildMatrix<Id extends string>(
   // row-major iteration when reading matrix[j][i] for j > i. With
   // 6×6 and 4×4 matrices the redundant work is ~25 extra Pearson
   // calls, each O(turns) — trivial. Diagonal cells get r=1 (or
-  // NaN if the series is constant — zero variance is undefined).
+  // an undefined result if the series is constant — zero variance has no Pearson coefficient).
   const matrix: CorrelationResult[][] = new Array(ids.length);
   for (let i = 0; i < ids.length; i++) {
     matrix[i] = new Array(ids.length);

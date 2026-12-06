@@ -63,7 +63,7 @@ const correlations = useStabilityCrossCorrelations(
  * Cell tint for a correlation value. Sign drives hue (blue=positive,
  * red=negative); magnitude drives alpha (zero correlation → fully
  * transparent, |r|=1 → fully saturated). Returns an rgba() that
- * lays over the panel's --surface-0 base. NaN cells get no tint.
+ * lays over the panel's --surface-0 base. Undefined cells get no tint.
  */
 function cellStyle(result: CorrelationResult): Record<string, string> {
   if (result.kind === 'undefined') return { background: 'transparent' };
