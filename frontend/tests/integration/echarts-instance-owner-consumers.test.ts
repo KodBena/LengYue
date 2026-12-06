@@ -136,6 +136,7 @@ beforeEach(() => {
 
 afterEach(() => {
   for (const wrapper of [...activeWrappers]) unmount(wrapper);
+  vi.useRealTimers();
   if (priorResizeObserver === undefined) Reflect.deleteProperty(globalThis, 'ResizeObserver');
   else Object.defineProperty(globalThis, 'ResizeObserver', priorResizeObserver);
   if (priorClientWidth === undefined) Reflect.deleteProperty(HTMLElement.prototype, 'clientWidth');
@@ -221,7 +222,8 @@ describe('ECharts instance ownership consumers', () => {
     expect(observer.disconnectCalls).toBe(1);
   });
 
-  it('DistributionChart releases its chart and target observer', () => {
+  it('DistributionChart preserves variant options and purges only when series structure changes', async () => {
+    vi.useFakeTimers();
     const wrapper = track(mount(DistributionChart, {
       props: {
         label: 'Distribution',
@@ -231,12 +233,54 @@ describe('ECharts instance ownership consumers', () => {
     }));
 
     expect(charts).toHaveLength(1);
+    const chart = charts[0];
+    const histogramCall = chart.setOption.mock.calls[0];
+    expect(histogramCall?.[0]).toMatchObject({
+      tooltip: { axisPointer: { type: 'shadow' } },
+      yAxis: { name: 'count' },
+      series: [{ name: 'cohort', type: 'bar', barGap: '-100%', barWidth: '90%' }],
+    });
+    expect(histogramCall?.[1]).toEqual({ notMerge: true });
+
+    // A variant and uncertainty-band transition changes the series structure:
+    // two dashed bounds plus the main KDE curve must replace the old bar series.
+    await wrapper.setProps({ variant: 'kde', showUncertainty: true });
+    await vi.advanceTimersByTimeAsync(250);
+    const bandedKdeCall = chart.setOption.mock.calls[1];
+    expect(bandedKdeCall?.[0]).toMatchObject({
+      tooltip: { axisPointer: { type: 'line' } },
+      yAxis: { name: 'density' },
+      series: [
+        { name: 'cohort', type: 'line', lineStyle: { type: 'dashed' }, z: 8 },
+        { name: 'cohort', type: 'line', lineStyle: { type: 'dashed' }, z: 8 },
+        { name: 'cohort', type: 'line', smooth: false, z: 10 },
+      ],
+    });
+    expect(bandedKdeCall?.[1]).toEqual({ notMerge: true });
+
+    // Replacing samples without changing names/types/band count is a merge.
+    await wrapper.setProps({
+      series: [{ name: 'cohort', samples: [1, 3, 5, 7], color: '#ffffff' }],
+    });
+    await vi.advanceTimersByTimeAsync(250);
+    const dataOnlyCall = chart.setOption.mock.calls[2];
+    expect(dataOnlyCall?.[1]).toEqual({ notMerge: false });
+
+    // Removing the band removes two same-name line series and requires a purge.
+    await wrapper.setProps({ showUncertainty: false });
+    await vi.advanceTimersByTimeAsync(250);
+    const unbandedKdeCall = chart.setOption.mock.calls[3];
+    expect(unbandedKdeCall?.[0]).toMatchObject({
+      series: [{ name: 'cohort', type: 'line', z: 10 }],
+    });
+    expect(unbandedKdeCall?.[1]).toEqual({ notMerge: true });
+
     const observer = RecordingResizeObserver.instances[0];
     observer.deliver(observer.targets[0]);
-    expect(charts[0].resize).toHaveBeenCalledTimes(1);
+    expect(chart.resize).toHaveBeenCalledTimes(1);
 
     unmount(wrapper);
-    expect(charts[0].dispose).toHaveBeenCalledTimes(1);
+    expect(chart.dispose).toHaveBeenCalledTimes(1);
     expect(observer.disconnectCalls).toBe(1);
   });
 
