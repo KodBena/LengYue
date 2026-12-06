@@ -71,3 +71,20 @@
 - **(b) Operational lapse:** when the test transitioned from the data-only update (`0.5`) to the full-mode promotion, it changed the cell's `t` coordinate but reused the original `blackCell` fixture without carrying forward its updated `value`. The expected tuple then hard-coded `0.5`. The authored test was not executed locally before commit because this session has no checkout/runtime; the first hosted full-suite run exposed the stale fixture.
 - **Disposition:** correct only the test fixture/oracle relationship. No production code change is indicated by this failure. Re-run the exact PR-head workflow through completion before treating source/type/build validation as green.
 
+
+
+### 2026-12-06 — WU-10 branded-index boundary and inverse-contract correction (before implementation)
+
+**(a) Type/typing discipline that forecloses the class**
+
+- **Unnecessary brand erasure:** `ColorMoveIndex` and `PlyIndex` are branded numbers and remain assignable to `number`; arithmetic consumers can use them directly. Erasing them with `as number` re-opens an unchecked cast surface without providing any additional capability. Remove those erasures.
+- **Unvalidated brand minting:** numeric results at the raw triangular-data and inverse-range boundaries need to become `ColorMoveIndex`. A single named constructor `colorMoveIndexFromNumber(number): ColorMoveIndex` validates that its input is a non-negative safe integer before the one localized brand mint. Its typed signature is the named construction boundary; malformed numeric proxy coordinates fail loudly rather than being laundered into the domain.
+- **Parity-mismatched inverse conversion:** `plyToColorMove(ply: PlyIndex, color: StoneColor): ColorMoveIndex` currently admits any pair, including a White ply paired with Black, which can compute a fractional index that is then asserted to be an integer brand. The corrected contract is `plyToColorMove(ply, color): ColorMoveIndex | null`: only a non-negative integral colour-local index is returned; wrong parity/root positions are explicitly absent. Consumers must handle the absence. This makes a mismatched colour/parity pair unrepresentable as a successful conversion result.
+
+**(b) Operational lapse**
+
+- The original implementation relied on local comments that described the conversion invariant at function scope, but the cast-hygiene gate requires the justification adjacent to each cast. The later line-layout change moved the casts away from those explanatory comments; no exact-head lint run was made before opening the PR because this execution context has no checkout/runtime.
+- The inverse helper's original tests concentrated on the PlyIndex ↔ ColorMoveIndex range projection and round-trip for valid inputs, but did not exercise a mismatched colour/parity pair. The signature therefore claimed an unconditional result that arithmetic could not honor for every representable argument pair. The current caller obtains the colour from the node whose path index it passes, so the common call path obeys parity; the helper's public contract nevertheless admitted invalid pairs.
+
+**Correction boundary:** the helper and its direct consumer/test witnesses will be corrected together. No lint suppression or global rule relaxation is acceptable.
+
