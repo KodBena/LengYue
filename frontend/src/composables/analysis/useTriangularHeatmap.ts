@@ -19,6 +19,18 @@ import type { ColorMoveIndex, PlyIndex, RootToLeafPath, StoneColor } from '../..
 import type { HeatmapCell, HeatmapResult } from '../../types/charts';
 import { activeAnalysisKeys } from '../../state/analysis-config';
 
+/**
+ * The proxy's triangular tuples are a numeric wire boundary. Mint the
+ * colour-local brand only after checking the representation promised by
+ * the domain contract (non-negative safe integer).
+ */
+function colorMoveIndexFromNumber(value: number): ColorMoveIndex {
+  if (!Number.isSafeInteger(value) || value < 0) {
+    throw new RangeError(`Invalid colour-local move index: ${value}`);
+  }
+  return value as ColorMoveIndex; // ColorMoveIndex mint: checked proxy/range integer at the named numeric boundary above.
+}
+
 // Root→leaf by contract: the triangular heatmap is anchored on the
 // whole active line (branded-path-types arc; fed by useVariationPath).
 export function useTriangularHeatmap(variationPath: Ref<RootToLeafPath>) {
@@ -34,8 +46,8 @@ export function useTriangularHeatmap(variationPath: Ref<RootToLeafPath>) {
       enrichment.black?.triangular?.forEach(([[s, t], value]) => {
         const cell: HeatmapCell = {
           color: 'B',
-          s: s as ColorMoveIndex, // brand mint: triangular tuple index → ColorMoveIndex
-          t: t as ColorMoveIndex, // brand mint: triangular tuple index → ColorMoveIndex
+          s: colorMoveIndexFromNumber(s),
+          t: colorMoveIndexFromNumber(t),
           value,
         };
         cells.push(cell);
@@ -69,11 +81,11 @@ export function useTriangularHeatmap(variationPath: Ref<RootToLeafPath>) {
 // variationPath. Black's m-th colour-local move (0-indexed) lives at
 // ply 2m+1; White's at ply 2m+2. Slot 0 is the root (no move played).
 //
-// The casts are justified per ADR-0002 Rule 2: this is the single
-// authority that establishes the PlyIndex invariant from a
-// (ColorMoveIndex, StoneColor) pair.
+// One-way conversion: a typed colour-local move always maps to the
+// corresponding absolute path position. Branded numbers are already
+// numeric operands; only the derived output needs to be minted.
 export const colorMoveToPly = (m: ColorMoveIndex, color: StoneColor): PlyIndex =>
-  ((m as number) * 2 + (color === 'B' ? 1 : 2)) as PlyIndex;
+  (m * 2 + (color === 'B' ? 1 : 2)) as PlyIndex; // PlyIndex mint: the single (ColorMoveIndex, StoneColor) → absolute-path conversion authority.
 
 // Project an absolute [startPly, endPly] range onto the largest run
 // of one colour's local move indices strictly contained in that range.
@@ -83,13 +95,21 @@ export function plyRangeToColorMoveRange(
   color: StoneColor,
 ): [ColorMoveIndex, ColorMoveIndex] | null {
   const offset = color === 'B' ? 1 : 2;
-  const rawS = Math.ceil(((startPly as number) - offset) / 2);
-  const rawT = Math.floor(((endPly as number) - offset) / 2);
+  const rawS = Math.ceil((startPly - offset) / 2);
+  const rawT = Math.floor((endPly - offset) / 2);
   const s = Math.max(rawS, 0);
   if (s > rawT) return null;
-  return [s as ColorMoveIndex, rawT as ColorMoveIndex];
+  return [colorMoveIndexFromNumber(s), colorMoveIndexFromNumber(rawT)];
 }
 
-// Inverse of colorMoveToPly for consumers holding a PlyIndex and colour.
-export const plyToColorMove = (ply: PlyIndex, color: StoneColor): ColorMoveIndex =>
-  (((ply as number) - (color === 'B' ? 1 : 2)) / 2) as ColorMoveIndex;
+// Inverse conversion is partial: a ply must belong to the requested colour.
+// Root, wrong-parity and negative arithmetic results do not denote a move.
+export function plyToColorMove(
+  ply: PlyIndex,
+  color: StoneColor,
+): ColorMoveIndex | null {
+  const offset = color === 'B' ? 1 : 2;
+  const moveIndex = (ply - offset) / 2;
+  if (!Number.isSafeInteger(moveIndex) || moveIndex < 0) return null;
+  return colorMoveIndexFromNumber(moveIndex);
+}
