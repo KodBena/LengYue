@@ -343,12 +343,17 @@ describe('ECharts instance ownership consumers', () => {
     expect(clientHeightReads).toBe(resizeReadCounts.height);
 
     // Same-flush moveCount + cell + zoom changes promote the work to full.
+    const promotedBlackCell: HeatmapCell = {
+      ...blackCell,
+      t: 2 as ColorMoveIndex, // ColorMoveIndex mint: the enlarged test result contains this colour-local endpoint.
+      value: 0.5,
+    };
     const widenedRange = [2, 5] as [PlyIndex, PlyIndex]; // PlyIndex mint: absolute path positions.
     const propUpdate = wrapper.setProps({ zoomRange: widenedRange });
     snapshot.value = {
-      cells: [{ ...blackCell, t: 2 as ColorMoveIndex }, whiteCell],
+      cells: [promotedBlackCell, whiteCell],
       min: -0.2,
-      max: 0.5,
+      max: promotedBlackCell.value,
       moveCount: 3,
     };
     await propUpdate;
@@ -357,7 +362,12 @@ describe('ECharts instance ownership consumers', () => {
     expect(promotedFull).toMatchObject({
       xAxis: { data: ['0', '1', '2', '3'], min: 1, max: 3 },
       yAxis: { data: ['0', '1', '2', '3'], min: 1, max: 3 },
-      series: [{ data: [{ value: [0, 2, 0.5], cell: { ...blackCell, t: 2 as ColorMoveIndex } }, { value: [1, 0, -0.2], cell: whiteCell }] }],
+      series: [{
+        data: [
+          { value: [0, 2, promotedBlackCell.value], cell: promotedBlackCell },
+          { value: [1, 0, whiteCell.value], cell: whiteCell },
+        ],
+      }],
     });
     expect(chart.setOption.mock.calls[3]?.[1]).toEqual({ notMerge: false, lazyUpdate: true });
     expect(clientWidthReads).toBe(resizeReadCounts.width);
