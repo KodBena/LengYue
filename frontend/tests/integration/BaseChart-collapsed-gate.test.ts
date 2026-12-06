@@ -20,6 +20,7 @@ import { mount, flushPromises } from '@vue/test-utils';
 import { installRenderEnvStubs, removeRenderEnvStubs } from './render-count/jsdom-stubs';
 import { assertOmittedGatePropMeansActive } from './gate-prop-omission';
 import BaseChart from '../../src/components/charts/BaseChart.vue';
+import type { CanonicalChartSeries } from '../../src/types';
 
 // Mock ECharts: `init` returns a chart whose `setOption` is a spy — the
 // per-packet work the gate suppresses while collapsed.
@@ -52,7 +53,13 @@ afterEach(() => {
   delete (HTMLElement.prototype as unknown as { clientHeight?: unknown }).clientHeight;
 });
 
-const SERIES = [{ name: 's', data: [[0, 1], [1, 2]] }];
+const SERIES: readonly CanonicalChartSeries[] = [{
+  name: 's',
+  points: [
+    { x: 0, y: 1, metadata: {} },
+    { x: 1, y: 2, metadata: {} },
+  ],
+}];
 
 /** The chart instance BaseChart created via the mocked echarts.init. */
 function spiedChart(): { setOption: Mock } {

@@ -27,6 +27,7 @@ import { describe, it, expect, vi, beforeEach, afterEach, type Mock } from 'vite
 import { mount, flushPromises } from '@vue/test-utils';
 import { installRenderEnvStubs, removeRenderEnvStubs } from './render-count/jsdom-stubs';
 import BaseChart from '../../src/components/charts/BaseChart.vue';
+import type { CanonicalChartSeries } from '../../src/types';
 import { CHART_INIT_RETRY_MS } from '../../src/lib/timing';
 
 // Mocked so the module import doesn't pull in real ECharts/canvas work;
@@ -44,7 +45,13 @@ vi.mock('echarts', () => ({
 
 import * as echarts from 'echarts';
 
-const SERIES = [{ name: 's', data: [[0, 1], [1, 2]] }];
+const SERIES: readonly CanonicalChartSeries[] = [{
+  name: 's',
+  points: [
+    { x: 0, y: 1, metadata: {} },
+    { x: 1, y: 2, metadata: {} },
+  ],
+}];
 
 beforeEach(() => {
   installRenderEnvStubs();
