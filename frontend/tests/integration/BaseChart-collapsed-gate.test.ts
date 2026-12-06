@@ -19,6 +19,20 @@ import { describe, it, expect, vi, beforeEach, afterEach, type Mock } from 'vite
 import { mount, flushPromises } from '@vue/test-utils';
 import { installRenderEnvStubs, removeRenderEnvStubs } from './render-count/jsdom-stubs';
 import { assertOmittedGatePropMeansActive } from './gate-prop-omission';
+
+// Active marker rendering reads CSS-backed theme anchors. This integration
+// test exercises the marker contract, not the stylesheet cascade, so supply
+// the typed theme-color seam explicitly instead of depending on jsdom CSS.
+vi.mock('../../src/utils/theme-color', () => ({
+  themeColor: (name: string) => ({
+    '--text-0': '#111111',
+    '--surface-0': '#ffffff',
+    '--surface-3': '#eeeeee',
+    '--border-2': '#999999',
+    '--accent-primary': '#222222',
+    '--accent-primary-canonical': '#3366ff',
+  }[name] ?? '#000000'),
+}));
 import BaseChart from '../../src/components/charts/BaseChart.vue';
 import type { CanonicalChartSeries } from '../../src/types';
 
@@ -86,6 +100,49 @@ describe('BaseChart — collapsed gate', () => {
     await flushPromises();
     expect(chart.setOption.mock.calls.length).toBeGreaterThan(0);
 
+    wrapper.unmount();
+  });
+
+
+  it('writes one marker patch on initial mount', async () => {
+    const activeIndex = 1;
+    const wrapper = mount(BaseChart, {
+      props: {
+        series: SERIES,
+        activeIndexAccessor: () => activeIndex,
+      },
+    });
+    await flushPromises();
+
+    const chart = spiedChart();
+    const markerWrites = chart.setOption.mock.calls.filter(([option]) =>
+      Array.isArray(option?.series)
+      && option.series.some((item: { markPoint?: { data?: readonly unknown[] } }) =>
+        (item.markPoint?.data?.length ?? 0) > 0,
+      ),
+    );
+    expect(markerWrites).toHaveLength(1);
+    wrapper.unmount();
+  });
+
+  it('writes one marker patch when a collapsed chart is re-expanded', async () => {
+    const wrapper = mount(BaseChart, {
+      props: { series: SERIES, active: false, activeIndexAccessor: () => 1 },
+    });
+    await flushPromises();
+    expect(spiedChart().setOption).not.toHaveBeenCalled();
+
+    await wrapper.setProps({ active: true });
+    await flushPromises();
+
+    const chart = spiedChart();
+    const markerWrites = chart.setOption.mock.calls.filter(([option]) =>
+      Array.isArray(option?.series)
+      && option.series.some((item: { markPoint?: { data?: readonly unknown[] } }) =>
+        (item.markPoint?.data?.length ?? 0) > 0,
+      ),
+    );
+    expect(markerWrites).toHaveLength(1);
     wrapper.unmount();
   });
 

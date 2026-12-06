@@ -93,7 +93,12 @@ frontend/src/
 │   │   ├── panel-ids.ts               [B3]  SFC-free SSOT for the frozen analysis-panel id values (PANEL_ID); importable by the store (defaults/migration) without pulling SFCs.
 │   │   ├── panel-registry.ts          [B3]  Analysis-panel registry: id → component descriptors + ANALYSIS_PANELS_BY_ID lookup. Render source for AnalysisDashboard; resolves persisted tab panelIds.
 │   │   ├── AnalysisTimelinePanel.vue  [B3]  Rug-plot timeline + visits input + "Analyse selection" controls.
-│   │   ├── BaseChart.vue              [B1]  Generic ECharts wrapper with module-scoped legend memoisation; consumes canonical points only.
+│   │   ├── BaseChart.vue              [B1]  Thin public chart shell: declares the props/events and owns the DOM ref; delegates per-instance behavior to useBaseChart.
+│   │   ├── base-chart-contract.ts     [B1]  Typed public props and emitted-event contract shared by BaseChart and its runtime.
+│   │   ├── base-chart-interactions.ts [B1]  Validates ECharts legend/tooltip callbacks and translates plot pointer events into chart coordinates.
+│   │   ├── base-chart-marker.ts       [B1]  Pure active-cursor marker projection; runtime owns the single ECharts write.
+│   │   ├── base-chart-options.ts      [B1]  Pure complete ECharts option and axis-patch construction for BaseChart.
+│   │   ├── base-chart-projection.ts   [B1]  Pure visible Y-bound, per-series normalization, and canonical-to-display chart projection.
 │   │   ├── chart-data.ts              [B1]  Canonical-series data predicate shared by the chart legend gate and analysis empty-state host; contains no point-shape parsing.
 │   │   ├── chart-point.ts             [B1]  Sole validating boundary for closed tuple/object point inputs; preserves style/stability metadata and emits canonical discriminated points for every chart consumer.
 │   │   ├── card-tree-echarts.ts       [B2]  ECharts node/tooltip composer for the card-tree forest.
@@ -208,6 +213,7 @@ frontend/src/
 │   ├── useAutoNavigatePerf.ts         [B2]  Dev-only: dev-toolbar toggle wrapper (start/stop/isRunning) over the shared autonav loop core in perf/autonav.ts. Button gated to dev builds.
 │   ├── useAutoPopoverPerf.ts          [B1]  Dev-only: toggles a target popover open/closed at ~2/s (via useHoverPopover's force hook), emitting popover:open/close marks tagged with queue state — for the popover-toggle-cost measurement.
 │   ├── useAutoSaveAnalyses.ts         [B3]  Auto-save policy for the [experimental] analysis-persistence feature: watches each board's `dirtyVersion` on analysisPersistenceService and trailing-debounces a `save(boardId)`, gated on `engine.katago.analysisStorageEnabled && analysisAutoSave`. B3 via the analysis-bundle / persistence-service imports and the KataGo storage toggles.
+│   ├── useBaseChart.ts                [B1]  Per-instance BaseChart runtime: owns the WU-06 ECharts resource, retry, redraw/marker throttles, option effects, watches, and event wiring.
 │   ├── useEngineControls.ts           [B3]  Engine connect / disconnect / toggle lifecycle.
 │   ├── useEngineModelSelection.ts     [B3]  SELECTOR-mode model-selection actions over `setSelectedModel`: cycle through `availableModels` (wrapping, skipping unhealthy) and swap to the last-active selection. Backs the `engine.cycleModel` / `engine.swapLastActiveModel` keybindings.
 │   ├── useEngineUriEditor.ts          [B3]  Toolbar editor state (the Settings Advanced Registry writes the same cell separately, unvalidated — see lib/ws-url.ts header) for `engine.katago.url` (ledger slug toolbar-engine-uri): draft/commit/cancel over the SAME store cell the Settings tab's Advanced Registry editor writes (mutateProfile), validated by lib/ws-url.ts, cycling connect/disconnect (useEngineControls) on a changed commit while connected.
@@ -424,6 +430,7 @@ frontend/src/
 ├── state/                                   Reactive-state modules: analysis-domain stores read directly by display leaves (ADR-0010 read-locality). Not effectful singletons; the component→services boundary lint does not police this directory (relocated from services/ 2026-06-11, item reactive-state-modules-relocation).
 │   ├── analysis-config.ts             [B3]  Palette compile + ledger hash. Sole factory for the `RawKey` / `EnrichedKey` brands (`deriveAnalysisKeys`); reactive `activeAnalysisKeys` over the qEUBO audition overlay.
 │   ├── analysis-ledger.ts             [B3]  Provenance-stratified merged-packet store: raw store keyed by `RawKey`, enrichment store keyed by `EnrichedKey`. Per-node version refs (pull consumers) + `onLedgerFlush` changed-key signal (incremental push consumers).
+│   ├── base-chart-legend-state.ts    [B1]  Module-scoped reactive legend visibility preferences shared by BaseChart and MergedDeltaPanel's derived mistake-series.
 │   ├── known-positions.ts             [B1]  Per-user reactive `ContentHash -> CardId` map (card-position-annotations Stage A); populated incidentally via BackendService.mapToReviewCard AND in bulk at boot/re-auth via useKnownPositions.hydrateKnownPositions (GET /cards/hashes), first-seen-wins on write, purged on identity flip.
 │   ├── nncache-context.ts             [B3]  NN-cache-context feature [experimental]: session-ephemeral reactive slot for the currently ATTACHED context (`EngineCacheContext | null`), read by `engine/katago/query-routing.ts::finalizeAnalysisRouting` to auto-stamp `cacheContext` on every outgoing analysis query. Split out of `services/nncache-session.ts` (the sole writer) specifically to avoid an import cycle back through `services/analysis-service.ts` — see this file's own header.
 │   ├── lyt-layout.gen.ts              [B1]  GENERATED (research/lyt/emit_layout_tree.py) — the compiled LYT landscape program (H/V/Exclusive tree, unsolved) as typed TS data, consumed at RUNTIME by LytNode.vue (W1 skeleton rework, ledger row 1781; roadmap §3 "layout as data, not template"). Do not hand-edit.
