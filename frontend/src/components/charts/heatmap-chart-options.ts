@@ -86,7 +86,7 @@ export function buildHeatmapChartFullOption(
   );
   const bounds = heatmapChartAxisBounds(input.zoomRange, result.moveCount);
 
-  const option = {
+  const option: HeatmapChartFullOption = {
     animation: false,
     grid: { top: '2%', left: '8%', right: '12%', bottom: '12%', containLabel: false },
     coordinateSystem: 'cartesian2d',
@@ -130,7 +130,7 @@ export function buildHeatmapChartFullOption(
       itemStyle: { borderWidth: 0 },
     }],
   };
-  return option as HeatmapChartFullOption; // Structural boundary: the preserved ECharts option includes its established custom layout hints.
+  return option;
 }
 
 /** Data-only patch: preserve the existing categories and zoom window. */
