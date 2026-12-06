@@ -486,3 +486,12 @@
 - Vite emitted dependency externalization notices for `fs` / `string_decoder` and its standard large-chunk advisory; the production build still completed successfully. These warnings were not expanded into this work unit.
 - No local browser, manual interaction, or performance-capture verification has been performed by this session.
 - PR #531 remains a draft and unmerged. WU-07 remains unchecked until review, merge, and post-merge verification on `main`.
+
+### 2026-12-06 — WU-07 complete: canonical typed chart-point boundary merged
+
+- **Merged PR:** [#531](https://github.com/KodBena/LengYue/pull/531), merged 2026-12-06 at 11:22:34 UTC using GitHub's normal merge-commit method.
+- **Merge commit:** `5561c5b1c69d23581e0a932f68497ba89fac8e66`. Its first parent is the pre-merge `main` head `10c9e25578bd308d13600b4a41e17565092e0c53`; its second parent is the validated PR head `6daa38eae2595bbcf8064a854a772669a6c0fb6a`. All nine WU-07 feature-branch commits remain in the merge history; no squash, rebase, or force update was used.
+- **Final PR-head verification:** [`frontend-static-ci` run 189](https://github.com/KodBena/LengYue/actions/runs/47591353577) passed on exact head `6daa38eae2595bbcf8064a854a772669a6c0fb6a`: both VM User Timing regression modes, request-counter contract, full configured Vitest suite (317 files passed, 3 skipped; 3,825 tests passed, 8 skipped), `vue-tsc -b`, ESLint, and production build.
+- **Post-merge verification:** [`frontend-static-ci` run 190](https://github.com/KodBena/LengYue/actions/runs/47643482992) passed on the actual merge commit `5561c5b1c69d23581e0a932f68497ba89fac8e66`, including all the same workflow gates. A source-tree check on `main` confirmed `chart-point.ts` and typed analysis result contracts are present and BaseChart no longer exposes the old `any[]` series prop.
+- **Maintainer-side verification (reported):** the maintainer ran the tests on the latest PR head and manually exercised the SPA, reporting no regression. This is recorded as the maintainer's report, not represented as a browser session performed by this assistant.
+- PR #531 is closed/merged and `main` points at the merge commit. The WU-07 checkbox is changed to `[x]` in the same append-only documentation closeout; no other work-unit checkbox is changed. The earlier pending/draft statements in this worklog are historical checkpoints superseded by this completion record.

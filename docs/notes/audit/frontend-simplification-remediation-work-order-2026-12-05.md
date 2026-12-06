@@ -197,7 +197,7 @@ Each work unit has a completion checkbox immediately below its heading. An unche
 
 ### WU-07 — Canonical typed chart-point boundary
 
-- [ ] WU-07 complete
+- [x] WU-07 complete
 
 **Scope:** repeated point-shape decoding in BaseChart.vue, including visible-Y bounds, display-series construction, and marker update paths.
 
