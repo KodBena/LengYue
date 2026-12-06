@@ -156,9 +156,7 @@ function decodeChartPoint(input: unknown, seriesName: string, index: number): Ca
   const location = `series "${seriesName}", point ${index}`;
   if (Array.isArray(input)) {
     const [x, y] = decodePair(input, location);
-    if (y === null) {
-      return fail(location, 'tuple points cannot encode an absent Y value; use an object point with absenceReason');
-    }
+    if (y === null) return { x, y, metadata: {}, absenceReason: 'source-value-absent' };
     return { x, y, metadata: {} };
   }
   if (!isRecord(input)) return fail(location, 'point must be a tuple or object');
@@ -258,13 +256,8 @@ export function normalizeChartSeries(
 }
 
 /** Tuple constructor retaining the exact closed point type without casts. */
-export function chartTuple(x: number, y: number): readonly [number, number] {
+export function chartTuple(x: number, y: number | null): readonly [number, number | null] {
   return [x, y];
-}
-
-/** An absent sample has a generic but explicit reason rather than a bare null tuple. */
-export function chartGap(x: number): import('../../types').ChartPointObjectWithoutValue {
-  return { value: [x, null], absenceReason: 'source-value-absent' };
 }
 
 /** ECharts receives one canonical object datum shape regardless of producer input. */

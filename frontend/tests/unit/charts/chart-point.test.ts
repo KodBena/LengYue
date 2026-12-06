@@ -12,6 +12,7 @@ import { ChartPointDecodeError, normalizeChartSeries } from '../../../src/compon
 
 const validSeries: readonly ChartSeriesInput[] = [
   { name: 'tuple', data: [[2, 0.5]] },
+  { name: 'tuple-gap', data: [[3, null]] },
   {
     name: 'styled-object',
     type: 'scatter',
@@ -24,16 +25,9 @@ const validSeries: readonly ChartSeriesInput[] = [
     }],
   },
   {
-    name: 'source-gap',
+    name: 'reasoned-object',
     data: [{
       value: [5, null],
-      absenceReason: 'source-value-absent',
-    }],
-  },
-  {
-    name: 'stability-gap',
-    data: [{
-      value: [6, null],
       absenceReason: 'no-analysis-packets',
       stability: {
         nPackets: 0,
@@ -49,6 +43,10 @@ const validSeries: readonly ChartSeriesInput[] = [
 const acceptedPointCases: readonly { seriesName: string; expected: CanonicalChartPoint }[] = [
   { seriesName: 'tuple', expected: { x: 2, y: 0.5, metadata: {} } },
   {
+    seriesName: 'tuple-gap',
+    expected: { x: 3, y: null, absenceReason: 'source-value-absent', metadata: {} },
+  },
+  {
     seriesName: 'styled-object',
     expected: {
       x: 4,
@@ -60,18 +58,9 @@ const acceptedPointCases: readonly { seriesName: string; expected: CanonicalChar
     },
   },
   {
-    seriesName: 'source-gap',
+    seriesName: 'reasoned-object',
     expected: {
       x: 5,
-      y: null,
-      absenceReason: 'source-value-absent',
-      metadata: {},
-    },
-  },
-  {
-    seriesName: 'stability-gap',
-    expected: {
-      x: 6,
       y: null,
       absenceReason: 'no-analysis-packets',
       metadata: {
@@ -104,13 +93,12 @@ describe('normalizeChartSeries', () => {
 
   const malformedPoints: readonly (readonly [string, unknown])[] = [
     ['non-pair tuple', [1]],
-    ['tuple gap without a typed reason', [1, null]],
     ['tuple with non-finite X', [Number.NaN, 1]],
     ['tuple with non-finite Y', [1, Number.POSITIVE_INFINITY]],
     ['object without value', { itemStyle: { color: '#fff' } }],
     ['object with malformed value', { value: [1] }],
     ['object null Y without reason', { value: [1, null] }],
-    ['object defined Y with reason', { value: [1, 2], absenceReason: 'source-value-absent' }],
+    ['object defined Y with reason', { value: [1, 2], absenceReason: 'no-analysis-packets' }],
     ['object with unknown field', { value: [1, 2], tooltipText: 'unexpected' }],
     ['object with invalid itemStyle', { value: [1, 2], itemStyle: { opacity: 0.5 } }],
     ['object with invalid symbolSize', { value: [1, 2], symbolSize: 0 }],
@@ -128,7 +116,6 @@ describe('normalizeChartSeries', () => {
   });
 
   it('rejects an unsupported series discriminator', () => {
-    // Deliberately cross the runtime boundary with an invalid series kind.
     const untypedSeries = [{ name: 'bad-type', type: 'bar', data: [[1, 2]] }] as unknown as readonly ChartSeriesInput[];
     expect(() => normalizeChartSeries(untypedSeries)).toThrow(/type must be line or scatter/);
   });

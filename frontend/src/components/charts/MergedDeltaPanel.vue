@@ -77,7 +77,7 @@ import {
   DELTA_VIEW_MODE_LABEL,
 } from '../../composables/analysis/useDeltaViewMode';
 import type { ChartPointObject, ChartSeriesInput, ColorMoveIndex } from '../../types';
-import { chartGap, chartTuple } from './chart-point';
+import { chartTuple } from './chart-point';
 
 // Phase-0 projection seam: self-source from the injected AnalysisContext
 // rather than prop-drilled slices. activeMergedIndex keeps its own
@@ -127,14 +127,14 @@ const mergedSeries = computed<ChartSeriesInput[]>(() => {
     out.push({
       name: series.name,
       color: themeColor('--player-black'),
-      data: series.data.map(([k, value]) => value === null ? chartGap(2 * k) : chartTuple(2 * k, value)),
+      data: series.data.map(([k, value]) => chartTuple(2 * k, value)),
     });
   }
   for (const series of effectiveWhiteSeries.value) {
     out.push({
       name: series.name,
       color: themeColor('--player-white'),
-      data: series.data.map(([k, value]) => value === null ? chartGap(2 * k + 1) : chartTuple(2 * k + 1, value)),
+      data: series.data.map(([k, value]) => chartTuple(2 * k + 1, value)),
     });
   }
   const visibleMistakes = mistakes.value.filter(m => {

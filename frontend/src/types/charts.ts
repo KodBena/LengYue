@@ -67,8 +67,8 @@ export interface ChartPointMetadata {
   readonly stability?: StabilityChartPointMetadata;
 }
 
-/** A tuple point always has a finite Y value; absence requires a reasoned object point. */
-export type ChartPointTuple = readonly [x: number, y: number];
+/** Null tuple Y has the single meaning source-value-absent; object gaps carry specific reasons. */
+export type ChartPointTuple = readonly [x: number, y: number | null];
 
 /** Object point with a defined Y coordinate. */
 export type ChartPointObjectWithValue = ChartPointMetadata & {
