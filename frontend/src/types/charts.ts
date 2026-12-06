@@ -9,6 +9,7 @@
  * License: Public Domain (The Unlicense).
  */
 import type { CardId, CardTreeExpandKey } from './ids';
+import type { ColorMoveIndex, StoneColor } from './game';
 import type { StabilityMetricAnchor, StabilityPointAbsenceReason } from './analysis';
 
 /** Series data accepted by the generic distribution-chart component. */
@@ -22,6 +23,30 @@ export interface DistributionSeries {
    *  and uncertainty bands render with reduced alpha so multiple
    *  cohorts can overlap without occlusion. */
   color: string;
+}
+
+/** Semantic triangular-analysis cell, independent of any renderer coordinate system. */
+export interface HeatmapCell {
+  readonly color: StoneColor;
+  readonly s: ColorMoveIndex;
+  readonly t: ColorMoveIndex;
+  readonly value: number;
+}
+
+/** Analysis result shared by the multiresolution chart and interval-summary lookup. */
+export interface HeatmapResult {
+  readonly cells: readonly HeatmapCell[];
+  readonly min: number;
+  readonly max: number;
+  readonly moveCount: number;
+}
+
+/**
+ * Stable pull port for packet-driven heatmap results. Its read method is consumed
+ * only from effects/watchers, never from a Vue render function.
+ */
+export interface HeatmapChartSource {
+  read(): HeatmapResult;
 }
 
 /** Discriminated payload carried by each card-tree ECharts datum. */

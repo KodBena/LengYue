@@ -7,7 +7,7 @@
  * projects the current ply-range selection onto each colour's local
  * move-index sub-range (`plyRangeToColorMoveRange`) and looks that
  * pair up in `useTriangularHeatmap`'s accumulated matrix — the exact
- * same composable, and the exact same computed matrix, that
+ * same composable, and the exact same computed cell collection, that
  * `MultiresolutionIntervalPanel`'s heatmap cells are drawn from and
  * hovered against. There is no second aggregation kernel here: a
  * `Wanted` feature ("summary analysis over the set interval") asked
@@ -17,7 +17,7 @@
  * `tests/integration/useIntervalSummary.test.ts`).
  *
  * A row's `cell` is null when the interval has not been analysed at
- * that exact sub-range yet (the heatmap matrix is sparse — populated
+ * that exact sub-range yet (the heatmap cell collection is sparse — populated
  * only by ranges that were actually queried, see
  * `useTriangularHeatmap`'s header). That is not an error: it means
  * "no data for this interval yet", the same state a hover over an
@@ -29,8 +29,8 @@ import { computed, type Ref } from 'vue';
 import {
   useTriangularHeatmap,
   plyRangeToColorMoveRange,
-  type HeatmapCell,
 } from './useTriangularHeatmap';
+import type { HeatmapCell } from '../../types/charts';
 import type { PlyIndex, RootToLeafPath, StoneColor } from '../../types';
 
 export interface IntervalSummaryRow {
@@ -56,10 +56,10 @@ export function useIntervalSummary(
     const range = plyRangeToColorMoveRange(startPly, endPly, color);
     if (!range) return { color, cell: null };
     const [s, t] = range;
-    const found = heatmap.value.matrix.find(
-      (d) => d.cell.color === color && d.cell.s === s && d.cell.t === t,
+    const found = heatmap.value.cells.find(
+      (cell) => cell.color === color && cell.s === s && cell.t === t,
     );
-    return { color, cell: found ? found.cell : null };
+    return { color, cell: found ?? null };
   }
 
   return computed<IntervalSummary>(() => ({

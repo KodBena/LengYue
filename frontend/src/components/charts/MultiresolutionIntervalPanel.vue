@@ -23,8 +23,8 @@ import MiniBoard                from '../board/MiniBoard.vue';
 import {
   colorMoveToPly,
   useTriangularHeatmap,
-  type HeatmapCell,
 } from '../../composables/analysis/useTriangularHeatmap';
+import type { HeatmapCell, HeatmapChartSource } from '../../types/charts';
 import { useThumbnailCache } from '../../composables/cards/useThumbnailCache';
 import type { BoardSnapshot } from '../../engine/board-geometry';
 import { injectAnalysisContext } from '../../composables/analysis/useAnalysisContext';
@@ -40,6 +40,9 @@ const selectionRange = ctx.selectionRange;
 const expanded = ref(true);
 
 const heatmapResults = useTriangularHeatmap(variationPath);
+// Stable pull port: the template passes this object unchanged, so packet-
+// driven cells are read by HeatmapChart's watcher, not this render.
+const heatmapSource: HeatmapChartSource = { read: () => heatmapResults.value };
 
 function handleCellClick(cell: HeatmapCell) {
   // s ≤ t holds by the proxy's Triangular() contract, so order-preserving
@@ -118,7 +121,7 @@ watch(hoveredCell, () => {
     <div class="content heatmap-content" v-show="expanded">
       <div class="heatmap-chart-area">
         <HeatmapChart
-          :data="heatmapResults.matrix"
+          :source="heatmapSource"
           :max-move-index="heatmapResults.moveCount"
           :min-val="heatmapResults.min"
           :max-val="heatmapResults.max"
