@@ -5,19 +5,16 @@
 - **Branch:** `refactor/frontend-WU-10-heatmap-chart-decomposition`.
 - **Base:** exact `main` SHA `833feccf4b188b885b03aafefbd3aca13d36fffb`.
 - **PR:** [#534](https://github.com/KodBena/LengYue/pull/534), draft, targeting `main`.
-- **Latest test-oracle correction:** `fc8e86a34422981d472f94a0fcc1931b12a2510d` derives the expected ECharts tuple from the same typed `promotedBlackCell` used in the full-mode snapshot; the earlier CI #209 stale-value expectation is corrected.
-- **Implementation commit:** `ce9fe9ed96bd405da2fa7650830d3c4958b70025` — shared semantic heatmap types, renderer options/event modules, source-port wiring, and analysis consumer migration.
-- **Witness commit:** `49157742cc0986394453d3349cf5564ea5935c94` — pure projection/event tests, interval-summary consumer updates, mounted ECharts option/update/lifecycle test, no-layout-read witness, and HeatmapChart render-count test.
-- **Latest PR head before the current correction:** `178de7069c13bfe03bf8ca2b1ffe231da15d872b`.
-- **Hosted CI #209 (superseded):** VM User Timing (both modes) and request-counter contract passed. Vitest reported **3,901 passed, 8 skipped, 1 failed**; the only failure was the final full-mode integration expectation using a stale cell value. The typed test fixture/oracle was corrected in the latest commit. Typecheck/lint/build were skipped after the test job failed; a new exact-head run is required.
-- **Design:** `useTriangularHeatmap` returns semantic `HeatmapCell` values only. `heatmap-chart-options.ts` owns the colour-dependent ECharts category-coordinate projection and typed full/data/axes option frames. `heatmap-chart-events.ts` validates unknown ECharts event envelopes before emitting a semantic cell interaction. ECharts retains grid-to-pixel projection and canvas drawing.
-- **Read-locality:** the panel passes one stable `HeatmapChartSource` port. HeatmapChart reads it only in its watchers and imperative updates; the parent template does not access the packet-driven computed result. The 250 ms throttle still reads the latest source snapshot at flush time.
-- **Preserved chart contract:** canvas renderer; `full > data > axes` promotion; 250 ms trailing coalescing; `lazyUpdate`; current categories/zoom semantics; progressive rendering; WU-05 ResizeObserver and WU-06 ECharts owner; capped init retry; cancel-before-dispose teardown; no per-cell DOM/SVG nodes.
-- **Validation state:** no local checkout/runtime is available. Local npm/Vitest/typecheck/lint/build/browser commands are not claimed. One test oracle is being corrected from the exact hosted diagnostic; a new exact-head CI run must pass all checks. The render-count and no-synchronous-layout-read tests are deterministic witnesses, not a browser performance profile; no quantitative performance claim is made.
-- **WU-10 status:** in progress; the work-order checkbox remains `[ ]` pending exact-head CI, maintainer review, any requested live verification, merge, and post-merge CI.
+- **Latest implementation head covered by green CI:** `68b5df777671eaddcc108c1de3a260fa6914c7da`.
+- **Exact-head hosted CI:** [`frontend-static-ci` run #217](https://github.com/KodBena/LengYue/actions/runs/47658640821) passed on `68b5df777671eaddcc108c1de3a260fa6914c7da`: both VM User Timing modes, request-counter contract, full configured Vitest (**326 files passed / 3 skipped; 3,904 tests passed / 8 skipped**), Vue/TypeScript typecheck, ESLint, and production build.
+- **Implementation:** shared semantic `HeatmapCell`/result/source types; `useTriangularHeatmap` returns semantic cells; a checked colour-local index constructor owns domain minting; a partial parity-aware inverse returns `null` for invalid colour/ply pairs; pure chart-owned modules project to ECharts coordinates/options and validate ECharts event envelopes.
+- **Render locality:** the parent passes a stable `HeatmapChartSource` port and no longer binds packet-derived counts/min/max in its template. HeatmapChart reads the source only in watchers/update effects; its render function does not subscribe to packet-driven cells. The 250 ms throttle still reads the latest source snapshot at flush time.
+- **Preserved chart contract:** canvas renderer; Black upper / White lower triangle; `full > data > axes` promotion; 250 ms trailing coalescing; `lazyUpdate`; current category and zoom semantics; progressive rendering; WU-05 ResizeObserver and WU-06 ECharts owner; capped init retry; cancel-before-dispose teardown; no per-cell DOM/SVG nodes.
+- **Performance evidence:** the deterministic render-count positive/negative controls and post-resize no-layout-read witness pass in CI. No local browser/runtime is available for a before/after trace, so no quantitative performance improvement or non-regression claim is made; live ADR-0009 capture remains unsubstantiated for maintainer-side review.
+- **Validation provenance:** CI #209 exposed one stale test oracle and CI #213 exposed eight non-adjacent brand-assertion justifications; both were corrected before #217. Intermediate CI #215 passed on an earlier implementation head. Full chronology and defect reflexes are below.
+- **WU-10 status:** implementation and hosted validation are green; the work-order checkbox remains `[ ]` pending maintainer review, any requested live verification, merge, and post-merge CI.
 
 ## Chronology
-
 ### 2026-12-06 — WU-10 opened
 
 - Verified `main` at `833feccf4b188b885b03aafefbd3aca13d36fffb`.
@@ -87,4 +84,16 @@
 - The inverse helper's original tests concentrated on the PlyIndex ↔ ColorMoveIndex range projection and round-trip for valid inputs, but did not exercise a mismatched colour/parity pair. The signature therefore claimed an unconditional result that arithmetic could not honor for every representable argument pair. The current caller obtains the colour from the node whose path index it passes, so the common call path obeys parity; the helper's public contract nevertheless admitted invalid pairs.
 
 **Correction boundary:** the helper and its direct consumer/test witnesses will be corrected together. No lint suppression or global rule relaxation is acceptable.
+
+
+
+### 2026-12-06 — WU-10 branded-index boundary and chart validation completed
+
+- **CI #213 diagnostic:** hosted Vitest passed (**326 files passed / 3 skipped; 3,902 tests passed / 8 skipped**) and typecheck passed, but ESLint failed with eight non-adjacent cast-justification errors in `useTriangularHeatmap.ts`. The two `as number` brand erasures were unnecessary because branded numbers are already arithmetic operands; the remaining mint sites needed a single checked boundary and explicit adjacent rationale. No suppressions were introduced.
+- **Branded numeric boundary:** added `colorMoveIndexFromNumber`, which accepts only non-negative safe integers and owns the one localized `ColorMoveIndex` mint. Both Black and White triangular records now pass through `triangularHeatmapCell`, which validates integer coordinates and the proxy's `s ≤ t` triangular ordering before producing a semantic `HeatmapCell`.
+- **Forward/inverse conversion:** removed redundant brand erasure from arithmetic. `colorMoveToPly` remains the single typed forward conversion. `plyToColorMove` now returns `ColorMoveIndex | null` and explicitly rejects root, wrong-colour parity and negative/non-integral results. `useMoveDeltaAnnotation` handles the absence and compares the brand directly with the raw numeric series key (branded numbers remain assignable to `number`).
+- **Witnesses:** extended `plyRangeToColorMoveRange.test.ts` with valid Black/White inverse round-trips and root/wrong-parity rejection. Updated `IDENTIFIERS.md` so the documented mint origin and inverse contract match the implementation.
+- **Intermediate exact-head CI:** [run #215](https://github.com/KodBena/LengYue/actions/runs/47658495511) passed on `a40033f40e57b3b2fe0c8e8bd2b2fbaaa159742e`: both VM User Timing modes, request-counter contract, full configured suite (**326 files passed / 3 skipped; 3,904 tests passed / 8 skipped**), typecheck, lint, and production build. Later source/identifier consolidation is covered by #217.
+- **Final implementation-head verification:** [run #217](https://github.com/KodBena/LengYue/actions/runs/47658640821) passed on exact head `68b5df777671eaddcc108c1de3a260fa6914c7da`, including both VM User Timing modes, request-counter contract, full configured suite (**326 files passed / 3 skipped; 3,904 tests passed / 8 skipped**), typecheck, lint, and production build.
+- No local npm/test/typecheck/lint/build/browser command is claimed. No live performance trace or quantitative no-regression claim is made; maintainer-side real-browser review remains outstanding.
 
