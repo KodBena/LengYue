@@ -250,7 +250,7 @@ const attemptInitChart = (): boolean => {
     chartState = disposeEChartsInstanceState(chartState);
     throw error;
   }
-}
+};
 
 const initChart = () => {
   // Re-init poll interval — gives the ECharts container time to acquire
@@ -285,12 +285,9 @@ watch(() => [props.data, props.minVal, props.maxVal], () => scheduleUpdate('data
 watch(() => props.zoomRange, () => scheduleUpdate('axes'));
 
 onUnmounted(() => {
-  // Throttle pendingTimer holds a reference to flushUpdate which closes
-  // over chartInstance; clear it before disposal so a late callback
-  // can't read a disposed instance. The chartInstance null-guard inside
-  // flushUpdate would short-circuit safely, but discipline-correct shape
-  // is to release the timer at the unmount site (mirrors BaseChart's
-  // markerTimer cleanup).
+  // Release the throttle before disposing its chart owner. flushUpdate
+  // reads the typed lifecycle state, but cancelling the pending callback
+  // at the resource boundary keeps the teardown order explicit.
   updateThrottle.cancel();
   initRetry?.cancel();
   chartState = disposeEChartsInstanceState(chartState);

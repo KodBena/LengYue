@@ -84,8 +84,9 @@ export function useEChartsForestRender<P>(): ForestChartHandle<P> {
     pendingRetries.delete(key);
     const owner = instances.get(key);
     if (owner) {
-      owner.dispose();
+      // Relinquish the map's ownership claim before cleanup can throw.
       instances.delete(key);
+      owner.dispose();
     }
   }
 

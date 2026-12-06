@@ -435,3 +435,11 @@
 - Forest key ownership will also verify DOM-element identity. A tree key that survives while its container element is replaced must release the old chart/observer pair and acquire a new pair for the new host; key identity alone is not proof of host identity.
 - **Performance evidence:** no before-capture is available in this execution environment (no mounted checkout or browser/profile capture surface). This is recorded as a missing baseline, not a null-result or a no-regression claim. The change is intended to centralize initialization/resize-subscription/disposal, not alter chart option work or resize callback frequency; that structural argument will be checked against the diff, but it does not substitute for a profile if the maintainer considers the resized path hot.
 - **Verification:** no local Vitest, typecheck, lint, build, browser, or performance command has been run by this session. The repository test instructions require the maintainer's local `npm run test:run` before merge; hosted static CI is not a substitute for that full suite.
+
+### 2026-12-06 — WU-06 implementation review checkpoint
+
+- Reviewed the pushed WU-06 source and test artifacts against the typed ownership contract. Tightened two initializer declarations, removed stale teardown comments that described the prior nullable-instance model, and changed forest destruction to remove the key's ownership claim before invoking cleanup (so a throwing cleanup cannot leave a disposed owner advertised as live).
+- Confirmed the consumer-specific choices remain explicit at their call sites: BaseChart dark theme; HeatmapChart dark + canvas renderer and its width-sensitive resize guard; DistributionChart default renderer; forest SVG renderer. The owner itself chooses none of these.
+- The four production consumers no longer declare an independent nullable ECharts slot or SingleTargetResizeObserverOwner slot, nor do they call the WU-05 observer factory directly. Their chart access is through the discriminated lifecycle state.
+- The new integration witness imports CardId from the existing src/types.ts barrel (confirmed re-export) and NodePayload / EChartsTreeNode from the chart type module.
+- This remains a source review only. No local static checks or Vitest execution are claimed; the full local test suite remains a maintainer pre-merge requirement.

@@ -328,9 +328,8 @@ onMounted(() => {
 });
 
 onUnmounted(() => {
-  // The throttle timer's callback closes over chartInstance; a pending
-  // redraw firing after dispose() would setOption on a disposed chart.
-  // Cancel it before disposal (ordering is load-bearing).
+  // Cancel the render throttle before disposing its chart owner; the
+  // pending callback reads the lifecycle state and must not run after release.
   renderThrottle.cancel();
   chartState = disposeEChartsInstanceState(chartState);
 });

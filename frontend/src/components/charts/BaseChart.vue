@@ -566,7 +566,7 @@ const debouncedUpdateMarker = () => {
 // Init-retry handle: captured so onUnmounted can cancel it. Failure mode if
 // uncancelled — a chart unmounted while a retry is pending (TabWidget lazy
 // unmount, App.vue's `:key`-driven board remount) leaves a closure that
-// reschedules itself forever against a dead `chartRef`/`chartInstance`,
+// reschedules itself forever against a dead `chartRef` and a disposed chart owner,
 // never satisfying `chartRef.value` and never calling `echarts.init` for
 // that mount (mirrors HeatmapChart's `initRetry` cleanup, HeatmapChart.vue).
 // Bounded via cappedRetry (lib/capped-retry.ts) rather than a raw
@@ -622,7 +622,7 @@ const attemptInitChart = (): boolean => {
     chartState = disposeEChartsInstanceState(chartState);
     throw error;
   }
-}
+};
 
 const initChart = async () => {
   await nextTick();
@@ -675,16 +675,16 @@ watch(() => props.active, (now) => {
 onMounted(initChart);
 onUnmounted(() => {
   // Clear the debounced marker timer first so its callback doesn't
-  // fire post-unmount and read a now-disposed chartInstance. The
-  // existing callback's null-check would short-circuit safely, but
+  // fire post-unmount and try to read a disposed chart owner. The
+  // lifecycle-state read returns no instance after disposal, but
   // releasing the timer on unmount is the discipline-correct shape.
   if (markerTimer) clearTimeout(markerTimer);
   // Release the data-redraw throttle timer too, so a pending setOption
-  // can't fire into a disposed chartInstance.
+  // can't fire into a disposed chart.
   dataThrottle.cancel();
   // Release the init-retry: without this, a chart unmounted while a retry
   // is pending leaks a closure that keeps polling a dead
-  // chartRef/chartInstance (see the declaration comment above). Mirrors
+  // chartRef/owner (see the declaration comment above). Mirrors
   // HeatmapChart.vue's `initRetry` cleanup.
   initRetry?.cancel();
   chartState = disposeEChartsInstanceState(chartState);
