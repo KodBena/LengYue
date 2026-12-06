@@ -235,6 +235,8 @@ Each work unit has a completion checkbox immediately below its heading. An unche
 
 **Witness:** pure tests for data projection, component tests for the chart contract, production build, and an SFC section-size review. Record any intentionally retained script logic and why it belongs to this component.
 
+**Performance disposition (maintainer decision, 2026-12-06):** paired before/after performance capture is explicitly backlogged and is not a WU-09 merge or completion gate. The retained `distribution-nav-range` fixture was observed to play out the moves while the engine query was active, then terminate without analysis visibly rendered or apparently received on the target board; the intended Distributions panel was not reliably activated. The fixture is therefore not a valid chart-path/performance witness. See §7 and the execution worklog for the observed symptoms, uncertainty, retained artifacts, and required investigation.
+
 **Dependencies:** WU-06.
 
 ### WU-10 — HeatmapChart decomposition
@@ -454,6 +456,8 @@ Preserve observer cardinality, callback timing, render locality, and layout-read
 
 Modal shell, pure error conversion, signal factories, descriptor-only template changes, and formatting-only CSS do not automatically require a performance capture unless investigation shows they affect a measured hot path.
 
+**Explicit WU-09 exception (maintainer veto, 2026-12-06):** although WU-09 is listed above because it structurally changes chart processing, the maintainer has vetoed the paired performance capture as inessential to this unit and has not observed a regression in real use. The capture is consequently a separate backlog item, not a merge or completion gate. Keep the `distribution-nav-range` fixture and its capture-only baseline ref, but do not treat them as measurement evidence: the scenario was observed to finish placing stones while the engine query was active, then end with no analysis visibly rendered or apparently received by the target board; the intended Distributions panel was not reliably selected. The cause is unknown, and the fixture may have been defective before its WU-09 addition; that suspicion is not yet established. The backlog must diagnose why analysis is not received/rendered during the move sequence and prove panel activation, board-specific analysis delivery, chart data updates, and ECharts rendering before any future capture is considered. See the WU-09 worklog entry. Do not use absent chart activity as a negative performance result or claim the fixture currently exercises the charts.
+
 ## 8. Final acceptance for the workstream
 
 The workstream is complete only when:
@@ -463,7 +467,7 @@ The workstream is complete only when:
 - typed contracts and their implementations agree, with no new unjustified casts or untyped escape hatches;
 - each new source file is mapped in frontend/FILES.md;
 - the session logs are committed with the changes and their evidence;
-- all hot-path changes have the ADR-governed before/after evidence;
+- all hot-path changes have the ADR-governed before/after evidence, or an explicit maintainer-authorized deferral recorded in §7;
 - strict typecheck, lint, production build, targeted tests, and the full configured test suite have passing, inspectable results;
 - the docs graph and any other documentation affected by structural changes are regenerated and validated.
 
