@@ -152,7 +152,7 @@ let lastMarkerTime = 0;
 //     resize is handled by the ResizeObserver attached in initChart().
 // If either is needed in the future, restoring them is one line each;
 // for now, dead-code removal keeps the module surface honest.
-let lastDataRefs: readonly CanonicalChartPoint[][] = [];
+let lastDataRefs: readonly (readonly CanonicalChartPoint[])[] = [];
 let lastZoomRange: string = '';
 let lastSeriesNames: string = '';
 let isInitialized = false;
@@ -171,8 +171,8 @@ interface DisplayChartPoint {
 
 interface DisplayChartSeries {
   readonly source: CanonicalChartSeries;
-  readonly points: readonly DisplayChartPoint[];
-  readonly data: readonly ReturnType<typeof toEChartsDatum>[];
+  readonly points: DisplayChartPoint[];
+  readonly data: ReturnType<typeof toEChartsDatum>[];
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -257,7 +257,7 @@ const getVisibleYBounds = () => {
  * Derive the ECharts display data and marker coordinates from the same
  * canonical points. Per-series normalization never re-reads datum shapes.
  */
-const getDisplaySeries = (): readonly DisplayChartSeries[] => {
+const getDisplaySeries = (): DisplayChartSeries[] => {
   const [startX, endX] = props.zoomRange || [0, Infinity];
   return props.series.map(source => {
     let min = Infinity;
@@ -464,7 +464,6 @@ const updateOptions = () => {
       z: source.z,
       markPoint: { data: [] }
     }))
-  }, { notMerge: namesChanged, lazyUpdate: true });    }))
   }, { notMerge: namesChanged, lazyUpdate: true });
 
   updateMarker();

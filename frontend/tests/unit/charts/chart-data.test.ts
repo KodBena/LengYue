@@ -7,7 +7,7 @@
  * License: Public Domain (The Unlicense)
  */
 import { describe, it, expect } from 'vitest';
-import { normalizeChartSeries } from '../../../src/components/charts/chart-point';
+import { normalizeChartSeries, chartGap } from '../../../src/components/charts/chart-point';
 import { seriesHasData } from '../../../src/components/charts/chart-data';
 
 describe('seriesHasData', () => {
@@ -27,20 +27,20 @@ describe('seriesHasData', () => {
     ]))).toBe(false);
   });
 
-  it('is false when every canonical point has a null Y value', () => {
+  it('is false when every canonical point has an explicit absent-Y reason', () => {
     expect(seriesHasData(normalizeChartSeries([
-      { name: 'tuple-gaps', data: [[0, null], [1, null]] },
+      { name: 'tuple-gap', data: [chartGap(0), chartGap(1)] },
       {
-        name: 'object-gaps',
-        data: [{ value: [0, null], absenceReason: 'no-analysis-packets' }],
+        name: 'object-gap',
+        data: [{ value: [2, null], absenceReason: 'no-analysis-packets' }],
       },
     ]))).toBe(false);
   });
 
   it('is true when any canonical point has a non-null Y value', () => {
     expect(seriesHasData(normalizeChartSeries([
-      { name: 'gaps', data: [[0, null]] },
-      { name: 'values', data: [[0, null], [1, 0.5]] },
+      { name: 'gaps', data: [chartGap(0)] },
+      { name: 'values', data: [[0, 0.5]] },
     ]))).toBe(true);
   });
 

@@ -77,7 +77,7 @@ import {
   DELTA_VIEW_MODE_LABEL,
 } from '../../composables/analysis/useDeltaViewMode';
 import type { ChartPointObject, ChartSeriesInput, ColorMoveIndex } from '../../types';
-import { chartTuple } from './chart-point';
+import { chartGap, chartTuple } from './chart-point';
 
 // Phase-0 projection seam: self-source from the injected AnalysisContext
 // rather than prop-drilled slices. activeMergedIndex keeps its own
@@ -127,25 +127,32 @@ const mergedSeries = computed<ChartSeriesInput[]>(() => {
     out.push({
       name: series.name,
       color: themeColor('--player-black'),
-      data: series.data.map(([k, value]) => chartTuple(2 * k, value)),
+      data: series.data.map(([k, value]) => value === null ? chartGap(2 * k) : chartTuple(2 * k, value)),
     });
   }
   for (const series of effectiveWhiteSeries.value) {
     out.push({
       name: series.name,
       color: themeColor('--player-white'),
-      data: series.data.map(([k, value]) => chartTuple(2 * k + 1, value)),
+      data: series.data.map(([k, value]) => value === null ? chartGap(2 * k + 1) : chartTuple(2 * k + 1, value)),
     });
   }
   const visibleMistakes = mistakes.value.filter(m => {
+    // Per-color filter: when the user hides "Black Delta" or
+    // "White Delta" via the chart legend, the corresponding dots
+    // disappear too. The un-punished class is a property of the move,
+    // not its follow-up, so the two colour-local filters stay aligned.
     if (m.color === 'B' && globalLegendState['Black Delta'] === false) return false;
     if (m.color === 'W' && globalLegendState['White Delta'] === false) return false;
+    // A hidden colour's dots would have no click semantics under that
+    // colour because colorAt resolves only the currently visible series.
+    // Shared mode keeps both colours visible.
     return isColorVisibleInMode(mode.value, m.color);
   });
   if (visibleMistakes.length > 0) {
     const blackRing = themeColor('--player-black');
     const whiteRing = themeColor('--player-white');
-    const data: ChartPointObject[] = visibleMistakes.map(m => ({
+    const data: ChartPointObject[] = visibleMistakes.map((m): ChartPointObject => ({
       value: [m.ply, m.deltaValue],
       itemStyle: {
         color: m.unpunished
@@ -159,6 +166,7 @@ const mergedSeries = computed<ChartSeriesInput[]>(() => {
     out.push({
       name: 'Mistakes',
       type: 'scatter',
+      // Scatter defaults to a hidden line symbol in BaseChart; this enables dots.
       showPoints: true,
       z: 10,
       data,
@@ -166,8 +174,6 @@ const mergedSeries = computed<ChartSeriesInput[]>(() => {
   }
   return out;
 });
-
-// Active marker = the next-to-play player's upcoming move,});
 
 // Active marker = the next-to-play player's upcoming move,
 // in parity-interleaved x. Mirrors the per-player panels'

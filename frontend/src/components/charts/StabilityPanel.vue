@@ -110,7 +110,7 @@ const helpTitle = computed(() => {
 const metrics = useStabilityMetrics(variationPath, selectedExtractor, selectedMetric);
 
 const series = computed<ChartSeriesInput[]>(() => {
-  const data: ChartPointObject[] = metrics.value.map(metric => {
+  const data: ChartPointObject[] = metrics.value.map((metric): ChartPointObject => {
     const stability = {
       nPackets: metric.nPackets,
       vMin: metric.vMin,

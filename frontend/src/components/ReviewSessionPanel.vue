@@ -68,7 +68,7 @@ const isReadOnlyDisplay = computed(() =>
 const intermissionSeries = computed<readonly CanonicalChartSeries[]>(() => {
   if (!isReadOnlyDisplay.value) return normalizeChartSeries([]);
   const accentSecondary = themeColor('--accent-secondary');
-  const data: ChartPointObject[] = reviewSession.userMoveScores.value.map((score, index) => ({
+  const data: ChartPointObject[] = reviewSession.userMoveScores.value.map((score, index): ChartPointObject => ({
     value: [index + 1, score],
     itemStyle: { color: accentSecondary },
   }));

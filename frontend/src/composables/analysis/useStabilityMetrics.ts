@@ -64,7 +64,7 @@ export interface StabilityMetricsOptions {
   /** Visit count at which the stable-fraction window starts. Default
    *  20 — skips the very-early chaotic phase where the value-at-V
    *  thrashes due to tiny visit counts, while staying low enough to
-   *  produce a non-NaN result for moderately-analyzed positions. */
+   *  produce a defined result for moderately-analyzed positions. */
   vTerm?: number;
   /** Fraction threshold for the `isStable` companion (not currently
    *  surfaced in the v1 panel). Default 0.97 matches the research
@@ -88,11 +88,11 @@ export function useStabilityMetrics(
     const extractor = extractorId.value;
     // Anchored-at-V_term is the default fallback so an unknown
     // metric-id silently falls back to the design-note canonical
-    // rather than rendering NaN everywhere. The dropdown surfaces
+    // rather than rendering an unavailable value everywhere. The dropdown surfaces
     // only registry entries, so this defensive default is only
     // reached on metric-id drift (e.g., a removed metric still in
     // persisted UI state) — fail-loud-via-warning would be louder
-    // but blanket-NaN is worse UX for a renamed metric.
+    // but an unlabelled unavailable value is worse UX for a renamed metric.
     const metricFn = STABILITY_METRICS.get(metricId.value) ?? anchoredAtVTerm;
 
     if (!extractor) return [];

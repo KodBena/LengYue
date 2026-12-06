@@ -15,9 +15,11 @@ import type {
   ChartPointItemStyle,
   ChartSeriesInput,
   StabilityChartPointMetadata,
+  StabilityAnchorUnavailableReason,
 } from '../../types';
 
 const ABSENCE_REASONS: readonly ChartPointAbsenceReason[] = [
+  'source-value-absent',
   'no-analysis-packets',
   'window-not-open',
   'no-anchor-value-at-v-term',
@@ -25,12 +27,12 @@ const ABSENCE_REASONS: readonly ChartPointAbsenceReason[] = [
   'no-known-values-in-window',
 ];
 
-const ANCHOR_ABSENCE_REASONS = [
+const ANCHOR_ABSENCE_REASONS: readonly StabilityAnchorUnavailableReason[] = [
   'no-analysis-packets',
   'window-not-open',
   'no-anchor-value-at-v-term',
   'no-value-at-v-max',
-] as const;
+];
 
 export class ChartPointDecodeError extends Error {
   constructor(location: string, detail: string) {
@@ -71,6 +73,14 @@ function nonNegativeInteger(value: unknown, field: string, location: string): nu
   return number;
 }
 
+function isAbsenceReason(value: unknown): value is ChartPointAbsenceReason {
+  return typeof value === 'string' && ABSENCE_REASONS.some(reason => reason === value);
+}
+
+function isAnchorAbsenceReason(value: unknown): value is StabilityAnchorUnavailableReason {
+  return typeof value === 'string' && ANCHOR_ABSENCE_REASONS.some(reason => reason === value);
+}
+
 function decodePair(value: unknown, location: string): readonly [number, number | null] {
   if (!Array.isArray(value)) fail(location, 'value must be a two-element coordinate array');
   const pair: readonly unknown[] = value;
@@ -82,17 +92,15 @@ function decodePair(value: unknown, location: string): readonly [number, number 
 }
 
 function decodeAbsenceReason(value: unknown, location: string): ChartPointAbsenceReason {
-  if (typeof value !== 'string' || !ABSENCE_REASONS.includes(value as ChartPointAbsenceReason)) {
-    return fail(location, 'absenceReason must be a recognized absence reason');
-  }
-  return value as ChartPointAbsenceReason;
+  if (!isAbsenceReason(value)) return fail(location, 'absenceReason must be a recognized absence reason');
+  return value;
 }
 
 function decodeAnchor(value: unknown, location: string): StabilityChartPointMetadata['anchor'] {
   if (!isRecord(value)) return fail(location, 'stability.anchor must be an object');
   if (value.kind === 'at') {
     assertOnlyKeys(value, ['kind', 'visits'], location);
-    const visits = finiteNumber(value.visits, 'stability.anchor.visits', location);
+    const visits = nonNegativeInteger(value.visits, 'stability.anchor.visits', location);
     if (visits <= 0) fail(location, 'stability.anchor.visits must be positive');
     return { kind: 'at', visits };
   }
@@ -102,11 +110,8 @@ function decodeAnchor(value: unknown, location: string): StabilityChartPointMeta
   }
   if (value.kind === 'unavailable') {
     assertOnlyKeys(value, ['kind', 'reason'], location);
-    const reason = value.reason;
-    if (typeof reason !== 'string' || !ANCHOR_ABSENCE_REASONS.includes(reason as typeof ANCHOR_ABSENCE_REASONS[number])) {
-      fail(location, 'stability.anchor.reason is not recognized');
-    }
-    return { kind: 'unavailable', reason: reason as typeof ANCHOR_ABSENCE_REASONS[number] };
+    if (!isAnchorAbsenceReason(value.reason)) fail(location, 'stability.anchor.reason is not recognized');
+    return { kind: 'unavailable', reason: value.reason };
   }
   return fail(location, 'stability.anchor.kind is not recognized');
 }
@@ -115,10 +120,10 @@ function decodeStabilityMetadata(value: unknown, location: string): StabilityCha
   if (!isRecord(value)) return fail(location, 'stability metadata must be an object');
   assertOnlyKeys(value, ['nPackets', 'vMin', 'vMax', 'anchor', 'nChanges'], location);
   const nPackets = nonNegativeInteger(value.nPackets, 'stability.nPackets', location);
-  const vMin = finiteNumber(value.vMin, 'stability.vMin', location);
-  const vMax = finiteNumber(value.vMax, 'stability.vMax', location);
+  const vMin = nonNegativeInteger(value.vMin, 'stability.vMin', location);
+  const vMax = nonNegativeInteger(value.vMax, 'stability.vMax', location);
   const nChanges = nonNegativeInteger(value.nChanges, 'stability.nChanges', location);
-  if (vMin < 0 || vMax < vMin) fail(location, 'stability visit range is inconsistent');
+  if (vMax < vMin) fail(location, 'stability visit range is inconsistent');
   return {
     nPackets,
     vMin,
@@ -148,28 +153,24 @@ function decodeItemStyle(value: unknown, location: string): ChartPointItemStyle 
   return style;
 }
 
-function decodeChartPoint(
-  input: ChartPointInput,
-  seriesName: string,
-  index: number,
-): CanonicalChartPoint {
+function decodeChartPoint(input: unknown, seriesName: string, index: number): CanonicalChartPoint {
   const location = `series "${seriesName}", point ${index}`;
-  // The cast to unknown is intentional: this is a runtime validation boundary
-  // for values that may originate outside TypeScript's compile-time guarantees.
-  const raw: unknown = input;
-  if (Array.isArray(raw)) {
-    const [x, y] = decodePair(raw, location);
+  if (Array.isArray(input)) {
+    const [x, y] = decodePair(input, location);
+    if (y === null) {
+      return fail(location, 'tuple points cannot encode an absent Y value; use an object point with absenceReason');
+    }
     return { x, y, metadata: {} };
   }
-  if (!isRecord(raw)) return fail(location, 'point must be a tuple or object');
-  assertOnlyKeys(raw, ['value', 'absenceReason', 'itemStyle', 'symbolSize', 'stability'], location);
-  if (!Object.prototype.hasOwnProperty.call(raw, 'value')) fail(location, 'object point is missing value');
-  const [x, y] = decodePair(raw.value, location);
+  if (!isRecord(input)) return fail(location, 'point must be a tuple or object');
+  assertOnlyKeys(input, ['value', 'absenceReason', 'itemStyle', 'symbolSize', 'stability'], location);
+  if (!Object.prototype.hasOwnProperty.call(input, 'value')) fail(location, 'object point is missing value');
+  const [x, y] = decodePair(input.value, location);
 
   let absenceReason: ChartPointAbsenceReason | undefined;
   if (y === null) {
-    absenceReason = decodeAbsenceReason(raw.absenceReason, location);
-  } else if (Object.prototype.hasOwnProperty.call(raw, 'absenceReason')) {
+    absenceReason = decodeAbsenceReason(input.absenceReason, location);
+  } else if (Object.prototype.hasOwnProperty.call(input, 'absenceReason')) {
     fail(location, 'absenceReason is only valid when Y is null');
   }
 
@@ -178,16 +179,16 @@ function decodeChartPoint(
     symbolSize?: number;
     stability?: StabilityChartPointMetadata;
   } = {};
-  if (Object.prototype.hasOwnProperty.call(raw, 'itemStyle')) {
-    metadata.itemStyle = decodeItemStyle(raw.itemStyle, location);
+  if (Object.prototype.hasOwnProperty.call(input, 'itemStyle')) {
+    metadata.itemStyle = decodeItemStyle(input.itemStyle, location);
   }
-  if (Object.prototype.hasOwnProperty.call(raw, 'symbolSize')) {
-    const symbolSize = finiteNumber(raw.symbolSize, 'symbolSize', location);
+  if (Object.prototype.hasOwnProperty.call(input, 'symbolSize')) {
+    const symbolSize = finiteNumber(input.symbolSize, 'symbolSize', location);
     if (symbolSize <= 0) fail(location, 'symbolSize must be positive');
     metadata.symbolSize = symbolSize;
   }
-  if (Object.prototype.hasOwnProperty.call(raw, 'stability')) {
-    metadata.stability = decodeStabilityMetadata(raw.stability, location);
+  if (Object.prototype.hasOwnProperty.call(input, 'stability')) {
+    metadata.stability = decodeStabilityMetadata(input.stability, location);
   }
   return { x, y, metadata, ...(absenceReason ? { absenceReason } : {}) };
 }
@@ -196,36 +197,38 @@ function decodeSeries(input: unknown, index: number): CanonicalChartSeries {
   const location = `series ${index}`;
   if (!isRecord(input)) return fail(location, 'series must be an object');
   assertOnlyKeys(input, ['name', 'data', 'color', 'type', 'showPoints', 'z'], location);
-  if (typeof input.name !== 'string' || input.name.trim().length === 0) {
-    fail(location, 'name must be a non-empty string');
-  }
-  if (!Array.isArray(input.data)) fail(location, 'data must be an array');
-  const data: readonly unknown[] = input.data;
-  const points = data.map((point, pointIndex) =>
-    decodeChartPoint(point as ChartPointInput, input.name as string, pointIndex),
-  );
+
+  const name = input.name;
+  if (typeof name !== 'string' || name.trim().length === 0) fail(location, 'name must be a non-empty string');
+  const rawData = input.data;
+  if (!Array.isArray(rawData)) fail(location, 'data must be an array');
+  const data: readonly unknown[] = rawData;
+  const points = data.map((point, pointIndex) => decodeChartPoint(point, name, pointIndex));
 
   let color: string | undefined;
   if (Object.prototype.hasOwnProperty.call(input, 'color')) {
-    if (typeof input.color !== 'string' || input.color.length === 0) fail(location, 'color must be a non-empty string');
-    color = input.color;
+    const rawColor = input.color;
+    if (typeof rawColor !== 'string' || rawColor.length === 0) fail(location, 'color must be a non-empty string');
+    color = rawColor;
   }
   let type: 'line' | 'scatter' | undefined;
   if (Object.prototype.hasOwnProperty.call(input, 'type')) {
-    if (input.type !== 'line' && input.type !== 'scatter') fail(location, 'type must be line or scatter');
-    type = input.type;
+    const rawType = input.type;
+    if (rawType !== 'line' && rawType !== 'scatter') fail(location, 'type must be line or scatter');
+    type = rawType;
   }
   let showPoints: boolean | undefined;
   if (Object.prototype.hasOwnProperty.call(input, 'showPoints')) {
-    if (typeof input.showPoints !== 'boolean') fail(location, 'showPoints must be boolean');
-    showPoints = input.showPoints;
+    const rawShowPoints = input.showPoints;
+    if (typeof rawShowPoints !== 'boolean') fail(location, 'showPoints must be boolean');
+    showPoints = rawShowPoints;
   }
   let z: number | undefined;
   if (Object.prototype.hasOwnProperty.call(input, 'z')) {
     z = finiteNumber(input.z, 'z', location);
   }
   return {
-    name: input.name,
+    name,
     points,
     ...(color !== undefined ? { color } : {}),
     ...(type !== undefined ? { type } : {}),
@@ -250,8 +253,13 @@ export function normalizeChartSeries(
 }
 
 /** Tuple constructor retaining the exact closed point type without casts. */
-export function chartTuple(x: number, y: number | null): readonly [number, number | null] {
+export function chartTuple(x: number, y: number): readonly [number, number] {
   return [x, y];
+}
+
+/** An absent sample has a generic but explicit reason rather than a bare null tuple. */
+export function chartGap(x: number): ChartPointObject {
+  return { value: [x, null], absenceReason: 'source-value-absent' };
 }
 
 /** ECharts receives one canonical object datum shape regardless of producer input. */

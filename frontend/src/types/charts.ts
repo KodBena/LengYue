@@ -42,7 +42,7 @@ export interface EChartsTreeNode {
 
 
 /** Named reason attached to an object-form chart point whose Y value is absent. */
-export type ChartPointAbsenceReason = StabilityPointAbsenceReason;
+export type ChartPointAbsenceReason = 'source-value-absent' | StabilityPointAbsenceReason;
 
 /** The supported per-datum ECharts style subset used by chart producers. */
 export interface ChartPointItemStyle {
@@ -68,7 +68,7 @@ export interface ChartPointMetadata {
 }
 
 /** A plain ECharts coordinate pair; null Y is an ordinary empty sample. */
-export type ChartPointTuple = readonly [x: number, y: number | null];
+export type ChartPointTuple = readonly [x: number, y: number];
 
 /** Object point with a defined Y coordinate. */
 export type ChartPointObjectWithValue = ChartPointMetadata & {
