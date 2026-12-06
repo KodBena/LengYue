@@ -25,6 +25,7 @@ import { errorToMessage } from '../lib/error-message';
 import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import BaseChart from './charts/BaseChart.vue';
+import { normalizeChartSeries } from './charts/chart-point';
 import CardMetadataPanel from './CardMetadataPanel.vue';
 import GoCardMetadataFields from './GoCardMetadataFields.vue';
 import { useReviewSession } from '../composables/review/useReviewSession';
@@ -32,7 +33,7 @@ import { useCardMetadata } from '../composables/cards/useCardMetadata';
 import { activeBoard, mutateReviewSession, pushSystemMessage } from '../store';
 import { themeColor } from '../utils/theme-color';
 import { useAppDialogs } from '../composables/useAppDialogs';
-import type { BoardId, CardMetadataPatch, ReviewCard } from '../types';
+import type { BoardId, CardMetadataPatch, ReviewCard, ChartPointObject, CanonicalChartSeries } from '../types';
 
 const { t } = useI18n();
 const dialogs = useAppDialogs();
@@ -64,13 +65,19 @@ const isReadOnlyDisplay = computed(() =>
 // (both carry a settled userMoveScores array). Lifted from the prior
 // App.vue inline binding without behaviour change beyond the REVIEWED
 // extension.
-const intermissionSeries = computed(() => {
-  if (!isReadOnlyDisplay.value) return [];
+const intermissionSeries = computed<readonly CanonicalChartSeries[]>(() => {
+  if (!isReadOnlyDisplay.value) return normalizeChartSeries([]);
   const accentSecondary = themeColor('--accent-secondary');
-  const data = reviewSession.userMoveScores.value.map((score, index) => {
-    return { value: [index + 1, score], itemStyle: { color: accentSecondary } };
-  });
-  return [{ name: t('review.session.moveScoreDelta'), data, color: accentSecondary, showPoints: true }];
+  const data: ChartPointObject[] = reviewSession.userMoveScores.value.map((score, index) => ({
+    value: [index + 1, score],
+    itemStyle: { color: accentSecondary },
+  }));
+  return normalizeChartSeries([{
+    name: t('review.session.moveScoreDelta'),
+    data,
+    color: accentSecondary,
+    showPoints: true,
+  }]);
 });
 
 // State-name lookup so the status line displays a translated label

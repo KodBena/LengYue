@@ -177,6 +177,19 @@ export type {
   DistributionSeries,
   NodePayload,
   EChartsTreeNode,
+  ChartPointAbsenceReason,
+  ChartPointItemStyle,
+  StabilityChartPointMetadata,
+  ChartPointMetadata,
+  ChartPointTuple,
+  ChartPointObjectWithValue,
+  ChartPointObjectWithoutValue,
+  ChartPointObject,
+  ChartPointInput,
+  ChartSeriesInput,
+  CanonicalChartPoint,
+  CanonicalChartSeries,
+  ChartTooltipParam,
 } from './types/charts';
 
 // ── Knob-registry substrate vocabulary ────────────────────────────────────────

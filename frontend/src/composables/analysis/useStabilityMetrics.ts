@@ -47,33 +47,12 @@ export interface TurnStabilityMetric {
   fraction: StabilityFraction;
   /** The anchor is either a concrete visit count, inapplicable, or unavailable for a named reason. */
   anchor: StabilityMetricAnchor;
-  /** Number of packets that have arrived for this turn's trajectory.
-   *  0 means no analysis packet ever reached this turn (engine
-   *  hasn't analyzed it, or the configHash changed and discarded
-   *  the prior trajectory). Surfaced in the panel tooltip as the
-   *  diagnostic for NaN fractions: "0 packets" = no analysis;
-   *  "≥1 packet but V_max < V_term" = too lightly analyzed; "n
-   *  packets with V_max ≥ V_term but still NaN" = something
-   *  unexpected (worth investigating). */
+  /** Number of packets that have arrived for this turn's trajectory. */
   nPackets: number;
-  /** Highest visit count observed in this trajectory. 0 if no
-   *  packets have arrived. Useful for diagnosing why fraction is
-   *  NaN — if vMax < vTerm, the window is empty. */
+  /** Highest visit count observed in this trajectory; zero means no packets. */
   vMax: number;
-  /** Visit count of the first observation (first changepoint). 0
-   *  if no packets have arrived. Combined with vMax brackets the
-   *  observed range; if vMin > vTerm, the stability anchor at
-   *  V_term is undefined (no observation at or before V_term)
-   *  and the fraction is NaN — distinct from the vMax < vTerm
-   *  case (window simply hasn't reached V_term yet). */
+  /** Visit count of the first observation; zero means no packets. */
   vMin: number;
-  /** Visit count actually used as the anchor (anchor-based metrics
-   *  only). For anchored_at_v_term: V_term unless the value there
-   *  was UNKNOWN, in which case the V of the first known observation
-   *  past V_term (the lenient-anchor fallback). For anchored_at_v_max:
-   *  V_max. For anchor-independent metrics (longest_run, change_rate):
-   *  NaN. */
-  anchorV: number;
   /** Diagnostic: number of distinct-value transitions inside
    *  (V_term, V_max], skipping UNKNOWN-bridging pairs. Same across
    *  all metrics — surfaces the underlying volatility independent

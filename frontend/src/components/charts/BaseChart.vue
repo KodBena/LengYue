@@ -52,9 +52,11 @@ import { CHART_MARKER_DEBOUNCE_MS as DEBOUNCE_MS, BASE_CHART_REDRAW_THROTTLE_MS,
 import { createTrailingThrottle } from '../../composables/useThrottledSnapshot';
 import { cappedRetry, type CappedRetryHandle } from '../../lib/capped-retry';
 import { seriesHasData } from './chart-data';
+import { toEChartsDatum } from './chart-point';
+import type { CanonicalChartPoint, CanonicalChartSeries, ChartTooltipParam } from '../../types';
 
 const props = withDefaults(defineProps<{
-  series: any[];
+  series: readonly CanonicalChartSeries[];
   title?: string;
   reservedWidth?: number;
   reservedHeight?: number;
@@ -123,18 +125,12 @@ const props = withDefaults(defineProps<{
   formatXTooltip?: (val: number) => string;
 
   /**
-   * Optional full-tooltip override. When supplied, replaces the
-   * built-in formatter end-to-end — including the X-header and the
-   * per-series-row body. Use for charts whose datums carry custom
-   * diagnostic fields beyond `[x, y]` (e.g.,
-   * `StabilityPanel`'s n_packets + V_max per turn) that the
-   * default formatter can't surface. The function receives ECharts'
-   * raw params array; consumers can read `params[i].data` for the
-   * full datum object (when datums are passed in object form) and
-   * render whatever HTML the panel wants. Returning the empty
-   * string suppresses the tooltip body entirely.
+   * Optional full-tooltip override. BaseChart resolves ECharts callback
+   * indices to canonical points before invoking the consumer, so tooltip
+   * code never needs to inspect ECharts' tuple/object datum forms. Returning
+   * the empty string suppresses the tooltip body entirely.
    */
-  tooltipFormatter?: (params: any[]) => string;
+  tooltipFormatter?: (params: readonly ChartTooltipParam[]) => string;
 }>(), {
   // Vue casts an omitted `boolean`-typed prop to `false`, not `undefined`.
   // Without this default, every consumer that omits `active` (the
@@ -156,7 +152,7 @@ let lastMarkerTime = 0;
 //     resize is handled by the ResizeObserver attached in initChart().
 // If either is needed in the future, restoring them is one line each;
 // for now, dead-code removal keeps the module surface honest.
-let lastDataRefs: any[] = [];
+let lastDataRefs: readonly CanonicalChartPoint[][] = [];
 let lastZoomRange: string = '';
 let lastSeriesNames: string = '';
 let isInitialized = false;
@@ -168,37 +164,84 @@ let chartState: EChartsInstanceState = { kind: 'uninitialized' };
 // inactive (collapsed); flushed by the `active` watch on re-expand.
 let pendingRedraw = false;
 
+interface DisplayChartPoint {
+  readonly point: CanonicalChartPoint;
+  readonly displayY: number | null;
+}
+
+interface DisplayChartSeries {
+  readonly source: CanonicalChartSeries;
+  readonly points: readonly DisplayChartPoint[];
+  readonly data: readonly ReturnType<typeof toEChartsDatum>[];
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function readTooltipIndex(value: unknown, field: string): number {
+  if (typeof value !== 'number' || !Number.isInteger(value) || value < 0) {
+    throw new Error(`BaseChart tooltip: ECharts ${field} is not a non-negative integer`);
+  }
+  return value;
+}
+
+function decodeTooltipParams(raw: unknown): readonly ChartTooltipParam[] {
+  const rows: readonly unknown[] = Array.isArray(raw) ? raw : [raw];
+  return rows.map((row, index) => {
+    if (!isRecord(row)) throw new Error(`BaseChart tooltip item ${index} is not an object`);
+    const seriesIndex = readTooltipIndex(row.seriesIndex, 'seriesIndex');
+    const dataIndex = readTooltipIndex(row.dataIndex, 'dataIndex');
+    if (typeof row.seriesName !== 'string') {
+      throw new Error(`BaseChart tooltip item ${index} has no seriesName`);
+    }
+    const marker = typeof row.marker === 'string' ? row.marker : '';
+    const point = props.series[seriesIndex]?.points[dataIndex];
+    if (!point) {
+      throw new Error(`BaseChart tooltip item ${index} does not resolve to a canonical chart point`);
+    }
+    return { seriesName: row.seriesName, marker, point };
+  });
+}
+
+function formatTooltip(raw: unknown): string {
+  const params = decodeTooltipParams(raw);
+  if (props.tooltipFormatter) return props.tooltipFormatter(params);
+  const first = params[0]?.point;
+  if (!first) return '';
+  const xHeader = props.formatXTooltip ? props.formatXTooltip(first.x) : `Move ${first.x}`;
+  let result = `<div style="line-height: 1.2; padding: var(--space-tight);">`;
+  result += `<b style="font-size: var(--text-body); color: ${themeColor('--text-0')};">${xHeader}</b>`;
+  for (const item of params) {
+    const value = item.point.y === null ? null : item.point.y.toFixed(2);
+    result += `
+      <div style="margin-top: 2px; display: flex; align-items: center; gap: var(--space-tight);">
+        ${item.marker.replace('width:10px;height:10px', 'width:6px;height:6px')}
+        <span style="color: ${themeColor('--text-0')};">${item.seriesName}:</span>
+        <b style="margin-left: auto;">${value ?? '—'}</b>
+      </div>`;
+  }
+  return `${result}</div>`;
+}
+
 /**
  * Calculates the strictly visible min/max of Y values, respecting X-zoom and Legend toggles.
  */
 const getVisibleYBounds = () => {
   // Per-series mode renders every series on a normalised [0, 1] axis.
-  // The 10% margin is preserved so the lines don't kiss the chart
-  // edge when a series saturates at its own min/max.
-  if (props.normalize === 'per-series') {
-    return { min: -0.1, max: 1.1 };
-  }
+  // The 10% margin is preserved so the lines don't kiss the chart edge.
+  if (props.normalize === 'per-series') return { min: -0.1, max: 1.1 };
 
   let min = Infinity;
   let max = -Infinity;
   const [startX, endX] = props.zoomRange || [0, Infinity];
 
-  for (let i = 0; i < props.series.length; i++) {
-    const s = props.series[i];
-    if (globalLegendState[s.name] === false) continue;
-
-    const data = s.data;
-    if (!data) continue;
-
-    for (let j = 0; j < data.length; j++) {
-      const pt = data[j];
-      const x = pt?.value !== undefined ? pt.value[0] : pt?.[0];
-      const y = pt?.value !== undefined ? pt.value[1] : pt?.[1];
-
-      if (x >= startX && x <= endX && y != null) {
-        if (y < min) min = y;
-        if (y > max) max = y;
-      }
+  for (const series of props.series) {
+    if (globalLegendState[series.name] === false) continue;
+    for (const point of series.points) {
+      if (point.x < startX || point.x > endX || point.y === null) continue;
+      if (point.y < min) min = point.y;
+      if (point.y > max) max = point.y;
     }
   }
 
@@ -206,50 +249,38 @@ const getVisibleYBounds = () => {
   const range = max - min;
   // magic-literal: 10% Y-axis margin — chart-visualization padding above
   // and below the data range so peaks/troughs don't kiss the chart edge.
-  // Conventional default for ECharts axis tuning.
   const margin = range === 0 ? 1 : range * 0.1;
   return { min: min - margin, max: max + margin };
 };
 
 /**
- * For `normalize='per-series'`, transform each series's data so that
- * the Y coordinate is the value's position in [0, 1] within the
- * series's own min/max across the X-zoom. The original value is
- * retained on each datum as `rawY` so the tooltip formatter can
- * show absolute magnitudes. Returns props.series unchanged when
- * `normalize !== 'per-series'`.
+ * Derive the ECharts display data and marker coordinates from the same
+ * canonical points. Per-series normalization never re-reads datum shapes.
  */
-const getDisplaySeries = () => {
-  if (props.normalize !== 'per-series') return props.series;
-
+const getDisplaySeries = (): readonly DisplayChartSeries[] => {
   const [startX, endX] = props.zoomRange || [0, Infinity];
-
-  return props.series.map(s => {
-    if (!s.data || s.data.length === 0) return s;
-
-    let smin = Infinity;
-    let smax = -Infinity;
-    for (const pt of s.data) {
-      const x = pt?.value !== undefined ? pt.value[0] : pt?.[0];
-      const y = pt?.value !== undefined ? pt.value[1] : pt?.[1];
-      if (x >= startX && x <= endX && y != null) {
-        if (y < smin) smin = y;
-        if (y > smax) smax = y;
+  return props.series.map(source => {
+    let min = Infinity;
+    let max = -Infinity;
+    if (props.normalize === 'per-series') {
+      for (const point of source.points) {
+        if (point.x < startX || point.x > endX || point.y === null) continue;
+        if (point.y < min) min = point.y;
+        if (point.y > max) max = point.y;
       }
     }
 
-    if (smin === Infinity) return s;
-    const range = smax - smin;
-    if (range === 0) return s;  // constant series; pass through unnormalised
-
-    const normalized = s.data.map((pt: any) => {
-      const x = pt?.value !== undefined ? pt.value[0] : pt?.[0];
-      const y = pt?.value !== undefined ? pt.value[1] : pt?.[1];
-      if (y == null) return { value: [x, null], rawY: null };
-      return { value: [x, (y - smin) / range], rawY: y };
-    });
-
-    return { ...s, data: normalized };
+    const range = max - min;
+    const normalize = props.normalize === 'per-series' && min !== Infinity && range !== 0;
+    const points = source.points.map(point => ({
+      point,
+      displayY: normalize && point.y !== null ? (point.y - min) / range : point.y,
+    }));
+    return {
+      source,
+      points,
+      data: points.map(({ point, displayY }) => toEChartsDatum(point, displayY)),
+    };
   });
 };
 
@@ -274,7 +305,7 @@ const updateOptions = () => {
 
   // 1. Check if references changed (O(Series) cost).
   // Because the parent's computed re-maps data on change, refs are reliable.
-  const currentRefs = props.series.map(s => s.data);
+  const currentRefs = props.series.map(s => s.points);
   const dataChanged = currentRefs.length !== lastDataRefs.length ||
                       currentRefs.some((ref, i) => ref !== lastDataRefs[i]);
 
@@ -325,6 +356,7 @@ const updateOptions = () => {
   isInitialized = true;
 
   const bounds = getVisibleYBounds();
+  const displaySeries = getDisplaySeries();
 
   instance.setOption({
     animation: false,
@@ -358,31 +390,7 @@ const updateOptions = () => {
       textStyle: { color: themeColor('--text-0'), fontSize: 8 },
       confine: true,
       padding: 0,
-      formatter: props.tooltipFormatter ?? ((params: any[]) => {
-        let res = `<div style="line-height: 1.2; padding: var(--space-tight);">`;
-        const firstParam = params[0];
-        const xVal = Array.isArray(firstParam.value) ? firstParam.value[0] : firstParam.value;
-        const xHeader = props.formatXTooltip ? props.formatXTooltip(xVal) : `Move ${xVal}`;
-        res += `<b style="font-size: var(--text-body); color: ${themeColor('--text-0')};">${xHeader}</b>`;
-        params.forEach(item => {
-          // When per-series-normalised, the plotted Y is in [0, 1] and
-          // the absolute magnitude is carried on the datum as `rawY`.
-          // Fall back to the plotted Y for the shared-axis case.
-          const dataRaw = (item.data as { rawY?: number } | undefined)?.rawY;
-          const yVal = dataRaw !== undefined && dataRaw !== null
-            ? dataRaw
-            : (Array.isArray(item.value) ? item.value[1] : item.value);
-          const val = typeof yVal === 'number' ? yVal.toFixed(2) : yVal;
-          res += `
-            <div style="margin-top: 2px; display: flex; align-items: center; gap: var(--space-tight);">
-              ${item.marker.replace('width:10px;height:10px', 'width:6px;height:6px')}
-              <span style="color: ${themeColor('--text-0')};">${item.seriesName}:</span>
-              <b style="margin-left: auto;">${val}</b>
-            </div>`;
-        });
-        res += `</div>`;
-        return res;
-      }),
+      formatter: formatTooltip,
       // magic-literal: axisPointer opacity 0.5 — chart-visualization role,
       // distinct from --alpha-disabled. Hand-tuned for visible-but-not-
       // intrusive cursor crosshair against the chart background.
@@ -443,25 +451,20 @@ const updateOptions = () => {
         axisLabel: { formatter: props.formatXAxis },
       }),
     },
-    series: getDisplaySeries().map(s => ({
-      name: s.name,
-      data: s.data,
-      // Default 'line' preserved; scatter / bar / etc. opt in by
-      // setting `s.type` on the series object. Per-datum styling
-      // (itemStyle, symbolSize) is honoured by ECharts and is the
-      // canonical channel for variable-per-point appearance —
-      // mistake-finder dots (variable color + size per severity)
-      // ride here without further BaseChart plumbing.
-      type: s.type ?? 'line',
+    series: displaySeries.map(({ source, data }) => ({
+      name: source.name,
+      data,
+      type: source.type ?? 'line',
       smooth: false,
       animation: false,
-      symbol: s.showPoints ? 'circle' : 'none',
-      symbolSize: s.showPoints ? 4 : 0,
+      symbol: source.showPoints ? 'circle' : 'none',
+      symbolSize: source.showPoints ? 4 : 0,
       lineStyle: { width: 2 },
-      itemStyle: s.color ? { color: s.color } : undefined,
-      z: s.z,
+      itemStyle: source.color ? { color: source.color } : undefined,
+      z: source.z,
       markPoint: { data: [] }
     }))
+  }, { notMerge: namesChanged, lazyUpdate: true });    }))
   }, { notMerge: namesChanged, lazyUpdate: true });
 
   updateMarker();
@@ -499,30 +502,15 @@ const updateMarker = () => {
     return;
   }
 
-  // Use the same display-series transformation the chart's setOption
-  // path uses, so the marker is placed at the normalised Y coordinate
-  // in per-series mode (otherwise it would land off-chart at the raw
-  // y-value while the chart's data is in [0, 1]).
+  // Use the same canonical display projection as setOption, so the marker
+  // uses normalized Y when per-series scaling is enabled.
   const displaySeries = getDisplaySeries();
-  const seriesUpdates = displaySeries.map(s => {
-    // No cast: `s` is already `any` (props.series is any[] — part of the
-    // recorded no-explicit-any backlog, see eslint.config.js header), so
-    // the historical `as any[]` here added nothing. The two element
-    // shapes (tuple vs { value } datum) are handled structurally by
-    // getX/getY below.
-    const data = s.data;
-    if (!data || data.length === 0) return { markPoint: { data: [] } };
-
-    let point = data[activeIdx];
-    const getX = (p: any) => p?.value !== undefined ? p.value[0] : p?.[0];
-    const getY = (p: any) => p?.value !== undefined ? p.value[1] : p?.[1];
-
-    if (!point || getX(point) !== activeIdx) {
-      point = data.find((d: any) => getX(d) === activeIdx);
-    }
-
-    const yVal = getY(point);
-    if (!point || yVal == null) return { markPoint: { data: [] } };
+  const seriesUpdates = displaySeries.map(series => {
+    const indexed = series.points[activeIdx];
+    const point = indexed?.point.x === activeIdx
+      ? indexed
+      : series.points.find(candidate => candidate.point.x === activeIdx);
+    if (!point || point.displayY === null) return { markPoint: { data: [] } };
 
     return {
       markPoint: {
@@ -532,21 +520,19 @@ const updateMarker = () => {
         symbolSize: 8,
         label: { show: false },
         itemStyle: {
-          // Chart marker (the active-index dot), not chrome — reads the
-          // chart-series-locked canonical anchor per
-          // contrast-tokens-review.md (3).
+          // Chart marker, not chrome — canonical chart-series accent.
           color: themeColor('--accent-primary-canonical'),
           borderColor: themeColor('--text-0'),
           borderWidth: 1,
           shadowBlur: 4,
           shadowColor: 'rgba(0,0,0,0.5)'
         },
-        data: [{ coord: [activeIdx, yVal] }]
+        data: [{ coord: [activeIdx, point.displayY] }]
       }
     };
   });
 
-  instance.setOption({ series: seriesUpdates }, { notMerge: false, lazyUpdate: true });
+  instance.setOption({ series: seriesUpdates }, { notMerge: false, lazyUpdate: true });  instance.setOption({ series: seriesUpdates }, { notMerge: false, lazyUpdate: true });
 };
 
 const debouncedUpdateMarker = () => {
