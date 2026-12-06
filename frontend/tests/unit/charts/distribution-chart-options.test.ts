@@ -9,8 +9,8 @@ import { describe, expect, it } from 'vitest';
 import {
   buildDistributionChartOption,
   getDistributionChartStructureSignature,
-  projectDistributionChart,
 } from '../../../src/components/charts/distribution-chart-options';
+import { projectDistributionChart } from '../../../src/components/charts/distribution-chart-projection';
 import { histogram } from '../../../src/lib/distributions';
 
 const THEME = {

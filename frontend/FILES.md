@@ -110,7 +110,8 @@ frontend/src/
 │   │   ├── IntervalSummaryPanel.vue   [B3]  Compact per-colour summary table for the current analysis interval (Basic tab, on by default); looks the value up in useTriangularHeatmap's own matrix — no parallel recompute.
 │   │   ├── ScoreLeadPanel.vue         [B3]  ScoreLead chart panel.
 │   │   ├── DistributionChart.vue      [B1]  Generic histogram/KDE primitive (variant-dispatched ECharts mount).
-│   │   ├── distribution-chart-options.ts [B1] Pure discriminated histogram/KDE projection and ECharts option construction.
+│   │   ├── distribution-chart-options.ts [B1] Pure histogram/KDE ECharts series and option construction.
+│   │   ├── distribution-chart-projection.ts [B1] Pure discriminated histogram/KDE sample projection.
 │   │   ├── DeltaDistributionPanel.vue [B3]  Per-colour delta-KDE panel (injects AnalysisContext; wraps DistributionChart).
 │   │   ├── MistakeGapPanel.vue        [B3]  Own-colour mistake-gap histogram panel (injects AnalysisContext; wraps DistributionChart).
 │   │   ├── MultiresolutionIntervalPanel.vue  [B3]  Triangular multiresolution-interval heatmap + fixed interval-preview window (hovered cell → start/end MiniBoards).

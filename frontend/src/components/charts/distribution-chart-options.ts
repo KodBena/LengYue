@@ -1,51 +1,18 @@
 /**
  * frontend/src/components/charts/distribution-chart-options.ts
  *
- * Pure, typed projection and ECharts option construction for DistributionChart.
- * Histogram/KDE visual semantics live here; Vue state, theme lookup, scheduling,
- * and ECharts instance ownership remain with the component.
+ * Pure histogram/KDE ECharts series and option construction for
+ * DistributionChart. It owns this chart's visual policy, not Vue state,
+ * theme lookup, scheduling, or ECharts instance ownership.
  *
  * License: Public Domain (The Unlicense)
  */
 import type { EChartsOption } from 'echarts';
-import {
-  histogram,
-  kde,
-  type HistogramBin,
-  type HistogramOptions,
-  type KdeOptions,
-  type KdePoint,
-} from '../../lib/distributions';
-import type { DistributionSeries } from '../../types/charts';
-
-export interface DistributionChartProjectionInput {
-  readonly variant: 'histogram' | 'kde';
-  readonly series: readonly DistributionSeries[];
-  readonly histogramOptions?: HistogramOptions;
-  readonly kdeOptions?: KdeOptions;
-  readonly showUncertainty?: boolean;
-}
-
-export interface HistogramDistributionProjection {
-  readonly variant: 'histogram';
-  readonly series: readonly {
-    readonly meta: DistributionSeries;
-    readonly bins: HistogramBin[];
-  }[];
-}
-
-export interface KdeDistributionProjection {
-  readonly variant: 'kde';
-  readonly series: readonly {
-    readonly meta: DistributionSeries;
-    readonly points: KdePoint[];
-  }[];
-}
-
-/** The variant discriminator is retained all the way to option construction. */
-export type DistributionChartProjection =
-  | HistogramDistributionProjection
-  | KdeDistributionProjection;
+import type {
+  DistributionChartProjection,
+  HistogramDistributionProjection,
+  KdeDistributionProjection,
+} from './distribution-chart-projection';
 
 export interface DistributionChartTheme {
   readonly text: string;
@@ -59,36 +26,6 @@ export interface DistributionChartOptionInput {
   readonly xAxisLabel?: string;
   readonly yAxisLabel?: string;
   readonly theme: DistributionChartTheme;
-}
-
-/**
- * Project source samples once. The result cannot contain histogram bins in a
- * KDE branch or KDE points in a histogram branch; consumers narrow by variant.
- */
-export function projectDistributionChart(
-  input: DistributionChartProjectionInput,
-): DistributionChartProjection {
-  if (input.variant === 'kde') {
-    return {
-      variant: 'kde',
-      series: input.series.map(meta => ({
-        meta,
-        points: kde(meta.samples, {
-          ...input.kdeOptions,
-          // The component prop remains authoritative, as it was before extraction.
-          withBand: input.showUncertainty,
-        }),
-      })),
-    };
-  }
-
-  return {
-    variant: 'histogram',
-    series: input.series.map(meta => ({
-      meta,
-      bins: histogram(meta.samples, input.histogramOptions),
-    })),
-  };
 }
 
 /**

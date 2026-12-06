@@ -1,12 +1,25 @@
 <!--
   src/components/charts/DistributionChart.vue
-  Thin histogram/KDE renderer. Pure projection and ECharts option semantics
-  live in distribution-chart-options.ts; this component owns Vue wiring,
-  redraw scheduling, and the WU-06 ECharts instance lifetime.
+  Generic distribution-visualisation primitive. Two variants:
+
+  - histogram: discrete-axis count bars, with integer-aware unit bins or
+    Freedman–Diaconis bins for continuous samples.
+  - KDE: continuous-axis density curves using Gaussian kernels and
+    Silverman's-rule bandwidth, optionally with the asymptotic-SE band
+    documented alongside kde() in src/lib/distributions.ts.
+
+  The component remains a cross-surface primitive, not a one-off for either
+  named panel. Multi-series input plus translucent overlap is the canonical
+  cohort-comparison shape. It renders directly with ECharts because these
+  distributions do not need BaseChart's parity-interleaved hover-by-x model.
+
+  Pure sample projection lives in distribution-chart-projection.ts;
+  chart-specific ECharts visual policy lives in distribution-chart-options.ts.
+  This SFC owns only presentation wiring, redraw scheduling, and the WU-06
+  chart/resize-observer lifetime.
 
   License: Public Domain (The Unlicense)
--->
-<script setup lang="ts">
+--><script setup lang="ts">
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
 import * as echarts from 'echarts';
 import { ResizeObserverUnavailableError } from '../../lib/resize-observer-owner';
@@ -20,12 +33,15 @@ import { DISTRIBUTION_REDRAW_THROTTLE_MS as THROTTLE_MS } from '../../lib/timing
 import { createTrailingThrottle } from '../../composables/useThrottledSnapshot';
 import { themeColor } from '../../utils/theme-color';
 import type { DistributionSeries as SharedDistributionSeries } from '../../types/charts';
+import type { HistogramOptions, KdeOptions } from '../../lib/distributions';
 import {
   buildDistributionChartOption,
   getDistributionChartStructureSignature,
-  projectDistributionChart,
 } from './distribution-chart-options';
-import type { DistributionChartProjection } from './distribution-chart-options';
+import {
+  projectDistributionChart,
+  type DistributionChartProjection,
+} from './distribution-chart-projection';
 
 // Keep the component's existing type export stable while its canonical contract
 // lives outside the presentation module.
@@ -37,8 +53,8 @@ const props = defineProps<{
   series: DistributionSeries[];
   xAxisLabel?: string;
   yAxisLabel?: string;
-  histogramOptions?: import('../../lib/distributions').HistogramOptions;
-  kdeOptions?: import('../../lib/distributions').KdeOptions;
+  histogramOptions?: HistogramOptions;
+  kdeOptions?: KdeOptions;
   /** KDE-only opt-in for the pointwise 95% asymptotic-SE uncertainty band. */
   showUncertainty?: boolean;
 }>();
@@ -164,6 +180,10 @@ watch(expanded, async (now) => {
   font-weight: bold;
   color: var(--text-0);
   background: var(--surface-3);
+  /*
+  text-transform: uppercase;
+  letter-spacing: var(--tracking-default);
+  */
 }
 .header:hover { background: var(--surface-3); color: var(--text-0); }
 .content {
