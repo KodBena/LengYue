@@ -89,6 +89,49 @@ describe('BaseChart — collapsed gate', () => {
     wrapper.unmount();
   });
 
+
+  it('writes one marker patch on initial mount', async () => {
+    const activeIndex = 1;
+    const wrapper = mount(BaseChart, {
+      props: {
+        series: SERIES,
+        activeIndexAccessor: () => activeIndex,
+      },
+    });
+    await flushPromises();
+
+    const chart = spiedChart();
+    const markerWrites = chart.setOption.mock.calls.filter(([option]) =>
+      Array.isArray(option?.series)
+      && option.series.some((item: { markPoint?: { data?: readonly unknown[] } }) =>
+        (item.markPoint?.data?.length ?? 0) > 0,
+      ),
+    );
+    expect(markerWrites).toHaveLength(1);
+    wrapper.unmount();
+  });
+
+  it('writes one marker patch when a collapsed chart is re-expanded', async () => {
+    const wrapper = mount(BaseChart, {
+      props: { series: SERIES, active: false, activeIndexAccessor: () => 1 },
+    });
+    await flushPromises();
+    expect(spiedChart().setOption).not.toHaveBeenCalled();
+
+    await wrapper.setProps({ active: true });
+    await flushPromises();
+
+    const chart = spiedChart();
+    const markerWrites = chart.setOption.mock.calls.filter(([option]) =>
+      Array.isArray(option?.series)
+      && option.series.some((item: { markPoint?: { data?: readonly unknown[] } }) =>
+        (item.markPoint?.data?.length ?? 0) > 0,
+      ),
+    );
+    expect(markerWrites).toHaveLength(1);
+    wrapper.unmount();
+  });
+
   // Regression guard for the intermission-chart blank-render + ecModel crash
   // (ReviewSessionPanel omits `active`). Vue casts an omitted `boolean`-typed
   // prop to `false` (not `undefined`), so a `withDefaults`-less BaseChart read

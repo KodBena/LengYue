@@ -12,7 +12,7 @@
  *
  * License: Public Domain (The Unlicense)
  */
-import { ref, onMounted, onUnmounted, watch } from 'vue';
+import { ref, nextTick, onMounted, onUnmounted, watch } from 'vue';
 import * as echarts from 'echarts';
 import {
   ResizeObserverUnavailableError,
@@ -34,6 +34,7 @@ import { cappedRetry, type CappedRetryHandle } from '../lib/capped-retry';
 import { themeColor } from '../utils/theme-color';
 import { globalLegendState } from '../state/base-chart-legend-state';
 import { seriesHasData } from '../components/charts/chart-data';
+import type { CanonicalChartPoint } from '../types';
 import type { BaseChartEmit, BaseChartProps } from '../components/charts/base-chart-contract';
 import {
   computeBaseChartYBounds,
@@ -71,7 +72,7 @@ export function useBaseChart(
   let initRetry: CappedRetryHandle | null = null;
   let markerTimer: number | null = null;
   let lastMarkerTime = 0;
-  let lastDataRefs: readonly (readonly unknown[])[] = [];
+  let lastDataRefs: readonly (readonly CanonicalChartPoint[])[] = [];
   let lastZoomRange: string | undefined = '';
   let lastSeriesNames = '';
   let isInitialized = false;
@@ -273,9 +274,7 @@ export function useBaseChart(
   };
 
   const initChart = async (): Promise<void> => {
-    await Promise.resolve();
     // Wait for Vue's DOM patch before reading the host element's dimensions.
-    const { nextTick } = await import('vue');
     await nextTick();
     initRetry = cappedRetry(attemptInitChart, {
       intervalMs: CHART_INIT_RETRY_MS,
