@@ -211,7 +211,7 @@ Each work unit has a completion checkbox immediately below its heading. An unche
 
 ### WU-08 — BaseChart responsibility decomposition
 
-- [ ] WU-08 complete
+- [x] WU-08 complete
 
 **Scope:** BaseChart.vue.
 
