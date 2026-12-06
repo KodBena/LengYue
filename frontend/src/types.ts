@@ -187,6 +187,7 @@ export type {
   ChartPointObject,
   ChartPointInput,
   ChartSeriesInput,
+  CanonicalChartPointBase,
   CanonicalChartPoint,
   CanonicalChartSeries,
   ChartTooltipParam,

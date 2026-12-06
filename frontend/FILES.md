@@ -93,7 +93,9 @@ frontend/src/
 │   │   ├── panel-ids.ts               [B3]  SFC-free SSOT for the frozen analysis-panel id values (PANEL_ID); importable by the store (defaults/migration) without pulling SFCs.
 │   │   ├── panel-registry.ts          [B3]  Analysis-panel registry: id → component descriptors + ANALYSIS_PANELS_BY_ID lookup. Render source for AnalysisDashboard; resolves persisted tab panelIds.
 │   │   ├── AnalysisTimelinePanel.vue  [B3]  Rug-plot timeline + visits input + "Analyse selection" controls.
-│   │   ├── BaseChart.vue              [B1]  Generic ECharts wrapper with module-scoped legend memoisation.
+│   │   ├── BaseChart.vue              [B1]  Generic ECharts wrapper with module-scoped legend memoisation; consumes canonical points only.
+│   │   ├── chart-data.ts              [B1]  Canonical-series data predicate shared by the chart legend gate and analysis empty-state host; contains no point-shape parsing.
+│   │   ├── chart-point.ts             [B1]  Sole validating boundary for closed tuple/object point inputs; preserves style/stability metadata and emits canonical discriminated points for every chart consumer.
 │   │   ├── card-tree-echarts.ts       [B2]  ECharts node/tooltip composer for the card-tree forest.
 │   │   ├── CardTreeWidget.vue         [B2]  Card-tree forest display (one tree-section per CardLineageTree, accordion).
 │   │   ├── ChartPreviewBox.vue        [B3]  Isolated leaf rendering a panel's hover/position thumbnail (MiniBoard) via a `() => BoardSnapshot` accessor — keeps the per-nav preview update off the chart host's render.
@@ -467,10 +469,11 @@ frontend/src/
 │
 ├── types/                                   Per-domain and shared cross-layer type modules (2026-06-10 split of the former single-file types.ts; the barrel at src/types.ts re-exports all of them).
 │   ├── analysis-env.ts                [B2]  Analysis-palette / analysis-environment vocabulary (AnalysisPalette / ParameterMeta / AnalysisEnvironment) — the palette substrate is engine-analysis-coupled, not Go-specific.
+│   ├── analysis.ts                    [B1]  Per-turn stability metric result/anchor discriminated unions and named absence reasons; keeps unavailable metrics out of numeric sentinels.
 │   ├── app.ts                         [B1]  Application-shell value objects: the AuthState discriminated union + SystemMessage.
 │   ├── backend.ts                     [B1]  Generated OpenAPI types (committed; `npm run gen:api` rewrites).
 │   ├── cards.ts                       [B2]  SR-card domain: ReviewCard / EbisuModel, CardSet + typed pipeline stages + hyperparameter holes, review-session state, card-create wire aliases. The deck/SR vocabulary is domain-free; ReviewCard.canonicalContent is an opaque content envelope matching the wire (renamed from `sgf` 2026-06-10 — the Go interpretation lives at the parsing consumers), the deliberately-opaque grading blob carries the Go instance, and ReviewSessionData holds a game-tree NodeId.
-│   ├── charts.ts                      [B1]  Component-independent chart contracts shared by analysis composables and rendering adapters (DistributionSeries, NodePayload, EChartsTreeNode).
+│   ├── charts.ts                      [B1]  Closed chart-point input union, canonical discriminated point/series outputs, tooltip metadata, and the existing DistributionSeries / card-tree contracts shared by analysis producers and rendering adapters.
 │   ├── engine.ts                      [B3]  Engine-connection state vocabulary: EngineState / EngineInfo / EngineMetrics / EngineModelEntry + status and mode unions. Pairs with services/engine-connection.ts as a fork's wholesale-replacement unit.
 │   ├── game.ts                        [B3]  The game domain module: Go value objects (Point / Move / GameMetadata / NodeDelta), game-tree state (GameNode / BoardState, play-vs-engine sessions), game-coupled brands (NodeId / StoneColor / ColorMoveIndex / PlyIndex, plus the path-shape brands RootToLeafPath / RootToCurrentPath / RootedPath). A fork replaces this module wholesale; the tree skeleton inside is B2.
 │   ├── ids.ts                         [B1]  Brand<> utility + PerBoard + the domain-agnostic identity / config-key / content-hash brands.
@@ -488,7 +491,7 @@ frontend/src/
 │
 ├── lib/
 │   ├── capped-retry.ts                [B1]  Bounded, fail-loud `cappedRetry(attempt, options, onExhausted?)` helper: polls `attempt()` on `options.intervalMs` until it returns true or `options.timeoutMs` wall-clock elapses, then escalates once (default: `console.warn` naming `options.label`) instead of retrying forever. Mechanizes the ADR-0011 Rule 2 recurrence (cardtrees-fix-next, ledger row 1937) shared by `useEChartsForestRender.ts`, `BaseChart.vue`, and `HeatmapChart.vue`'s ECharts-container size-gate retries — see `.claude/dispatch-reports/lyt-cardtrees-regression.md` / `cardtrees-fix-next.md`. Domain-free (no chart/game vocabulary — the predicate is caller-supplied).
-│   ├── correlation.ts                 [B1]  Pairwise Pearson with NaN-pair dropping.
+│   ├── correlation.ts                 [B1]  Pairwise Pearson over explicitly nullable samples; returns defined coefficients or named undefined reasons (insufficient pairs / zero variance).
 │   ├── distributions.ts               [B1]  Histogram binning (integer-aware + Freedman–Diaconis) and Gaussian-kernel KDE with Silverman's-rule bandwidth.
 │   ├── dsl-harness.ts                 [B1]  Pipeline-DSL hyperparameter harness: JSON5+holes parser/formatter, validator, substitute.
 │   ├── error-message.ts               [B1]  Pure `errorToMessage(unknown): string` boundary for Error.message / String conversion; callers retain classification and presentation policy.
