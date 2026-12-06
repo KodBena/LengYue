@@ -183,7 +183,7 @@ Each work unit has a completion checkbox immediately below its heading. An unche
 
 ### WU-06 — Shared ECharts instance lifecycle
 
-- [ ] WU-06 complete
+- [x] WU-06 complete
 
 **Scope:** BaseChart.vue, HeatmapChart.vue, DistributionChart.vue, and useEChartsForestRender.ts.
 
