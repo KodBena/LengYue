@@ -125,7 +125,6 @@ function buildHistogramSeries(
   };
 }
 
-/** A stable ECharts structure key; data-only updates can use the merge path. */
 export function getDistributionChartStructureSignature(
   projection: DistributionChartProjection,
 ): string {
