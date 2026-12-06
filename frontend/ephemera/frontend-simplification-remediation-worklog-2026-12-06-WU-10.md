@@ -5,18 +5,16 @@
 - **Branch:** `refactor/frontend-WU-10-heatmap-chart-decomposition`.
 - **Base:** exact `main` SHA `833feccf4b188b885b03aafefbd3aca13d36fffb`.
 - **PR:** [#534](https://github.com/KodBena/LengYue/pull/534), draft, targeting `main`.
+- **Latest test-oracle correction:** `fc8e86a34422981d472f94a0fcc1931b12a2510d` derives the expected ECharts tuple from the same typed `promotedBlackCell` used in the full-mode snapshot; the earlier CI #209 stale-value expectation is corrected.
 - **Implementation commit:** `ce9fe9ed96bd405da2fa7650830d3c4958b70025` — shared semantic heatmap types, renderer options/event modules, source-port wiring, and analysis consumer migration.
 - **Witness commit:** `49157742cc0986394453d3349cf5564ea5935c94` — pure projection/event tests, interval-summary consumer updates, mounted ECharts option/update/lifecycle test, no-layout-read witness, and HeatmapChart render-count test.
 - **Latest PR head before the current correction:** `178de7069c13bfe03bf8ca2b1ffe231da15d872b`.
-- **Hosted CI #209:** VM User Timing (both modes) and request-counter contract passed. Vitest reported **3,901 passed, 8 skipped, 1 failed**; the only failure was the final full-mode integration expectation using a stale cell value. Typecheck/lint/build were skipped after the test job failed.
+- **Hosted CI #209 (superseded):** VM User Timing (both modes) and request-counter contract passed. Vitest reported **3,901 passed, 8 skipped, 1 failed**; the only failure was the final full-mode integration expectation using a stale cell value. The typed test fixture/oracle was corrected in the latest commit. Typecheck/lint/build were skipped after the test job failed; a new exact-head run is required.
 - **Design:** `useTriangularHeatmap` returns semantic `HeatmapCell` values only. `heatmap-chart-options.ts` owns the colour-dependent ECharts category-coordinate projection and typed full/data/axes option frames. `heatmap-chart-events.ts` validates unknown ECharts event envelopes before emitting a semantic cell interaction. ECharts retains grid-to-pixel projection and canvas drawing.
 - **Read-locality:** the panel passes one stable `HeatmapChartSource` port. HeatmapChart reads it only in its watchers and imperative updates; the parent template does not access the packet-driven computed result. The 250 ms throttle still reads the latest source snapshot at flush time.
 - **Preserved chart contract:** canvas renderer; `full > data > axes` promotion; 250 ms trailing coalescing; `lazyUpdate`; current categories/zoom semantics; progressive rendering; WU-05 ResizeObserver and WU-06 ECharts owner; capped init retry; cancel-before-dispose teardown; no per-cell DOM/SVG nodes.
 - **Validation state:** no local checkout/runtime is available. Local npm/Vitest/typecheck/lint/build/browser commands are not claimed. One test oracle is being corrected from the exact hosted diagnostic; a new exact-head CI run must pass all checks. The render-count and no-synchronous-layout-read tests are deterministic witnesses, not a browser performance profile; no quantitative performance claim is made.
 - **WU-10 status:** in progress; the work-order checkbox remains `[ ]` pending exact-head CI, maintainer review, any requested live verification, merge, and post-merge CI.
-
-## Chronology
-## Chronology
 
 ## Chronology
 
