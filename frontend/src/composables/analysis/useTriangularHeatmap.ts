@@ -28,7 +28,21 @@ function colorMoveIndexFromNumber(value: number): ColorMoveIndex {
   if (!Number.isSafeInteger(value) || value < 0) {
     throw new RangeError(`Invalid colour-local move index: ${value}`);
   }
-  return value as ColorMoveIndex; // ColorMoveIndex mint: checked proxy/range integer at the named numeric boundary above.
+  return value as ColorMoveIndex; // ColorMoveIndex mint: checked non-negative safe integer at the proxy/range numeric boundary.
+}
+
+function triangularHeatmapCell(
+  color: StoneColor,
+  rawStart: number,
+  rawEnd: number,
+  value: number,
+): HeatmapCell {
+  const s = colorMoveIndexFromNumber(rawStart);
+  const t = colorMoveIndexFromNumber(rawEnd);
+  if (t < s) {
+    throw new RangeError(`Invalid triangular heatmap interval: ${s}..${t}`);
+  }
+  return { color, s, t, value };
 }
 
 // Root→leaf by contract: the triangular heatmap is anchored on the
@@ -44,24 +58,14 @@ export function useTriangularHeatmap(variationPath: Ref<RootToLeafPath>) {
       if (!enrichment) return;
 
       enrichment.black?.triangular?.forEach(([[s, t], value]) => {
-        const cell: HeatmapCell = {
-          color: 'B',
-          s: colorMoveIndexFromNumber(s),
-          t: colorMoveIndexFromNumber(t),
-          value,
-        };
+        const cell = triangularHeatmapCell('B', s, t, value);
         cells.push(cell);
         if (value < min) min = value;
         if (value > max) max = value;
       });
 
       enrichment.white?.triangular?.forEach(([[s, t], value]) => {
-        const cell: HeatmapCell = {
-          color: 'W',
-          s: s as ColorMoveIndex, // brand mint: triangular tuple index → ColorMoveIndex
-          t: t as ColorMoveIndex, // brand mint: triangular tuple index → ColorMoveIndex
-          value,
-        };
+        const cell = triangularHeatmapCell('W', s, t, value);
         cells.push(cell);
         if (value < min) min = value;
         if (value > max) max = value;
