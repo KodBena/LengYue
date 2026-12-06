@@ -13,16 +13,15 @@
  *   - `nav-range`           — autonav while a full-game range analysis streams
  *                             (regime-B: the interleaving case).
  *   - `full-stress`         — `nav-range` plus concurrent popover churn.
- *   - `distribution-nav-range` — `nav-range` pinned to Distributions so both
- *                             DistributionChart consumers render under packet load.
- *   - `stability-nav-range` — `nav-range` but pinned to the Stability sub-tab
- *                             so `StabilityPanel` mounts and
- *                             `useStabilityMetrics` runs under packet load.
- *                             The Basic sub-tab the other regime-B scenarios
- *                             pin renders only ScoreLead + MergedDelta, so the
- *                             stability-panel per-packet cost is NOT in their
- *                             counts; this scenario is the substrate for
- *                             measuring it.
+ *   - `distribution-nav-range` — `nav-range` requests Distributions; runtime
+ *                             observation has not confirmed panel activation or chart rendering.
+ *                             Retained as diagnostic material; see the WU-09 worklog.
+ *   - `stability-nav-range` — `nav-range` requests the Stability sub-tab;
+ *                             the request alone does not witness panel activation,
+ *                             mount, or metric work under packet load.
+ *                             The request is a stimulus, not a witness that
+ *                             Stability became active or that its panel's
+ *                             metrics ran under packet load.
  *   - `jank-extended`       — the docked-thumbnail jank stress (16-board
  *                             Shusaku rail + hover-scrub) composed with the
  *                             board-overlay + never-completing-query stress the
@@ -120,7 +119,8 @@ async function prepareAnalysis(ctx: ScenarioContext, cfg: ScenarioConfig): Promi
 
 /**
  * Shared regime-B fixture: one cold-cache full-range query streams while a
- * deterministic root-to-leaf navigation pass renders a pinned panel set.
+ * deterministic root-to-leaf navigation pass requests the specified sub-tab.
+ * The request alone does not prove that the panel became active or rendered.
  */
 function analysisNavRangeScenario(name: string, subTab: string): ScenarioFactory {
   return (cfg) => ({
@@ -153,8 +153,9 @@ const REGISTRY: ReadonlyMap<string, ScenarioFactory> = new Map<string, ScenarioF
     analysisNavRangeScenario('nav-range', 'basic'),
   ],
   [
-    // The distributions tab mounts both DistributionChart consumers:
-    // delta KDE (with uncertainty) and mistake-gap histogram.
+    // Attempts to request Distributions. Runtime observation has not proved
+    // panel activation, analysis delivery, or rendering by either chart; retain
+    // this as a diagnostic seed. See the WU-09 execution worklog.
     'distribution-nav-range',
     analysisNavRangeScenario('distribution-nav-range', 'distributions'),
   ],

@@ -225,7 +225,7 @@ Each work unit has a completion checkbox immediately below its heading. An unche
 
 ### WU-09 — DistributionChart decomposition
 
-- [ ] WU-09 complete
+- [x] WU-09 complete
 
 **Scope:** DistributionChart.vue.
 
