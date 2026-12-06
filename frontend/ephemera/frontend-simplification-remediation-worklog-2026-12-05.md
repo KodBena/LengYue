@@ -2,12 +2,13 @@
 
 - Repository: KodBena/LengYue.
 - Current work unit: **WU-09 — DistributionChart decomposition**; implementation is in review on the dedicated branch below.
-- **Branch:** `refactor/frontend-WU-09-distribution-chart-decomposition`.
+- **Implementation branch:** `refactor/frontend-WU-09-distribution-chart-decomposition`.
 - **Base:** exact `main` SHA `a14a72486d3b41dc54ca7bccace82bfc2ce3a337`; `main` remains at that SHA.
-- **PR:** [#533](https://github.com/KodBena/LengYue/pull/533), open and draft. Latest implementation head recorded in this chronology: `3fdf9540c8e62ea4681ff5ff96525fbe621f6f58`.
-- **Latest completed implementation CI:** [`frontend-static-ci` run 201](https://github.com/KodBena/LengYue/actions/runs/47650471400), exact implementation head `3fdf9540c8e62ea4681ff5ff96525fbe621f6f58), successful. VM User Timing vmThreads/vmForks, request-counter contract, 323 test files / 3,883 tests, `vue-tsc -b`, ESLint, and production build all passed. Build emitted a chunk-size advisory (>500 kB) but exited successfully.
+- **PR:** [#533](https://github.com/KodBena/LengYue/pull/533), open and draft. Latest implementation + scenario-fixture commit before this log closeout: `d2d11c05c01292a3c146b5bea53a345ec17525c9`.
+- **Exact-head hosted CI:** [`frontend-static-ci` run 203](https://github.com/KodBena/LengYue/actions/runs/47651137150) passed on `d2d11c05c01292a3c146b5bea53a345ec17525c9): VM User Timing vmThreads/vmForks, request-counter contract, full configured Vitest suite, `vue-tsc -b`, ESLint, and production build.
+- **Performance fixture:** a dedicated `distribution-nav-range` scenario pins the existing Distributions tab and streams a cold-cache full-range query while autonav advances. Its `scenarios.ts` blob is identical on the two capture refs. The separate capture-only baseline branch is `perf/frontend-WU-09-distribution-baseline` at `5e04fe5370d857e3681e711ab79083ec633728f5`; it contains the harness scenario but not the chart refactor. The WU-09 feature side is the branch above. This is setup for paired captures, not evidence that they have been captured.
 - **WU-09 status:** not complete. Public `DistributionChart` props and `DistributionSeries` export remain stable. Sample projection and ECharts visual policy are pure chart-specific modules with discriminated histogram/KDE inputs and outputs; Vue scheduling and WU-06 instance ownership remain in the SFC.
-- **Outstanding exit evidence:** maintainer browser inspection and paired before/after performance capture required by work-order §7 / ADR-0009. No local commands or profile captures are claimed in this session. Keep the work-order WU-09 checkbox `[ ]` and this PR draft until those obligations and maintainer review are discharged.
+- **Outstanding exit evidence:** paired before/after raw browser traces and their normalized reports under ADR-0009 / work-order §7, plus maintainer browser inspection and review. No local commands or profile captures are claimed in this session. Keep the work-order WU-09 checkbox `[ ]` and this PR draft until those obligations and post-merge verification are discharged.
 - The WU-01 through WU-08 chronology below is retained as historical execution evidence.
 
 
@@ -551,4 +552,27 @@
 - **Successful exact implementation-head proof:** `frontend-static-ci` run [#201](https://github.com/KodBena/LengYue/actions/runs/47650471400) on `3fdf9540c8e62ea4681ff5ff96525fbe621f6f58` completed successfully. Both VM User Timing modes, request-counter contract, full configured Vitest suite (323 passed / 3 skipped files; 3,883 passed / 8 skipped tests; 17.57 s), `npx vue-tsc -b`, `npx eslint .`, and `npm run build` passed. Vite emitted a >500 kB chunk-size advisory; production build completed successfully. This was hosted verification; no local commands are claimed.
 - **Performance and browser evidence:** still outstanding. CI success and source-level preservation do not prove interactive chart responsiveness. The WU-09 performance obligation in §7 remains open pending a paired, comparably configured capture and maintainer browser inspection. No performance regression/no-regression claim is made.
 - PR #533 remains draft. The authoritative work-order WU-09 checkbox remains `[ ]`; do not mark complete until all exit evidence, maintainer review, merge, and post-merge verification agree.
+
+
+
+### 2026-12-06 — WU-09 paired performance fixture established
+
+- **Reason for a dedicated scenario:** the historical `nav-range` scenario pins the Basic tab, which does not mount either DistributionChart consumer. The persisted Distributions tab (`analysisTabs[].id === 'distributions'`) mounts both `DeltaDistributionPanel` (KDE, uncertainty enabled) and `MistakeGapPanel` (histogram). Measuring nav-range/Basic would therefore not witness this unit's actual chart path.
+- **Fixture:** added `distribution-nav-range` to `src/composables/perf/scenarios.ts`. It reuses the established regime-B protocol: connect to SELECTOR, clear the upstream cache, load the canonical fixture, start a full-line 1000-visits-per-move range analysis with adaptive disabled, then run one deterministic root-to-leaf autonav pass while the query streams. It pins the Distributions tab for that pass. Existing `nav-range` (Basic) and `stability-nav-range` retain their previous tab semantics and now share the same scenario factory; this is a semantics-preserving deduplication in the performance harness.
+- **Paired-tree control:** created `perf/frontend-WU-09-distribution-baseline` from the exact base `a14a72486d3b41dc54ca7bccace82bfc2ce3a337`; its fixture commit is `5e04fe5370d857e3681e711ab79083ec633728f5`. The WU-09 branch contains the identical `scenarios.ts` blob `c1cdeda8084b24264b87fb1a86befdd0008683c5` at fixture commit `d2d11c05c01292a3c146b5bea53a345ec17525c9`. The baseline ref therefore has the same harness behavior and panel population but retains pre-WU-09 chart code. The baseline ref is capture-only; it is not a PR and is not to be merged.
+- **Capture command (run from `frontend/` with the dev app and a real Chromium session):**
+  ```sh
+  npm run perf:capture -- distribution-nav-range \
+    --model '<same unique SELECTOR model substring on both runs>' \
+    --proxy-url ws://127.0.0.1:1235 \
+    --connect http://localhost:9222
+  ```
+  Launch Chromium once with remote debugging enabled (for example `chromium --remote-debugging-port=9222`) and use that same browser/runtime for both captures. Keep the dev server URL at its default `http://localhost:5173`. The scenario itself sets adaptive=false and clears the NN cache; keep replay `lookup_cache` disabled as required by the normalization protocol. Do not alter the persisted Distributions tab/panel assignments between sides.
+- **Capture order and parser:** capture baseline first from clean `5e04fe5370d857e3681e711ab79083ec633728f5`, then feature from clean final WU-09 branch head after this documentation closeout. Keep browser, OS, Chromium, Node/dependencies, proxy/model, fixture, 1000 visits, adaptive=false, and other settings fixed. Preserve the raw trace files in `~/w/vdc/chromium_profiles/`. Parse each with:
+  ```sh
+  npm run perf:trace -- '<trace-file>' --window scenario:distribution-nav-range:drive
+  ```
+  Compare render/patch counts and Vue operations as strict count signals, then PipelineReporter frame p50/p90/p99/max, over-budget frames, LongTasks, and memory signals as the best-effort latency/resource surface. Confirm comparable query/packet workload from the scenario marks and inspect raw traces; do not infer ECharts `setOption` duration directly from the aggregate parser.
+- **CI after fixture addition:** exact-head `frontend-static-ci` run [#203](https://github.com/KodBena/LengYue/actions/runs/47651137150) passed on `d2d11c05c01292a3c146b5bea53a345ec17525c9`, including both VM User Timing checks, request-counter contract, full configured suite, typecheck, lint and production build.
+- **Evidence status:** no before/after traces have been captured in this session because it has no local app, Chromium, SELECTOR proxy, or target desktop runtime. The fixture and baseline ref make the pair reproducible; they do not discharge the requirement. No performance/no-regression claim is made. WU-09 remains unchecked until the actual raw pair, normalized comparison, maintainer browser review, merge, and post-merge verification are recorded.
 
