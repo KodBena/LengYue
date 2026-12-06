@@ -61,46 +61,45 @@ function buildKdeSeries(
   const { meta, points } = entry;
   // Two dashed bounds share the density series name, so one ECharts legend
   // entry toggles the entire curve rather than leaving silent helper series.
-  const uncertaintySeries = points[0]?.lower !== undefined
-    ? [
-      {
-        name: meta.name,
-        type: 'line',
-        symbol: 'none',
-        animation: false,
-        lineStyle: { width: 1, color: meta.color, type: 'dashed', opacity: 0.5 },
-        itemStyle: { color: meta.color },
-        z: 8,
-        data: points.map(point => [point.x, point.lower ?? 0]),
-      },
-      {
-        name: meta.name,
-        type: 'line',
-        symbol: 'none',
-        animation: false,
-        lineStyle: { width: 1, color: meta.color, type: 'dashed', opacity: 0.5 },
-        itemStyle: { color: meta.color },
-        z: 8,
-        data: points.map(point => [point.x, point.upper ?? 0]),
-      },
-    ]
-    : [];
+  const uncertaintySeries: DistributionEChartsSeriesOption[] =
+    points[0]?.lower !== undefined
+      ? [
+        {
+          name: meta.name,
+          type: 'line',
+          symbol: 'none',
+          animation: false,
+          lineStyle: { width: 1, color: meta.color, type: 'dashed', opacity: 0.5 },
+          itemStyle: { color: meta.color },
+          z: 8,
+          data: points.map(point => [point.x, point.lower ?? 0]),
+        },
+        {
+          name: meta.name,
+          type: 'line',
+          symbol: 'none',
+          animation: false,
+          lineStyle: { width: 1, color: meta.color, type: 'dashed', opacity: 0.5 },
+          itemStyle: { color: meta.color },
+          z: 8,
+          data: points.map(point => [point.x, point.upper ?? 0]),
+        },
+      ]
+      : [];
+  const densitySeries: DistributionEChartsSeriesOption = {
+    name: meta.name,
+    type: 'line',
+    smooth: false,
+    symbol: 'none',
+    animation: false,
+    lineStyle: { width: 2, color: meta.color },
+    areaStyle: { color: withAlpha(meta.color, 0.18) },
+    itemStyle: { color: meta.color },
+    z: 10,
+    data: points.map(point => [point.x, point.density]),
+  };
 
-  return [
-    ...uncertaintySeries,
-    {
-      name: meta.name,
-      type: 'line',
-      smooth: false,
-      symbol: 'none',
-      animation: false,
-      lineStyle: { width: 2, color: meta.color },
-      areaStyle: { color: withAlpha(meta.color, 0.18) },
-      itemStyle: { color: meta.color },
-      z: 10,
-      data: points.map(point => [point.x, point.density]),
-    },
-  ];
+  return [...uncertaintySeries, densitySeries];
 }
 
 function buildHistogramSeries(
@@ -108,7 +107,7 @@ function buildHistogramSeries(
   index: number,
 ): DistributionEChartsSeriesOption {
   const { meta, bins } = entry;
-  return {
+  const histogramSeries: DistributionEChartsSeriesOption = {
     name: meta.name,
     type: 'bar',
     animation: false,
@@ -123,6 +122,7 @@ function buildHistogramSeries(
     z: 5 + index,
     data: bins.map(bin => [bin.center, bin.count]),
   };
+  return histogramSeries;
 }
 
 export function getDistributionChartStructureSignature(
