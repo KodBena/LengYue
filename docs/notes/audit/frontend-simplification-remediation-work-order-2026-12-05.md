@@ -241,7 +241,7 @@ Each work unit has a completion checkbox immediately below its heading. An unche
 
 ### WU-10 — HeatmapChart decomposition
 
-- [ ] WU-10 complete
+- [x] WU-10 complete
 
 **Scope:** HeatmapChart.vue.
 
