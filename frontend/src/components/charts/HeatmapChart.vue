@@ -15,7 +15,6 @@ import {
 import * as echarts from 'echarts';
 import { themeColor } from '../../utils/theme-color';
 import type { HeatmapCell, HeatmapChartSource } from '../../types/charts';
-import type { PlyIndex } from '../../types/game';
 import { STABILITY_HEATMAP_REDRAW_THROTTLE_MS as THROTTLE_MS, CHART_INIT_RETRY_MS, CHART_RENDER_RETRY_TIMEOUT_MS } from '../../lib/timing';
 import { createTrailingThrottle } from '../../composables/useThrottledSnapshot';
 import { cappedRetry, type CappedRetryHandle } from '../../lib/capped-retry';
