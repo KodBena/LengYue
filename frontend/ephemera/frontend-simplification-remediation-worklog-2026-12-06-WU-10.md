@@ -4,9 +4,9 @@
 - Current work unit: **WU-10 — HeatmapChart decomposition**.
 - **Branch:** `refactor/frontend-WU-10-heatmap-chart-decomposition`.
 - **Base:** exact `main` SHA `833feccf4b188b885b03aafefbd3aca13d36fffb`.
-- **PR:** [#534](https://github.com/KodBena/LengYue/pull/534), draft, targeting `main`.
-- **Latest implementation head covered by green CI:** `68b5df777671eaddcc108c1de3a260fa6914c7da`.
-- **Exact-head hosted CI:** [`frontend-static-ci` run #217](https://github.com/KodBena/LengYue/actions/runs/47658640821) passed on `68b5df777671eaddcc108c1de3a260fa6914c7da`: both VM User Timing modes, request-counter contract, full configured Vitest (**326 files passed / 3 skipped; 3,904 tests passed / 8 skipped**), Vue/TypeScript typecheck, ESLint, and production build.
+- **PR:** [#534](https://github.com/KodBena/LengYue/pull/534), ready for review, open and unmerged, targeting `main`.
+- **Implementation head:** `68b5df777671eaddcc108c1de3a260fa6914c7da`.
+- **Exact final PR-head hosted CI:** [`frontend-static-ci` run #218](https://github.com/KodBena/LengYue/actions/runs/47658913157) passed on `5e7bdb2ea7466f891b89d2a8d22c47bea51ce68f`: both VM User Timing modes, request-counter contract, full configured Vitest (**326 files passed / 3 skipped; 3,904 tests passed / 8 skipped**), Vue/TypeScript typecheck, ESLint, and production build. [Run #217](https://github.com/KodBena/LengYue/actions/runs/47658640821) had already passed on the implementation head.
 - **Implementation:** shared semantic `HeatmapCell`/result/source types; `useTriangularHeatmap` returns semantic cells; a checked colour-local index constructor owns domain minting; a partial parity-aware inverse returns `null` for invalid colour/ply pairs; pure chart-owned modules project to ECharts coordinates/options and validate ECharts event envelopes.
 - **Render locality:** the parent passes a stable `HeatmapChartSource` port and no longer binds packet-derived counts/min/max in its template. HeatmapChart reads the source only in watchers/update effects; its render function does not subscribe to packet-driven cells. The 250 ms throttle still reads the latest source snapshot at flush time.
 - **Preserved chart contract:** canvas renderer; Black upper / White lower triangle; `full > data > axes` promotion; 250 ms trailing coalescing; `lazyUpdate`; current category and zoom semantics; progressive rendering; WU-05 ResizeObserver and WU-06 ECharts owner; capped init retry; cancel-before-dispose teardown; no per-cell DOM/SVG nodes.
@@ -96,4 +96,14 @@
 - **Intermediate exact-head CI:** [run #215](https://github.com/KodBena/LengYue/actions/runs/47658495511) passed on `a40033f40e57b3b2fe0c8e8bd2b2fbaaa159742e`: both VM User Timing modes, request-counter contract, full configured suite (**326 files passed / 3 skipped; 3,904 tests passed / 8 skipped**), typecheck, lint, and production build. Later source/identifier consolidation is covered by #217.
 - **Final implementation-head verification:** [run #217](https://github.com/KodBena/LengYue/actions/runs/47658640821) passed on exact head `68b5df777671eaddcc108c1de3a260fa6914c7da`, including both VM User Timing modes, request-counter contract, full configured suite (**326 files passed / 3 skipped; 3,904 tests passed / 8 skipped**), typecheck, lint, and production build.
 - No local npm/test/typecheck/lint/build/browser command is claimed. No live performance trace or quantitative no-regression claim is made; maintainer-side real-browser review remains outstanding.
+
+
+
+### 2026-12-06 — WU-10 final PR-head validation and review handoff
+
+- **Final PR head:** `5e7bdb2ea7466f891b89d2a8d22c47bea51ce68f`. This includes the implementation, tests, identifier/source-map changes, and WU-10 execution log.
+- **Final exact-head hosted CI:** [`frontend-static-ci` run #218](https://github.com/KodBena/LengYue/actions/runs/47658913157) passed: VM User Timing vmThreads/vmForks, request-counter signal contract, full configured Vitest (**326 files passed / 3 skipped; 3,904 tests passed / 8 skipped**), Vue/TypeScript typecheck, ESLint, and production build.
+- **PR status:** #534 is ready for review, open, and unmerged. It has 19 commits ahead of its exact base `833feccf4b188b885b03aafefbd3aca13d36fffb`, zero commits behind. No force-update, squash, rebase, or history rewrite was used.
+- **Remaining maintainer evidence:** manually exercise the multiresolution chart, cell click/hover/leave and interval-summary consistency, and resize behavior in the live SPA. No local browser session or ADR-0009 before/after profile was produced by this assistant. The deterministic render-count and no-layout-read witnesses are green; no quantitative performance claim is made.
+- WU-10 remains unchecked until maintainer review, any required live evidence, merge, and post-merge CI are complete.
 
