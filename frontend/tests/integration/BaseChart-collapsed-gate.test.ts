@@ -19,6 +19,20 @@ import { describe, it, expect, vi, beforeEach, afterEach, type Mock } from 'vite
 import { mount, flushPromises } from '@vue/test-utils';
 import { installRenderEnvStubs, removeRenderEnvStubs } from './render-count/jsdom-stubs';
 import { assertOmittedGatePropMeansActive } from './gate-prop-omission';
+
+// Active marker rendering reads CSS-backed theme anchors. This integration
+// test exercises the marker contract, not the stylesheet cascade, so supply
+// the typed theme-color seam explicitly instead of depending on jsdom CSS.
+vi.mock('../../src/utils/theme-color', () => ({
+  themeColor: (name: string) => ({
+    '--text-0': '#111111',
+    '--surface-0': '#ffffff',
+    '--surface-3': '#eeeeee',
+    '--border-2': '#999999',
+    '--accent-primary': '#222222',
+    '--accent-primary-canonical': '#3366ff',
+  }[name] ?? '#000000'),
+}));
 import BaseChart from '../../src/components/charts/BaseChart.vue';
 import type { CanonicalChartSeries } from '../../src/types';
 
