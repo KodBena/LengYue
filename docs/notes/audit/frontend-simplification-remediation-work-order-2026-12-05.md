@@ -297,7 +297,7 @@ Each work unit has a completion checkbox immediately below its heading. An unche
 
 ### WU-14 — App bootstrap and workspace recovery
 
-- [ ] WU-14 complete
+- [x] WU-14 complete
 
 **Scope:** bootstrap/workspace recovery/load paths in App.vue (approximately the former lines 1256–1309 at the baseline SHA), plus the existing bootstrap owner.
 
