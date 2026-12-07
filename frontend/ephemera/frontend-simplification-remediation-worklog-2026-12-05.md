@@ -1,21 +1,18 @@
 ## Resume here
 
 - Repository: KodBena/LengYue.
-- **Latest completed work unit:** WU-14 — App bootstrap and workspace recovery.
-- **Current active work unit:** WU-15 — App board input, navigation, and right-panel wiring.
-- **Next unit after WU-15:** WU-16 — per work-order sequence.
-- **Current main head:** `0b4871f2a38bba6964a102664f3eb0e1f99153cd`, the normal merge commit for WU-14 documentation closeout PR #543.
-- **WU-14 implementation PR:** [#542](https://github.com/KodBena/LengYue/pull/542), merged normally from `refactor/frontend-WU-14-app-bootstrap-workspace-recovery`. PR head: `38816a1a600674b8aa2e3584affc8e17b3b6533d`; implementation merge commit: `8dec4f22d5e756590c1f0274385fe25093a127aa`.
-- **WU-14 documentation closeout PR:** [#543](https://github.com/KodBena/LengYue/pull/543), merged normally from `docs/frontend-WU-14-closeout`; merge commit/current main head: `0b4871f2a38bba6964a102664f3eb0e1f99153cd`. The WU-14 checkbox and worklog closeout are committed; this PR is not still being prepared.
-- **WU-14 acceptance and verification:** the maintainer reported the SPA seemed to work. Exact-head frontend-static-ci run [#47740617582](https://github.com/KodBena/LengYue/actions/runs/47740617582), product checkpoint [#47740347734](https://github.com/KodBena/LengYue/actions/runs/47740347734), post-merge implementation run [#47742055002](https://github.com/KodBena/LengYue/actions/runs/47742055002), closeout exact-head run [#47742268950](https://github.com/KodBena/LengYue/actions/runs/47742268950), and closeout post-merge run [#47742403246](https://github.com/KodBena/LengYue/actions/runs/47742403246) passed.
-- **WU-14 status:** implementation, test coverage, documentation, maintainer SPA acceptance, normal merges, exact-head CI, and post-merge CI are complete. The authoritative work-order checkbox is `[x]`.
+- **Latest completed work unit:** WU-15 — App board input, navigation, and right-panel wiring.
+- **Current active work unit:** WU-16 — MintCardModal decomposition.
+- **Next unit after WU-16:** WU-17 — EngineMatch player-field rendering.
+- **Current main head:** `e64494cf040319b353a6a6bfdaaafa77ab50c353`, the normal merge commit for WU-15 implementation PR #544.
+- **WU-15 implementation PR:** [#544](https://github.com/KodBena/LengYue/pull/544), merged normally from `refactor/frontend-WU-15-app-board-input-navigation-panels`. PR head: `35825874358c784c6cfe3c444f161f1ad3ea1af2`; merge commit/current main head: `e64494cf040319b353a6a6bfdaaafa77ab50c353`.
+- **WU-15 verification:** exact-head `frontend-static-ci` run [#47745441069](https://github.com/KodBena/LengYue/actions/runs/47745441069) passed on the PR head; post-merge `frontend-static-ci` run [#47796142592](https://github.com/KodBena/LengYue/actions/runs/47796142592) passed on the merge commit. The workflow is the hosted gate for the VM User Timing checks, request-counter contract, configured Vitest suite, typecheck, lint, and production build. No local execution is claimed by this session.
+- **WU-15 acceptance and status:** PR #544 was merged by the maintainer after review. The merge, exact-head CI, and post-merge CI satisfy this work unit's closeout; this log does not claim an independent browser session by the PR author. The authoritative work-order checkbox is `[x]`.
+- **WU-15 implementation contract:** App forwards TreeWidget selection to the existing `useNavigation().goTo`; `useBoardMoveRouting` owns one exhaustive `PassRoute` shared by availability and execution; `useRightPanelNavigation` owns panel transitions and the Escape listener while the persisted `activeTab` remains the single source of truth. Display leaves and their high-frequency reads were not changed.
+- **WU-14:** complete and checked `[x]`; implementation PR #542 and documentation closeout PR #543 are merged, with exact-head and post-merge CI recorded below.
 - **WU-13:** complete and checked `[x]`; implementation PR #540 and ledger closeout PR #541 are merged.
-- **WU-14 bootstrap contract and recovery disposition:** see the dated WU-14 completion entries below; no WU-14 source or recovery semantics are reopened by WU-15.
 - **No local repository checkout:** no local Vitest, typecheck, lint, or build command is run or claimed in this environment. Hosted CI is the available verification path.
-- **WU-15 branch:** `refactor/frontend-WU-15-app-board-input-navigation-panels`, created directly from `main@0b4871f2a38bba6964a102664f3eb0e1f99153cd`. This is a new work branch; unrelated branches are untouched.
-- **WU-15 initial disposition:** board-mutation policy remains in `useBoardMoveRouting`; tree navigation remains in `useNavigation`; `store.session.ui.activeTab` remains the sole persisted panel selection. Planned work is to close the pass-availability/command-policy split, route tree selection through the existing typed navigation action, and extract the Library/Cards/control-panel coordination behind a typed owner. Board/tree/status display leaves and their high-frequency reads are to remain unchanged.
-- **WU-15 status:** source implementation and focused witnesses are in progress. The work-order checkbox remains `[ ]` pending maintainer acceptance, normal merge, and post-merge CI.
-- **Outstanding non-blocking dispatches:** the static-remediation audit runner still awaits maintainer execution, and the ADR-0013 integration-environment dispatch still awaits second-opinion review. Neither is silently treated as completed or as a WU-15 dependency.
+- **Outstanding non-blocking dispatches:** the static-remediation audit runner still awaits maintainer execution, and the ADR-0013 integration-environment dispatch still awaits second-opinion review. Neither is silently treated as completed or as a WU-16 dependency.
 
 ### 2026-12-05 — audit disposition, work-order revision, and tooling runner
 
@@ -825,3 +822,13 @@
 - **File map:** added the new App-scoped owner to `frontend/FILES.md`. No board/tree/status leaf file was changed.
 - **Hot-path disposition:** no high-frequency render subscription was moved or added, and no board geometry, pointer-move path, DOM structure, or layout-read path changed. The only pass projection was relocated from App into its existing command owner; the navigation command reuses the established `goTo` function. A new performance capture would not provide useful evidence for a path whose reactive dependency graph and rendering leaves are unchanged; the existing render-count guard is the relevant mechanized witness.
 - **Verification status:** no local repository checkout is available, so no local test, typecheck, lint, or build command is claimed. Hosted CI has not yet run on the final branch head at this checkpoint. The WU-15 work-order checkbox remains `[ ]` pending hosted verification, maintainer SPA acceptance, normal merge, and post-merge CI.
+
+
+### 2026-12-07 — WU-15 merged and closed out
+
+- **Implementation PR:** [#544](https://github.com/KodBena/LengYue/pull/544), from `refactor/frontend-WU-15-app-board-input-navigation-panels`, merged into `main` by the maintainer using GitHub's normal merge-commit method. No squash, rebase, force-push, or history rewrite was used.
+- **Exact PR head:** `35825874358c784c6cfe3c444f161f1ad3ea1af2`. **Merge commit:** `e64494cf040319b353a6a6bfdaaafa77ab50c353`, confirmed identical to current `main` when this closeout was prepared.
+- **Exact-head verification:** hosted `frontend-static-ci` run [#47745441069](https://github.com/KodBena/LengYue/actions/runs/47745441069) passed on the final PR head.
+- **Post-merge verification:** hosted `frontend-static-ci` run [#47796142592](https://github.com/KodBena/LengYue/actions/runs/47796142592) passed on the exact merge commit.
+- **Completion:** the navigation command reuses its established owner; Pass availability and execution share one exhaustive typed disposition; right-panel transitions and Escape-listener lifetime have one composable owner; focused interaction witnesses and render-locality evidence are in the implementation PR. The maintainer's merge, exact-head CI, and post-merge CI complete the WU-15 closeout. No independent local test or browser run is claimed here.
+- **Next unit:** WU-16 — MintCardModal decomposition. Start from `main@e64494cf040319b353a6a6bfdaaafa77ab50c353`.
