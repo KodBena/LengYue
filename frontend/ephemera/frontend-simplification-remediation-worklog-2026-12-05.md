@@ -1,7 +1,7 @@
 ## Resume here
 
 - Repository: KodBena/LengYue.
-- **Current completed work unit:** WU-10 — HeatmapChart decomposition. **Next:** WU-11 — LYT program model and pure interpretation.
+- **Current completed work unit:** WU-10 — HeatmapChart decomposition. **Current active unit:** WU-11 — LYT program model and pure interpretation (draft PR #535). **Next after WU-11:** WU-12 — LYT layout execution and effect ownership.
 - **WU-10 PR:** [#534](https://github.com/KodBena/LengYue/pull/534), merged into `main` on 2026-12-06 using GitHub's normal merge-commit method.
 - **WU-10 merge commit:** `9f8bc28bb7ec9059c38439018e9722a8322f7ec8`.
 - **WU-10 exact-head CI:** [run #218](https://github.com/KodBena/LengYue/actions/runs/47658913157) passed on `5e7bdb2ea7466f891b89d2a8d22c47bea51ce68f`: both VM User Timing modes, request-counter contract, full configured Vitest (**326 files passed / 3 skipped; 3,904 tests passed / 8 skipped**), typecheck, lint, and production build.
@@ -656,3 +656,14 @@
 - **(a) Type/contract answer:** each opaque stage is distinguished by a unique-symbol property whose value is the literal type true. The constructor must preserve that witness as true, not widen it to boolean. The three stage constructors now use a const literal for their symbol marker, preserving the nominal brand required by ValidatedLytProgram, LytProgramIntent, and AppLytProgramIntent.
 - **(b) Operational lapse:** object construction was inspected structurally but the actual vue-tsc -b gate had not been run before the first PR push. Object.freeze's inferred return type widened the computed symbol properties despite the interface requiring the literal true; hosted typecheck caught the mismatch.
 - **Verification:** run #226 is not represented as a pass; its Vitest suite passed and its typecheck failed for the three brand marker widenings. The following commit addresses those exact diagnostics and triggers a new exact-head run. No local command is claimed because this execution context has no checkout.
+
+
+### 2026-12-07 — WU-11 exact-code-head hosted verification passed
+
+- **PR:** draft [#535](https://github.com/KodBena/LengYue/pull/535), branch refactor/frontend-WU-11-lyt-program-interpretation.
+- **Verified code head:** 118d5d34fe4d68ce3fb111302ee1c24ca3c04b4e.
+- **Exact-head hosted workflow:** [frontend-static-ci run #227](https://github.com/KodBena/LengYue/actions/runs/47721118665) passed on that exact head. Both VM User Timing modes, request-counter signal contract, full configured Vitest suite (**328 files passed / 3 skipped; 3,926 tests passed / 8 skipped**), TypeScript build-mode typecheck, ESLint, and production build all passed.
+- **Build note:** Vite emitted its existing chunk-size advisory for large production chunks; the production build itself completed successfully.
+- **Implementation state:** the final App contract is class-discriminated. Landscape carries the tree side-column's root path and validated board-priority-clamp track; portrait has no such root-side-column override. All three opaque stage markers retain literal-true unique-symbol brands under TypeScript.
+- **Verification boundary:** hosted CI is exact-head evidence. No local command or manual SPA/browser session was performed by this execution context. Maintainer SPA review remains outstanding; no quantitative performance claim is made.
+- **Completion state:** WU-11's implementation and CI gates are green, but the work-order checkbox remains [ ] until maintainer review, merge, and post-merge verification agree. PR #535 remains draft pending that review.
