@@ -93,6 +93,10 @@ describe('App bootstrap lifecycle', () => {
       'load-tags',
       'publish:life-and-death,tesuji',
     ]);
+
+    lifecycle.dispose();
+    expect(connection.dispose).toHaveBeenCalledTimes(1);
+    expect(autoSave.stop).toHaveBeenCalledTimes(1);
   });
 
   it('keeps tag-fetch failure non-blocking but reports it and retains the connection until disposal', async () => {
@@ -269,6 +273,23 @@ describe('App bootstrap lifecycle', () => {
 
     await lifecycle.start();
     lifecycle.dispose();
+
+    expect(connection.dispose).toHaveBeenCalledTimes(1);
+    expect(autoSave.stop).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not reject when publication re-entrantly disposes the App before throwing', async () => {
+    const { connection, autoSave } = resources();
+    const publicationFailure = new Error('publication interrupted by unmount');
+    let lifecycle: AppBootstrapLifecycle;
+    lifecycle = createAppBootstrapLifecycle(ports(connection, autoSave, {
+      publishTagNames: vi.fn(() => {
+        lifecycle.dispose();
+        throw publicationFailure;
+      }),
+    }));
+
+    await expect(lifecycle.start()).resolves.toBeUndefined();
 
     expect(connection.dispose).toHaveBeenCalledTimes(1);
     expect(autoSave.stop).toHaveBeenCalledTimes(1);
