@@ -82,6 +82,7 @@ export function createLytLayoutExecutionOwner(
     initialIntent.rootSplit.kind;
   let revision = 0;
   let pending: {
+    readonly revision: number;
     readonly screenClassId: LytLayoutScreenClassId;
     readonly scheduled: LytLayoutScheduledWork;
   } | null = null;
@@ -107,14 +108,14 @@ export function createLytLayoutExecutionOwner(
     const scheduledRevision = ++revision;
     try {
       const scheduled = collaborators.scheduling.afterDomPatch(() => {
-        if (disposed || scheduledRevision !== revision) return;
+        if (disposed || scheduledRevision !== revision || pending?.revision !== scheduledRevision) return;
         pending = null;
         // Advance the applied witness only after the existing owner has
         // remeasured and reattached to the currently rendered DOM nodes.
         collaborators.measurement.reattachObservers();
         appliedScreenClassId = requestedScreenClassId;
       });
-      pending = { screenClassId: requestedScreenClassId, scheduled };
+      pending = { revision: scheduledRevision, screenClassId: requestedScreenClassId, scheduled };
     } catch (error) {
       // Do not turn a scheduling failure into a falsely-applied layout.
       if (revision === scheduledRevision) revision += 1;

@@ -137,6 +137,12 @@ describe('createLytLayoutExecutionOwner', () => {
 
     harness.flushScheduled();
 
+    // A duplicated delivery cannot reuse a revision after its pending
+    // token has already been consumed.
+    const completed = harness.tasks[0];
+    if (completed === undefined) throw new Error('Expected the completed scheduled task.');
+    completed.callback();
+
     expect(harness.measurementCalls.count).toBe(1);
     expect(harness.pendingCount()).toBe(0);
   });
