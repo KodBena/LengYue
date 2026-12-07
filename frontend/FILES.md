@@ -170,7 +170,9 @@ frontend/src/
 │   │   ├── LearnPathModal.vue         [B2]  Learn-path exploration form/result; header and footer close paths both respect the in-flight exploration guard.
 │   │   ├── LoginModal.vue             [B1]  Sign-in/register/switch-user/sign-out; compact shell variant with form and action state local.
 │   │   ├── KomiCalibrationControls.vue [B3]  Go/KataGo mint-time komi calibration UI and per-card batch preparation adapter.
-│   │   ├── MintCardModal.vue          [B3]  Batch flashcard mint dialog; domain preparation remains a typed named-slot capability; header dismissal follows the loading guard.
+│   │   ├── MintCardModal.vue          [B3]  Thin ModalShell composition for the card-mint form; header, Escape, backdrop, and footer dismissal are refused during the submitting phase.
+│   │   ├── MintCardModalForm.vue      [B3]  Presentation for lineage, duplicate status, validated numeric controls, palette choice, and the typed komi-preparation slot.
+│   │   ├── MintCardTagsField.vue      [B3]  Card-mint tag chips, entry, dynamic-query toggle, and suggestion presentation; tag policy and timer remain in the form owner.
 │   │   ├── PlayEngineModal.vue        [B3]  Play-vs-engine session manager and new-game form; ModalShell owns standard dialog presentation.
 │   │   └── ResetAllKeybindingsModal.vue [B1] Destructive keybinding reset confirmation with typed promise lifecycle and shared shell.
 │   │
@@ -303,6 +305,11 @@ frontend/src/
 │   │   ├── learn-path-policy.ts       [B2]  "Learn this path" (wiki #8) exploration-policy seam: pure `LearnPathPolicy` interface + `spineFirstPolicy` (ratified rows 706-708) — ranks candidates by `order` ascending, rank 1 = uncarded spine, ranks 2..K = carded deviations.
 │   │   ├── learn-path-pending-markers.ts [B2] Per-board "would be carded on mint all" NodeId registry (ledger row 718) — module-scope since LearnPathModal and TreeWidget are siblings; TreeWidget reads it as a prop-shaped ReadonlySet for the dashed pre-mint ring.
 │   │   ├── mint-batch-preparation.ts  [B3]  Typed capability contract for pre-submit transformations of the batch mint payload.
+│   │   ├── mint-card-form.ts         [B3]  Typed draft/session contracts, branded numeric admission, and grading-parameter projection for card creation.
+│   │   ├── mint-card-selection.ts    [B3]  Non-empty single/batch target vocabulary; the empty UI selection is resolved to the current node exactly once.
+│   │   ├── mint-card-tags.ts         [B3]  Pure card-mint tag normalization, dynamic-query prefixing, and known-tag suggestion projection.
+│   │   ├── useMintCardModal.ts       [B3]  Card-mint transaction orchestration over the existing lineage, batch, selection, preparation, and mint owners.
+│   │   ├── useMintCardModalForm.ts   [B3]  Closed/editing/submitting form lifecycle, numeric validation gate, tag commands, and suggestion timer cleanup.
 │   │   ├── useLearnPath.ts            [B2]  "Learn this path" (wiki #8): `explore()` grows the board's live tree (spine-first, deviations recurse as their own subtree) from EXISTING ledger analysis, registering pre-mint markers — mints NOTHING; `confirmMint()` is the explicit, caller-driven batch mint with existing-card dedup. A position lacking analysis is a reported frontier, never silently truncated.
 │   │   ├── useCardMetadata.ts         [B2]  Effectful boundary for card-metadata edits (updateCardMetadata); shared by ReviewSessionPanel + ForestDirectory, which splice the returned card into their own state.
 │   │   ├── useCardTreeProjection.ts   [B2]  Pure projection: forest + active-set + manual-expand → role-annotated render forest.
