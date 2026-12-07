@@ -11,6 +11,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
   createAppBootstrapLifecycle,
+  type AppBootstrapLifecycle,
   type AppBootstrapLifecyclePorts,
 } from '../../src/composables/auth-app/app-bootstrap-lifecycle';
 import type { SyncServiceConnection } from '../../src/services/sync-service';
@@ -238,6 +239,39 @@ describe('App bootstrap lifecycle', () => {
     expect(reportTagLoadFailure).not.toHaveBeenCalled();
     lifecycle.dispose();
     expect(connection.dispose).toHaveBeenCalledTimes(1);
+  });
+
+  it('releases a connection returned by a re-entrant connect after disposal', async () => {
+    const { connection, autoSave } = resources();
+    const loadTagNames = vi.fn(async () => []);
+    let lifecycle: AppBootstrapLifecycle;
+    lifecycle = createAppBootstrapLifecycle(ports(connection, autoSave, {
+      connectSync: vi.fn(() => {
+        lifecycle.dispose();
+        return connection;
+      }),
+      loadTagNames,
+    }));
+
+    await lifecycle.start();
+
+    expect(loadTagNames).not.toHaveBeenCalled();
+    expect(connection.dispose).toHaveBeenCalledTimes(1);
+    expect(autoSave.stop).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not resurrect the ready phase when tag publication disposes the App', async () => {
+    const { connection, autoSave } = resources();
+    let lifecycle: AppBootstrapLifecycle;
+    lifecycle = createAppBootstrapLifecycle(ports(connection, autoSave, {
+      publishTagNames: vi.fn(() => lifecycle.dispose()),
+    }));
+
+    await lifecycle.start();
+    lifecycle.dispose();
+
+    expect(connection.dispose).toHaveBeenCalledTimes(1);
+    expect(autoSave.stop).toHaveBeenCalledTimes(1);
   });
 
   it('refuses a second start while already active', async () => {
