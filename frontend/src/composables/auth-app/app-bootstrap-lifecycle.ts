@@ -128,9 +128,8 @@ export function createAppBootstrapLifecycle(
     try {
       ports.publishTagNames(names);
     } catch (cause) {
-      if (readState().kind !== 'disposed') {
-        state = { kind: 'tag-publication-failed', connection, cause };
-      }
+      if (readState().kind === 'disposed') return;
+      state = { kind: 'tag-publication-failed', connection, cause };
       throw cause;
     }
     const afterTagPublication = readState();
