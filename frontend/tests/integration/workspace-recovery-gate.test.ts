@@ -7,8 +7,8 @@
  * component, the same pattern `useAppDialogs.test.ts` established for
  * driving the confirm dialog against real button clicks rather than
  * mocking `dialogs.confirm` away. `SyncService` itself is a
- * lightweight fake here (two `vi.fn()`s) — this suite's job is the
- * UI-level contract ("the destructive path only fires through the
+ * lightweight fake with a small `vi.fn()` collaborator surface — this
+ * suite's job is the UI-level contract ("the destructive path only fires through the
  * explicit confirmation"), not the network/store behaviour, which
  * `sync-service-future-version.test.ts` covers against the real
  * SyncService.
