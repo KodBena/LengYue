@@ -861,3 +861,11 @@
 - **Pointer-target witness correction:** the checkbox and its scoped \`.calibrate-checkbox\` rule are both owned by \`KomiCalibrationControls.vue\`; the previous assertion had followed its former parent-style location through the wrong extracted component. The test now checks the true style owner, whose rule does not narrow width or height.
 - **Correction status:** both remaining source-test failures are corrected in the next follow-up commit. A hosted rerun is still required; no green full-suite, typecheck, lint, or build result is claimed yet.
 
+### 2026-12-07 — WU-16 exact-head CI passed; maintainer SPA acceptance pending
+
+- **PR:** [#556](https://github.com/KodBena/LengYue/pull/556), base \`main@5322372ad4f5c27c39145a8295ddf94f677d5eb2\`.
+- **Exact implementation head:** \`90147945c1a047755d074180f648fa615d4e1cfc\`.
+- **Hosted verification:** \`frontend-static-ci\` run [#47842823185](https://github.com/KodBena/LengYue/actions/runs/47842823185) passed on that exact PR head: locked dependency install, both VM User Timing modes, request-counter signal contract, full configured Vitest suite, \`vue-tsc -b\`, \`eslint .\`, and production build.
+- **Failure corrections:** the initial run caught the missing footer-click activation route and two source-text tests still pinned to the former SFC ownership. Subsequent commits restored the click path through the same submission state transition, and retargeted the gamma and calibration-checkbox witnesses to the descriptor-driven form and actual stylesheet owner. The final full suite is green; no existing interaction or stylesheet contract was weakened.
+- **Acceptance status:** hosted implementation verification is complete. Maintainer SPA review remains pending; WU-16 remains unchecked until that acceptance, normal merge, and post-merge CI are complete.
+
