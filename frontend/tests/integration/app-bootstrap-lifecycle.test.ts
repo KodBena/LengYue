@@ -47,14 +47,21 @@ function ports(
   autoSave: AutoSaveHandle,
   overrides: Partial<AppBootstrapLifecyclePorts> = {},
 ): AppBootstrapLifecyclePorts {
-  return {
+  const defaults: AppBootstrapLifecyclePorts = {
     authenticate: vi.fn(async () => {}),
     connectSync: vi.fn(() => connection),
-    loadTagNames: vi.fn(async () => []),
-    publishTagNames: vi.fn(),
-    reportTagLoadFailure: vi.fn(),
+    loadTagNames: vi.fn(async (): Promise<readonly string[]> => []),
+    publishTagNames: vi.fn((_names: readonly string[]) => {}),
+    reportTagLoadFailure: vi.fn((_cause: unknown) => {}),
     autoSave,
-    ...overrides,
+  };
+  return {
+    authenticate: overrides.authenticate ?? defaults.authenticate,
+    connectSync: overrides.connectSync ?? defaults.connectSync,
+    loadTagNames: overrides.loadTagNames ?? defaults.loadTagNames,
+    publishTagNames: overrides.publishTagNames ?? defaults.publishTagNames,
+    reportTagLoadFailure: overrides.reportTagLoadFailure ?? defaults.reportTagLoadFailure,
+    autoSave,
   };
 }
 
@@ -98,7 +105,8 @@ describe('App bootstrap lifecycle', () => {
 
     await expect(lifecycle.start()).resolves.toBeUndefined();
 
-    expect(reportTagLoadFailure).toHaveBeenCalledExactlyOnceWith(failure);
+    expect(reportTagLoadFailure).toHaveBeenCalledTimes(1);
+    expect(reportTagLoadFailure).toHaveBeenCalledWith(failure);
     expect(connection.dispose).not.toHaveBeenCalled();
 
     lifecycle.dispose();
