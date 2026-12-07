@@ -6,12 +6,12 @@
  * incident row 1942) end to end against the REAL `AppConfirmDialog`
  * component, the same pattern `useAppDialogs.test.ts` established for
  * driving the confirm dialog against real button clicks rather than
- * mocking `dialogs.confirm` away. `SyncService` itself is a
- * lightweight fake with a small `vi.fn()` collaborator surface — this
- * suite's job is the UI-level contract ("the destructive path only fires through the
- * explicit confirmation"), not the network/store behaviour, which
- * `sync-service-future-version.test.ts` covers against the real
- * SyncService.
+ * mocking `dialogs.confirm` away. The narrow `WorkspaceRecoveryPort`
+ * is a lightweight fake with a small `vi.fn()` collaborator surface.
+ * This suite pins UI action routing: destructive reset requires explicit
+ * confirmation, and load/save retry intents pass through the recovery
+ * owner. Network/store behavior remains covered by the real SyncService
+ * tests, including `sync-service-future-version.test.ts`.
  *
  * License: Public Domain (The Unlicense)
  */
