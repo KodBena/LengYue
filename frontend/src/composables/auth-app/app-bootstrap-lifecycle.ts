@@ -61,6 +61,13 @@ export function createAppBootstrapLifecycle(
 ): AppBootstrapLifecycle {
   let state: AppBootstrapState = { kind: 'idle' };
 
+  // Read through a function boundary after external calls/awaits. A host
+  // callback may dispose this owner while a Promise is pending; a direct
+  // read of the narrowed local variable would hide that mutation from TS.
+  function readState(): AppBootstrapState {
+    return state;
+  }
+
   async function start(): Promise<void> {
     if (state.kind === 'disposed') return;
     if (state.kind !== 'idle') {
@@ -71,18 +78,18 @@ export function createAppBootstrapLifecycle(
     try {
       await ports.authenticate();
     } catch (cause) {
-      if (state.kind === 'disposed') return;
+      if (readState().kind === 'disposed') return;
       state = { kind: 'authentication-failed', cause };
       throw cause;
     }
 
-    if (state.kind === 'disposed') return;
+    if (readState().kind === 'disposed') return;
 
     let connection: SyncServiceConnection;
     try {
       connection = ports.connectSync();
     } catch (cause) {
-      if (state.kind === 'disposed') return;
+      if (readState().kind === 'disposed') return;
       state = { kind: 'connection-failed', cause };
       throw cause;
     }
@@ -90,7 +97,7 @@ export function createAppBootstrapLifecycle(
     // connectSync is synchronous but may synchronously trigger application
     // teardown through one of its observers. Do not acquire a connection
     // after that teardown without immediately releasing it.
-    if (state.kind === 'disposed') {
+    if (readState().kind === 'disposed') {
       connection.dispose();
       return;
     }
@@ -100,8 +107,9 @@ export function createAppBootstrapLifecycle(
     try {
       names = await ports.loadTagNames();
     } catch (cause) {
-      if (state.kind === 'disposed') return;
-      if (state.kind !== 'loading-tags' || state.connection !== connection) {
+      const afterTagFailure = readState();
+      if (afterTagFailure.kind === 'disposed') return;
+      if (afterTagFailure.kind !== 'loading-tags' || afterTagFailure.connection !== connection) {
         throw new Error('[app-bootstrap] Tag-load failure arrived outside its owning phase.');
       }
       state = { kind: 'tag-load-failed', connection, cause };
@@ -109,8 +117,9 @@ export function createAppBootstrapLifecycle(
       return;
     }
 
-    if (state.kind === 'disposed') return;
-    if (state.kind !== 'loading-tags' || state.connection !== connection) {
+    const afterTagLoad = readState();
+    if (afterTagLoad.kind === 'disposed') return;
+    if (afterTagLoad.kind !== 'loading-tags' || afterTagLoad.connection !== connection) {
       throw new Error('[app-bootstrap] Tag-load result arrived outside its owning phase.');
     }
 
@@ -119,13 +128,14 @@ export function createAppBootstrapLifecycle(
     try {
       ports.publishTagNames(names);
     } catch (cause) {
-      if (state.kind !== 'disposed') {
+      if (readState().kind !== 'disposed') {
         state = { kind: 'tag-publication-failed', connection, cause };
       }
       throw cause;
     }
-    if (state.kind === 'disposed') return;
-    if (state.kind !== 'loading-tags' || state.connection !== connection) {
+    const afterTagPublication = readState();
+    if (afterTagPublication.kind === 'disposed') return;
+    if (afterTagPublication.kind !== 'loading-tags' || afterTagPublication.connection !== connection) {
       throw new Error('[app-bootstrap] Tag publication completed outside its owning phase.');
     }
     state = { kind: 'ready', connection };
