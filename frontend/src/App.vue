@@ -284,9 +284,6 @@ const activeBoardAnalyzingNodeId = computed(() =>
 // Derivation (and why username, not userId) in workspace-identity-key.ts.
 const controlPanelIdentityKey = computed(() => workspaceIdentityKey(auth.state.value));
 const reviewSession = useReviewSession(activeBoardId);
-const rightPanelNavigation = useRightPanelNavigation();
-const activeTab = rightPanelNavigation.activeTab;
-const rightPanelMode = rightPanelNavigation.mode;
 const mintModalRef = vueRef<InstanceType<typeof MintCardModal> | null>(null);
 const learnPathModalRef = vueRef<InstanceType<typeof LearnPathModal> | null>(null);
 const matchModalRef = vueRef<EngineMatchDialogPort | null>(null);
@@ -1174,6 +1171,13 @@ watch(passRequestCount, () => {
 // StatusBar receives the exact availability projection from the pass-route
 // owner that also handles both click and keybinding pass commands.
 
+
+// Preserve the original registration point near the end of App setup: the
+// right-panel Escape listener is registered after the other App-level
+// keyboard/lifecycle collaborators, and is released with this owner.
+const rightPanelNavigation = useRightPanelNavigation();
+const activeTab = rightPanelNavigation.activeTab;
+const rightPanelMode = rightPanelNavigation.mode;
 
 // The one persisted active-tab value also drives the promoted Library/Cards
 // surface mode. The header-only control-panel strip remains reachable while
