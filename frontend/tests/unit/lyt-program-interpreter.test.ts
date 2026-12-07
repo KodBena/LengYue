@@ -84,6 +84,7 @@ describe('interpretAppLytProgram — complete App consumption contract', () => {
     expect(intent.domIdsByPath[controlPanel]).toBe('control-panel');
     expect(intent.treeOrientation).toBe(orientation);
     expect(intent.tracks.tree).toBeDefined();
+    expect(intent.tracks.sideColumn).toBeDefined();
     expect(intent.tracks.boardRail).toBeDefined();
     expect(intent.tracks.controlPanel).toBeDefined();
     expect(intent.tracks.previewBoard).toBeDefined();

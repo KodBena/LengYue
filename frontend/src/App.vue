@@ -673,9 +673,8 @@ const boardRailReservedPx = computed<number>(() => {
 // input, so `rootSplitLayout` must exist before that call, not after.
 const rootSplitLayout = computed(() => {
   if (activeScreenClassId.value !== 'landscape') return null;
-  const treePanelPath = activeLytProgramIntent.value.widgetPaths.tree;
-  const sideColumnPath = lytParentPath(lytParentPath(treePanelPath));
-  const sideColumnTrack = activeLytProgram.value.program.root.children.find((c) => c.path === sideColumnPath)?.track;
+  const sideColumnPath = activeLytProgramIntent.value.widgetPaths.treeGrandparent;
+  const sideColumnTrack = activeLytProgramIntent.value.tracks.sideColumn;
   if (sideColumnTrack === undefined || sideColumnTrack.kind !== 'board-priority-clamp') {
     throw new Error(
       `App.vue: side column's own compiled root-split track at path ${JSON.stringify(sideColumnPath)} is ` +
@@ -910,7 +909,7 @@ const lytTrackStyleOverrides = computed<Record<string, string>>(() => {
   // UN-DRAGGED default's derivation differs (see `rootSplitLayout`'s own
   // header above).
   if (rootSplitLayout.value !== null) {
-    const sideColumnPath = lytParentPath(lytParentPath(treePanelPath));
+    const sideColumnPath = activeLytProgramIntent.value.widgetPaths.treeGrandparent;
     overrides[sideColumnPath] = `${rootSplitLayout.value.sideColumnPx}px`;
   }
   return overrides;

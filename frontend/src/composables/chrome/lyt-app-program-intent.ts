@@ -30,11 +30,14 @@ export interface AppLytProgramIntent {
   readonly widgetPaths: {
     readonly board: string;
     readonly tree: string;
+    readonly treeParent: string;
+    readonly treeGrandparent: string;
     readonly controlPanel: string;
   };
   readonly tracks: {
     readonly boardRail: LytTrackShape;
     readonly tree: LytTrackShape;
+    readonly sideColumn: LytTrackShape;
     readonly controlPanel: LytTrackShape;
     readonly previewBoard: LytTrackShape;
   };
@@ -99,9 +102,21 @@ function resolveAppIntent(
   const boardPath = requiredPath(index, 'B', issues);
   const treePath = requiredPath(index, 'tree', issues);
   const controlPanelPath = requiredPath(index, 'controlPanel', issues);
+  const treeParentPath = treePath === undefined ? undefined : lytParentPath(treePath);
+  const treeGrandparentPath = treeParentPath === undefined ? undefined : lytParentPath(treeParentPath);
 
   const boardRailTrack = requiredTrack(index, 'boardRail', issues);
   const treeTrack = requiredTrack(index, 'tree', issues);
+  const sideColumnTrack = treeGrandparentPath === undefined
+    ? undefined
+    : program.program.root.children.find((child) => child.path === treeGrandparentPath)?.track;
+  if (sideColumnTrack === undefined) {
+    issues.push({
+      code: 'missing-required-track',
+      at: treeGrandparentPath === undefined ? 'widget:tree' : 'path:' + treeGrandparentPath,
+      message: 'App layout requires the tree side-column to be a direct child of the root Split with its own compiled track.',
+    });
+  }
   const controlPanelTrack = requiredTrack(index, 'controlPanel', issues);
   const previewBoardTrack = requiredTrack(index, 'previewBoard', issues);
 
@@ -128,9 +143,12 @@ function resolveAppIntent(
     issues.length > 0 ||
     boardPath === undefined ||
     treePath === undefined ||
+    treeParentPath === undefined ||
+    treeGrandparentPath === undefined ||
     controlPanelPath === undefined ||
     boardRailTrack === undefined ||
     treeTrack === undefined ||
+    sideColumnTrack === undefined ||
     controlPanelTrack === undefined ||
     previewBoardTrack === undefined ||
     boardRailDefault === undefined ||
@@ -148,7 +166,7 @@ function resolveAppIntent(
     ['', 'split-workspace'],
     [lytParentPath(boardPath), 'board-area'],
     [boardPath, 'board-square'],
-    [lytParentPath(treePath), 'tree-control-wrapper'],
+    [treeParentPath, 'tree-control-wrapper'],
     [treePath, 'vue-tree-panel'],
     [controlPanelPath, 'control-panel'],
   ];
@@ -182,10 +200,17 @@ function resolveAppIntent(
     value: Object.freeze({
       [APP_LYT_PROGRAM_INTENT]: true,
       program,
-      widgetPaths: Object.freeze({ board: boardPath, tree: treePath, controlPanel: controlPanelPath }),
+      widgetPaths: Object.freeze({
+        board: boardPath,
+        tree: treePath,
+        treeParent: treeParentPath,
+        treeGrandparent: treeGrandparentPath,
+        controlPanel: controlPanelPath,
+      }),
       tracks: Object.freeze({
         boardRail: boardRailTrack,
         tree: treeTrack,
+        sideColumn: sideColumnTrack,
         controlPanel: controlPanelTrack,
         previewBoard: previewBoardTrack,
       }),
