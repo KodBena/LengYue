@@ -111,8 +111,45 @@ describe('App bootstrap lifecycle', () => {
 
     lifecycle.dispose();
 
-    expect(connection.dispose).toHaveBeenCalledOnce();
-    expect(autoSave.stop).toHaveBeenCalledOnce();
+    expect(connection.dispose).toHaveBeenCalledTimes(1);
+    expect(autoSave.stop).toHaveBeenCalledTimes(1);
+  });
+
+  it('propagates authentication failure without connecting or fetching tags', async () => {
+    const { connection, autoSave } = resources();
+    const failure = new Error('authentication failed');
+    const connectSync = vi.fn(() => connection);
+    const loadTagNames = vi.fn(async () => []);
+    const lifecycle = createAppBootstrapLifecycle(ports(connection, autoSave, {
+      authenticate: vi.fn().mockRejectedValue(failure),
+      connectSync,
+      loadTagNames,
+    }));
+
+    await expect(lifecycle.start()).rejects.toBe(failure);
+    expect(connectSync).not.toHaveBeenCalled();
+    expect(loadTagNames).not.toHaveBeenCalled();
+
+    lifecycle.dispose();
+    expect(autoSave.stop).toHaveBeenCalledTimes(1);
+    expect(connection.dispose).not.toHaveBeenCalled();
+  });
+
+  it('propagates sync-connection failure without fetching tags', async () => {
+    const { connection, autoSave } = resources();
+    const failure = new Error('sync connection failed');
+    const loadTagNames = vi.fn(async () => []);
+    const lifecycle = createAppBootstrapLifecycle(ports(connection, autoSave, {
+      connectSync: vi.fn(() => { throw failure; }),
+      loadTagNames,
+    }));
+
+    await expect(lifecycle.start()).rejects.toBe(failure);
+    expect(loadTagNames).not.toHaveBeenCalled();
+
+    lifecycle.dispose();
+    expect(autoSave.stop).toHaveBeenCalledTimes(1);
+    expect(connection.dispose).not.toHaveBeenCalled();
   });
 
   it('does not connect when disposed while authentication is pending', async () => {
@@ -137,7 +174,7 @@ describe('App bootstrap lifecycle', () => {
 
     expect(connectSync).not.toHaveBeenCalled();
     expect(loadTagNames).not.toHaveBeenCalled();
-    expect(autoSave.stop).toHaveBeenCalledOnce();
+    expect(autoSave.stop).toHaveBeenCalledTimes(1);
     expect(connection.dispose).not.toHaveBeenCalled();
   });
 
@@ -155,15 +192,15 @@ describe('App bootstrap lifecycle', () => {
     expect(connection.dispose).not.toHaveBeenCalled();
 
     lifecycle.dispose();
-    expect(connection.dispose).toHaveBeenCalledOnce();
-    expect(autoSave.stop).toHaveBeenCalledOnce();
+    expect(connection.dispose).toHaveBeenCalledTimes(1);
+    expect(autoSave.stop).toHaveBeenCalledTimes(1);
 
     tagRequest.resolve(['late-tag']);
     await expect(starting).resolves.toBeUndefined();
 
     expect(publishTagNames).not.toHaveBeenCalled();
-    expect(connection.dispose).toHaveBeenCalledOnce();
-    expect(autoSave.stop).toHaveBeenCalledOnce();
+    expect(connection.dispose).toHaveBeenCalledTimes(1);
+    expect(autoSave.stop).toHaveBeenCalledTimes(1);
   });
 
   it('does not report a tag-fetch rejection that arrives after unmount', async () => {
@@ -183,7 +220,7 @@ describe('App bootstrap lifecycle', () => {
     await expect(starting).resolves.toBeUndefined();
 
     expect(reportTagLoadFailure).not.toHaveBeenCalled();
-    expect(connection.dispose).toHaveBeenCalledOnce();
+    expect(connection.dispose).toHaveBeenCalledTimes(1);
   });
 
   it('does not misclassify a tag-publication failure as a tag-fetch failure', async () => {
@@ -200,7 +237,7 @@ describe('App bootstrap lifecycle', () => {
 
     expect(reportTagLoadFailure).not.toHaveBeenCalled();
     lifecycle.dispose();
-    expect(connection.dispose).toHaveBeenCalledOnce();
+    expect(connection.dispose).toHaveBeenCalledTimes(1);
   });
 
   it('refuses a second start while already active', async () => {
