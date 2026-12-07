@@ -28,6 +28,8 @@ import { currentDialogRequest } from '../../src/composables/useAppDialogs';
 function fakeSync(): SyncService {
   return {
     continueOnDefaults: vi.fn(),
+    retryHydrate: vi.fn(),
+    retrySave: vi.fn(),
     resetServerWorkspaceToDefaults: vi.fn(),
   } as unknown as SyncService;
 }
@@ -50,6 +52,8 @@ function mountHost(sync: SyncService): VueWrapper {
           @continue="recovery.continueOnDefaults()"
           @reset="recovery.resetServerWorkspace(${BLOB_VERSION}, ${APP_VERSION})"
         />
+        <button data-testid="retry-hydrate" @click="recovery.retryHydrate()">Retry load</button>
+        <button data-testid="retry-save" @click="recovery.retrySave()">Retry save</button>
         <AppConfirmDialog />
       </div>
     `,
@@ -147,6 +151,28 @@ describe('WorkspaceRecoveryGate — reset (explicit destructive) action', () => 
     await dialog.get('.btn-secondary').trigger('click');
     await flushPromises();
     expect(wrapper.find('[role="dialog"]').exists()).toBe(false);
+  });
+});
+
+describe('WorkspaceRecovery actions — retries', () => {
+  it('routes a failed workspace-load retry through the recovery owner', async () => {
+    const sync = fakeSync();
+    wrapper = mountHost(sync);
+
+    await wrapper.get('[data-testid="retry-hydrate"]').trigger('click');
+
+    expect(sync.retryHydrate).toHaveBeenCalledTimes(1);
+    expect(sync.retrySave).not.toHaveBeenCalled();
+  });
+
+  it('routes a failed workspace-save retry through the recovery owner', async () => {
+    const sync = fakeSync();
+    wrapper = mountHost(sync);
+
+    await wrapper.get('[data-testid="retry-save"]').trigger('click');
+
+    expect(sync.retrySave).toHaveBeenCalledTimes(1);
+    expect(sync.retryHydrate).not.toHaveBeenCalled();
   });
 });
 
