@@ -73,6 +73,7 @@ import { fakeBackendService, resetFakeBackendService } from '../fakes/backend-se
 import { LYT_LANDSCAPE } from '../../src/state/lyt-layout.gen';
 import { LYT_PORTRAIT } from '../../src/state/lyt-layout-portrait.gen';
 import type { LytNodeData, LytProgram } from '../../src/state/lyt-layout-types';
+import type { TagStat } from '../../src/types';
 import { lytMountingWidgetId, lytRegistryStatus } from '../../src/state/lyt-widget-registry';
 import { installRenderEnvStubs, removeRenderEnvStubs } from './render-count/jsdom-stubs';
 
@@ -416,5 +417,38 @@ describe('App.vue — outer-bar sovereignty diagnostic pushes remediation/nextAc
     // symmetric bars.
     expect(pushed?.remediation).toBe('reduce this region\'s width, or use Default Layout to reset');
     expect(pushed?.nextAction).toBe('open-default-layout-control');
+  });
+});
+
+describe('App.vue bootstrap cleanup', () => {
+  let wrapper: VueWrapper | null = null;
+
+  afterEach(() => {
+    wrapper?.unmount();
+    wrapper = null;
+    document.body.innerHTML = '';
+  });
+
+  it('does not publish a tag dictionary that resolves after App unmount', async () => {
+    stubSplitWorkspaceRect(0, 0);
+    let resolveTags!: (tags: TagStat[]) => void;
+    const pendingTags = new Promise<TagStat[]>(resolve => {
+      resolveTags = resolve;
+    });
+    fakeBackendService.getTags.mockReturnValue(pendingTags);
+
+    wrapper = mount(App, { attachTo: document.body, global: { plugins: [i18n] } });
+    await vi.waitFor(() => {
+      expect(fakeBackendService.getTags).toHaveBeenCalledTimes(1);
+    });
+
+    store.knownTags = ['still-current'];
+    wrapper.unmount();
+    wrapper = null;
+
+    resolveTags([{ name: 'late-tag', count: 1 }]);
+    await flushPromises();
+
+    expect(store.knownTags).toEqual(['still-current']);
   });
 });

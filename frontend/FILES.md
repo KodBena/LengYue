@@ -258,11 +258,12 @@ frontend/src/
 │   │   └── wait-for-analysis.ts       [B3]  Primitive: wait for a specific KataGo packet (with timeout, abort).
 │   │
 │   ├── auth-app/                             Auth + app cold-start.
+│   │   ├── app-bootstrap-lifecycle.ts [B3]  Typed owner for auth → SyncService connection → tag-name publication; owns AutoSaveHandle and connection disposal, and ignores late tag results after unmount.
 │   │   ├── contrast-text-attribute.ts [B1]  Pure DOM mutation: mirrors `appearance.highContrastText` onto `<html data-contrast-text="on">` (removed, not `"off"`, when false). Pulled out of useAppBootstrap's watcher so the OFF-state-unchanged guarantee is unit-testable standalone.
 │   │   ├── useAppBootstrap.ts         [B3]  Cold-start wiring: auth → sync hydrate → domain inits → tag fetch → known-positions hydrate (on every authenticated flip-in, not just cold start). Band-mixed by role (imports analysis-service, qEUBO, the keybindings catalog); tagged like App.vue — wiring, not a B1 substrate.
 │   │   ├── useAuth.ts                 [B1]  AuthState SSOT; wraps api-client auth methods; JWT synchronisation.
 │   │   ├── useMetadata.ts             [B3]  SGF root properties → UI metadata (gameName ladder, players, dates).
-│   │   ├── useWorkspaceRecovery.ts    [B1]  Future-version workspace-recovery wiring (work item `next-futureblob-recovery`): `continueOnDefaults()` thin-wraps SyncService's non-destructive default action; `resetServerWorkspace()` owns the mandatory `useAppDialogs().confirm({ danger: true })` step before calling SyncService's destructive `resetServerWorkspaceToDefaults()`. Shared by `WorkspaceRecoveryGate.vue` (blocking prompt) and App.vue's ongoing `workspaceSaveState === 'suppressed'` banner.
+│   │   ├── useWorkspaceRecovery.ts    [B1]  App-level workspace recovery wiring over a narrow `WorkspaceRecoveryPort`: routes failed-load/save retries to SyncService, exposes non-destructive `continueOnDefaults()`, and owns destructive-reset confirmation shared by the gate and suppressed-save banner.
 │   │   └── workspace-identity-key.ts  [B1]  Derives a stable per-identity remount key from `username` (App.vue binds it as the control-panel `:key`) so an auth flip can't let user B inherit user A's component-instance data — the tenancy leak `resetWorkspace`'s module-cache registry can't reach. Identity-keyed remount is domain-free.
 │   │
 │   ├── board/                                Board-surface composables. Mostly B3.

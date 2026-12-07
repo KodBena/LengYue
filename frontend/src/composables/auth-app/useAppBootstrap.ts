@@ -1,10 +1,11 @@
 /**
  * src/composables/auth-app/useAppBootstrap.ts
- * Owns the SyncService instance and the cold-start sequence run in
- * App.vue's onMounted: auth-first auto-login, sync hydration, and
- * the tag-dictionary fetch. Domain inits (currently the
- * suggestion-color calibration) are invoked once at setup time;
- * their orchestration lives with the domain, not here.
+ * Owns the SyncService instance and composes App-level bootstrap
+ * dependencies. The auth-first cold-start sequence and its
+ * non-Vue resource lifetime live in app-bootstrap-lifecycle.ts.
+ * Domain inits (currently the suggestion-color calibration) are
+ * invoked once at setup time; their orchestration lives with the
+ * domain, not here.
  *
  * The composable receives `auth` as a parameter rather than calling
  * `useAuth()` internally. This preserves the single-source-of-truth
@@ -23,7 +24,8 @@
  * License: Public Domain (The Unlicense).
  */
 import { onMounted, onUnmounted, watch } from 'vue';
-import { SyncService, type SyncServiceConnection } from '../../services/sync-service';
+import { SyncService } from '../../services/sync-service';
+import { createAppBootstrapLifecycle } from './app-bootstrap-lifecycle';
 import { backendService } from '../../services/backend-service';
 import { analysisService } from '../../services/analysis-service';
 import { analysisPersistenceService } from '../../services/analysis-persistence-service';
@@ -69,22 +71,22 @@ export function useAppBootstrap(
   validateKeybindingsRegistry(KEYBINDINGS_REGISTRY);
 
   const sync = new SyncService('user_workspace_01', auth);
-  let bootstrapDisposed = false;
-  let syncConnection: SyncServiceConnection | null = null;
-  onUnmounted(() => {
-    bootstrapDisposed = true;
-    syncConnection?.dispose();
-    syncConnection = null;
+  const autoSave = useAutoSaveAnalyses();
+  const bootstrapLifecycle = createAppBootstrapLifecycle({
+    authenticate: () => auth.tryAutoLogin(),
+    connectSync: () => sync.connect(),
+    loadTagNames: async () => (await backendService.getTags()).map(tag => tag.name),
+    publishTagNames: names => {
+      // Keep the non-persisted tag dictionary separate from the profile
+      // document so sync hydration cannot overwrite this independent fact.
+      store.knownTags = [...names];
+    },
+    reportTagLoadFailure: cause => console.warn('Could not load tag dictionary:', cause),
+    autoSave,
   });
-  const qeubo = useQeubo();
+  onUnmounted(bootstrapLifecycle.dispose);
 
-  // Mount the auto-save policy once at bootstrap. The composable
-  // returns a `stop()` we never call: the watcher and its timers
-  // live for the App's lifetime, matching the SyncService / qeubo
-  // shape above. Identity-flip resets are handled inside the
-  // composable via the gating + persistenceService.forgetAll()
-  // already wired into resetWorkspace's audit pair.
-  useAutoSaveAnalyses();
+  const qeubo = useQeubo();
 
   // ── Overlay-layer toggles are UI-only ──────────────────────────────
   // No watcher on `store.session.ui.overlayLayers` here, deliberately.
@@ -453,36 +455,12 @@ export function useAppBootstrap(
     { immediate: true },
   );
 
-  onMounted(async () => {
-    // Establish auth identity FIRST. Subsequent calls (sync.connect's
-    // hydration GET, getTags) depend on a valid JWT being present, and
-    // previously each path called api.ensureAuthenticated independently
-    // — a real race during cold start. Auth-first eliminates the race
-    // and gives downstream code an observable identity to read.
-    //
-    // qEUBO bootstrap is driven by the auth-state watcher above: when
-    // auth.state transitions to 'authenticated' (from the initial
-    // 'unknown' on cold-start, or from 'unauthenticated' after a
-    // login), the watcher fires qeubo.bootstrap(). Calling it here as
-    // well would just duplicate the /status probe.
-    await auth.tryAutoLogin();
-    if (bootstrapDisposed) return;
-
-    syncConnection = sync.connect();
-    try {
-      const tags = await backendService.getTags();
-      // Write the non-persisted top-level tag dictionary, NOT
-      // store.profile. The prior `store.profile = { ...store.profile,
-      // knownTags }` raced sync.connect()'s un-awaited hydration: if
-      // getTags won, hydration's deepMerge reverted knownTags to the
-      // persisted snapshot (tags-fetch-hydration-race). Moving knownTags
-      // out of the persisted profile makes the two writes target
-      // different fields, so order no longer matters.
-      store.knownTags = tags.map(t => t.name);
-    } catch (err) {
-      console.warn('Could not load tag dictionary:', err);
-    }
-  });
+  // The lifecycle owner establishes auth before opening the SyncService
+  // connection, then publishes tag names only if the App still owns the
+  // active bootstrap phase. Vue observes the returned Promise as a
+  // lifecycle hook, preserving normal error reporting for fatal startup
+  // failures while tag-fetch failure remains explicitly non-blocking.
+  onMounted(() => bootstrapLifecycle.start());
 
   return { sync };
 }

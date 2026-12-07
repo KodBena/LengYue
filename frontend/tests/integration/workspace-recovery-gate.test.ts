@@ -6,12 +6,12 @@
  * incident row 1942) end to end against the REAL `AppConfirmDialog`
  * component, the same pattern `useAppDialogs.test.ts` established for
  * driving the confirm dialog against real button clicks rather than
- * mocking `dialogs.confirm` away. `SyncService` itself is a
- * lightweight fake here (two `vi.fn()`s) — this suite's job is the
- * UI-level contract ("the destructive path only fires through the
- * explicit confirmation"), not the network/store behaviour, which
- * `sync-service-future-version.test.ts` covers against the real
- * SyncService.
+ * mocking `dialogs.confirm` away. The narrow `WorkspaceRecoveryPort`
+ * is a lightweight fake with a small `vi.fn()` collaborator surface.
+ * This suite pins UI action routing: destructive reset requires explicit
+ * confirmation, and load/save retry intents pass through the recovery
+ * owner. Network/store behavior remains covered by the real SyncService
+ * tests, including `sync-service-future-version.test.ts`.
  *
  * License: Public Domain (The Unlicense)
  */
@@ -21,21 +21,25 @@ import { mount, flushPromises, type VueWrapper } from '@vue/test-utils';
 import { i18n } from '../../src/i18n';
 import WorkspaceRecoveryGate from '../../src/components/chrome/WorkspaceRecoveryGate.vue';
 import AppConfirmDialog from '../../src/components/modals/AppConfirmDialog.vue';
-import { useWorkspaceRecovery } from '../../src/composables/auth-app/useWorkspaceRecovery';
-import type { SyncService } from '../../src/services/sync-service';
+import {
+  useWorkspaceRecovery,
+  type WorkspaceRecoveryPort,
+} from '../../src/composables/auth-app/useWorkspaceRecovery';
 import { currentDialogRequest } from '../../src/composables/useAppDialogs';
 
-function fakeSync(): SyncService {
+function fakeSync(): WorkspaceRecoveryPort {
   return {
     continueOnDefaults: vi.fn(),
+    retryHydrate: vi.fn(),
+    retrySave: vi.fn(),
     resetServerWorkspaceToDefaults: vi.fn(),
-  } as unknown as SyncService;
+  };
 }
 
 const BLOB_VERSION = 77;
 const APP_VERSION = 75;
 
-function mountHost(sync: SyncService): VueWrapper {
+function mountHost(sync: WorkspaceRecoveryPort): VueWrapper {
   const Host = defineComponent({
     components: { WorkspaceRecoveryGate, AppConfirmDialog },
     setup() {
@@ -50,6 +54,8 @@ function mountHost(sync: SyncService): VueWrapper {
           @continue="recovery.continueOnDefaults()"
           @reset="recovery.resetServerWorkspace(${BLOB_VERSION}, ${APP_VERSION})"
         />
+        <button data-testid="retry-hydrate" @click="recovery.retryHydrate()">Retry load</button>
+        <button data-testid="retry-save" @click="recovery.retrySave()">Retry save</button>
         <AppConfirmDialog />
       </div>
     `,
@@ -147,6 +153,28 @@ describe('WorkspaceRecoveryGate — reset (explicit destructive) action', () => 
     await dialog.get('.btn-secondary').trigger('click');
     await flushPromises();
     expect(wrapper.find('[role="dialog"]').exists()).toBe(false);
+  });
+});
+
+describe('WorkspaceRecovery actions — retries', () => {
+  it('routes a failed workspace-load retry through the recovery owner', async () => {
+    const sync = fakeSync();
+    wrapper = mountHost(sync);
+
+    await wrapper.get('[data-testid="retry-hydrate"]').trigger('click');
+
+    expect(sync.retryHydrate).toHaveBeenCalledTimes(1);
+    expect(sync.retrySave).not.toHaveBeenCalled();
+  });
+
+  it('routes a failed workspace-save retry through the recovery owner', async () => {
+    const sync = fakeSync();
+    wrapper = mountHost(sync);
+
+    await wrapper.get('[data-testid="retry-save"]').trigger('click');
+
+    expect(sync.retrySave).toHaveBeenCalledTimes(1);
+    expect(sync.retryHydrate).not.toHaveBeenCalled();
   });
 });
 
