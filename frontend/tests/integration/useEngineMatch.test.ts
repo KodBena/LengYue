@@ -91,17 +91,7 @@ class MatchWebSocket {
   }
 }
 
-interface Fixture {
-  readonly boardId: BoardId;
-  readonly dialogOpen: ReturnType<typeof vi.fn>;
-  readonly dialog: ReturnType<typeof ref<EngineMatchDialogPort | null>>;
-  readonly reportFailure: ReturnType<typeof vi.fn<(error: Error) => void>>;
-  readonly coordinator: ReturnType<typeof useEngineMatch>;
-  readonly scope: ReturnType<typeof effectScope>;
-  readonly options: EngineMatchStartOptions;
-}
-
-function setup(): Fixture {
+function setup() {
   resetWorkspace();
   const board = createInitialBoard();
   addBoard(board);
@@ -120,6 +110,7 @@ function setup(): Fixture {
   onTestFinished(() => scope.stop());
   return {
     boardId: board.id,
+    boardIdRef,
     dialogOpen,
     dialog,
     reportFailure,
@@ -130,8 +121,6 @@ function setup(): Fixture {
       black: { model: 'black-model', maxVisits: 64 },
       white: { model: 'white-model', maxVisits: 96 },
     },
-  };
-}
 
 async function deliverMoves(ws: MatchWebSocket, count: number): Promise<void> {
   for (let move = 0; move < count; move++) {
