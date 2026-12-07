@@ -739,17 +739,17 @@ export async function playEngineMatch(opts: PlayEngineMatchOptions): Promise<Boa
 
 /**
  * Vue composable driving `playEngineMatch` against the active board
- * in the global store. Surfaces reactive `isRunning` / `lastError`
- * and a cooperative `stop()` for host-component wiring (the Toolbar's
- * STOP MATCH button is the canonical caller). The store is mirrored
- * after each move via `onMoveApplied`, so the reactive UI sees each
- * engine move land before the next query starts.
+ * in the global store. A discriminated PlayMatchState is the sole
+ * lifecycle authority; readonly `isRunning` / `lastError` are derived
+ * views for the Toolbar and other consumers. `stop()` requests
+ * cooperative termination after the in-flight query settles. The
+ * store is mirrored after each move via `onMoveApplied`.
  *
  * Sibling to `usePlayFromPosition` — that one drives a single engine
  * playing forward; this one drives an engine-vs-engine match. The
- * lifecycle shape is identical; the option surface differs (per-color
- * `{model, maxVisits}` vs. single `maxVisits`), so two composables
- * keep each call site honest about which mode is in use.
+ * loops share the engine primitives but intentionally retain distinct
+ * UI/session contracts: the match exposes the explicit stopping phase
+ * and is tied to the owning Vue scope's disposal.
  */
 export type PlayMatchState =
   | { readonly kind: 'idle' }
