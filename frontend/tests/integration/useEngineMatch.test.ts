@@ -95,13 +95,13 @@ function setup() {
   resetWorkspace();
   const board = createInitialBoard();
   addBoard(board);
-  const boardId = ref<BoardId | null>(board.id);
+  const boardIdRef = ref<BoardId | null>(board.id);
   const dialogOpen = vi.fn();
   const dialog = ref<EngineMatchDialogPort | null>({ open: dialogOpen });
   const reportFailure = vi.fn<(error: Error) => void>();
   const scope = effectScope();
   const coordinator = scope.run(() => useEngineMatch({
-    boardIdRef: boardId,
+    boardIdRef,
     dialog,
     resolveKatagoUrl: () => KATAGO_URL,
     reportFailure,
@@ -121,6 +121,8 @@ function setup() {
       black: { model: 'black-model', maxVisits: 64 },
       white: { model: 'white-model', maxVisits: 96 },
     },
+  };
+}
 
 async function deliverMoves(ws: MatchWebSocket, count: number): Promise<void> {
   for (let move = 0; move < count; move++) {
