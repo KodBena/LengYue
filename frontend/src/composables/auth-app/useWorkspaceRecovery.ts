@@ -26,9 +26,21 @@
  */
 import { useI18n } from 'vue-i18n';
 import { useAppDialogs } from '../useAppDialogs';
-import type { SyncService } from '../../services/sync-service';
+export interface WorkspaceRecoveryPort {
+  continueOnDefaults(): void;
+  retryHydrate(): void;
+  retrySave(): void;
+  resetServerWorkspaceToDefaults(): void;
+}
 
-export function useWorkspaceRecovery(sync: SyncService) {
+export interface WorkspaceRecoveryActions {
+  continueOnDefaults(): void;
+  retryHydrate(): void;
+  retrySave(): void;
+  resetServerWorkspace(blobVersion: number, appVersion: number): Promise<void>;
+}
+
+export function useWorkspaceRecovery(sync: WorkspaceRecoveryPort): WorkspaceRecoveryActions {
   const { t } = useI18n();
   const dialogs = useAppDialogs();
 
