@@ -4,30 +4,11 @@
 - **Current completed work unit:** WU-11 — LYT program model and pure interpretation.
 - **Current active work unit:** WU-12 — LYT layout execution and effect ownership.
 - **Next unit after WU-12:** WU-13 (per the authoritative work order).
-- **Main head:** dffef50db8717b58f69b65d73cf7537e8db591a8 (WU-11 merge commit); post-merge frontend-static-ci run [#47725599560](https://github.com/KodBena/LengYue/actions/runs/47725599560) passed.
-- **WU-11 PR:** [#535](https://github.com/KodBena/LengYue/pull/535), merged by normal merge commit. Maintainer reports the SPA works as expected. WU-11 is complete; its checkbox is [x].
-- **WU-12 starting point:** main at the WU-11 merge commit. Scope is effectful LYT layout application extracted from App.vue. WU-05 is already complete and supplies the shared typed ResizeObserver owner; preserve its single-/multi-target contracts rather than introducing a competing observer abstraction.
-
-
-- Repository: KodBena/LengYue.
-- **Current completed work unit:** WU-10 — HeatmapChart decomposition. **Current active unit:** WU-11 — LYT program model and pure interpretation (draft PR #535). **Next after WU-11:** WU-12 — LYT layout execution and effect ownership.
-- **WU-10 PR:** [#534](https://github.com/KodBena/LengYue/pull/534), merged into `main` on 2026-12-06 using GitHub's normal merge-commit method.
-- **WU-10 merge commit:** `9f8bc28bb7ec9059c38439018e9722a8322f7ec8`.
-- **WU-10 exact-head CI:** [run #218](https://github.com/KodBena/LengYue/actions/runs/47658913157) passed on `5e7bdb2ea7466f891b89d2a8d22c47bea51ce68f`: both VM User Timing modes, request-counter contract, full configured Vitest (**326 files passed / 3 skipped; 3,904 tests passed / 8 skipped**), typecheck, lint, and production build.
-- **WU-10 post-merge CI:** [run #220](https://github.com/KodBena/LengYue/actions/runs/47660178127) passed on merge commit `9f8bc28bb7ec9059c38439018e9722a8322f7ec8`.
-- **WU-10 maintainer SPA review:** the maintainer reported that tests pass and the SPA behaves as expected; this is recorded as a maintainer report, not a local browser session performed by this assistant.
-- **WU-10 performance evidence:** render-count and no-synchronous-layout-read witnesses passed. No live before/after profile was produced, so no quantitative performance improvement or latency non-regression claim is made.
-- **WU-09 PR:** [#533](https://github.com/KodBena/LengYue/pull/533), merged into `main` on 2026-12-06.
-- **Merge commit:** `6df6a41a10933d3f03a3d398a632131d33112261`. It has the expected two parents: pre-merge `main` `a14a72486d3b41dc54ca7bccace82bfc2ce3a337` and exact PR head `e259f256512ed2998e4a5729dd872e2a5184a9d0`. All 13 PR commits are retained; GitHub used a normal merge commit, with no squash, rebase, force-push, or history rewrite.
-- **Exact PR-head CI:** [run #206](https://github.com/KodBena/LengYue/actions/runs/47654254638) passed on `e259f256512ed2998e4a5729dd872e2a5184a9d0`, including the configured VM User Timing checks, request-counter contract, full configured Vitest suite, typecheck, lint, and production build.
-- **Post-merge CI:** [run #207](https://github.com/KodBena/LengYue/actions/runs/47654382751) passed on merge commit `6df6a41a10933d3f03a3d398a632131d33112261`, including the same workflow gates.
-- **Implementation:** public `DistributionChart` props and `DistributionSeries` export remain stable. Typed discriminated histogram/KDE projection and chart-specific ECharts option construction are pure modules; Vue scheduling and WU-06 instance ownership remain in the SFC. The implementation and tests are described in the WU-09 chronology.
-- **Maintainer functional report:** the maintainer reports no regression in real use. This is a maintainer report, not a browser session performed by this assistant.
-- **Performance backlog:** retain `distribution-nav-range` and `perf/frontend-WU-09-distribution-baseline`. The scenario is not a valid chart-path witness: moves complete while the engine query is active, but the scenario ends with no analysis visibly rendered or apparently received on the target board, and the intended Distributions panel is not reliably active. The root cause is unknown and may predate the fixture addition. The maintainer vetoed paired measurement as a WU-09 gate; investigate the scenario separately as recorded below and in work-order §7. Do not claim this fixture currently exercises the charts.
-- **Work-order status:** WU-09 is marked `[x]` after its source witnesses, current-head CI, maintainer review, merge, and post-merge CI passed. The performance investigation remains backlogged and does not block the next unit.
-- WU-01 through WU-09 and their chronological execution records are retained below.
-
-## Chronology
+- **Current main head:** `502da1e63307ffe4d8504e08db5202e000870a7f` (WU-11 closeout documentation merge; implementation merge is `dffef50db8717b58f69b65d73cf7537e8db591a8`).
+- **Post-merge verification:** frontend-static-ci run [#47725599560](https://github.com/KodBena/LengYue/actions/runs/47725599560) passed on the WU-11 implementation merge commit.
+- **WU-11 PR:** [#535](https://github.com/KodBena/LengYue/pull/535), merged by normal merge commit; maintainer reports the SPA works as expected. WU-11 is complete and checked [x].
+- **WU-11 closeout docs:** [PR #536](https://github.com/KodBena/LengYue/pull/536), merged by normal merge commit.
+- **WU-12 branch/base:** `refactor/frontend-WU-12-lyt-layout-execution`, created from main at `502da1e63307ffe4d8504e08db5202e000870a7f`. Scope is effectful LYT layout application extracted from App.vue. WU-05 is complete and supplies the shared typed ResizeObserver owner; preserve its single-/multi-target contracts.
 
 ### 2026-12-05 — audit disposition, work-order revision, and tooling runner
 
