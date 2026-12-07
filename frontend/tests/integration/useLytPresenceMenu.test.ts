@@ -143,10 +143,10 @@ describe('useLytPresenceMenu — railStyle conditioning', () => {
 describe('useLytPresenceMenu — class-aware default resolution (P2b item 1)', () => {
   // Mirrors what App.vue really wires: `classDefaults` is the ACTIVE
   // screen class's own compiled `presenceDefaultVisible` per target,
-  // read off `activeLytProgramIndex.widgetDefaultVisible` — here a bare
-  // ref, since this composable takes it opaquely (ADR-0012 P1: the
-  // per-class DERIVATION lives in `useLytProgramIndex.ts`/App.vue, not
-  // duplicated here).
+  // resolved into `activeLytProgramIntent.presenceClassDefaults` by
+  // lyt-app-program-intent.ts/App.vue. This composable takes that
+  // readonly class-default input opaquely (ADR-0012 P1); it does not
+  // repeat the program walk or own the per-class interpretation.
 
   it('portrait default (controlPanel: false) resolves when no user choice is persisted', () => {
     const classDefaults = ref<Partial<Record<'controlPanel', boolean>>>({ controlPanel: false });
