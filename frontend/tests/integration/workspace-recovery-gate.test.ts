@@ -22,16 +22,16 @@ import { i18n } from '../../src/i18n';
 import WorkspaceRecoveryGate from '../../src/components/chrome/WorkspaceRecoveryGate.vue';
 import AppConfirmDialog from '../../src/components/modals/AppConfirmDialog.vue';
 import { useWorkspaceRecovery } from '../../src/composables/auth-app/useWorkspaceRecovery';
-import type { SyncService } from '../../src/services/sync-service';
+import type { WorkspaceRecoveryPort } from '../../src/composables/auth-app/useWorkspaceRecovery';
 import { currentDialogRequest } from '../../src/composables/useAppDialogs';
 
-function fakeSync(): SyncService {
+function fakeSync(): WorkspaceRecoveryPort {
   return {
     continueOnDefaults: vi.fn(),
     retryHydrate: vi.fn(),
     retrySave: vi.fn(),
     resetServerWorkspaceToDefaults: vi.fn(),
-  } as unknown as SyncService;
+  };
 }
 
 const BLOB_VERSION = 77;
