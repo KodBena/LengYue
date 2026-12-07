@@ -15,8 +15,8 @@
     proxy's legacy auto-engage path handles it.
 
   Both modes share: a `numMoves` input. Submit emits `start-match`
-  with the configured options; App.vue wires it into
-  `usePlayMatch.start`.
+  with the shared EngineMatchStartOptions contract consumed by
+  the useEngineMatch workflow coordinator.
 
   License: Public Domain (The Unlicense)
 -->
@@ -27,6 +27,7 @@ import { store } from '../../store';
 import ModalShell from './ModalShell.vue';
 import type { ModalClosePolicy } from './modal-shell-policy';
 import MatchPlayerOverridesConfig from '../MatchPlayerOverridesConfig.vue';
+import type { EngineMatchStartOptions } from '../../composables/board/useEngineMatch';
 
 const { t } = useI18n();
 
@@ -57,11 +58,7 @@ const singleEngineLabel = computed(
 );
 
 const emit = defineEmits<{
-  (e: 'start-match', opts: {
-    numMoves: number;
-    black: { model?: string; maxVisits: number };
-    white: { model?: string; maxVisits: number };
-  }): void;
+  (e: 'start-match', options: EngineMatchStartOptions): void;
 }>();
 
 const modalClosePolicy: ModalClosePolicy = { kind: 'header-button', label: t('match.button.cancel') };

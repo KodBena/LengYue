@@ -17,8 +17,7 @@
 
   The modal reads `activeBoard` from the store directly (same
   posture as `EngineMatchModal`). Emits `start-game` and `end-game`
-  events that App.vue translates into `mutateBoard` calls + a
-  responder kick.
+  events consumed by the typed usePlayVsEngine workflow.
 
   License: Public Domain (The Unlicense)
 -->
@@ -29,6 +28,7 @@ import { store, activeBoard } from '../../store';
 import ModalShell from './ModalShell.vue';
 import type { ModalClosePolicy } from './modal-shell-policy';
 import type { BoardState, GameNode, NodeId, StoneColor } from '../../types';
+import type { StartGameOptions } from '../../composables/board/usePlayVsEngine';
 
 const { t } = useI18n();
 
@@ -89,11 +89,7 @@ const activeGames = computed(() => {
 });
 
 const emit = defineEmits<{
-  (e: 'start-game', opts: {
-    userColor: StoneColor;
-    engineMaxVisits: number;
-    engineModel: string | null;
-  }): void;
+  (e: 'start-game', options: StartGameOptions): void;
   (e: 'end-game', nodeId: NodeId): void;
 }>();
 
