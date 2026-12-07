@@ -180,7 +180,7 @@ import LytNode           from './components/chrome/LytNode.vue';
 import { LYT_LANDSCAPE }  from './state/lyt-layout.gen';
 import { LYT_PORTRAIT }   from './state/lyt-layout-portrait.gen';
 import { useResizablePanel } from './composables/chrome/useResizablePanel';
-import { interpretAppLytProgram } from './composables/chrome/lyt-program-interpreter';
+import { interpretAppLytProgram } from './composables/chrome/lyt-app-program-intent';
 import { LytProgramContractError } from './composables/chrome/lyt-program-validation';
 import { usePopoverEdgeClamp } from './composables/chrome/usePopoverEdgeClamp';
 import { useDismissiblePopover } from './composables/chrome/useDismissiblePopover';
@@ -930,7 +930,7 @@ const lytTrackStyleOverrides = computed<Record<string, string>>(() => {
 // re-derived per LYT R1 PART 2: the control-panel Exclusive's own dotted
 // path, per class — read directly off `activeLytProgramIntent` (the SAME
 // `controlPanel` widget id `activeLytDomIdByPath` above already resolves
-// through `requireWidgetPath`) rather than a second, independently-derived
+// through the validated AppLytProgramIntent) rather than a second, independently-derived
 // copy of the same fact (ADR-0012 P1 — one home, not a second derivation
 // of a fact `activeLytProgramIntent` already states).
 const controlPanelLytPath = computed<string>(() => activeLytProgramIntent.value.widgetPaths.controlPanel);

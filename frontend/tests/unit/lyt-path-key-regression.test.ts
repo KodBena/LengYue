@@ -18,8 +18,8 @@
  * LYT R1 PART 2 (`.claude/dispatch-reports/lyt-r1-orientation-pathmap.md`,
  * ADR-0011 Rule 2 trigger) retired the hand-copied literal maps entirely:
  * `App.vue` now derives every path-keyed fact from
- * `buildLytProgramIndex`/`lytParentPath` (`composables/chrome/
- * useLytProgramIndex.ts`), a `widget id -> path` index built by walking
+ * `interpretLytProgram`/`lytParentPath` (`composables/chrome/
+ * lyt-program-interpreter.ts`), a `widget id -> path` index built by walking
  * the compiled program ONCE. A widget id (`B`, `tree`, `controlPanel`) is
  * the STABLE identity `emit_layout_tree.py` never renumbers — only the
  * PATH shifts. This file now asserts the DERIVATION MECHANISM itself:
@@ -38,7 +38,7 @@
  *      merely self-consistent;
  *   3. a widget id that stops resolving is still caught — demonstrated
  *      directly against a synthetic minimal program missing the `tree`
- *      leaf (the exact condition `App.vue`'s own `requireWidgetPath`
+ *      leaf (the exact condition `App.vue`'s own `interpretAppLytProgram`
  *      throws loudly on), so this suite's own detection mechanism is
  *      proven live, not merely asserted;
  *   4. the retired literal maps (`LYT_DOM_ID_BY_PATH_LANDSCAPE`/
@@ -88,7 +88,7 @@ function src(relPath: string): string {
  * separate namespace App.vue's derivation doesn't address today, but
  * collecting them too costs nothing and keeps this walker a complete
  * mirror of the type rather than a partial one tuned to today's literal
- * set). Independent of `buildLytProgramIndex`'s own walk (different
+ * set). Independent of `interpretLytProgram`'s own walk (different
  * traversal shape: it collects every path present, not a widget-id-keyed
  * subset), so cross-checking the index's resolved paths against this
  * set's membership is a genuine second opinion, not a tautology.
@@ -127,8 +127,8 @@ function collectLytPaths(program: LytProgram): Set<string> {
  * This walker closes that gap: given a widget id, it independently finds
  * the path of the node whose OWN `.widget` field matches — a second,
  * differently-shaped recursive walk (search-for-one-id, short-circuiting,
- * versus `buildLytProgramIndex`'s build-the-whole-map) over the same
- * compiled data. It does NOT import or call `buildLytProgramIndex` — using
+ * versus `interpretLytProgram`'s build-the-whole-map) over the same
+ * compiled data. It does NOT import or call `interpretLytProgram` — using
  * the derivation under test to compute its own expected value would be
  * exactly the tautology the commission warned against. Cross-checking the
  * derivation's resolved path against THIS walk's independently-found path
@@ -157,7 +157,7 @@ function findWidgetPathIndependently(program: LytProgram, widgetId: string): str
 
 /** The widget ids App.vue's path-keyed derivations depend on today
  *  (`activeLytDomIdByPath`, `lytTrackStyleOverrides`) — see App.vue's own
- *  `requireWidgetPath` call sites for the live enumeration this list
+ *  `interpretAppLytProgram` call sites for the live enumeration this list
  *  mirrors. */
 const REQUIRED_WIDGET_IDS = ['B', 'tree', 'controlPanel'] as const;
 
@@ -202,7 +202,7 @@ describe('App.vue — LYT widget-id path derivation resolves against the real co
     // The side-column path App.vue's landscape-only OUTER-bar override
     // derives (`tree`'s own grandparent) — see `lytTrackStyleOverrides`'
     // own comment in App.vue.
-    const sideColumnPath = lytParentPath(lytParentPath(landscapeIndex.widgetPaths['tree']!));
+    const sideColumnPath = lytParentPath(lytParentPath(landscapeIndex.widgetPaths.get('tree')!));
     expect(landscapePaths.has(sideColumnPath), `the landscape side-column path "${sideColumnPath}" (tree's grandparent) does not exist in LYT_LANDSCAPE's own collected path set.`).toBe(true);
   });
 
@@ -220,7 +220,7 @@ describe('App.vue — LYT widget-id path derivation resolves against the real co
       const derivedPath = landscapeIndex.widgetPaths.get(widgetId)!;
       const independentPath = findWidgetPathIndependently(LYT_LANDSCAPE, widgetId);
       expect(independentPath, `independent walk found no node in LYT_LANDSCAPE whose own .widget is "${widgetId}" — the fixture itself is suspect.`).toBeDefined();
-      expect(derivedPath, `buildLytProgramIndex resolved widget "${widgetId}" to path "${derivedPath}", but an independent walk over LYT_LANDSCAPE finds "${widgetId}"'s own node at path "${independentPath}" instead — the derivation returned a path belonging to a DIFFERENT widget.`).toBe(independentPath);
+      expect(derivedPath, `interpretLytProgram resolved widget "${widgetId}" to path "${derivedPath}", but an independent walk over LYT_LANDSCAPE finds "${widgetId}"'s own node at path "${independentPath}" instead — the derivation returned a path belonging to a DIFFERENT widget.`).toBe(independentPath);
     }
   });
 
@@ -229,12 +229,12 @@ describe('App.vue — LYT widget-id path derivation resolves against the real co
       const derivedPath = portraitIndex.widgetPaths.get(widgetId)!;
       const independentPath = findWidgetPathIndependently(LYT_PORTRAIT, widgetId);
       expect(independentPath, `independent walk found no node in LYT_PORTRAIT whose own .widget is "${widgetId}" — the fixture itself is suspect.`).toBeDefined();
-      expect(derivedPath, `buildLytProgramIndex resolved widget "${widgetId}" to path "${derivedPath}", but an independent walk over LYT_PORTRAIT finds "${widgetId}"'s own node at path "${independentPath}" instead — the derivation returned a path belonging to a DIFFERENT widget.`).toBe(independentPath);
+      expect(derivedPath, `interpretLytProgram resolved widget "${widgetId}" to path "${derivedPath}", but an independent walk over LYT_PORTRAIT finds "${widgetId}"'s own node at path "${independentPath}" instead — the derivation returned a path belonging to a DIFFERENT widget.`).toBe(independentPath);
     }
   });
 
   it('a widget id that stops resolving is caught: a synthetic program missing "tree" leaves widgetPaths["tree"] undefined', () => {
-    // Mirrors the exact condition App.vue's own `requireWidgetPath` throws
+    // Mirrors the exact condition App.vue's own `interpretAppLytProgram` throws
     // loudly on — proving this suite's own detection mechanism (test-cases
     // above asserting `toBeDefined()`) is live against a real regression
     // shape, not merely asserted to work. A minimal two-leaf program (no
@@ -309,8 +309,9 @@ describe('App.vue — LYT widget-id path derivation resolves against the real co
     // that gap directly.
     expect(app).not.toContain('LYT_DOM_ID_BY_PATH_LANDSCAPE');
     expect(app).not.toContain('LYT_DOM_ID_BY_PATH_PORTRAIT');
-    expect(app).toContain('buildLytProgramIndex');
-    expect(app).toContain('requireWidgetPath');
+    expect(app).toContain('interpretAppLytProgram');
+    expect(app).toContain('activeLytProgramIntent');
+    expect(app).not.toContain('useLytProgramIndex');
   });
 
   // Finish-pass wave A completion pass (2026-08-13 dated section,

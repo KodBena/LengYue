@@ -9,10 +9,12 @@
 import { describe, expect, it } from 'vitest';
 import { LYT_LANDSCAPE } from '../../src/state/lyt-layout.gen';
 import { LYT_PORTRAIT } from '../../src/state/lyt-layout-portrait.gen';
-import { interpretAppLytProgram, interpretLytProgram, lytOrientationToProp, lytParentPath } from '../../src/composables/chrome/lyt-program-interpreter';
+import type { LytProgram } from '../../src/state/lyt-layout-types';
+import { interpretLytProgram, lytOrientationToProp, lytParentPath } from '../../src/composables/chrome/lyt-program-interpreter';
+import { interpretAppLytProgram } from '../../src/composables/chrome/lyt-app-program-intent';
 import { validateLytProgram } from '../../src/composables/chrome/lyt-program-validation';
 
-function validated(program: typeof LYT_LANDSCAPE) {
+function validated(program: LytProgram) {
   const result = validateLytProgram(program);
   if (result.kind === 'failure') {
     throw new Error(result.error.map((issue) => issue.message).join('; '));
@@ -20,7 +22,7 @@ function validated(program: typeof LYT_LANDSCAPE) {
   return result.value;
 }
 
-function appIntent(program: typeof LYT_LANDSCAPE) {
+function appIntent(program: LytProgram) {
   const result = interpretAppLytProgram(program);
   if (result.kind === 'failure') {
     throw new Error(result.error.map((issue) => issue.message).join('; '));
@@ -55,12 +57,12 @@ describe('interpretLytProgram — validated source to pure index', () => {
     expect(intent.widgetDefaultVisible.get('boardRail')).toBe(false);
   });
 
-  it('does not invent Split-child presence/track facts for Exclusive children', () => {
+  it('does not invent Split-child presence/track facts for a direct Exclusive tab payload', () => {
     const intent = interpretLytProgram(validated(LYT_LANDSCAPE));
 
-    expect(intent.widgetPaths.get('SP_session')).toBeDefined();
-    expect(intent.widgetDefaultVisible.has('SP_session')).toBe(false);
-    expect(intent.trackByWidget.has('SP_session')).toBe(false);
+    expect(intent.widgetPaths.get('CP-analysis')).toBeDefined();
+    expect(intent.widgetDefaultVisible.has('CP-analysis')).toBe(false);
+    expect(intent.trackByWidget.has('CP-analysis')).toBe(false);
   });
 });
 

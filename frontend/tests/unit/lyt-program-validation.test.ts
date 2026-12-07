@@ -50,10 +50,10 @@ function child(path: string, node: LytChild['node'], track: LytTrackShape = {
   };
 }
 
-function program(children: readonly LytChild[]): LytProgram {
+function program(children: readonly LytChild[], gapPx = 4): LytProgram {
   return {
     classId: 'test',
-    root: { kind: 'split', axis: 'h', gapPx: 4, children },
+    root: { kind: 'split', axis: 'h', gapPx, children },
   };
 }
 
@@ -69,6 +69,19 @@ describe('validateLytProgram — generated candidate boundary', () => {
     );
 
     expect(result.kind).toBe('success');
+  });
+
+  it('returns an immutable snapshot without freezing or retaining the caller candidate', () => {
+    const candidate = program([child('0', leaf('first'))]);
+    const result = validateLytProgram(candidate);
+
+    expect(result.kind).toBe('success');
+    if (result.kind === 'success') {
+      Reflect.set(candidate.root, 'gapPx', 99);
+      expect(candidate.root.gapPx).toBe(99);
+      expect(result.value.program.root.gapPx).toBe(4);
+      expect(Object.isFrozen(result.value.program.root)).toBe(true);
+    }
   });
 
   it('refuses duplicate widget identities instead of permitting map overwrite', () => {
@@ -103,16 +116,12 @@ describe('validateLytProgram — generated candidate boundary', () => {
   });
 
   it.each([
-    ['non-finite root gap', () => program([child('0', leaf('first'))]) , 'invalid-gap'],
+    ['non-finite root gap', () => program([child('0', leaf('first'))], Number.NaN), 'invalid-gap'],
     ['negative fixed track', () => program([child('0', leaf('first'), { kind: 'fixed', px: -1 })]), 'invalid-track'],
     ['non-positive flex weight', () => program([child('0', leaf('first'), { kind: 'elastic', minPx: 0, frWeight: 0 })]), 'invalid-track'],
     ['inverted elastic cap', () => program([child('0', leaf('first'), { kind: 'elastic-capped', minPx: 10, maxPx: 9 })]), 'invalid-track'],
   ] as const)('refuses %s', (_label, build, expectedCode) => {
-    const candidate = build();
-    if (_label === 'non-finite root gap') {
-      candidate.root.gapPx = Number.NaN;
-    }
-    const result = validateLytProgram(candidate);
+    const result = validateLytProgram(build());
 
     expect(result.kind).toBe('failure');
     if (result.kind === 'failure') {

@@ -49,6 +49,7 @@ import { LYT_LANDSCAPE } from '../../src/state/lyt-layout.gen';
 import { LYT_PORTRAIT } from '../../src/state/lyt-layout-portrait.gen';
 import type { LytProgram } from '../../src/state/lyt-layout-types';
 import { interpretLytProgram, lytOrientationToProp } from '../../src/composables/chrome/lyt-program-interpreter';
+import { interpretAppLytProgram } from '../../src/composables/chrome/lyt-app-program-intent';
 import { validateLytProgram } from '../../src/composables/chrome/lyt-program-validation';
 
 function interpretCandidate(program: LytProgram) {
@@ -84,6 +85,7 @@ describe("the compiled programs' own tree leaf orientation (row 2310, P2d)", () 
   it('App.vue wires activeTreeOrientation through to TreeWidget\'s orientation prop', () => {
     const app = readFileSync(resolve(process.cwd(), 'src/App.vue'), 'utf-8');
     expect(app).toContain(':orientation="activeTreeOrientation"');
-    expect(app).toContain("leafNodes.get('tree')");
+    expect(app).toContain('activeLytProgramIntent.value.treeOrientation');
+    expect(app).toContain('interpretAppLytProgram');
   });
 });
