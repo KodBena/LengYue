@@ -147,6 +147,13 @@ describe('createLytLayoutExecutionOwner', () => {
     harness.owner.onCalculatedIntentChanged(PORTRAIT);
     harness.owner.onCalculatedIntentChanged(LANDSCAPE);
 
+    // The generation check remains authoritative even if a cancelled
+    // callback was already queued and still reaches the scheduler.
+    const superseded = harness.tasks[0];
+    if (superseded === undefined) throw new Error('Expected the superseded scheduled task.');
+    superseded.callback();
+    expect(harness.measurementCalls.count).toBe(0);
+
     expect(harness.pendingCount()).toBe(0);
     harness.flushScheduled();
     expect(harness.measurementCalls.count).toBe(0);

@@ -17,7 +17,7 @@
 import type { AppLytProgramIntent } from './lyt-app-program-intent';
 import type { SovereignOverrideDiagnostic } from '../../state/feasible-layout';
 
-export type LytLayoutScreenClassId = AppLytProgramIntent['program']['program']['classId'];
+export type LytLayoutScreenClassId = AppLytProgramIntent['rootSplit']['kind'];
 
 export type LytLayoutWarningDetails = Pick<
   SovereignOverrideDiagnostic,
@@ -79,7 +79,7 @@ export function createLytLayoutExecutionOwner(
   collaborators: LytLayoutExecutionCollaborators,
 ): LytLayoutExecutionOwner {
   let appliedScreenClassId: LytLayoutScreenClassId =
-    initialIntent.program.program.classId;
+    initialIntent.rootSplit.kind;
   let revision = 0;
   let pending: {
     readonly screenClassId: LytLayoutScreenClassId;
@@ -98,7 +98,7 @@ export function createLytLayoutExecutionOwner(
 
   function onCalculatedIntentChanged(intent: AppLytProgramIntent): void {
     if (disposed) return;
-    const requestedScreenClassId = intent.program.program.classId;
+    const requestedScreenClassId = intent.rootSplit.kind;
 
     if (pending?.screenClassId === requestedScreenClassId) return;
     cancelPending();
