@@ -142,7 +142,7 @@ import {
   CONTROL_PANEL_TAB_IDS,
   type ControlPanelTabId,
 } from './state/layout-model';
-import type { LytTrackShape } from './state/lyt-layout-types';
+
 import { useSideColumnLiveLayout } from './composables/chrome/useSideColumnLiveLayout';
 import { resolveRootSplitLiveLayout } from './state/feasible-layout';
 import type { Px, SideColumnFixedRegion } from './state/feasible-layout';
@@ -180,7 +180,8 @@ import LytNode           from './components/chrome/LytNode.vue';
 import { LYT_LANDSCAPE }  from './state/lyt-layout.gen';
 import { LYT_PORTRAIT }   from './state/lyt-layout-portrait.gen';
 import { useResizablePanel } from './composables/chrome/useResizablePanel';
-import { buildLytProgramIndex, lytParentPath, lytOrientationToProp } from './composables/chrome/useLytProgramIndex';
+import { interpretAppLytProgram } from './composables/chrome/lyt-program-interpreter';
+import { LytProgramContractError } from './composables/chrome/lyt-program-validation';
 import { usePopoverEdgeClamp } from './composables/chrome/usePopoverEdgeClamp';
 import { useDismissiblePopover } from './composables/chrome/useDismissiblePopover';
 import type { LytPresenceTargetId } from './composables/chrome/useLytPresenceMenu';
@@ -512,7 +513,20 @@ const layoutClass = useDeferredLayoutClass(rowWidthPx, rowHeightPx);
 // used to describe is gone, and so is the override table that carried
 // it (see that file's own header for the simplification).
 const activeScreenClassId = computed(() => layoutClass.value.screenClassId);
-const activeLytProgram = computed(() => (activeScreenClassId.value === 'portrait' ? LYT_PORTRAIT : LYT_LANDSCAPE));
+// .lyt text is parsed and well-formedness checked by research/lyt before
+// emission. The SPA validates the emitted candidate's additional runtime
+// identity/path/geometry invariants before any App consumer can use it.
+const activeLytProgramCandidate = computed(() =>
+  activeScreenClassId.value === 'portrait' ? LYT_PORTRAIT : LYT_LANDSCAPE,
+);
+const activeLytProgramIntent = computed(() => {
+  const result = interpretAppLytProgram(activeLytProgramCandidate.value);
+  if (result.kind === 'failure') {
+    throw new LytProgramContractError(result.error);
+  }
+  return result.value;
+});
+const activeLytProgram = computed(() => activeLytProgramIntent.value.program);
 
 // Row 2502/2503 review repair, finding 2 ("SCREEN-CLASS FREEZE",
 // `.claude/dispatch-reports/lyt-cure-live-witness.md`'s FINAL
@@ -532,120 +546,11 @@ watch(activeScreenClassId, () => {
   void nextTick(() => reattachObservers());
 });
 
-// LYT R1 PART 2 (`.claude/dispatch-reports/lyt-r1-orientation-pathmap.md`,
-// ADR-0011 Rule 2 trigger, row 2345): every path-keyed fact below this
-// point is DERIVED from `activeLytProgramIndex` — a `widget id -> path`
-// index built by walking the active compiled program ONCE
-// (`useLytProgramIndex.ts`) — rather than a hand-copied literal dotted
-// path. A widget id (`B`, `tree`, `controlPanel`) is the STABLE identity
-// `emit_layout_tree.py` never renumbers; the PATH is the artifact that
-// shifts whenever a `.lyt` encoding edit inserts/removes a sibling (the
-// 2.2->2.3 incident this file's own git history records, and the M2 stage
-// B2a/B2b `A_setup` insertion's SECOND instance of the same class,
-// row 2345). `tests/unit/lyt-path-key-regression.test.ts` now asserts the
-// DERIVATION itself (a widget id resolves to a path that exists in the
-// program) rather than a set of hard-coded path literals.
-const activeLytProgramIndex = computed(() => buildLytProgramIndex(activeLytProgram.value));
-
-/** Fails loudly (ADR-0002) when a widget id this file depends on has no
- *  path in the active compiled program — an absent widget id here means
- *  the `.lyt` encoding dropped or renamed it, which every consumer below
- *  needs to know about immediately rather than silently rendering with an
- *  undefined DOM id / track override. */
-function requireWidgetPath(widgetId: string): string {
-  const path = activeLytProgramIndex.value.widgetPaths[widgetId];
-  if (path === undefined) {
-    throw new Error(
-      `App.vue: no path resolves for widget id "${widgetId}" in the active compiled LYT program ` +
-        `(classId=${JSON.stringify(activeScreenClassId.value)}) — every widget id this file's ` +
-        'path-keyed derivations depend on must exist in every registered screen class.',
-    );
-  }
-  return path;
-}
-
-/** Finish-pass wave A completion pass review addendum (2026-08-13,
- *  `.claude/dispatch-reports/lyt-wA-width-demotion-review.md`, "New
- *  finding"): fails loudly (ADR-0002) when a widget id the side-column
- *  tree clamp / width-demotion reservation depends on has no wrapping
- *  `LytChild.track` in the active compiled program — mirrors
- *  `requireWidgetPath`'s own contract for the track fact instead of a
- *  second, per-call-site undefined check. */
-function requireTrack(widgetId: string): LytTrackShape {
-  const track = activeLytProgramIndex.value.trackByWidget[widgetId];
-  if (track === undefined) {
-    throw new Error(
-      `App.vue: no compiled track resolves for widget id "${widgetId}" in the active LYT program ` +
-        `(classId=${JSON.stringify(activeScreenClassId.value)}) — the side-column tree clamp / ` +
-        'width-demotion reservation has nothing to read.',
-    );
-  }
-  return track;
-}
-
-// LYT R1 PART 1 (`.claude/dispatch-reports/lyt-r1-orientation-pathmap.md`,
-// commissioner ruling row 2310): the compiled program's `tree` leaf now
-// carries an `orientation` field (Amendment 9 / M2 stage F1's `orient`
-// key, `state/lyt-layout-types.ts`'s own `LytLeafNode.orientation` doc) —
-// this reads it straight through to `TreeWidget`'s own `orientation` prop
-// rather than the prop's hardcoded `'vertical'` default. DISCLOSED FACT
-// (verified directly against both `.gen.ts` files, `research/lyt/SPEC.md`
-// §17.4, and a live re-solve of both encodings at every representative
-// screen size, `research/lyt/runner.py`'s own `SCREEN_SIZES`): the
-// emitted value is `'v'` in BOTH classes today, and — because
-// `emit_layout_tree.py`'s `build_program` calls `loader.load_layouts`
-// directly and never threads the derivation through
-// `orientation.rebind`/`compute_derived_orientations` — that emitted
-// value is the LOAD-TIME UNDECLARED DEFAULT, not a value the Amendment 9
-// derivation mechanism actually computed for emission. A direct re-solve
-// (this commission's own build-report has the transcript) confirms the
-// GENUINE derivation independently agrees with `'v'` at every OPTIMAL
-// representative size in both classes — `tree`'s own residual box is
-// structurally narrow-and-tall everywhere the current encoding solves
-// (its width is capped near its own floor by the side column's `max
-// 340px+60ch` bound minus the control-panel Exclusive's now-pinned 664px
-// floor, while its height inherits the row's full — much taller —
-// extent) — so wiring the compiled static value is not a design gap: it
-// is what the model says, and no live-resize scenario within this
-// encoding's own feasible region is known to disagree with it. A future
-// `.lyt` edit that widens the side column enough for `tree` to actually
-// go wide-and-short would need `emit_layout_tree.py` to thread the
-// derivation through before this field's emitted value could ever
-// reflect it — out of this commission's own scope (research/lyt language
-// substrate), named here rather than silently assumed away.
-const activeTreeOrientation = computed<'vertical' | 'horizontal'>(() => {
-  const leaf = activeLytProgramIndex.value.leafNodes['tree'];
-  if (!leaf) {
-    throw new Error(
-      `App.vue: no leaf node resolves for widget id "tree" in the active compiled LYT program ` +
-        `(classId=${JSON.stringify(activeScreenClassId.value)}) — TreeWidget's orientation prop ` +
-        'has nothing to read.',
-    );
-  }
-  return lytOrientationToProp(leaf.orientation);
-});
-
-// path -> DOM id, derived from the widget ids each legacy id anchors on
-// (commission item 4's own load-bearing hooks, unchanged): 'board-area' /
-// 'tree-control-wrapper' are the PARENT Split of the `B` / `tree` leaves
-// respectively (the board composite, and the tree/control/preview row);
-// 'board-square' / 'vue-tree-panel' are those leaves' own paths directly;
-// 'control-panel' is the `controlPanel` Exclusive node's own path. Same
-// map shape for both classes — only the underlying paths differ (derived,
-// never hand-transcribed per class).
-const activeLytDomIdByPath = computed<Record<string, string>>(() => {
-  const boardPath = requireWidgetPath('B');
-  const treePath = requireWidgetPath('tree');
-  const controlPanelPath = requireWidgetPath('controlPanel');
-  return {
-    '': 'split-workspace',
-    [lytParentPath(boardPath)]: 'board-area',
-    [boardPath]: 'board-square',
-    [lytParentPath(treePath)]: 'tree-control-wrapper',
-    [treePath]: 'vue-tree-panel',
-    [controlPanelPath]: 'control-panel',
-  };
-});
+// The generated program is validated and interpreted as one pure value above.
+// This block exposes only the App-specific outputs of that interpretation;
+// effectful layout application remains below and is WU-12's responsibility.
+const activeLytDomIdByPath = computed(() => activeLytProgramIntent.value.domIdsByPath);
+const activeTreeOrientation = computed(() => activeLytProgramIntent.value.treeOrientation);
 
 // W3 resizer drag overrides — see LytNode.vue's own header ("Resizer
 // drag overrides") for the override-wins-verbatim contract. INNER
@@ -696,22 +601,14 @@ const activeLytDomIdByPath = computed<Record<string, string>>(() => {
 //
 // Presence arc P2b item 1: the active screen class's own compiled
 // `presenceDefaultVisible`, per presence-menu target — derived ONCE off
-// `activeLytProgramIndex` (ADR-0012 P1) and threaded into
+// `activeLytProgramIntent` (ADR-0012 P1) and threaded into
 // `<LytPresenceMenu>`'s own `classDefaults` prop, which forwards it into
 // `useLytPresenceMenu.ts`. MOVED above `sideColumnOtherRegions`/
 // `sideColumnLayout` below (dispatch L3) — see the ordering note further
 // down, at this declaration's ORIGINAL location, for why the reorder is
 // load-bearing (a real jsdom-witnessed TDZ `ReferenceError`, not a style
 // preference).
-const lytPresenceClassDefaults = computed<Partial<Record<LytPresenceTargetId, boolean>>>(() => {
-  const d = activeLytProgramIndex.value.widgetDefaultVisible;
-  return {
-    boardRail: d.boardRail,
-    previewBoard: d.previewBoard,
-    controlPanel: d.controlPanel,
-    A_setup: d.A_setup,
-  };
-});
+const lytPresenceClassDefaults = computed(() => activeLytProgramIntent.value.presenceClassDefaults);
 
 // Ledger row 2532 (region-owned presence, `.claude/dispatch-reports/
 // control-panel-demotion-rca.md` Remedy 1): the root split's own
@@ -731,7 +628,7 @@ const lytPresenceClassDefaults = computed<Partial<Record<LytPresenceTargetId, bo
 // to satisfy it — the RCA's own "the witnessed dead-space case largely
 // disappears" prediction for Remedy 1.
 const controlPanelViabilityThresholdPx = computed<number>(() => {
-  const treeTrack = requireTrack('tree');
+  const treeTrack = activeLytProgramIntent.value.tracks.tree;
   const treeFloorPx = treeTrack.kind === 'elastic' ? treeTrack.minPx : 0;
   return treeFloorPx + TREE_CONTROL_WRAPPER_ROW_GAP_PX + CONTROL_PANEL_MIN_WIDTH_PX;
 });
@@ -758,8 +655,8 @@ const boardRailIsPresent = computed<boolean>(() => {
 });
 const boardRailReservedPx = computed<number>(() => {
   if (!boardRailIsPresent.value) return 0;
-  const track = requireTrack('boardRail');
-  return track.kind === 'fixed' ? track.px + activeLytProgram.value.root.gapPx : 0;
+  const track = activeLytProgramIntent.value.tracks.boardRail;
+  return track.kind === 'fixed' ? track.px + activeLytProgram.value.program.root.gapPx : 0;
 });
 
 // GAP A: the root split (board composite vs. side column, root children
@@ -776,9 +673,9 @@ const boardRailReservedPx = computed<number>(() => {
 // input, so `rootSplitLayout` must exist before that call, not after.
 const rootSplitLayout = computed(() => {
   if (activeScreenClassId.value !== 'landscape') return null;
-  const treePanelPath = requireWidgetPath('tree');
+  const treePanelPath = activeLytProgramIntent.value.widgetPaths.tree;
   const sideColumnPath = lytParentPath(lytParentPath(treePanelPath));
-  const sideColumnTrack = activeLytProgram.value.root.children.find((c) => c.path === sideColumnPath)?.track;
+  const sideColumnTrack = activeLytProgram.value.program.root.children.find((c) => c.path === sideColumnPath)?.track;
   if (sideColumnTrack === undefined || sideColumnTrack.kind !== 'board-priority-clamp') {
     throw new Error(
       `App.vue: side column's own compiled root-split track at path ${JSON.stringify(sideColumnPath)} is ` +
@@ -789,7 +686,7 @@ const rootSplitLayout = computed(() => {
   return resolveRootSplitLiveLayout({
     rowWidthPx: rowWidthPx.value,
     rowHeightPx: rowHeightPx.value,
-    gapPx: activeLytProgram.value.root.gapPx,
+    gapPx: activeLytProgram.value.program.root.gapPx,
     boardRailReservedPx: boardRailReservedPx.value,
     board: {
       fixedSiblingSumPx: sideColumnTrack.fixedSiblingSumPx,
@@ -863,7 +760,7 @@ const sideColumnOtherRegions = computed<readonly SideColumnFixedRegion[]>(() => 
   return [
     {
       widgetId: 'controlPanel',
-      track: requireTrack('controlPanel'),
+      track: activeLytProgramIntent.value.tracks.controlPanel,
       desiredVisible: desiredControlPanel,
       // Ledger row 2532 (region-owned presence): the panel's own minimum
       // renderable demand, projected from the tab registry
@@ -877,7 +774,7 @@ const sideColumnOtherRegions = computed<readonly SideColumnFixedRegion[]>(() => 
     },
     {
       widgetId: 'previewBoard',
-      track: requireTrack('previewBoard'),
+      track: activeLytProgramIntent.value.tracks.previewBoard,
       desiredVisible: desiredPreviewBoard,
       viabilityFloorPx: null,
     },
@@ -887,7 +784,7 @@ const sideColumnOtherRegions = computed<readonly SideColumnFixedRegion[]>(() => 
 const sideColumnLayout = useSideColumnLiveLayout({
   wrapperWidthPx: effectiveSideColumnWidthPx,
   gapPx: TREE_CONTROL_WRAPPER_ROW_GAP_PX,
-  treeTrack: computed(() => requireTrack('tree')),
+  treeTrack: computed(() => activeLytProgramIntent.value.tracks.tree),
   treeMaxUsefulPx: treeContentDemandPx,
   treeSovereignPx: computed(() => store.session.ui.treePanelWidthPx),
   treeDefaultPx,
@@ -992,7 +889,7 @@ watch(
 );
 
 const lytTrackStyleOverrides = computed<Record<string, string>>(() => {
-  const treePanelPath = requireWidgetPath('tree');
+  const treePanelPath = activeLytProgramIntent.value.widgetPaths.tree;
   const overrides: Record<string, string> = {
     [treePanelPath]: `${sideColumnLayout.value.treePx}px`,
   };
@@ -1003,7 +900,7 @@ const lytTrackStyleOverrides = computed<Record<string, string>>(() => {
   // compiled fixed track silently overflowing the wrapper's own box.
   const controlPanelOutcome = sideColumnLayout.value.others.find((o) => o.widgetId === 'controlPanel');
   if (controlPanelOutcome?.present) {
-    overrides[requireWidgetPath('controlPanel')] = `${controlPanelOutcome.candidatePx}px`;
+    overrides[activeLytProgramIntent.value.widgetPaths.controlPanel] = `${controlPanelOutcome.candidatePx}px`;
   }
   // GAP A: the root split's own live solve REPLACES
   // `effectiveTreeControlRegionWidthPx` as the side column's track
@@ -1031,12 +928,12 @@ const lytTrackStyleOverrides = computed<Record<string, string>>(() => {
 
 // REALIZATION WAVE (`.claude/dispatch-reports/lyt-realization-wave.md`),
 // re-derived per LYT R1 PART 2: the control-panel Exclusive's own dotted
-// path, per class — read directly off `activeLytProgramIndex` (the SAME
+// path, per class — read directly off `activeLytProgramIntent` (the SAME
 // `controlPanel` widget id `activeLytDomIdByPath` above already resolves
 // through `requireWidgetPath`) rather than a second, independently-derived
 // copy of the same fact (ADR-0012 P1 — one home, not a second derivation
-// of a fact `activeLytProgramIndex` already states).
-const controlPanelLytPath = computed<string>(() => requireWidgetPath('controlPanel'));
+// of a fact `activeLytProgramIntent` already states).
+const controlPanelLytPath = computed<string>(() => activeLytProgramIntent.value.widgetPaths.controlPanel);
 
 // LytNode's Exclusive-case active-tab wiring (file header, "Active-tab
 // state") — the SAME persisted `session.ui.activeTab` cell the pre-wave,
@@ -1524,7 +1421,7 @@ onUnmounted(() => window.removeEventListener('keydown', handleRightPanelSurfaceK
              own default (`''`) applies, matching
              `activeLytDomIdByPath['']`. -->
         <LytNode
-          :node="activeLytProgram.root"
+          :node="activeLytProgram.program.root"
           :dom-ids-by-path="activeLytDomIdByPath"
           :presence-overrides="lytPresenceOverrides"
           :class-id="activeScreenClassId"
@@ -1679,7 +1576,7 @@ onUnmounted(() => window.removeEventListener('keydown', handleRightPanelSurfaceK
                  / grab ~4px per the standing resizer ruling (mirrors
                  App.vue's pre-LYT `.panel-resizer` history — see the
                  <style> block below). Divider-mechanics repair, item 3:
-                 `boardRailReservedPx`/`activeLytProgram.root.gapPx` are
+                 `boardRailReservedPx`/`activeLytProgram.program.root.gapPx` are
                  threaded into `startResizeOuter` here — the SAME two live
                  facts `rootSplitLayout` (script, above) already reads —
                  so the drag-time ceiling
@@ -1704,7 +1601,7 @@ onUnmounted(() => window.removeEventListener('keydown', handleRightPanelSurfaceK
               role="separator"
               aria-orientation="vertical"
               :aria-label="$t('app.chrome.resizerOuterLabel')"
-              @mousedown="(e: MouseEvent) => startResizeOuter(e, { boardRailReservedPx, gapPx: activeLytProgram.root.gapPx }, sideColumnLayout.wrapperFloorPx)"
+              @mousedown="(e: MouseEvent) => startResizeOuter(e, { boardRailReservedPx, gapPx: activeLytProgram.program.root.gapPx }, sideColumnLayout.wrapperFloorPx)"
             ></div>
             <div id="tree-panel-header">{{ $t('app.chrome.gameTreePanelHeader') }}</div>
             <TreeWidget

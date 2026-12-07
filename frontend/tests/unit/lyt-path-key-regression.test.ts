@@ -64,7 +64,16 @@ import { resolve } from 'node:path';
 import { LYT_LANDSCAPE } from '../../src/state/lyt-layout.gen';
 import { LYT_PORTRAIT } from '../../src/state/lyt-layout-portrait.gen';
 import type { LytNodeData, LytProgram } from '../../src/state/lyt-layout-types';
-import { buildLytProgramIndex, lytParentPath } from '../../src/composables/chrome/useLytProgramIndex';
+import { interpretLytProgram, lytParentPath } from '../../src/composables/chrome/lyt-program-interpreter';
+import { validateLytProgram } from '../../src/composables/chrome/lyt-program-validation';
+
+function interpretCandidate(program: LytProgram) {
+  const validation = validateLytProgram(program);
+  if (validation.kind === 'failure') {
+    throw new Error(validation.error.map((issue) => issue.message).join('; '));
+  }
+  return interpretLytProgram(validation.value);
+}
 
 function src(relPath: string): string {
   return readFileSync(resolve(process.cwd(), relPath), 'utf-8');
@@ -154,8 +163,8 @@ const REQUIRED_WIDGET_IDS = ['B', 'tree', 'controlPanel'] as const;
 
 describe('App.vue — LYT widget-id path derivation resolves against the real compiled program (row 2345)', () => {
   const app = src('src/App.vue');
-  const landscapeIndex = buildLytProgramIndex(LYT_LANDSCAPE);
-  const portraitIndex = buildLytProgramIndex(LYT_PORTRAIT);
+  const landscapeIndex = interpretCandidate(LYT_LANDSCAPE);
+  const portraitIndex = interpretCandidate(LYT_PORTRAIT);
   const landscapePaths = collectLytPaths(LYT_LANDSCAPE);
   const portraitPaths = collectLytPaths(LYT_PORTRAIT);
 
@@ -170,7 +179,7 @@ describe('App.vue — LYT widget-id path derivation resolves against the real co
   it.each(REQUIRED_WIDGET_IDS)(
     'widget id %s resolves to a path in LYT_LANDSCAPE',
     (widgetId) => {
-      const path = landscapeIndex.widgetPaths[widgetId];
+      const path = landscapeIndex.widgetPaths.get(widgetId);
       expect(path, `widget id "${widgetId}" has no path in LYT_LANDSCAPE's own compiled program — has it been renamed or dropped from the .lyt encoding?`).toBeDefined();
     },
   );
@@ -178,14 +187,14 @@ describe('App.vue — LYT widget-id path derivation resolves against the real co
   it.each(REQUIRED_WIDGET_IDS)(
     'widget id %s resolves to a path in LYT_PORTRAIT',
     (widgetId) => {
-      const path = portraitIndex.widgetPaths[widgetId];
+      const path = portraitIndex.widgetPaths.get(widgetId);
       expect(path, `widget id "${widgetId}" has no path in LYT_PORTRAIT's own compiled program — has it been renamed or dropped from the .lyt encoding?`).toBeDefined();
     },
   );
 
   it('every resolved widget path (and its derived Split-node parent) is a member of LYT_LANDSCAPE\'s own independently-walked path set', () => {
     for (const widgetId of REQUIRED_WIDGET_IDS) {
-      const path = landscapeIndex.widgetPaths[widgetId]!;
+      const path = landscapeIndex.widgetPaths.get(widgetId)!;
       expect(landscapePaths.has(path), `widget "${widgetId}"'s resolved path "${path}" does not exist in LYT_LANDSCAPE's own collected path set.`).toBe(true);
       const parent = lytParentPath(path);
       expect(landscapePaths.has(parent), `widget "${widgetId}"'s derived parent path "${parent}" does not exist in LYT_LANDSCAPE's own collected path set.`).toBe(true);
@@ -199,7 +208,7 @@ describe('App.vue — LYT widget-id path derivation resolves against the real co
 
   it('every resolved widget path (and its derived Split-node parent) is a member of LYT_PORTRAIT\'s own independently-walked path set', () => {
     for (const widgetId of REQUIRED_WIDGET_IDS) {
-      const path = portraitIndex.widgetPaths[widgetId]!;
+      const path = portraitIndex.widgetPaths.get(widgetId)!;
       expect(portraitPaths.has(path), `widget "${widgetId}"'s resolved path "${path}" does not exist in LYT_PORTRAIT's own collected path set.`).toBe(true);
       const parent = lytParentPath(path);
       expect(portraitPaths.has(parent), `widget "${widgetId}"'s derived parent path "${parent}" does not exist in LYT_PORTRAIT's own collected path set.`).toBe(true);
@@ -208,7 +217,7 @@ describe('App.vue — LYT widget-id path derivation resolves against the real co
 
   it('every resolved widget path in LYT_LANDSCAPE is the SAME path an independent walk finds for that widget id (identity, not just membership)', () => {
     for (const widgetId of REQUIRED_WIDGET_IDS) {
-      const derivedPath = landscapeIndex.widgetPaths[widgetId]!;
+      const derivedPath = landscapeIndex.widgetPaths.get(widgetId)!;
       const independentPath = findWidgetPathIndependently(LYT_LANDSCAPE, widgetId);
       expect(independentPath, `independent walk found no node in LYT_LANDSCAPE whose own .widget is "${widgetId}" — the fixture itself is suspect.`).toBeDefined();
       expect(derivedPath, `buildLytProgramIndex resolved widget "${widgetId}" to path "${derivedPath}", but an independent walk over LYT_LANDSCAPE finds "${widgetId}"'s own node at path "${independentPath}" instead — the derivation returned a path belonging to a DIFFERENT widget.`).toBe(independentPath);
@@ -217,7 +226,7 @@ describe('App.vue — LYT widget-id path derivation resolves against the real co
 
   it('every resolved widget path in LYT_PORTRAIT is the SAME path an independent walk finds for that widget id (identity, not just membership)', () => {
     for (const widgetId of REQUIRED_WIDGET_IDS) {
-      const derivedPath = portraitIndex.widgetPaths[widgetId]!;
+      const derivedPath = portraitIndex.widgetPaths.get(widgetId)!;
       const independentPath = findWidgetPathIndependently(LYT_PORTRAIT, widgetId);
       expect(independentPath, `independent walk found no node in LYT_PORTRAIT whose own .widget is "${widgetId}" — the fixture itself is suspect.`).toBeDefined();
       expect(derivedPath, `buildLytProgramIndex resolved widget "${widgetId}" to path "${derivedPath}", but an independent walk over LYT_PORTRAIT finds "${widgetId}"'s own node at path "${independentPath}" instead — the derivation returned a path belonging to a DIFFERENT widget.`).toBe(independentPath);
@@ -287,9 +296,9 @@ describe('App.vue — LYT widget-id path derivation resolves against the real co
         ],
       },
     };
-    const index = buildLytProgramIndex(synthetic);
-    expect(index.widgetPaths['tree']).toBeUndefined();
-    expect(index.widgetPaths['B']).toBe('0'); // the sibling that DID resolve, for contrast
+    const index = interpretCandidate(synthetic);
+    expect(index.widgetPaths.get('tree')).toBeUndefined();
+    expect(index.widgetPaths.get('B')).toBe('0'); // the sibling that DID resolve, for contrast
   });
 
   it('the retired hand-copied literal maps are confirmed absent from App.vue\'s source', () => {
@@ -315,11 +324,11 @@ describe('App.vue — LYT widget-id path derivation resolves against the real co
   it('trackByWidget resolves controlPanel/tree to the SAME real fixed-px/floor facts the demote threshold itself is composed from, in both classes', () => {
     // landscape: controlPanel fixed 664px, tree floor 110px, demote 778px
     // = 664 + 110 + 4 (one row gap).
-    expect(landscapeIndex.trackByWidget.controlPanel).toEqual({ kind: 'fixed', px: 664 });
-    expect(landscapeIndex.trackByWidget.tree).toEqual({ kind: 'elastic', minPx: 110, frWeight: 1 });
+    expect(landscapeIndex.trackByWidget.get('controlPanel')).toEqual({ kind: 'fixed', px: 664 });
+    expect(landscapeIndex.trackByWidget.get('tree')).toEqual({ kind: 'elastic', minPx: 110, frWeight: 1 });
     // portrait: controlPanel fixed 664px, tree floor 140px, demote 808px
     // = 664 + 140 + 4.
-    expect(portraitIndex.trackByWidget.controlPanel).toEqual({ kind: 'fixed', px: 664 });
-    expect(portraitIndex.trackByWidget.tree).toEqual({ kind: 'elastic', minPx: 140, frWeight: 1 });
+    expect(portraitIndex.trackByWidget.get('controlPanel')).toEqual({ kind: 'fixed', px: 664 });
+    expect(portraitIndex.trackByWidget.get('tree')).toEqual({ kind: 'elastic', minPx: 140, frWeight: 1 });
   });
 });
