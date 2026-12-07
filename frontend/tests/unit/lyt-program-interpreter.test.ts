@@ -82,6 +82,11 @@ describe('interpretAppLytProgram — complete App consumption contract', () => {
     expect(intent.domIdsByPath[lytParentPath(tree)]).toBe('tree-control-wrapper');
     expect(intent.domIdsByPath[tree]).toBe('vue-tree-panel');
     expect(intent.domIdsByPath[controlPanel]).toBe('control-panel');
+    expect(intent.widgetPaths.treeParent).toBe(lytParentPath(tree));
+    expect(intent.widgetPaths.treeGrandparent).toBe(lytParentPath(lytParentPath(tree)));
+    expect(intent.program.program.root.children.find(
+      (child) => child.path === intent.widgetPaths.treeGrandparent,
+    )?.track).toEqual(intent.tracks.sideColumn);
     expect(intent.treeOrientation).toBe(orientation);
     expect(intent.tracks.tree).toBeDefined();
     expect(intent.tracks.sideColumn).toBeDefined();
