@@ -293,14 +293,20 @@ or watchers.
 - `npm run test:coverage` — one-shot with v8 coverage report.
   Report lands in `coverage/`.
 
-The local build (`npm run build`, `vue-tsc -b && vite build`)
-does not gate on the test suite locally. GitHub Actions
-(`.github/workflows/frontend-static-ci.yml`) runs dependency installation,
-`vue-tsc -b`, `eslint .`, and the production build on frontend
-PRs and pushes to `main`; it intentionally does **not** run the
-unit/integration suite. Run `npm run test:run` locally before
-merging. Keep tests only where they pin a supported behavioural,
-accessibility, or domain contract; incidental CSS values and
-serialized presentation details are not useful regression oracles.
+The local build (`npm run build`, `vue-tsc -b && vite build`) is
+available independently of test execution. The hosted GitHub Actions
+workflow (`.github/workflows/frontend-static-ci.yml`) runs the full
+configured unit/integration suite in its **Full configured Vitest suite**
+step via `npm run test:run`, as well as both VM User Timing checks
+(`vmThreads` and `vmForks`), the request-counter contract,
+`vue-tsc -b`, `eslint .`, and the production build. This workflow is
+the authoritative PR/push verification record; do not describe the
+test suite as local-only or claim it was run locally when it was not.
+`npm run perf:test-suite` is a distinct local profiling wrapper that
+captures the configured suite's runtime and report metadata; it is not
+a substitute for, or a prerequisite to, the hosted test step.
+Keep tests only where they pin a supported behavioural, accessibility,
+or domain contract; incidental CSS values and serialized presentation
+details are not useful regression oracles.
 
 License: Public Domain (The Unlicense)
