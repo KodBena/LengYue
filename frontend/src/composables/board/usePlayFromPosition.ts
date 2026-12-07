@@ -31,7 +31,7 @@
  */
 
 import { errorToMessage } from '../../lib/error-message';
-import { ref, type Ref } from 'vue';
+import { computed, onScopeDispose, ref, shallowRef, type ComputedRef, type Ref } from 'vue';
 import { KataGoClient } from '../../engine/katago/katago-client';
 import { connectFresh, awaitFinalPacket as sharedAwaitFinalPacket } from '../../engine/katago/fresh-eval';
 import {
@@ -751,30 +751,58 @@ export async function playEngineMatch(opts: PlayEngineMatchOptions): Promise<Boa
  * `{model, maxVisits}` vs. single `maxVisits`), so two composables
  * keep each call site honest about which mode is in use.
  */
-export function usePlayMatch(boardIdRef: Ref<BoardId | null>) {
-  const isRunning = ref(false);
-  const lastError = ref<Error | null>(null);
-  let stopRequested = false;
+export type PlayMatchState =
+  | { readonly kind: 'idle' }
+  | { readonly kind: 'running' }
+  | { readonly kind: 'stopping' }
+  | { readonly kind: 'failed'; readonly error: Error };
 
-  async function start(opts: {
-    katagoUrl: string;
-    numMoves: number;
-    black: PlayEngineMatchSide;
-    white: PlayEngineMatchSide;
-    perMoveTimeoutMs?: number;
-  }): Promise<void> {
-    if (isRunning.value) {
+export type PlayMatchStartOptions = Pick<
+  PlayEngineMatchOptions,
+  'katagoUrl' | 'numMoves' | 'black' | 'white' | 'perMoveTimeoutMs'
+>;
+
+export interface PlayMatchHandle {
+  readonly state: ComputedRef<PlayMatchState>;
+  readonly isRunning: ComputedRef<boolean>;
+  readonly lastError: ComputedRef<Error | null>;
+  start(options: PlayMatchStartOptions): Promise<void>;
+  stop(): void;
+}
+
+/**
+ * Reactive owner for an engine-vs-engine match. One discriminated
+ * state is the sole lifecycle authority:
+ * idle -> running -> idle (normal completion)
+ * idle -> running -> stopping -> idle (cooperative stop)
+ * idle -> running -> failed (failed turn); failed -> running (retry)
+ *
+ * The match runner owns its fresh WebSocket and disconnects in its
+ * finally block. This owner requests cooperative stop on scope disposal.
+ */
+export function usePlayMatch(
+  boardIdRef: Readonly<Ref<BoardId | null>>,
+): PlayMatchHandle {
+  const mutableState = shallowRef<PlayMatchState>({ kind: 'idle' });
+  const state = computed(() => mutableState.value);
+  const isRunning = computed(
+    () => mutableState.value.kind === 'running' || mutableState.value.kind === 'stopping',
+  );
+  const lastError = computed(
+    () => mutableState.value.kind === 'failed' ? mutableState.value.error : null,
+  );
+
+  async function start(opts: PlayMatchStartOptions): Promise<void> {
+    if (mutableState.value.kind === 'running' || mutableState.value.kind === 'stopping') {
       throw new Error('usePlayMatch.start called while a previous match is still active');
     }
     const boardId = boardIdRef.value;
     if (!boardId) throw new Error('usePlayMatch.start requires a non-null boardIdRef');
 
     const idx = store.boards.findIndex((b) => b.id === boardId);
-    if (idx === -1) throw new Error(`usePlayMatch: board ${boardId} not in store`);
+    if (idx === -1) throw new Error('usePlayMatch: board is not in store');
 
-    isRunning.value = true;
-    lastError.value = null;
-    stopRequested = false;
+    mutableState.value = { kind: 'running' };
 
     try {
       await playEngineMatch({
@@ -784,28 +812,32 @@ export function usePlayMatch(boardIdRef: Ref<BoardId | null>) {
         black: opts.black,
         white: opts.white,
         perMoveTimeoutMs: opts.perMoveTimeoutMs,
-        shouldStop: () => stopRequested,
-        // Surgical merge via the shared `reconcileEngineMoveDelta`
-        // helper. Appends the new child (new-node case) or bumps
-        // `activeChildIndex` (existing-child reuse), then advances
-        // the user's cursor only when they were tracking. See
-        // `engine-move-delta-reconcile.ts` for the full contract
-        // and the ADR-0002 fail-loud invariants.
+        shouldStop: () => mutableState.value.kind === 'stopping',
         onMoveApplied: (delta) => reconcileEngineMoveDelta(boardId, delta, 'usePlayMatch'),
       });
     } catch (err) {
-      lastError.value = err instanceof Error ? err : new Error(errorToMessage(err));
-      throw lastError.value;
+      const error = err instanceof Error ? err : new Error(errorToMessage(err));
+      mutableState.value = { kind: 'failed', error };
+      throw error;
     } finally {
-      isRunning.value = false;
+      if (mutableState.value.kind !== 'failed') {
+        mutableState.value = { kind: 'idle' };
+      }
     }
   }
 
   function stop(): void {
-    stopRequested = true;
+    if (mutableState.value.kind === 'running') {
+      mutableState.value = { kind: 'stopping' };
+    }
   }
 
-  return { start, stop, isRunning, lastError };
+  // Scope disposal requests a cooperative stop. The runner retains
+  // connection ownership until its in-flight query settles, then its
+  // finally block disconnects; no parallel socket teardown path.
+  onScopeDispose(stop);
+
+  return { state, start, stop, isRunning, lastError };
 }
 
 /**
