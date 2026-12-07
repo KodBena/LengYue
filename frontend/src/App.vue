@@ -672,16 +672,9 @@ const boardRailReservedPx = computed<number>(() => {
 // computed's own OUTPUT into `sideColumnLayout`'s `wrapperWidthPx`
 // input, so `rootSplitLayout` must exist before that call, not after.
 const rootSplitLayout = computed(() => {
-  if (activeScreenClassId.value !== 'landscape') return null;
-  const sideColumnPath = activeLytProgramIntent.value.widgetPaths.treeGrandparent;
-  const sideColumnTrack = activeLytProgramIntent.value.tracks.sideColumn;
-  if (sideColumnTrack === undefined || sideColumnTrack.kind !== 'board-priority-clamp') {
-    throw new Error(
-      `App.vue: side column's own compiled root-split track at path ${JSON.stringify(sideColumnPath)} is ` +
-        `${JSON.stringify(sideColumnTrack?.kind ?? null)}, not "board-priority-clamp" (ADR-0002) — ` +
-        'resolveRootSplitLiveLayout has nothing to read.',
-    );
-  }
+  const rootSplitIntent = activeLytProgramIntent.value.rootSplit;
+  if (rootSplitIntent.kind === 'portrait') return null;
+  const { sideColumnTrack } = rootSplitIntent;
   return resolveRootSplitLiveLayout({
     rowWidthPx: rowWidthPx.value,
     rowHeightPx: rowHeightPx.value,
@@ -908,9 +901,13 @@ const lytTrackStyleOverrides = computed<Record<string, string>>(() => {
   // treeControlRegionWidthPx` verbatim when dragged); only the
   // UN-DRAGGED default's derivation differs (see `rootSplitLayout`'s own
   // header above).
-  if (rootSplitLayout.value !== null) {
-    const sideColumnPath = activeLytProgramIntent.value.widgetPaths.treeGrandparent;
-    overrides[sideColumnPath] = `${rootSplitLayout.value.sideColumnPx}px`;
+  const rootSplitIntent = activeLytProgramIntent.value.rootSplit;
+  if (rootSplitIntent.kind === 'landscape') {
+    const liveRootSplit = rootSplitLayout.value;
+    if (liveRootSplit === null) {
+      throw new Error('Landscape App intent must have a live root-split layout (ADR-0002).');
+    }
+    overrides[rootSplitIntent.sideColumnPath] = `${liveRootSplit.sideColumnPx}px`;
   }
   return overrides;
 });

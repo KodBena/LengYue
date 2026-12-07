@@ -84,12 +84,20 @@ describe('interpretAppLytProgram — complete App consumption contract', () => {
     expect(intent.domIdsByPath[controlPanel]).toBe('control-panel');
     expect(intent.widgetPaths.treeParent).toBe(lytParentPath(tree));
     expect(intent.widgetPaths.treeGrandparent).toBe(lytParentPath(lytParentPath(tree)));
-    expect(intent.program.program.root.children.find(
-      (child) => child.path === intent.widgetPaths.treeGrandparent,
-    )?.track).toEqual(intent.tracks.sideColumn);
+    if (classId === 'landscape') {
+      expect(intent.rootSplit.kind).toBe('landscape');
+      if (intent.rootSplit.kind === 'landscape') {
+        expect(intent.rootSplit.sideColumnPath).toBe(intent.widgetPaths.treeGrandparent);
+        expect(intent.program.program.root.children.find(
+          (child) => child.path === intent.rootSplit.sideColumnPath,
+        )?.track).toEqual(intent.rootSplit.sideColumnTrack);
+        expect(intent.rootSplit.sideColumnTrack.kind).toBe('board-priority-clamp');
+      }
+    } else {
+      expect(intent.rootSplit).toEqual({ kind: 'portrait' });
+    }
     expect(intent.treeOrientation).toBe(orientation);
     expect(intent.tracks.tree).toBeDefined();
-    expect(intent.tracks.sideColumn).toBeDefined();
     expect(intent.tracks.boardRail).toBeDefined();
     expect(intent.tracks.controlPanel).toBeDefined();
     expect(intent.tracks.previewBoard).toBeDefined();

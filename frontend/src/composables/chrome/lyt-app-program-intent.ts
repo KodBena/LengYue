@@ -24,6 +24,14 @@ import {
 
 const APP_LYT_PROGRAM_INTENT: unique symbol = Symbol('AppLytProgramIntent');
 
+export type AppLytRootSplitIntent =
+  | {
+      readonly kind: 'landscape';
+      readonly sideColumnPath: string;
+      readonly sideColumnTrack: Extract<LytTrackShape, { readonly kind: 'board-priority-clamp' }>;
+    }
+  | { readonly kind: 'portrait' };
+
 export interface AppLytProgramIntent {
   readonly [APP_LYT_PROGRAM_INTENT]: true;
   readonly program: ValidatedLytProgram;
@@ -34,10 +42,10 @@ export interface AppLytProgramIntent {
     readonly treeGrandparent: string;
     readonly controlPanel: string;
   };
+  readonly rootSplit: AppLytRootSplitIntent;
   readonly tracks: {
     readonly boardRail: LytTrackShape;
     readonly tree: LytTrackShape;
-    readonly sideColumn: LytTrackShape;
     readonly controlPanel: LytTrackShape;
     readonly previewBoard: LytTrackShape;
   };
@@ -107,14 +115,39 @@ function resolveAppIntent(
 
   const boardRailTrack = requiredTrack(index, 'boardRail', issues);
   const treeTrack = requiredTrack(index, 'tree', issues);
-  const sideColumnTrack = treeGrandparentPath === undefined
-    ? undefined
-    : program.program.root.children.find((child) => child.path === treeGrandparentPath)?.track;
-  if (sideColumnTrack === undefined) {
+  let rootSplit: AppLytRootSplitIntent | undefined;
+  if (program.program.classId === 'landscape') {
+    const rootChild = treeGrandparentPath === undefined
+      ? undefined
+      : program.program.root.children.find((child) => child.path === treeGrandparentPath);
+    if (rootChild === undefined) {
+      issues.push({
+        code: 'missing-required-track',
+        at: treeGrandparentPath === undefined ? 'widget:tree' : 'path:' + treeGrandparentPath,
+        message: 'Landscape App layout requires the tree side-column to be a direct root Split child.',
+      });
+    } else if (rootChild.track.kind !== 'board-priority-clamp') {
+      issues.push({
+        code: 'invalid-track',
+        at: rootChild.path,
+        message: 'Landscape App layout requires the side-column board-priority-clamp track.',
+      });
+    } else {
+      rootSplit = {
+        kind: 'landscape',
+        sideColumnPath: rootChild.path,
+        sideColumnTrack: rootChild.track,
+      };
+    }
+  } else if (program.program.classId === 'portrait') {
+    // Portrait's board composite owns the root self-clamp; there is no
+    // landscape side-column root track to interpret or override.
+    rootSplit = { kind: 'portrait' };
+  } else {
     issues.push({
-      code: 'missing-required-track',
-      at: treeGrandparentPath === undefined ? 'widget:tree' : 'path:' + treeGrandparentPath,
-      message: 'App layout requires the tree side-column to be a direct child of the root Split with its own compiled track.',
+      code: 'invalid-class-id',
+      at: 'classId',
+      message: 'The App layout consumer supports only the landscape and portrait program classes.',
     });
   }
   const controlPanelTrack = requiredTrack(index, 'controlPanel', issues);
@@ -148,7 +181,7 @@ function resolveAppIntent(
     controlPanelPath === undefined ||
     boardRailTrack === undefined ||
     treeTrack === undefined ||
-    sideColumnTrack === undefined ||
+    rootSplit === undefined ||
     controlPanelTrack === undefined ||
     previewBoardTrack === undefined ||
     boardRailDefault === undefined ||
@@ -207,10 +240,10 @@ function resolveAppIntent(
         treeGrandparent: treeGrandparentPath,
         controlPanel: controlPanelPath,
       }),
+      rootSplit,
       tracks: Object.freeze({
         boardRail: boardRailTrack,
         tree: treeTrack,
-        sideColumn: sideColumnTrack,
         controlPanel: controlPanelTrack,
         previewBoard: previewBoardTrack,
       }),
