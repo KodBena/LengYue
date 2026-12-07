@@ -83,6 +83,13 @@ export function createAppBootstrapLifecycle(
       throw cause;
     }
 
+    // connectSync is synchronous but may synchronously trigger application
+    // teardown through one of its observers. Do not acquire a connection
+    // after that teardown without immediately releasing it.
+    if (state.kind === 'disposed') {
+      connection.dispose();
+      return;
+    }
     state = { kind: 'loading-tags', connection };
 
     let names: readonly string[];
@@ -108,8 +115,14 @@ export function createAppBootstrapLifecycle(
     try {
       ports.publishTagNames(names);
     } catch (cause) {
-      state = { kind: 'tag-publication-failed', connection, cause };
+      if (state.kind !== 'disposed') {
+        state = { kind: 'tag-publication-failed', connection, cause };
+      }
       throw cause;
+    }
+    if (state.kind === 'disposed') return;
+    if (state.kind !== 'loading-tags' || state.connection !== connection) {
+      throw new Error('[app-bootstrap] Tag publication completed outside its owning phase.');
     }
     state = { kind: 'ready', connection };
   }
