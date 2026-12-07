@@ -171,8 +171,7 @@ frontend/src/
 │   │   ├── LoginModal.vue             [B1]  Sign-in/register/switch-user/sign-out; compact shell variant with form and action state local.
 │   │   ├── KomiCalibrationControls.vue [B3]  Go/KataGo mint-time komi calibration UI and per-card batch preparation adapter.
 │   │   ├── MintCardModal.vue          [B3]  Thin ModalShell composition for the card-mint form; header, Escape, backdrop, and footer dismissal are refused during the submitting phase.
-│   │   ├── MintCardModalForm.vue      [B3]  Presentation for lineage, duplicate status, validated numeric controls, palette choice, and the typed komi-preparation slot.
-│   │   ├── MintCardTagsField.vue      [B3]  Card-mint tag chips, entry, dynamic-query toggle, and suggestion presentation; tag policy and timer remain in the form owner.
+│   │   ├── MintCardModalForm.vue      [B3]  Card-mint form presentation: lineage, duplicate status, validated numeric controls, palette, tags, and the typed komi-preparation slot.
 │   │   ├── PlayEngineModal.vue        [B3]  Play-vs-engine session manager and new-game form; ModalShell owns standard dialog presentation.
 │   │   └── ResetAllKeybindingsModal.vue [B1] Destructive keybinding reset confirmation with typed promise lifecycle and shared shell.
 │   │
