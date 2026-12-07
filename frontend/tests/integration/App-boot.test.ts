@@ -216,8 +216,11 @@ describe('App.vue boot — every compiled-program widget id resolves to a render
     const originalWrapper = wrapper.find('#tree-control-wrapper').element;
     expect(observedResizeTargets).toContain(originalWrapper);
 
-    const workspace = wrapper.find('#split-workspace').element as HTMLElement;
-    workspace.getBoundingClientRect = () => ({
+    const workspaceElement = wrapper.find('#split-workspace').element;
+    if (!(workspaceElement instanceof HTMLElement)) {
+      throw new Error('Expected the mounted split workspace to be an HTMLElement.');
+    }
+    const replacementRect = {
       width: 400,
       height: 900,
       top: 0,
@@ -227,7 +230,8 @@ describe('App.vue boot — every compiled-program widget id resolves to a render
       x: 0,
       y: 0,
       toJSON() {},
-    }) as DOMRect;
+    } satisfies DOMRect;
+    workspaceElement.getBoundingClientRect = () => replacementRect;
     window.dispatchEvent(new Event('resize'));
 
     // The first tick commits the geometry-derived screen class and lets
