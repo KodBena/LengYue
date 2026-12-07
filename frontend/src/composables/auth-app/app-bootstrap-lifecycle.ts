@@ -11,6 +11,10 @@
 import type { SyncServiceConnection } from '../../services/sync-service';
 import type { AutoSaveHandle } from '../useAutoSaveAnalyses';
 
+type ConnectionRelease =
+  | { readonly kind: 'none' }
+  | { readonly kind: 'owned'; readonly connection: SyncServiceConnection };
+
 type AppBootstrapState =
   | { readonly kind: 'idle' }
   | { readonly kind: 'authenticating' }
@@ -133,25 +137,28 @@ export function createAppBootstrapLifecycle(
     const previous = state;
     state = { kind: 'disposed' };
 
-    let connection: SyncServiceConnection | null = null;
+    let connectionRelease: ConnectionRelease;
     switch (previous.kind) {
       case 'loading-tags':
       case 'ready':
       case 'tag-load-failed':
       case 'tag-publication-failed':
-        connection = previous.connection;
+        connectionRelease = { kind: 'owned', connection: previous.connection };
         break;
       case 'idle':
       case 'authenticating':
       case 'authentication-failed':
       case 'connection-failed':
+        connectionRelease = { kind: 'none' };
         break;
     }
 
     try {
       ports.autoSave.stop();
     } finally {
-      connection?.dispose();
+      if (connectionRelease.kind === 'owned') {
+        connectionRelease.connection.dispose();
+      }
     }
   }
 
