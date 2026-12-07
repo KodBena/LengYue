@@ -854,3 +854,10 @@
 - **Operational lapse:** the initial verification witnesses covered direct form submission and the new component, but did not run the existing footer-click suites or re-evaluate source-anchored tests after moving their owned markup.
 - **Correction status:** the submit click path and the two owner-specific source-test paths are corrected in the follow-up commit. The hosted suite has not yet been rerun on that corrected head; WU-16 remains open and unchecked pending a green exact-head run and maintainer SPA acceptance.
 
+### 2026-12-07 — WU-16 second hosted-suite run: submit behavior restored; source witnesses refined
+
+- **Second hosted run:** \`frontend-static-ci\` run [#47842371495](https://github.com/KodBena/LengYue/actions/runs/47842371495) again passed both VM User Timing checks and the request-counter signal contract. All prior MintCardModal batch, tag, and komi integration failures were cleared by restoring the footer click activation route. The suite then reported only two source-witness failures; typecheck, lint, and build were skipped.
+- **Gamma witness correction:** the old source assertion required a literal \`<label :title=...>\` in the former SFC. The current view renders a repeated numeric field descriptor, so the witness now pins the gamma descriptor's \`labelKey\` and \`hintKey\` plus the view's label/title projections. This verifies the actual descriptor-driven implementation rather than freezing a particular markup arrangement.
+- **Pointer-target witness correction:** the checkbox and its scoped \`.calibrate-checkbox\` rule are both owned by \`KomiCalibrationControls.vue\`; the previous assertion had followed its former parent-style location through the wrong extracted component. The test now checks the true style owner, whose rule does not narrow width or height.
+- **Correction status:** both remaining source-test failures are corrected in the next follow-up commit. A hosted rerun is still required; no green full-suite, typecheck, lint, or build result is claimed yet.
+
