@@ -21,8 +21,10 @@ import { mount, flushPromises, type VueWrapper } from '@vue/test-utils';
 import { i18n } from '../../src/i18n';
 import WorkspaceRecoveryGate from '../../src/components/chrome/WorkspaceRecoveryGate.vue';
 import AppConfirmDialog from '../../src/components/modals/AppConfirmDialog.vue';
-import { useWorkspaceRecovery } from '../../src/composables/auth-app/useWorkspaceRecovery';
-import type { WorkspaceRecoveryPort } from '../../src/composables/auth-app/useWorkspaceRecovery';
+import {
+  useWorkspaceRecovery,
+  type WorkspaceRecoveryPort,
+} from '../../src/composables/auth-app/useWorkspaceRecovery';
 import { currentDialogRequest } from '../../src/composables/useAppDialogs';
 
 function fakeSync(): WorkspaceRecoveryPort {
