@@ -182,6 +182,7 @@ import { LYT_PORTRAIT }   from './state/lyt-layout-portrait.gen';
 import { useResizablePanel } from './composables/chrome/useResizablePanel';
 import { interpretAppLytProgram } from './composables/chrome/lyt-app-program-intent';
 import { LytProgramContractError } from './composables/chrome/lyt-program-validation';
+import { createLytLayoutExecutionOwner } from './composables/chrome/useLytLayoutExecution';
 import { usePopoverEdgeClamp } from './composables/chrome/usePopoverEdgeClamp';
 import { useDismissiblePopover } from './composables/chrome/useDismissiblePopover';
 import type { LytPresenceTargetId } from './composables/chrome/useLytPresenceMenu';
@@ -542,13 +543,30 @@ const activeLytProgram = computed(() => activeLytProgramIntent.value.program);
 // `nextTick()` waits for the CLASS-swapped template to actually finish
 // patching the DOM before re-attaching — attaching mid-patch would risk
 // observing an element that's about to be replaced anyway.
-watch(activeScreenClassId, () => {
-  void nextTick(() => reattachObservers());
-});
+const lytLayoutExecution = createLytLayoutExecutionOwner(
+  activeLytProgramIntent.value,
+  {
+    storeMutation: {
+      publishWarning: (message, details) => pushSystemMessage('warning', message, details),
+    },
+    measurement: { reattachObservers },
+    scheduling: {
+      afterDomPatch(callback) {
+        let cancelled = false;
+        void nextTick().then(() => {
+          if (!cancelled) callback();
+        });
+        return { cancel: () => { cancelled = true; } };
+      },
+    },
+    cleanup: { register: (dispose) => onUnmounted(dispose) },
+  },
+);
+watch(activeLytProgramIntent, (intent) => lytLayoutExecution.onCalculatedIntentChanged(intent));
 
 // The generated program is validated and interpreted as one pure value above.
-// This block exposes only the App-specific outputs of that interpretation;
-// effectful layout application remains below and is WU-12's responsibility.
+// The effect owner accepts only this validated App intent; the layout
+// projections that follow remain calculated reactive values, not mutable copies.
 const activeLytDomIdByPath = computed(() => activeLytProgramIntent.value.domIdsByPath);
 const activeTreeOrientation = computed(() => activeLytProgramIntent.value.treeOrientation);
 
@@ -799,28 +817,9 @@ const sideColumnLayout = useSideColumnLiveLayout({
 // caught by the audit's own before/after baseline comparison, not
 // silently shipped). Dedup mirrors `useSideColumnLiveLayout.ts`'s own
 // convention: push only when the starved-region SET changes.
-let lastPushedOuterRowDiagnosticKey = '';
 watch(
   () => (activeScreenClassId.value === 'landscape' ? outerRowSovereignDiagnostic.value : []),
-  (diagnostics) => {
-    if (diagnostics.length === 0) {
-      lastPushedOuterRowDiagnosticKey = '';
-      return;
-    }
-    const key = diagnostics.map((d) => `${d.location}:${d.starved.map((s) => s.region).join(',')}`).join('|');
-    if (key === lastPushedOuterRowDiagnosticKey) return;
-    lastPushedOuterRowDiagnosticKey = key;
-    // Dispatch L3 repair (`.claude/dispatch-reports/
-    // lyt-space-owner-l3-review.md` §3 condition 3, residual): mirrors
-    // `useSideColumnLiveLayout.ts`'s own inner-bar wiring exactly — the
-    // outer bar's own `SovereignOverrideDiagnostic` carries the SAME
-    // `remediation`/`nextAction` fields, so it threads them through the
-    // same sink `details` parameter rather than diverging between the
-    // two symmetric bars.
-    for (const d of diagnostics) {
-      pushSystemMessage('warning', d.message, { remediation: d.remediation, nextAction: d.nextAction });
-    }
-  },
+  (diagnostics) => lytLayoutExecution.onOuterRowDiagnosticsChanged(diagnostics),
 );
 
 // Disease repair (`.claude/dispatch-reports/lyt-second-opus-review.md`
@@ -862,22 +861,12 @@ watch(
 // the event, never fired. The key now latches ONLY on an actual push
 // (moved past the suppression `return`), so a suppressed attempt cannot
 // poison a later legitimate one.
-let lastPushedRootSplitClampFromPx: number | null = null;
 watch(
   () => rootSplitLayout.value?.sovereignClampedFromPx ?? null,
-  (clampedFromPx) => {
-    if (clampedFromPx === null) {
-      lastPushedRootSplitClampFromPx = null;
-      return;
-    }
-    if (clampedFromPx === lastPushedRootSplitClampFromPx) return;
-    if (outerRowSovereignDiagnostic.value.length > 0) return;
-    lastPushedRootSplitClampFromPx = clampedFromPx;
-    pushSystemMessage('warning', 'Your geometry modification no longer fits within the available space.', {
-      remediation: 'reduce this region\'s width, or use Default Layout to reset',
-      nextAction: 'open-default-layout-control',
-    });
-  },
+  (clampedFromPx) => lytLayoutExecution.onRootSplitClampChanged(
+    clampedFromPx,
+    outerRowSovereignDiagnostic.value.length > 0,
+  ),
 );
 
 const lytTrackStyleOverrides = computed<Record<string, string>>(() => {

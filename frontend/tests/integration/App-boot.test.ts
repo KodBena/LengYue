@@ -31,6 +31,7 @@
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { mount, flushPromises, type VueWrapper } from '@vue/test-utils';
+import { nextTick } from 'vue';
 
 // ── Effectful-service fakes (same preamble as resizer-restore-clamp.test.ts
 //    and useReviewSession.test.ts — App.vue's own dependency chain pulls
@@ -80,8 +81,9 @@ import { installRenderEnvStubs, removeRenderEnvStubs } from './render-count/jsdo
 // FIRE — `attachRowObserver`'s own synchronous `measureRowDims()` call
 // (immediately on attach, before any observer callback) is what this test
 // drives via the stubbed `getBoundingClientRect` below.
+const observedResizeTargets: Element[] = [];
 class NoopResizeObserver {
-  observe(): void {}
+  observe(target: Element): void { observedResizeTargets.push(target); }
   unobserve(): void {}
   disconnect(): void {}
 }
@@ -122,6 +124,7 @@ let restoreGBCR: typeof Element.prototype.getBoundingClientRect;
 let restoreFetch: typeof globalThis.fetch;
 
 beforeEach(() => {
+  observedResizeTargets.length = 0;
   resetWorkspace();
   resetFakeBackendService();
   // Non-network fallback services App.vue's cold-start reads
@@ -203,6 +206,45 @@ describe('App.vue boot — every compiled-program widget id resolves to a render
       expect(() => lytMountingWidgetId(widgetId, 'portrait')).not.toThrow();
       expect(() => lytRegistryStatus(widgetId, 'portrait')).not.toThrow();
     }
+  });
+
+  it('reattaches the existing wrapper observer after a live landscape-to-portrait DOM replacement', async () => {
+    stubSplitWorkspaceRect(1920, 1080);
+    wrapper = mount(App, { attachTo: document.body, global: { plugins: [i18n] } });
+    await flushPromises();
+
+    const originalWrapper = wrapper.find('#tree-control-wrapper').element;
+    expect(observedResizeTargets).toContain(originalWrapper);
+
+    const workspaceElement = wrapper.find('#split-workspace').element;
+    if (!(workspaceElement instanceof HTMLElement)) {
+      throw new Error('Expected the mounted split workspace to be an HTMLElement.');
+    }
+    const replacementRect = {
+      width: 400,
+      height: 900,
+      top: 0,
+      left: 0,
+      right: 400,
+      bottom: 900,
+      x: 0,
+      y: 0,
+      toJSON() {},
+    } satisfies DOMRect;
+    workspaceElement.getBoundingClientRect = () => replacementRect;
+    window.dispatchEvent(new Event('resize'));
+
+    // The first tick commits the geometry-derived screen class and lets
+    // Vue patch the recursive LytNode tree. The executor's own nextTick
+    // continuation then reattaches to the replacement wrapper.
+    await nextTick();
+    await flushPromises();
+    await nextTick();
+
+    const replacementWrapper = wrapper.find('#tree-control-wrapper').element;
+    expect(replacementWrapper).not.toBe(originalWrapper);
+    expect(observedResizeTargets).toContain(replacementWrapper);
+    expect(wrapper.find('#control-panel-summon-btn').exists()).toBe(true);
   });
 });
 
