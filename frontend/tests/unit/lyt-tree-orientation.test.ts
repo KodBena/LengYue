@@ -49,7 +49,6 @@ import { LYT_LANDSCAPE } from '../../src/state/lyt-layout.gen';
 import { LYT_PORTRAIT } from '../../src/state/lyt-layout-portrait.gen';
 import type { LytProgram } from '../../src/state/lyt-layout-types';
 import { interpretLytProgram, lytOrientationToProp } from '../../src/composables/chrome/lyt-program-interpreter';
-import { interpretAppLytProgram } from '../../src/composables/chrome/lyt-app-program-intent';
 import { validateLytProgram } from '../../src/composables/chrome/lyt-program-validation';
 
 function interpretCandidate(program: LytProgram) {

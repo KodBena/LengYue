@@ -42,8 +42,8 @@ function readonlyMap<K, V>(source: ReadonlyMap<K, V>): ReadonlyMap<K, V> {
     entries: () => source.entries(),
     keys: () => source.keys(),
     values: () => source.values(),
-    forEach(callback: (value: V, key: K, map: ReadonlyMap<K, V>) => void) {
-      source.forEach((value, key) => callback(value, key, view));
+    forEach(callback: (value: V, key: K, map: ReadonlyMap<K, V>) => void, thisArg?: unknown) {
+      source.forEach((value, key) => callback.call(thisArg, value, key, view));
     },
     [Symbol.iterator]: () => source[Symbol.iterator](),
   });

@@ -55,6 +55,7 @@ describe('interpretLytProgram — validated source to pure index', () => {
       px: 664,
     });
     expect(intent.widgetDefaultVisible.get('boardRail')).toBe(false);
+    expect('set' in intent.widgetPaths).toBe(false);
   });
 
   it('does not invent Split-child presence/track facts for a direct Exclusive tab payload', () => {
@@ -86,6 +87,12 @@ describe('interpretAppLytProgram — complete App consumption contract', () => {
     expect(intent.tracks.boardRail).toBeDefined();
     expect(intent.tracks.controlPanel).toBeDefined();
     expect(intent.tracks.previewBoard).toBeDefined();
+    expect(Object.keys(intent.presenceClassDefaults).sort()).toEqual([
+      'A_setup',
+      'boardRail',
+      'controlPanel',
+      'previewBoard',
+    ]);
   });
 
   it('refuses a structurally valid generic program that lacks App-required anchors', () => {
