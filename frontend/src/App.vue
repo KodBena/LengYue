@@ -169,10 +169,10 @@ import { getKomi, getRulesetResolution } from './engine/util';
 import { normalizeKomiForRuleset } from './engine/katago/komi-calibration';
 
 import { KATAGO_WS_URL } from './config/env';
-import { usePlayMatch } from './composables/board/usePlayFromPosition';
 import { useEngineResponder } from './composables/board/useEngineResponder';
 import { useBoardMoveRouting } from './composables/board/useBoardMoveRouting';
-import { usePlayVsEngine } from './composables/board/usePlayVsEngine';
+import { usePlayVsEngine, type PlayEngineDialogPort } from './composables/board/usePlayVsEngine';
+import { useEngineMatch, type EngineMatchDialogPort } from './composables/board/useEngineMatch';
 import { useKnownPositionNodes } from './composables/board/useKnownPositionNodes';
 import { useFollowMePonder } from './composables/board/useFollowMePonder';
 
@@ -288,8 +288,8 @@ const controlPanelIdentityKey = computed(() => workspaceIdentityKey(auth.state.v
 const reviewSession = useReviewSession(activeBoardId);
 const mintModalRef = vueRef<InstanceType<typeof MintCardModal> | null>(null);
 const learnPathModalRef = vueRef<InstanceType<typeof LearnPathModal> | null>(null);
-const matchModalRef = vueRef<InstanceType<typeof EngineMatchModal> | null>(null);
-const playModalRef  = vueRef<InstanceType<typeof PlayEngineModal>  | null>(null);
+const matchModalRef = vueRef<EngineMatchDialogPort | null>(null);
+const playModalRef  = vueRef<PlayEngineDialogPort | null>(null);
 
 // "Play vs engine" responder — watches the active board's cursor +
 // games map and fires engine responses at engine-turn nodes inside
@@ -302,61 +302,25 @@ const playModalRef  = vueRef<InstanceType<typeof PlayEngineModal>  | null>(null)
 // trigger contract.
 const engineResponder = useEngineResponder();
 
-// Engine-vs-engine match controls. Lifecycle is independent of the
-// singleton analysis-service: `usePlayMatch.start` opens its own
-// WebSocket via `connectFresh` (matches the proxy's MAX_SESSIONS=256
-// per-connection budget), runs the alternating queries, closes when
-// done or stopped. The Toolbar's MATCH button toggles between
-// "open the modal" (idle) and "request cooperative stop" (running)
-// based on `matchControls.isRunning`.
-const matchControls = usePlayMatch(activeBoardId);
+// Engine-vs-engine modal/session workflow. The coordinator composes
+// the typed modal port with the match-session owner; App supplies only
+// the live URL resolver and localized error presentation. The match
+// runner retains ownership of its own connection and finally cleanup.
+const engineMatch = useEngineMatch({
+  boardIdRef: activeBoardId,
+  dialog: matchModalRef,
+  resolveKatagoUrl: () => store.profile.settings.engine.katago.url || KATAGO_WS_URL,
+  reportFailure: error => pushSystemMessage('error', t('match.failed', { error: error.message })),
+});
 
-function triggerMatch() {
-  if (activeBoardId.value) {
-    matchModalRef.value?.open();
-  }
-}
-
-function handleStartMatch(opts: {
-  numMoves: number;
-  black: { model?: string; maxVisits: number };
-  white: { model?: string; maxVisits: number };
-}) {
-  // Match opens its own WS to the same URL the singleton uses (or
-  // would use after Connect). The `||` (not `??`) is intentional so
-  // an empty-string profile setting falls through to the env-var
-  // default — same convention as analysis-service's `connect()`.
-  const url = store.profile.settings.engine.katago.url || KATAGO_WS_URL;
-  matchControls.start({
-    katagoUrl: url,
-    numMoves: opts.numMoves,
-    black: opts.black,
-    white: opts.white,
-  }).catch((err: Error) => {
-    pushSystemMessage('error', t('match.failed', { error: err.message }));
-  });
-}
-
-function handleStopMatch() {
-  matchControls.stop();
-}
-
-// ── "Play vs Engine" wiring ──────────────────────────────────────────────────
-//
-// Modal surface lives in `PlayEngineModal.vue`; per-board game-root
-// entries live on `BoardState.games` (schema 52). App.vue owns the
-// modal ref and the open trigger, matching the existing modal pattern
-// (MintCardModal, EngineMatchModal, ConfirmLoadModal); the game-session
-// policy (start/end/heads + the synchronous engine kick when the start
-// position is the engine's turn) lives in `usePlayVsEngine`.
-function triggerPlay() {
-  if (activeBoardId.value) {
-    playModalRef.value?.open();
-  }
-}
-
-const { handleStartGame, handleEndGame, activeBoardGameHeadIds } =
-  usePlayVsEngine(engineResponder);
+// "Play vs Engine" workflow. The modal owns its form; usePlayVsEngine
+// owns opening eligibility and per-board game-session policy. The same
+// responder remains shared with useBoardMoveRouting.
+const playVsEngine = usePlayVsEngine({
+  engineResponder,
+  dialog: playModalRef,
+});
+const { activeBoardGameHeadIds } = playVsEngine;
 
 // card-position-annotations Stage B: the known-position highlight set
 // (cache ∩ known-positions) for the active board's tree, passed to
@@ -1341,11 +1305,11 @@ onUnmounted(() => window.removeEventListener('keydown', handleRightPanelSurfaceK
     </MintCardModal>
     <LearnPathModal ref="learnPathModalRef" />
     <ConfirmLoadModal ref="confirmLoadModalRef" />
-    <EngineMatchModal ref="matchModalRef" @start-match="handleStartMatch" />
+    <EngineMatchModal ref="matchModalRef" @start-match="engineMatch.start" />
     <PlayEngineModal
       ref="playModalRef"
-      @start-game="handleStartGame"
-      @end-game="handleEndGame"
+      @start-game="playVsEngine.handleStartGame"
+      @end-game="playVsEngine.handleEndGame"
     />
 
     <div id="main-workspace">
@@ -1482,13 +1446,13 @@ onUnmounted(() => window.removeEventListener('keydown', handleRightPanelSurfaceK
           <template #leaf-A_engine_controls>
             <div class="lyt-toolbar-strip">
               <ToolbarEngineControls
-                :is-match-running="matchControls.isRunning.value"
+                :is-match-running="engineMatch.isRunning.value"
                 :active-surface="rightPanelMode"
                 @toggle-engine="engineControls.toggle"
                 @mint-card="triggerMint"
-                @open-match="triggerMatch"
-                @stop-match="handleStopMatch"
-                @open-play="triggerPlay"
+                @open-match="engineMatch.openDialog"
+                @stop-match="engineMatch.stop"
+                @open-play="playVsEngine.openDialog"
                 @open-learn-path="triggerLearnPath"
                 @open-library="openLibrarySurface"
                 @open-cards="openCardsSurface"

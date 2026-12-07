@@ -20,6 +20,7 @@
  */
 
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { ref } from 'vue';
 
 vi.mock('../../src/services/backend-service', async () => {
   const { fakeBackendService } = await import('../fakes/backend-service');
@@ -36,7 +37,7 @@ vi.mock('../../src/services/analysis-persistence-service', async () => {
   return { analysisPersistenceService: fakeAnalysisPersistenceService };
 });
 
-import { usePlayVsEngine } from '../../src/composables/board/usePlayVsEngine';
+import { usePlayVsEngine, type PlayEngineDialogPort } from '../../src/composables/board/usePlayVsEngine';
 import type { EngineResponderHandle } from '../../src/composables/board/useEngineResponder';
 import { store, addBoard, resetWorkspace } from '../../src/store';
 import { createInitialBoard } from '../../src/store/board-factory';
@@ -52,8 +53,10 @@ function setup() {
   const fireAndAdvanceHead =
     vi.fn<EngineResponderHandle['fireAndAdvanceHead']>().mockResolvedValue(undefined);
   const responder: EngineResponderHandle = { fireAndAdvanceHead };
-  const playVsEngine = usePlayVsEngine(responder);
-  return { board, boardId, playVsEngine, fireAndAdvanceHead };
+  const openDialog = vi.fn();
+  const dialog = ref<PlayEngineDialogPort | null>({ open: openDialog });
+  const playVsEngine = usePlayVsEngine({ engineResponder: responder, dialog });
+  return { board, boardId, playVsEngine, fireAndAdvanceHead, openDialog, dialog };
 }
 
 beforeEach(() => {
@@ -61,6 +64,34 @@ beforeEach(() => {
   resetFakeAnalysisService();
   resetFakeAnalysisPersistenceService();
   resetWorkspace();
+});
+
+describe('usePlayVsEngine.openDialog', () => {
+  it('opens the modal through its narrow port when a board is active', () => {
+    const { playVsEngine, openDialog } = setup();
+
+    playVsEngine.openDialog();
+
+    expect(openDialog).toHaveBeenCalledOnce();
+  });
+
+  it('does nothing when the modal port is unavailable', () => {
+    const { playVsEngine, dialog, openDialog } = setup();
+    dialog.value = null;
+
+    playVsEngine.openDialog();
+
+    expect(openDialog).not.toHaveBeenCalled();
+  });
+
+  it('does nothing when there is no active board', () => {
+    const { playVsEngine, openDialog } = setup();
+    store.boards.splice(0);
+
+    playVsEngine.openDialog();
+
+    expect(openDialog).not.toHaveBeenCalled();
+  });
 });
 
 describe('usePlayVsEngine.handleStartGame', () => {

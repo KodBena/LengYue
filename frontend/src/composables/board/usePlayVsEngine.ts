@@ -15,34 +15,47 @@
  *   - `activeBoardGameHeadIds` is the green-ring head set the tree
  *     widget renders (one NodeId per game session).
  *
- * The modal surface stays in App.vue (`PlayEngineModal` ref + open
- * trigger — template wiring, not policy); the engine responder is
- * injected so the session policy composes with the same handle
- * `useBoardMoveRouting`'s head-trigger uses.
+ * The modal owns its form state; this workflow accepts only its narrow
+ * open() port. The engine responder is injected so the session policy
+ * composes with the same handle used by useBoardMoveRouting.
  *
  * License: Public Domain (The Unlicense)
  */
 
-import { computed, type ComputedRef } from 'vue';
+import { computed, type ComputedRef, type Ref } from 'vue';
 import { activeBoard, mutateBoard } from '../../store';
 import type { NodeId, StoneColor } from '../../types';
 import { engineColorFor, type EngineResponderHandle } from './useEngineResponder';
 
 export interface StartGameOptions {
-  userColor: StoneColor;
-  engineMaxVisits: number;
-  engineModel: string | null;
+  readonly userColor: StoneColor;
+  readonly engineMaxVisits: number;
+  readonly engineModel: string | null;
+}
+
+export interface PlayEngineDialogPort {
+  open(): void;
+}
+
+export interface PlayVsEngineDependencies {
+  readonly engineResponder: EngineResponderHandle;
+  readonly dialog: Ref<PlayEngineDialogPort | null>;
 }
 
 export interface PlayVsEngineHandle {
-  handleStartGame: (opts: StartGameOptions) => void;
-  handleEndGame: (nodeId: NodeId) => void;
-  activeBoardGameHeadIds: ComputedRef<ReadonlySet<NodeId> | undefined>;
+  openDialog(): void;
+  handleStartGame(options: StartGameOptions): void;
+  handleEndGame(nodeId: NodeId): void;
+  readonly activeBoardGameHeadIds: ComputedRef<ReadonlySet<NodeId> | undefined>;
 }
 
 export function usePlayVsEngine(
-  engineResponder: EngineResponderHandle,
+  dependencies: PlayVsEngineDependencies,
 ): PlayVsEngineHandle {
+  function openDialog(): void {
+    if (activeBoard.value) dependencies.dialog.value?.open();
+  }
+
   function handleStartGame(opts: StartGameOptions): void {
     const board = activeBoard.value;
     if (!board) return;
@@ -71,7 +84,7 @@ export function usePlayVsEngine(
     if (board.turn === engineColor) {
       // Self-handling fire-and-forget: fireAndAdvanceHead surfaces
       // its own failures via pushSystemMessage (see its contract).
-      void engineResponder.fireAndAdvanceHead(board.id, startNodeId);
+      void dependencies.engineResponder.fireAndAdvanceHead(board.id, startNodeId);
     }
   }
 
@@ -95,5 +108,5 @@ export function usePlayVsEngine(
     return new Set(Object.values(board.games).map(g => g.currentHeadNodeId));
   });
 
-  return { handleStartGame, handleEndGame, activeBoardGameHeadIds };
+  return { openDialog, handleStartGame, handleEndGame, activeBoardGameHeadIds };
 }
