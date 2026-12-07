@@ -104,6 +104,7 @@ defineExpose({ open });
         form="mint-card-modal-form"
         class="btn-submit"
         :disabled="isSubmitting"
+        @click.prevent="submit"
       >
         {{ isSubmitting ? $t('mint.button.minting') : $t('mint.button.mint') }}
       </button>

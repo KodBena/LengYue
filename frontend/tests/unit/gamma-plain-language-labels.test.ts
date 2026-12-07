@@ -41,8 +41,8 @@ describe('Gamma / a-b coefficient labels are plain language, with notation demot
     expect(messages['mint.field.discountGammaHint']).toContain('γ');
   });
 
-  it('MintCardModal.vue demotes the symbol to a title tooltip on the label', () => {
-    const src = readSrc('src/components/modals/MintCardModal.vue');
+  it('MintCardModalForm.vue demotes the symbol to a title tooltip on the label', () => {
+    const src = readSrc('src/components/modals/MintCardModalForm.vue');
     expect(src).toMatch(/<label :title="\$t\('mint\.field\.discountGammaHint'\)">\{\{\s*\$t\('mint\.field\.discountGamma'\)/);
   });
 
