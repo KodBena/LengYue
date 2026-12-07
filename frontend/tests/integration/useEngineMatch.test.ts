@@ -192,6 +192,27 @@ describe('useEngineMatch execution transitions', () => {
     expect(fixture.reportFailure).not.toHaveBeenCalled();
   });
 
+  it('rejects re-entry while the existing session remains active', async () => {
+    const fixture = setup();
+    fixture.coordinator.start({ ...fixture.options, numMoves: 1 });
+    await flushPromises();
+
+    const activeSocket = MatchWebSocket.last!;
+    fixture.coordinator.start({ ...fixture.options, numMoves: 1 });
+    await flushPromises();
+
+    expect(fixture.coordinator.state.value).toEqual({ kind: 'running' });
+    expect(fixture.reportFailure).toHaveBeenCalledOnce();
+    expect(fixture.reportFailure.mock.calls[0][0]).toBeInstanceOf(Error);
+    expect(MatchWebSocket.last).toBe(activeSocket);
+    expect(activeSocket.sent.filter(query => query.analyzeTurns !== undefined)).toHaveLength(1);
+
+    expect(activeSocket.deliverNext()).toBe(true);
+    await flushPromises();
+    expect(fixture.coordinator.state.value).toEqual({ kind: 'idle' });
+    expect(activeSocket.readyState).toBe(MatchWebSocket.CLOSED);
+  });
+
   it('transitions to stopping, finishes the in-flight turn, and issues no further query', async () => {
     const fixture = setup();
     fixture.coordinator.start({ ...fixture.options, numMoves: 4 });
@@ -227,6 +248,20 @@ describe('useEngineMatch execution transitions', () => {
     expect(fixture.reportFailure).toHaveBeenCalledOnce();
     expect(fixture.reportFailure.mock.calls[0][0]).toBeInstanceOf(Error);
     expect(ws.readyState).toBe(MatchWebSocket.CLOSED);
+
+    // A failed state permits an explicit retry. The retry gets its
+    // own connection and follows the same running -> idle path.
+    fixture.coordinator.start({ ...fixture.options, numMoves: 1 });
+    await flushPromises();
+    const retrySocket = MatchWebSocket.last!;
+    expect(retrySocket).not.toBe(ws);
+    expect(fixture.coordinator.state.value).toEqual({ kind: 'running' });
+    await deliverMoves(retrySocket, 1);
+    await flushPromises();
+
+    expect(fixture.coordinator.state.value).toEqual({ kind: 'idle' });
+    expect(retrySocket.readyState).toBe(MatchWebSocket.CLOSED);
+    expect(fixture.reportFailure).toHaveBeenCalledOnce();
   });
 
   it('requests cooperative stop when the owning effect scope is disposed', async () => {
