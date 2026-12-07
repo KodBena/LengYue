@@ -1171,15 +1171,8 @@ watch(passRequestCount, () => {
   handlePass();
 });
 
-// StatusBar's pass-button enabled state: mirrors `handlePass`'s own
-// no-op arms (transient SR states, REVIEWED) so the button's
-// disabled-ness never lies about what a click would do.
-
-
-// Tightened from `nodeId: string` to `nodeId: NodeId` to match
-// TreeWidget's tightened `select-node` emit signature. The handler
-// now receives the branded type directly; navigateTo (which expects
-// NodeId) is satisfied without a cast.
+// StatusBar receives the exact availability projection from the pass-route
+// owner that also handles both click and keybinding pass commands.
 
 
 // The one persisted active-tab value also drives the promoted Library/Cards

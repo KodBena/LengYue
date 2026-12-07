@@ -81,6 +81,19 @@ describe('useRightPanelNavigation', () => {
     expect(panel.mode.value).toBe('controlPanel');
   });
 
+
+  it('treats unknown persisted tab strings as the control panel with the Settings fallback', () => {
+    store.session.ui.activeTab = 'legacy-control-tab';
+    const panel = mountNavigation();
+
+    expect(panel.mode.value).toBe('controlPanel');
+
+    panel.openLibrarySurface();
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+
+    expect(store.session.ui.activeTab).toBe('settings');
+  });
+
   it('refuses tab ids outside the compiled control-panel vocabulary', () => {
     const panel = mountNavigation();
     const before = store.session.ui.activeTab;

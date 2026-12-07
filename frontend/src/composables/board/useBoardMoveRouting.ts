@@ -164,16 +164,14 @@ export function useBoardMoveRouting(
   }
 
   /**
-   * Pass entry point — mirrors `handleBoardMove`'s branch structure
-   * exactly (same four gating arms: AWAITING_MOVE routes to the
-   * review session's graded pass handler, transient states and
-   * REVIEWED refuse, IDLE/FINISHED is free play), per the pass-support
-   * design's "pass routing in useBoardMoveRouting" touched-file entry.
-   * Unlike `handleBoardMove`, a pass never triggers the "play vs
-   * engine" responder from a game head — passing off a head is a
-   * legitimate move that should still fire the engine's reply the
-   * same way a placed stone does, so the same head-capture/advance
-   * shape is reproduced here rather than skipped.
+   * Pass entry point. The exhaustive `passRouteFor` resolver is the sole
+   * interpretation of ReviewStatus for both this command and `canPass`;
+   * graded, free-play and blocked routes therefore cannot drift apart.
+   *
+   * Unlike `handleBoardMove`, a pass never triggers the "play vs engine"
+   * responder from a game head — passing off a head is a legitimate move
+   * that should still fire the engine's reply the same way a placed stone
+   * does, so the same head-capture/advance shape is reproduced here.
    */
   function handlePass(): void {
     const route = passRouteFor(reviewSession.state.value);

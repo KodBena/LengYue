@@ -153,8 +153,7 @@ beforeEach(() => {
   resetWorkspace();
 });
 
-// ── AWAITING_MOVE: the graded path, never free play ─────────────────────────
-
+// ── Pass availability and graded/free-play routing ─────────────────────────
 
 describe('useBoardMoveRouting — pass availability shares command disposition', () => {
   it.each([
