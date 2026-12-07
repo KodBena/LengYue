@@ -37,7 +37,7 @@ function fakeSync(): WorkspaceRecoveryPort {
 const BLOB_VERSION = 77;
 const APP_VERSION = 75;
 
-function mountHost(sync: SyncService): VueWrapper {
+function mountHost(sync: WorkspaceRecoveryPort): VueWrapper {
   const Host = defineComponent({
     components: { WorkspaceRecoveryGate, AppConfirmDialog },
     setup() {
