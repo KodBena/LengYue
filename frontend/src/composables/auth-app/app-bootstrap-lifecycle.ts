@@ -19,6 +19,11 @@ type AppBootstrapState =
   | { readonly kind: 'loading-tags'; readonly connection: SyncServiceConnection }
   | { readonly kind: 'ready'; readonly connection: SyncServiceConnection }
   | {
+      readonly kind: 'tag-publication-failed';
+      readonly connection: SyncServiceConnection;
+      readonly cause: unknown;
+    }
+  | {
       readonly kind: 'tag-load-failed';
       readonly connection: SyncServiceConnection;
       readonly cause: unknown;
@@ -100,7 +105,12 @@ export function createAppBootstrapLifecycle(
 
     // Publication is deliberately outside the fetch catch: a store-write
     // failure is not misclassified as a recoverable tag-network failure.
-    ports.publishTagNames(names);
+    try {
+      ports.publishTagNames(names);
+    } catch (cause) {
+      state = { kind: 'tag-publication-failed', connection, cause };
+      throw cause;
+    }
     state = { kind: 'ready', connection };
   }
 
@@ -115,6 +125,7 @@ export function createAppBootstrapLifecycle(
       case 'loading-tags':
       case 'ready':
       case 'tag-load-failed':
+      case 'tag-publication-failed':
         connection = previous.connection;
         break;
       case 'idle':
