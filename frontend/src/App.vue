@@ -1828,7 +1828,7 @@ onUnmounted(() => window.removeEventListener('keydown', handleRightPanelSurfaceK
               role="alert"
             >
               <span class="save-banner-text">{{ $t('app.workspace.saveFailed') }}</span>
-              <button class="action-btn-large" style="width: auto; padding-left: var(--space-tight); padding-right: var(--space-tight);" @click="sync.retrySave()">
+              <button class="action-btn-large" style="width: auto; padding-left: var(--space-tight); padding-right: var(--space-tight);" @click="recovery.retrySave()">
                 {{ $t('app.workspace.retry') }}
               </button>
             </div>
@@ -1962,7 +1962,7 @@ onUnmounted(() => window.removeEventListener('keydown', handleRightPanelSurfaceK
         role="alert"
       >
         <p>{{ $t('app.workspace.loadFailed') }}</p>
-        <button class="action-btn-large" style="width: auto; padding-left: var(--space-loose); padding-right: var(--space-loose);" @click="sync.retryHydrate()">
+        <button class="action-btn-large" style="width: auto; padding-left: var(--space-loose); padding-right: var(--space-loose);" @click="recovery.retryHydrate()">
           {{ $t('app.workspace.retry') }}
         </button>
       </div>
