@@ -1,6 +1,7 @@
 /**
  * src/composables/auth-app/useWorkspaceRecovery.ts
- * Wiring for the future-version workspace-recovery UI (work item
+ * App-level workspace load/save recovery-action wiring, including the
+ * future-version workspace-recovery UI (work item
  * `next-futureblob-recovery`, ratified program row 1937, incident
  * row 1942 — see `.claude/dispatch-reports/next-futureblob-recovery.md`
  * for the closure statement).
