@@ -30,7 +30,7 @@
  * License: Public Domain (The Unlicense)
  */
 
-import type { ComputedRef } from 'vue';
+import { computed, type ComputedRef } from 'vue';
 import {
   store,
   activeBoard,
@@ -60,12 +60,42 @@ export interface BoardMoveRoutingHandle {
   handleBoardMove: (x: number, y: number) => void;
   handlePass: () => void;
   handlePastePv: (pv: PvMove[]) => void;
+  /** Availability is projected from the same route disposition handlePass executes. */
+  canPass: ComputedRef<boolean>;
+}
+
+type PassRoute =
+  | { readonly kind: 'graded' }
+  | { readonly kind: 'free-play' }
+  | { readonly kind: 'blocked' };
+
+/**
+ * One exhaustive interpretation of ReviewStatus for the pass command.
+ * Both the button's enabled state and handlePass consume this result, so
+ * availability cannot drift from execution policy.
+ */
+function passRouteFor(status: ReviewStatus): PassRoute {
+  switch (status) {
+    case 'AWAITING_MOVE':
+      return { kind: 'graded' };
+    case 'IDLE':
+    case 'FINISHED':
+      return { kind: 'free-play' };
+    case 'LOADING':
+    case 'ANALYZING':
+    case 'REVIEWED':
+      return { kind: 'blocked' };
+  }
+
+  const unreachable: never = status;
+  return unreachable;
 }
 
 export function useBoardMoveRouting(
   reviewSession: ReviewSessionGate,
   engineResponder: EngineResponderHandle,
 ): BoardMoveRoutingHandle {
+  const canPass = computed(() => passRouteFor(reviewSession.state.value).kind !== 'blocked');
   function handleBoardMove(x: number, y: number): void {
     // AWAITING_MOVE: route to the review session's single-move
     // handler. The session enforces N-move discipline and grades
@@ -146,14 +176,10 @@ export function useBoardMoveRouting(
    * shape is reproduced here rather than skipped.
    */
   function handlePass(): void {
-    if (reviewSession.state.value === 'AWAITING_MOVE') {
+    const route = passRouteFor(reviewSession.state.value);
+    if (route.kind === 'blocked') return;
+    if (route.kind === 'graded') {
       void reviewSession.processUserPass();
-      return;
-    }
-    if (isReviewTransientState(reviewSession.state.value)) {
-      return;
-    }
-    if (reviewSession.state.value === 'REVIEWED') {
       return;
     }
     if (!activeBoard.value) return;
@@ -217,5 +243,5 @@ export function useBoardMoveRouting(
     }
   }
 
-  return { handleBoardMove, handlePass, handlePastePv };
+  return { handleBoardMove, handlePass, handlePastePv, canPass };
 }

@@ -99,4 +99,15 @@ describe('useNavigation — canGoPrev / canGoNext (move-nav disabled state)', ()
     expect(nav.canGoPrev.value).toBe(true);
     expect(nav.canGoNext.value).toBe(false);
   });
+  it('nav.goTo() selects the requested existing tree node through the same navigation owner', () => {
+    const board = boardWithFork();
+    addBoard(board);
+    const target = board.nodes[board.rootNodeId].children[0];
+
+    const nav = useNavigation();
+    nav.goTo(target);
+
+    expect(board.currentNodeId).toBe(target);
+  });
+
 });
