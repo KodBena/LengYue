@@ -47,7 +47,17 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { LYT_LANDSCAPE } from '../../src/state/lyt-layout.gen';
 import { LYT_PORTRAIT } from '../../src/state/lyt-layout-portrait.gen';
-import { buildLytProgramIndex, lytOrientationToProp } from '../../src/composables/chrome/useLytProgramIndex';
+import type { LytProgram } from '../../src/state/lyt-layout-types';
+import { interpretLytProgram, lytOrientationToProp } from '../../src/composables/chrome/lyt-program-interpreter';
+import { validateLytProgram } from '../../src/composables/chrome/lyt-program-validation';
+
+function interpretCandidate(program: LytProgram) {
+  const validation = validateLytProgram(program);
+  if (validation.kind === 'failure') {
+    throw new Error(validation.error.map((issue) => issue.message).join('; '));
+  }
+  return interpretLytProgram(validation.value);
+}
 
 describe('lytOrientationToProp — pure axis -> TreeWidget prop mapping', () => {
   it("maps 'h' to 'horizontal'", () => {
@@ -60,13 +70,13 @@ describe('lytOrientationToProp — pure axis -> TreeWidget prop mapping', () => 
 
 describe("the compiled programs' own tree leaf orientation (row 2310, P2d)", () => {
   it("LYT_LANDSCAPE's tree leaf orientation is 'v' today (unanimous, byte-identical to pre-P2d)", () => {
-    const leaf = buildLytProgramIndex(LYT_LANDSCAPE).leafNodes['tree'];
+    const leaf = interpretCandidate(LYT_LANDSCAPE).leafNodes.get('tree');
     expect(leaf, 'no "tree" leaf resolved in LYT_LANDSCAPE').toBeDefined();
     expect(leaf!.orientation).toBe('v');
   });
 
   it("LYT_PORTRAIT's tree leaf orientation is 'h' today (P2d's own derived flip, v -> h)", () => {
-    const leaf = buildLytProgramIndex(LYT_PORTRAIT).leafNodes['tree'];
+    const leaf = interpretCandidate(LYT_PORTRAIT).leafNodes.get('tree');
     expect(leaf, 'no "tree" leaf resolved in LYT_PORTRAIT').toBeDefined();
     expect(leaf!.orientation).toBe('h');
   });
@@ -74,6 +84,7 @@ describe("the compiled programs' own tree leaf orientation (row 2310, P2d)", () 
   it('App.vue wires activeTreeOrientation through to TreeWidget\'s orientation prop', () => {
     const app = readFileSync(resolve(process.cwd(), 'src/App.vue'), 'utf-8');
     expect(app).toContain(':orientation="activeTreeOrientation"');
-    expect(app).toContain("leafNodes['tree']");
+    expect(app).toContain('activeLytProgramIntent.value.treeOrientation');
+    expect(app).toContain('interpretAppLytProgram');
   });
 });

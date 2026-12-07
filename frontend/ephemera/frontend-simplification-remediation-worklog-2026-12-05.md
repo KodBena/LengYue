@@ -1,7 +1,13 @@
 ## Resume here
 
 - Repository: KodBena/LengYue.
-- **Current completed work unit:** WU-09 — DistributionChart decomposition. **Next:** WU-10 — HeatmapChart decomposition.
+- **Current completed work unit:** WU-10 — HeatmapChart decomposition. **Current active unit:** WU-11 — LYT program model and pure interpretation (draft PR #535). **Next after WU-11:** WU-12 — LYT layout execution and effect ownership.
+- **WU-10 PR:** [#534](https://github.com/KodBena/LengYue/pull/534), merged into `main` on 2026-12-06 using GitHub's normal merge-commit method.
+- **WU-10 merge commit:** `9f8bc28bb7ec9059c38439018e9722a8322f7ec8`.
+- **WU-10 exact-head CI:** [run #218](https://github.com/KodBena/LengYue/actions/runs/47658913157) passed on `5e7bdb2ea7466f891b89d2a8d22c47bea51ce68f`: both VM User Timing modes, request-counter contract, full configured Vitest (**326 files passed / 3 skipped; 3,904 tests passed / 8 skipped**), typecheck, lint, and production build.
+- **WU-10 post-merge CI:** [run #220](https://github.com/KodBena/LengYue/actions/runs/47660178127) passed on merge commit `9f8bc28bb7ec9059c38439018e9722a8322f7ec8`.
+- **WU-10 maintainer SPA review:** the maintainer reported that tests pass and the SPA behaves as expected; this is recorded as a maintainer report, not a local browser session performed by this assistant.
+- **WU-10 performance evidence:** render-count and no-synchronous-layout-read witnesses passed. No live before/after profile was produced, so no quantitative performance improvement or latency non-regression claim is made.
 - **WU-09 PR:** [#533](https://github.com/KodBena/LengYue/pull/533), merged into `main` on 2026-12-06.
 - **Merge commit:** `6df6a41a10933d3f03a3d398a632131d33112261`. It has the expected two parents: pre-merge `main` `a14a72486d3b41dc54ca7bccace82bfc2ce3a337` and exact PR head `e259f256512ed2998e4a5729dd872e2a5184a9d0`. All 13 PR commits are retained; GitHub used a normal merge commit, with no squash, rebase, force-push, or history rewrite.
 - **Exact PR-head CI:** [run #206](https://github.com/KodBena/LengYue/actions/runs/47654254638) passed on `e259f256512ed2998e4a5729dd872e2a5184a9d0`, including the configured VM User Timing checks, request-counter contract, full configured Vitest suite, typecheck, lint, and production build.
@@ -10,7 +16,7 @@
 - **Maintainer functional report:** the maintainer reports no regression in real use. This is a maintainer report, not a browser session performed by this assistant.
 - **Performance backlog:** retain `distribution-nav-range` and `perf/frontend-WU-09-distribution-baseline`. The scenario is not a valid chart-path witness: moves complete while the engine query is active, but the scenario ends with no analysis visibly rendered or apparently received on the target board, and the intended Distributions panel is not reliably active. The root cause is unknown and may predate the fixture addition. The maintainer vetoed paired measurement as a WU-09 gate; investigate the scenario separately as recorded below and in work-order §7. Do not claim this fixture currently exercises the charts.
 - **Work-order status:** WU-09 is marked `[x]` after its source witnesses, current-head CI, maintainer review, merge, and post-merge CI passed. The performance investigation remains backlogged and does not block the next unit.
-- WU-01 through WU-08 and their chronological execution records are retained below.
+- WU-01 through WU-09 and their chronological execution records are retained below.
 
 ## Chronology
 
@@ -603,3 +609,61 @@
 - **Documentation correction:** qualified the scenario header, helper/registry comments, and `frontend/FILES.md` to describe a sub-tab request rather than a guaranteed activation/render. The comments make no new claim about the cause of the fixture failure. No runtime scenario behavior was changed and the fixture was not deleted.
 - **Completion:** work-order WU-09 is marked `[x]`. Its pure projection/option tests, mounted chart-contract transition witness, source-size review, production build, exact-head CI, maintainer real-use review, merge, and post-merge CI are complete. The performance fixture diagnosis is an explicit separate backlog item, not an unrecorded deferral or a WU-09 gate. Earlier draft/pending statements above are historical checkpoints superseded by this closeout.
 
+
+
+### 2026-12-06 — WU-10 complete: HeatmapChart decomposition merged
+
+- Merged PR #534 into main using GitHub's normal merge-commit method.
+- Merge commit: 9f8bc28bb7ec9059c38439018e9722a8322f7ec8.
+- Exact PR-head hosted verification: frontend-static-ci run #218 passed on 5e7bdb2ea7466f891b89d2a8d22c47bea51ce68f: both VM User Timing modes, request-counter signal contract, full configured Vitest (326 files passed / 3 skipped; 3,904 tests passed / 8 skipped), typecheck, lint, and production build.
+- Post-merge verification: frontend-static-ci run #220 passed on merge commit 9f8bc28bb7ec9059c38439018e9722a8322f7ec8.
+- Maintainer functional report: the maintainer reports tests pass and the SPA behaves as expected. This closes the manual review items for heatmap rendering, cell interaction, interval-summary consistency, and resize behavior; it is not represented as a browser session performed by this assistant.
+- Performance evidence boundary: the deterministic render-count and no-synchronous-layout-read witnesses passed. No live desktop/browser before-and-after profile was captured, so this closeout makes no quantitative performance-improvement or latency non-regression claim.
+- Completion: implementation, semantic projection/event boundaries, behavior witnesses, source documentation, maintainer review, merge, and post-merge CI are complete. WU-10 is marked [x] in the authoritative work order.
+
+### 2026-12-07 — WU-11 started: LYT program model and pure interpretation
+
+- Branch/base: refactor/frontend-WU-11-lyt-program-interpretation, created from exact main head bc6d6ce406f1d15087afa8b0c2ecbce36025e883. No existing ref or history was rewritten.
+- Source boundary discovered: .lyt concrete syntax is parsed, AST-loaded, and structurally checked by research/lyt/parser.py, loader.py, and wellformed.py; research/lyt/emit_layout_tree.py emits the typed TypeScript LytProgram. The SPA is not a second language parser. WU-11 validates the frontend runtime representation that the Vue realization consumes.
+- Baseline: useLytProgramIndex.ts accepted any LytProgram and built mutable Record<string, ...> lookups. Assigning widgetPaths[node.widget] = path silently selected the last node for a duplicate identity. The App also owned required anchor/track lookup, DOM-id construction, orientation mapping, and class-specific presence projection.
+- (a) Type/contract answer: the generalized class is an unvalidated program whose keys and structural addresses are assumed unique and coherent. LytProgramCandidate -> Result<ValidatedLytProgram, LytProgramIssue[]> -> LytProgramIntent -> AppLytProgramIntent makes validation a required stage. Only validateLytProgram can mint the opaque ValidatedLytProgram; the validator checks identity/path uniqueness and ancestry, presence flags, geometry, orientation, demotion, and Exclusive tab/default relationships. It returns an immutable deep-cloned snapshot, so later caller mutation cannot invalidate the minted stage. The generic interpreter accepts only the validated type and exposes readonly map façades; the App resolver refuses missing or wrongly-kinded anchors, tracks, presence defaults, and DOM-path collisions.
+- (b) Operational lapse: the generated LytProgram type encoded node shapes but not the uniqueness and App-consumption invariants on which the old record-building index relied. The walker had no validation stage, and current-program tests did not prove that a malformed candidate was rejected before interpretation. App.vue also owned App-specific resolution.
+- Implementation: added lyt-program-validation-rules.ts, lyt-program-validation-walk.ts, lyt-program-validation.ts, lyt-program-interpreter.ts, and lyt-app-program-intent.ts (all [B1], all entered in frontend/FILES.md). Replaced useLytProgramIndex.ts; App.vue now consumes a single AppLytProgramIntent. The layout executor, DOM effects, observer ownership, scheduling, and store mutation remain for WU-12.
+- Behavior witnesses: validator tests cover both emitted screen-class programs, permitted non-contiguous source paths, duplicate identities/paths, non-descendant paths, numeric boundaries, Exclusive default/tab integrity, and immutable snapshot ownership. Interpreter tests cover every node variant in the real generated programs, direct Exclusive tab semantics, widget/track/presence indexing, the full App intent for both screen classes, and refusal of a generic program missing App-required anchors. Existing independent path-identity and orientation witnesses were migrated to the validated interface.
+- Performance calibration: interpretAppLytProgram is evaluated when the active screen class changes; the new traversal is not added to a frame- or packet-driven path. WU-11 therefore does not structurally change the hot-path behavior named in work-order section 7. No performance claim is made and no profile is represented as having been captured.
+- Verification boundary: this execution context has no repository checkout, so no local test/typecheck/lint/build command is claimed. Draft PR #535 is the hosted verification path. The WU-11 work-order checkbox remains [ ] pending final-head CI, maintainer review, merge, and post-merge verification.
+
+
+### 2026-12-07 — WU-11 first hosted-suite failure and contract correction
+
+- **Observed failure:** PR-head frontend-static-ci run #222 on a4b1052dd0c2150ed9a49bda8aa3c2ff0637f2e2 failed in the full Vitest suite. The first causal runtime error in the job log was ReferenceError: lytParentPath is not defined in App.vue's root-split layout computation. Repeated useFollowMePonder: already installed messages were setup cascades after that App setup failure, not independent causes.
+- **(a) Type/contract answer:** the generalized class was App composition depending on a derived path fact without receiving it as part of the complete App layout intent. The App contract now carries treeParent and treeGrandparent alongside tree, and carries the corresponding sideColumn root-child track. The resolver derives and verifies those relationships from the validated program. App.vue consumes these named outputs rather than independently calling lytParentPath and searching the root tree. Thus a missing root side-column track is a structured missing-required-track refusal at interpretation time, not an undefined lookup or an unimported helper at runtime.
+- **(b) Operational lapse:** when replacing the old index import, the App's two remaining lytParentPath(lytParentPath(treePanelPath)) call sites were not included in the post-edit dependency search. The initial CI run exposed the missed references. The corrective change removes those helper calls from App.vue, extends AppLytProgramIntent with parent/grandparent path and side-column track facts, and adds tests that pin both path relations and the resolved track.
+- **Verification:** run #222 was not green and is not represented as a pass. Run #223 was triggered on the intermediate head af1d21f; the corrective commit below triggers a fresh full run on the final head. No local commands are claimed because this execution context has no checkout.
+
+
+### 2026-12-07 — WU-11 screen-class-specific root-split contract correction
+
+- **Observed failure:** PR-head frontend-static-ci run #224 on 949b4c20a58ba736478d7c90a044d245419d44f3 failed in the full Vitest suite. The App resolver assumed the tree's grandparent path always named a direct child of the root Split. That is true for landscape (tree path 2.3.0, root side-column path 2) but false for portrait (tree path 5.0, whose parent is 5 and whose grandparent is the root path '').
+- **(a) Type/contract answer:** the App's root-split policy varies by screen class and must be represented as a discriminated union. AppLytRootSplitIntent now has a landscape variant carrying a validated board-priority-clamp side-column path/track, and a portrait variant with no side-column root override. The landscape resolver refuses a missing or wrong-kind root child; the portrait resolver does not invent a side-column track. App.vue branches on this typed intent rather than conflating the portrait root Split with a root child.
+- **(b) Operational lapse:** the initial App intent projection was derived from the landscape tree's nesting and was not checked against the portrait program's different, shallower tree path before being made mandatory. The dual-program tests were already present but did not yet assert the class-specific root-split shape. The corrective test now checks the landscape side-column path/track relationship and the portrait no-side-column variant explicitly.
+- **Verification:** run #224 was not green and is not represented as a pass. Run #225 was triggered on head 48bc2d5; this corrective commit triggers a fresh full CI run on the next head. No local commands are claimed because this execution context has no checkout.
+
+
+### 2026-12-07 — WU-11 hosted typecheck failure and nominal-brand correction
+
+- **Observed verification:** PR-head frontend-static-ci run #226 on cb28db45ebf2d4895d0aaec6f60471993f3559c7 passed the full configured Vitest suite (**328 files passed / 3 skipped; 3,926 tests passed / 8 skipped**) but failed at TypeScript build mode before lint/build.
+- **(a) Type/contract answer:** each opaque stage is distinguished by a unique-symbol property whose value is the literal type true. The constructor must preserve that witness as true, not widen it to boolean. The three stage constructors now use a const literal for their symbol marker, preserving the nominal brand required by ValidatedLytProgram, LytProgramIntent, and AppLytProgramIntent.
+- **(b) Operational lapse:** object construction was inspected structurally but the actual vue-tsc -b gate had not been run before the first PR push. Object.freeze's inferred return type widened the computed symbol properties despite the interface requiring the literal true; hosted typecheck caught the mismatch.
+- **Verification:** run #226 is not represented as a pass; its Vitest suite passed and its typecheck failed for the three brand marker widenings. The following commit addresses those exact diagnostics and triggers a new exact-head run. No local command is claimed because this execution context has no checkout.
+
+
+### 2026-12-07 — WU-11 exact-code-head hosted verification passed
+
+- **PR:** draft [#535](https://github.com/KodBena/LengYue/pull/535), branch refactor/frontend-WU-11-lyt-program-interpretation.
+- **Verified code head:** 118d5d34fe4d68ce3fb111302ee1c24ca3c04b4e.
+- **Exact-head hosted workflow:** [frontend-static-ci run #227](https://github.com/KodBena/LengYue/actions/runs/47721118665) passed on that exact head. Both VM User Timing modes, request-counter signal contract, full configured Vitest suite (**328 files passed / 3 skipped; 3,926 tests passed / 8 skipped**), TypeScript build-mode typecheck, ESLint, and production build all passed.
+- **Build note:** Vite emitted its existing chunk-size advisory for large production chunks; the production build itself completed successfully.
+- **Implementation state:** the final App contract is class-discriminated. Landscape carries the tree side-column's root path and validated board-priority-clamp track; portrait has no such root-side-column override. All three opaque stage markers retain literal-true unique-symbol brands under TypeScript.
+- **Verification boundary:** hosted CI is exact-head evidence. No local command or manual SPA/browser session was performed by this execution context. Maintainer SPA review remains outstanding; no quantitative performance claim is made.
+- **Completion state:** WU-11's implementation and CI gates are green, but the work-order checkbox remains [ ] until maintainer review, merge, and post-merge verification agree. PR #535 remains draft pending that review.

@@ -259,7 +259,7 @@ Each work unit has a completion checkbox immediately below its heading. An unche
 
 **Scope:** the LYT program interpretation region currently embedded in App.vue (approximately the former lines 460–1254 at the baseline SHA; re-identify against the live file).
 
-**Design contract:** define the language/program types and the stages of interpretation explicitly. Distinguish unparsed input, validated program, and executable layout intent using types so downstream operations cannot accept invalid or partially interpreted values. The pure transformation layer must take explicit inputs and return a typed result; errors must identify invalid input rather than silently defaulting.
+**Design contract:** the Python research pipeline remains the sole .lyt concrete-syntax parser, AST loader, and language well-formedness authority. The SPA receives its emitted, structurally typed LytProgram candidate, validates frontend realization invariants into an opaque ValidatedLytProgram, then interprets that value into a typed LytProgramIntent/AppLytProgramIntent. Downstream App wiring accepts only the validated/interpreted stages; the pure boundary returns structured failures rather than silently defaulting.
 
 **Do:** separate pure interpretation/validation from Vue state and DOM effects. The session must discover the actual stages from the full source; names and file split are not prescribed in advance. Keep Go/domain-bound concerns in their proper band and record the intended band for new modules.
 
