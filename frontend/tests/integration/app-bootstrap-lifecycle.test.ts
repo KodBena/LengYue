@@ -86,14 +86,12 @@ describe('App bootstrap lifecycle', () => {
     }));
 
     await lifecycle.start();
-
     expect(events).toEqual([
       'authenticate',
       'connect',
       'load-tags',
       'publish:life-and-death,tesuji',
     ]);
-
     lifecycle.dispose();
     expect(connection.dispose).toHaveBeenCalledTimes(1);
     expect(autoSave.stop).toHaveBeenCalledTimes(1);
@@ -109,13 +107,10 @@ describe('App bootstrap lifecycle', () => {
     }));
 
     await expect(lifecycle.start()).resolves.toBeUndefined();
-
     expect(reportTagLoadFailure).toHaveBeenCalledTimes(1);
     expect(reportTagLoadFailure).toHaveBeenCalledWith(failure);
     expect(connection.dispose).not.toHaveBeenCalled();
-
     lifecycle.dispose();
-
     expect(connection.dispose).toHaveBeenCalledTimes(1);
     expect(autoSave.stop).toHaveBeenCalledTimes(1);
   });
@@ -134,7 +129,6 @@ describe('App bootstrap lifecycle', () => {
     await expect(lifecycle.start()).rejects.toBe(failure);
     expect(connectSync).not.toHaveBeenCalled();
     expect(loadTagNames).not.toHaveBeenCalled();
-
     lifecycle.dispose();
     expect(autoSave.stop).toHaveBeenCalledTimes(1);
     expect(connection.dispose).not.toHaveBeenCalled();
@@ -151,7 +145,6 @@ describe('App bootstrap lifecycle', () => {
 
     await expect(lifecycle.start()).rejects.toBe(failure);
     expect(loadTagNames).not.toHaveBeenCalled();
-
     lifecycle.dispose();
     expect(autoSave.stop).toHaveBeenCalledTimes(1);
     expect(connection.dispose).not.toHaveBeenCalled();
@@ -170,13 +163,11 @@ describe('App bootstrap lifecycle', () => {
 
     const starting = lifecycle.start();
     expect(connectSync).not.toHaveBeenCalled();
-
     lifecycle.dispose();
     lifecycle.dispose();
     authentication.resolve();
 
     await expect(starting).resolves.toBeUndefined();
-
     expect(connectSync).not.toHaveBeenCalled();
     expect(loadTagNames).not.toHaveBeenCalled();
     expect(autoSave.stop).toHaveBeenCalledTimes(1);
@@ -195,14 +186,11 @@ describe('App bootstrap lifecycle', () => {
     const starting = lifecycle.start();
     await Promise.resolve();
     expect(connection.dispose).not.toHaveBeenCalled();
-
     lifecycle.dispose();
     expect(connection.dispose).toHaveBeenCalledTimes(1);
     expect(autoSave.stop).toHaveBeenCalledTimes(1);
-
     tagRequest.resolve(['late-tag']);
     await expect(starting).resolves.toBeUndefined();
-
     expect(publishTagNames).not.toHaveBeenCalled();
     expect(connection.dispose).toHaveBeenCalledTimes(1);
     expect(autoSave.stop).toHaveBeenCalledTimes(1);
@@ -223,7 +211,6 @@ describe('App bootstrap lifecycle', () => {
     tagRequest.reject(new Error('late network failure'));
 
     await expect(starting).resolves.toBeUndefined();
-
     expect(reportTagLoadFailure).not.toHaveBeenCalled();
     expect(connection.dispose).toHaveBeenCalledTimes(1);
   });
@@ -239,7 +226,6 @@ describe('App bootstrap lifecycle', () => {
     }));
 
     await expect(lifecycle.start()).rejects.toBe(publicationFailure);
-
     expect(reportTagLoadFailure).not.toHaveBeenCalled();
     lifecycle.dispose();
     expect(connection.dispose).toHaveBeenCalledTimes(1);
@@ -258,7 +244,6 @@ describe('App bootstrap lifecycle', () => {
     }));
 
     await lifecycle.start();
-
     expect(loadTagNames).not.toHaveBeenCalled();
     expect(connection.dispose).toHaveBeenCalledTimes(1);
     expect(autoSave.stop).toHaveBeenCalledTimes(1);
@@ -273,7 +258,6 @@ describe('App bootstrap lifecycle', () => {
 
     await lifecycle.start();
     lifecycle.dispose();
-
     expect(connection.dispose).toHaveBeenCalledTimes(1);
     expect(autoSave.stop).toHaveBeenCalledTimes(1);
   });
@@ -290,7 +274,6 @@ describe('App bootstrap lifecycle', () => {
     }));
 
     await expect(lifecycle.start()).resolves.toBeUndefined();
-
     expect(connection.dispose).toHaveBeenCalledTimes(1);
     expect(autoSave.stop).toHaveBeenCalledTimes(1);
   });
@@ -306,7 +289,6 @@ describe('App bootstrap lifecycle', () => {
     await Promise.resolve();
 
     await expect(lifecycle.start()).rejects.toThrow('Cannot start from phase "loading-tags".');
-
     lifecycle.dispose();
     tagRequest.resolve([]);
     await starting;
