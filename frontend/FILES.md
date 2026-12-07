@@ -263,7 +263,7 @@ frontend/src/
 │   │   ├── useAppBootstrap.ts         [B3]  Cold-start wiring: auth → sync hydrate → domain inits → tag fetch → known-positions hydrate (on every authenticated flip-in, not just cold start). Band-mixed by role (imports analysis-service, qEUBO, the keybindings catalog); tagged like App.vue — wiring, not a B1 substrate.
 │   │   ├── useAuth.ts                 [B1]  AuthState SSOT; wraps api-client auth methods; JWT synchronisation.
 │   │   ├── useMetadata.ts             [B3]  SGF root properties → UI metadata (gameName ladder, players, dates).
-│   │   ├── useWorkspaceRecovery.ts    [B1]  App-level workspace recovery wiring: routes failed-load/save retries to SyncService, exposes non-destructive `continueOnDefaults()`, and owns the mandatory destructive-reset confirmation shared by `WorkspaceRecoveryGate.vue` and the suppressed-save banner.
+│   │   ├── useWorkspaceRecovery.ts    [B1]  App-level workspace recovery wiring over a narrow `WorkspaceRecoveryPort`: routes failed-load/save retries to SyncService, exposes non-destructive `continueOnDefaults()`, and owns destructive-reset confirmation shared by the gate and suppressed-save banner.
 │   │   └── workspace-identity-key.ts  [B1]  Derives a stable per-identity remount key from `username` (App.vue binds it as the control-panel `:key`) so an auth flip can't let user B inherit user A's component-instance data — the tenancy leak `resetWorkspace`'s module-cache registry can't reach. Identity-keyed remount is domain-free.
 │   │
 │   ├── board/                                Board-surface composables. Mostly B3.
