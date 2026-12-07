@@ -1,15 +1,17 @@
 ## Resume here
 
 - Repository: KodBena/LengYue.
-- **Current completed work unit:** WU-11 — LYT program model and pure interpretation.
-- **Current active work unit:** WU-12 — LYT layout execution and effect ownership.
-- **Next unit after WU-12:** WU-13 (per the authoritative work order).
-- **Current main head:** `502da1e63307ffe4d8504e08db5202e000870a7f` (WU-11 closeout documentation merge; implementation merge is `dffef50db8717b58f69b65d73cf7537e8db591a8`).
-- **Post-merge verification:** frontend-static-ci run [#47725599560](https://github.com/KodBena/LengYue/actions/runs/47725599560) passed on the WU-11 implementation merge commit.
+- **Current completed work unit:** WU-12 — LYT layout execution and effect ownership.
+- **Current active work unit:** WU-13 — App engine/session/modal coordination.
+- **Next unit after WU-13:** WU-14 — App bootstrap and workspace recovery (per the authoritative work order).
+- **Current main head:** `ce89f6f7db453645c139616c475cf2bea90bc75d` (WU-12 implementation merge commit).
+- **Post-merge verification:** frontend-static-ci run [#47729419935](https://github.com/KodBena/LengYue/actions/runs/47729419935) passed on the WU-12 merge commit.
+- **WU-12 PR:** [#537](https://github.com/KodBena/LengYue/pull/537), merged by normal merge commit. The maintainer reports the SPA works and no perceptible performance regression; paired quantitative profiling was not performed, and no quantitative performance claim is made. WU-12 is complete and checked [x].
+- **WU-12 merge:** `ce89f6f7db453645c139616c475cf2bea90bc75d`; first parent `502da1e63307ffe4d8504e08db5202e000870a7f`, second parent `496a1ad8144322e8db972a74ad591c90a8f63cca`.
+- **WU-12 exact implementation-head CI:** run [#47728182528](https://github.com/KodBena/LengYue/actions/runs/47728182528) passed on `496a1ad8144322e8db972a74ad591c90a8f63cca`: 329 Vitest files passed / 3 skipped (3,934 tests passed / 8 skipped), both VM User Timing modes, request-counter contract, typecheck, lint, and production build.
 - **WU-11 PR:** [#535](https://github.com/KodBena/LengYue/pull/535), merged by normal merge commit; maintainer reports the SPA works as expected. WU-11 is complete and checked [x].
 - **WU-11 closeout docs:** [PR #536](https://github.com/KodBena/LengYue/pull/536), merged by normal merge commit.
-- **WU-12 branch/base:** `refactor/frontend-WU-12-lyt-layout-execution`, created from main at `502da1e63307ffe4d8504e08db5202e000870a7f`. Scope is effectful LYT layout application extracted from App.vue. WU-05 is complete and supplies the shared typed ResizeObserver owner; preserve its single-/multi-target contracts.
-- **WU-12 PR:** draft [#537](https://github.com/KodBena/LengYue/pull/537), current implementation head `30b9ed5e866fed0362ed41ae83a7830b0149f8ee`.
+- **WU-05 prerequisite:** completed under PR #529; retain its shared typed ResizeObserver owner and explicit single-/multi-target semantics.
 
 ### 2026-12-05 — audit disposition, work-order revision, and tooling runner
 
@@ -704,3 +706,13 @@
 - **Final exact-head hosted verification:** frontend-static-ci run [#47727939495](https://github.com/KodBena/LengYue/actions/runs/47727939495) passed on `30b9ed5e866fed0362ed41ae83a7830b0149f8ee`: both VM User Timing modes, request-counter contract, 329 Vitest files passed / 3 skipped (3,934 tests passed / 8 skipped), TypeScript build-mode typecheck, ESLint, and production build.
 - **Performance evidence boundary:** no paired live before/after browser profile was captured in this API-only execution. The extracted owner is transition-driven (validated screen-class changes and diagnostic changes), not a per-frame loop; no quantitative performance improvement or latency non-regression is claimed. A maintainer live SPA check and the work-order's performance capture remain outstanding.
 - **Current state:** PR #537 remains draft; the WU-12 work-order checkbox remains `[ ]` pending maintainer SPA/performance review, merge, and post-merge verification.
+
+
+### 2026-12-07 — WU-12 complete: LYT layout execution and effect ownership
+
+- **Merged PR:** [#537](https://github.com/KodBena/LengYue/pull/537), merged into `main` using GitHub's normal merge-commit method. All eight feature-branch commits are retained; no squash, rebase, force-push, or history rewrite was used.
+- **Merge commit:** `ce89f6f7db453645c139616c475cf2bea90bc75d`; first parent is pre-merge `main` `502da1e63307ffe4d8504e08db5202e000870a7f`, and second parent is the exact PR head `496a1ad8144322e8db972a74ad591c90a8f63cca`.
+- **Exact implementation-head verification:** frontend-static-ci run [#47728182528](https://github.com/KodBena/LengYue/actions/runs/47728182528) passed on `496a1ad8144322e8db972a74ad591c90a8f63cca`: both VM User Timing modes, request-counter contract, 329 Vitest files passed / 3 skipped (3,934 tests passed / 8 skipped), TypeScript build-mode typecheck, ESLint, and production build.
+- **Post-merge verification:** frontend-static-ci run [#47729419935](https://github.com/KodBena/LengYue/actions/runs/47729419935) passed on merge commit `ce89f6f7db453645c139616c475cf2bea90bc75d`.
+- **Maintainer functional/performance review:** the maintainer reports the SPA works as expected and no perceptible performance regression. A paired before/after browser profile was not captured; the maintainer accepted the qualitative live-use review as sufficient to close this unit. This is not a quantitative latency or performance-improvement claim.
+- **Completion:** typed LYT effect ownership, preservation of existing observer/drag ownership, cancellation and at-most-once callback behavior, diagnostic semantics, unit and App-level integration witnesses, exact-head CI, maintainer review, normal merge, and post-merge CI are complete. The authoritative work-order checkbox is `[x]`.

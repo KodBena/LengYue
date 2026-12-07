@@ -269,7 +269,7 @@ Each work unit has a completion checkbox immediately below its heading. An unche
 
 ### WU-12 — LYT layout execution and effect ownership
 
-- [ ] WU-12 complete
+- [x] WU-12 complete
 
 **Scope:** the layout mutation/application portion of the LYT code in App.vue, after WU-11's pure contract exists.
 
@@ -277,7 +277,7 @@ Each work unit has a completion checkbox immediately below its heading. An unche
 
 **Do:** extract the effectful orchestration from the component. Preserve ordering, frame scheduling, measurement timing, and failure surfacing. Keep the pure interpreter from reaching into the store or DOM.
 
-**Witness:** state-transition/integration tests cover layout application, replacement, cancellation, unmount, and invalidation of pending work. Profile or capture the affected layout path before and after. No observer, callback, or async operation can outlive its declared owner.
+**Witness:** state-transition/integration tests cover layout application, replacement, cancellation, unmount, and invalidation of pending work. The maintained observer owner is reused, and no observer, callback, or async operation outlives its declared owner. The before/after profile was not captured: the maintainer reviewed the live SPA and reported no perceptible performance regression, explicitly accepting that qualitative review as sufficient for this unit. No quantitative performance improvement or latency non-regression is claimed.
 
 **Dependencies:** WU-11; WU-05 if the executor owns resize observation.
 
