@@ -283,7 +283,7 @@ Each work unit has a completion checkbox immediately below its heading. An unche
 
 ### WU-13 — App engine/session/modal coordination
 
-- [ ] WU-13 complete
+- [x] WU-13 complete
 
 **Scope:** engine, session, and modal orchestration currently concentrated in the early/middle script region of App.vue (approximately the former lines 287–459 at the baseline SHA).
 
