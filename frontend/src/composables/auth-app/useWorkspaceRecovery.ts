@@ -5,11 +5,12 @@
  * row 1942 — see `.claude/dispatch-reports/next-futureblob-recovery.md`
  * for the closure statement).
  *
- * `SyncService` (`services/sync-service.ts`) owns the two recovery
- * actions themselves — `continueOnDefaults()` (no confirmation
- * needed; non-destructive) and `resetServerWorkspaceToDefaults()`
- * (destructive: overwrites the server's newer blob). This composable
- * is the one place that wires the destructive action's mandatory
+ * `SyncService` (`services/sync-service.ts`) owns workspace load/save
+ * retry and the recovery effects themselves — `retryHydrate()`,
+ * `retrySave()`, `continueOnDefaults()` (non-destructive), and
+ * `resetServerWorkspaceToDefaults()` (destructive: overwrites the
+ * server's newer blob). This composable owns the App's recovery-action
+ * wiring and is the one place that wires the destructive action's mandatory
  * confirmation step (`useAppDialogs().confirm({ danger: true })`, the
  * codebase's sanctioned `window.confirm` replacement — ADR-0019 audit
  * S14) so `WorkspaceRecoveryGate.vue` (the blocking boot-time prompt)
@@ -39,6 +40,16 @@ export function useWorkspaceRecovery(sync: SyncService) {
     sync.continueOnDefaults();
   }
 
+  /** Retry a failed workspace hydration through its SyncService owner. */
+  function retryHydrate(): void {
+    sync.retryHydrate();
+  }
+
+  /** Retry a failed workspace save through its SyncService owner. */
+  function retrySave(): void {
+    sync.retrySave();
+  }
+
   /**
    * EXPLICIT destructive recovery action: reset the server workspace
    * to defaults, overwriting the newer blob. Honest, specific wording
@@ -56,5 +67,5 @@ export function useWorkspaceRecovery(sync: SyncService) {
     sync.resetServerWorkspaceToDefaults();
   }
 
-  return { continueOnDefaults, resetServerWorkspace };
+  return { continueOnDefaults, retryHydrate, retrySave, resetServerWorkspace };
 }
