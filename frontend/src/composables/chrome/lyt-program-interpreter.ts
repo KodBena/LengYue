@@ -134,7 +134,7 @@ export function interpretLytProgram(program: ValidatedLytProgram): LytProgramInt
   visit(program.program.root, '', widgetPaths, widgetNodes, leafNodes, widgetDefaultVisible, demoteByWidget, trackByWidget, undefined, undefined);
 
   return Object.freeze({
-    [LYT_PROGRAM_INTENT]: true,
+    [LYT_PROGRAM_INTENT]: true as const,
     program,
     widgetPaths: readonlyMap(widgetPaths),
     widgetNodes: readonlyMap(widgetNodes),

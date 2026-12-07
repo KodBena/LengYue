@@ -231,7 +231,7 @@ function resolveAppIntent(
   return {
     kind: 'success',
     value: Object.freeze({
-      [APP_LYT_PROGRAM_INTENT]: true,
+      [APP_LYT_PROGRAM_INTENT]: true as const,
       program,
       widgetPaths: Object.freeze({
         board: boardPath,

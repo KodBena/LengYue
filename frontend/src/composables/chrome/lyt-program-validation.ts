@@ -86,7 +86,7 @@ export function validateLytProgram(candidate: LytProgramCandidate): LytProgramVa
 
   const validatedProgram: ValidatedLytProgram = Object.freeze({
     program: immutableSnapshot(candidate),
-    [VALIDATED_LYT_PROGRAM]: true,
+    [VALIDATED_LYT_PROGRAM]: true as const,
   });
   return { kind: 'success', value: validatedProgram };
 }
