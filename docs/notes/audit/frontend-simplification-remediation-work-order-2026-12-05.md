@@ -255,7 +255,7 @@ Each work unit has a completion checkbox immediately below its heading. An unche
 
 ### WU-11 — LYT program model and pure interpretation
 
-- [ ] WU-11 complete
+- [x] WU-11 complete
 
 **Scope:** the LYT program interpretation region currently embedded in App.vue (approximately the former lines 460–1254 at the baseline SHA; re-identify against the live file).
 

@@ -1,6 +1,15 @@
 ## Resume here
 
 - Repository: KodBena/LengYue.
+- **Current completed work unit:** WU-11 — LYT program model and pure interpretation.
+- **Current active work unit:** WU-12 — LYT layout execution and effect ownership.
+- **Next unit after WU-12:** WU-13 (per the authoritative work order).
+- **Main head:** dffef50db8717b58f69b65d73cf7537e8db591a8 (WU-11 merge commit); post-merge frontend-static-ci run [#47725599560](https://github.com/KodBena/LengYue/actions/runs/47725599560) passed.
+- **WU-11 PR:** [#535](https://github.com/KodBena/LengYue/pull/535), merged by normal merge commit. Maintainer reports the SPA works as expected. WU-11 is complete; its checkbox is [x].
+- **WU-12 starting point:** main at the WU-11 merge commit. Scope is effectful LYT layout application extracted from App.vue. WU-05 is already complete and supplies the shared typed ResizeObserver owner; preserve its single-/multi-target contracts rather than introducing a competing observer abstraction.
+
+
+- Repository: KodBena/LengYue.
 - **Current completed work unit:** WU-10 — HeatmapChart decomposition. **Current active unit:** WU-11 — LYT program model and pure interpretation (draft PR #535). **Next after WU-11:** WU-12 — LYT layout execution and effect ownership.
 - **WU-10 PR:** [#534](https://github.com/KodBena/LengYue/pull/534), merged into `main` on 2026-12-06 using GitHub's normal merge-commit method.
 - **WU-10 merge commit:** `9f8bc28bb7ec9059c38439018e9722a8322f7ec8`.
@@ -667,3 +676,13 @@
 - **Implementation state:** the final App contract is class-discriminated. Landscape carries the tree side-column's root path and validated board-priority-clamp track; portrait has no such root-side-column override. All three opaque stage markers retain literal-true unique-symbol brands under TypeScript.
 - **Verification boundary:** hosted CI is exact-head evidence. No local command or manual SPA/browser session was performed by this execution context. Maintainer SPA review remains outstanding; no quantitative performance claim is made.
 - **Completion state:** WU-11's implementation and CI gates are green, but the work-order checkbox remains [ ] until maintainer review, merge, and post-merge verification agree. PR #535 remains draft pending that review.
+
+
+### 2026-12-07 — WU-11 complete: LYT program model and pure interpretation
+
+- **Merged PR:** [#535](https://github.com/KodBena/LengYue/pull/535), merged into `main` using GitHub's normal merge-commit method.
+- **Merge commit:** `dffef50db8717b58f69b65d73cf7537e8db591a8`; first parent is the pre-merge main `bc6d6ce406f1d15087afa8b0c2ecbce36025e883`, second parent is PR head `b05b508954fc6f5a5a0df5352da910714c084041`. No squash, rebase, force-push, or history rewrite.
+- **Exact implementation-head verification:** frontend-static-ci run [#227](https://github.com/KodBena/LengYue/actions/runs/47721118665) passed on `118d5d34fe4d68ce3fb111302ee1c24ca3c04b4e`: both VM User Timing modes, request-counter contract, 328 Vitest files passed / 3 skipped (3,926 tests passed / 8 skipped), typecheck, lint, and production build.
+- **Post-merge verification:** frontend-static-ci run [#47725599560](https://github.com/KodBena/LengYue/actions/runs/47725599560) passed on the merge commit `dffef50db8717b58f69b65d73cf7537e8db591a8`.
+- **Maintainer functional report:** the maintainer reports the SPA works as expected. This is recorded as the maintainer's report, not as a browser session performed by this assistant.
+- **Completion:** WU-11's typed validation/interpreter/App-intent boundary, behavior witnesses, documentation, exact-head CI, maintainer review, merge, and post-merge CI are complete. The authoritative work-order checkbox is now [x].
