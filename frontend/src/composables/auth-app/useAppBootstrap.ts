@@ -1,10 +1,11 @@
 /**
  * src/composables/auth-app/useAppBootstrap.ts
- * Owns the SyncService instance and the cold-start sequence run in
- * App.vue's onMounted: auth-first auto-login, sync hydration, and
- * the tag-dictionary fetch. Domain inits (currently the
- * suggestion-color calibration) are invoked once at setup time;
- * their orchestration lives with the domain, not here.
+ * Owns the SyncService instance and composes App-level bootstrap
+ * dependencies. The auth-first cold-start sequence and its
+ * non-Vue resource lifetime live in app-bootstrap-lifecycle.ts.
+ * Domain inits (currently the suggestion-color calibration) are
+ * invoked once at setup time; their orchestration lives with the
+ * domain, not here.
  *
  * The composable receives `auth` as a parameter rather than calling
  * `useAuth()` internally. This preserves the single-source-of-truth
@@ -86,8 +87,6 @@ export function useAppBootstrap(
   onUnmounted(bootstrapLifecycle.dispose);
 
   const qeubo = useQeubo();
-
-
 
   // ── Overlay-layer toggles are UI-only ──────────────────────────────
   // No watcher on `store.session.ui.overlayLayers` here, deliberately.
