@@ -184,6 +184,7 @@
   "mint.komiCalibration.failed":          "コミの調整に失敗しました。作成を中止しました: {err}",
   "mint.alert.allKnown":                  "何も作成されませんでした — 選択した局面はすべて既にカード化されています。",
   "mint.alert.allKnownRemediation":       "既にカードがある局面は一括作成から除外されます。別の局面を選択するか、まだカード化されていない局面がないかツリーを確認してください。",
+  "mint.validation.correctFields":             "作成する前に、無効な値を修正してください。",
 
   "confirmLoad.title":                    "ボード使用中",
   "confirmLoad.body":                     "現在のボードに着手があります。この局面をどう読み込みますか?",

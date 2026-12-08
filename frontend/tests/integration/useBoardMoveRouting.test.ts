@@ -153,7 +153,23 @@ beforeEach(() => {
   resetWorkspace();
 });
 
-// ── AWAITING_MOVE: the graded path, never free play ─────────────────────────
+// ── Pass availability and graded/free-play routing ─────────────────────────
+
+describe('useBoardMoveRouting — pass availability shares command disposition', () => {
+  it.each([
+    { status: 'IDLE', expected: true },
+    { status: 'LOADING', expected: false },
+    { status: 'AWAITING_MOVE', expected: true },
+    { status: 'ANALYZING', expected: false },
+    { status: 'FINISHED', expected: true },
+    { status: 'REVIEWED', expected: false },
+  ] as const)('$status exposes the same pass availability as its route', ({ status, expected }) => {
+    const { board, boardId, routing } = setup();
+    setReviewStatus(boardId, status, board);
+
+    expect(routing.canPass.value).toBe(expected);
+  });
+});
 
 describe('useBoardMoveRouting — handlePass mirrors handleBoardMove\'s gating', () => {
   it('AWAITING_MOVE: a pass routes to the review session\'s graded pass handler', async () => {
