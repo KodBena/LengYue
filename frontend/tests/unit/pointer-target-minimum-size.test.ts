@@ -282,16 +282,12 @@ describe('style.css — global input[type="checkbox"] rule clears 24x24 effectiv
     expect(effective).toBeGreaterThanOrEqual(24);
   });
 
-  it('MintCardModal.vue does not re-narrow .calibrate-checkbox with a scoped width override', () => {
-    // A scoped `.calibrate-checkbox { width: ... }` in MintCardModal.vue
-    // carries a [data-v-*] attribute the compiler appends, which
-    // out-specifies the global element+attribute selector above and
-    // would silently reopen the sub-24px target on this one checkbox —
-    // this is a real-cascade claim jsdom's non-layout DOM can't replay,
-    // so it's pinned at the source level: the scoped rule must not
-    // declare `width` (or `height`) at all.
-    const mint = src('src/components/modals/MintCardModal.vue');
-    const calibrateRule = /\.calibrate-checkbox\s*\{[^}]*\}/.exec(mint)![0];
+  it('KomiCalibrationControls.vue does not re-narrow .calibrate-checkbox with a scoped width override', () => {
+    // This component owns both the calibration checkbox markup and its
+    // scoped rule. A width/height declaration here would out-specify the
+    // global element+attribute rule and reopen the sub-24px target.
+    const controls = src('src/components/modals/KomiCalibrationControls.vue');
+    const calibrateRule = /\.calibrate-checkbox\s*\{[^}]*\}/.exec(controls)![0];
     expect(calibrateRule).not.toMatch(/\bwidth\s*:/);
     expect(calibrateRule).not.toMatch(/\bheight\s*:/);
   });

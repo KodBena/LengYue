@@ -18,7 +18,7 @@ import sgf from '@sabaki/sgf';
 
 import { loadSgf } from '../../src/engine/sgf-loader';
 import { navigateTo } from '../../src/engine/navigator';
-import { resetWorkspace, addBoard } from '../../src/store';
+import { resetWorkspace, addBoard, activeBoard } from '../../src/store';
 import { useNavigation } from '../../src/composables/useNavigation';
 import type { BoardState } from '../../src/types';
 
@@ -98,5 +98,16 @@ describe('useNavigation — canGoPrev / canGoNext (move-nav disabled state)', ()
     nav.end();
     expect(nav.canGoPrev.value).toBe(true);
     expect(nav.canGoNext.value).toBe(false);
+  });
+
+  it('nav.goTo() selects the requested existing tree node through the same navigation owner', () => {
+    const board = boardWithFork();
+    addBoard(board);
+    const target = board.nodes[board.rootNodeId].children[0];
+
+    const nav = useNavigation();
+    nav.goTo(target);
+
+    expect(activeBoard.value?.currentNodeId).toBe(target);
   });
 });

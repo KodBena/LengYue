@@ -184,6 +184,7 @@
   "mint.komiCalibration.failed":          "덤 보정 실패; 만들기를 중단했습니다: {err}",
   "mint.alert.allKnown":                  "아무것도 만들지 않았습니다 — 선택한 위치가 모두 이미 카드로 존재합니다.",
   "mint.alert.allKnownRemediation":       "이미 카드가 있는 위치는 일괄 만들기에서 제외됩니다. 다른 위치를 선택하거나, 아직 카드가 없는 위치가 있는지 트리를 확인하세요.",
+  "mint.validation.correctFields":             "만들기 전에 잘못된 값을 수정하세요.",
 
   "confirmLoad.title":                    "보드 사용 중",
   "confirmLoad.body":                     "현재 보드에 수가 있습니다. 이 위치를 어떻게 로드하시겠습니까?",
