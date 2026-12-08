@@ -325,7 +325,7 @@ Each work unit has a completion checkbox immediately below its heading. An unche
 
 ### WU-16 — MintCardModal decomposition
 
-- [ ] WU-16 complete
+- [x] WU-16 complete
 
 **Scope:** MintCardModal.vue.
 

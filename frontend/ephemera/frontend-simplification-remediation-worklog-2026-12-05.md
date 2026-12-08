@@ -1,10 +1,10 @@
 ## Resume here
 
 - Repository: KodBena/LengYue.
-- **Latest completed work unit:** WU-15 — App board input, navigation, and right-panel wiring.
-- **Current active work unit:** WU-16 — MintCardModal decomposition.
-- **Next unit after WU-16:** WU-17 — EngineMatch player-field rendering.
-- **Current main head:** `e64494cf040319b353a6a6bfdaaafa77ab50c353`, the normal merge commit for WU-15 implementation PR #544.
+- **Latest completed work unit:** WU-16 — MintCardModal decomposition.
+- **Current active work unit:** WU-17 — EngineMatch player-field rendering.
+- **Next unit:** WU-17 — EngineMatch player-field rendering.
+- **Current main head:** `5adea142af88388612118ed3a228ecfc9a43a4e5`, the normal merge commit for WU-16 implementation PR #556.
 - **WU-15 implementation PR:** [#544](https://github.com/KodBena/LengYue/pull/544), merged normally from `refactor/frontend-WU-15-app-board-input-navigation-panels`. PR head: `35825874358c784c6cfe3c444f161f1ad3ea1af2`; merge commit/current main head: `e64494cf040319b353a6a6bfdaaafa77ab50c353`.
 - **WU-15 verification:** exact-head `frontend-static-ci` run [#47745441069](https://github.com/KodBena/LengYue/actions/runs/47745441069) passed on the PR head; post-merge `frontend-static-ci` run [#47796142592](https://github.com/KodBena/LengYue/actions/runs/47796142592) passed on the merge commit. The workflow is the hosted gate for the VM User Timing checks, request-counter contract, configured Vitest suite, typecheck, lint, and production build. No local execution is claimed by this session.
 - **WU-15 acceptance and status:** PR #544 was merged by the maintainer after review. The merge, exact-head CI, and post-merge CI satisfy this work unit's closeout; this log does not claim an independent browser session by the PR author. The authoritative work-order checkbox is `[x]`.
@@ -892,3 +892,13 @@
 - **Classification correction:** the one-consumer tag presentation was folded into `MintCardModalForm.vue`; the standalone `MintCardTagsField.vue` was deleted. `mint-card-tags.ts` and `useMintCardModalForm.ts` retain their policy and lifecycle ownership. The consolidated form is 271 lines, with script/template/style sections at 80/123/65 lines respectively.
 - **Hosted verification:** `frontend-static-ci` run [#47854836631](https://github.com/KodBena/LengYue/actions/runs/47854836631) completed successfully on the exact implementation head. Both VM User Timing modes, request-counter contract, full configured Vitest suite, typecheck, lint, and production build passed.
 - **PR state:** [#556](https://github.com/KodBena/LengYue/pull/556) remains open and mergeable against `main`. Maintainer SPA acceptance, normal merge, and post-merge CI remain outstanding; WU-16 remains unchecked.
+
+### 2026-12-08 — WU-16 accepted, merged, and closed out
+
+- **Maintainer acceptance:** the maintainer exercised the SPA and reported that WU-16 "seems to work"; acceptance is recorded as given.
+- **Implementation PR:** [#556](https://github.com/KodBena/LengYue/pull/556), merged into `main` using GitHub's normal merge-commit method. The final PR head was `d658b513840a4e400d9af4ba9c145cc0cf4a6c7f`; merge commit/current `main` head is `5adea142af88388612118ed3a228ecfc9a43a4e5`. No squash, rebase, force-push, or history rewrite was used.
+- **Exact-head verification:** `frontend-static-ci` run [#47855142142](https://github.com/KodBena/LengYue/actions/runs/47855142142) passed on the final PR head. Both VM User Timing modes, request-counter contract, full configured Vitest suite, typecheck, lint, and production build all passed.
+- **Post-merge verification:** `frontend-static-ci` run [#48121587066](https://github.com/KodBena/LengYue/actions/runs/48121587066) passed on the exact merge commit `5adea142af88388612118ed3a228ecfc9a43a4e5`; both VM modes, request-counter contract, full Vitest suite, typecheck, lint, and production build all passed.
+- **Classification disposition:** the review critique was accepted. `MintCardTagsField.vue` was removed; its markup/styles live in `MintCardModalForm.vue`, while `mint-card-tags.ts` retains pure tag normalization/suggestion projection and `useMintCardModalForm.ts` retains tag commands and timer/keyboard lifecycle. The rationale and the two defect-reflex answers remain in the preceding classification-review entry.
+- **Completion:** implementation, review correction, regression witnesses, file map, maintainer SPA acceptance, normal merge, exact-head CI, and post-merge CI are complete. The authoritative work-order checkbox is `[x]`.
+- **Next unit:** WU-17 — EngineMatch player-field rendering. Start from `main@5adea142af88388612118ed3a228ecfc9a43a4e5`.
