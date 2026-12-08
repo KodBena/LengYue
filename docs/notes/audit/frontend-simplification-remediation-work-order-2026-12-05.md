@@ -311,7 +311,7 @@ Each work unit has a completion checkbox immediately below its heading. An unche
 
 ### WU-15 — App board input, navigation, and right-panel wiring
 
-- [ ] WU-15 complete
+- [x] WU-15 complete
 
 **Scope:** board input/navigation/right-panel surfaces in App.vue (approximately the former lines 1310–1445 at the baseline SHA).
 
@@ -325,7 +325,7 @@ Each work unit has a completion checkbox immediately below its heading. An unche
 
 ### WU-16 — MintCardModal decomposition
 
-- [ ] WU-16 complete
+- [x] WU-16 complete
 
 **Scope:** MintCardModal.vue.
 

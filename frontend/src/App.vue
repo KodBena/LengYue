@@ -139,8 +139,6 @@ import {
   useDeferredLayoutClass,
   computeTreePanelDefaultWidthPx,
   TREE_CONTROL_WRAPPER_ROW_GAP_PX,
-  CONTROL_PANEL_TAB_IDS,
-  type ControlPanelTabId,
 } from './state/layout-model';
 
 import { useSideColumnLiveLayout } from './composables/chrome/useSideColumnLiveLayout';
@@ -159,11 +157,9 @@ import {
   activeBoard,
   mutateBoard,
   pushSystemMessage,
-  touchSession,
 } from './store';
 
-import type { BoardId, NodeId }   from './types';
-import { navigateTo }     from './engine/navigator';
+import type { BoardId } from './types';
 import type { RulesetName } from './engine/rulesets';
 import { getKomi, getRulesetResolution } from './engine/util';
 import { normalizeKomiForRuleset } from './engine/katago/komi-calibration';
@@ -171,6 +167,8 @@ import { normalizeKomiForRuleset } from './engine/katago/komi-calibration';
 import { KATAGO_WS_URL } from './config/env';
 import { useEngineResponder } from './composables/board/useEngineResponder';
 import { useBoardMoveRouting } from './composables/board/useBoardMoveRouting';
+import { useNavigation } from './composables/useNavigation';
+import { useRightPanelNavigation } from './composables/chrome/useRightPanelNavigation';
 import { usePlayVsEngine, type PlayEngineDialogPort } from './composables/board/usePlayVsEngine';
 import { useEngineMatch, type EngineMatchDialogPort } from './composables/board/useEngineMatch';
 import { useKnownPositionNodes } from './composables/board/useKnownPositionNodes';
@@ -894,7 +892,7 @@ const lytExclusiveActiveByPath = computed<Record<string, string>>(() => ({
 }));
 function handleLytExclusiveActiveChange(path: string, tabId: string): void {
   if (path !== controlPanelLytPath.value) return;
-  activeTab.value = tabId;
+  rightPanelNavigation.selectControlPanelTab(tabId);
 }
 
 // LytNode runtime presence overrides (W2, roadmap §8 W2 item 1). Reads
@@ -1153,8 +1151,13 @@ const transientLogReveal = useTransientLogReveal();
 // refuse board mutation, and free play (with the play-vs-engine
 // head trigger) is an IDLE/FINISHED-only affordance. Policy +
 // rationale live in the composable; tier-3 tests pin the gating.
-const { handleBoardMove, handlePass, handlePastePv } =
-  useBoardMoveRouting(reviewSession, engineResponder);
+const {
+  handleBoardMove,
+  handlePass,
+  handlePastePv,
+  canPass,
+} = useBoardMoveRouting(reviewSession, engineResponder);
+const { goTo: handleNodeSelect } = useNavigation();
 
 // Same signal shape as `mintDialogRequestCount` above: the module-
 // scope keybindings catalog can't call `handlePass` directly (it
@@ -1165,130 +1168,23 @@ watch(passRequestCount, () => {
   handlePass();
 });
 
-// StatusBar's pass-button enabled state: mirrors `handlePass`'s own
-// no-op arms (transient SR states, REVIEWED) so the button's
-// disabled-ness never lies about what a click would do.
-const canPass = computed(() =>
-  reviewSession.state.value !== 'LOADING'
-  && reviewSession.state.value !== 'ANALYZING'
-  && reviewSession.state.value !== 'REVIEWED',
-);
+// StatusBar receives the exact availability projection from the pass-route
+// owner that also handles both click and keybinding pass commands.
 
-// Tightened from `nodeId: string` to `nodeId: NodeId` to match
-// TreeWidget's tightened `select-node` emit signature. The handler
-// now receives the branded type directly; navigateTo (which expects
-// NodeId) is satisfied without a cast.
-function handleNodeSelect(nodeId: NodeId): void {
-  if (!activeBoard.value) return;
-  mutateBoard(activeBoard.value.id, draft => navigateTo(draft, nodeId));
-}
 
-// Control-panel active tab — persisted `session.ui.activeTab`. A
-// writable computed so the TabWidget v-model write routes through
-// `touchSession()` (same session-counter reason chrome toggles used to).
-const activeTab = computed<string>({
-  get: () => store.session.ui.activeTab,
-  set: (v) => {
-    store.session.ui.activeTab = v;
-    touchSession();
-  },
-});
+// Preserve the original registration point near the end of App setup: the
+// right-panel Escape listener is registered after the other App-level
+// keyboard/lifecycle collaborators, and is released with this owner.
+const rightPanelNavigation = useRightPanelNavigation();
+const activeTab = rightPanelNavigation.activeTab;
+const rightPanelMode = rightPanelNavigation.mode;
 
-// library-cards-promotion: which right-side surface is showing —
-// derived from the SAME `activeTab` cell above, not a second piece of
-// persisted state (ADR-0012 P1). 'library'/'cards' select the toolbar-
-// launched overlay (`#exclusive-controlPanel` slot, template below);
-// every other value (including the three REMAINING control-panel tab
-// ids — 'settings'/'analysis'/'other' — and any stale/legacy value a
-// pre-relocation session might still carry) falls through to
-// 'controlPanel', so the Exclusive's own TabWidget renders normally
-// underneath. Toggling between the three is automatic: activating
-// Settings/Analysis/Other writes `activeTab` to one of THOSE ids via
-// `handleLytExclusiveActiveChange` (unchanged, above), which this
-// computed re-derives as 'controlPanel' on the very next read — one
-// writer (whichever of the toolbar buttons or the tab strip fired
-// last), one reader per consumer, never two surfaces active at once.
-const rightPanelMode = computed<'library' | 'cards' | 'controlPanel'>(() => {
-  const v = activeTab.value;
-  return v === 'library' || v === 'cards' ? v : 'controlPanel';
-});
-
-// Coordinator addendum (aff8 defect 2, commissioner shot
-// `9440_no_access_to_analysis.png`): Settings/Analysis/Other must stay
-// DIRECTLY reachable while a promoted surface is showing — not merely
-// closeable first. Drives `LytNode.vue`'s own `exclusiveHeaderOnlyByPath`
-// (that file's own header, "Split composition, `part`") so the
-// controlPanel Exclusive's tab STRIP renders (and, per
-// `TabWidget.vue`'s own `.vue-tabs--header-only .tab-header` rule,
-// stacks above `.right-panel-surface-overlay`) even while the overlay
-// covers the body — one boolean, keyed by the SAME `controlPanelLytPath`
-// every other Exclusive-scoped fact in this file already uses.
+// The one persisted active-tab value also drives the promoted Library/Cards
+// surface mode. The header-only control-panel strip remains reachable while
+// either promoted surface covers the tab body.
 const exclusiveHeaderOnlyByPath = computed<Record<string, boolean>>(() => ({
   [controlPanelLytPath.value]: rightPanelMode.value !== 'controlPanel',
 }));
-
-function isControlPanelTabId(v: string): v is ControlPanelTabId {
-  return CONTROL_PANEL_TAB_IDS.some((id) => id === v);
-}
-
-// aff8 defect 2 repair ("enable-never-disable trap" — live-tested,
-// `.claude/dispatch-reports/library-cards-repair-build.md`): the
-// toolbar-launched Library/Cards surface used to have no way back —
-// `openLibrarySurface`/`openCardsSurface` only ever WROTE 'library'/
-// 'cards', never read the CURRENT value, so the control panel became
-// permanently unreachable once either surface opened.
-// `priorControlPanelTab` is the one remembered fact this needs:
-// the last REAL control-panel tab id (`settings`/`analysis`/`other`)
-// `activeTab` held, kept current by the watcher below every time
-// `activeTab` genuinely holds one (which includes every click on the
-// Settings/Analysis/Other strip, via `handleLytExclusiveActiveChange`
-// above) — read only when a surface closes, so closing restores
-// EXACTLY the tab that was showing before, not a fixed default.
-const activeTabAtSurfaceMount = activeTab.value;
-const priorControlPanelTab = vueRef<ControlPanelTabId>(
-  isControlPanelTabId(activeTabAtSurfaceMount) ? activeTabAtSurfaceMount : 'settings',
-);
-watch(activeTab, (v) => {
-  if (isControlPanelTabId(v)) priorControlPanelTab.value = v;
-});
-
-function closeRightPanelSurface(): void {
-  activeTab.value = priorControlPanelTab.value;
-}
-// Toggle: clicking the ALREADY-ACTIVE toolbar entry closes its own
-// surface (round-trips back to `priorControlPanelTab`); clicking the
-// other one swaps directly, matching the pre-existing Settings/
-// Analysis/Other swap behavior one cell up.
-function openLibrarySurface(): void {
-  activeTab.value = activeTab.value === 'library' ? priorControlPanelTab.value : 'library';
-}
-function openCardsSurface(): void {
-  activeTab.value = activeTab.value === 'cards' ? priorControlPanelTab.value : 'cards';
-}
-
-// Escape closes the surface (aff8 defect 2, mandate item 2). A single
-// window-level listener, owned for this component's whole lifetime
-// (App.vue mounts once, for the app's lifetime) and released
-// `onUnmounted` per the resource-ownership-at-mutation-sites
-// discipline (frontend/CLAUDE.md) — the resource is the listener
-// itself, the failure mode a leaked handler if App.vue ever unmounts
-// while still registered. NOT gated on `anyModalOpen`: a real modal's
-// own `useModalKeyboard` wiring calls `e.preventDefault()` but never
-// `stopPropagation()` (confirmed by reading every modal in
-// `src/components/modals/`), so both handlers seeing the same Escape
-// keydown is the existing, unproblematic shape every other
-// window/document-level keydown listener in this file already
-// tolerates — gating here would have made this surface's own Escape
-// silently inert whenever an UNRELATED modal happens to be open
-// (live-witnessed in this repair's own test harness: SetupWizardModal/
-// LoginModal are both mounted during a fresh, auth-less boot).
-function handleRightPanelSurfaceKeydown(e: KeyboardEvent): void {
-  if (e.key !== 'Escape') return;
-  if (rightPanelMode.value === 'controlPanel') return;
-  closeRightPanelSurface();
-}
-window.addEventListener('keydown', handleRightPanelSurfaceKeydown);
-onUnmounted(() => window.removeEventListener('keydown', handleRightPanelSurfaceKeydown));
 
 </script>
 
@@ -1454,8 +1350,8 @@ onUnmounted(() => window.removeEventListener('keydown', handleRightPanelSurfaceK
                 @stop-match="engineMatch.stop"
                 @open-play="playVsEngine.openDialog"
                 @open-learn-path="triggerLearnPath"
-                @open-library="openLibrarySurface"
-                @open-cards="openCardsSurface"
+                @open-library="rightPanelNavigation.openLibrarySurface"
+                @open-cards="rightPanelNavigation.openCardsSurface"
               />
             </div>
           </template>
