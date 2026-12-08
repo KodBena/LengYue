@@ -14,6 +14,11 @@ import { useKnownPositions } from '../cards/useKnownPositions';
 import { backendService } from '../../services/backend-service';
 import { normalizeKomiForRuleset, type KomiCalibrationResult } from '../../engine/katago/komi-calibration';
 import type { BuildBatchMintPayloadResult } from '../cards/batch-mint-core';
+import {
+  mintPaletteChoiceFromOption,
+  resolveMintAnalysisConfig,
+  type MintGradingParameter,
+} from '../cards/mint-card-form';
 import { ref } from 'vue';
 import type {
   BoardId,
@@ -43,45 +48,26 @@ export type DuplicateCheckStatus = 'idle' | 'checking' | 'checked';
  * one-item case of the SAME batch draft construction, not a separate
  * function).
  */
-export function compileMintGradingParameter(): Record<string, any> {
+export function compileMintGradingParameter(): MintGradingParameter {
   const mintingPrefs = store.profile.settings.minting;
   const env = store.profile.settings.engine.katago.analysis_env;
-
   const overrideSettingsSnapshot = compileEngineOverrides();
-  let grading_parameter: Record<string, any> = {
+
+  const analysisConfig = resolveMintAnalysisConfig(
+    compileAnalysisConfig(),
+    mintPaletteChoiceFromOption(mintingPrefs.defaultPaletteId),
+    env,
+  );
+
+  return {
     data: {
-      analysis_config: compileAnalysisConfig(),
+      analysis_config: analysisConfig,
       ...(overrideSettingsSnapshot ? { overrideSettings: overrideSettingsSnapshot } : {}),
+      default_visits: mintingPrefs.defaultVisits,
+      gamma: mintingPrefs.defaultGamma,
     },
   };
-
-  // If the user specified a specific default palette, compile just that one
-  if (mintingPrefs.defaultPaletteId !== 'active') {
-    const specificPalette = env.palettes.find(p => p.id === mintingPrefs.defaultPaletteId);
-    if (specificPalette) {
-      grading_parameter = {
-        data: {
-          analysis_config: {
-            bindings: {
-              delta_fn: specificPalette.delta_fn,
-              state_fns: specificPalette.state_fns,
-              summary_fn: specificPalette.summary_fn
-            },
-            parameters: env.parameters,
-            symbols: env.symbols
-          },
-          ...(overrideSettingsSnapshot ? { overrideSettings: overrideSettingsSnapshot } : {}),
-        }
-      };
-    }
-  }
-
-  grading_parameter.data.default_visits = mintingPrefs.defaultVisits;
-  grading_parameter.data.gamma = mintingPrefs.defaultGamma;
-
-  return grading_parameter;
 }
-
 /**
  * Resolves a board's XOR lineage — `parent_card_id` (a branch off the
  * card this board was loaded from) or `game_metadata` (a fresh root).

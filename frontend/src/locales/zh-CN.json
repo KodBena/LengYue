@@ -184,6 +184,7 @@
   "mint.komiCalibration.failed":          "贴目校准失败，已取消制作：{err}",
   "mint.alert.allKnown":                  "未制作任何卡片 — 已选局面均已有对应卡片。",
   "mint.alert.allKnownRemediation":       "已有卡片的局面会从批量制作中排除。请选择其他局面，或在树中查看尚未制卡的局面。",
+  "mint.validation.correctFields":             "制作前请更正无效数值。",
 
   "confirmLoad.title":                    "棋盘正在使用",
   "confirmLoad.body":                     "当前棋盘已有着子。您希望如何加载此棋局?",
