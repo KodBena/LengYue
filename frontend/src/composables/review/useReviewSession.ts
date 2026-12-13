@@ -1069,19 +1069,17 @@ export function useReviewSession(
     // Score every finished attempt, regardless of session mode. In grind
     // mode the first encounter also submits its scores to Ebisu; subsequent
     // attempts are score-only so priming cannot contaminate the history.
-    const scorePromise = captureOperation(
+    const scoreResult = await captureOperation(
       () => backendService.scoreReview(card.id, scores),
     );
-    const persistencePromise = shouldSubmitReview
-      ? captureOperation(() => backendService.submitReview(card.id, scores))
-      : Promise.resolve<OperationResult<ReviewCard | null>>({
-          kind: 'success',
-          value: null,
-        });
-    const [scoreResult, persistenceResult] = await Promise.all([
-      scorePromise,
-      persistencePromise,
-    ]);
+    let persistenceResult: OperationResult<ReviewCard | null>;
+    if (shouldSubmitReview) {
+      persistenceResult = await captureOperation(
+        () => backendService.submitReview(card.id, scores),
+      );
+    } else {
+      persistenceResult = { kind: 'success', value: null };
+    }
 
     // A user may end the session or load another card while these requests
     // are in flight. The attempt ID prevents a stale response from reviving
@@ -1143,13 +1141,25 @@ export function useReviewSession(
     if (!bId) return;
     if (persistence.value.kind === 'pending') return;
 
+    const mode = reviewMode.value;
+    const activeCard = currentCard.value;
+    const attemptWasFinished = state.value === 'FINISHED' || state.value === 'REVIEWED';
+    if (mode.kind === 'grind' && activeCard && !attemptWasFinished) {
+      // Skipping is not threshold success. Preserve the card for the next
+      // round even when the user leaves before completing this attempt.
+      mutateReviewSession(bId, draft => {
+        const pending = new Set(draft.grindPendingCardIds);
+        pending.add(activeCard.id);
+        draft.grindPendingCardIds = [...pending];
+      });
+    }
+
     if (currentIndex.value + 1 < queue.value.length) {
       goForward();
       return;
     }
 
     const review = store.session.reviews[bId];
-    const mode = review?.reviewMode ?? STANDARD_REVIEW_MODE;
     const pendingIds = new Set(review?.grindPendingCardIds ?? []);
     if (mode.kind === 'grind' && pendingIds.size > 0 && review) {
       const nextQueue = review.queue.filter(card => pendingIds.has(card.id));
