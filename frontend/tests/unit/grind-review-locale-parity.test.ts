@@ -10,12 +10,6 @@ import ja from '../../src/locales/ja.json';
 import ko from '../../src/locales/ko.json';
 import zhCN from '../../src/locales/zh-CN.json';
 
-const CATALOGS: Record<string, Record<string, unknown>> = {
-  ja,
-  ko,
-  'zh-CN': zhCN,
-};
-
 const KEYS = [
   'cards.decks.grindMode',
   'cards.decks.grindThreshold',
@@ -26,20 +20,41 @@ const KEYS = [
   'review.session.grindRound',
   'review.session.nextGrindRound',
   'review.session.reviewOperationFailed',
-] as const;
+] as const satisfies readonly (keyof typeof en)[];
+
+type FeatureLocaleKey = (typeof KEYS)[number];
+type FeatureLocaleMessages = Pick<typeof en, FeatureLocaleKey>;
+
+const CATALOGS: readonly {
+  locale: string;
+  messages: FeatureLocaleMessages;
+}[] = [
+  { locale: 'ja', messages: ja },
+  { locale: 'ko', messages: ko },
+  { locale: 'zh-CN', messages: zhCN },
+];
+
+// A numeric interpolation template with no locale-specific words or
+// punctuation is formatting, not prose. Its identity across catalogs is
+// intentional; all user-facing wording around the value is translated.
+const LOCALE_INVARIANT_FORMAT_KEYS = new Set<FeatureLocaleKey>([
+  'review.session.discountedScoreValue',
+]);
 
 describe('grind-mode and discounted-score locale parity', () => {
   for (const key of KEYS) {
     it(`en.${key} exists`, () => {
-      expect(typeof (en as Record<string, unknown>)[key]).toBe('string');
+      expect(typeof en[key]).toBe('string');
+      expect(en[key].length).toBeGreaterThan(0);
     });
 
-    for (const [locale, catalog] of Object.entries(CATALOGS)) {
+    for (const { locale, messages } of CATALOGS) {
       it(`${locale}.${key} has a non-empty translation`, () => {
-        const value = catalog[key];
-        expect(typeof value).toBe('string');
-        expect((value as string).length).toBeGreaterThan(0);
-        expect(value).not.toBe((en as Record<string, unknown>)[key]);
+        const value = messages[key];
+        expect(value.length).toBeGreaterThan(0);
+        if (!LOCALE_INVARIANT_FORMAT_KEYS.has(key)) {
+          expect(value).not.toBe(en[key]);
+        }
       });
     }
   }
