@@ -1,9 +1,11 @@
 from datetime import datetime, timezone
+from math import isfinite
 
 from core.ebisu import update_recall_float
 from domain.auth import UserId
-from domain.card import CardWithRecall, project_card
-from domain.errors import CardNotFoundError, InvalidReviewError
+from domain.card import Card, CardWithRecall, project_card
+from domain.errors import CardNotFoundError
+from domain.review_score import ReviewScore, compute_review_score
 from repositories.ports import CardRepositoryPort
 from schemas.card import ReviewRequest
 
@@ -27,9 +29,65 @@ class ReviewService:
 
         time_unit_seconds: Defaulting to 4 hours (Config.EBISU_TIME_UNIT).
         """
+        if not isfinite(default_gamma) or not (0.0 < default_gamma < 1.0):
+            raise ValueError(
+                "default_gamma must be finite and in (0.0, 1.0); "
+                f"got {default_gamma!r}."
+            )
         self.repository = repository
         self.default_gamma = default_gamma
         self.time_unit = time_unit_seconds
+
+    def _gamma_for(self, card: Card) -> float:
+        """Resolve gamma from this card's persisted grading parameters."""
+        grading_parameter = card.grading_parameter or {}
+        data = grading_parameter.get("data")
+        if data is None:
+            return self.default_gamma
+        if not isinstance(data, dict):
+            raise ValueError(
+                f"Card {card.id} grading_parameter.data must be an object."
+            )
+
+        raw_gamma = data.get("gamma")
+        if raw_gamma is None:
+            return self.default_gamma
+        if isinstance(raw_gamma, bool) or not isinstance(raw_gamma, (int, float)):
+            raise ValueError(
+                f"Card {card.id} grading_parameter.data.gamma must be numeric."
+            )
+        gamma = float(raw_gamma)
+        if not isfinite(gamma) or not (0.0 < gamma < 1.0):
+            raise ValueError(
+                f"Card {card.id} gamma must be finite and in (0.0, 1.0); "
+                f"got {raw_gamma!r}."
+            )
+        return gamma
+
+    def _score_card(self, card: Card, request: ReviewRequest) -> ReviewScore:
+        return compute_review_score(
+            request.scores,
+            num_moves=card.num_moves,
+            gamma=self._gamma_for(card),
+        )
+
+    async def score_review(
+        self,
+        card_id: int,
+        request: ReviewRequest,
+        *,
+        user_id: UserId,
+    ) -> ReviewScore:
+        """
+        Compute a candidate review score without changing the card.
+
+        The tenant-scoped read is the authority for both num_moves and
+        gamma. This method deliberately never calls update_card_model.
+        """
+        card_data = await self.repository.get_card_by_id(card_id, user_id=user_id)
+        if card_data is None:
+            raise CardNotFoundError(f"Card {card_id} not found")
+        return self._score_card(card_data, request)
 
     async def process_review(
         self,
@@ -60,41 +118,9 @@ class ReviewService:
         if not card_data:
             raise CardNotFoundError(f"Card {card_id} not found")
 
-        # 2. Validate request shape against the card's invariants.
-        # The previous behavior silently padded with zeros or truncated to
-        # match num_moves. Per the project axiom — "learners should never
-        # encounter unexpected behavior without being informed" — mismatched
-        # scores are a hard error: the review is rejected, not silently
-        # repaired. Item 11.
-        n = card_data.num_moves
-        if len(request.scores) != n:
-            raise InvalidReviewError(
-                f"Card {card_id} expects exactly {n} score(s); "
-                f"request supplied {len(request.scores)}. "
-                f"Submit {n} score(s) in [0.0, 1.0]."
-            )
-        if any(not (0.0 <= s <= 1.0) for s in request.scores):
-            raise InvalidReviewError(
-                f"All scores must be in [0.0, 1.0]; got {request.scores!r}."
-            )
-
-        # 3. Extract Grading Parameters.
-        # Gamma is typically stored in grading_parameter['data']['gamma'] based on legacy.
-        gp = card_data.grading_parameter or {}
-        gamma = gp.get("data", {}).get("gamma", self.default_gamma)
-
-        # 4. Calculate n_eff (Geometric Series Sum).
-        # n_eff = (1 - gamma^n) / (1 - gamma)
-        n_eff = (1.0 - (gamma ** n)) / (1.0 - gamma)
-
-        # 5. Calculate Discounted Successes.
-        # request.scores is guaranteed to be exactly length n by step 2.
-        discounted_successes = sum(
-            s * (gamma ** i) for i, s in enumerate(request.scores)
-        )
-
-        # Safety cap: successes cannot exceed the effective total.
-        discounted_successes = min(discounted_successes, n_eff)
+        # Both the pure score endpoint and the mutating update consume
+        # this shared aggregation; the formula has exactly one home.
+        score = self._score_card(card_data, request)
 
         # 6. Compute Elapsed Time in Units.
         now = datetime.now(timezone.utc)
@@ -109,8 +135,8 @@ class ReviewService:
         prior = (card_data.alpha, card_data.beta, card_data.t)
         new_model = update_recall_float(
             prior=prior,
-            successes=discounted_successes,
-            total=n_eff,
+            successes=score.discounted_successes,
+            total=score.effective_total,
             t_now=t_now,
             rebalance=True,
         )

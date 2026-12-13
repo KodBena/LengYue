@@ -254,3 +254,58 @@ async def test_process_review_handles_naive_last_reviewed_at():
     await svc.process_review(
         card_id, ReviewRequest(scores=[1.0, 0.5]), user_id=ALICE,
     )
+
+
+
+# ─── Pure per-review score ───────────────────────────────────────────────────
+
+
+async def test_score_review_uses_card_gamma_and_does_not_mutate_history():
+    svc, repo = _make_service(default_gamma=0.9)
+    card_id = repo.seed_card(
+        user_id=int(ALICE),
+        num_moves=3,
+        grading_parameter={"data": {"gamma": 0.5}},
+    )
+    before = await repo.get_card_by_id(card_id, user_id=ALICE)
+    assert before is not None
+
+    score = await svc.score_review(
+        card_id,
+        ReviewRequest(scores=[1.0, 0.5, 0.0]),
+        user_id=ALICE,
+    )
+
+    assert score.accuracy == pytest.approx(0.5)
+    assert score.discounted_successes == pytest.approx(1.25)
+    assert score.effective_total == pytest.approx(1.75)
+    assert score.ratio == pytest.approx(1.25 / 1.75)
+    after = await repo.get_card_by_id(card_id, user_id=ALICE)
+    assert after == before
+
+
+async def test_score_review_uses_default_gamma_when_card_has_no_override():
+    svc, repo = _make_service(default_gamma=0.5)
+    card_id = repo.seed_card(user_id=int(ALICE), num_moves=2)
+
+    score = await svc.score_review(
+        card_id,
+        ReviewRequest(scores=[1.0, 0.0]),
+        user_id=ALICE,
+    )
+
+    assert score.discounted_successes == pytest.approx(1.0)
+    assert score.effective_total == pytest.approx(1.5)
+    assert score.ratio == pytest.approx(2.0 / 3.0)
+
+
+async def test_score_review_rejects_mismatched_score_count():
+    svc, repo = _make_service()
+    card_id = repo.seed_card(user_id=int(ALICE), num_moves=3)
+
+    with pytest.raises(InvalidReviewError, match="exactly 3"):
+        await svc.score_review(
+            card_id,
+            ReviewRequest(scores=[0.5, 0.5]),
+            user_id=ALICE,
+        )

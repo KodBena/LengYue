@@ -29,6 +29,7 @@ from schemas.card import (
     CardHashEntry,
     CardPatch,
     ReviewRequest,
+    ReviewScoreResponse,
 )
 from services.card_service import CardService
 from services.review_service import ReviewService
@@ -100,6 +101,39 @@ async def get_card(
         now=datetime.now(timezone.utc),
         time_unit_seconds=config.EBISU_TIME_UNIT,
     )
+
+
+@router.post("/{card_id}/review-score", response_model=ReviewScoreResponse)
+async def score_review(
+    card_id: int,
+    request: ReviewRequest,
+    service: ReviewService = Depends(get_review_service),
+    user_id: UserId = Depends(get_current_user_id),
+):
+    """
+    Pure per-attempt aggregation used by grind-mode thresholding and
+    the review intermission display. The card lookup resolves its own
+    persisted gamma under the authenticated tenant; the caller sends
+    only the raw scores. No review history or Ebisu prior is mutated.
+    """
+    try:
+        score = await service.score_review(card_id, request, user_id=user_id)
+        return ReviewScoreResponse(
+            finished=True,
+            acc=score.accuracy,
+            discounted=score.discounted_successes,
+            visit_ratio=score.ratio,
+            n_eff=score.effective_total,
+        )
+    except NotFoundError as e:
+        raise HTTPException(status_code=404, detail=str(e))
+    except InvalidInputError as e:
+        raise HTTPException(status_code=422, detail=str(e))
+    except Exception:
+        logger.exception(
+            "Unhandled exception in score_review (card_id=%s)", card_id
+        )
+        raise HTTPException(status_code=500, detail="Internal mathematical error")
 
 
 @router.post("/{card_id}/review", response_model=CardWithRecall)
