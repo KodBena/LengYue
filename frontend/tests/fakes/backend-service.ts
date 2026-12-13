@@ -37,11 +37,13 @@ import type {
   ContentHash,
   ResolveRootsResult,
   ReviewCard,
+  ReviewFeedback,
   TagStat,
 } from '../../src/types';
 
 export const fakeBackendService = {
   submitReview: vi.fn<(cardId: CardId, scores: number[]) => Promise<ReviewCard>>(),
+  scoreReview: vi.fn<(cardId: CardId, scores: number[]) => Promise<ReviewFeedback>>(),
   createCard: vi.fn<(payload: CardCreatePayload) => Promise<number>>(),
   // Batch card-minting affordance (ledger rows 926/957/1008): one
   // transactional POST /cards/batch call — see
@@ -79,6 +81,13 @@ export const fakeBackendService = {
 
 export function resetFakeBackendService(): void {
   fakeBackendService.submitReview.mockReset();
+  fakeBackendService.scoreReview.mockReset().mockResolvedValue({
+    finished: true,
+    acc: 1,
+    discounted: 1,
+    visitRatio: 1,
+    nEff: 1,
+  });
   fakeBackendService.createCard.mockReset();
   fakeBackendService.createCardsBatch.mockReset();
   fakeBackendService.updateCardMetadata.mockReset();

@@ -412,7 +412,25 @@ export function mutateReviewSession(boardId: BoardId, fn: (draft: ReviewSessionD
       userMovesCount: 0,
       userMoveScores: [],
       visitsOverride: null,
+      reviewMode: { kind: 'standard' },
+      feedback: null,
+      persistence: { kind: 'idle' },
+      grindReviewedCardIds: [],
+      grindPendingCardIds: [],
+      grindRound: 1,
+      reviewAttemptId: 0,
     };
+  } else {
+    // Older persisted rows predate the optional grind/feedback fields.
+    // Normalize them at this named mutation boundary before any caller
+    // receives a state object that promises the strengthened contract.
+    review.reviewMode ??= { kind: 'standard' };
+    review.feedback ??= null;
+    review.persistence ??= { kind: 'idle' };
+    review.grindReviewedCardIds ??= [];
+    review.grindPendingCardIds ??= [];
+    review.grindRound ??= 1;
+    review.reviewAttemptId ??= 0;
   }
   fn(review);
   store.session.reviews[boardId] = { ...review };

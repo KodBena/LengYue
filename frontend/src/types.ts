@@ -247,6 +247,9 @@ export type {
   ReviewStatus,
   ReviewSessionData,
   ReviewFeedback,
+  ReviewThreshold,
+  ReviewSessionMode,
+  ReviewPersistence,
   CardCreatePayload,
   GameMetadataPayload,
   CardBatchParentRefCardId,
@@ -256,6 +259,7 @@ export type {
   CardBatchCreateRequestPayload,
   CardBatchCreateResponsePayload,
 } from './types/cards';
+export { reviewThreshold, STANDARD_REVIEW_MODE } from './types/cards';
 
 // ── Domain-neutral card-metadata patch contract ───────────────────────────────
 export type { SharedCardMetadataPatch } from './types/shared-card-metadata';

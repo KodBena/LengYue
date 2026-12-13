@@ -13,6 +13,7 @@ import type {
   ContentHash,
   GameDisplayOrdinal,
   ReviewCard,
+  ReviewFeedback,
   CardCreatePayload,
   CardBatchCreateRequestPayload,
   CardBatchCreateResponsePayload,
@@ -47,6 +48,17 @@ type ForestStatWire = components['schemas']['ForestStat'];
 type TagStatWire = components['schemas']['TagStat'];
 type PositionHashResponseWire = components['schemas']['PositionHashResponse'];
 type PositionHashBatchResponseWire = components['schemas']['PositionHashBatchResponse'];
+
+// TEMPORARY hand-verified wire alias until the OpenAPI client can be regenerated.
+// The score response is published by backend/schemas/card.py::ReviewScoreResponse;
+// generated types are not hand-edited.
+type ReviewScoreResponseWire = {
+  finished: true;
+  acc: number;
+  discounted: number;
+  visit_ratio: number;
+  n_eff: number;
+};
 
 // TEMPORARY hand-written wire type, not a `components['schemas'][...]`
 // alias like its siblings above. `npm run gen:api` could not be run in
@@ -227,6 +239,27 @@ export class BackendService {
   public async submitReview(cardId: CardId, scores: number[]): Promise<ReviewCard> {
     const rawCard = await api.request<CardFromWire>('POST', `/cards/${cardId}/review`, { scores });
     return this.mapToReviewCard(rawCard);
+  }
+
+  /**
+   * Pure per-attempt aggregation. The backend resolves gamma and num_moves
+   * from this tenant-owned card; the frontend supplies only raw scores.
+   * The returned aggregate is shared by grind thresholding and the
+   * intermission display for every completed review.
+   */
+  public async scoreReview(cardId: CardId, scores: number[]): Promise<ReviewFeedback> {
+    const raw = await api.request<ReviewScoreResponseWire>(
+      'POST',
+      `/cards/${cardId}/review-score`,
+      { scores },
+    );
+    return {
+      finished: raw.finished,
+      acc: raw.acc,
+      discounted: raw.discounted,
+      visitRatio: raw.visit_ratio,
+      nEff: raw.n_eff,
+    };
   }
 
   /**
