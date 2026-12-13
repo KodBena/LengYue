@@ -52,6 +52,7 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field, field_serializer
 
 from core.ebisu import model_to_halflife, predict_recall
+from domain.review_score import ReviewScore
 
 
 class Card(BaseModel):
@@ -135,22 +136,21 @@ class CardWithRecall(Card):
     """
     A Card augmented with its current Bayesian recall projection.
 
-    The wire shape returned by GET /cards/{id},
-    POST /cards/{id}/review, and POST /forests/query.
-
-    Post-34b-Commit-3b: emits only canonical field names. The
-    stale-client compat shims that synthesized `normalized_sgf` and
-    top-level `default_visits` for browsers running pre-Commit-2
-    bundles have been removed — the stale-bundle window has closed
-    and frontend code reads exclusively from the canonical fields.
-
-    Any client that still reads `response.normalized_sgf` or
-    `response.default_visits` will get `undefined` from this point
-    on. The frontend's `34b-cleanup` removes the corresponding
-    fallback chains in `mapToReviewCard` in tandem with this commit.
+    The wire shape returned by GET /cards/{id} and POST /forests/query.
     """
+
     current_recall: float
     halflife_units: float
+
+
+class CardWithReviewScore(CardWithRecall):
+    """
+    A completed review's card projection paired with the exact aggregate
+    used for its Ebisu update. The score is not reconstructed by a
+    second request against potentially-changed grading metadata.
+    """
+
+    review_score: ReviewScore
 
 
 def compute_current_recall_from_prior(

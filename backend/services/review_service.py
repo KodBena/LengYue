@@ -3,7 +3,7 @@ from math import isfinite
 
 from core.ebisu import update_recall_float
 from domain.auth import UserId
-from domain.card import Card, CardWithRecall, project_card
+from domain.card import Card, CardWithReviewScore, project_card
 from domain.errors import CardNotFoundError
 from domain.review_score import ReviewScore, compute_review_score
 from repositories.ports import CardRepositoryPort
@@ -95,9 +95,9 @@ class ReviewService:
         request: ReviewRequest,
         *,
         user_id: UserId,
-    ) -> CardWithRecall:
+    ) -> CardWithReviewScore:
         """
-        Executes the stateless Ebisu update using Geometric Discounting.
+        Executes the Ebisu update and returns the exact score it consumed.
 
         Item 13 (tenancy): all three Port calls (initial fetch, update,
         re-fetch) thread `user_id` through. The repository enforces the
@@ -159,8 +159,12 @@ class ReviewService:
                 f"Card {card_id} disappeared during review processing"
             )
 
-        return project_card(
+        projected = project_card(
             updated,
             now=datetime.now(timezone.utc),
             time_unit_seconds=self.time_unit,
+        )
+        return CardWithReviewScore(
+            **projected.model_dump(),
+            review_score=score,
         )

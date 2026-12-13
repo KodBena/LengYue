@@ -410,7 +410,14 @@ async def test_review_response_carries_tags(client, session):
         headers=auth_header(ALICE_ID),
     )
     assert response.status_code == 200
-    assert response.json()["tags"] == ["tesuji"]
+    body = response.json()
+    assert body["tags"] == ["tesuji"]
+    assert body["review_score"] == {
+        "accuracy": pytest.approx(0.5),
+        "discounted_successes": pytest.approx(0.5 * sum(0.925 ** i for i in range(5))),
+        "effective_total": pytest.approx(sum(0.925 ** i for i in range(5))),
+        "ratio": pytest.approx(0.5),
+    }
 
 
 async def test_review_persists_update_after_request_session_closes(

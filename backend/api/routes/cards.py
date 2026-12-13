@@ -14,7 +14,7 @@ from api.dependencies import (
 )
 from core.config import config
 from domain.auth import UserId
-from domain.card import CardWithRecall, project_card
+from domain.card import CardWithRecall, CardWithReviewScore, project_card
 from domain.errors import (
     CardBatchTooLargeError,
     InvalidInputError,
@@ -136,7 +136,7 @@ async def score_review(
         raise HTTPException(status_code=500, detail="Internal mathematical error")
 
 
-@router.post("/{card_id}/review", response_model=CardWithRecall)
+@router.post("/{card_id}/review", response_model=CardWithReviewScore)
 async def submit_review(
     card_id: int,
     request: ReviewRequest,
@@ -144,9 +144,8 @@ async def submit_review(
     db: AsyncSession = Depends(get_db),
     user_id: UserId = Depends(get_current_user_id),  # Item 13 (active).
 ):
-    # ReviewService.process_review returns CardWithRecall directly
-    # (it already has time_unit_seconds in its constructor, so it does
-    # its own projection after the update — see item 30a).
+    # ReviewService returns CardWithReviewScore: the card projection
+    # and the aggregate consumed by the Ebisu update are one result.
     #
     # Item 13: user_id is forwarded to the service, which threads it
     # through all three Port calls (initial fetch, update, re-fetch).

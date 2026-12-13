@@ -7,21 +7,23 @@ completed attempt, computed from the card's persisted grading factor.
 
 License: Public Domain (The Unlicense)
 """
-from dataclasses import dataclass
 from math import isfinite
 from typing import Sequence
+
+from pydantic import BaseModel, ConfigDict, Field
 
 from domain.errors import InvalidReviewError
 
 
-@dataclass(frozen=True, slots=True)
-class ReviewScore:
-    """The aggregate score for one complete card-review attempt."""
+class ReviewScore(BaseModel):
+    """The immutable aggregate score for one complete card-review attempt."""
 
-    accuracy: float
-    discounted_successes: float
-    effective_total: float
-    ratio: float
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    accuracy: float = Field(ge=0.0, le=1.0)
+    discounted_successes: float = Field(ge=0.0)
+    effective_total: float = Field(gt=0.0)
+    ratio: float = Field(ge=0.0, le=1.0)
 
 
 def compute_review_score(
