@@ -8,6 +8,7 @@
 import { errorToMessage } from '../../lib/error-message';
 import { computed, toRaw, type Ref } from 'vue';
 import { STANDARD_REVIEW_MODE } from '../../types';
+import { parseReviewSessionMode } from '../../types/cards';
 import type {
   ReviewCard,
   ReviewFeedback,
@@ -415,7 +416,7 @@ export function useReviewSession(
   const userMovesCount = computed(() => reviewData.value?.userMovesCount ?? 0);
   const userMoveScores = computed(() => reviewData.value?.userMoveScores ?? []);
   const reviewMode = computed<ReviewSessionMode>(
-    () => reviewData.value?.reviewMode ?? STANDARD_REVIEW_MODE,
+    () => parseReviewSessionMode(reviewData.value?.reviewMode),
   );
   const feedback = computed<ReviewFeedback | null>(
     () => reviewData.value?.feedback ?? null,
@@ -1043,7 +1044,7 @@ export function useReviewSession(
     const index = reviewAtFinish.currentIndex;
     const attemptId = reviewAtFinish.reviewAttemptId;
     const scores = [...reviewAtFinish.userMoveScores];
-    const mode = reviewAtFinish.reviewMode ?? STANDARD_REVIEW_MODE;
+    const mode = parseReviewSessionMode(reviewAtFinish.reviewMode);
     const alreadySubmitted = (reviewAtFinish.grindReviewedCardIds ?? []).includes(card.id);
     const shouldSubmitReview = mode.kind === 'standard' || !alreadySubmitted;
 

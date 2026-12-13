@@ -333,8 +333,33 @@ export type ReviewSessionMode =
   | { readonly kind: 'grind'; readonly threshold: ReviewThreshold };
 
 export const STANDARD_REVIEW_MODE: ReviewSessionMode = Object.freeze({
-  kind: 'standard',
+  kind: 'standard' as const,
 });
+
+/**
+ * Translate persisted/untrusted state into a lawful review mode. Older
+ * session rows have no mode and are standard reviews; unknown variants or
+ * malformed thresholds are refused rather than silently downgraded.
+ */
+export function parseReviewSessionMode(value: unknown): ReviewSessionMode {
+  if (value === undefined || value === null) return STANDARD_REVIEW_MODE;
+  if (typeof value !== 'object' || Array.isArray(value)) {
+    throw new TypeError('Persisted review mode must be an object.');
+  }
+
+  const fields = value as Record<string, unknown>;
+  if (fields.kind === 'standard') return STANDARD_REVIEW_MODE;
+  if (fields.kind === 'grind') {
+    if (typeof fields.threshold !== 'number') {
+      throw new TypeError('Persisted grind mode threshold must be numeric.');
+    }
+    return Object.freeze({
+      kind: 'grind',
+      threshold: reviewThreshold(fields.threshold),
+    });
+  }
+  throw new TypeError(`Unknown persisted review mode: ${String(fields.kind)}.`);
+}
 
 export type ReviewPersistence =
   | { readonly kind: 'idle' }

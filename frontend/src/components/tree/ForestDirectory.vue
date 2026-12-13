@@ -95,7 +95,7 @@ const cardMetadata = useCardMetadata();
 const reviewSession = useReviewSession(boardIdRef);
 const selectedDeckId = ref<string>(store.session.ui.activeCardSetId);
 const grindModeEnabled = ref(false);
-const grindThresholdPercent = ref(80);
+const grindThresholdPercent = ref('80');
 
 // Item 1 (allocation-family closing arc, maintainer's own remedy): the
 // card-tree's orientation auto-derives from `.tree-panel`'s own
@@ -331,9 +331,13 @@ async function startReviewFromConfig(): Promise<void> {
   let mode: ReviewSessionMode = STANDARD_REVIEW_MODE;
   if (grindModeEnabled.value) {
     try {
+      const rawThreshold = grindThresholdPercent.value.trim();
+      if (rawThreshold.length === 0) {
+        throw new RangeError('Threshold is required.');
+      }
       mode = {
         kind: 'grind',
-        threshold: reviewThreshold(grindThresholdPercent.value / 100),
+        threshold: reviewThreshold(Number(rawThreshold) / 100),
       };
     } catch {
       pushSystemMessage('error', t('cards.decks.grindThresholdInvalid'));
@@ -591,7 +595,7 @@ onUnmounted(() => {
                 <label v-if="grindModeEnabled" class="grind-threshold">
                   <span>{{ $t('cards.decks.grindThreshold') }}</span>
                   <input
-                    v-model.number="grindThresholdPercent"
+                    v-model="grindThresholdPercent"
                     class="dark-input"
                     type="number"
                     min="0"

@@ -23,6 +23,7 @@
 import { reactive, computed, ref } from 'vue';
 import { pauseTracking, resetTracking } from '@vue/reactivity';
 import { deepMerge } from '../lib/utils';
+import { parseReviewSessionMode } from '../types/cards';
 
 import type {
   GlobalStore,
@@ -424,7 +425,7 @@ export function mutateReviewSession(boardId: BoardId, fn: (draft: ReviewSessionD
     // Older persisted rows predate the optional grind/feedback fields.
     // Normalize them at this named mutation boundary before any caller
     // receives a state object that promises the strengthened contract.
-    review.reviewMode ??= { kind: 'standard' };
+    review.reviewMode = parseReviewSessionMode(review.reviewMode);
     review.feedback ??= null;
     review.persistence ??= { kind: 'idle' };
     review.grindReviewedCardIds ??= [];

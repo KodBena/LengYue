@@ -259,7 +259,11 @@ export type {
   CardBatchCreateRequestPayload,
   CardBatchCreateResponsePayload,
 } from './types/cards';
-export { reviewThreshold, STANDARD_REVIEW_MODE } from './types/cards';
+export {
+  reviewThreshold,
+  parseReviewSessionMode,
+  STANDARD_REVIEW_MODE,
+} from './types/cards';
 
 // ── Domain-neutral card-metadata patch contract ───────────────────────────────
 export type { SharedCardMetadataPatch } from './types/shared-card-metadata';
