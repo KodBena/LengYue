@@ -80,11 +80,31 @@ import { fakeAnalysisService, resetFakeAnalysisService } from '../fakes/analysis
 import { resetFakeAnalysisPersistenceService } from '../fakes/analysis-persistence-service';
 import { ledger } from '../../src/state/analysis-ledger';
 import { activeAnalysisKeys } from '../../src/state/analysis-config';
-import type { BoardId, CardId, EbisuModel, KataAnalysisResponse, ReviewCard } from '../../src/types';
+import type {
+  BoardId,
+  CardId,
+  EbisuModel,
+  KataAnalysisResponse,
+  ReviewCard,
+  ReviewSubmission,
+} from '../../src/types';
 
 // ── Fixtures ─────────────────────────────────────────────────────────────────
 
 const SENTINEL_EBISU: EbisuModel = { alpha: 4, beta: 4, t: 1 };
+
+function makeReviewSubmission(card: ReviewCard, score: number): ReviewSubmission {
+  return {
+    card,
+    feedback: {
+      finished: true,
+      acc: score,
+      discounted: score,
+      visitRatio: score,
+      nEff: 1,
+    },
+  };
+}
 
 function makeReviewCard(overrides: Partial<ReviewCard> = {}): ReviewCard {
   return {
@@ -154,7 +174,7 @@ describe('useReviewSession — deck repeat: goBack restores the exact visit', ()
 
     // Finish card 1.
     primeAnalysis(boardId, 0.77);
-    fakeBackendService.submitReview.mockResolvedValueOnce(card1);
+    fakeBackendService.submitReview.mockResolvedValueOnce(makeReviewSubmission(card1, 0.77));
     await session.processUserMove(3, 3);
     expect(session.state.value).toBe('FINISHED');
     expect(session.userMoveScores.value).toEqual([0.77]);
@@ -206,7 +226,7 @@ describe('useReviewSession — deck repeat: goBack restores the exact visit', ()
     await flushPromises();
 
     primeAnalysis(boardId, 0.5);
-    fakeBackendService.submitReview.mockResolvedValueOnce(card1);
+    fakeBackendService.submitReview.mockResolvedValueOnce(makeReviewSubmission(card1, 0.5));
     await session.processUserMove(3, 3); // finishes card 1
     expect(session.state.value).toBe('FINISHED');
 
@@ -301,7 +321,7 @@ describe('useReviewSession — deck repeat: REVIEWED is structurally view-only',
     await session.startSession([card1, card2]);
     await flushPromises();
     primeAnalysis(boardId, 0.5);
-    fakeBackendService.submitReview.mockResolvedValueOnce(card1);
+    fakeBackendService.submitReview.mockResolvedValueOnce(makeReviewSubmission(card1, 0.5));
     await session.processUserMove(3, 3);
     session.nextCard();
     await flushPromises();
@@ -341,7 +361,7 @@ describe('useReviewSession — deck repeat: Retry and the double-fire tripwire',
     await flushPromises();
 
     primeAnalysis(boardId, 0.4);
-    fakeBackendService.submitReview.mockResolvedValueOnce(card1);
+    fakeBackendService.submitReview.mockResolvedValueOnce(makeReviewSubmission(card1, 0.4));
     await session.processUserMove(3, 3); // finishes card 1 — genuine attempt #1
     expect(session.state.value).toBe('FINISHED');
     expect(fakeBackendService.submitReview).toHaveBeenCalledTimes(1);
@@ -360,7 +380,7 @@ describe('useReviewSession — deck repeat: Retry and the double-fire tripwire',
     expect(session.state.value).toBe('REVIEWED');
 
     expect(fakeBackendService.submitReview).toHaveBeenCalledTimes(1);
-    expect(fakeBackendService.submitReview).toHaveBeenCalledWith(1, [0.4]);
+    expect(fakeBackendService.submitReview).toHaveBeenCalledWith(card1, [0.4]);
 
     // Retry is the ONLY way back into a gradeable state — discards the
     // snapshot and re-enters card 1 fresh.
@@ -370,14 +390,14 @@ describe('useReviewSession — deck repeat: Retry and the double-fire tripwire',
     expect(session.userMoveScores.value).toEqual([]); // fresh attempt, no stale scores
 
     primeAnalysis(boardId, 0.9);
-    fakeBackendService.submitReview.mockResolvedValueOnce(card1);
+    fakeBackendService.submitReview.mockResolvedValueOnce(makeReviewSubmission(card1, 0.9));
     await session.processUserMove(15, 15); // genuine attempt #2
     expect(session.state.value).toBe('FINISHED');
 
     // Exactly two genuine attempts recorded — the dance in between fired none.
     expect(fakeBackendService.submitReview).toHaveBeenCalledTimes(2);
-    expect(fakeBackendService.submitReview).toHaveBeenNthCalledWith(1, 1, [0.4]);
-    expect(fakeBackendService.submitReview).toHaveBeenNthCalledWith(2, 1, [0.9]);
+    expect(fakeBackendService.submitReview).toHaveBeenNthCalledWith(1, card1, [0.4]);
+    expect(fakeBackendService.submitReview).toHaveBeenNthCalledWith(2, card1, [0.9]);
   });
 
   it('retryCard is a no-op outside REVIEWED (defensive)', async () => {
@@ -413,7 +433,7 @@ describe('useReviewSession — deck repeat: resource ownership', () => {
     await session.startSession([card1, card2]);
     await flushPromises();
     primeAnalysis(boardId, 0.3);
-    fakeBackendService.submitReview.mockResolvedValueOnce(card1);
+    fakeBackendService.submitReview.mockResolvedValueOnce(makeReviewSubmission(card1, 0.3));
     await session.processUserMove(3, 3);
     session.nextCard();
     await flushPromises();

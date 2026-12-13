@@ -125,11 +125,25 @@ import type {
   EbisuModel,
   KataAnalysisResponse,
   ReviewCard,
+  ReviewSubmission,
 } from '../../src/types';
 
 // ── Test fixtures ────────────────────────────────────────────────────────────
 
 const SENTINEL_EBISU: EbisuModel = { alpha: 4, beta: 4, t: 1 };
+
+function makeReviewSubmission(card: ReviewCard, score: number): ReviewSubmission {
+  return {
+    card,
+    feedback: {
+      finished: true,
+      acc: score,
+      discounted: score,
+      visitRatio: score,
+      nEff: 1,
+    },
+  };
+}
 
 function makeReviewCard(overrides: Partial<ReviewCard> = {}): ReviewCard {
   return {
@@ -747,22 +761,21 @@ describe('useReviewSession.processUserMove — happy path', () => {
       black: { deltas: { '0': 0.92 } },
       white: { deltas: { '0': 0.92 } },
     });
-    fakeBackendService.submitReview.mockResolvedValueOnce(card);
+    fakeBackendService.submitReview.mockResolvedValueOnce(makeReviewSubmission(card, 0.92));
 
     const boardIdRef = ref<BoardId | null>(boardId);
     const { processUserMove, state, userMoveScores } = useReviewSession(boardIdRef);
 
     await processUserMove(3, 3);
 
-    // Final-move branch: status is FINISHED, submitReview was
-    // called with the card id and the recorded score.
+    // Final-move branch: status is FINISHED, and the mutating request
+    // returns both the updated card and the exact aggregate used by Ebisu.
     expect(state.value).toBe('FINISHED');
     expect(userMoveScores.value).toEqual([0.92]);
     expect(fakeBackendService.submitReview).toHaveBeenCalledTimes(1);
-    expect(fakeBackendService.submitReview).toHaveBeenCalledWith(42, [0.92]);
-    expect(fakeBackendService.scoreReview).toHaveBeenCalledTimes(1);
-    expect(fakeBackendService.scoreReview).toHaveBeenCalledWith(42, [0.92]);
-    expect(store.session.reviews[boardId]?.feedback?.visitRatio).toBe(1);
+    expect(fakeBackendService.submitReview).toHaveBeenCalledWith(card, [0.92]);
+    expect(fakeBackendService.scoreReview).not.toHaveBeenCalled();
+    expect(store.session.reviews[boardId]?.feedback?.visitRatio).toBe(0.92);
     // Move-suggestions visibility was revealed by finishCard (the
     // intermission reveal — an owned write, not a restore).
     expect(store.session.ui.showMoveSuggestions).toBe(true);
@@ -779,22 +792,16 @@ describe('useReviewSession.processUserMove — happy path', () => {
     const boardIdRef = ref<BoardId | null>(boardId);
     const session = useReviewSession(boardIdRef);
 
-    fakeBackendService.scoreReview
-      .mockResolvedValueOnce({
-        finished: true,
-        acc: 0.5,
-        discounted: 0.5,
-        visitRatio: 0.5,
-        nEff: 1,
-      })
-      .mockResolvedValueOnce({
-        finished: true,
-        acc: 0.92,
-        discounted: 0.92,
-        visitRatio: 0.92,
-        nEff: 1,
-      });
-    fakeBackendService.submitReview.mockResolvedValueOnce(card);
+    fakeBackendService.scoreReview.mockResolvedValueOnce({
+      finished: true,
+      acc: 0.92,
+      discounted: 0.92,
+      visitRatio: 0.92,
+      nEff: 1,
+    });
+    fakeBackendService.submitReview.mockResolvedValueOnce(
+      makeReviewSubmission(card, 0.5),
+    );
     vi.mocked(waitForAnalysis).mockResolvedValue(packet);
 
     await session.startSession([card], {
@@ -815,7 +822,8 @@ describe('useReviewSession.processUserMove — happy path', () => {
     expect(session.state.value).toBe('FINISHED');
     expect(store.session.reviews[boardId]?.grindPendingCardIds).toEqual([card.id]);
     expect(fakeBackendService.submitReview).toHaveBeenCalledTimes(1);
-    expect(fakeBackendService.scoreReview).toHaveBeenCalledTimes(1);
+    expect(fakeBackendService.scoreReview).not.toHaveBeenCalled();
+    expect(store.session.reviews[boardId]?.feedback?.visitRatio).toBe(0.5);
 
     // The failed card starts a fresh, shuffled round; its already-recorded
     // first encounter is retained as session state.
@@ -839,7 +847,7 @@ describe('useReviewSession.processUserMove — happy path', () => {
     expect(session.state.value).toBe('FINISHED');
     expect(store.session.reviews[boardId]?.feedback?.visitRatio).toBe(0.92);
     expect(store.session.reviews[boardId]?.grindPendingCardIds).toEqual([]);
-    expect(fakeBackendService.scoreReview).toHaveBeenCalledTimes(2);
+    expect(fakeBackendService.scoreReview).toHaveBeenCalledTimes(1);
     // The second, primed encounter is score-only; the history update is
     // deliberately not submitted again.
     expect(fakeBackendService.submitReview).toHaveBeenCalledTimes(1);
@@ -1164,7 +1172,7 @@ describe('useReviewSession — blind-mode pref ownership', () => {
     const card = makeReviewCard({ id: 7 as CardId, numMoves: 1 });
     const packet = makeAnalysisPacket({ turnNumber: 1, delta: 0.9 });
     vi.mocked(waitForAnalysis).mockResolvedValue(packet);
-    fakeBackendService.submitReview.mockResolvedValueOnce(card);
+    fakeBackendService.submitReview.mockResolvedValueOnce(makeReviewSubmission(card, 0.9));
 
     const boardIdRef = ref<BoardId | null>(boardId);
     const composable = useReviewSession(boardIdRef);
@@ -1262,7 +1270,7 @@ describe('useReviewSession — blind-mode pref ownership', () => {
 
     const packet = makeAnalysisPacket({ turnNumber: 1, delta: 0.9 });
     vi.mocked(waitForAnalysis).mockResolvedValue(packet);
-    fakeBackendService.submitReview.mockResolvedValueOnce(card1);
+    fakeBackendService.submitReview.mockResolvedValueOnce(makeReviewSubmission(card1, 0.9));
 
     const boardIdRef = ref<BoardId | null>(boardId);
     const composable = useReviewSession(boardIdRef);
