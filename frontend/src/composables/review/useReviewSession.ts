@@ -7,7 +7,19 @@
 
 import { errorToMessage } from '../../lib/error-message';
 import { computed, toRaw, type Ref } from 'vue';
-import type { ReviewCard, BoardId, BoardState, NodeId, ReviewStatus, RawAnalysis, StoneColor } from '../../types';
+import { STANDARD_REVIEW_MODE } from '../../types';
+import type {
+  ReviewCard,
+  ReviewFeedback,
+  ReviewPersistence,
+  ReviewSessionMode,
+  BoardId,
+  BoardState,
+  NodeId,
+  ReviewStatus,
+  RawAnalysis,
+  StoneColor,
+} from '../../types';
 
 /**
  * Returns true when the review session is in a transient state where
@@ -60,6 +72,38 @@ import { goReviewAdapter, type GoReviewAttemptContext, type GoReviewDomainAdapte
  * carry a default_visits from the minting modal.
  */
 const ABSOLUTE_FALLBACK_VISITS = 1000;
+
+// The ID fences a completed-score response from a later card load or
+// a newly-started session on the same board. Only equality matters.
+let nextReviewAttemptId = 0;
+
+function mintReviewAttemptId(): number {
+  nextReviewAttemptId += 1;
+  return nextReviewAttemptId;
+}
+
+function fisherYatesShuffle<T>(items: readonly T[]): T[] {
+  const shuffled = [...items];
+  for (let index = shuffled.length - 1; index > 0; index -= 1) {
+    const swapIndex = Math.floor(Math.random() * (index + 1));
+    [shuffled[index], shuffled[swapIndex]] = [shuffled[swapIndex], shuffled[index]];
+  }
+  return shuffled;
+}
+
+type OperationResult<T> =
+  | { readonly kind: 'success'; readonly value: T }
+  | { readonly kind: 'failure'; readonly error: unknown };
+
+async function captureOperation<T>(
+  operation: () => Promise<T>,
+): Promise<OperationResult<T>> {
+  try {
+    return { kind: 'success', value: await operation() };
+  } catch (error) {
+    return { kind: 'failure', error };
+  }
+}
 
 /**
  * Per-board in-flight analysis-wait controllers.
@@ -137,6 +181,9 @@ interface CardVisitSnapshot {
   userMoveScores: number[];
   visitsOverride: number | null;
   startingNodeId: NodeId;
+  feedback: ReviewFeedback | null;
+  persistence: ReviewPersistence;
+  reviewAttemptId: number;
   board: BoardState;
 }
 
@@ -183,6 +230,9 @@ function captureSlot(boardId: BoardId, index: number): void {
     userMoveScores: [...review.userMoveScores],
     visitsOverride: review.visitsOverride,
     startingNodeId: review.startingNodeId,
+    feedback: review.feedback ?? null,
+    persistence: review.persistence ?? { kind: 'idle' },
+    reviewAttemptId: review.reviewAttemptId ?? 0,
     // JSON.parse/stringify erases the type; `board` is a live BoardState
     // and the round-trip is lossless for its POJO shape (no Map/Set/
     // Date/functions — see the `structuredClone`-cannot-clone-reactive-
@@ -226,6 +276,9 @@ function restoreSlot(boardId: BoardId, index: number, snap: CardVisitSnapshot): 
     draft.userMoveScores = [...snap.userMoveScores];
     draft.visitsOverride = snap.visitsOverride;
     draft.startingNodeId = snap.startingNodeId;
+    draft.feedback = snap.feedback;
+    draft.persistence = snap.persistence;
+    draft.reviewAttemptId = snap.reviewAttemptId;
     draft.status = snap.status === 'FINISHED' ? 'REVIEWED' : 'AWAITING_MOVE';
   });
 }
@@ -361,6 +414,22 @@ export function useReviewSession(
   const currentIndex = computed(() => reviewData.value?.currentIndex ?? -1);
   const userMovesCount = computed(() => reviewData.value?.userMovesCount ?? 0);
   const userMoveScores = computed(() => reviewData.value?.userMoveScores ?? []);
+  const reviewMode = computed<ReviewSessionMode>(
+    () => reviewData.value?.reviewMode ?? STANDARD_REVIEW_MODE,
+  );
+  const feedback = computed<ReviewFeedback | null>(
+    () => reviewData.value?.feedback ?? null,
+  );
+  const persistence = computed<ReviewPersistence>(
+    () => reviewData.value?.persistence ?? { kind: 'idle' },
+  );
+  const grindRound = computed(() => reviewData.value?.grindRound ?? 1);
+  const willStartGrindRound = computed(() =>
+    reviewMode.value.kind === 'grind'
+    && currentIndex.value >= 0
+    && currentIndex.value + 1 >= queue.value.length
+    && (reviewData.value?.grindPendingCardIds?.length ?? 0) > 0,
+  );
   // The active card's position in ITS OWN tree — `loadCard` sets this to
   // the SGF's fast-forwarded leaf (below) and `endSession` resets it to
   // `null`; `rewindToStart` already navigates back to it. Exposed here
@@ -430,7 +499,10 @@ export function useReviewSession(
    * surface that to the user via the slot's `error` field; this
    * composable only owns the per-board review state.
    */
-  async function startSession(prefetchedQueue: ReviewCard[]) {
+  async function startSession(
+    prefetchedQueue: ReviewCard[],
+    mode: ReviewSessionMode = STANDARD_REVIEW_MODE,
+  ) {
     const bId = boardIdRef.value;
     if (!bId) return;
 
@@ -459,7 +531,23 @@ export function useReviewSession(
           n: prefetchedQueue.length,
         }));
       }
-      mutateReviewSession(bId, draft => { draft.status = 'IDLE'; });
+      visitSnapshots.delete(bId);
+      mutateReviewSession(bId, draft => {
+        draft.status = 'IDLE';
+        draft.queue = [];
+        draft.currentIndex = -1;
+        draft.startingNodeId = null;
+        draft.userMovesCount = 0;
+        draft.userMoveScores = [];
+        draft.visitsOverride = null;
+        draft.reviewMode = mode;
+        draft.feedback = null;
+        draft.persistence = { kind: 'idle' };
+        draft.grindReviewedCardIds = [];
+        draft.grindPendingCardIds = [];
+        draft.grindRound = 1;
+        draft.reviewAttemptId = 0;
+      });
       return;
     }
 
@@ -472,9 +560,22 @@ export function useReviewSession(
       }));
     }
 
+    visitSnapshots.delete(bId);
     mutateReviewSession(bId, draft => {
       draft.status = 'LOADING';
       draft.queue = filtered;
+      draft.currentIndex = -1;
+      draft.startingNodeId = null;
+      draft.userMovesCount = 0;
+      draft.userMoveScores = [];
+      draft.visitsOverride = null;
+      draft.reviewMode = mode;
+      draft.feedback = null;
+      draft.persistence = { kind: 'idle' };
+      draft.grindReviewedCardIds = [];
+      draft.grindPendingCardIds = [];
+      draft.grindRound = 1;
+      draft.reviewAttemptId = 0;
     });
 
     try {
@@ -518,6 +619,9 @@ export function useReviewSession(
       draft.userMovesCount = 0;
       draft.userMoveScores = [];
       draft.visitsOverride = null;
+      draft.feedback = null;
+      draft.persistence = { kind: 'idle' };
+      draft.reviewAttemptId = mintReviewAttemptId();
     });
 
     try {
@@ -914,54 +1018,173 @@ export function useReviewSession(
     }
   }
 
+  function ownsFinishedAttempt(
+    bId: BoardId,
+    index: number,
+    cardId: ReviewCard['id'],
+    attemptId: number,
+  ): boolean {
+    const review = store.session.reviews[bId];
+    return review !== undefined
+      && review.reviewAttemptId === attemptId
+      && review.status === 'FINISHED'
+      && review.currentIndex === index
+      && review.queue[index]?.id === cardId;
+  }
+
   async function finishCard() {
     const bId = boardIdRef.value;
     if (!bId) return;
 
-    mutateReviewSession(bId, draft => { draft.status = 'FINISHED'; });
+    const card = currentCard.value;
+    const reviewAtFinish = store.session.reviews[bId];
+    if (!card || !reviewAtFinish) return;
+
+    const index = reviewAtFinish.currentIndex;
+    const attemptId = reviewAtFinish.reviewAttemptId;
+    const scores = [...reviewAtFinish.userMoveScores];
+    const mode = reviewAtFinish.reviewMode ?? STANDARD_REVIEW_MODE;
+    const alreadySubmitted = (reviewAtFinish.grindReviewedCardIds ?? []).includes(card.id);
+    const shouldSubmitReview = mode.kind === 'standard' || !alreadySubmitted;
+
+    mutateReviewSession(bId, draft => {
+      draft.status = 'FINISHED';
+      draft.feedback = null;
+      draft.persistence = { kind: 'pending' };
+      // Mark before the outbound request: even an ambiguous network failure
+      // must not cause a primed grind attempt to submit a second Ebisu update.
+      if (mode.kind === 'grind' && shouldSubmitReview
+          && !draft.grindReviewedCardIds.includes(card.id)) {
+        draft.grindReviewedCardIds.push(card.id);
+      }
+    });
+
     // Intermission reveal — deliberate pedagogy, maintainer-approved
-    // 2026-06-10 (history-lessons audit §7.3): after the blind
-    // attempt, suggestions become visible so the user can study the
-    // engine's view of their moves. An owned write, NOT a restore —
-    // the user's pre-review `showMoveSuggestions` comes back at
-    // endSession / abort. `treeExpanded`, by contrast, IS restored to
-    // the user's pre-review value here: the tree carries no grading
-    // reveal, so the intermission has no claim over it.
+    // 2026-06-10 (history-lessons audit §7.3): suggestions become
+    // visible after the blind attempt. The pref owner restores the
+    // user's pre-review state when the session ends.
     blindModePrefs.write('showMoveSuggestions', true);
     blindModePrefs.restoreKeys(['treeExpanded']);
 
-    try {
-      await backendService.submitReview(currentCard.value!.id, userMoveScores.value);
-      rewindToStart();
-    } catch (err) {
-      console.error('[ReviewSession] Failed to submit review:', err);
+    // Score every finished attempt, regardless of session mode. In grind
+    // mode the first encounter also submits its scores to Ebisu; subsequent
+    // attempts are score-only so priming cannot contaminate the history.
+    const scorePromise = captureOperation(
+      () => backendService.scoreReview(card.id, scores),
+    );
+    const persistencePromise = shouldSubmitReview
+      ? captureOperation(() => backendService.submitReview(card.id, scores))
+      : Promise.resolve<OperationResult<ReviewCard | null>>({
+          kind: 'success',
+          value: null,
+        });
+    const [scoreResult, persistenceResult] = await Promise.all([
+      scorePromise,
+      persistencePromise,
+    ]);
+
+    // A user may end the session or load another card while these requests
+    // are in flight. The attempt ID prevents a stale response from reviving
+    // or overwriting the newer per-board review state.
+    if (!ownsFinishedAttempt(bId, index, card.id, attemptId)) return;
+
+    const errors: string[] = [];
+    if (scoreResult.kind === 'failure') {
+      errors.push(`score: ${errorToMessage(scoreResult.error)}`);
+    }
+    if (persistenceResult.kind === 'failure') {
+      errors.push(`Ebisu update: ${errorToMessage(persistenceResult.error)}`);
+    }
+
+    mutateReviewSession(bId, draft => {
+      if (scoreResult.kind === 'success') {
+        draft.feedback = scoreResult.value;
+      }
+      if (persistenceResult.kind === 'success' && persistenceResult.value !== null) {
+        const updatedQueue = [...draft.queue];
+        updatedQueue[index] = persistenceResult.value;
+        draft.queue = updatedQueue;
+      }
+
+      if (mode.kind === 'grind') {
+        const pending = new Set(draft.grindPendingCardIds);
+        if (scoreResult.kind === 'failure'
+            || scoreResult.value.visitRatio < mode.threshold) {
+          pending.add(card.id);
+        } else {
+          pending.delete(card.id);
+        }
+        draft.grindPendingCardIds = [...pending];
+      }
+
+      draft.persistence = errors.length === 0
+        ? { kind: 'complete' }
+        : { kind: 'failed', detail: errors.join('; ') };
+    });
+
+    if (errors.length > 0) {
+      pushSystemMessage(
+        'error',
+        i18n.global.t('review.session.reviewOperationFailed', {
+          detail: errors.join('; '),
+        }),
+      );
+    }
+
+    const current = store.session.reviews[bId];
+    if (current?.reviewAttemptId === attemptId && current.startingNodeId) {
+      const startId = current.startingNodeId;
+      mutateBoard(bId, draft => adapter.navigateTo(draft, startId));
     }
   }
 
-  function nextCard() {
+  function nextCard(): void {
+    const bId = boardIdRef.value;
+    if (!bId) return;
+    if (persistence.value.kind === 'pending') return;
+
     if (currentIndex.value + 1 < queue.value.length) {
-      // Deck-repeat arc: route through goForward rather than calling
-      // loadCard directly. Byte-identical to the prior behaviour when
-      // the next slot was never visited (goForward's own fallback is
-      // `void loadCard(targetIndex)` — the exact call this line used
-      // to make); the difference only shows when the next slot WAS
-      // already visited (e.g. the user went back, then clicked
-      // Skip/Next instead of the dedicated forward button) — in that
-      // case goForward restores the retained snapshot instead of
-      // silently re-parsing and losing it, which a plain loadCard call
-      // here would otherwise do.
       goForward();
-    } else {
-      // No more cards in the queue — end the session and let the
-      // host UI return to its idle shape (deck-config form). The
-      // prior implementation set status to IDLE but left
-      // currentIndex/queue in place; the panel-gating predicate
-      // `currentCard !== null` then stayed true and kept the
-      // ReviewSessionPanel mounted with no way out. Calling
-      // endSession() resets the queue and currentIndex too, so
-      // the Cards tab cleanly returns to the deck-config form.
-      endSession();
+      return;
     }
+
+    const review = store.session.reviews[bId];
+    const mode = review?.reviewMode ?? STANDARD_REVIEW_MODE;
+    const pendingIds = new Set(review?.grindPendingCardIds ?? []);
+    if (mode.kind === 'grind' && pendingIds.size > 0 && review) {
+      const nextQueue = review.queue.filter(card => pendingIds.has(card.id));
+      const foundIds = new Set(nextQueue.map(card => card.id));
+      const missingIds = [...pendingIds].filter(cardId => !foundIds.has(cardId));
+      if (missingIds.length > 0) {
+        pushSystemMessage(
+          'error',
+          `Grind queue invariant violated: pending card id(s) no longer exist in the queue: ${missingIds.join(', ')}.`,
+        );
+        return;
+      }
+
+      // Each round is a fresh attempt over only the cards that failed the
+      // previous round. Drop retained board snapshots so the next round
+      // cannot restore a primed attempt instead of loading a clean card.
+      visitSnapshots.delete(bId);
+      mutateReviewSession(bId, draft => {
+        draft.queue = fisherYatesShuffle(nextQueue);
+        draft.currentIndex = -1;
+        draft.startingNodeId = null;
+        draft.status = 'LOADING';
+        draft.userMovesCount = 0;
+        draft.userMoveScores = [];
+        draft.visitsOverride = null;
+        draft.feedback = null;
+        draft.persistence = { kind: 'idle' };
+        draft.grindPendingCardIds = [];
+        draft.grindRound += 1;
+      });
+      void loadCard(0);
+      return;
+    }
+
+    endSession();
   }
 
   /**
@@ -969,7 +1192,9 @@ export function useReviewSession(
    * Convenience for the UI (`ReviewSessionPanel`'s back button
    * `:disabled` binding) so the index arithmetic lives in one place.
    */
-  const canGoBack = computed(() => currentIndex.value > 0);
+  const canGoBack = computed(() =>
+    persistence.value.kind !== 'pending' && currentIndex.value > 0,
+  );
 
   /**
    * True when a higher queue slot exists to navigate forward to
@@ -977,7 +1202,10 @@ export function useReviewSession(
    * a fresh `loadCard` for an unvisited slot, same as `nextCard`).
    */
   const canGoForward = computed(() =>
-    currentIndex.value >= 0 && currentIndex.value + 1 < queue.value.length);
+    persistence.value.kind !== 'pending'
+    && currentIndex.value >= 0
+    && currentIndex.value + 1 < queue.value.length,
+  );
 
   /**
    * Navigate to the previous queue slot, restoring its retained
@@ -993,7 +1221,7 @@ export function useReviewSession(
    */
   function goBack(): boolean {
     const bId = boardIdRef.value;
-    if (!bId) return false;
+    if (!bId || persistence.value.kind === 'pending') return false;
     const idx = currentIndex.value;
     if (idx <= 0) return false;
     const targetIndex = idx - 1;
@@ -1020,7 +1248,7 @@ export function useReviewSession(
    */
   function goForward(): boolean {
     const bId = boardIdRef.value;
-    if (!bId) return false;
+    if (!bId || persistence.value.kind === 'pending') return false;
     const idx = currentIndex.value;
     if (idx < 0 || idx + 1 >= queue.value.length) return false;
     const targetIndex = idx + 1;
@@ -1047,7 +1275,7 @@ export function useReviewSession(
    */
   function jumpTo(index: number): boolean {
     const bId = boardIdRef.value;
-    if (!bId) return false;
+    if (!bId || persistence.value.kind === 'pending') return false;
     if (index < 0 || index >= queue.value.length) return false;
     const idx = currentIndex.value;
     if (index === idx) return true;
@@ -1155,6 +1383,13 @@ export function useReviewSession(
       draft.userMovesCount = 0;
       draft.userMoveScores = [];
       draft.visitsOverride = null;
+      draft.reviewMode = STANDARD_REVIEW_MODE;
+      draft.feedback = null;
+      draft.persistence = { kind: 'idle' };
+      draft.grindReviewedCardIds = [];
+      draft.grindPendingCardIds = [];
+      draft.grindRound = 1;
+      draft.reviewAttemptId = 0;
     });
   }
 
@@ -1190,6 +1425,11 @@ export function useReviewSession(
     state,
     queue,
     currentCard,
+    reviewMode,
+    feedback,
+    persistence,
+    grindRound,
+    willStartGrindRound,
     currentIndex,
     startingNodeId,
     startSession,
