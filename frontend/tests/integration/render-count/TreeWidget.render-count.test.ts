@@ -40,7 +40,7 @@
  * License: Public Domain (The Unlicense)
  */
 
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { nextTick } from 'vue';
 // @ts-expect-error — @sabaki/sgf has no published types declaration.
 import sgf from '@sabaki/sgf';
@@ -53,6 +53,20 @@ import type { BoardState, NodeId } from '../../../src/types';
 import TreeWidget from '../../../src/components/tree/TreeWidget.vue';
 import { mountWithRenderCount, type RenderCountHarness } from './render-count';
 import { installRenderEnvStubs, removeRenderEnvStubs } from './jsdom-stubs';
+
+// TreeWidget's position-hash cache fill is unrelated to render locality.
+// Keep this test's production tree rendering but replace the HTTP boundary,
+// so a network timeout cannot arrive after the render-count assertion.
+vi.mock('../../../src/services/backend-service', async () => {
+  const { fakeBackendService } = await import('../../fakes/backend-service');
+  return { backendService: fakeBackendService };
+});
+
+import {
+  fakeBackendService,
+  resetFakeBackendService,
+} from '../../fakes/backend-service';
+import type { ContentHash } from '../../../src/types';
 
 /** A 10-move mainline — enough nodes to navigate across. */
 const TEN_MOVE_SGF =
@@ -86,6 +100,13 @@ describe('TreeWidget — render-count regression guard', () => {
   beforeEach(() => {
     installRenderEnvStubs();
     resetWorkspace();
+    resetFakeBackendService();
+    // A valid 64-hex test digest, one per requested path; this test asserts
+    // rendering only and does not care which canonical hash each path has.
+    const renderOnlyHash = '0'.repeat(64) as ContentHash;
+    fakeBackendService.hashPositionsBatch.mockImplementation(
+      async rawContents => rawContents.map(() => renderOnlyHash),
+    );
   });
 
   afterEach(() => {
