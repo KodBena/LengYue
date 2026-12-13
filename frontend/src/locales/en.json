@@ -726,6 +726,7 @@
   "review.session.endSession":            "End Session",
   "review.session.moveScoreDelta":        "Move Score (Delta)",
   "review.session.discountedScore":       "Aggregate discounted score",
+  "review.session.discountedScorePending": "Calculating aggregate discounted score…",
   "review.session.discountedScoreValue":  "{ratio}% ({discounted} / {nEff})",
   "review.session.grindRound":            "Grind round {n} · threshold {threshold}%",
   "review.session.nextGrindRound":        "Retry below-threshold cards",
