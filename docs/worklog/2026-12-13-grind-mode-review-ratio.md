@@ -7,7 +7,7 @@
 - **Base:** `main` at `b01b2dfa01b3fd00c9adc6a348ad1c5ffae0d921`
 - **Latest verified HEAD:** base revision above; initial worklog commit is being recorded now.
 - **Issue:** [#565 — frontend: add grind mode](https://github.com/KodBena/LengYue/issues/565)
-- **Current scope:** establish the backend's read-only per-review discounted success-ratio operation needed by grind mode. The eventual UI/queue loop remains part of issue #565 and is not claimed complete by this backend slice.
+- **Current scope:** complete issue #565 end to end: the backend's read-only per-review discounted-score operation; the grind-mode controls and retry-until-threshold queue; and display of the aggregate discounted score after EVERY completed review, including ordinary non-grind reviews.
 - **Wire contract:** `POST /cards/{card_id}/review-ratio`, body `ReviewRequest` (raw per-move `scores`), response `ReviewRatioResponse` (`ratio ∈ [0,1]`). `card_id` is the source of the card's persisted grading configuration; callers do not send `gamma` or `num_moves`.
 - **Tenancy:** derive `user_id` from the authenticated request; resolve the card through `CardRepositoryPort.get_card_by_id(card_id, user_id=...)`. Missing and cross-tenant cards remain indistinguishable (404).
 - **Purity:** the ratio operation performs no writes and must not increment `num_reviews`, alter the Ebisu prior, or update `last_reviewed_at`.
@@ -25,6 +25,13 @@
 - Confirmed the route layer maps `NotFoundError` to 404 and `InvalidInputError` to 422; the proposed endpoint is a query operation and needs no write transaction.
 - Read the applicable root/backend/test authoring guidance and the existing card/review service, schema, route, fake, and route-test structures.
 - No implementation or tests have been changed yet.
+
+### 2026-12-13 — scope extension: score visibility for every review
+
+- Maintainer clarified that the aggregate discounted score is also a long-standing product gap: it must be displayed above the intermission graph for every completed card, not only when grind mode is enabled. This is now part of the same feature scope.
+- The backend score response will expose the raw weighted successes, effective maximum, normalized ratio, and unweighted accuracy using the existing frontend `ReviewFeedback` domain type's vocabulary. The displayed threshold value is the normalized ratio `discounted / n_eff`; showing the numerator and denominator alongside it makes the arithmetic inspectable.
+- The frontend will request this pure score for every completed attempt. Grind mode consumes the same result for its threshold decision; ordinary reviews display it but otherwise retain their existing one-update-per-completion behaviour.
+- Grind attempts will persist the Ebisu update only on a card's first encounter in that review session. Subsequent attempts only re-score; they do not submit another mutating review.
 
 ## Next steps
 
