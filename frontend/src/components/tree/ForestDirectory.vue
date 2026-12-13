@@ -18,7 +18,15 @@ import { useI18n } from 'vue-i18n';
 import { store, activeBoard, pushSystemMessage, touchSession } from '../../store';
 import { useDeferredContainerBreakpoint } from '../../composables/chrome/useDeferredContainerBreakpoint';
 import { useContainerAspectOrientation } from '../../composables/chrome/useContainerAspectOrientation';
-import type { BoardId, CardId, CardMetadataPatch, ForestStat, ReviewCard } from '../../types';
+import { reviewThreshold, STANDARD_REVIEW_MODE } from '../../types';
+import type {
+  BoardId,
+  CardId,
+  CardMetadataPatch,
+  ForestStat,
+  ReviewCard,
+  ReviewSessionMode,
+} from '../../types';
 import { useCardTreeData } from '../../composables/cards/useCardTreeData';
 import { useCardMetadata } from '../../composables/cards/useCardMetadata';
 import { parseForestNavSortKey, useForestNavigation } from '../../composables/forest/useForestNavigation';
@@ -86,6 +94,8 @@ const auth = useAuth();
 const cardMetadata = useCardMetadata();
 const reviewSession = useReviewSession(boardIdRef);
 const selectedDeckId = ref<string>(store.session.ui.activeCardSetId);
+const grindModeEnabled = ref(false);
+const grindThresholdPercent = ref(80);
 
 // Item 1 (allocation-family closing arc, maintainer's own remedy): the
 // card-tree's orientation auto-derives from `.tree-panel`'s own
@@ -317,6 +327,20 @@ async function runDeck(): Promise<void> {
 async function startReviewFromConfig(): Promise<void> {
   const deck = store.profile.cardSets[selectedDeckId.value];
   if (!deck) return;
+
+  let mode: ReviewSessionMode = STANDARD_REVIEW_MODE;
+  if (grindModeEnabled.value) {
+    try {
+      mode = {
+        kind: 'grind',
+        threshold: reviewThreshold(grindThresholdPercent.value / 100),
+      };
+    } catch {
+      pushSystemMessage('error', t('cards.decks.grindThresholdInvalid'));
+      return;
+    }
+  }
+
   const collected = await collectHyperparameters(deck);
   if (collected === 'cancelled') return;
   const values: HyperparamValues = collected === 'skipped' ? {} : collected;
@@ -327,7 +351,7 @@ async function startReviewFromConfig(): Promise<void> {
     store.session.ui.cardsContextGameSourceOrdinals,
   );
   if (matched.length > 0) {
-    await reviewSession.startSession(matched);
+    await reviewSession.startSession(matched, mode);
   }
 }
 
@@ -558,6 +582,24 @@ onUnmounted(() => {
               <p v-if="hasContextIdMacro" class="macro-hint">
                 {{ $t('cards.decks.expandsTo', { ids: expandsToDisplay }) }}
               </p>
+
+              <div class="grind-controls">
+                <label class="grind-toggle">
+                  <input v-model="grindModeEnabled" type="checkbox" />
+                  <span>{{ $t('cards.decks.grindMode') }}</span>
+                </label>
+                <label v-if="grindModeEnabled" class="grind-threshold">
+                  <span>{{ $t('cards.decks.grindThreshold') }}</span>
+                  <input
+                    v-model.number="grindThresholdPercent"
+                    class="dark-input"
+                    type="number"
+                    min="0"
+                    max="100"
+                    step="1"
+                  />
+                </label>
+              </div>
 
               <button
                 class="action-btn-large start-review-btn"
@@ -872,6 +914,20 @@ onUnmounted(() => {
   margin-top: 0;
   align-self: start;
 }
+.grind-controls {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-tight);
+  margin: var(--space-default) 0;
+}
+.grind-toggle, .grind-threshold {
+  display: flex;
+  align-items: center;
+  gap: var(--space-tight);
+  color: var(--text-0);
+  font-size: var(--text-body);
+}
+.grind-threshold input { width: 5rem; }
 .tools-row-actions { display: flex; align-items: center; gap: var(--space-tight); }
 .sort-select { font-size: var(--text-tiny); padding: 1px 4px; background: var(--surface-0); color: var(--text-0); border: 1px solid var(--border-2); border-radius: var(--radius-default); outline: none; }
 .sort-select:focus { border-color: var(--accent-primary); }
