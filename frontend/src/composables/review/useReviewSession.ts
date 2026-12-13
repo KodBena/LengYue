@@ -14,6 +14,7 @@ import type {
   ReviewFeedback,
   ReviewPersistence,
   ReviewSessionMode,
+  ReviewSubmission,
   BoardId,
   BoardState,
   NodeId,
@@ -1068,20 +1069,28 @@ export function useReviewSession(
     blindModePrefs.write('showMoveSuggestions', true);
     blindModePrefs.restoreKeys(['treeExpanded']);
 
-    // Score every finished attempt, regardless of session mode. In grind
-    // mode the first encounter also submits its scores to Ebisu; subsequent
-    // attempts are score-only so priming cannot contaminate the history.
-    const scoreResult = await captureOperation(
-      () => backendService.scoreReview(card.id, scores),
-    );
-    let persistenceResult: OperationResult<ReviewCard | null>;
+    // The first/standard review returns the exact aggregate consumed by
+    // Ebisu in the same response. Later grind attempts are score-only;
+    // asking both endpoints on the first attempt would re-read grading
+    // metadata and admit a gamma/num_moves TOCTOU mismatch.
+    let persistenceResult: OperationResult<ReviewSubmission | null>;
     if (shouldSubmitReview) {
       persistenceResult = await captureOperation(
-        () => backendService.submitReview(card.id, scores),
+        () => backendService.submitReview(card, scores),
       );
     } else {
       persistenceResult = { kind: 'success', value: null };
     }
+
+    // If the mutating request failed, use the pure endpoint as a read-only
+    // fallback so the attempt can still be evaluated; never repeat the
+    // ambiguous mutating request on a primed grind encounter.
+    const scoreResult: OperationResult<ReviewFeedback> =
+      persistenceResult.kind === 'success' && persistenceResult.value !== null
+        ? { kind: 'success', value: persistenceResult.value.feedback }
+        : await captureOperation(
+            () => backendService.scoreReview(card.id, scores),
+          );
 
     // A user may end the session or load another card while these requests
     // are in flight. The attempt ID prevents a stale response from reviving
@@ -1102,7 +1111,7 @@ export function useReviewSession(
       }
       if (persistenceResult.kind === 'success' && persistenceResult.value !== null) {
         const updatedQueue = [...draft.queue];
-        updatedQueue[index] = persistenceResult.value;
+        updatedQueue[index] = persistenceResult.value.card;
         draft.queue = updatedQueue;
       }
 

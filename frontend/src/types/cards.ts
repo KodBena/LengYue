@@ -314,6 +314,16 @@ export interface ReviewFeedback {
   readonly nEff: number;
 }
 
+/**
+ * The mutating review response pairs the updated card with the exact
+ * aggregate used by its Ebisu update. The two values must not be fetched
+ * independently because grading metadata could change between requests.
+ */
+export interface ReviewSubmission {
+  readonly card: ReviewCard;
+  readonly feedback: ReviewFeedback;
+}
+
 /** A validated per-review threshold; construction rejects values outside [0, 1]. */
 declare const reviewThresholdBrand: unique symbol;
 export type ReviewThreshold = number & {

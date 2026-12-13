@@ -38,11 +38,12 @@ import type {
   ResolveRootsResult,
   ReviewCard,
   ReviewFeedback,
+  ReviewSubmission,
   TagStat,
 } from '../../src/types';
 
 export const fakeBackendService = {
-  submitReview: vi.fn<(cardId: CardId, scores: number[]) => Promise<ReviewCard>>(),
+  submitReview: vi.fn<(card: ReviewCard, scores: number[]) => Promise<ReviewSubmission>>(),
   scoreReview: vi.fn<(cardId: CardId, scores: number[]) => Promise<ReviewFeedback>>(),
   createCard: vi.fn<(payload: CardCreatePayload) => Promise<number>>(),
   // Batch card-minting affordance (ledger rows 926/957/1008): one
@@ -80,7 +81,16 @@ export const fakeBackendService = {
 };
 
 export function resetFakeBackendService(): void {
-  fakeBackendService.submitReview.mockReset();
+  fakeBackendService.submitReview.mockReset().mockImplementation(async card => ({
+    card,
+    feedback: {
+      finished: true,
+      acc: 1,
+      discounted: 1,
+      visitRatio: 1,
+      nEff: 1,
+    },
+  }));
   fakeBackendService.scoreReview.mockReset().mockResolvedValue({
     finished: true,
     acc: 1,
