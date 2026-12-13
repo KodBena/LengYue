@@ -27,7 +27,6 @@ describe('review session policy decoding', () => {
   });
 
   it.each([
-    null,
     'grind',
     [],
     { kind: 'unknown' },
@@ -36,7 +35,6 @@ describe('review session policy decoding', () => {
     { kind: 'grind', threshold: -0.01 },
     { kind: 'grind', threshold: 1.01 },
   ])('refuses malformed persisted mode %j', value => {
-    if (value === null) return;
     expect(() => parseReviewSessionMode(value)).toThrow();
   });
 
