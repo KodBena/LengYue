@@ -21,15 +21,17 @@ def test_compute_review_score_returns_weighted_total_effective_maximum_and_ratio
     assert score.ratio == pytest.approx(5.0 / 7.0)
 
 
-def test_perfect_scores_have_unit_discounted_ratio():
+def test_perfect_scores_have_exact_unit_discounted_ratio():
+    # gamma=0.925 and n=3 expose a floating-point ulp difference between
+    # the closed-form effective_total and the separately summed numerator.
     score = compute_review_score(
-        [1.0, 1.0, 1.0, 1.0],
-        num_moves=4,
-        gamma=0.8,
+        [1.0, 1.0, 1.0],
+        num_moves=3,
+        gamma=0.925,
     )
 
-    assert score.ratio == pytest.approx(1.0)
-    assert score.discounted_successes == pytest.approx(score.effective_total)
+    assert score.ratio == 1.0
+    assert score.discounted_successes == score.effective_total
 
 
 @pytest.mark.parametrize(

@@ -67,8 +67,15 @@ def compute_review_score(
     discounted_successes = sum(
         score * (gamma ** index) for index, score in enumerate(scores)
     )
-    # Preserve process_review's existing safety cap and arithmetic order.
-    discounted_successes = min(discounted_successes, effective_total)
+    # A perfect score is mathematically equal to the effective maximum.
+    # The closed-form denominator and the separately summed numerator can
+    # differ by a few floating-point ulps; preserve the exact endpoint so
+    # a threshold of 1 remains attainable for a perfect attempt.
+    if all(score == 1.0 for score in scores):
+        discounted_successes = effective_total
+    else:
+        # Preserve process_review's existing safety cap and arithmetic order.
+        discounted_successes = min(discounted_successes, effective_total)
 
     return ReviewScore(
         accuracy=sum(scores) / num_moves,
