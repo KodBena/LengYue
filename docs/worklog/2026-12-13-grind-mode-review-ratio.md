@@ -5,7 +5,7 @@
 - **Repository:** `KodBena/LengYue`
 - **Branch:** `feat/grind-mode-review-ratio`
 - **Base:** `main` at `b01b2dfa01b3fd00c9adc6a348ad1c5ffae0d921`
-- **Latest verified HEAD:** `e93d5aebbc878082db5ce1927d07d73581c73638` (19 commits ahead of `main`, 0 behind).
+- **Latest branch HEAD:** `80f7b15befdc7d51df8c73d2cd2cba8d930cdb9f` (21 commits ahead of `main`, 0 behind). Frontend CI is verified at the earlier code-bearing head `e93d5aebbc878082db5ce1927d07d73581c73638`; backend pytest follow-up is pending.
 - **Issue:** [#565 — frontend: add grind mode](https://github.com/KodBena/LengYue/issues/565)
 - **Current scope:** complete issue #565 end to end: the backend's read-only per-review discounted-score operation; the grind-mode controls and retry-until-threshold queue; and display of the aggregate discounted score after EVERY completed review, including ordinary non-grind reviews.
 - **Wire contracts:** `POST /cards/{card_id}/review-score` accepts raw `scores` and returns `ReviewScoreResponse`; `card_id` selects the tenant-owned card whose persisted `gamma` and `num_moves` are authoritative. `POST /cards/{card_id}/review` returns `CardWithReviewScore`, pairing the updated card with the exact aggregate used by its Ebisu update.
@@ -13,7 +13,7 @@
 - **Purity:** `ReviewService.score_review` / `POST /cards/{card_id}/review-score` perform no writes and do not increment `num_reviews`, alter the Ebisu prior, or update `last_reviewed_at`. The mutating review response includes the score it actually consumed, avoiding a second read of potentially changed grading metadata.
 - **SSOT:** extract the geometric-discount aggregation once and use it in both `ReviewService.process_review` and the read-only ratio operation. Do not copy the arithmetic into the route or frontend.
 - **Validation:** score count must equal the card's persisted `num_moves`; each score is in `[0,1]`; gamma is sourced from `grading_parameter.data.gamma` or the service's established default.
-- **Execution limitation:** this session has GitHub API access but no checked-out working tree and outbound GitHub DNS resolution failed from the container. Source edits can be committed through GitHub's git database API; local pytest / type-check execution is therefore unavailable. CI evidence must be inspected after a PR is opened; any unrun checks must be named explicitly.
+- **Execution limitation (this session):** GitHub API access is available, but there is no checked-out working tree and outbound GitHub DNS resolution failed from the container. Source edits can be committed through GitHub's git database API; local pytest / type-check execution is unavailable here. The maintainer subsequently ran backend pytest externally; that result and its follow-up are recorded below.
 
 ## Chronological record
 
@@ -38,13 +38,13 @@
 
 - Implementation is on `feat/grind-mode-review-ratio`; PR [#568](https://github.com/KodBena/LengYue/pull/568) is open against `main` and has not been merged.
 - Frontend CI on HEAD `e93d5aebbc878082db5ce1927d07d73581c73638` passed the full configured Vitest suite, typecheck, lint, and production build: [run 49145244947](https://github.com/KodBena/LengYue/actions/runs/49145244947).
-- This repository currently has no backend pytest workflow in `.github/workflows/` (the listed workflows are CodeQL, frontend-static-ci, and research-lyt-ci). Backend pytest was not run locally because this session has no checked-out working tree and the earlier GitHub clone failed at container DNS. Backend tests therefore remain the explicit verification gap; run `cd backend && pytest` before merge.
-- Branch comparison: 19 commits ahead, 0 behind `main`; PR reports mergeable. No history was rewritten.
+- This repository currently has no backend pytest workflow in `.github/workflows/` (the listed workflows are CodeQL, frontend-static-ci, and research-lyt-ci). The maintainer's backend pytest run against the preceding PR head reported **806 passed, 1 xfailed, 1 failed**. The sole failure was `test_no_unlisted_global_sequence_field_on_the_wire`: `CardWithReviewScore` inherited the already-approved addressing-only `id` from `CardWithRecall`, but the schema-name-keyed allowlist lacked the corresponding subclass row. Added the explicit `CardWithReviewScore.id` exception, with its addressing-only reason, in commit `80f7b15befdc7d51df8c73d2cd2cba8d930cdb9f`. **A backend pytest rerun after this correction remains pending.**
+- Branch comparison: 21 commits ahead, 0 behind `main`; PR reports mergeable. Current head: `80f7b15befdc7d51df8c73d2cd2cba8d930cdb9f`. No history was rewritten.
 
 ## Remaining verification
 
-1. Run `cd backend && pytest` in a checkout with the project's backend dependencies.
-2. Review the backend results and PR #568 checks; address any backend failure before merge.
+1. Re-run `cd backend && pytest` against the current branch head to verify the allowlist correction.
+2. Review the backend results and PR #568 checks; address any remaining failure before merge.
 3. Do not merge this PR as part of this work session.
 
 
@@ -68,3 +68,12 @@
 - Frontend Actions on commit `e93d5aebbc878082db5ce1927d07d73581c73638`: [run 49145244947](https://github.com/KodBena/LengYue/actions/runs/49145244947) — full configured Vitest suite, typecheck, ESLint, and production build all passed.
 - Backend pytest remains unexecuted: the repository currently has no backend pytest workflow, and this session has no local checkout. This is disclosed in the PR and the Current disposition section above.
 - Final branch comparison: 19 commits ahead / 0 behind `main`; PR #568 open, unmerged, and mergeable at this checkpoint.
+
+
+### 2026-12-13 — backend pytest schema-allowlist follow-up
+
+- The maintainer ran the backend suite against the preceding PR head: **806 passed, 1 xfailed, 1 failed**. The only failure was the response-reachable schema walker reporting `CardWithReviewScore.id`.
+- Defect review: (1) this is not a new identifier use or a new value leak; `CardWithReviewScore` inherits the same card-addressing `id` already allowed on `CardWithRecall`, and the added `review_score` field does not change that role. The enforcement policy is keyed by concrete OpenAPI schema name, so each reachable schema needs its own explicit disposition. (2) The implementation added the response subclass without adding that corresponding allowlist row, and backend pytest was not part of the available CI workflow.
+- Added the named `CardWithReviewScore.id` entry in `backend/tests/enforcement/global_sequence_allowlist.py`, explicitly tying it to the same tenant-scoped addressing role as `CardWithRecall.id`. The schema-walk detector itself was not weakened or bypassed.
+- Correction commit: `80f7b15befdc7d51df8c73d2cd2cba8d930cdb9f`. The PR description records the observed suite result and the pending rerun.
+- **Next required verification:** rerun `cd backend && pytest` against this branch head. The expected outcome is that the one reported schema-walk failure is cleared; this has not yet been observed.
