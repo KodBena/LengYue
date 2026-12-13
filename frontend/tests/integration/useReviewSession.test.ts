@@ -90,7 +90,7 @@ vi.mock('../../src/composables/analysis/wait-for-analysis', async () => {
 import {
   useReviewSession,
 } from '../../src/composables/review/useReviewSession';
-import { reviewThreshold } from '../../src/types/cards';
+import { reviewScoreRatio } from '../../src/types/cards';
 import {
   store,
   addBoard,
@@ -139,7 +139,7 @@ function makeReviewSubmission(card: ReviewCard, score: number): ReviewSubmission
       finished: true,
       acc: score,
       discounted: score,
-      visitRatio: score,
+      visitRatio: reviewScoreRatio(score),
       nEff: 1,
     },
   };
@@ -796,7 +796,7 @@ describe('useReviewSession.processUserMove — happy path', () => {
       finished: true,
       acc: 0.92,
       discounted: 0.92,
-      visitRatio: 0.92,
+      visitRatio: reviewScoreRatio(0.92),
       nEff: 1,
     });
     fakeBackendService.submitReview.mockResolvedValueOnce(
@@ -806,7 +806,7 @@ describe('useReviewSession.processUserMove — happy path', () => {
 
     await session.startSession([card], {
       kind: 'grind',
-      threshold: reviewThreshold(0.8),
+      threshold: reviewScoreRatio(0.8),
     });
     expect(session.state.value).toBe('AWAITING_MOVE');
 
@@ -868,7 +868,7 @@ describe('useReviewSession.processUserMove — happy path', () => {
 
     await session.startSession([card], {
       kind: 'grind',
-      threshold: reviewThreshold(0.8),
+      threshold: reviewScoreRatio(0.8),
     });
     expect(session.state.value).toBe('AWAITING_MOVE');
 

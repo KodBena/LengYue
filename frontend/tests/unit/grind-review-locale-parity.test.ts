@@ -41,7 +41,23 @@ const LOCALE_INVARIANT_FORMAT_KEYS = new Set<FeatureLocaleKey>([
   'review.session.discountedScoreValue',
 ]);
 
+const UNIT_INTERVAL_KEYS = [
+  'cards.decks.grindThreshold',
+  'cards.decks.grindThresholdInvalid',
+  'review.session.discountedScoreValue',
+  'review.session.grindRound',
+] as const satisfies readonly FeatureLocaleKey[];
+
 describe('grind-mode and discounted-score locale parity', () => {
+  it('uses the unit-interval representation in every locale', () => {
+    for (const key of UNIT_INTERVAL_KEYS) {
+      expect(en[key]).not.toContain('%');
+      for (const { messages } of CATALOGS) {
+        expect(messages[key]).not.toContain('%');
+      }
+    }
+  });
+
   for (const key of KEYS) {
     it(`en.${key} exists`, () => {
       expect(typeof en[key]).toBe('string');

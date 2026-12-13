@@ -69,6 +69,7 @@ import {
   useReviewSession,
   _visitSnapshotStonesForTesting,
 } from '../../src/composables/review/useReviewSession';
+import { reviewScoreRatio } from '../../src/types/cards';
 import { useBoardMoveRouting } from '../../src/composables/board/useBoardMoveRouting';
 import type { EngineResponderHandle } from '../../src/composables/board/useEngineResponder';
 import { store, addBoard, mutateBoard, resetWorkspace } from '../../src/store';
@@ -100,7 +101,7 @@ function makeReviewSubmission(card: ReviewCard, score: number): ReviewSubmission
       finished: true,
       acc: score,
       discounted: score,
-      visitRatio: score,
+      visitRatio: reviewScoreRatio(score),
       nEff: 1,
     },
   };

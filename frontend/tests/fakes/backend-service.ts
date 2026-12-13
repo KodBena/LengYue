@@ -27,6 +27,7 @@
  */
 
 import { vi } from 'vitest';
+import { reviewScoreRatio } from '../../src/types/cards';
 import type {
   CardId,
   CardCreatePayload,
@@ -87,7 +88,7 @@ export function resetFakeBackendService(): void {
       finished: true,
       acc: 1,
       discounted: 1,
-      visitRatio: 1,
+      visitRatio: reviewScoreRatio(1),
       nEff: 1,
     },
   }));
@@ -95,7 +96,7 @@ export function resetFakeBackendService(): void {
     finished: true,
     acc: 1,
     discounted: 1,
-    visitRatio: 1,
+    visitRatio: reviewScoreRatio(1),
     nEff: 1,
   });
   fakeBackendService.createCard.mockReset();
