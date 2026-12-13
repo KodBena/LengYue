@@ -99,7 +99,10 @@ patterns supported, others render without hoshi).
   elsewhere in the app (tree, analysis charts), rather than
   always trailing the active board.
 
-- **SGF import and export.** Load via the toolbar's file dialog;
+- **SGF import and export.** Load via the toolbar's file dialog
+  (select several files at once to open each on its own board);
+  handicap stones stored in a leading setup node (as FoxWQ exports
+  do) are moved into the root on load so analysis sees them;
   export the active board to an SGF file via the same surface.
   Game metadata (player names, komi, rules, event, date)
   propagates into the status bar. (Drag-drop import may also

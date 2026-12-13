@@ -37,12 +37,12 @@ explicit root/sub-project file list — not reference rot).
 
 - **Dangling from LIVE documents, missing on disk** (review these): **25**.
 - **Dangling from LIVE documents, retired (tombstoned) targets**: **28**.
-- **Dangling from LIVE documents, on disk but outside the node set**: **13**.
+- **Dangling from LIVE documents, on disk but outside the node set**: **14**.
 - **Dangling from EXECUTED playbooks** (reference-only records): **26**.
 - **Dangling from FROZEN documents** (archive + worklogs; expected drift): **305**.
-- **Directory references missing on disk**: **12** from live
-  documents, **6** from frozen/executed
-  (270 directory references scanned in total).
+- **Directory references missing on disk**: **13** from live
+  documents, **9** from frozen/executed
+  (269 directory references scanned in total).
 - **Ambiguous references** (bare filename matches more than one node — never
   silently resolved, per ADR-0002): **0**.
 
@@ -123,6 +123,7 @@ node-set scope (a maintainer decision, not an action item here).
 
 - `backend/README.md` → `backend/samples/README.md` *(path-mention)* — target `backend/samples/README.md` exists on disk but is outside the doc-graph node set.
 - `docs/adr/0006-source-file-headers.md` → `backend/qeubo/README.md` *(path-mention)* — target `backend/qeubo/README.md` exists on disk but is outside the doc-graph node set.
+- `docs/dispatch/frontend-to-frontend-adr0013-response-integration-env-cost-2026-12-04.md` → `frontend/tests/CLAUDE.md` *(path-mention)* — target `frontend/tests/CLAUDE.md` exists on disk but is outside the doc-graph node set.
 - `docs/docker.md` → `backend/resources_data/README.md` *(path-mention)* — target `backend/resources_data/README.md` exists on disk but is outside the doc-graph node set.
 - `docs/notes/audit/audit-debt-second-opinion-2026-06-11-appendix.md` → `frontend/docs/i18n.md` *(path-mention)* — target `frontend/docs/i18n.md` exists on disk but is outside the doc-graph node set.
 - `docs/notes/audit/audit-debt-second-opinion-2026-06-11-appendix.md` → `frontend/docs/notes/board-scope.md` *(path-mention)* — target `frontend/docs/notes/board-scope.md` exists on disk but is outside the doc-graph node set.
@@ -150,6 +151,7 @@ reference. Resolved directory references are scanned but not listed.
 - `docs/adr/history/0005-audit-substrate.md` → `docs/design/` *(directory-ref)* — directory does not exist on disk.
 - `docs/adr/history/0005-audit-substrate.md` → `docs/results/` *(directory-ref)* — directory does not exist on disk.
 - `docs/adr/history/0013-attrition-specimens.md` → `docs/notes/leaf-eval-refactor-audit-2026-06-22/` *(directory-ref)* — directory does not exist on disk.
+- `docs/docker.md` → `backend/data/` *(directory-ref)* — directory does not exist on disk.
 - `docs/notes/audit-reflections.md` → `docs/old-todos/` *(directory-ref)* — directory does not exist on disk.
 - `docs/notes/design/doc-graph-discipline-plan.md` → `docs/audits/` *(directory-ref)* — directory does not exist on disk.
 - `docs/notes/design/proxy-topology-testing-plan.md` → `frontend/scripts/topologies/` *(directory-ref)* — directory does not exist on disk.
@@ -164,7 +166,10 @@ reference. Resolved directory references are scanned but not listed.
 - `docs/playbooks/monorepo/editorial-cleanup-plan.md` → `docs/old-todos/` *(directory-ref)* — directory does not exist on disk.
 - `docs/playbooks/monorepo/monorepo-plan-framing.md` → `docs/old-todos/` *(directory-ref)* — directory does not exist on disk.
 - `docs/playbooks/monorepo/monorepo-plan.md` → `backend/routers/` *(directory-ref)* — directory does not exist on disk.
+- `docs/playbooks/monorepo/monorepo-plan.md` → `backend/data/` *(directory-ref)* — directory does not exist on disk.
 - `docs/playbooks/monorepo/monorepo-plan.md` → `docs/old-todos/` *(directory-ref)* — directory does not exist on disk.
+- `docs/worklog/2026-06-10-reviewcard-canonical-content.md` → `backend/data/` *(directory-ref)* — directory does not exist on disk.
+- `docs/worklog/2026-06-11-adr-corpus-amendments.md` → `backend/data/` *(directory-ref)* — directory does not exist on disk.
 
 ## Ambiguous references
 

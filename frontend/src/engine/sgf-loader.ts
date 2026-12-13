@@ -28,6 +28,7 @@
 import { sgfToMove, getInitialPlayer } from './util';
 import { generateUUID } from '../lib/utils';
 import { validateMove } from './rules';
+import { normalizeLeadingSetup } from './sgf-normalize';
 import type { BoardState, GameNode, NodeId, StoneColor, Point } from '../types';
 
 const uuid = () => Math.random().toString(36).substring(2, 7);
@@ -91,6 +92,15 @@ export function loadSgf(sabakiOutput: any): BoardState {
   const size = parseBoardSize(sabakiRoot.data['SZ']?.[0]);
 
   const rootId = transform(sabakiRoot, null, nodes, size);
+
+  // 0. Make the root the single home of the initial position (ADR-0000
+  // display/analysis-divergence class — see `sgf-normalize.ts`). Must
+  // run before `hydrate` and before `getInitialPlayer` below, so the
+  // projection and every root-only engine reader see the same data.
+  // Each data-changing step is recorded prod-visibly (ADR-0002 level 5).
+  for (const notice of normalizeLeadingSetup(nodes, rootId)) {
+    console.info(`[SgfLoader] normalised (${notice.kind}): ${notice.detail}`);
+  }
 
   // 1. Calculate the entire tree's deltas
   hydrate(rootId, nodes, {}, null, size);

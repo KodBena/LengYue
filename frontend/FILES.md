@@ -400,6 +400,7 @@ frontend/src/
 │   ├── tree-navigation.ts              [B2]  Domain-neutral LCA cursor traversal over typed tree and delta-applier ports.
 │   ├── rules.ts                       [B3]  Pure Go rules engine (legality, captures, ko).
 │   ├── rulesets.ts                    [B3]  The four ruling-mandated named rulesets (AGA/Chinese/Japanese/Tromp-Taylor): RulesetName, total case-insensitive normalizeRuleset (sole RulesetName construction site), and rulesetToWireName (display name → KataGo wire spelling, single home).
+│   ├── sgf-normalize.ts               [B3]  Load-time normalisation of the SGF initial position: hoists AB/AW (and PL) from leading move-less setup nodes into the root and infers PL[W] for a White-first handicap game, so root-only engine readers (getInitialStones → KataGo initialStones) match what the loader displays. Pure; type-only imports.
 │   ├── sgf-loader.ts                  [B3]  SGF parser → GameNode forest. Root turn seeded from getInitialPlayer (PL[W] override for a handicap board; defaults 'B').
 │   ├── sgf-writer.ts                  [B3]  GameNode forest → SGF serialisation.
 │   ├── suggestion-colors.ts           [B3]  Pure colour utilities for move-suggestion overlays.
