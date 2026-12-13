@@ -5,7 +5,7 @@
 - **Repository:** `KodBena/LengYue`
 - **Branch:** `feat/grind-mode-review-ratio`
 - **Base:** `main` at `b01b2dfa01b3fd00c9adc6a348ad1c5ffae0d921`
-- **Latest branch HEAD:** `80f7b15befdc7d51df8c73d2cd2cba8d930cdb9f` (21 commits ahead of `main`, 0 behind). Frontend CI is verified at the earlier code-bearing head `e93d5aebbc878082db5ce1927d07d73581c73638`; backend pytest follow-up is pending.
+- **Latest code-bearing HEAD:** `80f7b15befdc7d51df8c73d2cd2cba8d930cdb9f` (backend schema-allowlist correction). Subsequent commits update this worklog only. Frontend CI is verified at the earlier code-bearing head `e93d5aebbc878082db5ce1927d07d73581c73638`; backend pytest follow-up is pending.
 - **Issue:** [#565 — frontend: add grind mode](https://github.com/KodBena/LengYue/issues/565)
 - **Current scope:** complete issue #565 end to end: the backend's read-only per-review discounted-score operation; the grind-mode controls and retry-until-threshold queue; and display of the aggregate discounted score after EVERY completed review, including ordinary non-grind reviews.
 - **Wire contracts:** `POST /cards/{card_id}/review-score` accepts raw `scores` and returns `ReviewScoreResponse`; `card_id` selects the tenant-owned card whose persisted `gamma` and `num_moves` are authoritative. `POST /cards/{card_id}/review` returns `CardWithReviewScore`, pairing the updated card with the exact aggregate used by its Ebisu update.
@@ -39,7 +39,7 @@
 - Implementation is on `feat/grind-mode-review-ratio`; PR [#568](https://github.com/KodBena/LengYue/pull/568) is open against `main` and has not been merged.
 - Frontend CI on HEAD `e93d5aebbc878082db5ce1927d07d73581c73638` passed the full configured Vitest suite, typecheck, lint, and production build: [run 49145244947](https://github.com/KodBena/LengYue/actions/runs/49145244947).
 - This repository currently has no backend pytest workflow in `.github/workflows/` (the listed workflows are CodeQL, frontend-static-ci, and research-lyt-ci). The maintainer's backend pytest run against the preceding PR head reported **806 passed, 1 xfailed, 1 failed**. The sole failure was `test_no_unlisted_global_sequence_field_on_the_wire`: `CardWithReviewScore` inherited the already-approved addressing-only `id` from `CardWithRecall`, but the schema-name-keyed allowlist lacked the corresponding subclass row. Added the explicit `CardWithReviewScore.id` exception, with its addressing-only reason, in commit `80f7b15befdc7d51df8c73d2cd2cba8d930cdb9f`. **A backend pytest rerun after this correction remains pending.**
-- Branch comparison: 21 commits ahead, 0 behind `main`; PR reports mergeable. Current head: `80f7b15befdc7d51df8c73d2cd2cba8d930cdb9f`. No history was rewritten.
+- Branch comparison at this checkpoint: ahead of `main`, 0 behind; PR reports mergeable. The latest substantive code change is the allowlist correction above; the following commit(s) are worklog-only. No history was rewritten.
 
 ## Remaining verification
 
