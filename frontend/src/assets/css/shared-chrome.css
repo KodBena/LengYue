@@ -61,7 +61,7 @@
 .settings-section > summary:hover > h3 { color: var(--text-0); }
 
 .deck-selector-box { background: var(--surface-2); padding: var(--space-tight); border-radius: var(--radius-default); border: 1px solid var(--surface-3); margin-bottom: var(--space-loose); text-align: left; }
-.deck-selector-box label { font-size: var(--text-emphasis); color: var(--text-0); display: block; margin-bottom: var(--space-tight); text-transform: uppercase; }
+.deck-selector-box label { font-size: var(--text-emphasis); color: var(--text-0); display: block; margin-bottom: var(--space-tight); }
 .deck-dropdown { width: 100%; padding: var(--space-tight); font-size: var(--text-emphasis); margin-bottom: var(--space-tight); background: var(--surface-0); color: var(--text-0); border: 1px solid var(--border-2); border-radius: var(--radius-default); outline: none; }
 .deck-dropdown:focus { border-color: var(--accent-primary); }
 
