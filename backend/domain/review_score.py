@@ -10,20 +10,25 @@ License: Public Domain (The Unlicense)
 from math import isfinite
 from typing import Sequence
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, computed_field
 
 from domain.errors import InvalidReviewError
 
 
 class ReviewScore(BaseModel):
-    """The immutable aggregate score for one complete card-review attempt."""
+    """The immutable aggregate for one complete card-review attempt."""
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     accuracy: float = Field(ge=0.0, le=1.0)
     discounted_successes: float = Field(ge=0.0)
     effective_total: float = Field(gt=0.0)
-    ratio: float = Field(ge=0.0, le=1.0)
+
+    @computed_field
+    @property
+    def ratio(self) -> float:
+        """The threshold value is derived from its numerator and denominator."""
+        return self.discounted_successes / self.effective_total
 
 
 def compute_review_score(
@@ -69,5 +74,4 @@ def compute_review_score(
         accuracy=sum(scores) / num_moves,
         discounted_successes=discounted_successes,
         effective_total=effective_total,
-        ratio=discounted_successes / effective_total,
     )

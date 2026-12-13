@@ -255,7 +255,6 @@ export class BackendService {
     return {
       card: this.mapToReviewCard(raw),
       feedback: this.mapReviewFeedback({
-        finished: true,
         acc: raw.review_score.accuracy,
         discounted: raw.review_score.discounted_successes,
         visitRatio: raw.review_score.ratio,
@@ -264,14 +263,12 @@ export class BackendService {
     };
   }
 
-  private mapReviewFeedback(raw: ReviewFeedback): ReviewFeedback {
-    return {
-      finished: raw.finished,
-      acc: raw.acc,
-      discounted: raw.discounted,
-      visitRatio: raw.visitRatio,
-      nEff: raw.nEff,
-    };
+  private mapReviewFeedback(
+    values: Pick<ReviewFeedback, 'acc' | 'discounted' | 'visitRatio' | 'nEff'>,
+  ): ReviewFeedback {
+    // All four values are translated at the caller's wire boundary.
+    // finished is a closed successful-result discriminator, not wire data.
+    return { finished: true, ...values };
   }
 
   /**
@@ -286,7 +283,6 @@ export class BackendService {
       { scores },
     );
     return this.mapReviewFeedback({
-      finished: raw.finished,
       acc: raw.acc,
       discounted: raw.discounted,
       visitRatio: raw.visit_ratio,
