@@ -366,3 +366,18 @@ class ReviewRequest(BaseModel):
     timestamp: datetime = Field(
         default_factory=lambda: datetime.now(timezone.utc)
     )
+
+
+class ReviewScoreResponse(BaseModel):
+    """
+    Aggregate for one completed review attempt. The threshold-bearing
+    quantity is visit_ratio = discounted / n_eff; both terms are
+    emitted so the client can display the actual weighted total and its
+    effective maximum rather than a context-free percentage.
+    """
+
+    finished: Literal[True]
+    acc: float = Field(ge=0.0, le=1.0)
+    discounted: float = Field(ge=0.0)
+    visit_ratio: float = Field(ge=0.0, le=1.0)
+    n_eff: float = Field(gt=0.0)

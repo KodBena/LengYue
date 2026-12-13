@@ -14,7 +14,7 @@ from api.dependencies import (
 )
 from core.config import config
 from domain.auth import UserId
-from domain.card import CardWithRecall, project_card
+from domain.card import CardWithRecall, CardWithReviewScore, project_card
 from domain.errors import (
     CardBatchTooLargeError,
     InvalidInputError,
@@ -29,6 +29,7 @@ from schemas.card import (
     CardHashEntry,
     CardPatch,
     ReviewRequest,
+    ReviewScoreResponse,
 )
 from services.card_service import CardService
 from services.review_service import ReviewService
@@ -102,7 +103,40 @@ async def get_card(
     )
 
 
-@router.post("/{card_id}/review", response_model=CardWithRecall)
+@router.post("/{card_id}/review-score", response_model=ReviewScoreResponse)
+async def score_review(
+    card_id: int,
+    request: ReviewRequest,
+    service: ReviewService = Depends(get_review_service),
+    user_id: UserId = Depends(get_current_user_id),
+):
+    """
+    Pure per-attempt aggregation used by grind-mode thresholding and
+    the review intermission display. The card lookup resolves its own
+    persisted gamma under the authenticated tenant; the caller sends
+    only the raw scores. No review history or Ebisu prior is mutated.
+    """
+    try:
+        score = await service.score_review(card_id, request, user_id=user_id)
+        return ReviewScoreResponse(
+            finished=True,
+            acc=score.accuracy,
+            discounted=score.discounted_successes,
+            visit_ratio=score.ratio,
+            n_eff=score.effective_total,
+        )
+    except NotFoundError as e:
+        raise HTTPException(status_code=404, detail=str(e))
+    except InvalidInputError as e:
+        raise HTTPException(status_code=422, detail=str(e))
+    except Exception:
+        logger.exception(
+            "Unhandled exception in score_review (card_id=%s)", card_id
+        )
+        raise HTTPException(status_code=500, detail="Internal mathematical error")
+
+
+@router.post("/{card_id}/review", response_model=CardWithReviewScore)
 async def submit_review(
     card_id: int,
     request: ReviewRequest,
@@ -110,9 +144,8 @@ async def submit_review(
     db: AsyncSession = Depends(get_db),
     user_id: UserId = Depends(get_current_user_id),  # Item 13 (active).
 ):
-    # ReviewService.process_review returns CardWithRecall directly
-    # (it already has time_unit_seconds in its constructor, so it does
-    # its own projection after the update — see item 30a).
+    # ReviewService returns CardWithReviewScore: the card projection
+    # and the aggregate consumed by the Ebisu update are one result.
     #
     # Item 13: user_id is forwarded to the service, which threads it
     # through all three Port calls (initial fetch, update, re-fetch).

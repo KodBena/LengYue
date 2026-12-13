@@ -18,7 +18,15 @@ import { useI18n } from 'vue-i18n';
 import { store, activeBoard, pushSystemMessage, touchSession } from '../../store';
 import { useDeferredContainerBreakpoint } from '../../composables/chrome/useDeferredContainerBreakpoint';
 import { useContainerAspectOrientation } from '../../composables/chrome/useContainerAspectOrientation';
-import type { BoardId, CardId, CardMetadataPatch, ForestStat, ReviewCard } from '../../types';
+import { DEFAULT_GRIND_THRESHOLD, reviewScoreRatio, STANDARD_REVIEW_MODE } from '../../types';
+import type {
+  BoardId,
+  CardId,
+  CardMetadataPatch,
+  ForestStat,
+  ReviewCard,
+  ReviewSessionMode,
+} from '../../types';
 import { useCardTreeData } from '../../composables/cards/useCardTreeData';
 import { useCardMetadata } from '../../composables/cards/useCardMetadata';
 import { parseForestNavSortKey, useForestNavigation } from '../../composables/forest/useForestNavigation';
@@ -86,6 +94,8 @@ const auth = useAuth();
 const cardMetadata = useCardMetadata();
 const reviewSession = useReviewSession(boardIdRef);
 const selectedDeckId = ref<string>(store.session.ui.activeCardSetId);
+const grindModeEnabled = ref(false);
+const grindThreshold = ref(String(DEFAULT_GRIND_THRESHOLD));
 
 // Item 1 (allocation-family closing arc, maintainer's own remedy): the
 // card-tree's orientation auto-derives from `.tree-panel`'s own
@@ -317,6 +327,24 @@ async function runDeck(): Promise<void> {
 async function startReviewFromConfig(): Promise<void> {
   const deck = store.profile.cardSets[selectedDeckId.value];
   if (!deck) return;
+
+  let mode: ReviewSessionMode = STANDARD_REVIEW_MODE;
+  if (grindModeEnabled.value) {
+    try {
+      const rawThreshold = grindThreshold.value.trim();
+      if (rawThreshold.length === 0) {
+        throw new RangeError('Threshold is required.');
+      }
+      mode = {
+        kind: 'grind',
+        threshold: reviewScoreRatio(Number(rawThreshold)),
+      };
+    } catch {
+      pushSystemMessage('error', t('cards.decks.grindThresholdInvalid'));
+      return;
+    }
+  }
+
   const collected = await collectHyperparameters(deck);
   if (collected === 'cancelled') return;
   const values: HyperparamValues = collected === 'skipped' ? {} : collected;
@@ -327,7 +355,7 @@ async function startReviewFromConfig(): Promise<void> {
     store.session.ui.cardsContextGameSourceOrdinals,
   );
   if (matched.length > 0) {
-    await reviewSession.startSession(matched);
+    await reviewSession.startSession(matched, mode);
   }
 }
 
@@ -559,6 +587,23 @@ onUnmounted(() => {
                 {{ $t('cards.decks.expandsTo', { ids: expandsToDisplay }) }}
               </p>
 
+              <div class="grind-controls">
+                <label class="grind-toggle">
+                  <input v-model="grindModeEnabled" type="checkbox" />
+                  <span>{{ $t('cards.decks.grindMode') }}</span>
+                </label>
+                <label v-if="grindModeEnabled" class="grind-threshold">
+                  <span>{{ $t('cards.decks.grindThreshold') }}</span>
+                  <input
+                    v-model="grindThreshold"
+                    class="dark-input"
+                    type="text"
+                    inputmode="decimal"
+                    placeholder="1"
+                  />
+                </label>
+              </div>
+
               <button
                 class="action-btn-large start-review-btn"
                 @click="startReviewFromConfig"
@@ -756,7 +801,7 @@ onUnmounted(() => {
 .panel-header { display: flex; justify-content: space-between; align-items: center; padding: var(--space-tight) var(--space-default); border-bottom: 1px solid var(--surface-3); background: var(--surface-2); font-size: var(--text-emphasis); /* text-transform: uppercase; letter-spacing: var(--tracking-default); */ color: var(--text-0); flex-shrink: 0; }
 .decks-view, .browse-view { display: flex; flex-direction: column; flex: 1; min-height: 0; }
 .deck-selector-box { padding: var(--space-default); border-bottom: 1px solid var(--surface-3); }
-.deck-selector-box label { font-size: var(--text-emphasis); color: var(--text-0); display: block; margin-bottom: 3px; /* text-transform: uppercase; */ }
+.deck-selector-box label { font-size: var(--text-emphasis); color: var(--text-0); display: block; margin-bottom: 3px; }
 .deck-dropdown { width: 100%; padding: 2px 4px; font-size: var(--text-emphasis); margin-bottom: var(--space-tight); background: var(--surface-0); color: var(--text-0); border: 1px solid var(--border-2); border-radius: var(--radius-default); outline: none; }
 .deck-dropdown:focus { border-color: var(--accent-primary); }
 .hint { font-size: var(--text-body); color: var(--text-0); margin: 0 0 var(--space-tight) 0; }
@@ -872,6 +917,20 @@ onUnmounted(() => {
   margin-top: 0;
   align-self: start;
 }
+.grind-controls {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-tight);
+  margin: var(--space-default) 0;
+}
+.grind-toggle, .grind-threshold {
+  display: flex;
+  align-items: center;
+  gap: var(--space-tight);
+  color: var(--text-0);
+  font-size: var(--text-body);
+}
+.grind-threshold input { width: 5rem; }
 .tools-row-actions { display: flex; align-items: center; gap: var(--space-tight); }
 .sort-select { font-size: var(--text-tiny); padding: 1px 4px; background: var(--surface-0); color: var(--text-0); border: 1px solid var(--border-2); border-radius: var(--radius-default); outline: none; }
 .sort-select:focus { border-color: var(--accent-primary); }

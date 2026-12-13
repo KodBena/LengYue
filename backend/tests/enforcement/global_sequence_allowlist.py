@@ -62,6 +62,13 @@ GLOBAL_SEQUENCE_ALLOWLIST: Dict[Tuple[str, str], str] = {
         "POST /forests/query). Never used for display — display_ordinal "
         "covers that role."
     ),
+    ("CardWithReviewScore", "id"): (
+        "named exception: inherited raw card PK on POST "
+        "/cards/{card_id}/review's refreshed card projection. It has "
+        "the same addressing-only role and tenant-scoping guarantee "
+        "as CardWithRecall.id; review_score adds the aggregate, not a "
+        "new identifier use. display_ordinal remains the display value."
+    ),
     ("CardWithRecall", "card_source_id"): (
         "named exception: raw parent-card PK, the frontend's card-tree "
         "parent-linking reference — same addressing role as `id` above, "

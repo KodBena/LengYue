@@ -284,6 +284,17 @@ export interface ReviewSessionData {
   startingNodeId: NodeId | null;
   userMovesCount: number;
   userMoveScores: number[];
+  reviewMode: ReviewSessionMode;
+  feedback: ReviewFeedback | null;
+  persistence: ReviewPersistence;
+  // Card IDs whose first encounter has already issued its one Ebisu update
+  // request in this grind session. Primed retry attempts never write again.
+  grindReviewedCardIds: CardId[];
+  // The subset whose latest finished attempt has not met the threshold.
+  grindPendingCardIds: CardId[];
+  grindRound: number;
+  // Monotone per-process fence against stale async completion after navigation.
+  reviewAttemptId: number;
   // Per-card sticky visits override. `null` means "no override, use the
   // card's defaultVisits." Set by the UI; reset to `null` by loadCard
   // when a new card becomes active (each card gets its own starting
@@ -296,12 +307,84 @@ export interface ReviewSessionData {
 // ── Value Object (readonly preserved) — ReviewFeedback ────────────────────────
 
 export interface ReviewFeedback {
-  readonly finished: boolean;
+  readonly finished: true;
   readonly acc: number;
   readonly discounted: number;
-  readonly visitRatio: number;
+  readonly visitRatio: ReviewScoreRatio;
   readonly nEff: number;
 }
+
+/**
+ * The mutating review response pairs the updated card with the exact
+ * aggregate used by its Ebisu update. The two values must not be fetched
+ * independently because grading metadata could change between requests.
+ */
+export interface ReviewSubmission {
+  readonly card: ReviewCard;
+  readonly feedback: ReviewFeedback;
+}
+
+/**
+ * The native unit-interval representation of a completed review's
+ * normalized discounted score. Both observed scores and grind thresholds
+ * use this exact type; there is no percentage-scaled sibling representation.
+ */
+declare const reviewScoreRatioBrand: unique symbol;
+export type ReviewScoreRatio = number & {
+  readonly [reviewScoreRatioBrand]: true;
+};
+
+export function reviewScoreRatio(value: number): ReviewScoreRatio {
+  if (!Number.isFinite(value) || value < 0 || value > 1) {
+    throw new RangeError(`Review score ratio must be finite and in [0, 1]; got ${value}.`);
+  }
+  // The preceding runtime predicate is the sole constructor for this branded value.
+  return value as ReviewScoreRatio;
+}
+
+/** A perfect discounted-score ratio is the default grind completion criterion. */
+export const DEFAULT_GRIND_THRESHOLD = reviewScoreRatio(1);
+
+export type ReviewSessionMode =
+  | { readonly kind: 'standard' }
+  | { readonly kind: 'grind'; readonly threshold: ReviewScoreRatio };
+
+export const STANDARD_REVIEW_MODE: ReviewSessionMode = Object.freeze({
+  kind: 'standard' as const,
+});
+
+/**
+ * Translate persisted/untrusted state into a lawful review mode. Older
+ * session rows have no mode and are standard reviews; unknown variants or
+ * malformed thresholds are refused rather than silently downgraded.
+ */
+export function parseReviewSessionMode(value: unknown): ReviewSessionMode {
+  if (value === undefined || value === null) return STANDARD_REVIEW_MODE;
+  if (typeof value !== 'object' || Array.isArray(value)) {
+    throw new TypeError('Persisted review mode must be an object.');
+  }
+
+  // The object/non-array guard above narrows the container; its property
+  // values remain unknown until the selected discriminator is validated.
+  const fields = value as Record<string, unknown>;
+  if (fields.kind === 'standard') return STANDARD_REVIEW_MODE;
+  if (fields.kind === 'grind') {
+    if (typeof fields.threshold !== 'number') {
+      throw new TypeError('Persisted grind mode threshold must be numeric.');
+    }
+    return Object.freeze({
+      kind: 'grind',
+      threshold: reviewScoreRatio(fields.threshold),
+    });
+  }
+  throw new TypeError(`Unknown persisted review mode: ${String(fields.kind)}.`);
+}
+
+export type ReviewPersistence =
+  | { readonly kind: 'idle' }
+  | { readonly kind: 'pending' }
+  | { readonly kind: 'complete' }
+  | { readonly kind: 'failed'; readonly detail: string };
 
 // ── Wire types (going outbound) — no readonly, mutable construction ───────────
 

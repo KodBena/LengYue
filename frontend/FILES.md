@@ -69,7 +69,8 @@ frontend/src/
 │   ├── KnobRegistryEditor.vue         [B1]  Cross-domain knob-registry editor — lists every scalar knob, grouped by domain (Phase 3b).
 │   ├── PerQueryOverridesConfig.vue    [B1]  "Other" tab: freeform JSON textarea for the session-ephemeral blanket per-query override (`state/per-query-overrides.ts`), RegistryEditor expression-input idiom.
 │   ├── ProxyUpstreamSettingField.vue  [B1]  Desktop-only (ledger rows 860-862) shared field — label/input/error/restart-notice — for the bundled proxy sidecar's upstream WebSocket URL, over useProxyUpstreamSetting.ts. ONE component mounted by BOTH wizard/steps/WizardStepEngineUri.vue and chrome/SettingsPane.vue's Session sub-tab (`field-id` prop keeps the two DOM ids distinct); owns its own IS_TAURI gate internally (v-if at its template root) so no caller can forget it. Extracted from two hand-duplicated copies after fresh-context review found the wizard's copy used a non-reactive `let` for its error state (blocker 2).
-│   ├── ReviewSessionPanel.vue         [B3]  In-session SR controls: status, counter, intermission chart, hint visibility, deck-repeat back/forward + Retry.
+│   ├── ReviewScoreSummary.vue         [B2]  Displays backend-computed discounted review numerator / effective maximum / ratio; no duplicate gamma arithmetic.
+│   ├── ReviewSessionPanel.vue         [B3]  In-session SR controls: status, counter, intermission chart, grind-round progress, score feedback, deck-repeat back/forward + Retry.
 │   ├── VisitsLerpConfig.vue           [B1]  "Other" tab: a/b numeric inputs for the session-ephemeral visits-LERP override (`state/visits-lerp.ts`), CardMetadataPanel field idiom + reset button.
 │   │
 │   ├── board/                                Go-board surface. Renderers + overlays.

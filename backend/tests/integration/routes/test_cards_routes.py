@@ -410,7 +410,14 @@ async def test_review_response_carries_tags(client, session):
         headers=auth_header(ALICE_ID),
     )
     assert response.status_code == 200
-    assert response.json()["tags"] == ["tesuji"]
+    body = response.json()
+    assert body["tags"] == ["tesuji"]
+    assert body["review_score"] == {
+        "accuracy": pytest.approx(0.5),
+        "discounted_successes": pytest.approx(0.5 * sum(0.925 ** i for i in range(5))),
+        "effective_total": pytest.approx(sum(0.925 ** i for i in range(5))),
+        "ratio": pytest.approx(0.5),
+    }
 
 
 async def test_review_persists_update_after_request_session_closes(
@@ -722,3 +729,70 @@ async def test_patch_empty_body_is_no_op(client, session):
     assert body["id"] == cid
     assert "current_recall" in body
     assert "tags" in body
+
+
+
+# ─── POST /cards/{id}/review-score — pure discounted score ───────────────────
+
+
+async def test_review_score_uses_card_gamma_and_does_not_mutate_card(client, session):
+    await seed_user(session, user_id=ALICE_ID)
+    card_id = await _seed_card_with_grading_parameter(
+        session,
+        user_id=ALICE_ID,
+        grading_parameter={"data": {"gamma": 0.5}},
+    )
+    before_response = await client.get(
+        f"/cards/{card_id}", headers=auth_header(ALICE_ID),
+    )
+    assert before_response.status_code == 200
+    before = before_response.json()
+
+    response = await client.post(
+        f"/cards/{card_id}/review-score",
+        json={"scores": [1.0, 0.5, 0.0, 1.0, 1.0]},
+        headers=auth_header(ALICE_ID),
+    )
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["finished"] is True
+    assert body["acc"] == pytest.approx(0.7)
+    assert body["discounted"] == pytest.approx(1.4375)
+    assert body["n_eff"] == pytest.approx(1.9375)
+    assert body["visit_ratio"] == pytest.approx(1.4375 / 1.9375)
+
+    after_response = await client.get(
+        f"/cards/{card_id}", headers=auth_header(ALICE_ID),
+    )
+    assert after_response.status_code == 200
+    after = after_response.json()
+    for field in ("alpha", "beta", "t", "num_reviews", "last_reviewed_at"):
+        assert after[field] == before[field]
+
+
+async def test_review_score_cross_tenant_card_returns_404(client, session):
+    await seed_user(session, user_id=ALICE_ID)
+    await seed_user(session, user_id=BOB_ID)
+    bobs_card = await _seed_card_with_root(session, user_id=BOB_ID)
+
+    response = await client.post(
+        f"/cards/{bobs_card}/review-score",
+        json={"scores": [0.5, 0.5, 0.5, 0.5, 0.5]},
+        headers=auth_header(ALICE_ID),
+    )
+
+    assert response.status_code == 404
+
+
+async def test_review_score_rejects_score_count_mismatch(client, session):
+    await seed_user(session, user_id=ALICE_ID)
+    card_id = await _seed_card_with_root(session, user_id=ALICE_ID)
+
+    response = await client.post(
+        f"/cards/{card_id}/review-score",
+        json={"scores": [0.5, 0.5]},
+        headers=auth_header(ALICE_ID),
+    )
+
+    assert response.status_code == 422

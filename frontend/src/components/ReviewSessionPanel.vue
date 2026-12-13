@@ -25,6 +25,7 @@ import { errorToMessage } from '../lib/error-message';
 import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import BaseChart from './charts/BaseChart.vue';
+import ReviewScoreSummary from './ReviewScoreSummary.vue';
 import { normalizeChartSeries } from './charts/chart-point';
 import CardMetadataPanel from './CardMetadataPanel.vue';
 import GoCardMetadataFields from './GoCardMetadataFields.vue';
@@ -60,6 +61,15 @@ const reviewSession = useReviewSession(activeBoardId);
 // action instead of nothing.
 const isReadOnlyDisplay = computed(() =>
   reviewSession.state.value === 'FINISHED' || reviewSession.state.value === 'REVIEWED');
+const grindRoundLabel = computed(() => {
+  const mode = reviewSession.reviewMode.value;
+  return mode.kind === 'grind'
+    ? t('review.session.grindRound', {
+        n: reviewSession.grindRound.value,
+        threshold: mode.threshold.toString(),
+      })
+    : null;
+});
 
 // Intermission chart series — meaningful in FINISHED and REVIEWED
 // (both carry a settled userMoveScores array). Lifted from the prior
@@ -163,6 +173,9 @@ async function handleCardMetadataPatch(patch: CardMetadataPatch): Promise<void> 
         total: reviewSession.queue.value.length,
       }) }}
     </p>
+    <p v-if="grindRoundLabel" class="hint text-muted grind-round">
+      {{ grindRoundLabel }}
+    </p>
 
     <!-- Deck-repeat back/forward affordances. Disabled (not hidden) at
          the queue edges so the control's presence doesn't jump around
@@ -191,6 +204,21 @@ async function handleCardMetadataPatch(patch: CardMetadataPatch): Promise<void> 
       {{ $t('review.session.statusLine', { state: $t(stateLabelKey(reviewSession.state.value)) }) }}
       <span v-if="reviewSession.state.value === 'ANALYZING'">{{ $t('review.session.ponderHint') }}</span>
     </p>
+
+    <div v-if="isReadOnlyDisplay" class="intermission-score">
+      <ReviewScoreSummary
+        v-if="reviewSession.feedback.value"
+        :feedback="reviewSession.feedback.value"
+      />
+      <p v-else-if="reviewSession.persistence.value.kind === 'pending'" class="hint text-muted">
+        {{ $t('review.session.discountedScorePending') }}
+      </p>
+      <p v-if="reviewSession.persistence.value.kind === 'failed'" class="review-operation-error">
+        {{ $t('review.session.reviewOperationFailed', {
+          detail: reviewSession.persistence.value.detail,
+        }) }}
+      </p>
+    </div>
 
     <div v-if="isReadOnlyDisplay" class="intermission-chart">
       <BaseChart
@@ -249,8 +277,14 @@ async function handleCardMetadataPatch(patch: CardMetadataPatch): Promise<void> 
       </template>
     </CardMetadataPanel>
 
-    <button class="action-btn-large advance-btn" @click="reviewSession.nextCard">
-      {{ isReadOnlyDisplay ? $t('review.session.nextCard') : $t('review.session.skipCard') }}
+    <button
+      class="action-btn-large advance-btn"
+      :disabled="reviewSession.persistence.value.kind === 'pending'"
+      @click="reviewSession.nextCard"
+    >
+      {{ reviewSession.willStartGrindRound.value
+        ? $t('review.session.nextGrindRound')
+        : isReadOnlyDisplay ? $t('review.session.nextCard') : $t('review.session.skipCard') }}
     </button>
 
     <button class="toolbar-btn-sm" @click="reviewSession.rewindToStart">
@@ -267,6 +301,9 @@ async function handleCardMetadataPatch(patch: CardMetadataPatch): Promise<void> 
 .review-session-panel { padding: var(--space-tight); display: flex; flex-direction: column; }
 .review-session-panel h3 { margin: 0 0 var(--space-tight) 0; font-size: var(--text-emphasis); color: var(--text-0); text-transform: uppercase; letter-spacing: var(--tracking-default); }
 .card-counter { margin-bottom: var(--space-tight); }
+.grind-round { margin-top: calc(-1 * var(--space-tight)); }
+.intermission-score { margin-bottom: var(--space-tight); }
+.review-operation-error { color: var(--state-error); font-size: var(--text-body); margin: 0 0 var(--space-tight); }
 .nav-buttons-row { display: flex; gap: var(--space-tight); margin-bottom: var(--space-tight); }
 .nav-buttons-row button { flex: 1; }
 .retry-btn { margin-bottom: var(--space-tight); }

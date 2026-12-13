@@ -13,6 +13,8 @@ import type {
   ContentHash,
   GameDisplayOrdinal,
   ReviewCard,
+  ReviewFeedback,
+  ReviewSubmission,
   CardCreatePayload,
   CardBatchCreateRequestPayload,
   CardBatchCreateResponsePayload,
@@ -24,7 +26,7 @@ import type {
   CardLineageNode,
   PipelineStage,
 } from '../types';
-import { CardTreeOverflowError } from '../types';
+import { CardTreeOverflowError, reviewScoreRatio } from '../types';
 import type { components } from '../types/backend';
 import { rewriteGradingParameterAnalysisConfig } from '../engine/analysis-config-curation';
 import { recordKnownPosition } from '../state/known-positions';
@@ -47,6 +49,26 @@ type ForestStatWire = components['schemas']['ForestStat'];
 type TagStatWire = components['schemas']['TagStat'];
 type PositionHashResponseWire = components['schemas']['PositionHashResponse'];
 type PositionHashBatchResponseWire = components['schemas']['PositionHashBatchResponse'];
+
+// TEMPORARY hand-verified wire alias until the OpenAPI client can be regenerated.
+// The score response is published by backend/schemas/card.py::ReviewScoreResponse;
+// generated types are not hand-edited.
+type ReviewScoreResponseWire = {
+  finished: true;
+  acc: number;
+  discounted: number;
+  visit_ratio: number;
+  n_eff: number;
+};
+
+type ReviewSubmissionFromWire = CardFromWire & {
+  review_score: {
+    accuracy: number;
+    discounted_successes: number;
+    effective_total: number;
+    ratio: number;
+  };
+};
 
 // TEMPORARY hand-written wire type, not a `components['schemas'][...]`
 // alias like its siblings above. `npm run gen:api` could not be run in
@@ -224,9 +246,54 @@ export class BackendService {
     return rawCards.map(c => this.mapToReviewCard(c));
   }
 
-  public async submitReview(cardId: CardId, scores: number[]): Promise<ReviewCard> {
-    const rawCard = await api.request<CardFromWire>('POST', `/cards/${cardId}/review`, { scores });
-    return this.mapToReviewCard(rawCard);
+  public async submitReview(card: ReviewCard, scores: number[]): Promise<ReviewSubmission> {
+    const raw = await api.request<ReviewSubmissionFromWire>(
+      'POST',
+      `/cards/${card.id}/review`,
+      { scores },
+    );
+    return {
+      card: this.mapToReviewCard(raw),
+      feedback: this.mapReviewFeedback({
+        acc: raw.review_score.accuracy,
+        discounted: raw.review_score.discounted_successes,
+        visitRatio: raw.review_score.ratio,
+        nEff: raw.review_score.effective_total,
+      }),
+    };
+  }
+
+  private mapReviewFeedback(
+    values: Pick<ReviewFeedback, 'acc' | 'discounted' | 'nEff'> & {
+      readonly visitRatio: number;
+    },
+  ): ReviewFeedback {
+    // Validate the backend's normalized ratio at the ACL boundary.
+    // This same unit-interval value is used by display and grind policy.
+    return {
+      finished: true,
+      ...values,
+      visitRatio: reviewScoreRatio(values.visitRatio),
+    };
+  }
+
+  /**
+   * Pure per-attempt aggregation for later grind attempts that must not
+   * update Ebisu again. The backend derives gamma and num_moves from the
+   * tenant-owned card; the frontend supplies only raw scores.
+   */
+  public async scoreReview(cardId: CardId, scores: number[]): Promise<ReviewFeedback> {
+    const raw = await api.request<ReviewScoreResponseWire>(
+      'POST',
+      `/cards/${cardId}/review-score`,
+      { scores },
+    );
+    return this.mapReviewFeedback({
+      acc: raw.acc,
+      discounted: raw.discounted,
+      visitRatio: raw.visit_ratio,
+      nEff: raw.n_eff,
+    });
   }
 
   /**

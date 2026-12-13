@@ -138,7 +138,8 @@ the full real interface, only what's actually called.
 Existing fakes:
 
 - `fakeBackendService` — satisfies the `BackendService` surface
-  used by `useReviewSession` (`submitReview`). Spy-bearing;
+  used by `useReviewSession` (`scoreReview`, `submitReview`).
+  Spy-bearing;
   `resetFakeBackendService()` clears recorded calls and
   configured return values.
 - `fakeAnalysisService` — satisfies the `AnalysisService`
