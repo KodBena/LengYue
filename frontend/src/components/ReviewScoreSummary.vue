@@ -18,7 +18,7 @@ defineProps<{
     <strong>{{ $t('review.session.discountedScore') }}</strong>
     <span>
       {{ $t('review.session.discountedScoreValue', {
-        ratio: (feedback.visitRatio * 100).toFixed(1),
+        ratio: feedback.visitRatio.toFixed(4),
         discounted: feedback.discounted.toFixed(2),
         nEff: feedback.nEff.toFixed(2),
       }) }}

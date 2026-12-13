@@ -310,7 +310,7 @@ export interface ReviewFeedback {
   readonly finished: true;
   readonly acc: number;
   readonly discounted: number;
-  readonly visitRatio: number;
+  readonly visitRatio: ReviewScoreRatio;
   readonly nEff: number;
 }
 
@@ -324,23 +324,30 @@ export interface ReviewSubmission {
   readonly feedback: ReviewFeedback;
 }
 
-/** A validated per-review threshold; construction rejects values outside [0, 1]. */
-declare const reviewThresholdBrand: unique symbol;
-export type ReviewThreshold = number & {
-  readonly [reviewThresholdBrand]: true;
+/**
+ * The native unit-interval representation of a completed review's
+ * normalized discounted score. Both observed scores and grind thresholds
+ * use this exact type; there is no percentage-scaled sibling representation.
+ */
+declare const reviewScoreRatioBrand: unique symbol;
+export type ReviewScoreRatio = number & {
+  readonly [reviewScoreRatioBrand]: true;
 };
 
-export function reviewThreshold(value: number): ReviewThreshold {
+export function reviewScoreRatio(value: number): ReviewScoreRatio {
   if (!Number.isFinite(value) || value < 0 || value > 1) {
-    throw new RangeError(`Review threshold must be finite and in [0, 1]; got ${value}.`);
+    throw new RangeError(`Review score ratio must be finite and in [0, 1]; got ${value}.`);
   }
   // The preceding runtime predicate is the sole constructor for this branded value.
-  return value as ReviewThreshold;
+  return value as ReviewScoreRatio;
 }
+
+/** A perfect discounted-score ratio is the default grind completion criterion. */
+export const DEFAULT_GRIND_THRESHOLD = reviewScoreRatio(1);
 
 export type ReviewSessionMode =
   | { readonly kind: 'standard' }
-  | { readonly kind: 'grind'; readonly threshold: ReviewThreshold };
+  | { readonly kind: 'grind'; readonly threshold: ReviewScoreRatio };
 
 export const STANDARD_REVIEW_MODE: ReviewSessionMode = Object.freeze({
   kind: 'standard' as const,
@@ -367,7 +374,7 @@ export function parseReviewSessionMode(value: unknown): ReviewSessionMode {
     }
     return Object.freeze({
       kind: 'grind',
-      threshold: reviewThreshold(fields.threshold),
+      threshold: reviewScoreRatio(fields.threshold),
     });
   }
   throw new TypeError(`Unknown persisted review mode: ${String(fields.kind)}.`);

@@ -66,7 +66,7 @@ const grindRoundLabel = computed(() => {
   return mode.kind === 'grind'
     ? t('review.session.grindRound', {
         n: reviewSession.grindRound.value,
-        threshold: Math.round(mode.threshold * 100),
+        threshold: mode.threshold.toString(),
       })
     : null;
 });

@@ -248,7 +248,7 @@ export type {
   ReviewSessionData,
   ReviewFeedback,
   ReviewSubmission,
-  ReviewThreshold,
+  ReviewScoreRatio,
   ReviewSessionMode,
   ReviewPersistence,
   CardCreatePayload,
@@ -261,7 +261,8 @@ export type {
   CardBatchCreateResponsePayload,
 } from './types/cards';
 export {
-  reviewThreshold,
+  reviewScoreRatio,
+  DEFAULT_GRIND_THRESHOLD,
   parseReviewSessionMode,
   STANDARD_REVIEW_MODE,
 } from './types/cards';

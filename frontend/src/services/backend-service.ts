@@ -26,7 +26,7 @@ import type {
   CardLineageNode,
   PipelineStage,
 } from '../types';
-import { CardTreeOverflowError } from '../types';
+import { CardTreeOverflowError, reviewScoreRatio } from '../types';
 import type { components } from '../types/backend';
 import { rewriteGradingParameterAnalysisConfig } from '../engine/analysis-config-curation';
 import { recordKnownPosition } from '../state/known-positions';
@@ -264,11 +264,17 @@ export class BackendService {
   }
 
   private mapReviewFeedback(
-    values: Pick<ReviewFeedback, 'acc' | 'discounted' | 'visitRatio' | 'nEff'>,
+    values: Pick<ReviewFeedback, 'acc' | 'discounted' | 'nEff'> & {
+      readonly visitRatio: number;
+    },
   ): ReviewFeedback {
-    // All four values are translated at the caller's wire boundary.
-    // finished is a closed successful-result discriminator, not wire data.
-    return { finished: true, ...values };
+    // Validate the backend's normalized ratio at the ACL boundary.
+    // This same unit-interval value is used by display and grind policy.
+    return {
+      finished: true,
+      ...values,
+      visitRatio: reviewScoreRatio(values.visitRatio),
+    };
   }
 
   /**

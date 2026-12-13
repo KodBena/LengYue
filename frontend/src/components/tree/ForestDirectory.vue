@@ -18,7 +18,7 @@ import { useI18n } from 'vue-i18n';
 import { store, activeBoard, pushSystemMessage, touchSession } from '../../store';
 import { useDeferredContainerBreakpoint } from '../../composables/chrome/useDeferredContainerBreakpoint';
 import { useContainerAspectOrientation } from '../../composables/chrome/useContainerAspectOrientation';
-import { reviewThreshold, STANDARD_REVIEW_MODE } from '../../types';
+import { DEFAULT_GRIND_THRESHOLD, reviewScoreRatio, STANDARD_REVIEW_MODE } from '../../types';
 import type {
   BoardId,
   CardId,
@@ -95,7 +95,7 @@ const cardMetadata = useCardMetadata();
 const reviewSession = useReviewSession(boardIdRef);
 const selectedDeckId = ref<string>(store.session.ui.activeCardSetId);
 const grindModeEnabled = ref(false);
-const grindThresholdPercent = ref('80');
+const grindThreshold = ref(String(DEFAULT_GRIND_THRESHOLD));
 
 // Item 1 (allocation-family closing arc, maintainer's own remedy): the
 // card-tree's orientation auto-derives from `.tree-panel`'s own
@@ -331,13 +331,13 @@ async function startReviewFromConfig(): Promise<void> {
   let mode: ReviewSessionMode = STANDARD_REVIEW_MODE;
   if (grindModeEnabled.value) {
     try {
-      const rawThreshold = grindThresholdPercent.value.trim();
+      const rawThreshold = grindThreshold.value.trim();
       if (rawThreshold.length === 0) {
         throw new RangeError('Threshold is required.');
       }
       mode = {
         kind: 'grind',
-        threshold: reviewThreshold(Number(rawThreshold) / 100),
+        threshold: reviewScoreRatio(Number(rawThreshold)),
       };
     } catch {
       pushSystemMessage('error', t('cards.decks.grindThresholdInvalid'));
@@ -595,11 +595,11 @@ onUnmounted(() => {
                 <label v-if="grindModeEnabled" class="grind-threshold">
                   <span>{{ $t('cards.decks.grindThreshold') }}</span>
                   <input
-                    v-model="grindThresholdPercent"
+                    v-model="grindThreshold"
                     class="dark-input"
                     type="text"
                     inputmode="decimal"
-                    placeholder="80"
+                    placeholder="1"
                   />
                 </label>
               </div>
