@@ -845,6 +845,32 @@ describe('useReviewSession.processUserMove — happy path', () => {
     session.nextCard();
     expect(session.state.value).toBe('IDLE');
   });
+
+  it('requeues a grind card skipped before it meets the threshold', async () => {
+    const board = createInitialBoard();
+    addBoard(board);
+    const boardId: BoardId = board.id;
+    const card = makeReviewCard({ id: 44 as CardId, numMoves: 1 });
+    const boardIdRef = ref<BoardId | null>(boardId);
+    const session = useReviewSession(boardIdRef);
+
+    await session.startSession([card], {
+      kind: 'grind',
+      threshold: reviewThreshold(0.8),
+    });
+    expect(session.state.value).toBe('AWAITING_MOVE');
+
+    session.nextCard();
+    await flushPromises();
+
+    expect(session.state.value).toBe('AWAITING_MOVE');
+    expect(session.grindRound.value).toBe(2);
+    expect(session.currentCard.value?.id).toBe(card.id);
+    expect(fakeBackendService.submitReview).not.toHaveBeenCalled();
+    expect(fakeBackendService.scoreReview).not.toHaveBeenCalled();
+
+    session.endSession();
+  });
 });
 
 describe('useReviewSession.processUserMove — visits LERP override (wiki wanted-feature 3, ledger rows 503/504)', () => {

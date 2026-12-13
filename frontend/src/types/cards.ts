@@ -347,6 +347,8 @@ export function parseReviewSessionMode(value: unknown): ReviewSessionMode {
     throw new TypeError('Persisted review mode must be an object.');
   }
 
+  // The object/non-array guard above narrows the container; its property
+  // values remain unknown until the selected discriminator is validated.
   const fields = value as Record<string, unknown>;
   if (fields.kind === 'standard') return STANDARD_REVIEW_MODE;
   if (fields.kind === 'grind') {

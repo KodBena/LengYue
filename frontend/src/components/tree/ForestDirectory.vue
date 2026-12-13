@@ -597,10 +597,9 @@ onUnmounted(() => {
                   <input
                     v-model="grindThresholdPercent"
                     class="dark-input"
-                    type="number"
-                    min="0"
-                    max="100"
-                    step="1"
+                    type="text"
+                    inputmode="decimal"
+                    placeholder="80"
                   />
                 </label>
               </div>

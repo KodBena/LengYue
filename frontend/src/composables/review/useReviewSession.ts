@@ -506,6 +506,7 @@ export function useReviewSession(
   ) {
     const bId = boardIdRef.value;
     if (!bId) return;
+    const sessionMode = parseReviewSessionMode(mode);
 
     // Card-metadata inline-edit arc 2 (2026-05-13): drop suspended
     // cards from the review queue before starting. The pipeline DSL
@@ -541,7 +542,7 @@ export function useReviewSession(
         draft.userMovesCount = 0;
         draft.userMoveScores = [];
         draft.visitsOverride = null;
-        draft.reviewMode = mode;
+        draft.reviewMode = sessionMode;
         draft.feedback = null;
         draft.persistence = { kind: 'idle' };
         draft.grindReviewedCardIds = [];
@@ -570,7 +571,7 @@ export function useReviewSession(
       draft.userMovesCount = 0;
       draft.userMoveScores = [];
       draft.visitsOverride = null;
-      draft.reviewMode = mode;
+      draft.reviewMode = sessionMode;
       draft.feedback = null;
       draft.persistence = { kind: 'idle' };
       draft.grindReviewedCardIds = [];
