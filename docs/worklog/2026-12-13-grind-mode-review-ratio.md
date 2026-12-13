@@ -5,7 +5,7 @@
 - **Repository:** `KodBena/LengYue`
 - **Branch:** `feat/grind-mode-review-ratio`
 - **Base:** `main` at `b01b2dfa01b3fd00c9adc6a348ad1c5ffae0d921`
-- **Latest verified HEAD:** base revision above; initial worklog commit is being recorded now.
+- **Latest verified HEAD:** `fdae38a2dd2ce705dc2bd67fbf2b3c9c27971112` (12 commits ahead of `main`, 0 behind at last compare).
 - **Issue:** [#565 — frontend: add grind mode](https://github.com/KodBena/LengYue/issues/565)
 - **Current scope:** complete issue #565 end to end: the backend's read-only per-review discounted-score operation; the grind-mode controls and retry-until-threshold queue; and display of the aggregate discounted score after EVERY completed review, including ordinary non-grind reviews.
 - **Wire contract:** `POST /cards/{card_id}/review-ratio`, body `ReviewRequest` (raw per-move `scores`), response `ReviewRatioResponse` (`ratio ∈ [0,1]`). `card_id` is the source of the card's persisted grading configuration; callers do not send `gamma` or `num_moves`.
@@ -24,7 +24,8 @@
 - Confirmed `CardRepositoryPort.get_card_by_id` and its SQL adapter already enforce card ownership in one fused `id AND user_id` lookup. No new repository Port or persistence change is required.
 - Confirmed the route layer maps `NotFoundError` to 404 and `InvalidInputError` to 422; the proposed endpoint is a query operation and needs no write transaction.
 - Read the applicable root/backend/test authoring guidance and the existing card/review service, schema, route, fake, and route-test structures.
-- No implementation or tests have been changed yet.
+- Initial implementation now spans the backend pure scorer/endpoint, frontend policy and round scheduler, intermission summary, grind controls, and backend/frontend regression tests.
+- The branch has not had local pytest, typecheck, frontend tests, or build run: this execution environment has GitHub API access but no checked-out working tree and the earlier container clone failed at GitHub DNS. Static JSON parsing has succeeded for all four frontend locale catalogs; GitHub Actions remains the executable verification gate.
 
 ### 2026-12-13 — scope extension: score visibility for every review
 
@@ -40,3 +41,14 @@
 3. Add a read-only service method and typed route/response using the authenticated tenant's `card_id` lookup.
 4. Add domain/service/route tests, including per-card gamma selection, mismatch/range errors, 404-not-403, and a no-mutation assertion.
 5. Update this worklog with commit/CI evidence and explicitly record any tests that could not be run locally.
+
+
+### 2026-12-13 — frontend grind flow, score display, and validation boundaries
+
+- Added `ReviewSessionMode` as a standard/grind discriminated union and a branded `ReviewThreshold`; `parseReviewSessionMode(unknown)` reconstructs the brand from persisted JSON, preserves legacy rows as standard, and refuses malformed/unknown variants.
+- Added the pure `POST /cards/{card_id}/review-score` operation (raw scores only), with the tenant-owned card as the source for `gamma` and `num_moves`. The same domain aggregation feeds the mutating Ebisu update.
+- Added the all-reviews intermission aggregate display above the move-score graph: normalized percentage plus the weighted numerator and effective denominator. It is unconditional on session mode.
+- Grind mode performs shuffled rounds over cards that missed threshold or were skipped/unscored. The first card encounter alone submits an Ebisu review update; subsequent primed attempts only request the pure score. An attempt token fences stale async responses after navigation/session teardown.
+- Added backend domain/service/route coverage; frontend composable coverage for ordinary score feedback, below-threshold retry, once-only update, skipped-card requeue; pure policy decoder tests; locale parity and score-summary component tests.
+- All changed locale JSON files parsed successfully via the GitHub file API. No local test/typecheck/build commands could be run in this environment (no working tree; prior clone blocked by GitHub DNS). CI result is not yet available.
+- Current verified branch/head: `feat/grind-mode-review-ratio @ fdae38a2dd2ce705dc2bd67fbf2b3c9c27971112`. Working tree cannot be observed remotely. Next: review final diff, open PR against `main`, inspect GitHub Actions, fix any failures, then refresh this section with immutable CI run links.

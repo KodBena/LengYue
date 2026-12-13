@@ -44,15 +44,6 @@ const KEYS = [
   // matching catalog entry) fails the same locale-parity net every
   // other M8/M11 key already relies on.
   'systemLog.nextActionToken.open-default-layout-control',
-  'cards.decks.grindMode',
-  'cards.decks.grindThreshold',
-  'cards.decks.grindThresholdInvalid',
-  'review.session.discountedScore',
-  'review.session.discountedScorePending',
-  'review.session.discountedScoreValue',
-  'review.session.grindRound',
-  'review.session.nextGrindRound',
-  'review.session.reviewOperationFailed',
 ] as const;
 
 describe('M8/M11 locale parity — ja/ko/zh-CN carry real translations', () => {

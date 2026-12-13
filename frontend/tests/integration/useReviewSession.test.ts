@@ -772,7 +772,9 @@ describe('useReviewSession.processUserMove — happy path', () => {
     const board = createInitialBoard();
     addBoard(board);
     const boardId: BoardId = board.id;
-    const card = makeReviewCard({ id: 43 as CardId, numMoves: 1 });
+    // The test fixture assigns a known card identity at the domain boundary.
+    const cardId = 43 as CardId;
+    const card = makeReviewCard({ id: cardId, numMoves: 1 });
     const packet = makeAnalysisPacket({ turnNumber: 1, delta: 0.92 });
     const boardIdRef = ref<BoardId | null>(boardId);
     const session = useReviewSession(boardIdRef);
@@ -850,7 +852,9 @@ describe('useReviewSession.processUserMove — happy path', () => {
     const board = createInitialBoard();
     addBoard(board);
     const boardId: BoardId = board.id;
-    const card = makeReviewCard({ id: 44 as CardId, numMoves: 1 });
+    // The test fixture assigns a known card identity at the domain boundary.
+    const cardId = 44 as CardId;
+    const card = makeReviewCard({ id: cardId, numMoves: 1 });
     const boardIdRef = ref<BoardId | null>(boardId);
     const session = useReviewSession(boardIdRef);
 
