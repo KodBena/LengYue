@@ -27,7 +27,7 @@ describe('ReviewScoreSummary', () => {
               return 'Aggregate discounted score';
             }
             if (key === 'review.session.discountedScoreValue' && values) {
-              return `${values.ratio}% (${values.discounted} / ${values.nEff})`;
+              return `${values.ratio} (${values.discounted} / ${values.nEff})`;
             }
             return key;
           },
@@ -36,6 +36,7 @@ describe('ReviewScoreSummary', () => {
     });
 
     expect(wrapper.text()).toContain('Aggregate discounted score');
-    expect(wrapper.text()).toContain('74.2% (1.44 / 1.94)');
+    expect(wrapper.text()).toContain('0.7419 (1.44 / 1.94)');
+    expect(wrapper.text()).not.toContain('%');
   });
 });
