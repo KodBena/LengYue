@@ -4,9 +4,10 @@
  *
  * ## Contract
  * Exposes a single action: `openFileDialog()`. Calling it creates a
- * transient `<input type="file">` element, opens the OS file picker,
- * reads the selected file, parses the SGF, and pushes the resulting
- * board into the store — then destroys itself.
+ * transient `<input type="file" multiple>` element, opens the OS file
+ * picker, and for each selected file (in selection order) reads it,
+ * parses the SGF, and pushes the resulting board into the store — one
+ * new board per file, as if opened one at a time — then destroys itself.
  *
  * The transient-element pattern keeps the composable fully self-contained:
  * it requires no template ref, no `<input>` in App.vue's markup, and no
@@ -73,15 +74,29 @@ export function useSgfLoader(): SgfLoaderActions {
     }
   }
 
+  /**
+   * Opens each selected file as its own new board, in selection order,
+   * through the single-file `loadFile` path (no parallel batch loader).
+   * Sequential on purpose: board creation order matches selection order,
+   * and `loadFile`'s own try/catch reports a corrupt file without
+   * aborting the rest of the batch.
+   */
+  async function loadFiles(files: readonly File[]): Promise<void> {
+    for (const file of files) {
+      await loadFile(file);
+    }
+  }
+
   function openFileDialog(): void {
     // A transient input element: created on demand, garbage-collected after use.
     // This avoids any template coupling — the composable owns its entire lifecycle.
     const input = document.createElement('input');
     input.type = 'file';
     input.accept = '.sgf';
+    input.multiple = true;
     input.onchange = (e: Event) => {
-      const file = (e.target as HTMLInputElement).files?.[0]; // DOM: onchange set on the file <input> just created, so target is it
-      if (file) void loadFile(file);
+      const files = Array.from((e.target as HTMLInputElement).files ?? []); // DOM: onchange set on the file <input> just created, so target is it
+      void loadFiles(files);
     };
     input.click();
   }
