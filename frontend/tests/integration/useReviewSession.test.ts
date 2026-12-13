@@ -90,6 +90,7 @@ vi.mock('../../src/composables/analysis/wait-for-analysis', async () => {
 import {
   useReviewSession,
 } from '../../src/composables/review/useReviewSession';
+import { reviewThreshold } from '../../src/types/cards';
 import {
   store,
   addBoard,
@@ -759,9 +760,90 @@ describe('useReviewSession.processUserMove — happy path', () => {
     expect(userMoveScores.value).toEqual([0.92]);
     expect(fakeBackendService.submitReview).toHaveBeenCalledTimes(1);
     expect(fakeBackendService.submitReview).toHaveBeenCalledWith(42, [0.92]);
+    expect(fakeBackendService.scoreReview).toHaveBeenCalledTimes(1);
+    expect(fakeBackendService.scoreReview).toHaveBeenCalledWith(42, [0.92]);
+    expect(store.session.reviews[boardId]?.feedback?.visitRatio).toBe(1);
     // Move-suggestions visibility was revealed by finishCard (the
     // intermission reveal — an owned write, not a restore).
     expect(store.session.ui.showMoveSuggestions).toBe(true);
+  });
+
+  it('retries only below-threshold grind cards and records Ebisu once on first encounter', async () => {
+    const board = createInitialBoard();
+    addBoard(board);
+    const boardId: BoardId = board.id;
+    const card = makeReviewCard({ id: 43 as CardId, numMoves: 1 });
+    const packet = makeAnalysisPacket({ turnNumber: 1, delta: 0.92 });
+    const boardIdRef = ref<BoardId | null>(boardId);
+    const session = useReviewSession(boardIdRef);
+
+    fakeBackendService.scoreReview
+      .mockResolvedValueOnce({
+        finished: true,
+        acc: 0.5,
+        discounted: 0.5,
+        visitRatio: 0.5,
+        nEff: 1,
+      })
+      .mockResolvedValueOnce({
+        finished: true,
+        acc: 0.92,
+        discounted: 0.92,
+        visitRatio: 0.92,
+        nEff: 1,
+      });
+    fakeBackendService.submitReview.mockResolvedValueOnce(card);
+    vi.mocked(waitForAnalysis).mockResolvedValue(packet);
+
+    await session.startSession([card], {
+      kind: 'grind',
+      threshold: reviewThreshold(0.8),
+    });
+    expect(session.state.value).toBe('AWAITING_MOVE');
+
+    const firstStart = store.session.reviews[boardId]?.startingNodeId;
+    if (!firstStart) throw new Error('startSession did not populate startingNodeId');
+    ledger.recordEnrichment(activeAnalysisKeys.value.enrichedKey, firstStart, {
+      black: { deltas: { '0': 0.92 } },
+      white: { deltas: { '0': 0.92 } },
+    });
+
+    await session.processUserMove(3, 3);
+
+    expect(session.state.value).toBe('FINISHED');
+    expect(store.session.reviews[boardId]?.grindPendingCardIds).toEqual([card.id]);
+    expect(fakeBackendService.submitReview).toHaveBeenCalledTimes(1);
+    expect(fakeBackendService.scoreReview).toHaveBeenCalledTimes(1);
+
+    // The failed card starts a fresh, shuffled round; its already-recorded
+    // first encounter is retained as session state.
+    session.nextCard();
+    await flushPromises();
+
+    expect(session.state.value).toBe('AWAITING_MOVE');
+    expect(session.currentIndex.value).toBe(0);
+    expect(session.queue.value).toHaveLength(1);
+    expect(session.grindRound.value).toBe(2);
+
+    const secondStart = store.session.reviews[boardId]?.startingNodeId;
+    if (!secondStart) throw new Error('next grind round did not populate startingNodeId');
+    ledger.recordEnrichment(activeAnalysisKeys.value.enrichedKey, secondStart, {
+      black: { deltas: { '0': 0.92 } },
+      white: { deltas: { '0': 0.92 } },
+    });
+
+    await session.processUserMove(3, 3);
+
+    expect(session.state.value).toBe('FINISHED');
+    expect(store.session.reviews[boardId]?.feedback?.visitRatio).toBe(0.92);
+    expect(store.session.reviews[boardId]?.grindPendingCardIds).toEqual([]);
+    expect(fakeBackendService.scoreReview).toHaveBeenCalledTimes(2);
+    // The second, primed encounter is score-only; the history update is
+    // deliberately not submitted again.
+    expect(fakeBackendService.submitReview).toHaveBeenCalledTimes(1);
+
+    session.nextCard();
+    expect(session.state.value).toBe('IDLE');
   });
 });
 
