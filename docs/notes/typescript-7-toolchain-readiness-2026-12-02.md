@@ -56,3 +56,88 @@ Revisit TypeScript 7 when all of the following are true:
 When these gates are met, perform the compiler, Vue language-tools, and TypeScript-ESLint changes together on a dedicated branch and validate the resulting toolchain as one system.
 
 TypeScript 6.0 is a possible interim upgrade because it is within the current TypeScript-ESLint peer range, but it is a separate migration decision and has not been evaluated by this note. No TypeScript 7 alpha or beta dependency is approved for the current frontend baseline.
+
+
+## Addendum: isolated TS 7.1 RC experiment (2026-12-14)
+
+The migration disposition above is unchanged: **do not move the production
+frontend toolchain to TypeScript 7 yet**. This branch is a deliberately
+narrow experiment with the native compiler, not a declaration that the Vue
+and ESLint integrations have passed the migration gates.
+
+### Compatibility snapshot
+
+- TypeScript 7.1 was announced as a Release Candidate on 2026-12-04; it is
+  not yet the stable release required by gate 1.
+- Vue's content-mapper v4 proposal
+  ([#6170](https://github.com/vuejs/language-tools/pull/6170)) remains open
+  and in Draft state as of 2026-12-14 (last updated 2026-12-10). The npm
+  package remains an alpha; it is not a stable replacement for the existing
+  `vue-tsc` build contract.
+- typescript-eslint's native `tsgo` project-service backend remains explicitly
+  experimental. Its hardening follow-up
+  ([#13151](https://github.com/typescript-eslint/typescript-eslint/issues/13151))
+  remained open as of 2026-12-14. The recent `runExternalCode` support
+  ([#13174](https://github.com/typescript-eslint/typescript-eslint/pull/13174))
+  is useful groundwork for content mappers, not evidence that the full
+  LengYue ESLint configuration has a stable TypeScript 7 backend.
+
+Consequently, migration gates 1–3 remain unmet. Gate 4 must also be satisfied
+by an actual full-toolchain verification; this experiment does not satisfy it.
+
+### Experiment boundary and changes
+
+Branch: `experiment/typescript-7.1.1-rc`.
+
+The isolated checker evaluates TypeScript 7.1.1 RC over the ordinary
+`.ts` / `.tsx` application and Node/tooling projects. It deliberately
+does not type-check Vue SFCs or templates. The root TypeScript 5.9.3 install
+remains in place for `vue-tsc` and the existing TypeScript-aware ESLint
+integration. No peer-dependency bypass or package override is used.
+
+The checker project configs now set `rootDir: ".."` explicitly because
+TypeScript 7 changes the default root directory to the directory containing
+the config. The isolated TS 7 projects use `target: "ES2026"` and matching
+`lib` declarations (plus DOM libraries for the app project). This changes
+the compiler's target assumptions and available declarations only; Vite's
+emission target is not changed, and no browser or Tauri-webview polyfills are
+introduced.
+
+The checker invokes its own nested `typescript/bin/tsc` directly, so a
+missing isolated install cannot silently fall back to the root TypeScript
+5.9 executable. The frontend static CI workflow now installs both lockfiles,
+runs the aggregate `npm run typecheck` (native TS 7 plus Vue's TS 5.9
+checker), and invokes the Vite-only build phase separately to avoid
+duplicating typechecking. Contributor documentation describes this split.
+
+### Measurement and verification status
+
+No LengYue-specific compiler performance claim is made. Microsoft's TypeScript
+7.0 and 7.1 benchmark figures are upstream evidence only; they are not a
+substitute for measurements on this repository and its CI hardware.
+
+For a valid comparison, capture baseline and branch typecheck wall time and
+peak RSS on the same Node 26 host, separating the TS 7 `.ts` / `.tsx`
+check from the `vue-tsc` SFC check. Compare clean and warm incremental runs,
+repeat enough times to report medians, and test the native checker worker
+counts (including `--checkers 1` and the default) without changing the
+project's source set. Keep the aggregate build and Vite build timings
+separate. Any performance conclusion must follow ADR-0009 and retain its
+measurement artefacts.
+
+For this session, the changed JSON files were parsed and the branch changes
+were read back from GitHub after commit. The typecheck, lint, Vitest suite,
+and production build were **not** run locally. No CI status is recorded for
+the branch head; the workflow is configured for pull requests and pushes to
+`main`, not arbitrary feature-branch pushes.
+
+### Revisit
+
+Keep this branch experimental until TypeScript 7.1 is stable, Vue Language
+Tools publishes stable content-mapper packages with sufficient SFC/template
+feature parity, and typescript-eslint provides a stable native backend
+compatible with the project's configuration. Then perform the coordinated
+compiler + Vue + ESLint migration as one toolchain change and verify the
+complete dependency graph and contributor workflow. Do not treat the
+isolated checker passing as approval to remove TypeScript 5.9 from the
+production dependency tree.

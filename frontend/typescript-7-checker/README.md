@@ -40,3 +40,8 @@ CI installs this nested lockfile and runs the same aggregate typecheck.
 The two lockfiles are independent so the stable integrations can retain their
 declared compiler API while the RC is evaluated on the TypeScript projects it
 can currently check without the Vue mapper.
+
+This is an isolated compiler experiment only. The production migration
+disposition and the coordinated Vue / ESLint migration gates are recorded in
+[`docs/notes/typescript-7-toolchain-readiness-2026-12-02.md`](../../docs/notes/typescript-7-toolchain-readiness-2026-12-02.md);
+they remain in force.
