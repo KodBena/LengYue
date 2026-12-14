@@ -574,9 +574,10 @@ end-to-end.
 Run modes: `npm test` (Vitest watch mode for development),
 `npm run test:run` (one-shot), `npm run test:coverage`
 (one-shot with v8 coverage report). The frontend GitHub Actions
-workflow (`.github/workflows/frontend-static-ci.yml`) runs dependency
-installation, `vue-tsc -b`, `eslint .`, and `npm run build`
-on frontend PRs and pushes to `main`. The 3k+ unit/integration
-suite is intentionally run locally with `npm run test:run`,
-rather than on hosted runners; CI remains the gate for TypeScript
-contracts, lint, and production compilation.
+workflow (`.github/workflows/frontend-static-ci.yml`) runs, on frontend
+PRs and pushes to `main`, the locked root and isolated-checker installs,
+both VM User Timing regressions, the request-counter contract, the full
+configured Vitest suite via `npm run test:run`, `npm run typecheck`,
+`eslint .`, and the Vite-only production build. The full unit/integration
+suite is therefore verified both locally and on hosted PR CI; do not
+describe it as local-only or claim it was run locally when it was not.
