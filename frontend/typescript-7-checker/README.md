@@ -36,6 +36,10 @@ The checker invokes its own `node_modules/typescript/bin/tsc` path directly.
 A missing nested install therefore fails loudly instead of resolving the
 root TypeScript 5.9 compiler through npm's inherited executable search path.
 CI installs this nested lockfile and runs the same aggregate typecheck.
+The root `vue-tsc` project still includes `.ts` / `.tsx` sources alongside
+`.vue` files, so the aggregate deliberately checks ordinary TypeScript with
+both compilers. Time the isolated TS 7 command separately when evaluating
+native compiler performance.
 
 The two lockfiles are independent so the stable integrations can retain their
 declared compiler API while the RC is evaluated on the TypeScript projects it

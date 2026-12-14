@@ -55,7 +55,11 @@ npm run preview   # local smoke test of the built bundle
 
 `npm run typecheck` runs the TypeScript 7.1 native compiler over the
 ordinary `.ts` / `.tsx` projects, then runs `vue-tsc -b` with the existing
-TypeScript 5.9 toolchain for Vue SFC and template checking. The separate
+TypeScript 5.9 toolchain over the complete frontend application project,
+including its `.ts`, `.tsx`, and Vue SFC sources. The second pass therefore
+rechecks the ordinary TypeScript files; this overlap deliberately preserves
+the established Vue/typecheck gate during the experiment. Aggregate typecheck
+time is not a direct measure of the TS 7 speedup. The separate
 `npm run typecheck:install` step is required because the native checker is
 deliberately isolated from the root dependency tree. `npm run build` is the
 aggregate check plus Vite production build; `npm run build:app` runs only the

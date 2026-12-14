@@ -297,8 +297,11 @@ or watchers.
 The local build (`npm run build`) runs the aggregate typecheck and then
 Vite's production build. On the TypeScript 7.1 experiment branch,
 `npm run typecheck` runs the isolated native TS 7.1 checker over the
-ordinary `.ts` / `.tsx` projects and `vue-tsc -b` on TypeScript 5.9.3
-over Vue SFC and template checking; the native checker is installed with
+ordinary `.ts` / `.tsx` projects and then `vue-tsc -b` on TypeScript 5.9.3
+over the complete app project (`.ts`, `.tsx`, and Vue SFCs/templates). The
+classic pass therefore rechecks ordinary TypeScript files as well; this is
+deliberate cross-version validation for the experiment, not a pure TS 7
+performance measurement. The native checker is installed with
 `npm run typecheck:install` after root dependencies. The hosted GitHub
 Actions workflow (`.github/workflows/frontend-static-ci.yml`) runs the full
 configured unit/integration suite in its **Full configured Vitest suite**

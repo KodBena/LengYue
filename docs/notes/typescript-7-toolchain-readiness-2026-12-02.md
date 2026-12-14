@@ -141,3 +141,17 @@ compiler + Vue + ESLint migration as one toolchain change and verify the
 complete dependency graph and contributor workflow. Do not treat the
 isolated checker passing as approval to remove TypeScript 5.9 from the
 production dependency tree.
+
+
+### TypeScript source overlap in this experiment
+
+The root `frontend/tsconfig.app.json` includes `src/**/*.ts`,
+`src/**/*.tsx`, and `src/**/*.vue`. Therefore the experiment's
+`npm run typecheck` runs the isolated TypeScript 7 check over `.ts` /
+`.tsx`, then the existing TypeScript 5.9 `vue-tsc -b` project checks those
+files again as part of the complete app project. This is intentional
+cross-version validation while the Vue mapper is not stable. It preserves
+the old acceptance surface, but the aggregate typecheck wall time cannot be
+read as the native compiler speedup. Measure the isolated TS 7 step and the
+Vue/typecheck step separately; only a later unified content-mapper migration
+can remove this duplicated compiler pass without reducing coverage.

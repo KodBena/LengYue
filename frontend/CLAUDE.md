@@ -558,8 +558,11 @@ tests (wrong tool for this codebase).
 The strict project typecheck (`npm run typecheck`) is the wire-shape
 and signature safety net — the isolated TypeScript 7.1 native checker
 covers ordinary `.ts` / `.tsx` application and Node/tooling projects,
-then `vue-tsc -b` on TypeScript 5.9.3 covers Vue SFC and template
-checking. It guards branded IDs, discriminated unions with exhaustiveness
+then `vue-tsc -b` on TypeScript 5.9.3 checks the complete frontend app project,
+including those `.ts` / `.tsx` files and the Vue SFC/templates. That second
+pass deliberately retains the established classic-compiler check during the
+experiment, so ordinary TypeScript sources are checked by both compilers.
+It guards branded IDs, discriminated unions with exhaustiveness
 `never`-defaults, and the OpenAPI-generated wire types. On the experiment
 branch, `npm run typecheck:install` installs the separately locked native
 checker after root dependency installation. Tests extend coverage to the
