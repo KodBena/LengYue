@@ -51,4 +51,4 @@ The first real run must be treated as an integration check: verify Lizard's vers
 
 ## Commit sequence
 
-The implementation was committed as ordinary append-only commits on the feature branch. The current implementation checkpoint is 359c04e08ed21b13100d538c8e820eca6f638e8f. The subsequent worklog commit is expected to change only this file.
+The implementation was committed as ordinary append-only commits on the feature branch. The implementation checkpoint is 359c04e08ed21b13100d538c8e820eca6f638e8f; the initial worklog checkpoint was committed separately as a5b0f4438edefb078f513a97fb2d717b813bd381. No source changes followed the implementation checkpoint.
