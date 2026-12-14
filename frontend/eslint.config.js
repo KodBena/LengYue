@@ -746,9 +746,7 @@ export default [
     languageOptions: {
       parser: tsParser,
       parserOptions: {
-        projectService: {
-          EXPERIMENTAL_backend: 'tsgo',
-        },
+        projectService: true,
         tsconfigRootDir: import.meta.dirname,
       },
     },

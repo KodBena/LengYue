@@ -4,10 +4,9 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
-    "typecheck": "tsc --build --runExternalCode"
+    "typecheck": "tsc --build"
   },
   "devDependencies": {
-    "@vue/content-mapper": "4.0.0-alpha.0",
     "typescript": "7.1.1-rc"
   }
 }

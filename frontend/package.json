@@ -24,7 +24,7 @@
     "tauri": "tauri",
     "tauri:dev": "tauri dev",
     "tauri:build": "tauri build",
-    "typecheck": "npm --prefix typescript-7-checker run typecheck",
+    "typecheck": "npm --prefix typescript-7-checker run typecheck && vue-tsc -b",
     "typecheck:install": "npm ci --prefix typescript-7-checker"
   },
   "dependencies": {
@@ -54,11 +54,11 @@
     "jsdom": "^31.2.0",
     "openapi-typescript": "^7.4.0",
     "playwright-core": "^1.66.0",
-    "typescript": "6.0.3",
+    "typescript": "~5.9.3",
     "vite": "^8.4.2",
     "vitest": "^5.1.1",
     "vue-eslint-parser": "^10.5.1",
-    "@typescript/native": "npm:typescript@7.1.1-rc"
+    "vue-tsc": "^3.2.5"
   },
   "overrides": {
     "js-yaml": "^4.3.2",
