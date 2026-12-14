@@ -1,75 +1,71 @@
 #!/usr/bin/env python3
 """tools/complexity/plot.py — render charts from a complexity.json report.
 
-This script consumes JSON only; it never re-runs the analyzer.
+Consumes JSON only; it never re-runs the analyzer.
 License: Public Domain (The Unlicense)
 """
 from __future__ import annotations
 
 import argparse
+import csv
 import json
 import sys
 from collections import defaultdict
 from pathlib import Path
+from statistics import fmean
 from typing import Any
 
 import matplotlib.pyplot as plt
 
 
-def selected_functions(report: dict[str, Any], scope: str) -> list[dict[str, Any]]:
+def scoped_functions(report: dict[str, Any], scope: str) -> list[dict[str, Any]]:
     functions = report["functions"]
-    if scope == "all":
-        return functions
-    return [item for item in functions if item["role"] == scope]
+    return functions if scope == "all" else [x for x in functions if x["role"] == scope]
 
 
-def per_file(functions: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    groups: dict[str, list[dict[str, Any]]] = defaultdict(list)
+def file_rows(functions: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    grouped: dict[str, list[dict[str, Any]]] = defaultdict(list)
     for item in functions:
         if item["symbol_kind"] != "module_global":
-            groups[item["path"]].append(item)
-    rows = []
-    for path, group in groups.items():
-        rows.append({
-            "path": path,
-            "function_count": len(group),
-            "ccn_sum": sum(x["cyclomatic_complexity"] for x in group),
-            "ccn_max": max(x["cyclomatic_complexity"] for x in group),
-            "cognitive_sum": sum(x["cognitive_complexity"] for x in group),
-            "nloc": sum(x["nloc"] for x in group),
-        })
-    return rows
+            grouped[item["path"]].append(item)
+    return [{
+        "path": path,
+        "function_count": len(group),
+        "ccn_sum": sum(x["cyclomatic_complexity"] for x in group),
+        "ccn_max": max(x["cyclomatic_complexity"] for x in group),
+        "cognitive_sum": sum(x["cognitive_complexity"] for x in group),
+        "nloc": sum(x["nloc"] for x in group),
+    } for path, group in grouped.items()]
 
 
-def save_histogram(values: list[int], title: str, xlabel: str, path: Path) -> None:
+def histogram(values: list[int], title: str, xlabel: str, target: Path, cuts: list[int]) -> None:
     fig, ax = plt.subplots(figsize=(9, 5))
     if values:
-        bins = min(20, max(5, int(len(values) ** 0.5)))
-        ax.hist(values, bins=bins)
-        ax.axvline(10, linestyle="--", linewidth=1, label="CCN 10 (orientation only)")
-        ax.axvline(15, linestyle=":", linewidth=1, label="15 (orientation only)")
-        ax.legend()
+        ax.hist(values, bins=min(24, max(5, int(len(values) ** 0.5))))
+        for cut in cuts:
+            ax.axvline(cut, linestyle="--", linewidth=1, label=f"{cut} (orientation only)")
+        if cuts:
+            ax.legend()
     else:
         ax.text(0.5, 0.5, "No functions in this scope", ha="center", va="center", transform=ax.transAxes)
     ax.set(title=title, xlabel=xlabel, ylabel="Function count")
     fig.tight_layout()
-    fig.savefig(path, dpi=160)
+    fig.savefig(target, dpi=160)
     plt.close(fig)
 
 
-def render(report: dict[str, Any], output: Path, scope: str = "all", top_n: int = 20) -> list[Path]:
-    functions = selected_functions(report, scope)
-    rows = per_file(functions)
+def render(report: dict[str, Any], output: Path, scope: str, top_n: int) -> list[Path]:
+    functions = scoped_functions(report, scope)
+    rows = file_rows(functions)
     output.mkdir(parents=True, exist_ok=True)
-    label = scope
     created: list[Path] = []
 
-    for field, title, xlabel, filename in [
-        ("cyclomatic_complexity", f"Function CCN distribution ({label})", "Cyclomatic complexity", "ccn-distribution.png"),
-        ("cognitive_complexity", f"Cognitive complexity distribution ({label})", "Cognitive complexity", "cognitive-distribution.png"),
+    for field, title, xlabel, filename, cuts in [
+        ("cyclomatic_complexity", "Function CCN distribution", "Cyclomatic complexity", "ccn-distribution.png", [10, 15, 20]),
+        ("cognitive_complexity", "Cognitive complexity distribution", "Cognitive complexity", "cognitive-distribution.png", [15]),
     ]:
         target = output / filename
-        save_histogram([int(x[field]) for x in functions], title, xlabel, target)
+        histogram([int(x[field]) for x in functions], f"{title} ({scope})", xlabel, target, cuts)
         created.append(target)
 
     scatter = output / "ccn-vs-cognitive.png"
@@ -83,7 +79,7 @@ def render(report: dict[str, Any], output: Path, scope: str = "all", top_n: int 
         ax.set(xlabel="Cyclomatic complexity", ylabel="Cognitive complexity")
     else:
         ax.text(0.5, 0.5, "No functions in this scope", ha="center", va="center", transform=ax.transAxes)
-    ax.set_title(f"CCN vs cognitive complexity ({label})")
+    ax.set_title(f"CCN vs cognitive complexity ({scope})")
     fig.tight_layout()
     fig.savefig(scatter, dpi=160)
     plt.close(fig)
@@ -101,7 +97,7 @@ def render(report: dict[str, Any], output: Path, scope: str = "all", top_n: int 
         ax.barh(labels, [x["cyclomatic_complexity"] for x in ranked][::-1])
     else:
         ax.text(0.5, 0.5, "No declared functions in this scope", ha="center", va="center", transform=ax.transAxes)
-    ax.set(title=f"Highest-CCN functions ({label})", xlabel="Cyclomatic complexity")
+    ax.set(title=f"Highest-CCN functions ({scope})", xlabel="Cyclomatic complexity")
     fig.tight_layout()
     fig.savefig(top, dpi=160)
     plt.close(fig)
@@ -115,31 +111,30 @@ def render(report: dict[str, Any], output: Path, scope: str = "all", top_n: int 
         ax.barh(labels, [x["ccn_sum"] for x in file_top][::-1])
     else:
         ax.text(0.5, 0.5, "No files with declared functions", ha="center", va="center", transform=ax.transAxes)
-    ax.set(title=f"Files by summed function CCN ({label})", xlabel="Sum of function CCN")
+    ax.set(title=f"Files by summed function CCN ({scope})", xlabel="Sum of function CCN")
     fig.tight_layout()
     fig.savefig(files, dpi=160)
     plt.close(fig)
     created.append(files)
 
-    language_groups: dict[str, list[int]] = defaultdict(list)
+    by_language: dict[str, list[int]] = defaultdict(list)
     for item in functions:
-        language_groups[item["language"]].append(item["cyclomatic_complexity"])
-    box = output / "ccn-by-language.png"
+        if item["symbol_kind"] != "module_global":
+            by_language[item["language"]].append(item["cyclomatic_complexity"])
+    language_chart = output / "mean-ccn-by-language.png"
     fig, ax = plt.subplots(figsize=(9, 5))
-    languages = sorted(language_groups)
-    if languages:
-        ax.boxplot([language_groups[name] for name in languages], labels=languages, showfliers=False)
+    names = sorted(by_language)
+    if names:
+        ax.bar(names, [fmean(by_language[name]) for name in names])
     else:
-        ax.text(0.5, 0.5, "No functions in this scope", ha="center", va="center", transform=ax.transAxes)
-    ax.set(title=f"CCN by language ({label})", ylabel="Cyclomatic complexity")
+        ax.text(0.5, 0.5, "No declared functions in this scope", ha="center", va="center", transform=ax.transAxes)
+    ax.set(title=f"Mean function CCN by language ({scope})", ylabel="Mean CCN")
     fig.tight_layout()
-    fig.savefig(box, dpi=160)
+    fig.savefig(language_chart, dpi=160)
     plt.close(fig)
-    created.append(box)
+    created.append(language_chart)
 
-    # A companion table makes the file chart interpretable when basenames collide.
     table = output / "file-outliers.csv"
-    import csv
     with table.open("w", newline="", encoding="utf-8") as handle:
         writer = csv.DictWriter(handle, fieldnames=["path", "function_count", "ccn_sum", "ccn_max", "cognitive_sum", "nloc"])
         writer.writeheader()
