@@ -294,15 +294,19 @@ or watchers.
 - `npm run test:coverage` — one-shot with v8 coverage report.
   Report lands in `coverage/`.
 
-The local build (`npm run build`, `vue-tsc -b && vite build`) is
-available independently of test execution. The hosted GitHub Actions
-workflow (`.github/workflows/frontend-static-ci.yml`) runs the full
+The local build (`npm run build`) runs the aggregate typecheck and then
+Vite's production build. On the TypeScript 7.1 experiment branch,
+`npm run typecheck` runs the isolated native TS 7.1 checker over the
+ordinary `.ts` / `.tsx` projects and `vue-tsc -b` on TypeScript 5.9.3
+over Vue SFC and template checking; the native checker is installed with
+`npm run typecheck:install` after root dependencies. The hosted GitHub
+Actions workflow (`.github/workflows/frontend-static-ci.yml`) runs the full
 configured unit/integration suite in its **Full configured Vitest suite**
 step via `npm run test:run`, as well as both VM User Timing checks
 (`vmThreads` and `vmForks`), the request-counter contract,
-`vue-tsc -b`, `eslint .`, and the production build. This workflow is
-the authoritative PR/push verification record; do not describe the
-test suite as local-only or claim it was run locally when it was not.
+`npm run typecheck`, `eslint .`, and the Vite-only production build.
+The workflow is the authoritative PR verification record; do not describe
+the test suite as local-only or claim it was run locally when it was not.
 `npm run perf:test-suite` is a distinct local profiling wrapper that
 captures the configured suite's runtime and report metadata; it is not
 a substitute for, or a prerequisite to, the hosted test step.

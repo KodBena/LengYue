@@ -4,7 +4,7 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
-    "typecheck": "tsc --build"
+    "typecheck": "node ./node_modules/typescript/bin/tsc --build"
   },
   "devDependencies": {
     "typescript": "7.1.1-rc"

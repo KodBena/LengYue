@@ -1,6 +1,9 @@
 {
   "extends": "../tsconfig.app.json",
   "compilerOptions": {
+    "rootDir": "..",
+    "target": "ES2026",
+    "lib": ["ES2026", "DOM", "DOM.Iterable"],
     "tsBuildInfoFile": "./node_modules/.tmp/tsconfig.app.tsbuildinfo"
   },
   "include": [

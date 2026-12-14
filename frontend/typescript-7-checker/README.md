@@ -12,6 +12,18 @@ Vue SFC/template checking therefore remains on the existing `vue-tsc`
 toolchain (TypeScript 5.9.3) until Vue's mapper publishes a peer range that
 accepts the RC.
 
+Both TS 7 project configurations set `rootDir` to the parent frontend
+directory explicitly. TypeScript 7 defaults `rootDir` to the directory
+containing each config; without the override, the included parent-directory
+source files would be outside the configured root.
+
+The TS 7 projects target `ES2026` and use the matching `ES2026` library
+definitions. The application project retains the DOM and DOM.Iterable
+libraries. This affects compiler checking and available declarations only:
+Vite still controls emitted browser JavaScript, and this does not add
+polyfills or guarantee that the deployed browser or Tauri webview implements
+every ES2026 API.
+
 After installing the root frontend dependencies, install this isolated
 compiler once with:
 
@@ -19,6 +31,11 @@ compiler once with:
 npm run typecheck:install
 npm run typecheck
 ```
+
+The checker invokes its own `node_modules/typescript/bin/tsc` path directly.
+A missing nested install therefore fails loudly instead of resolving the
+root TypeScript 5.9 compiler through npm's inherited executable search path.
+CI installs this nested lockfile and runs the same aggregate typecheck.
 
 The two lockfiles are independent so the stable integrations can retain their
 declared compiler API while the RC is evaluated on the TypeScript projects it

@@ -555,10 +555,15 @@ abort-and-resume choreography in `useReviewSession`.
 integration layer has spread), snapshot or visual-regression
 tests (wrong tool for this codebase).
 
-The strict typecheck (`vue-tsc -b`) remains the wire-shape and
-signature safety net — branded IDs, discriminated unions with
-exhaustiveness `never`-defaults, the OpenAPI-generated wire
-types. Tests extend coverage to the **behaviour** class:
+The strict project typecheck (`npm run typecheck`) is the wire-shape
+and signature safety net — the isolated TypeScript 7.1 native checker
+covers ordinary `.ts` / `.tsx` application and Node/tooling projects,
+then `vue-tsc -b` on TypeScript 5.9.3 covers Vue SFC and template
+checking. It guards branded IDs, discriminated unions with exhaustiveness
+`never`-defaults, and the OpenAPI-generated wire types. On the experiment
+branch, `npm run typecheck:install` installs the separately locked native
+checker after root dependency installation. Tests extend coverage to the
+**behaviour** class:
 lifecycle transitions, async settling, abort cleanup, the
 class of bugs that surfaces only when control flow is observed
 end-to-end.

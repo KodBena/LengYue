@@ -43,10 +43,23 @@ The dev server hot-reloads Vue components on save.
 
 ### Building for production
 
+On the TypeScript 7.1 experiment branch, install the isolated native checker
+after the normal frontend dependency install. The checker has its own lockfile:
+
 ```sh
+npm ci
+npm run typecheck:install
 npm run build
 npm run preview   # local smoke test of the built bundle
 ```
+
+`npm run typecheck` runs the TypeScript 7.1 native compiler over the
+ordinary `.ts` / `.tsx` projects, then runs `vue-tsc -b` with the existing
+TypeScript 5.9 toolchain for Vue SFC and template checking. The separate
+`npm run typecheck:install` step is required because the native checker is
+deliberately isolated from the root dependency tree. `npm run build` is the
+aggregate check plus Vite production build; `npm run build:app` runs only the
+Vite build, for CI after the explicit typecheck step.
 
 ### Desktop app (Tauri v2)
 
