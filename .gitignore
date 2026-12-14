@@ -7,3 +7,7 @@
 # docs/notes/vestige/deferred-items/doc-graph-svg-render-off-tree.md
 # (work-status item `doc-graph-svg-render-off-tree`).
 docs/doc-graph.svg
+
+# Complexity census results and Python bytecode are machine-local diagnostics.
+ephemera/complexity/
+tools/complexity/__pycache__/
