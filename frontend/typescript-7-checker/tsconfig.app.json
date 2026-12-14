@@ -1,0 +1,22 @@
+{
+  "extends": "../tsconfig.app.json",
+  "compilerOptions": {
+    "tsBuildInfoFile": "./node_modules/.tmp/tsconfig.app.tsbuildinfo"
+  },
+  "include": [
+    "../src/**/*.ts",
+    "../src/**/*.tsx",
+    "../src/**/*.vue"
+  ],
+  "contentMappers": [
+    {
+      "package": "@vue/content-mapper",
+      "extensions": [
+        ".vue"
+      ],
+      "options": {
+        "target": 3.5
+      }
+    }
+  ]
+}
