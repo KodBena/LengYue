@@ -153,3 +153,9 @@ The implementation was authored through the GitHub API because no local checkout
 - **Run:** `frontend-static-ci #377` on the initial #591 head.
 - **Result:** 337 test files / 4,076 tests passed; the two new ledger-projection assertions failed at runtime because this test file had not imported the production `ledger` singleton. The query-scoped resolution assertions immediately before them had passed.
 - **Correction:** Import the same `ledger` singleton used by `AnalysisService`; do not construct a test-local ledger. Typecheck/lint/build had been skipped by the workflow after the test failure; they remain pending on the corrected head.
+
+### Corrected-head verification
+
+- **Run:** [`frontend-static-ci #378`](https://github.com/KodBena/LengYue/actions/runs/49647389763), commit `97683532f0d8fae411ad7dca42ee7fadb5c3d946).
+- **Conclusion:** success. The configured Vitest suite passed (338 files passed, 3 skipped; 4,078 tests passed, 8 skipped; 24.36 s). Typecheck, lint, and production build also passed.
+- **Disposition:** the ledger binding error from run #377 was confined to the two new test assertions and was corrected by importing the production singleton. No local execution is claimed; the full hosted gate is green on the corrected code head.
