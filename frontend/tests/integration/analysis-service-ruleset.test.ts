@@ -44,6 +44,7 @@ import { loadSgf } from '../../src/engine/sgf-loader';
 import { addBoard, resetWorkspace, store } from '../../src/store';
 import { createInitialBoard } from '../../src/store/board-factory';
 import { analysisService } from '../../src/services/analysis-service';
+import { readyBoardAnalysisViewContext } from '../fakes/analysis-view-context';
 import { getActiveVariationPath } from '../../src/engine/util';
 import { resetFakeAnalysisPersistenceService } from '../fakes/analysis-persistence-service';
 import type { BoardId, BoardState, RootedPath } from '../../src/types';
@@ -124,8 +125,7 @@ describe('AnalysisService ruleset wire assembly (analyzeRange)', () => {
     const boardId = setupBoard(SGF_JAPANESE);
     const ws = MockWebSocket.last!;
 
-    const queryId = analysisService.analyzeRange(
-      boardId, activePath(boardId), 1, 3, 100, false, false,
+    const queryId = analysisService.analyzeRange(readyBoardAnalysisViewContext(boardId), activePath(boardId), 1, 3, 100, false, false,
     );
     expect(queryId).not.toBeNull();
 
@@ -137,8 +137,7 @@ describe('AnalysisService ruleset wire assembly (analyzeRange)', () => {
     const boardId = setupBoard(SGF_AGA_MIXED_CASE);
     const ws = MockWebSocket.last!;
 
-    const queryId = analysisService.analyzeRange(
-      boardId, activePath(boardId), 1, 3, 100, false, false,
+    const queryId = analysisService.analyzeRange(readyBoardAnalysisViewContext(boardId), activePath(boardId), 1, 3, 100, false, false,
     );
     expect(queryId).not.toBeNull();
     expect(ws.analysisQueries()[0].rules).toBe('aga');
@@ -160,8 +159,7 @@ describe('AnalysisService ruleset wire assembly (analyzeRange)', () => {
     const ws = MockWebSocket.last!;
     const messagesBefore = store.engine.messages.length;
 
-    const queryId = analysisService.analyzeRange(
-      boardId, activePath(boardId), 1, 3, 100, false, false,
+    const queryId = analysisService.analyzeRange(readyBoardAnalysisViewContext(boardId), activePath(boardId), 1, 3, 100, false, false,
     );
 
     expect(queryId).not.toBeNull();
@@ -177,8 +175,7 @@ describe('AnalysisService ruleset wire assembly (analyzeRange)', () => {
     const boardId = setupBoard(SGF_NO_RU);
     const ws = MockWebSocket.last!;
 
-    const queryId = analysisService.analyzeRange(
-      boardId, activePath(boardId), 1, 3, 100, false, false,
+    const queryId = analysisService.analyzeRange(readyBoardAnalysisViewContext(boardId), activePath(boardId), 1, 3, 100, false, false,
     );
 
     expect(queryId).not.toBeNull();
@@ -200,7 +197,7 @@ describe('AnalysisService ruleset wire assembly — fresh (non-SGF) board', () =
     addBoard(board);
     const ws = MockWebSocket.last!;
 
-    const queryId = analysisService.analyzeActiveNode(board.id, 'analyze', 100);
+    const queryId = analysisService.analyzeActiveNode(readyBoardAnalysisViewContext(board.id), 'analyze', 100);
 
     expect(queryId).not.toBeNull();
     expect(ws.analysisQueries()).toHaveLength(1);
@@ -213,7 +210,7 @@ describe('AnalysisService ruleset wire assembly (analyzeActiveNode)', () => {
     const boardId = setupBoard(SGF_JAPANESE);
     const ws = MockWebSocket.last!;
 
-    const queryId = analysisService.analyzeActiveNode(boardId, 'analyze', 100);
+    const queryId = analysisService.analyzeActiveNode(readyBoardAnalysisViewContext(boardId), 'analyze', 100);
     expect(queryId).not.toBeNull();
     expect(ws.analysisQueries()[0].rules).toBe('japanese');
   });
@@ -225,7 +222,7 @@ describe('AnalysisService ruleset wire assembly (analyzeActiveNode)', () => {
     const ws = MockWebSocket.last!;
     const messagesBefore = store.engine.messages.length;
 
-    const queryId = analysisService.analyzeActiveNode(boardId, 'analyze', 100);
+    const queryId = analysisService.analyzeActiveNode(readyBoardAnalysisViewContext(boardId), 'analyze', 100);
 
     expect(queryId).not.toBeNull();
     expect(ws.analysisQueries()).toHaveLength(1);

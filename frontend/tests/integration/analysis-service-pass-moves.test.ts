@@ -32,6 +32,7 @@ import { addBoard, resetWorkspace, store } from '../../src/store';
 import { createInitialBoard } from '../../src/store/board-factory';
 import { applyGoMove, applyPass } from '../../src/logic';
 import { analysisService } from '../../src/services/analysis-service';
+import { readyBoardAnalysisViewContext } from '../fakes/analysis-view-context';
 import { getActiveVariationPath } from '../../src/engine/util';
 import { resetFakeAnalysisPersistenceService } from '../fakes/analysis-persistence-service';
 import type { BoardId, BoardState } from '../../src/types';
@@ -103,8 +104,7 @@ describe('AnalysisService — a position containing passes sends them correctly 
     const path = getActiveVariationPath(live);
     const ws = MockWebSocket.last!;
 
-    const queryId = analysisService.analyzeRange(
-      boardId, path, 0, path.length - 1, 100, false, false,
+    const queryId = analysisService.analyzeRange(readyBoardAnalysisViewContext(boardId), path, 0, path.length - 1, 100, false, false,
     );
     expect(queryId).not.toBeNull();
 
@@ -135,8 +135,7 @@ describe('AnalysisService — a position containing passes sends them correctly 
     const path = getActiveVariationPath(live);
     const ws = MockWebSocket.last!;
 
-    const queryId = analysisService.analyzeRange(
-      boardId, path, 0, path.length - 1, 100, false, false,
+    const queryId = analysisService.analyzeRange(readyBoardAnalysisViewContext(boardId), path, 0, path.length - 1, 100, false, false,
     );
     expect(queryId).not.toBeNull();
 

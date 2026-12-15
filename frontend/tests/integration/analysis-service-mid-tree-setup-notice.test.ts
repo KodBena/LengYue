@@ -38,6 +38,7 @@ import { createInitialBoard } from '../../src/store/board-factory';
 import { applySetup } from '../../src/logic';
 import { applyGoMove } from '../../src/logic';
 import { analysisService } from '../../src/services/analysis-service';
+import { readyBoardAnalysisViewContext } from '../fakes/analysis-view-context';
 import { getActiveVariationPath } from '../../src/engine/util';
 import { resetFakeAnalysisPersistenceService } from '../fakes/analysis-persistence-service';
 import type { BoardId, BoardState } from '../../src/types';
@@ -91,7 +92,7 @@ describe('AnalysisService — mid-tree-setup-drop notice', () => {
     const boardId: BoardId = board.id;
     const path = getActiveVariationPath(store.boards.find(b => b.id === boardId)!);
 
-    const queryId = analysisService.analyzeRange(boardId, path, 0, path.length - 1, 100);
+    const queryId = analysisService.analyzeRange(readyBoardAnalysisViewContext(boardId), path, 0, path.length - 1, 100);
 
     expect(queryId).not.toBeNull();
     const notice = store.engine.messages.find(m => m.text.startsWith(MID_TREE_SETUP_PREFIX));
@@ -104,7 +105,7 @@ describe('AnalysisService — mid-tree-setup-drop notice', () => {
     addBoard(board);
     const boardId: BoardId = board.id;
 
-    const queryId = analysisService.analyzeActiveNode(boardId, 'analyze', 100);
+    const queryId = analysisService.analyzeActiveNode(readyBoardAnalysisViewContext(boardId), 'analyze', 100);
 
     expect(queryId).not.toBeNull();
     const notice = store.engine.messages.find(m => m.text.startsWith(MID_TREE_SETUP_PREFIX));
@@ -118,7 +119,7 @@ describe('AnalysisService — mid-tree-setup-drop notice', () => {
     const boardId: BoardId = board.id;
     const path = getActiveVariationPath(store.boards.find(b => b.id === boardId)!);
 
-    const queryId = analysisService.analyzeRange(boardId, path, 0, Math.max(0, path.length - 1), 100);
+    const queryId = analysisService.analyzeRange(readyBoardAnalysisViewContext(boardId), path, 0, Math.max(0, path.length - 1), 100);
 
     expect(queryId).not.toBeNull();
     const notice = store.engine.messages.find(m => m.text.startsWith(MID_TREE_SETUP_PREFIX));
@@ -132,7 +133,7 @@ describe('AnalysisService — mid-tree-setup-drop notice', () => {
     const boardId: BoardId = board.id;
     const path = getActiveVariationPath(store.boards.find(b => b.id === boardId)!);
 
-    const queryId = analysisService.analyzeRange(boardId, path, 0, path.length - 1, 100);
+    const queryId = analysisService.analyzeRange(readyBoardAnalysisViewContext(boardId), path, 0, path.length - 1, 100);
 
     expect(queryId).not.toBeNull();
     const notice = store.engine.messages.find(m => m.text.startsWith(MID_TREE_SETUP_PREFIX));
@@ -145,11 +146,11 @@ describe('AnalysisService — mid-tree-setup-drop notice', () => {
     const boardId: BoardId = board.id;
     const path = getActiveVariationPath(store.boards.find(b => b.id === boardId)!);
 
-    analysisService.analyzeRange(boardId, path, 0, path.length - 1, 100);
+    analysisService.analyzeRange(readyBoardAnalysisViewContext(boardId), path, 0, path.length - 1, 100);
     const firstCount = store.engine.messages.filter(m => m.text.startsWith(MID_TREE_SETUP_PREFIX)).length;
     expect(firstCount).toBe(1);
 
-    analysisService.analyzeRange(boardId, path, 0, path.length - 1, 100);
+    analysisService.analyzeRange(readyBoardAnalysisViewContext(boardId), path, 0, path.length - 1, 100);
     const secondCount = store.engine.messages.filter(m => m.text.startsWith(MID_TREE_SETUP_PREFIX)).length;
     expect(secondCount).toBe(1); // unchanged — not re-fired
   });
@@ -159,7 +160,7 @@ describe('AnalysisService — mid-tree-setup-drop notice', () => {
     addBoard(board);
     const boardId: BoardId = board.id;
     const path = getActiveVariationPath(store.boards.find(b => b.id === boardId)!);
-    analysisService.analyzeRange(boardId, path, 0, path.length - 1, 100);
+    analysisService.analyzeRange(readyBoardAnalysisViewContext(boardId), path, 0, path.length - 1, 100);
     expect(store.engine.messages.filter(m => m.text.startsWith(MID_TREE_SETUP_PREFIX)).length).toBe(1);
 
     resetWorkspace();
@@ -169,7 +170,7 @@ describe('AnalysisService — mid-tree-setup-drop notice', () => {
     const board2 = boardWithMidTreeSetup();
     addBoard(board2);
     const path2 = getActiveVariationPath(store.boards.find(b => b.id === board2.id)!);
-    analysisService.analyzeRange(board2.id, path2, 0, path2.length - 1, 100);
+    analysisService.analyzeRange(readyBoardAnalysisViewContext(board2.id), path2, 0, path2.length - 1, 100);
 
     expect(store.engine.messages.filter(m => m.text.startsWith(MID_TREE_SETUP_PREFIX)).length).toBe(1);
   });

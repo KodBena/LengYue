@@ -35,6 +35,7 @@ import { createInitialBoard } from '../../src/store/board-factory';
 import { applyHandicap } from '../../src/engine/handicap';
 import { applyGoMove } from '../../src/logic';
 import { analysisService } from '../../src/services/analysis-service';
+import { readyBoardAnalysisViewContext } from '../fakes/analysis-view-context';
 import { getActiveVariationPath } from '../../src/engine/util';
 import { resetFakeAnalysisPersistenceService } from '../fakes/analysis-persistence-service';
 import type { BoardId, BoardState } from '../../src/types';
@@ -97,7 +98,7 @@ describe('AnalysisService — handicap board query construction', () => {
     const boardId: BoardId = board.id;
     const path = getActiveVariationPath(store.boards.find((b) => b.id === boardId)!);
 
-    const queryId = analysisService.analyzeRange(boardId, path, 0, Math.max(0, path.length - 1), 100);
+    const queryId = analysisService.analyzeRange(readyBoardAnalysisViewContext(boardId), path, 0, Math.max(0, path.length - 1), 100);
     expect(queryId).not.toBeNull();
 
     const sent = mockSocket().sent.find((m) => m.id === queryId);
@@ -116,7 +117,7 @@ describe('AnalysisService — handicap board query construction', () => {
     addBoard(board);
     const boardId: BoardId = board.id;
 
-    const queryId = analysisService.analyzeActiveNode(boardId, 'analyze', 100);
+    const queryId = analysisService.analyzeActiveNode(readyBoardAnalysisViewContext(boardId), 'analyze', 100);
     expect(queryId).not.toBeNull();
 
     const sent = mockSocket().sent.find((m) => m.id === queryId);
@@ -131,7 +132,7 @@ describe('AnalysisService — handicap board query construction', () => {
     const boardId: BoardId = board.id;
     const path = getActiveVariationPath(store.boards.find((b) => b.id === boardId)!);
 
-    const queryId = analysisService.analyzeRange(boardId, path, 0, Math.max(0, path.length - 1), 100);
+    const queryId = analysisService.analyzeRange(readyBoardAnalysisViewContext(boardId), path, 0, Math.max(0, path.length - 1), 100);
     const sent = mockSocket().sent.find((m) => m.id === queryId);
 
     expect(sent).toBeDefined();
@@ -146,7 +147,7 @@ describe('AnalysisService — handicap board query construction', () => {
     const boardId: BoardId = board.id;
     const path = getActiveVariationPath(store.boards.find((b) => b.id === boardId)!);
 
-    const queryId = analysisService.analyzeRange(boardId, path, 0, Math.max(0, path.length - 1), 100);
+    const queryId = analysisService.analyzeRange(readyBoardAnalysisViewContext(boardId), path, 0, Math.max(0, path.length - 1), 100);
     const sent = mockSocket().sent.find((m) => m.id === queryId);
 
     expect(sent).toBeDefined();
@@ -168,8 +169,7 @@ describe('AnalysisService — handicap board query construction', () => {
     expect(store.session.ui.overlayLayers.ownership.stencilCover).toBe(false);
 
     const path = getActiveVariationPath(store.boards.find((b) => b.id === board.id)!);
-    const queryId = analysisService.analyzeRange(
-      board.id, path, 0, Math.max(0, path.length - 1), 100,
+    const queryId = analysisService.analyzeRange(readyBoardAnalysisViewContext(board.id), path, 0, Math.max(0, path.length - 1), 100,
     );
     const sent = mockSocket().sent.find((m) => m.id === queryId);
 
@@ -190,7 +190,7 @@ describe('AnalysisService — handicap board query construction', () => {
     };
     expect(store.session.ui.overlayLayers.ownership.stencilCover).toBe(false);
 
-    const queryId = analysisService.analyzeActiveNode(board.id, 'analyze', 100);
+    const queryId = analysisService.analyzeActiveNode(readyBoardAnalysisViewContext(board.id), 'analyze', 100);
     const sent = mockSocket().sent.find((m) => m.id === queryId);
 
     expect(sent).toBeDefined();

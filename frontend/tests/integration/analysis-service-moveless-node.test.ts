@@ -62,6 +62,7 @@ vi.mock('../../src/services/analysis-persistence-service', async () => {
 import { loadSgf } from '../../src/engine/sgf-loader';
 import { addBoard, mutateBoard, resetWorkspace, store } from '../../src/store';
 import { analysisService } from '../../src/services/analysis-service';
+import { readyBoardAnalysisViewContext } from '../fakes/analysis-view-context';
 import { getActiveVariationPath } from '../../src/engine/util';
 import { navigateTo } from '../../src/engine/navigator';
 import { resetFakeAnalysisPersistenceService } from '../fakes/analysis-persistence-service';
@@ -170,8 +171,7 @@ describe('AnalysisService — analyzeTurns vs. moves.length (moveless-node invar
 
     // Full game, exactly as useAnalysisTimeline's auto-initialized
     // selection does: [0, path.length - 1].
-    const queryId = analysisService.analyzeRange(
-      boardId, path, 0, path.length - 1, 100, false, false,
+    const queryId = analysisService.analyzeRange(readyBoardAnalysisViewContext(boardId), path, 0, path.length - 1, 100, false, false,
     );
     expect(queryId).not.toBeNull();
 
@@ -196,8 +196,7 @@ describe('AnalysisService — analyzeTurns vs. moves.length (moveless-node invar
     const path = activePath(boardId);
     const ws = MockWebSocket.last!;
 
-    const queryId = analysisService.analyzeRange(
-      boardId, path, 0, path.length - 1, 100, false, false,
+    const queryId = analysisService.analyzeRange(readyBoardAnalysisViewContext(boardId), path, 0, path.length - 1, 100, false, false,
     );
     expect(queryId).not.toBeNull();
 
@@ -221,8 +220,7 @@ describe('AnalysisService — analyzeTurns vs. moves.length (moveless-node invar
     const path = activePath(boardId);
     const ws = MockWebSocket.last!;
 
-    const queryId = analysisService.analyzeRange(
-      boardId, path, 0, path.length - 1, 100, false, false,
+    const queryId = analysisService.analyzeRange(readyBoardAnalysisViewContext(boardId), path, 0, path.length - 1, 100, false, false,
     );
     expect(queryId).not.toBeNull();
 
@@ -251,8 +249,7 @@ describe('AnalysisService — response ingestion resolves nodeId through the SAM
     expect(board.nodes[path[3]].move).not.toBeNull();
     expect(board.nodes[path[4]].move).not.toBeNull();
 
-    const queryId = analysisService.analyzeRange(
-      boardId, path, 0, path.length - 1, 100, false, false,
+    const queryId = analysisService.analyzeRange(readyBoardAnalysisViewContext(boardId), path, 0, path.length - 1, 100, false, false,
     );
     expect(queryId).not.toBeNull();
     const rawKey = activeAnalysisKeys.value.rawKey;
@@ -301,7 +298,7 @@ describe('AnalysisService — response ingestion resolves nodeId through the SAM
     // node the user is actually viewing.
     mutateBoard(boardId, draft => navigateTo(draft, path[2]));
 
-    const queryId = analysisService.analyzeActiveNode(boardId, 'analyze', 100);
+    const queryId = analysisService.analyzeActiveNode(readyBoardAnalysisViewContext(boardId), 'analyze', 100);
     expect(queryId).not.toBeNull();
     const sent = ws.analysisQueries()[0];
     expect(sent.analyzeTurns).toEqual([1]);
