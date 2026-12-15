@@ -22,27 +22,38 @@ export type CardRecordHydration =
   | { readonly kind: 'ready'; readonly card: ReviewCard }
   | { readonly kind: 'workspace-reset' };
 
-const inFlight = new Map<CardId, Promise<CardRecordHydration>>();
+interface PendingCardHydration {
+  readonly workspaceEpoch: number;
+  readonly promise: Promise<CardRecordHydration>;
+}
+
+const inFlight = new Map<CardId, PendingCardHydration>();
 
 /** Resolve an existing record or share one revision-fenced GET for its CardId. */
 export async function hydrateCardRecord(cardId: CardId): Promise<CardRecordHydration> {
   const existing = getCardRecord(cardId);
   if (existing) return { kind: 'ready', card: existing };
 
-  const pending = inFlight.get(cardId);
-  if (pending) return pending;
-
   const snapshot = captureCardRecordSnapshot([cardId]);
-  const request = backendService.fetchCard(cardId).then(fetched => {
+  const pending = inFlight.get(cardId);
+  if (pending?.workspaceEpoch === snapshot.workspaceEpoch) {
+    return pending.promise;
+  }
+
+  const promise = backendService.fetchCard(cardId).then(fetched => {
     const publication = publishFetchedCard(snapshot, fetched);
     if (publication.kind === 'workspace-reset') {
       return { kind: 'workspace-reset' } as const;
     }
     return { kind: 'ready', card: publication.card } as const;
   });
+  const request: PendingCardHydration = {
+    workspaceEpoch: snapshot.workspaceEpoch,
+    promise,
+  };
   inFlight.set(cardId, request);
   try {
-    return await request;
+    return await promise;
   } finally {
     if (inFlight.get(cardId) === request) inFlight.delete(cardId);
   }

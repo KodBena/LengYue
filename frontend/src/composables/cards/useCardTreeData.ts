@@ -2,15 +2,18 @@
  * src/composables/cards/useCardTreeData.ts
  *
  * Per-board projection over the card-tree exploration state held in
- * `board-card-trees.ts`. Returns reactive refs that read from the
- * active board's slot and named operations that mutate the same slot.
+ * `board-card-trees.ts`. Forests and CardId membership are per-board;
+ * card values come from the workspace-scoped canonical owner in
+ * `state/card-records.ts`.
+ *
  * Two consumption-mode entry points — `loadBrowse` (single tree, no
  * active set; the Roots-tab UX) and `runPipeline` (deck pipeline →
  * resolve roots → fetch trees; the Decks-tab UX) — mirror the two
  * spec consumption modes. `runPipeline` returns the matched cards
  * so its caller can hand them to `useReviewSession.startSession`
- * without a second backend round-trip. Lazy `requestCard` covers
- * context-card thumbnails the pipeline result didn't include.
+ * without a second backend round-trip. It publishes records through the
+ * canonical owner and stores only identities in the board's slot.
+ * Lazy `requestCard` uses the shared canonical hydration boundary.
  *
  * Effects: yes — calls `backendService` over the network. The
  * composable itself is a thin projection; effects mutate the
@@ -352,10 +355,11 @@ export function useCardTreeData(boardIdRef: Ref<BoardId | null>): CardTreeData {
 
   /**
    * Runs the deck pipeline against `contextIds` and populates the
-   * board's slot with the resulting forest, active set, and hydrated
-   * cards. Returns the matched ReviewCard[] so the caller can hand
-   * them directly to `useReviewSession.startSession` without a second
-   * round-trip — the cards-tab-merge arc collapses two backend calls
+   * board's slot with the resulting forest, active set, and CardId
+   * membership. Canonical card records are published once through
+   * `state/card-records.ts`. Returns the matched ReviewCard[] so the caller
+   * can hand them directly to `useReviewSession.startSession` without a
+   * second round-trip — the cards-tab-merge arc collapses two backend calls
    * (pipeline + start-session) to one.
    *
    * `hyperparameterValues` resolves any `{ $param: name }` holes the
@@ -416,24 +420,15 @@ export function useCardTreeData(boardIdRef: Ref<BoardId | null>): CardTreeData {
   }
 
   /**
-   * Re-hydrate the slot's forest from a pre-fetched queue of matched
-   * cards, skipping the deck-pipeline call. Used by the cards-tab
-   * re-hydrate path: when a review queue persists across a browser
-   * reload (via SyncService) but the forest doesn't (per
-   * `board-card-trees.ts`'s ephemeral-data rationale), the user
-   * lands mid-session with `inReviewSession === true` but
-   * `tree.forest === []`. Without re-fetching the trees, the
-   * Lineage Explorer is empty and the user has no view of where
-   * they are in the session.
+   * Re-hydrate the slot's forest from a persisted CardId queue, without
+   * re-running the deck pipeline. Canonical records are hydrated through
+   * the shared effect boundary; this function then fetches the forest
+   * structure. The two payloads have separate lifetimes: the canonical
+   * record owner is shared by all boards, while this slot retains only IDs.
    *
-   * Idempotent: short-circuits when the slot's forest is already
-   * populated, so the watcher in ForestDirectory can fire freely on
-   * any board / queue change without producing duplicate fetches.
-   *
-   * Doesn't touch the active set or hydrated-cards map until the
-   * tree fetches actually complete — keeps the spinner visible
-   * until the forest is renderable rather than flashing an empty
-   * "0 active" header.
+   * Idempotent for a populated forest. If the queue changes while an older
+   * seed is pending, the older forest commit is refused and the latest queue
+   * is seeded after the in-flight slot operation settles.
    */
   async function seedFromQueue(queue: readonly CardId[]): Promise<void> {
     const id = boardIdRef.value;

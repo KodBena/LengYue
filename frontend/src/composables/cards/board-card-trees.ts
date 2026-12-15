@@ -3,9 +3,8 @@
  *
  * Per-board card-tree state at module scope. The forest, active set,
  * CardId membership, per-tree forest stats, and lifecycle flags all
- * become projections of "what this board is currently exploring," in
- * the same shape `store.session.reviews[boardId]` carries the review
- * session's projection.
+ * become projections of "what this board is currently exploring."
+ * Card values themselves are workspace-scoped in `state/card-records.ts`.
  *
  * Why module-scope rather than per-composable-instance: the same
  * board may be displayed by multiple components — `ForestDirectory`'s

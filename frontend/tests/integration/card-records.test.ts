@@ -8,7 +8,7 @@
  * License: Public Domain (The Unlicense)
  */
 
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   captureCardRecordSnapshot,
   clearAllCardRecords,
@@ -19,6 +19,14 @@ import {
   updateCardReviewState,
 } from '../../src/state/card-records';
 import type { CardId, CardMetadataPatch, ReviewCard, ReviewStateChange } from '../../src/types';
+
+vi.mock('../../src/services/backend-service', () => ({
+  backendService: { fetchCard: vi.fn() },
+}));
+
+import { backendService } from '../../src/services/backend-service';
+import { hydrateCardRecord } from '../../src/composables/cards/card-record-hydration';
+import { withCardRecordMutation } from '../../src/state/card-records';
 
 // The test fixture mints one stable CardId at the typed boundary.
 const cardId = 41 as CardId;
@@ -44,7 +52,10 @@ function card(overrides: Partial<ReviewCard> = {}): ReviewCard {
   };
 }
 
-beforeEach(() => clearAllCardRecords());
+beforeEach(() => {
+  clearAllCardRecords();
+  vi.mocked(backendService.fetchCard).mockReset();
+});
 
 describe('canonical card-record owner', () => {
   it('refuses a delayed response after a newer metadata publication', () => {
@@ -145,5 +156,54 @@ describe('canonical card-record owner', () => {
       ...reviewState,
     });
     expect(getCardRecord(cardId)).toEqual(updated);
+  });
+});
+
+
+describe('workspace-aware card hydration and write serialization', () => {
+  it('does not let an old workspace request occupy the new workspace CardId slot', async () => {
+    let resolveOld!: (value: ReviewCard) => void;
+    let resolveNew!: (value: ReviewCard) => void;
+    vi.mocked(backendService.fetchCard)
+      .mockImplementationOnce(() => new Promise<ReviewCard>(resolve => { resolveOld = resolve; }))
+      .mockImplementationOnce(() => new Promise<ReviewCard>(resolve => { resolveNew = resolve; }));
+
+    const oldRequest = hydrateCardRecord(cardId);
+    clearAllCardRecords();
+    const newRequest = hydrateCardRecord(cardId);
+
+    expect(backendService.fetchCard).toHaveBeenCalledTimes(2);
+    const newCard = card({ defaultVisits: 4200, tags: ['new-workspace'] });
+    resolveNew(newCard);
+    await expect(newRequest).resolves.toEqual({ kind: 'ready', card: newCard });
+
+    resolveOld(card());
+    await expect(oldRequest).resolves.toEqual({ kind: 'workspace-reset' });
+    expect(getCardRecord(cardId)).toEqual(newCard);
+  });
+
+  it('serializes writes for the same CardId but does not couple distinct cards', async () => {
+    const otherCardId = 42 as CardId;
+    const events: string[] = [];
+    let releaseFirst!: () => void;
+    const firstBarrier = new Promise<void>(resolve => { releaseFirst = resolve; });
+
+    const first = withCardRecordMutation(cardId, async () => {
+      events.push('first:start');
+      await firstBarrier;
+      events.push('first:end');
+    });
+    const second = withCardRecordMutation(cardId, async () => {
+      events.push('second');
+    });
+    const independent = withCardRecordMutation(otherCardId, async () => {
+      events.push('independent');
+    });
+
+    await Promise.resolve();
+    expect(events).toEqual(['first:start', 'independent']);
+    releaseFirst();
+    await Promise.all([first, second, independent]);
+    expect(events).toEqual(['first:start', 'independent', 'first:end', 'second']);
   });
 });
