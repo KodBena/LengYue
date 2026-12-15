@@ -1073,7 +1073,7 @@ export function useReviewSession(
     // submit and scoreReview and change gamma/num_moves for the same attempt.
     // The first/standard review returns the exact aggregate consumed by
     // Ebisu in the same response; later grind attempts remain score-only.
-    const { persistenceResult, scoreResult } = await withCardRecordMutation(
+    const cardMutation = await withCardRecordMutation(
       card.id,
       async () => {
         let persistence: OperationResult<ReviewSubmission | null>;
@@ -1094,7 +1094,8 @@ export function useReviewSession(
 
         // If the mutating request failed, use the pure endpoint as a
         // read-only fallback; never repeat an ambiguous submit on a
-        // primed grind encounter.
+        // primed grind encounter. Keep it under the same lease so its
+        // grading inputs cannot change between the two requests.
         const score: OperationResult<ReviewFeedback> =
           persistence.kind === 'success' && persistence.value !== null
             ? { kind: 'success', value: persistence.value.feedback }
@@ -1104,6 +1105,8 @@ export function useReviewSession(
         return { persistenceResult: persistence, scoreResult: score };
       },
     );
+    if (cardMutation.kind === 'workspace-reset') return;
+    const { persistenceResult, scoreResult } = cardMutation.value;
 
     // A user may end the session or load another card while these requests
     // are in flight. The attempt ID prevents a stale response from reviving

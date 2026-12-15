@@ -43,7 +43,7 @@ export type CardRecordPublication =
 const records = reactive(new Map<CardId, VersionedCardRecord>());
 let revisionSequence = 0;
 let workspaceEpoch = 0;
-const mutationTails = new Map<CardId, Promise<void>>();
+const mutationTails = new Map<number, Map<CardId, Promise<void>>>();
 
 function nextRevision(): CardRecordRevision {
   revisionSequence += 1;
@@ -53,27 +53,49 @@ function nextRevision(): CardRecordRevision {
 }
 
 /**
- * Serialize backend writes that mutate the same CardId. Metadata PATCH and
- * review submission have overlapping write authority over the Ebisu fields
- * when resetPrior is requested; the operation lock gives those writes one
+ * Completion of one serialized card mutation. Queued work from a previous
+ * workspace generation is refused before its callback runs; a new identity
+ * with a colliding CardId is not held behind that stale operation.
+ */
+export type CardRecordMutationResult<T> =
+  | { readonly kind: 'completed'; readonly value: T }
+  | { readonly kind: 'workspace-reset' };
+
+/**
+ * Serialize backend writes that mutate the same CardId within one workspace.
+ * Metadata PATCH and review submission have overlapping write authority over
+ * Ebisu fields when resetPrior is requested; the lease gives those writes one
  * order before their canonical results are committed.
  */
 export async function withCardRecordMutation<T>(
   cardId: CardId,
   operation: () => Promise<T>,
-): Promise<T> {
-  const predecessor = mutationTails.get(cardId) ?? Promise.resolve();
+): Promise<CardRecordMutationResult<T>> {
+  const leaseEpoch = workspaceEpoch;
+  let workspaceTails = mutationTails.get(leaseEpoch);
+  if (!workspaceTails) {
+    workspaceTails = new Map<CardId, Promise<void>>();
+    mutationTails.set(leaseEpoch, workspaceTails);
+  }
+
+  const predecessor = workspaceTails.get(cardId) ?? Promise.resolve();
   let release!: () => void;
   const barrier = new Promise<void>(resolve => { release = resolve; });
   const tail = predecessor.then(() => barrier);
-  mutationTails.set(cardId, tail);
+  workspaceTails.set(cardId, tail);
 
   await predecessor;
   try {
-    return await operation();
+    if (workspaceEpoch !== leaseEpoch) return { kind: 'workspace-reset' };
+    const value = await operation();
+    if (workspaceEpoch !== leaseEpoch) return { kind: 'workspace-reset' };
+    return { kind: 'completed', value };
   } finally {
     release();
-    if (mutationTails.get(cardId) === tail) mutationTails.delete(cardId);
+    if (workspaceTails.get(cardId) === tail) workspaceTails.delete(cardId);
+    if (workspaceTails.size === 0 && mutationTails.get(leaseEpoch) === workspaceTails) {
+      mutationTails.delete(leaseEpoch);
+    }
   }
 }
 

@@ -31,17 +31,17 @@ export function useCardMetadata(): {
 } {
   /** Persist a metadata patch; resolves to the updated card. */
   async function updateMetadata(cardId: CardId, patch: CardMetadataPatch): Promise<ReviewCard> {
-    const updated = await withCardRecordMutation(cardId, async () => {
+    const mutation = await withCardRecordMutation(cardId, async () => {
       const snapshot = captureCardRecordSnapshot([cardId]);
       const serverCard = await backendService.updateCardMetadata(cardId, patch);
-      const publication = commitCardMetadataPatch(snapshot, patch, serverCard);
-      if (publication.kind === 'workspace-reset') {
-        throw new Error(
-          `Discarded metadata response for card ${cardId}: workspace changed while PATCH was in flight.`,
-        );
-      }
-      return publication.card;
+      return commitCardMetadataPatch(snapshot, patch, serverCard);
     });
+    if (mutation.kind === 'workspace-reset' || mutation.value.kind === 'workspace-reset') {
+      throw new Error(
+        `Discarded metadata response for card ${cardId}: workspace changed while PATCH was in flight.`,
+      );
+    }
+    const updated = mutation.value.card;
     // Learn the canonical record's tags. Other per-card writes are serialized
     // with this PATCH and the owner publishes one complete current record.
     learnTags(updated.tags ?? []);

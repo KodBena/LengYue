@@ -182,6 +182,39 @@ describe('workspace-aware card hydration and write serialization', () => {
     expect(getCardRecord(cardId)).toEqual(newCard);
   });
 
+
+  it('refuses queued work from an old workspace without blocking the new workspace', async () => {
+    const events: string[] = [];
+    let releaseFirst!: () => void;
+    const firstBarrier = new Promise<void>(resolve => { releaseFirst = resolve; });
+
+    const first = withCardRecordMutation(cardId, async () => {
+      events.push('old:first:start');
+      await firstBarrier;
+      events.push('old:first:end');
+    });
+    const queuedOld = withCardRecordMutation(cardId, async () => {
+      events.push('old:queued-ran');
+    });
+
+    await Promise.resolve();
+    expect(events).toEqual(['old:first:start']);
+    clearAllCardRecords();
+
+    const newWorkspace = withCardRecordMutation(cardId, async () => {
+      events.push('new:ran');
+    });
+    const newResult = await newWorkspace;
+    expect(newResult.kind).toBe('completed');
+    expect(events).toEqual(['old:first:start', 'new:ran']);
+
+    releaseFirst();
+    const [firstResult, queuedResult] = await Promise.all([first, queuedOld]);
+    expect(firstResult.kind).toBe('workspace-reset');
+    expect(queuedResult.kind).toBe('workspace-reset');
+    expect(events).toEqual(['old:first:start', 'new:ran', 'old:first:end']);
+  });
+
   it('serializes writes for the same CardId but does not couple distinct cards', async () => {
     const otherCardId = 42 as CardId;
     const events: string[] = [];
@@ -203,7 +236,12 @@ describe('workspace-aware card hydration and write serialization', () => {
     await Promise.resolve();
     expect(events).toEqual(['first:start', 'independent']);
     releaseFirst();
-    await Promise.all([first, second, independent]);
+    const [firstResult, secondResult, independentResult] = await Promise.all([
+      first, second, independent,
+    ]);
+    expect(firstResult.kind).toBe('completed');
+    expect(secondResult.kind).toBe('completed');
+    expect(independentResult.kind).toBe('completed');
     expect(events).toEqual(['first:start', 'independent', 'first:end', 'second']);
   });
 });
