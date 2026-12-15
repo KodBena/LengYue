@@ -64,6 +64,7 @@ import '../composables/cards/useCardThumbnail';
 import '../composables/cards/board-card-trees';
 import '../composables/useNavigation';
 import '../state/known-positions';
+import '../state/card-records';
 import '../state/node-position-hashes';
 // Fill-orchestration state (perBoard debounce timers) for the cache above —
 // a SEPARATE board-keyed store from `node-position-hashes.ts`'s own cache,

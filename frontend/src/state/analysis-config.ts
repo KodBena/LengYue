@@ -44,6 +44,7 @@
 import { computed } from 'vue';
 import { useQeubo } from '../composables/useQeubo';
 import { store } from '../store';
+import { getCardRecord } from './card-records';
 import type {
   RawKey,
   EnrichedKey,
@@ -377,11 +378,19 @@ function descriptorForReviewSession(review: ReviewSessionData): AnalysisViewDesc
     case 'ANALYZING':
     case 'FINISHED':
     case 'REVIEWED': {
-      const card = review.queue[review.currentIndex];
-      if (!card) {
+      const cardId = review.queue[review.currentIndex];
+      if (cardId === undefined) {
         return {
           kind: 'unavailable',
           reason: 'The review session has no current card.',
+        };
+      }
+      const card = getCardRecord(cardId);
+      if (!card) {
+        return {
+          kind: 'unavailable',
+          cardId,
+          reason: `Card ${cardId} is not hydrated in the canonical card-record owner.`,
         };
       }
       return deriveReviewCardAnalysisViewDescriptor(card);

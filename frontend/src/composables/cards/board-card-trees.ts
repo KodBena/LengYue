@@ -38,7 +38,6 @@ import type {
   CardLineageTree,
   CardPublicId,
   ForestStat,
-  ReviewCard,
 } from '../../types';
 import {
   registerBoardCloseHandler,
@@ -68,7 +67,7 @@ export type ForestSource = 'browse' | 'matched' | null;
 export interface BoardCardTreeState {
   forest: CardLineageTree[];
   activeSet: ReadonlySet<CardId>;
-  cards: ReadonlyMap<CardId, ReviewCard>;
+  cardIds: ReadonlySet<CardId>;
   // Browse-leak-fix (ledger rows 417/423): keyed by the root's
   // CardPublicId (was CardId).
   forestStats: ReadonlyMap<CardPublicId, ForestStat>;
@@ -83,7 +82,7 @@ export interface BoardCardTreeState {
 const emptyState = (): BoardCardTreeState => ({
   forest: [],
   activeSet: new Set(),
-  cards: new Map(),
+  cardIds: new Set(),
   forestStats: new Map(),
   isLoading: false,
   error: null,
