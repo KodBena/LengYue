@@ -146,3 +146,10 @@ License: Public Domain (The Unlicense).
 ### Verification / handoff
 
 The implementation was authored through the GitHub API because no local checkout/package environment was available in this execution. Therefore no local typecheck, lint, or Vitest run is claimed. The PR's hosted frontend static CI is the executable verification gate; report its exact result before treating this work as validated. The earlier #585 / PR #590 handoff above is historical; PR #590 has since merged at the base recorded here.
+
+
+### CI correction — first hosted run
+
+- **Run:** `frontend-static-ci #377` on the initial #591 head.
+- **Result:** 337 test files / 4,076 tests passed; the two new ledger-projection assertions failed at runtime because this test file had not imported the production `ledger` singleton. The query-scoped resolution assertions immediately before them had passed.
+- **Correction:** Import the same `ledger` singleton used by `AnalysisService`; do not construct a test-local ledger. Typecheck/lint/build had been skipped by the workflow after the test failure; they remain pending on the corrected head.

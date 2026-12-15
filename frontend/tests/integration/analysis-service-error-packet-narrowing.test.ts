@@ -45,6 +45,7 @@ vi.mock('../../src/services/analysis-persistence-service', async () => {
 import { loadSgf } from '../../src/engine/sgf-loader';
 import { addBoard, clearSystemMessages, resetWorkspace, store } from '../../src/store';
 import { createInitialBoard } from '../../src/store/board-factory';
+import { ledger } from '../../src/state/analysis-ledger';
 import { analysisService } from '../../src/services/analysis-service';
 import { waitForAnalysis } from '../../src/composables/analysis/wait-for-analysis';
 import { readyBoardAnalysisViewContext } from '../fakes/analysis-view-context';

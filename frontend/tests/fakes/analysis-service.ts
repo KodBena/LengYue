@@ -20,7 +20,11 @@
 
 import { vi } from 'vitest';
 import type { BoardId, NodeId, QueryId, ReadyBoardAnalysisViewContext, RootedPath } from '../../src/types';
-import { QueryAnalysisChannel, type QueryAnalysisListener, type QueryScopedAnalysisPacket } from '../../src/services/query-analysis-channel';
+import {
+  QueryAnalysisChannel,
+  type QueryAnalysisListener,
+  type QueryScopedAnalysisPacket,
+} from '../../src/services/query-analysis-channel';
 import { asQueryId } from '../../src/services/query-id';
 
 /**

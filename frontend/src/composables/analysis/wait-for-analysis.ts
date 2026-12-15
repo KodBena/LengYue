@@ -14,7 +14,10 @@
 
 import type { RawAnalysis } from '../../engine/katago/types';
 import { analysisService } from '../../services/analysis-service';
-import type { QueryAnalysisEvent, QueryAnalysisListener } from '../../services/query-analysis-channel';
+import type {
+  QueryAnalysisEvent,
+  QueryAnalysisListener,
+} from '../../services/query-analysis-channel';
 import type { NodeId, QueryId } from '../../types';
 
 export type AnalysisWaitReason = 'timeout' | 'aborted' | 'stopped';

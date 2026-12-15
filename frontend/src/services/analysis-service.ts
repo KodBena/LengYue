@@ -44,7 +44,10 @@ import {
   type ReadyBoardAnalysisViewContext,
 } from '../types';
 import { asQueryId } from './query-id';
-import { QueryAnalysisChannel, type QueryAnalysisListener } from './query-analysis-channel';
+import {
+  QueryAnalysisChannel,
+  type QueryAnalysisListener,
+} from './query-analysis-channel';
 import { moveToKataCoord, getActiveVariationPath, getBoardSize, getKomi, getInitialStones, getInitialPlayer, getRulesetResolution, pathHasMidTreeSetup } from '../engine/util';
 import { rulesetToWireName } from '../engine/rulesets';
 import { rootToCurrentPrefix } from '../engine/navigator';

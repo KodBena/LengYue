@@ -436,7 +436,7 @@ frontend/src/
 │   │   └── quantization.ts            [B3]  Q4 ownership + Q8-factored policy primitives for the lossy leaf.
 │   ├── analysis-bundle.ts             [B3]  Pure projection ledger ↔ wire bundle.
 │   ├── analysis-persistence-service.ts [B3] HTTP boundary for analysis-bundle persistence (save/restore/discard).
-│   ├── analysis-service.ts            [B3]  Bridges KataGo turns to ledger nodes; owns query lifecycle and query-scoped packet publication alongside the merged ledger projection.
+│   ├── analysis-service.ts            [B3]  Bridges KataGo turns to ledger nodes; owns query lifecycle and query-scoped packet publication alongside the merged ledger projection. Also warnIfMidTreeSetupDropped: fires a once-per-board system-message notice (analyzeRange/analyzeActiveNode) when the queried path carries a non-root setup stone KataGo's wire protocol cannot represent (ledger row 622).
 │   ├── query-analysis-channel.ts      [B3]  Ephemeral, non-buffering fan-out keyed by QueryId + NodeId; preserves each dispatched query's raw final packets independently of shared-ledger visit arbitration.
 │   ├── api-client.ts                  [B1]  Pure REST client; JWT injection; zero-friction local auth.
 │   ├── backend-service.ts             [B2]  ACL for the backend; wire snake_case → domain camelCase with branded ids.

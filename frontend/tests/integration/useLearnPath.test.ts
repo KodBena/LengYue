@@ -67,7 +67,12 @@ import {
 } from '../../src/composables/cards/useLearnPath';
 import { getSelectedNodeIds } from '../../src/composables/cards/mint-selection';
 import { fakeBackendService, resetFakeBackendService } from '../fakes/backend-service';
-import { fakeAnalysisService, resetFakeAnalysisService, FAKE_QUERY_ID, publishFakeQueryAnalysisPacket } from '../fakes/analysis-service';
+import {
+  fakeAnalysisService,
+  resetFakeAnalysisService,
+  FAKE_QUERY_ID,
+  publishFakeQueryAnalysisPacket,
+} from '../fakes/analysis-service';
 import { recordKnownPosition, purgeKnownPositions } from '../../src/state/known-positions';
 import en from '../../src/locales/en.json';
 import type { BoardId, BoardState, CardId, CardLineageTree, CardPublicId, ContentHash, GameDisplayOrdinal, NodeId, RawAnalysis, ReviewCard } from '../../src/types';
