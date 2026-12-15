@@ -40,13 +40,13 @@ export async function hydrateCardRecord(cardId: CardId): Promise<CardRecordHydra
     return pending.promise;
   }
 
-  const promise = backendService.fetchCard(cardId).then(fetched => {
-    const publication = publishFetchedCard(snapshot, fetched);
-    if (publication.kind === 'workspace-reset') {
-      return { kind: 'workspace-reset' } as const;
-    }
-    return { kind: 'ready', card: publication.card } as const;
-  });
+  const promise: Promise<CardRecordHydration> = backendService.fetchCard(cardId).then(
+    (fetched): CardRecordHydration => {
+      const publication = publishFetchedCard(snapshot, fetched);
+      if (publication.kind === 'workspace-reset') return { kind: 'workspace-reset' };
+      return { kind: 'ready', card: publication.card };
+    },
+  );
   const request: PendingCardHydration = {
     workspaceEpoch: snapshot.workspaceEpoch,
     promise,
