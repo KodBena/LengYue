@@ -523,6 +523,41 @@ describe('useReviewSession.processUserMove — query-refused recovery (the wedge
   // — the general "query construction refused" class the composable
   // must tolerate regardless of cause.
 
+  it('refuses malformed saved analysis identity before applying the move or dispatching a query', async () => {
+    const board = createInitialBoard();
+    addBoard(board);
+    const boardId: BoardId = board.id;
+    const malformedCard = {
+      ...makeReviewCard(),
+      gradingParameter: { data: { analysis_config: 'not-an-object' } },
+    } as ReviewCard; // The cast injects corrupt persisted metadata at the decoder boundary.
+    mutateReviewSession(boardId, draft => {
+      draft.status = 'AWAITING_MOVE';
+      draft.queue = [malformedCard];
+      draft.currentIndex = 0;
+      draft.startingNodeId = board.rootNodeId;
+    });
+
+    const messagesBefore = store.engine.messages.length;
+    const boardIdRef = ref<BoardId | null>(boardId);
+    const { processUserMove, state } = useReviewSession(boardIdRef);
+
+    await processUserMove(3, 3);
+
+    // Refusal happens before the state transition: the user can retry after
+    // correcting the card metadata, and the malformed descriptor never
+    // reaches AnalysisService or waitForAnalysis.
+    expect(state.value).toBe('AWAITING_MOVE');
+    expect(store.session.reviews[boardId].userMovesCount).toBe(0);
+    const boardAfterRefusal = store.boards.find(b => b.id === boardId)!;
+    expect(boardAfterRefusal.currentNodeId).toBe(board.rootNodeId);
+    expect(Object.keys(boardAfterRefusal.stones)).toHaveLength(0);
+    expect(fakeAnalysisService.analyzeRange).not.toHaveBeenCalled();
+    expect(waitForAnalysis).not.toHaveBeenCalled();
+    expect(store.engine.messages.length).toBe(messagesBefore + 1);
+    expect(store.engine.messages[messagesBefore]?.type).toBe('error');
+  });
+
   it('recovers to AWAITING_MOVE at the pre-move position when analyzeRange refuses (returns null); the SAME move then succeeds once conditions clear', async () => {
     const board = createInitialBoard();
     addBoard(board);
