@@ -281,6 +281,7 @@ frontend/src/
 │   │   ├── useEngineMatch.ts          [B3]  Engine-vs-engine modal/session coordinator: typed modal port, live URL resolver, explicit failure reporter; composes usePlayMatch while the match runner retains socket ownership.
 │   │   ├── useEngineResponder.ts      [B3]  "Play vs engine" trigger: `fireAndAdvanceHead(boardId, gameStartNodeId)` queries the engine at the board's current position and advances the game's single green-ring head; invoked from useBoardMoveRouting when the user plays from a head.
 │   │   ├── useFollowMePonder.ts       [B3]  "Follow Me" ponder watcher: re-issues the active board's ponder query on same-board navigation (board switches excluded). App.vue's former direct analysis-service watcher, relocated to the composable layer 2026-06-11.
+│   │   ├── useBoardAnalysisViewContext.ts [B3] Board-scoped analysis descriptor: current review card's saved raw/enriched identity, otherwise the active profile context.
 │   │   ├── useMoveDeltaAnnotation.ts  [B3]  Wiki Wanted #7/#7.1: per-node delta+visits derivation for the board overlay, reused unmodified from the same `useEnrichedData`/`enriched-accumulator` authority MergedDeltaPanel charts against — no separate delta formula. Returns null (absence) when the ledger lacks the node's delta.
 │   │   ├── useStencilCoverAnnotation.ts [B3] Leaf-local raw-ledger subscription for the current node's proxy-computed signed stencil cover.
 │   │   ├── use-move-suggestions.ts    [B3]  Refined intensity-mapping for KataGo move suggestions.

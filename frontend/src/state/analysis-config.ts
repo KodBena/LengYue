@@ -44,18 +44,39 @@
 import { computed } from 'vue';
 import { useQeubo } from '../composables/useQeubo';
 import { store } from '../store';
-import type { RawKey, EnrichedKey } from '../types';
+import type {
+  RawKey,
+  EnrichedKey,
+  CardId,
+  AnalysisViewDescriptor,
+  AnalysisQueryDescriptor,
+  AnalysisViewContext,
+  ReadyAnalysisViewContext,
+} from '../types';
 
 const qeubo = useQeubo();
 
 /**
- * Compiles the frontend AnalysisEnvironment into the wire-format analysis_config
+ * The active palette selection is shared by wire compilation and the state
+ * series seed vocabulary. Keeping the fallback in one function prevents the
+ * hash and its reader from silently selecting different palettes.
  */
-export function compileAnalysisConfig() {
+function getActivePalette() {
   const env = store.profile.settings.engine.katago.analysis_env;
   if (!env || !env.palettes) return undefined;
+  return env.palettes.find(p => p.id === env.activePaletteId) || env.palettes[0];
+}
 
-  const activePalette = env.palettes.find(p => p.id === env.activePaletteId) || env.palettes[0];
+/** Plain JSON-object guard used at the persisted-card descriptor boundary. */
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+/**
+ * Compiles the frontend AnalysisEnvironment into the wire-format analysis_config.
+ */
+export function compileAnalysisConfig() {
+  const activePalette = getActivePalette();
   if (!activePalette) return undefined;
 
   // qEUBO audition: when an experiment is active, the composable's
@@ -135,7 +156,7 @@ export function compileAnalysisDescriptor() {
 
 export function compileAnalysisDescriptorFromParts(
   analysis_config: unknown,
-  overrideSettings: Record<string, unknown> | undefined,
+  overrideSettings: Readonly<Record<string, unknown>> | undefined,
   model?: string,
 ) {
   if (
@@ -182,7 +203,7 @@ export function hashConfig(config: any): string {
  * enriched descriptor's contract.
  */
 function compileRawDescriptorFromParts(
-  overrideSettings: Record<string, unknown> | undefined,
+  overrideSettings: Readonly<Record<string, unknown>> | undefined,
   model?: string,
 ) {
   if (overrideSettings === undefined && model === undefined) return undefined;
@@ -215,7 +236,7 @@ function compileRawDescriptorFromParts(
  */
 export function deriveAnalysisKeys(
   analysis_config: unknown,
-  overrideSettings: Record<string, unknown> | undefined,
+  overrideSettings: Readonly<Record<string, unknown>> | undefined,
   model?: string,
 ): { rawKey: RawKey; enrichedKey: EnrichedKey } {
   // EnrichedKey brand mint: this is the sole factory for the enriched cache
@@ -232,17 +253,101 @@ export function deriveAnalysisKeys(
 }
 
 /**
- * A reactive computed of the two active ledger keys, derived from live
- * settings. Recomputes when a palette is swapped, a symbol is edited, an
- * `engine.katago.overrideSettings` key is added / removed / retyped, OR the
- * SELECTOR Toolbar dropdown selects a different network. A palette-only
- * change re-mints `enrichedKey` while leaving `rawKey` stable — the property
- * the raw-overlay consumers rely on to survive a palette swap.
+ * Translate one card's persisted grading metadata into a query/view
+ * descriptor. Missing analysis_config retains the historical active-profile
+ * behaviour. Present-but-malformed values are refused rather than silently
+ * redirected to whichever profile happens to be active.
  */
-export const activeAnalysisKeys = computed(() =>
-  deriveAnalysisKeys(
-    compileAnalysisConfig(),
-    compileEngineOverrides(),
-    store.engine.selectedModel ?? undefined,
-  ),
-);
+export function deriveReviewCardAnalysisViewDescriptor(
+  card: { readonly id: CardId; readonly gradingParameter?: unknown },
+): AnalysisViewDescriptor {
+  const malformed = (field: string): AnalysisViewDescriptor => ({
+    kind: 'unavailable',
+    cardId: card.id,
+    reason: `Card ${card.id} has malformed grading_parameter.${field}; expected an object.`,
+  });
+
+  if (card.gradingParameter === undefined || card.gradingParameter === null) {
+    return { kind: 'active' };
+  }
+  if (!isRecord(card.gradingParameter)) return malformed('root');
+
+  const data = card.gradingParameter['data'];
+  if (data === undefined || data === null) return { kind: 'active' };
+  if (!isRecord(data)) return malformed('data');
+
+  const rawConfig = data['analysis_config'];
+  if (rawConfig === undefined || rawConfig === null) return { kind: 'active' };
+  if (!isRecord(rawConfig)) return malformed('data.analysis_config');
+
+  const rawOverrides = data['overrideSettings'];
+  if (rawOverrides !== undefined && rawOverrides !== null && !isRecord(rawOverrides)) {
+    return malformed('data.overrideSettings');
+  }
+
+  return {
+    kind: 'card',
+    cardId: card.id,
+    analysisConfig: rawConfig,
+    engineOverrides: rawOverrides === undefined || rawOverrides === null
+      ? undefined
+      : rawOverrides,
+  };
+}
+
+/** The state-series names belong to the exact compiled/saved analysis_config. */
+function seedNamesFor(config: Readonly<Record<string, unknown>> | undefined): readonly string[] {
+  if (!config) return [];
+  const bindings = config['bindings'];
+  if (!isRecord(bindings)) return [];
+  const stateFns = bindings['state_fns'];
+  return isRecord(stateFns) ? Object.keys(stateFns) : [];
+}
+
+/**
+ * Resolve a descriptor into the exact raw/enriched cache identity and series
+ * seed vocabulary consumed by both query dispatch and display readers.
+ */
+export function deriveAnalysisViewContext(
+  descriptor: AnalysisViewDescriptor,
+): AnalysisViewContext {
+  if (descriptor.kind === 'unavailable') return descriptor;
+
+  const model = store.engine.selectedModel ?? undefined;
+  const analysisConfig = descriptor.kind === 'card'
+    ? descriptor.analysisConfig
+    : compileAnalysisConfig();
+  const engineOverrides = descriptor.kind === 'card'
+    ? descriptor.engineOverrides
+    : compileEngineOverrides();
+  const keys = deriveAnalysisKeys(analysisConfig, engineOverrides, model);
+
+  return {
+    kind: 'ready',
+    descriptor,
+    ...keys,
+    seedNames: seedNamesFor(analysisConfig),
+    analysisConfig,
+    engineOverrides,
+    model,
+  };
+}
+
+/**
+ * The ambient view remains the default for ordinary board analysis. Board-
+ * scoped consumers use useBoardAnalysisViewContext to select a review card's
+ * recorded descriptor when that board is in a loaded review state.
+ */
+export const activeAnalysisViewContext = computed<ReadyAnalysisViewContext>(() => {
+  const context = deriveAnalysisViewContext({ kind: 'active' });
+  if (context.kind !== 'ready') {
+    throw new Error('The active analysis descriptor must always resolve.');
+  }
+  return context;
+});
+
+/** Backwards-compatible active-profile key pair for non-card-scoped consumers. */
+export const activeAnalysisKeys = computed(() => ({
+  rawKey: activeAnalysisViewContext.value.rawKey,
+  enrichedKey: activeAnalysisViewContext.value.enrichedKey,
+}));

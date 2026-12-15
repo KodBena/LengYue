@@ -41,6 +41,7 @@ import {
   type QueryId,
   type NodeId,
   type GameNode,
+  type AnalysisQueryDescriptor,
 } from '../types';
 import { asQueryId } from './query-id';
 import { moveToKataCoord, getActiveVariationPath, getBoardSize, getKomi, getInitialStones, getInitialPlayer, getRulesetResolution, pathHasMidTreeSetup } from '../engine/util';
@@ -80,6 +81,7 @@ import {
   compileEngineOverrides,
   deriveAnalysisKeys,
   activeAnalysisKeys,
+  deriveAnalysisViewContext,
 } from '../state/analysis-config';
 import { KATAGO_WS_URL } from '../config/env';
 import {
@@ -702,10 +704,9 @@ export class AnalysisService {
     startTurn: number,
     endTurn: number,
     visits: number,
-    configOverride?: Record<string, unknown>,
-    overrideSettingsOverride?: Record<string, unknown>,
     forReview: boolean = false,
     isRealtime: boolean = true,
+    viewDescriptor: AnalysisQueryDescriptor = { kind: 'active' },
   ): QueryId | null {
     const board = store.boards.find(b => b.id === boardId);
     if (!board || store.engine.status !== 'connected') return null;
@@ -770,35 +771,18 @@ export class AnalysisService {
     ).sort((a, b) => a - b);
     const queryId = asQueryId(`range-${boardId}-${Date.now()}`);
 
-    // When the caller supplied a `configOverride` it provided BOTH
-    // analysis_config and overrideSettings; both legs come from the
-    // caller, including a missing `overrideSettingsOverride` which
-    // means "no overrides on the wire" (a card minted before the
-    // overrideSettings field existed). Falling back to
-    // `compileEngineOverrides()` in that case would silently bind
-    // the card's analysis posture to the user's CURRENT registry
-    // values, breaking the caller's intent that the recorded
-    // descriptor is the source of truth.
-    //
-    // This is purely a parameter-presence check. It is independent
-    // of the `isRealtime` parameter, which controls
-    // `reportDuringSearchEvery` and is the caller's separate intent
-    // about whether they want during-search packets streamed back.
-    const hasConfigOverride = configOverride !== undefined;
-    const analysis_config = configOverride ?? compileAnalysisConfig();
-    const overrideSettings = hasConfigOverride
-      ? overrideSettingsOverride
-      : compileEngineOverrides();
-    // The current SELECTOR target is read live in both branches — a
-    // query that targets a different network produces different
-    // packets and must bucket separately in the ledger from one
-    // targeting another network. `activeAnalysisKeys` already accounts
-    // for this in the live branch (it reads the same source).
-    const keys = hasConfigOverride
-      ? deriveAnalysisKeys(
-          analysis_config, overrideSettings, store.engine.selectedModel ?? undefined,
-        )
-      : activeAnalysisKeys.value;
+    // Resolve the complete descriptor once at query construction. This same
+    // constructor supplies the view consumers' raw/enriched keys and state
+    // series seeds; the descriptor is retained below so a restart re-resolves
+    // the live SELECTOR model without losing card-recorded settings.
+    const viewContext = deriveAnalysisViewContext(viewDescriptor);
+    if (viewContext.kind !== 'ready') return null;
+    const {
+      analysisConfig: analysis_config,
+      engineOverrides: overrideSettings,
+      rawKey,
+      enrichedKey,
+    } = viewContext;
     // Resolve the framing the wire is about to ask KataGo for and
     // cache it on the active-query entry; `onAnalysisUpdate`
     // normalises every response packet through this value before
@@ -814,7 +798,7 @@ export class AnalysisService {
     // each invocation).
     const framing = resolveWinrateFraming(overrideSettings);
 
-    this.activeQueries.set(queryId, { boardId, mode: 'analyze', turnToNodeId, rawKey: keys.rawKey, enrichedKey: keys.enrichedKey, framing, startedAt: performance.now(), analyzedTurnCount: analyzeTurns.length, finalizedTurns: new Set() });
+    this.activeQueries.set(queryId, { boardId, mode: 'analyze', turnToNodeId, rawKey, enrichedKey, framing, startedAt: performance.now(), analyzedTurnCount: analyzeTurns.length, finalizedTurns: new Set() });
 
     // Queue telemetry — register at construction so the Toolbar's
     // queue tooltip can render this range query and its ETA.
@@ -970,7 +954,7 @@ export class AnalysisService {
       queryId,
       () => {
         this.stopQuery(queryId);
-        this.analyzeRange(boardId, fullPath, startTurn, endTurn, visits, configOverride, overrideSettingsOverride, forReview, isRealtime);
+        this.analyzeRange(boardId, fullPath, startTurn, endTurn, visits, forReview, isRealtime, viewDescriptor);
       },
     );
     this.indexQueryOnBoard(boardId, queryId);

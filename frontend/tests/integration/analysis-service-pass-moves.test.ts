@@ -104,7 +104,7 @@ describe('AnalysisService — a position containing passes sends them correctly 
     const ws = MockWebSocket.last!;
 
     const queryId = analysisService.analyzeRange(
-      boardId, path, 0, path.length - 1, 100, undefined, undefined, false, false,
+      boardId, path, 0, path.length - 1, 100, false, false,
     );
     expect(queryId).not.toBeNull();
 
@@ -136,7 +136,7 @@ describe('AnalysisService — a position containing passes sends them correctly 
     const ws = MockWebSocket.last!;
 
     const queryId = analysisService.analyzeRange(
-      boardId, path, 0, path.length - 1, 100, undefined, undefined, false, false,
+      boardId, path, 0, path.length - 1, 100, false, false,
     );
     expect(queryId).not.toBeNull();
 

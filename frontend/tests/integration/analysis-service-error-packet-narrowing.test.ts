@@ -175,7 +175,7 @@ describe('AnalysisService subscribe-callback union narrowing (error packets)', (
     const boardId = setupBoard(SGF);
     const ws = MockWebSocket.last!;
     const queryId = analysisService.analyzeRange(
-      boardId, activePath(boardId), 1, 3, 100, undefined, undefined, false, false,
+      boardId, activePath(boardId), 1, 3, 100, false, false,
     );
     expect(queryId).not.toBeNull();
 
@@ -202,7 +202,7 @@ describe('AnalysisService subscribe-callback union narrowing (error packets)', (
     // cleanly. So a surviving row with turnsCompleted ≥ 1 is the bug
     // signature; an absent row is the fixed signature.
     const queryId = analysisService.analyzeRange(
-      boardId, activePath(boardId), 1, 3, 100, undefined, undefined, false, false,
+      boardId, activePath(boardId), 1, 3, 100, false, false,
     );
     expect(inFlight.value.find(q => q.queryId === queryId)).toBeDefined();
     expect(inFlight.value.find(q => q.queryId === queryId)!.progress.turnsCompleted).toBe(0);
@@ -275,7 +275,7 @@ describe('AnalysisService subscribe-callback union narrowing (error packets)', (
     const boardId = setupBoard(SGF);
     const ws = MockWebSocket.last!;
     const queryId = analysisService.analyzeRange(
-      boardId, activePath(boardId), 1, 1, 100, undefined, undefined, false, false,
+      boardId, activePath(boardId), 1, 1, 100, false, false,
     );
     expect(queryId).not.toBeNull();
 

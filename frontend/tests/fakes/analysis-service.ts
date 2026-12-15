@@ -19,7 +19,7 @@
  */
 
 import { vi } from 'vitest';
-import type { BoardId, NodeId, QueryId } from '../../src/types';
+import type { AnalysisQueryDescriptor, BoardId, NodeId, QueryId } from '../../src/types';
 
 /**
  * Sentinel queryId returned by `analyzeRange` after each
@@ -39,7 +39,9 @@ export const fakeAnalysisService = {
     startTurn: number,
     endTurn: number,
     visits: number,
-    configOverride?: Record<string, unknown>,
+    forReview?: boolean,
+    isRealtime?: boolean,
+    viewDescriptor?: AnalysisQueryDescriptor,
   ) => string | null>(),
   stopBoardAnalysis: vi.fn<(boardId: BoardId) => void>(),
   stopAllBoardAnalyses: vi.fn<() => void>(),

@@ -184,7 +184,7 @@ describe('AnalysisService restart-thunk in-flight semantics', () => {
     // Range over turns 1..3 (3 analyzed turns). isRealtime=false so
     // the wire query is a single deterministic submission.
     const queryId = analysisService.analyzeRange(
-      boardId, activePath(boardId), 1, 3, 100, undefined, undefined, false, false,
+      boardId, activePath(boardId), 1, 3, 100, false, false,
     );
     expect(queryId).not.toBeNull();
 
@@ -209,7 +209,7 @@ describe('AnalysisService restart-thunk in-flight semantics', () => {
     const ws = MockWebSocket.last!;
     const fullPath = activePath(boardId);
 
-    const queryId = analysisService.analyzeRange(boardId, fullPath, 1, 3, 100, undefined, undefined, false, false);
+    const queryId = analysisService.analyzeRange(boardId, fullPath, 1, 3, 100, false, false);
     expect(queryId).not.toBeNull();
     expect(ws.analysisQueries()).toHaveLength(1);
 
@@ -228,7 +228,7 @@ describe('AnalysisService restart-thunk in-flight semantics', () => {
     const ws = MockWebSocket.last!;
     const fullPath = activePath(boardId);
 
-    const queryId = analysisService.analyzeRange(boardId, fullPath, 1, 3, 100, undefined, undefined, false, false);
+    const queryId = analysisService.analyzeRange(boardId, fullPath, 1, 3, 100, false, false);
     expect(ws.analysisQueries()).toHaveLength(1);
 
     // Complete the query naturally BEFORE the drop.
@@ -252,7 +252,7 @@ describe('AnalysisService restart-thunk in-flight semantics', () => {
     const ws = MockWebSocket.last!;
     const fullPath = activePath(boardId);
 
-    const queryId = analysisService.analyzeRange(boardId, fullPath, 1, 3, 100, undefined, undefined, false, false);
+    const queryId = analysisService.analyzeRange(boardId, fullPath, 1, 3, 100, false, false);
     expect(ws.analysisQueries()).toHaveLength(1);
 
     // Only one of three turns finalized — still in flight at the drop.

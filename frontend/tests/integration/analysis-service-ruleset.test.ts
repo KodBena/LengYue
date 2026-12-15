@@ -125,7 +125,7 @@ describe('AnalysisService ruleset wire assembly (analyzeRange)', () => {
     const ws = MockWebSocket.last!;
 
     const queryId = analysisService.analyzeRange(
-      boardId, activePath(boardId), 1, 3, 100, undefined, undefined, false, false,
+      boardId, activePath(boardId), 1, 3, 100, false, false,
     );
     expect(queryId).not.toBeNull();
 
@@ -138,7 +138,7 @@ describe('AnalysisService ruleset wire assembly (analyzeRange)', () => {
     const ws = MockWebSocket.last!;
 
     const queryId = analysisService.analyzeRange(
-      boardId, activePath(boardId), 1, 3, 100, undefined, undefined, false, false,
+      boardId, activePath(boardId), 1, 3, 100, false, false,
     );
     expect(queryId).not.toBeNull();
     expect(ws.analysisQueries()[0].rules).toBe('aga');
@@ -161,7 +161,7 @@ describe('AnalysisService ruleset wire assembly (analyzeRange)', () => {
     const messagesBefore = store.engine.messages.length;
 
     const queryId = analysisService.analyzeRange(
-      boardId, activePath(boardId), 1, 3, 100, undefined, undefined, false, false,
+      boardId, activePath(boardId), 1, 3, 100, false, false,
     );
 
     expect(queryId).not.toBeNull();
@@ -178,7 +178,7 @@ describe('AnalysisService ruleset wire assembly (analyzeRange)', () => {
     const ws = MockWebSocket.last!;
 
     const queryId = analysisService.analyzeRange(
-      boardId, activePath(boardId), 1, 3, 100, undefined, undefined, false, false,
+      boardId, activePath(boardId), 1, 3, 100, false, false,
     );
 
     expect(queryId).not.toBeNull();

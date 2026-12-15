@@ -171,7 +171,7 @@ describe('AnalysisService — analyzeTurns vs. moves.length (moveless-node invar
     // Full game, exactly as useAnalysisTimeline's auto-initialized
     // selection does: [0, path.length - 1].
     const queryId = analysisService.analyzeRange(
-      boardId, path, 0, path.length - 1, 100, undefined, undefined, false, false,
+      boardId, path, 0, path.length - 1, 100, false, false,
     );
     expect(queryId).not.toBeNull();
 
@@ -197,7 +197,7 @@ describe('AnalysisService — analyzeTurns vs. moves.length (moveless-node invar
     const ws = MockWebSocket.last!;
 
     const queryId = analysisService.analyzeRange(
-      boardId, path, 0, path.length - 1, 100, undefined, undefined, false, false,
+      boardId, path, 0, path.length - 1, 100, false, false,
     );
     expect(queryId).not.toBeNull();
 
@@ -222,7 +222,7 @@ describe('AnalysisService — analyzeTurns vs. moves.length (moveless-node invar
     const ws = MockWebSocket.last!;
 
     const queryId = analysisService.analyzeRange(
-      boardId, path, 0, path.length - 1, 100, undefined, undefined, false, false,
+      boardId, path, 0, path.length - 1, 100, false, false,
     );
     expect(queryId).not.toBeNull();
 
@@ -252,7 +252,7 @@ describe('AnalysisService — response ingestion resolves nodeId through the SAM
     expect(board.nodes[path[4]].move).not.toBeNull();
 
     const queryId = analysisService.analyzeRange(
-      boardId, path, 0, path.length - 1, 100, undefined, undefined, false, false,
+      boardId, path, 0, path.length - 1, 100, false, false,
     );
     expect(queryId).not.toBeNull();
     const rawKey = activeAnalysisKeys.value.rawKey;
