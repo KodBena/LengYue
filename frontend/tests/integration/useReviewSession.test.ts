@@ -115,8 +115,7 @@ import { resetFakeAnalysisPersistenceService } from '../fakes/analysis-persisten
 import { ledger } from '../../src/state/analysis-ledger';
 import {
   activeAnalysisKeys,
-  deriveAnalysisViewContext,
-  deriveReviewCardAnalysisViewDescriptor,
+  deriveBoardAnalysisViewContext,
 } from '../../src/state/analysis-config';
 import {
   setVisitsLerpA,
@@ -432,7 +431,7 @@ describe('useReviewSession.processUserMove — timeout path', () => {
     // implementation detail of the path-projection logic, asserted
     // loosely here.
     expect(fakeAnalysisService.analyzeRange).toHaveBeenCalledTimes(1);
-    expect(fakeAnalysisService.analyzeRange.mock.calls[0]?.[0]).toBe(boardId);
+    expect(fakeAnalysisService.analyzeRange.mock.calls[0]?.[0].boardId).toBe(boardId);
 
     // waitForAnalysis was called and rejected; the catch block
     // pushed a system-message warning. The exact text isn't pinned
@@ -498,7 +497,7 @@ describe('useReviewSession.processUserPass — review-flow pass case', () => {
     // Same grading machinery as a placed move: one analyzeRange call
     // for this board.
     expect(fakeAnalysisService.analyzeRange).toHaveBeenCalledTimes(1);
-    expect(fakeAnalysisService.analyzeRange.mock.calls[0]?.[0]).toBe(boardId);
+    expect(fakeAnalysisService.analyzeRange.mock.calls[0]?.[0].boardId).toBe(boardId);
   });
 });
 
@@ -613,8 +612,7 @@ describe('useReviewSession.processUserMove — happy path', () => {
       draft.startingNodeId = board.rootNodeId;
     });
 
-    const descriptor = deriveReviewCardAnalysisViewDescriptor(card);
-    const viewContext = deriveAnalysisViewContext(descriptor);
+    const viewContext = deriveBoardAnalysisViewContext(boardId);
     if (viewContext.kind !== 'ready') throw new Error(viewContext.reason);
     ledger.recordEnrichment(viewContext.enrichedKey, board.rootNodeId, {
       black: { deltas: { '0': 0.92 } },
@@ -628,7 +626,7 @@ describe('useReviewSession.processUserMove — happy path', () => {
     await session.processUserMove(3, 3);
 
     const queryCall = fakeAnalysisService.analyzeRange.mock.calls[0];
-    expect(queryCall?.[7]).toEqual(descriptor);
+    expect(queryCall?.[0]).toEqual(viewContext);
     expect(waitForAnalysis).toHaveBeenNthCalledWith(
       1,
       viewContext.rawKey,

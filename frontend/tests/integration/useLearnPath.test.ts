@@ -627,8 +627,8 @@ describe('useLearnPath.explore — on-demand analysis (commission row 881)', () 
     // BEFORE `waitForAnalysis`'s own synchronous initial ledger check,
     // the wait resolves immediately without ever needing its watcher —
     // deterministic, no fake timers required.
-    fakeAnalysisService.analyzeActiveNode.mockImplementation((bId, mode, visits) => {
-      expect(bId).toBe(boardId);
+    fakeAnalysisService.analyzeActiveNode.mockImplementation((viewContext, mode, visits) => {
+      expect(viewContext.boardId).toBe(boardId);
       expect(mode).toBe('analyze');
       // Visit-count governance finding (module header): the on-demand
       // query uses the SAME profile setting every newly-minted card's
@@ -636,7 +636,7 @@ describe('useLearnPath.explore — on-demand analysis (commission row 881)', () 
       // per-card override machinery (there's no card here yet to hold
       // one).
       expect(visits).toBe(store.profile.settings.minting.defaultVisits);
-      ledger.recordRaw(activeAnalysisKeys.value.rawKey, board.rootNodeId, rawWithMoves([
+      ledger.recordRaw(viewContext.rawKey, board.rootNodeId, rawWithMoves([
         { move: 'D4', order: 0 },
       ]));
       return FAKE_QUERY_ID as QueryId;
@@ -850,8 +850,8 @@ describe('useLearnPath.explore — tree integrity (commission row 911, "variatio
     // currently being analyzed. Q16 gets an empty response (a frontier;
     // this test only needs D4's subtree to exercise the multi-candidate
     // sibling-overwrite shape).
-    fakeAnalysisService.analyzeActiveNode.mockImplementation((bId: BoardId) => {
-      const live = store.boards.find(b => b.id === bId)!;
+    fakeAnalysisService.analyzeActiveNode.mockImplementation((viewContext) => {
+      const live = store.boards.find(b => b.id === viewContext.boardId)!;
       const node = live.nodes[live.currentNodeId];
       const atMove = node.move && node.move.type === 'place' ? { x: node.move.x, y: node.move.y } : null;
       // `waitForAnalysis` matches on `(nodeId, turnNumber)` — the raw
@@ -864,7 +864,7 @@ describe('useLearnPath.explore — tree integrity (commission row 911, "variatio
         ? rawWithMoves([{ move: C17.move, order: 0 }, { move: P9.move, order: 1 }])
         : rawWithMoves([]); // Q16 (and anything else): frontier, no further growth.
       raw.turnNumber = 1;
-      ledger.recordRaw(activeAnalysisKeys.value.rawKey, live.currentNodeId, raw);
+      ledger.recordRaw(viewContext.rawKey, live.currentNodeId, raw);
       return FAKE_QUERY_ID as QueryId;
     });
 
@@ -932,22 +932,20 @@ describe('useLearnPath.explore — rawKey re-derived per query (fresh-context re
     store.engine.selectedModel = 'model-a';
 
     let queryCount = 0;
-    // The fake IS the engine: it always records under whatever `rawKey`
-    // is CURRENT at the moment it fires — exactly like the real wire path
-    // (`onAnalysisUpdate`) would, since the outgoing query itself carries
-    // the live model. If the walk asks `waitForAnalysis` to watch a
-    // STALE key, this write lands in a bucket nothing is watching and the
-    // wait times out instead of resolving.
-    fakeAnalysisService.analyzeActiveNode.mockImplementation((bId: BoardId) => {
+    // The fake IS the engine: it records under the raw key carried by
+    // the context supplied to this particular query. That mirrors the
+    // production response ledger write and pins that each step's query
+    // and wait agree even after a selected-model change.
+    fakeAnalysisService.analyzeActiveNode.mockImplementation((viewContext) => {
       queryCount++;
-      const live = store.boards.find(b => b.id === bId)!;
+      const live = store.boards.find(b => b.id === viewContext.boardId)!;
       // `waitForAnalysis` matches on `(nodeId, turnNumber)` — the root
       // query is 0 real moves in (turnNumber 0, `rawWithMoves`'s
       // default); the second query is at D4, one real move in.
       const raw = queryCount === 1
         ? rawWithMoves([{ move: 'D4', order: 0 }]) // root: single spine step
         : { ...rawWithMoves([]), turnNumber: 1 }; // D4's own position: frontier, ends the walk
-      ledger.recordRaw(activeAnalysisKeys.value.rawKey, live.currentNodeId, raw);
+      ledger.recordRaw(viewContext.rawKey, live.currentNodeId, raw);
       return FAKE_QUERY_ID as QueryId;
     });
 
