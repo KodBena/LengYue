@@ -279,7 +279,10 @@ export type ReviewStatus = 'IDLE' | 'LOADING' | 'AWAITING_MOVE' | 'ANALYZING' | 
 // the SR session writes back queue progression, scores, override values.
 export interface ReviewSessionData {
   status: ReviewStatus;
-  queue: ReviewCard[];
+  // Persist identities only. Current card records are resolved through
+  // the workspace-scoped canonical owner (`state/card-records.ts`), so
+  // separate boards and delayed review responses cannot create snapshots.
+  queue: CardId[];
   currentIndex: number;
   startingNodeId: NodeId | null;
   userMovesCount: number;

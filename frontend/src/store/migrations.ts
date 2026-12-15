@@ -181,13 +181,13 @@ export class FutureSchemaVersionError extends Error {
  * forward-migration. Pair every bump with a new entry in the
  * migrations array below.
  */
-export const CURRENT_SCHEMA_VERSION = 79;
+export const CURRENT_SCHEMA_VERSION = 80;
 
 /**
  * Append-only ordered list of migrations. `migrations[i]`
  * migrates from version `(i + 1)` to `(i + 2)`.
  *
- * The first `N` entries (currently 1 → 2 through 76 → 77) are
+ * The first `N` entries (currently 1 → 2 through 77 → 78) are
  * spread in from `archived-migrations.ts`; the two newest steps live below.
  *
  * ── Rolling-archive discipline (2026-05-14) ────────────────────
@@ -209,42 +209,6 @@ export const CURRENT_SCHEMA_VERSION = 79;
  */
 export const migrations: Migration[] = [
   ...archivedMigrations,
-  // 77 → 78: allocation-family closing arc, item 1 — card-tree
-  // orientation now auto-derives from the tree/card-editor container's
-  // aspect ratio (`ForestDirectory.vue`); the panel-header toggle
-  // becomes an override of that derived value rather than the sole
-  // source of truth. Introduces `session.ui.cardTreeOrientationOverride`
-  // ('horizontal' | 'vertical' | null); see the field's doc comment on
-  // `UISession` in schema.ts for the auto-vs-override contract.
-  //
-  // No legacy predecessor to carry forward — the pre-78 orientation
-  // toggle was component-local (`ForestDirectory.vue`'s own `ref`, not
-  // persisted at all), so every existing blob simply gets the field
-  // backfilled to its registration default (`null`, i.e. "auto").
-  //
-  // Container witnessed against the runtime shape (`witnessedContainer`,
-  // step 3 of the add-a-migration recipe): `session.ui` exists from the
-  // original UISession seed (v1), so a typo'd path fails loudly here
-  // rather than no-oping and stamping the version.
-  //
-  // Idempotent: a pre-existing valid value ('horizontal' | 'vertical' |
-  // null) is preserved unchanged; only a missing / wrong-typed leaf is
-  // backfilled to `null`.
-  (blob: any) => {
-    const out = structuredClone(blob);
-    const ui = witnessedContainer(out, 'session.ui');
-    if (ui) {
-      const u = ui as { cardTreeOrientationOverride?: unknown };
-      if (
-        u.cardTreeOrientationOverride !== 'horizontal' &&
-        u.cardTreeOrientationOverride !== 'vertical' &&
-        u.cardTreeOrientationOverride !== null
-      ) {
-        u.cardTreeOrientationOverride = null;
-      }
-    }
-    return out;
-  },
   // 78 → 79: independent stencil-cover configuration and display state.
   // The profile-level fields control proxy computation and its truncation
   // cutoff; the session-level field controls only whether the board paints
@@ -284,6 +248,47 @@ export const migrations: Migration[] = [
     return out;
   },
 
+  // 79 → 80: persist review-queue identities, not ReviewCard snapshots.
+  // Card records are now owned once by the workspace-scoped
+  // `state/card-records.ts` map; the queue carries only CardIds and the
+  // per-board tree projection carries only those same identities. Translate
+  // every historical queue entry at the persistence boundary so metadata has
+  // one in-memory authority after hydrate.
+  //
+  // Numeric entries are already migrated and are preserved, making the
+  // transformation idempotent. Object entries must contain a positive safe
+  // integer `id`; malformed entries fail rather than producing a plausible
+  // but unusable queue identity.
+  (blob: any) => {
+    const out = structuredClone(blob);
+    const reviews = witnessedContainer(out, 'session.reviews');
+    if (reviews) {
+      for (const [boardId, rawReview] of Object.entries(reviews as Record<string, unknown>)) {
+        if (typeof rawReview !== 'object' || rawReview === null || Array.isArray(rawReview)) {
+          throw new TypeError(`79 → 80: review row for board ${boardId} must be an object.`);
+        }
+        const review = rawReview as Record<string, unknown>;
+        if (review.queue === undefined) continue;
+        if (!Array.isArray(review.queue)) {
+          throw new TypeError(`79 → 80: review queue for board ${boardId} must be an array.`);
+        }
+        review.queue = review.queue.map((entry: unknown, index: number) => {
+          const id = typeof entry === 'number'
+            ? entry
+            : typeof entry === 'object' && entry !== null && !Array.isArray(entry)
+              ? (entry as Record<string, unknown>).id
+              : undefined;
+          if (typeof id !== 'number' || !Number.isSafeInteger(id) || id <= 0) {
+            throw new TypeError(
+              `79 → 80: review queue entry ${index} for board ${boardId} must carry a positive safe-integer CardId.`,
+            );
+          }
+          return id;
+        });
+      }
+    }
+    return out;
+  },
 ];
 
 /**
