@@ -91,6 +91,7 @@ import {
   useReviewSession,
 } from '../../src/composables/review/useReviewSession';
 import { reviewScoreRatio } from '../../src/types/cards';
+import { rememberCardIfAbsent, replaceCardRecord } from '../../src/state/card-records';
 import {
   store,
   addBoard,
@@ -160,7 +161,7 @@ function makeReviewSubmission(
 }
 
 function makeReviewCard(overrides: Partial<ReviewCard> = {}): ReviewCard {
-  return {
+  const card: ReviewCard = {
     id: 1 as CardId,
     canonicalContent: '(;FF[4]GM[1]SZ[19])',
     numMoves: 5,
@@ -172,6 +173,7 @@ function makeReviewCard(overrides: Partial<ReviewCard> = {}): ReviewCard {
     gamma: 1.0,
     ...overrides,
   };
+  return rememberCardIfAbsent(card);
 }
 
 /**
@@ -249,7 +251,7 @@ describe('useReviewSession.endSession', () => {
     // the reset transitioning every field back to defaults.
     mutateReviewSession(boardId, draft => {
       draft.status = 'AWAITING_MOVE';
-      draft.queue = [makeReviewCard()];
+      draft.queue = [makeReviewCard().id];
       draft.currentIndex = 0;
       draft.userMovesCount = 3;
       draft.userMoveScores = [0.1, 0.2, 0.3];
@@ -401,7 +403,7 @@ describe('useReviewSession.processUserMove — timeout path', () => {
     const card = makeReviewCard({ numMoves: 5, defaultVisits: 1000 });
     mutateReviewSession(boardId, draft => {
       draft.status = 'AWAITING_MOVE';
-      draft.queue = [card];
+      draft.queue = [card.id];
       draft.currentIndex = 0;
       draft.startingNodeId = board.rootNodeId;
     });
@@ -472,7 +474,7 @@ describe('useReviewSession.processUserPass — review-flow pass case', () => {
     const card = makeReviewCard({ numMoves: 5, defaultVisits: 1000 });
     mutateReviewSession(boardId, draft => {
       draft.status = 'AWAITING_MOVE';
-      draft.queue = [card];
+      draft.queue = [card.id];
       draft.currentIndex = 0;
       draft.startingNodeId = board.rootNodeId;
     });
@@ -533,9 +535,10 @@ describe('useReviewSession.processUserMove — query-refused recovery (the wedge
       ...makeReviewCard(),
       gradingParameter: { data: { analysis_config: 'not-an-object' } },
     } as ReviewCard; // The cast injects corrupt persisted metadata at the decoder boundary.
+    replaceCardRecord(malformedCard);
     mutateReviewSession(boardId, draft => {
       draft.status = 'AWAITING_MOVE';
-      draft.queue = [malformedCard];
+      draft.queue = [malformedCard.id];
       draft.currentIndex = 0;
       draft.startingNodeId = board.rootNodeId;
     });
@@ -568,7 +571,7 @@ describe('useReviewSession.processUserMove — query-refused recovery (the wedge
     const card = makeReviewCard({ numMoves: 5, defaultVisits: 1000 });
     mutateReviewSession(boardId, draft => {
       draft.status = 'AWAITING_MOVE';
-      draft.queue = [card];
+      draft.queue = [card.id];
       draft.currentIndex = 0;
       draft.startingNodeId = board.rootNodeId;
     });
@@ -644,7 +647,7 @@ describe('useReviewSession.processUserMove — happy path', () => {
     });
     mutateReviewSession(boardId, draft => {
       draft.status = 'AWAITING_MOVE';
-      draft.queue = [card];
+      draft.queue = [card.id];
       draft.currentIndex = 0;
       draft.startingNodeId = board.rootNodeId;
     });
@@ -684,7 +687,7 @@ describe('useReviewSession.processUserMove — happy path', () => {
     const card = makeReviewCard({ numMoves: 5, defaultVisits: 1000 });
     mutateReviewSession(boardId, draft => {
       draft.status = 'AWAITING_MOVE';
-      draft.queue = [card];
+      draft.queue = [card.id];
       draft.currentIndex = 0;
       draft.startingNodeId = board.rootNodeId;
     });
@@ -754,7 +757,7 @@ describe('useReviewSession.processUserMove — happy path', () => {
     const card = makeReviewCard({ numMoves: 5 });
     mutateReviewSession(boardId, draft => {
       draft.status = 'AWAITING_MOVE';
-      draft.queue = [card];
+      draft.queue = [card.id];
       draft.currentIndex = 0;
       draft.startingNodeId = board.rootNodeId;
     });
@@ -803,7 +806,7 @@ describe('useReviewSession.processUserMove — happy path', () => {
     const card = makeReviewCard({ numMoves: 5 });
     mutateReviewSession(boardId, draft => {
       draft.status = 'AWAITING_MOVE';
-      draft.queue = [card];
+      draft.queue = [card.id];
       draft.currentIndex = 0;
       draft.startingNodeId = board.rootNodeId;
     });
@@ -851,7 +854,7 @@ describe('useReviewSession.processUserMove — happy path', () => {
     const card = makeReviewCard({ id: 42 as CardId, numMoves: 1 });
     mutateReviewSession(boardId, draft => {
       draft.status = 'AWAITING_MOVE';
-      draft.queue = [card];
+      draft.queue = [card.id];
       draft.currentIndex = 0;
       draft.startingNodeId = board.rootNodeId;
     });
@@ -891,7 +894,7 @@ describe('useReviewSession.processUserMove — happy path', () => {
     const card = makeReviewCard({ id: 45 as CardId, numMoves: 1, tags: ['original'] });
     mutateReviewSession(boardId, draft => {
       draft.status = 'AWAITING_MOVE';
-      draft.queue = [card];
+      draft.queue = [card.id];
       draft.currentIndex = 0;
       draft.startingNodeId = board.rootNodeId;
     });
@@ -918,8 +921,8 @@ describe('useReviewSession.processUserMove — happy path', () => {
     expect(session.persistence.value).toEqual({ kind: 'pending' });
 
     // Simulate the metadata PATCH publication while POST /review is still
-    // pending. ReviewSessionPanel publishes the returned card by replacing
-    // this queue slot; the later review result must merge into THIS card.
+    // pending. The canonical owner publishes it; the later review result must
+    // merge its review-only fields into THIS current record.
     const patchedCard: ReviewCard = {
       ...card,
       tags: ['patched'],
@@ -928,11 +931,7 @@ describe('useReviewSession.processUserMove — happy path', () => {
       gamma: 0.85,
       gradingParameter: { data: { analysis_config: { name: 'new palette' } } },
     };
-    mutateReviewSession(boardId, draft => {
-      const updatedQueue = [...draft.queue];
-      updatedQueue[0] = patchedCard;
-      draft.queue = updatedQueue;
-    });
+    replaceCardRecord(patchedCard);
 
     const reviewState: ReviewStateChange = {
       model: { alpha: 7, beta: 5, t: 2 },
@@ -942,7 +941,7 @@ describe('useReviewSession.processUserMove — happy path', () => {
     resolveSubmission(makeReviewSubmission(card, 0.92, reviewState));
     await movePromise;
 
-    expect(session.queue.value[0]).toMatchObject({
+    expect(session.currentCard.value).toMatchObject({
       tags: ['patched'],
       suspended: true,
       defaultVisits: 1600,
@@ -961,7 +960,7 @@ describe('useReviewSession.processUserMove — happy path', () => {
     const card = makeReviewCard({ id: 46 as CardId, numMoves: 1 });
     mutateReviewSession(boardId, draft => {
       draft.status = 'AWAITING_MOVE';
-      draft.queue = [card];
+      draft.queue = [card.id];
       draft.currentIndex = 0;
       draft.startingNodeId = board.rootNodeId;
     });
@@ -985,22 +984,18 @@ describe('useReviewSession.processUserMove — happy path', () => {
     await session.processUserMove(3, 3);
     expect(session.persistence.value).toEqual({ kind: 'complete' });
 
-    // The later PATCH publication replaces the then-current queue card and
-    // remains intact; both response orders have an explicit regression lock.
+    // The later PATCH publication replaces the canonical record and remains
+    // intact; both response orders have an explicit regression lock.
     const patchedCard: ReviewCard = {
-      ...session.queue.value[0]!,
+      ...session.currentCard.value!,
       tags: ['patch-after-review'],
       suspended: true,
       defaultVisits: 1800,
       gamma: 0.8,
     };
-    mutateReviewSession(boardId, draft => {
-      const updatedQueue = [...draft.queue];
-      updatedQueue[0] = patchedCard;
-      draft.queue = updatedQueue;
-    });
+    replaceCardRecord(patchedCard);
 
-    expect(session.queue.value[0]).toMatchObject({
+    expect(session.currentCard.value).toMatchObject({
       tags: ['patch-after-review'],
       suspended: true,
       defaultVisits: 1800,
@@ -1132,7 +1127,7 @@ describe('useReviewSession.processUserMove — visits LERP override (wiki wanted
     const card = makeReviewCard({ numMoves: 5, defaultVisits: 1000 });
     mutateReviewSession(boardId, draft => {
       draft.status = 'AWAITING_MOVE';
-      draft.queue = [card];
+      draft.queue = [card.id];
       draft.currentIndex = 0;
       draft.startingNodeId = board.rootNodeId;
     });
@@ -1157,7 +1152,7 @@ describe('useReviewSession.processUserMove — visits LERP override (wiki wanted
     const card = makeReviewCard({ numMoves: 5, defaultVisits: 1000 });
     mutateReviewSession(boardId, draft => {
       draft.status = 'AWAITING_MOVE';
-      draft.queue = [card];
+      draft.queue = [card.id];
       draft.currentIndex = 0;
       draft.startingNodeId = board.rootNodeId;
     });
@@ -1181,7 +1176,7 @@ describe('useReviewSession.processUserMove — visits LERP override (wiki wanted
     const card = makeReviewCard({ numMoves: 5, defaultVisits: 5 });
     mutateReviewSession(boardId, draft => {
       draft.status = 'AWAITING_MOVE';
-      draft.queue = [card];
+      draft.queue = [card.id];
       draft.currentIndex = 0;
       draft.startingNodeId = board.rootNodeId;
     });
@@ -1204,7 +1199,7 @@ describe('useReviewSession.processUserMove — visits LERP override (wiki wanted
     const card = makeReviewCard({ numMoves: 5, defaultVisits: 1000 });
     mutateReviewSession(boardId, draft => {
       draft.status = 'AWAITING_MOVE';
-      draft.queue = [card];
+      draft.queue = [card.id];
       draft.currentIndex = 0;
       draft.startingNodeId = board.rootNodeId;
       draft.visitsOverride = 200; // user's sticky per-card override takes precedence over defaultVisits
@@ -1277,7 +1272,7 @@ describe('useReviewSession — abort cleanup', () => {
     const card2 = makeReviewCard({ id: 2 as CardId, numMoves: 5 });
     mutateReviewSession(boardId, draft => {
       draft.status = 'AWAITING_MOVE';
-      draft.queue = [card1, card2];
+      draft.queue = [card1.id, card2.id];
       draft.currentIndex = 0;
       draft.startingNodeId = board.rootNodeId;
     });
@@ -1307,7 +1302,7 @@ describe('useReviewSession — abort cleanup', () => {
     const card = makeReviewCard({ numMoves: 5 });
     mutateReviewSession(boardId, draft => {
       draft.status = 'AWAITING_MOVE';
-      draft.queue = [card];
+      draft.queue = [card.id];
       draft.currentIndex = 0;
       draft.startingNodeId = board.rootNodeId;
     });
@@ -1340,7 +1335,7 @@ describe('useReviewSession — abort cleanup', () => {
     for (const board of [boardA, boardB]) {
       mutateReviewSession(board.id, draft => {
         draft.status = 'AWAITING_MOVE';
-        draft.queue = [card];
+        draft.queue = [card.id];
         draft.currentIndex = 0;
         draft.startingNodeId = board.rootNodeId;
       });
