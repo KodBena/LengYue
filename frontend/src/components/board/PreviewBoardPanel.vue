@@ -62,6 +62,7 @@ import { activeBoard } from '../../store';
 import MiniBoard from './MiniBoard.vue';
 import { getBoardSize } from '../../engine/util';
 import { useMoveSuggestions } from '../../composables/board/use-move-suggestions';
+import { useBoardAnalysisViewContext } from '../../composables/board/useBoardAnalysisViewContext';
 import type { BoardSnapshot } from '../../engine/board-geometry';
 import type { NodeId } from '../../types';
 
@@ -73,7 +74,11 @@ import type { NodeId } from '../../types';
 // signal the composable's own `| null` widening (this mandate item)
 // exists for, rather than a synthetic placeholder NodeId.
 const currentNodeId = (): NodeId | null => activeBoard.value?.currentNodeId ?? null;
-const { suggestions, buildPvMoves } = useMoveSuggestions(currentNodeId);
+const analysisViewContext = useBoardAnalysisViewContext(() => activeBoard.value?.id ?? null);
+const { suggestions, buildPvMoves } = useMoveSuggestions(
+  currentNodeId,
+  () => analysisViewContext.value,
+);
 
 const boardSnapshot = computed((): BoardSnapshot | null => {
   const board = activeBoard.value;

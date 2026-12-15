@@ -14,7 +14,7 @@ import { store } from '../../store';
 import type { BoardId, BoardState } from '../../types';
 import { ledger } from '../../state/analysis-ledger';
 import { useVariationPathFor } from '../../composables/board/useVariationPath';
-import { activeAnalysisKeys } from '../../state/analysis-config';
+import { useBoardAnalysisViewContext } from '../../composables/board/useBoardAnalysisViewContext';
 import { useThrottledSnapshot } from '../../composables/useThrottledSnapshot';
 import { BOARD_TAB_RUGPLOT_REDRAW_THROTTLE_MS } from '../../lib/timing';
 import { resolveGameName } from '../../engine/util';
@@ -77,6 +77,7 @@ const displayName = computed<string>(() => resolveGameName(props.state));
 // rail (CPU-profiled as ≈ half the close-at-scale close phase). props.state is
 // stable across a sibling's close, so this only re-walks when THIS board moves.
 const path = useVariationPathFor(() => props.state);
+const analysisViewContext = useBoardAnalysisViewContext(() => props.state.id);
 
 // ── Throttled rugplot source (per-node visit scan) ────────────────────
 // `rugPlot` below colours a per-move depth meter from every node on the path
@@ -88,8 +89,9 @@ const path = useVariationPathFor(() => props.state);
 // colour walk + re-render at the family ~4 Hz cadence while the meter still
 // tracks ongoing analysis.
 const rugVisits = computed<number[]>(() => {
-  const rawKey = activeAnalysisKeys.value.rawKey;
-  return path.value.map(id => ledger.getRaw(rawKey, id)?.rootInfo?.visits ?? 0);
+  const context = analysisViewContext.value;
+  if (context.kind !== 'ready') return path.value.map(() => 0);
+  return path.value.map(id => ledger.getRaw(context.rawKey, id)?.rootInfo?.visits ?? 0);
 });
 const displayedVisits = useThrottledSnapshot(rugVisits, BOARD_TAB_RUGPLOT_REDRAW_THROTTLE_MS);
 

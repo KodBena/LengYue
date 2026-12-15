@@ -36,10 +36,11 @@ const ctx = injectAnalysisContext();
 const boardId        = ctx.boardId;
 const variationPath  = ctx.variationPath;
 const selectionRange = ctx.selectionRange;
+const analysisViewContext = ctx.analysisViewContext;
 
 const expanded = ref(true);
 
-const heatmapResults = useTriangularHeatmap(variationPath);
+const heatmapResults = useTriangularHeatmap(variationPath, () => analysisViewContext.value);
 // Stable pull port: the template passes this object unchanged, so packet-
 // driven cells are read by HeatmapChart's watcher, not this render.
 const heatmapSource: HeatmapChartSource = { read: () => heatmapResults.value };
