@@ -76,8 +76,9 @@ function isRecord(value: unknown): value is Record<string, unknown> {
  * Compiles the frontend AnalysisEnvironment into the wire-format analysis_config.
  */
 export function compileAnalysisConfig() {
+  const env = store.profile.settings.engine.katago.analysis_env;
   const activePalette = getActivePalette();
-  if (!activePalette) return undefined;
+  if (!env || !activePalette) return undefined;
 
   // qEUBO audition: when an experiment is active, the composable's
   // `effectiveParameterValues` is the source of truth for what the
@@ -309,6 +310,12 @@ function seedNamesFor(config: Readonly<Record<string, unknown>> | undefined): re
  * seed vocabulary consumed by both query dispatch and display readers.
  */
 export function deriveAnalysisViewContext(
+  descriptor: AnalysisQueryDescriptor,
+): ReadyAnalysisViewContext;
+export function deriveAnalysisViewContext(
+  descriptor: AnalysisViewDescriptor,
+): AnalysisViewContext;
+export function deriveAnalysisViewContext(
   descriptor: AnalysisViewDescriptor,
 ): AnalysisViewContext {
   if (descriptor.kind === 'unavailable') return descriptor;
@@ -338,13 +345,9 @@ export function deriveAnalysisViewContext(
  * scoped consumers use useBoardAnalysisViewContext to select a review card's
  * recorded descriptor when that board is in a loaded review state.
  */
-export const activeAnalysisViewContext = computed<ReadyAnalysisViewContext>(() => {
-  const context = deriveAnalysisViewContext({ kind: 'active' });
-  if (context.kind !== 'ready') {
-    throw new Error('The active analysis descriptor must always resolve.');
-  }
-  return context;
-});
+export const activeAnalysisViewContext = computed<ReadyAnalysisViewContext>(
+  () => deriveAnalysisViewContext({ kind: 'active' }),
+);
 
 /** Backwards-compatible active-profile key pair for non-card-scoped consumers. */
 export const activeAnalysisKeys = computed(() => ({
