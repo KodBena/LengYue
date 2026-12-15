@@ -125,6 +125,7 @@ import type {
   EbisuModel,
   KataAnalysisResponse,
   ReviewCard,
+  ReviewStateChange,
   ReviewSubmission,
 } from '../../src/types';
 
@@ -132,9 +133,17 @@ import type {
 
 const SENTINEL_EBISU: EbisuModel = { alpha: 4, beta: 4, t: 1 };
 
-function makeReviewSubmission(card: ReviewCard, score: number): ReviewSubmission {
+function makeReviewSubmission(
+  card: ReviewCard,
+  score: number,
+  reviewState: ReviewStateChange = {
+    model: card.model,
+    lastReviewedAt: card.lastReviewedAt,
+    numReviews: card.numReviews,
+  },
+): ReviewSubmission {
   return {
-    card,
+    reviewState,
     feedback: {
       finished: true,
       acc: score,
@@ -779,6 +788,133 @@ describe('useReviewSession.processUserMove — happy path', () => {
     // Move-suggestions visibility was revealed by finishCard (the
     // intermission reveal — an owned write, not a restore).
     expect(store.session.ui.showMoveSuggestions).toBe(true);
+  });
+
+  it('preserves newer card metadata when the older review response arrives last', async () => {
+    const board = createInitialBoard();
+    addBoard(board);
+    const boardId: BoardId = board.id;
+    const card = makeReviewCard({ id: 45 as CardId, numMoves: 1, tags: ['original'] });
+    mutateReviewSession(boardId, draft => {
+      draft.status = 'AWAITING_MOVE';
+      draft.queue = [card];
+      draft.currentIndex = 0;
+      draft.startingNodeId = board.rootNodeId;
+    });
+
+    const packet = makeAnalysisPacket({ turnNumber: 1, delta: 0.92 });
+    vi.mocked(waitForAnalysis).mockResolvedValue(packet);
+    ledger.recordEnrichment(activeAnalysisKeys.value.enrichedKey, board.rootNodeId, {
+      black: { deltas: { '0': 0.92 } },
+      white: { deltas: { '0': 0.92 } },
+    });
+
+    let resolveSubmission!: (submission: ReviewSubmission) => void;
+    fakeBackendService.submitReview.mockImplementationOnce(
+      () => new Promise<ReviewSubmission>(resolve => { resolveSubmission = resolve; }),
+    );
+
+    const boardIdRef = ref<BoardId | null>(boardId);
+    const session = useReviewSession(boardIdRef);
+    const movePromise = session.processUserMove(3, 3);
+
+    await vi.waitFor(() => {
+      expect(fakeBackendService.submitReview).toHaveBeenCalledTimes(1);
+    });
+    expect(session.persistence.value).toEqual({ kind: 'pending' });
+
+    // Simulate the metadata PATCH publication while POST /review is still
+    // pending. ReviewSessionPanel publishes the returned card by replacing
+    // this queue slot; the later review result must merge into THIS card.
+    const patchedCard: ReviewCard = {
+      ...card,
+      tags: ['patched'],
+      suspended: true,
+      defaultVisits: 1600,
+      gamma: 0.85,
+      gradingParameter: { data: { analysis_config: { name: 'new palette' } } },
+    };
+    mutateReviewSession(boardId, draft => {
+      const updatedQueue = [...draft.queue];
+      updatedQueue[0] = patchedCard;
+      draft.queue = updatedQueue;
+    });
+
+    const reviewState: ReviewStateChange = {
+      model: { alpha: 7, beta: 5, t: 2 },
+      lastReviewedAt: new Date('2026-12-15T12:00:00.000Z'),
+      numReviews: 3,
+    };
+    resolveSubmission(makeReviewSubmission(card, 0.92, reviewState));
+    await movePromise;
+
+    expect(session.queue.value[0]).toMatchObject({
+      tags: ['patched'],
+      suspended: true,
+      defaultVisits: 1600,
+      gamma: 0.85,
+      gradingParameter: { data: { analysis_config: { name: 'new palette' } } },
+      ...reviewState,
+    });
+    expect(session.feedback.value?.visitRatio).toBe(0.92);
+    expect(session.persistence.value).toEqual({ kind: 'complete' });
+  });
+
+  it('preserves a metadata PATCH published after the review response', async () => {
+    const board = createInitialBoard();
+    addBoard(board);
+    const boardId: BoardId = board.id;
+    const card = makeReviewCard({ id: 46 as CardId, numMoves: 1 });
+    mutateReviewSession(boardId, draft => {
+      draft.status = 'AWAITING_MOVE';
+      draft.queue = [card];
+      draft.currentIndex = 0;
+      draft.startingNodeId = board.rootNodeId;
+    });
+
+    const packet = makeAnalysisPacket({ turnNumber: 1, delta: 0.92 });
+    vi.mocked(waitForAnalysis).mockResolvedValue(packet);
+    ledger.recordEnrichment(activeAnalysisKeys.value.enrichedKey, board.rootNodeId, {
+      black: { deltas: { '0': 0.92 } },
+      white: { deltas: { '0': 0.92 } },
+    });
+    fakeBackendService.submitReview.mockResolvedValueOnce(
+      makeReviewSubmission(card, 0.92, {
+        model: { alpha: 7, beta: 5, t: 2 },
+        lastReviewedAt: new Date('2026-12-15T12:00:00.000Z'),
+        numReviews: 3,
+      }),
+    );
+
+    const boardIdRef = ref<BoardId | null>(boardId);
+    const session = useReviewSession(boardIdRef);
+    await session.processUserMove(3, 3);
+    expect(session.persistence.value).toEqual({ kind: 'complete' });
+
+    // The later PATCH publication replaces the then-current queue card and
+    // remains intact; both response orders have an explicit regression lock.
+    const patchedCard: ReviewCard = {
+      ...session.queue.value[0]!,
+      tags: ['patch-after-review'],
+      suspended: true,
+      defaultVisits: 1800,
+      gamma: 0.8,
+    };
+    mutateReviewSession(boardId, draft => {
+      const updatedQueue = [...draft.queue];
+      updatedQueue[0] = patchedCard;
+      draft.queue = updatedQueue;
+    });
+
+    expect(session.queue.value[0]).toMatchObject({
+      tags: ['patch-after-review'],
+      suspended: true,
+      defaultVisits: 1800,
+      gamma: 0.8,
+      model: { alpha: 7, beta: 5, t: 2 },
+      numReviews: 3,
+    });
+    expect(session.feedback.value?.visitRatio).toBe(0.92);
   });
 
   it('retries only below-threshold grind cards and records Ebisu once on first encounter', async () => {

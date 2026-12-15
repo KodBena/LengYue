@@ -315,12 +315,23 @@ export interface ReviewFeedback {
 }
 
 /**
- * The mutating review response pairs the updated card with the exact
- * aggregate used by its Ebisu update. The two values must not be fetched
+ * The fields changed by the mutating review operation. This is deliberately
+ * not a ReviewCard: metadata is independently mutable through PATCH and a
+ * delayed review response must not acquire authority over those fields.
+ */
+export interface ReviewStateChange {
+  readonly model: EbisuModel;
+  readonly lastReviewedAt: Date | null;
+  readonly numReviews: number;
+}
+
+/**
+ * The review result pairs its typed review-state delta with the exact
+ * aggregate used by the same Ebisu update. The values must not be fetched
  * independently because grading metadata could change between requests.
  */
 export interface ReviewSubmission {
-  readonly card: ReviewCard;
+  readonly reviewState: ReviewStateChange;
   readonly feedback: ReviewFeedback;
 }
 

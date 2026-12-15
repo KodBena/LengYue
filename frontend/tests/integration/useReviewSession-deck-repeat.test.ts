@@ -87,6 +87,7 @@ import type {
   EbisuModel,
   KataAnalysisResponse,
   ReviewCard,
+  ReviewStateChange,
   ReviewSubmission,
 } from '../../src/types';
 
@@ -94,9 +95,17 @@ import type {
 
 const SENTINEL_EBISU: EbisuModel = { alpha: 4, beta: 4, t: 1 };
 
-function makeReviewSubmission(card: ReviewCard, score: number): ReviewSubmission {
+function makeReviewSubmission(
+  card: ReviewCard,
+  score: number,
+  reviewState: ReviewStateChange = {
+    model: card.model,
+    lastReviewedAt: card.lastReviewedAt,
+    numReviews: card.numReviews,
+  },
+): ReviewSubmission {
   return {
-    card,
+    reviewState,
     feedback: {
       finished: true,
       acc: score,

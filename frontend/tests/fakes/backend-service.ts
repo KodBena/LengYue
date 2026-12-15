@@ -83,7 +83,11 @@ export const fakeBackendService = {
 
 export function resetFakeBackendService(): void {
   fakeBackendService.submitReview.mockReset().mockImplementation(async card => ({
-    card,
+    reviewState: {
+      model: card.model,
+      lastReviewedAt: card.lastReviewedAt,
+      numReviews: card.numReviews,
+    },
     feedback: {
       finished: true,
       acc: 1,

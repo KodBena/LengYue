@@ -1110,9 +1110,19 @@ export function useReviewSession(
         draft.feedback = scoreResult.value;
       }
       if (persistenceResult.kind === 'success' && persistenceResult.value !== null) {
-        const updatedQueue = [...draft.queue];
-        updatedQueue[index] = persistenceResult.value.card;
-        draft.queue = updatedQueue;
+        // The review response owns only review-state fields. Merge them into
+        // the card currently installed at this slot so an intervening metadata
+        // PATCH remains authoritative for tags, grading config, and other
+        // independently mutable card metadata.
+        const currentCard = draft.queue[index];
+        if (currentCard?.id === card.id) {
+          const updatedQueue = [...draft.queue];
+          updatedQueue[index] = {
+            ...currentCard,
+            ...persistenceResult.value.reviewState,
+          };
+          draft.queue = updatedQueue;
+        }
       }
 
       if (mode.kind === 'grind') {
