@@ -50,8 +50,13 @@ import type { StoneColor } from '../../types';
 const ctx = injectAnalysisContext();
 const variationPath = ctx.variationPath;
 const selectionRange = ctx.selectionRange;
+const analysisViewContext = ctx.analysisViewContext;
 
-const summary = useIntervalSummary(variationPath, selectionRange);
+const summary = useIntervalSummary(
+  variationPath,
+  selectionRange,
+  () => analysisViewContext.value,
+);
 
 const COLOR_LABEL: Record<'B' | 'W', string> = { B: 'Black', W: 'White' };
 

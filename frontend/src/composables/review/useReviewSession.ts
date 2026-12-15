@@ -49,7 +49,10 @@ import { i18n } from '../../i18n';
 import { backendService } from '../../services/backend-service';
 import { analysisService } from '../../services/analysis-service';
 import { ledger } from '../../state/analysis-ledger';
-import { deriveReviewCardAnalysisViewDescriptor } from '../../state/analysis-config';
+import {
+  deriveAnalysisViewContext,
+  deriveReviewCardAnalysisViewDescriptor,
+} from '../../state/analysis-config';
 import { waitForAnalysis, AnalysisWaitError } from '../analysis/wait-for-analysis';
 import { blindModePrefs } from './blind-mode-prefs';
 import { KATAGO_ANALYSIS_TIMEOUT_MS } from '../../lib/timing';
@@ -752,10 +755,15 @@ export function useReviewSession(
       return;
     }
     const viewDescriptor = deriveReviewCardAnalysisViewDescriptor(reviewCard);
-    if (viewDescriptor.kind === 'unavailable') {
-      pushSystemMessage('error', viewDescriptor.reason);
+    const viewContext = deriveAnalysisViewContext(viewDescriptor);
+    if (viewContext.kind !== 'ready') {
+      pushSystemMessage('error', viewContext.reason);
       return;
     }
+    const keys = {
+      rawKey: viewContext.rawKey,
+      enrichedKey: viewContext.enrichedKey,
+    };
 
     updateBoardState(store.activeBoardIndex, nextBoard);
     mutateReviewSession(bId, draft => {
@@ -836,7 +844,7 @@ export function useReviewSession(
       visits,
       true,
       false,
-      viewDescriptor,
+      viewContext.descriptor,
     );
 
     // The wedge (adjudication: `.claude/dispatch-reports/
