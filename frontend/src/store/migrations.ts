@@ -263,10 +263,12 @@ export const migrations: Migration[] = [
     const out = structuredClone(blob);
     const reviews = witnessedContainer(out, 'session.reviews');
     if (reviews) {
-      for (const [boardId, rawReview] of Object.entries(reviews as Record<string, unknown>)) {
+      for (const [boardId, rawReview] of Object.entries(reviews)) {
         if (typeof rawReview !== 'object' || rawReview === null || Array.isArray(rawReview)) {
           throw new TypeError(`79 → 80: review row for board ${boardId} must be an object.`);
         }
+        // The guard above proves a non-null, non-array object; the assertion
+        // supplies the string-keyed view needed to validate its queue leaf.
         const review = rawReview as Record<string, unknown>;
         if (review.queue === undefined) continue;
         if (!Array.isArray(review.queue)) {
@@ -276,6 +278,8 @@ export const migrations: Migration[] = [
           const id = typeof entry === 'number'
             ? entry
             : typeof entry === 'object' && entry !== null && !Array.isArray(entry)
+              // This branch has established a non-null, non-array object;
+              // the assertion exposes its unknown-valued id property.
               ? (entry as Record<string, unknown>).id
               : undefined;
           if (typeof id !== 'number' || !Number.isSafeInteger(id) || id <= 0) {

@@ -55,6 +55,7 @@ import {
 import { cardExpandKeyFor, bucketIdFor } from './useCardTreeProjection';
 import {
   captureCardRecordSnapshot,
+  getCardRecord,
   getCardRecords,
   publishFetchedCard,
 } from '../../state/card-records';
@@ -138,12 +139,6 @@ function sameCardQueue(left: readonly CardId[], right: readonly CardId[]): boole
 function isReviewQueueCurrent(boardId: BoardId, expected: readonly CardId[]): boolean {
   const current = store.session.reviews[boardId]?.queue;
   return current !== undefined && sameCardQueue(current, expected);
-}
-
-// The shared hydration result is the authority for presence; the tree slot
-// never stores card values. This read remains reactive through the owner Map.
-function getCardRecordPresence(cardId: CardId): boolean {
-  return getCardRecords(new Set([cardId])).has(cardId);
 }
 
 export function useCardTreeData(boardIdRef: Ref<BoardId | null>): CardTreeData {
@@ -444,7 +439,7 @@ export function useCardTreeData(boardIdRef: Ref<BoardId | null>): CardTreeData {
       if (hydration === 'workspace-reset') return;
       if (!isReviewQueueCurrent(id, queue)) return;
 
-      const absent = queue.filter(cardId => !getCardRecordPresence(cardId));
+      const absent = queue.filter(cardId => getCardRecord(cardId) === null);
       if (absent.length > 0) {
         throw new Error(`Review queue hydration left card record(s) missing: ${absent.join(', ')}.`);
       }

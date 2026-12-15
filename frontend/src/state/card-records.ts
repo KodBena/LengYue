@@ -170,11 +170,22 @@ export function commitCardMetadataPatch(
             numReviews: serverCard.numReviews,
           }
         : {}),
+      ...(serverCard.currentRecall !== undefined
+        ? { currentRecall: serverCard.currentRecall }
+        : {}),
+      ...(serverCard.halflifeUnits !== undefined
+        ? { halflifeUnits: serverCard.halflifeUnits }
+        : {}),
     }),
   };
 }
 
 /** Read the current canonical record; absence remains distinct from an empty card. */
+/** Whether a request snapshot still belongs to the active workspace generation. */
+export function isCardRecordSnapshotCurrent(snapshot: CardRecordSnapshot): boolean {
+  return snapshot.workspaceEpoch === workspaceEpoch;
+}
+
 export function getCardRecord(cardId: CardId): ReviewCard | null {
   return records.get(cardId)?.card ?? null;
 }

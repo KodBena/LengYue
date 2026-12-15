@@ -35,10 +35,10 @@ function card(overrides: Partial<ReviewCard> = {}): ReviewCard {
   return {
     id: cardId,
     // These brands are fixture literals, not values received from a wire boundary.
-    displayOrdinal: 41 as ReviewCard['displayOrdinal'],
-    publicId: 'public-41' as ReviewCard['publicId'],
+    displayOrdinal: 41 as ReviewCard['displayOrdinal'], // Fixture mints the opaque per-user display ordinal.
+    publicId: 'public-41' as ReviewCard['publicId'], // Fixture mints the opaque public handle.
     canonicalContent: '(;FF[4]GM[1]SZ[19])',
-    contentHash: 'hash-41' as ReviewCard['contentHash'],
+    contentHash: 'hash-41' as ReviewCard['contentHash'], // Fixed synthetic test digest, not a decoded wire value.
     numMoves: 5,
     model: { alpha: 4, beta: 4, t: 1 },
     lastReviewedAt: null,
@@ -216,7 +216,7 @@ describe('workspace-aware card hydration and write serialization', () => {
   });
 
   it('serializes writes for the same CardId but does not couple distinct cards', async () => {
-    const otherCardId = 42 as CardId;
+    const otherCardId = 42 as CardId; // Test fixture mints an independent CardId.
     const events: string[] = [];
     let releaseFirst!: () => void;
     const firstBarrier = new Promise<void>(resolve => { releaseFirst = resolve; });

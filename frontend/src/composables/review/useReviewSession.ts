@@ -54,6 +54,7 @@ import { deriveBoardAnalysisViewContext } from '../../state/analysis-config';
 import {
   captureCardRecordSnapshot,
   getCardRecord,
+  isCardRecordSnapshotCurrent,
   rememberCardIfAbsent,
   updateCardReviewStateIfWorkspaceCurrent,
   withCardRecordMutation,
@@ -1076,10 +1077,10 @@ export function useReviewSession(
     const cardMutation = await withCardRecordMutation(
       card.id,
       async () => {
+        const snapshot = captureCardRecordSnapshot([card.id]);
         let persistence: OperationResult<ReviewSubmission | null>;
         if (shouldSubmitReview) {
           persistence = await captureOperation(async () => {
-            const snapshot = captureCardRecordSnapshot([card.id]);
             const submission = await backendService.submitReview(card, scores);
             updateCardReviewStateIfWorkspaceCurrent(
               snapshot,
@@ -1090,6 +1091,19 @@ export function useReviewSession(
           });
         } else {
           persistence = { kind: 'success', value: null };
+        }
+
+        // A failed request may have outlived an identity change. Do not send
+        // the score-only fallback with the new identity's credentials and
+        // the prior workspace's CardId. The outer lease returns workspace-reset.
+        if (!isCardRecordSnapshotCurrent(snapshot)) {
+          return {
+            persistenceResult: persistence,
+            scoreResult: {
+              kind: 'failure',
+              error: new Error('Review attempt belongs to a workspace that is no longer active.'),
+            },
+          };
         }
 
         // If the mutating request failed, use the pure endpoint as a
