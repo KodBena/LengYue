@@ -621,6 +621,7 @@ describe('useReviewSession.processUserMove — happy path', () => {
       white: { deltas: { '0': 0.92 } },
     });
     vi.mocked(waitForAnalysis).mockResolvedValue(makeAnalysisPacket({ turnNumber: 1, delta: 0.92 }));
+    fakeBackendService.submitReview.mockResolvedValueOnce(makeReviewSubmission(card, 0.92));
 
     const boardIdRef = ref<BoardId | null>(boardId);
     const session = useReviewSession(boardIdRef);
