@@ -54,7 +54,6 @@ import type {
   AnalysisQueryDescriptor,
   AnalysisViewContext,
   ReadyAnalysisViewContext,
-  ReadyBoardAnalysisViewContext,
   BoardAnalysisViewContext,
 } from '../types';
 
