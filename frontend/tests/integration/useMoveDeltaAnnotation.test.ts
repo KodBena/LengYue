@@ -46,7 +46,7 @@ import { loadSgf } from '../../src/engine/sgf-loader';
 import { addBoard, mutateBoard, mutateReviewSession, resetWorkspace, store } from '../../src/store';
 import { navigateTo } from '../../src/engine/navigator';
 import { ledger } from '../../src/state/analysis-ledger';
-import { activeAnalysisKeys, activeAnalysisViewContext } from '../../src/state/analysis-config';
+import { activeAnalysisKeys, activeAnalysisViewContext, deriveBoardAnalysisViewContext } from '../../src/state/analysis-config';
 import { useMoveDeltaAnnotation } from '../../src/composables/board/useMoveDeltaAnnotation';
 import { useAnalysisProjection } from '../../src/composables/analysis/useAnalysisProjection';
 import { useBoardAnalysisViewContext } from '../../src/composables/board/useBoardAnalysisViewContext';
@@ -120,7 +120,7 @@ describe('useMoveDeltaAnnotation — found (both halves in the ledger)', () => {
     ledger.recordRaw(rawKey, childId, rawAt(340));
     ledger.recordEnrichment(enrichedKey, childId, { black: { deltas: { '0': 0.42 } } });
 
-    const annotation = withSetup(() => useMoveDeltaAnnotation(() => board, () => childId, () => activeAnalysisViewContext.value));
+    const annotation = withSetup(() => useMoveDeltaAnnotation(() => board, () => childId, () => deriveBoardAnalysisViewContext(boardId)));
     expect(annotation.value).not.toBeNull();
     expect(annotation.value?.color).toBe('B');
     expect(annotation.value?.visits).toBe(340);
@@ -140,7 +140,7 @@ describe('useMoveDeltaAnnotation — found (both halves in the ledger)', () => {
     ledger.recordRaw(rawKey, childId, rawAt(150));
     ledger.recordEnrichment(enrichedKey, childId, { white: { deltas: { '0': -0.15 } } });
 
-    const annotation = withSetup(() => useMoveDeltaAnnotation(() => board, () => childId, () => activeAnalysisViewContext.value));
+    const annotation = withSetup(() => useMoveDeltaAnnotation(() => board, () => childId, () => deriveBoardAnalysisViewContext(boardId)));
     expect(annotation.value?.color).toBe('W');
     expect(annotation.value?.visits).toBe(150);
     expect(annotation.value?.delta).toBeCloseTo(-0.15);
@@ -160,7 +160,7 @@ describe('useMoveDeltaAnnotation — found (both halves in the ledger)', () => {
     // surface 9.99 instead of the expected 0.31.
     ledger.recordEnrichment(enrichedKey, childId, { black: { deltas: { '0': 9.99, '1': 0.31 } } });
 
-    const annotation = withSetup(() => useMoveDeltaAnnotation(() => board, () => childId, () => activeAnalysisViewContext.value));
+    const annotation = withSetup(() => useMoveDeltaAnnotation(() => board, () => childId, () => deriveBoardAnalysisViewContext(boardId)));
     expect(annotation.value?.color).toBe('B');
     expect(annotation.value?.visits).toBe(220);
     expect(annotation.value?.delta).toBeCloseTo(0.31);
@@ -174,7 +174,7 @@ describe('useMoveDeltaAnnotation — found (both halves in the ledger)', () => {
     ledger.recordRaw(rawKey, childId, rawAt(500));
     ledger.recordEnrichment(enrichedKey, childId, { black: { deltas: { '0': 0.77 } } });
 
-    const annotation = withSetup(() => useMoveDeltaAnnotation(() => board, () => childId, () => activeAnalysisViewContext.value));
+    const annotation = withSetup(() => useMoveDeltaAnnotation(() => board, () => childId, () => deriveBoardAnalysisViewContext(boardId)));
     const projection = withSetup(() => useAnalysisProjection(boardId));
 
     const chartedDelta = projection.enriched.value.deltaSeries.black[0]?.data.find(([k]) => k === 0)?.[1];
@@ -188,7 +188,7 @@ describe('useMoveDeltaAnnotation — absence (never a zero placeholder)', () => 
     const { boardId, board } = setup('(;FF[4]GM[1]SZ[19];B[pd])');
     const childId = navigateToPathIndex(boardId, 1);
 
-    const annotation = withSetup(() => useMoveDeltaAnnotation(() => board, () => childId, () => activeAnalysisViewContext.value));
+    const annotation = withSetup(() => useMoveDeltaAnnotation(() => board, () => childId, () => deriveBoardAnalysisViewContext(boardId)));
     expect(annotation.value).toBeNull();
   });
 
@@ -199,7 +199,7 @@ describe('useMoveDeltaAnnotation — absence (never a zero placeholder)', () => 
     const { rawKey } = activeAnalysisKeys.value;
     ledger.recordRaw(rawKey, childId, rawAt(50));
 
-    const annotation = withSetup(() => useMoveDeltaAnnotation(() => board, () => childId, () => activeAnalysisViewContext.value));
+    const annotation = withSetup(() => useMoveDeltaAnnotation(() => board, () => childId, () => deriveBoardAnalysisViewContext(boardId)));
     expect(annotation.value).toBeNull();
   });
 
@@ -215,7 +215,7 @@ describe('useMoveDeltaAnnotation — absence (never a zero placeholder)', () => 
     ledger.recordRaw(rawKey, childId, rawAt(80));
     ledger.recordEnrichment(enrichedKey, childId, { white: { deltas: { '0': -0.2 } } });
 
-    const annotation = withSetup(() => useMoveDeltaAnnotation(() => board, () => childId, () => activeAnalysisViewContext.value));
+    const annotation = withSetup(() => useMoveDeltaAnnotation(() => board, () => childId, () => deriveBoardAnalysisViewContext(boardId)));
     expect(annotation.value).toBeNull();
   });
 
@@ -230,7 +230,7 @@ describe('useMoveDeltaAnnotation — absence (never a zero placeholder)', () => 
     const annotation = withSetup(() => useMoveDeltaAnnotation(
       () => board,
       () => rootId,
-      () => activeAnalysisViewContext.value,
+      () => deriveBoardAnalysisViewContext(boardId),
     ));
     expect(annotation.value).toBeNull();
   });
