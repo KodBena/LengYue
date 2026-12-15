@@ -55,6 +55,7 @@ vi.mock('../../src/composables/analysis/useTriangularHeatmap', async (importOrig
 });
 
 import { useIntervalSummary } from '../../src/composables/analysis/useIntervalSummary';
+import { activeAnalysisViewContext } from '../../src/state/analysis-config';
 import { withSetup } from './with-setup';
 import type { PlyIndex, RootToLeafPath } from '../../src/types';
 
@@ -68,7 +69,7 @@ describe('useIntervalSummary — kernel witness (no parallel recompute)', () => 
       [1, 6] as unknown as readonly [PlyIndex, PlyIndex],
     );
 
-    const summary = withSetup(() => useIntervalSummary(path, selectionRange));
+    const summary = withSetup(() => useIntervalSummary(path, selectionRange, () => activeAnalysisViewContext.value));
 
     const black = summary.value.rows.find((r) => r.color === 'B');
     const white = summary.value.rows.find((r) => r.color === 'W');
@@ -90,7 +91,7 @@ describe('useIntervalSummary — kernel witness (no parallel recompute)', () => 
       [1, 2] as unknown as readonly [PlyIndex, PlyIndex],
     );
 
-    const summary = withSetup(() => useIntervalSummary(path, selectionRange));
+    const summary = withSetup(() => useIntervalSummary(path, selectionRange, () => activeAnalysisViewContext.value));
     expect(summary.value.rows[0].cell).toBeNull();
     expect(summary.value.rows[1].cell).toBeNull();
   });

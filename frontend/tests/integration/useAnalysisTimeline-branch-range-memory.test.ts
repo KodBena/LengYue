@@ -40,6 +40,7 @@ import { addBoard, mutateBoard, resetWorkspace, store } from '../../src/store';
 import { navigateTo } from '../../src/engine/navigator';
 import { useVariationPath } from '../../src/composables/board/useVariationPath';
 import { useAnalysisTimeline } from '../../src/composables/analysis/useAnalysisTimeline';
+import { activeAnalysisViewContext } from '../../src/state/analysis-config';
 import { withSetup } from './with-setup';
 import { resetFakeAnalysisService } from '../fakes/analysis-service';
 import { resetFakeAnalysisPersistenceService } from '../fakes/analysis-persistence-service';
@@ -79,7 +80,7 @@ describe('useAnalysisTimeline — branch-range memory (Candidate C keying)', () 
     // behavior clamps/clobbers branch A's range on the switch to B).
     const { boardId, board } = setup(FORKED_SGF);
     const variationPath = useVariationPath(() => boardId);
-    const timeline = withSetup(() => useAnalysisTimeline(variationPath, boardId));
+    const timeline = withSetup(() => useAnalysisTimeline(variationPath, boardId, () => activeAnalysisViewContext.value));
     await flushPromises(); // settle the immediate-watch default seed for branch A
 
     // Starts on branch A (B[pp];W[dd]) — path length 5 (root + 4 plies).
@@ -112,7 +113,7 @@ describe('useAnalysisTimeline — branch-range memory (Candidate C keying)', () 
   it('extending the mainline (no fork revisited) preserves the prior range, clamped (regression guard)', async () => {
     const { boardId } = setup('(;FF[4]GM[1]SZ[19];B[pd];W[dp];B[pp])');
     const variationPath = useVariationPath(() => boardId);
-    const timeline = withSetup(() => useAnalysisTimeline(variationPath, boardId));
+    const timeline = withSetup(() => useAnalysisTimeline(variationPath, boardId, () => activeAnalysisViewContext.value));
     await flushPromises();
 
     // Default fit-to-path seed over the initial 4-node path.

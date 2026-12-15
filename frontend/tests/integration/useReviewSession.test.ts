@@ -113,7 +113,11 @@ import {
 } from '../fakes/analysis-service';
 import { resetFakeAnalysisPersistenceService } from '../fakes/analysis-persistence-service';
 import { ledger } from '../../src/state/analysis-ledger';
-import { activeAnalysisKeys } from '../../src/state/analysis-config';
+import {
+  activeAnalysisKeys,
+  deriveAnalysisViewContext,
+  deriveReviewCardAnalysisViewDescriptor,
+} from '../../src/state/analysis-config';
 import {
   setVisitsLerpA,
   setVisitsLerpB,
@@ -582,6 +586,58 @@ describe('useReviewSession.processUserMove — query-refused recovery (the wedge
 });
 
 describe('useReviewSession.processUserMove — happy path', () => {
+  it('dispatches the card-recorded analysis descriptor and waits on its paired ledger identity', async () => {
+    const board = createInitialBoard();
+    addBoard(board);
+    const boardId: BoardId = board.id;
+    const cardConfig = {
+      bindings: { state_fns: { 'Saved Card': 'saved_state' } },
+      symbols: {},
+      parameters: {},
+    };
+    const cardOverrides = { reportAnalysisWinratesAs: 'WHITE' };
+    const card = makeReviewCard({
+      id: 47 as CardId,
+      numMoves: 1,
+      gradingParameter: {
+        data: {
+          analysis_config: cardConfig,
+          overrideSettings: cardOverrides,
+        },
+      },
+    });
+    mutateReviewSession(boardId, draft => {
+      draft.status = 'AWAITING_MOVE';
+      draft.queue = [card];
+      draft.currentIndex = 0;
+      draft.startingNodeId = board.rootNodeId;
+    });
+
+    const descriptor = deriveReviewCardAnalysisViewDescriptor(card);
+    const viewContext = deriveAnalysisViewContext(descriptor);
+    if (viewContext.kind !== 'ready') throw new Error(viewContext.reason);
+    ledger.recordEnrichment(viewContext.enrichedKey, board.rootNodeId, {
+      black: { deltas: { '0': 0.92 } },
+      white: { deltas: { '0': 0.92 } },
+    });
+    vi.mocked(waitForAnalysis).mockResolvedValue(makeAnalysisPacket({ turnNumber: 1, delta: 0.92 }));
+
+    const boardIdRef = ref<BoardId | null>(boardId);
+    const session = useReviewSession(boardIdRef);
+    await session.processUserMove(3, 3);
+
+    const queryCall = fakeAnalysisService.analyzeRange.mock.calls[0];
+    expect(queryCall?.[7]).toEqual(descriptor);
+    expect(waitForAnalysis).toHaveBeenNthCalledWith(
+      1,
+      viewContext.rawKey,
+      board.rootNodeId,
+      0,
+      expect.objectContaining({ timeoutMs: expect.any(Number) }),
+    );
+    expect(session.feedback.value?.visitRatio).toBe(0.92);
+  });
+
   it('records the analysis delta on a non-final move and returns to AWAITING_MOVE', async () => {
     const board = createInitialBoard();
     addBoard(board);
