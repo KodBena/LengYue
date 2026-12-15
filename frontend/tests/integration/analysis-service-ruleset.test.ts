@@ -41,13 +41,22 @@ vi.mock('../../src/services/analysis-persistence-service', async () => {
 });
 
 import { loadSgf } from '../../src/engine/sgf-loader';
-import { addBoard, resetWorkspace, store } from '../../src/store';
+import { addBoard, mutateReviewSession, resetWorkspace, store } from '../../src/store';
 import { createInitialBoard } from '../../src/store/board-factory';
 import { analysisService } from '../../src/services/analysis-service';
 import { readyBoardAnalysisViewContext } from '../fakes/analysis-view-context';
 import { getActiveVariationPath } from '../../src/engine/util';
 import { resetFakeAnalysisPersistenceService } from '../fakes/analysis-persistence-service';
-import type { BoardId, BoardState, RootedPath } from '../../src/types';
+import type {
+  BoardId,
+  BoardState,
+  RootedPath,
+  CardId,
+  CardDisplayOrdinal,
+  CardPublicId,
+  ContentHash,
+  ReviewCard,
+} from '../../src/types';
 
 interface SentQuery {
   readonly id?: string;
@@ -183,6 +192,80 @@ describe('AnalysisService ruleset wire assembly (analyzeRange)', () => {
     expect(ws.analysisQueries()[0].rules).toBe('tromp-taylor');
   });
 });
+
+
+  it('uses the saved card descriptor for a one-shot query even when the live profile diverges', () => {
+    const board = createInitialBoard();
+    addBoard(board);
+    const ws = MockWebSocket.last!;
+
+    const savedConfig = {
+      bindings: { state_fns: { 'Card A': 'card_state' } },
+      symbols: {},
+      parameters: {},
+    };
+    const savedOverrides = { reportAnalysisWinratesAs: 'WHITE' };
+    const card: ReviewCard = {
+      id: 700 as CardId, // Fixed domain id minted only for this fixture.
+      displayOrdinal: 700 as CardDisplayOrdinal, // Fixture-local display ordinal.
+      publicId: 'review-card-700' as CardPublicId, // Fixture-local opaque public handle.
+      canonicalContent: '(;FF[4]GM[1]SZ[19])',
+      contentHash: '0'.repeat(64) as ContentHash, // Valid-shaped fixed test digest.
+      numMoves: 1,
+      model: { alpha: 4, beta: 4, t: 1 },
+      lastReviewedAt: null,
+      numReviews: 0,
+      suspended: false,
+      defaultVisits: 100,
+      gamma: 0.9,
+      gradingParameter: {
+        data: {
+          analysis_config: savedConfig,
+          overrideSettings: savedOverrides,
+        },
+      },
+      tags: [],
+    };
+
+    // Deliberately diverge the live engine settings from this card's snapshot.
+    store.profile.settings.engine.katago.overrideSettings = {
+      reportAnalysisWinratesAs: 'BLACK',
+    };
+    const environment = store.profile.settings.engine.katago.analysis_env;
+    const activePalette = environment.palettes.find(palette => palette.id === environment.activePaletteId)
+      ?? environment.palettes[0];
+    if (!activePalette) throw new Error('test profile has no active palette fixture');
+    activePalette.state_fns = { 'Profile B': 'profile_state' };
+
+    mutateReviewSession(board.id, draft => {
+      draft.status = 'FINISHED';
+      draft.queue = [card];
+      draft.currentIndex = 0;
+    });
+
+    const context = readyBoardAnalysisViewContext(board.id);
+    expect(context.descriptor.kind).toBe('card');
+    expect(context.analysisConfig).toEqual(savedConfig);
+    expect(context.engineOverrides).toEqual(savedOverrides);
+
+    const queryId = analysisService.analyzeActiveNode(context, 'analyze', 100);
+    expect(queryId).not.toBeNull();
+
+    const sent = ws.analysisQueries()[0];
+    expect(sent).toBeDefined();
+    expect(sent.analysis_config).toEqual(savedConfig);
+    expect(sent.overrideSettings).toEqual(savedOverrides);
+    expect(sent.analysis_config).not.toEqual({
+      bindings: {
+        delta_fn: activePalette.delta_fn,
+        state_fns: { 'Profile B': 'profile_state' },
+        summary_fn: activePalette.summary_fn,
+      },
+      parameters: environment.parameters,
+      symbols: environment.symbols,
+    });
+  });
+
 
 describe('AnalysisService ruleset wire assembly — fresh (non-SGF) board', () => {
   // A board minted by createInitialBoard (the "New Game" path, not an
