@@ -47,11 +47,15 @@ import { store } from '../store';
 import type {
   RawKey,
   EnrichedKey,
+  BoardId,
   CardId,
+  ReviewSessionData,
   AnalysisViewDescriptor,
   AnalysisQueryDescriptor,
   AnalysisViewContext,
   ReadyAnalysisViewContext,
+  ReadyBoardAnalysisViewContext,
+  BoardAnalysisViewContext,
 } from '../types';
 
 const qeubo = useQeubo();
@@ -354,3 +358,80 @@ export const activeAnalysisKeys = computed(() => ({
   rawKey: activeAnalysisViewContext.value.rawKey,
   enrichedKey: activeAnalysisViewContext.value.enrichedKey,
 }));
+
+
+/**
+ * Project one board's review-session state into the descriptor that owns its
+ * analysis identity. This is the single selector shared by board readers and
+ * every query producer; consumers must not independently inspect review state.
+ */
+function descriptorForReviewSession(review: ReviewSessionData): AnalysisViewDescriptor {
+  switch (review.status) {
+    case 'IDLE':
+      return { kind: 'active' };
+    case 'LOADING':
+      return {
+        kind: 'unavailable',
+        reason: 'The review session is loading its current card.',
+      };
+    case 'AWAITING_MOVE':
+    case 'ANALYZING':
+    case 'FINISHED':
+    case 'REVIEWED': {
+      const card = review.queue[review.currentIndex];
+      if (!card) {
+        return {
+          kind: 'unavailable',
+          reason: 'The review session has no current card.',
+        };
+      }
+      return deriveReviewCardAnalysisViewDescriptor(card);
+    }
+    default: {
+      const exhaustive: never = review.status;
+      return exhaustive;
+    }
+  }
+}
+
+/**
+ * Resolve the complete analysis identity for a board. This is the only
+ * board→descriptor selection boundary: no review row / IDLE means active
+ * profile; a settled review row means its current card; transient or malformed
+ * review state is unavailable rather than an ambient-profile fallback.
+ */
+export function deriveBoardAnalysisViewContext(
+  boardId: BoardId | null,
+): BoardAnalysisViewContext {
+  if (boardId === null) {
+    return {
+      kind: 'unavailable',
+      boardId: null,
+      reason: 'No board is selected.',
+    };
+  }
+
+  const review = store.session.reviews[boardId];
+  const descriptor: AnalysisViewDescriptor = review
+    ? descriptorForReviewSession(review)
+    : { kind: 'active' };
+  return {
+    ...deriveAnalysisViewContext(descriptor),
+    boardId,
+  };
+}
+
+/**
+ * Re-resolve a query's captured descriptor for restart. Active descriptors
+ * pick up current profile/model settings; card descriptors retain the exact
+ * persisted card config/overrides while resolving the current selected model.
+ */
+export function deriveBoardAnalysisViewContextFromDescriptor(
+  boardId: BoardId,
+  descriptor: AnalysisQueryDescriptor,
+): ReadyBoardAnalysisViewContext {
+  return {
+    ...deriveAnalysisViewContext(descriptor),
+    boardId,
+  };
+}

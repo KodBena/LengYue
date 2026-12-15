@@ -41,7 +41,7 @@ import {
   type QueryId,
   type NodeId,
   type GameNode,
-  type AnalysisQueryDescriptor,
+  type ReadyBoardAnalysisViewContext,
 } from '../types';
 import { asQueryId } from './query-id';
 import { moveToKataCoord, getActiveVariationPath, getBoardSize, getKomi, getInitialStones, getInitialPlayer, getRulesetResolution, pathHasMidTreeSetup } from '../engine/util';
@@ -77,11 +77,7 @@ import { ledger } from '../state/analysis-ledger';
 import { stabilityTrajectoryStore } from '../state/stability-trajectory-store';
 import { analysisPersistenceService } from './analysis-persistence-service';
 import {
-  compileAnalysisConfig,
-  compileEngineOverrides,
-  deriveAnalysisKeys,
-  activeAnalysisKeys,
-  deriveAnalysisViewContext,
+  deriveBoardAnalysisViewContextFromDescriptor,
 } from '../state/analysis-config';
 import { KATAGO_WS_URL } from '../config/env';
 import {
@@ -683,17 +679,18 @@ export class AnalysisService {
     pushSystemMessage('warning', i18n.global.t('analysis.midTreeSetupDropped'));
   }
 
-  public analyzeFullGame(boardId: BoardId, visits: number): QueryId | null {
+  public analyzeFullGame(viewContext: ReadyBoardAnalysisViewContext, visits: number): QueryId | null {
+    const boardId = viewContext.boardId;
     const board = store.boards.find(b => b.id === boardId);
     if (!board || store.engine.status !== 'connected') return null;
     // Root→leaf is the genuine shape here: "analyze the full game"
     // means the whole active line, not just up to the cursor.
     const fullPath = getActiveVariationPath(board);
-    return this.analyzeRange(boardId, fullPath, 0, fullPath.length - 1, visits);
+    return this.analyzeRange(viewContext, fullPath, 0, fullPath.length - 1, visits);
   }
 
   public analyzeRange(
-    boardId: BoardId,
+    viewContext: ReadyBoardAnalysisViewContext,
     // `RootedPath` (not bare NodeId[]): this method genuinely accepts
     // either root-anchored shape — full-game / timeline callers pass
     // root→leaf, the review session passes root→current — and the
@@ -706,8 +703,8 @@ export class AnalysisService {
     visits: number,
     forReview: boolean = false,
     isRealtime: boolean = true,
-    viewDescriptor: AnalysisQueryDescriptor = { kind: 'active' },
   ): QueryId | null {
+    const boardId = viewContext.boardId;
     const board = store.boards.find(b => b.id === boardId);
     if (!board || store.engine.status !== 'connected') return null;
     if (fullPath.length === 0 || endTurn < startTurn) return null;
@@ -771,18 +768,17 @@ export class AnalysisService {
     ).sort((a, b) => a - b);
     const queryId = asQueryId(`range-${boardId}-${Date.now()}`);
 
-    // Resolve the complete descriptor once at query construction. This same
-    // constructor supplies the view consumers' raw/enriched keys and state
-    // series seeds; the descriptor is retained below so a restart re-resolves
-    // the live SELECTOR model without losing card-recorded settings.
-    const viewContext = deriveAnalysisViewContext(viewDescriptor);
-    if (viewContext.kind !== 'ready') return null;
+    // The caller must pass the board's resolved identity. The same context
+    // drives the board readers, raw/enriched ledger buckets, and wire config;
+    // no ambient profile lookup or detached override path exists here.
     const {
       analysisConfig: analysis_config,
       engineOverrides: overrideSettings,
       rawKey,
       enrichedKey,
+      model: resolvedModel,
     } = viewContext;
+    const selectedModel = resolvedModel ?? null;
     // Resolve the framing the wire is about to ask KataGo for and
     // cache it on the active-query entry; `onAnalysisUpdate`
     // normalises every response packet through this value before
@@ -866,7 +862,6 @@ export class AnalysisService {
       stencilTruncationThreshold: store.profile.settings.engine.katago.stencilTruncationThreshold,
       adaptiveReevaluate: store.profile.settings.engine.katago.adaptiveReevaluate,
     });
-    const selectedModel = store.engine.selectedModel;
     // `reportDuringSearchEvery` is the wire signal for "stream me
     // during-search packets every N seconds." Caller-controlled via
     // `isRealtime`: callers that only read the final packet (review
@@ -954,7 +949,8 @@ export class AnalysisService {
       queryId,
       () => {
         this.stopQuery(queryId);
-        this.analyzeRange(boardId, fullPath, startTurn, endTurn, visits, forReview, isRealtime, viewDescriptor);
+        const restartContext = deriveBoardAnalysisViewContextFromDescriptor(boardId, viewContext.descriptor);
+        this.analyzeRange(restartContext, fullPath, startTurn, endTurn, visits, forReview, isRealtime);
       },
     );
     this.indexQueryOnBoard(boardId, queryId);
@@ -962,12 +958,11 @@ export class AnalysisService {
   }
 
   public analyzeActiveNode(
-    boardId: BoardId,
+    viewContext: ReadyBoardAnalysisViewContext,
     mode: 'ponder' | 'analyze',
     visits?: number,
-    configOverride?: Record<string, unknown>,
-    overrideSettingsOverride?: Record<string, unknown>,
   ): QueryId | null {
+    const boardId = viewContext.boardId;
     const board = store.boards.find(b => b.id === boardId);
     if (!board || store.engine.status !== 'connected') return null;
 
@@ -1037,19 +1032,17 @@ export class AnalysisService {
     const initialPlayer = getInitialPlayer(board);
 
     const queryId = asQueryId(`${mode}-${boardId}-${Date.now()}`);
-    // See analyzeRange above for the configOverride-vs-live rationale.
-    const hasConfigOverride = configOverride !== undefined;
-    const analysis_config = configOverride ?? compileAnalysisConfig();
-    const overrideSettings = hasConfigOverride
-      ? overrideSettingsOverride
-      : compileEngineOverrides();
-    // See analyzeRange above for the SELECTOR-model hash rationale.
-    const keys = hasConfigOverride
-      ? deriveAnalysisKeys(
-          analysis_config, overrideSettings, store.engine.selectedModel ?? undefined,
-        )
-      : activeAnalysisKeys.value;
-    // See analyzeRange above for the framing-resolution rationale.
+    // The supplied board context is the identity authority for this query
+    // just as it is for range queries and board readers. The old optional
+    // override path and ambient-key fallback were a second SSOT.
+    const {
+      analysisConfig: analysis_config,
+      engineOverrides: overrideSettings,
+      rawKey,
+      enrichedKey,
+      model: resolvedModel,
+    } = viewContext;
+    const selectedModel = resolvedModel ?? null;
     const framing = resolveWinrateFraming(overrideSettings);
 
     // Snapshot the ponder ceiling at query-start so a mid-query
@@ -1063,7 +1056,7 @@ export class AnalysisService {
     // Single-turn query (`analyzeTurns: [moves.length]`, see below),
     // so the natural-completion threshold is 1 — the first
     // authoritative final reaps the restart thunk.
-    this.activeQueries.set(queryId, { boardId, mode, turnToNodeId, rawKey: keys.rawKey, enrichedKey: keys.enrichedKey, framing, startedAt: performance.now(), ponderCeiling, analyzedTurnCount: 1, finalizedTurns: new Set() });
+    this.activeQueries.set(queryId, { boardId, mode, turnToNodeId, rawKey, enrichedKey, framing, startedAt: performance.now(), ponderCeiling, analyzedTurnCount: 1, finalizedTurns: new Set() });
 
     // Queue telemetry — single-turn entry. For ponder, the per-turn
     // visit budget is the ponderMaxVisits ceiling; for analyze, the
@@ -1127,7 +1120,6 @@ export class AnalysisService {
       stencilTruncationThreshold: store.profile.settings.engine.katago.stencilTruncationThreshold,
       adaptiveReevaluate: store.profile.settings.engine.katago.adaptiveReevaluate,
     });
-    const selectedModel = store.engine.selectedModel;
     // Assembled WITHOUT the `model` leg — the routing decision is the
     // finalizeAnalysisRouting seam's alone (query-routing.ts), applied
     // at the subscribe call below.
@@ -1198,7 +1190,8 @@ export class AnalysisService {
       queryId,
       () => {
         this.stopQuery(queryId);
-        this.analyzeActiveNode(boardId, mode, visits, configOverride, overrideSettingsOverride);
+        const restartContext = deriveBoardAnalysisViewContextFromDescriptor(boardId, viewContext.descriptor);
+        this.analyzeActiveNode(restartContext, mode, visits);
       },
     );
     this.indexQueryOnBoard(boardId, queryId);

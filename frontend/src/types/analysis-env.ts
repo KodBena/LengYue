@@ -14,7 +14,7 @@
  * License: Public Domain (The Unlicense)
  */
 
-import type { CardId, EnrichedKey, RawKey } from './ids';
+import type { BoardId, CardId, EnrichedKey, RawKey } from './ids';
 
 // AnalysisPalette is mutated through the PaletteEditor.
 //
@@ -112,3 +112,22 @@ export interface UnavailableAnalysisViewContext {
 export type AnalysisViewContext =
   | ReadyAnalysisViewContext
   | UnavailableAnalysisViewContext;
+
+
+/**
+ * A resolved analysis identity owned by one board. The board id and the
+ * descriptor/key tuple travel together so a query cannot be constructed
+ * with a detached or ambient cache identity.
+ */
+export type ReadyBoardAnalysisViewContext = ReadyAnalysisViewContext & {
+  readonly boardId: BoardId;
+};
+
+/** An unavailable board view is explicit and cannot be submitted to a query. */
+export type UnavailableBoardAnalysisViewContext = UnavailableAnalysisViewContext & {
+  readonly boardId: BoardId | null;
+};
+
+export type BoardAnalysisViewContext =
+  | ReadyBoardAnalysisViewContext
+  | UnavailableBoardAnalysisViewContext;
