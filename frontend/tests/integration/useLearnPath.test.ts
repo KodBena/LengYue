@@ -44,14 +44,10 @@ vi.mock('../../src/services/backend-service', async () => {
 });
 
 // Commission ledger row 881 (the walk drives the engine for an
-// unanalyzed position): `useLearnPath.ts` now calls
-// `analysisService.analyzeActiveNode` for the on-demand path, so the
-// engine-query machinery needs a fake here too — same pattern as
-// `useReviewSession.test.ts`. `waitForAnalysis` and the `ledger` it
-// reads are left REAL (not mocked): tests simulate "the engine
-// answered" by having the fake's `analyzeActiveNode` implementation
-// write the response into the real ledger, exactly like the real
-// wire path would via `onAnalysisUpdate`.
+// unanalyzed position): `useLearnPath.ts` calls the existing one-shot
+// query service. The ledger projection and query-scoped completion channel
+// remain REAL for this test: the fake updates the former and asynchronously
+// publishes the exact dispatched query packet on the latter.
 vi.mock('../../src/services/analysis-service', async () => {
   const { fakeAnalysisService } = await import('../fakes/analysis-service');
   return { analysisService: fakeAnalysisService };
@@ -71,10 +67,15 @@ import {
 } from '../../src/composables/cards/useLearnPath';
 import { getSelectedNodeIds } from '../../src/composables/cards/mint-selection';
 import { fakeBackendService, resetFakeBackendService } from '../fakes/backend-service';
-import { fakeAnalysisService, resetFakeAnalysisService, FAKE_QUERY_ID } from '../fakes/analysis-service';
+import {
+  fakeAnalysisService,
+  resetFakeAnalysisService,
+  FAKE_QUERY_ID,
+  publishFakeQueryAnalysisPacket,
+} from '../fakes/analysis-service';
 import { recordKnownPosition, purgeKnownPositions } from '../../src/state/known-positions';
 import en from '../../src/locales/en.json';
-import type { BoardId, BoardState, CardId, CardLineageTree, CardPublicId, ContentHash, GameDisplayOrdinal, NodeId, QueryId, RawAnalysis, ReviewCard } from '../../src/types';
+import type { BoardId, BoardState, CardId, CardLineageTree, CardPublicId, ContentHash, GameDisplayOrdinal, NodeId, RawAnalysis, ReviewCard } from '../../src/types';
 
 const ANCHOR_CARD_ID = 1000 as CardId;
 const EXISTING_Q16_CARD_ID = 1001 as CardId;
@@ -620,13 +621,9 @@ describe('useLearnPath.explore — on-demand analysis (commission row 881)', () 
     const boardId = board.id as BoardId;
     mockDedupFakes([]);
 
-    // The fake IS the "engine": its analyzeActiveNode implementation
-    // writes the response into the real ledger — exactly what the
-    // production wire path (onAnalysisUpdate) would do — before
-    // returning the queryId. Because this happens synchronously and
-    // BEFORE `waitForAnalysis`'s own synchronous initial ledger check,
-    // the wait resolves immediately without ever needing its watcher —
-    // deterministic, no fake timers required.
+    // The fake is the engine: it updates the same merged-cache projection
+    // as production, then emits the query-scoped final on a microtask. The
+    // waiter subscribes synchronously after dispatch and before delivery.
     fakeAnalysisService.analyzeActiveNode.mockImplementation((viewContext, mode, visits) => {
       expect(viewContext.boardId).toBe(boardId);
       expect(mode).toBe('analyze');
@@ -636,10 +633,14 @@ describe('useLearnPath.explore — on-demand analysis (commission row 881)', () 
       // per-card override machinery (there's no card here yet to hold
       // one).
       expect(visits).toBe(store.profile.settings.minting.defaultVisits);
-      ledger.recordRaw(viewContext.rawKey, board.rootNodeId, rawWithMoves([
-        { move: 'D4', order: 0 },
-      ]));
-      return FAKE_QUERY_ID as QueryId;
+      const raw = rawWithMoves([{ move: 'D4', order: 0 }]);
+      ledger.recordRaw(viewContext.rawKey, board.rootNodeId, raw);
+      queueMicrotask(() => publishFakeQueryAnalysisPacket({
+        queryId: FAKE_QUERY_ID,
+        nodeId: board.rootNodeId,
+        raw: { ...raw, isDuringSearch: false },
+      }));
+      return FAKE_QUERY_ID;
     });
 
     const { explore } = useLearnPath();
@@ -733,7 +734,7 @@ describe('useLearnPath.explore — on-demand analysis (commission row 881)', () 
     // firing.
     fakeAnalysisService.analyzeActiveNode.mockImplementation(() => {
       closeBoard(boardId);
-      return FAKE_QUERY_ID as QueryId;
+      return FAKE_QUERY_ID;
     });
 
     const { explore } = useLearnPath();
@@ -854,18 +855,20 @@ describe('useLearnPath.explore — tree integrity (commission row 911, "variatio
       const live = store.boards.find(b => b.id === viewContext.boardId)!;
       const node = live.nodes[live.currentNodeId];
       const atMove = node.move && node.move.type === 'place' ? { x: node.move.x, y: node.move.y } : null;
-      // `waitForAnalysis` matches on `(nodeId, turnNumber)` — the raw
-      // packet's own `turnNumber` field must equal `countRealMoves`'s
-      // result at this node (both D4's and Q16's own positions are one
-      // real move from root: `turnNumber` 1) or the wait never resolves
-      // and rides the real 30s timeout instead of the deterministic
-      // microtask path this test needs.
+      // The raw packet's turnNumber must equal countRealMoves' result
+      // (both D4's and Q16's positions are one real move from root: turn 1),
+      // or the query/node/turn-scoped waiter will not settle.
       const raw = atMove && atMove.x === D4.x && atMove.y === D4.y
         ? rawWithMoves([{ move: C17.move, order: 0 }, { move: P9.move, order: 1 }])
         : rawWithMoves([]); // Q16 (and anything else): frontier, no further growth.
       raw.turnNumber = 1;
       ledger.recordRaw(viewContext.rawKey, live.currentNodeId, raw);
-      return FAKE_QUERY_ID as QueryId;
+      queueMicrotask(() => publishFakeQueryAnalysisPacket({
+        queryId: FAKE_QUERY_ID,
+        nodeId: live.currentNodeId,
+        raw: { ...raw, isDuringSearch: false },
+      }));
+      return FAKE_QUERY_ID;
     });
 
     const { explore } = useLearnPath();
@@ -946,7 +949,12 @@ describe('useLearnPath.explore — rawKey re-derived per query (fresh-context re
         ? rawWithMoves([{ move: 'D4', order: 0 }]) // root: single spine step
         : { ...rawWithMoves([]), turnNumber: 1 }; // D4's own position: frontier, ends the walk
       ledger.recordRaw(viewContext.rawKey, live.currentNodeId, raw);
-      return FAKE_QUERY_ID as QueryId;
+      queueMicrotask(() => publishFakeQueryAnalysisPacket({
+        queryId: FAKE_QUERY_ID,
+        nodeId: live.currentNodeId,
+        raw: { ...raw, isDuringSearch: false },
+      }));
+      return FAKE_QUERY_ID;
     });
 
     // Mid-walk settings change: fires between the root query settling

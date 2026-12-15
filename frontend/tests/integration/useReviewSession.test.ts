@@ -102,6 +102,7 @@ import { createInitialBoard } from '../../src/store/board-factory';
 import {
   AnalysisWaitError,
   waitForAnalysis,
+  type WaitForAnalysisRequest,
 } from '../../src/composables/analysis/wait-for-analysis';
 import {
   fakeBackendService,
@@ -110,6 +111,7 @@ import {
 import {
   fakeAnalysisService,
   resetFakeAnalysisService,
+  FAKE_QUERY_ID,
 } from '../fakes/analysis-service';
 import { resetFakeAnalysisPersistenceService } from '../fakes/analysis-persistence-service';
 import { ledger } from '../../src/state/analysis-ledger';
@@ -664,10 +666,12 @@ describe('useReviewSession.processUserMove — happy path', () => {
     expect(queryCall?.[0]).toEqual(viewContext);
     expect(waitForAnalysis).toHaveBeenNthCalledWith(
       1,
-      viewContext.rawKey,
-      board.rootNodeId,
-      0,
-      expect.objectContaining({ timeoutMs: expect.any(Number) }),
+      expect.objectContaining({
+        queryId: FAKE_QUERY_ID,
+        nodeId: board.rootNodeId,
+        turnNumber: 0,
+        timeoutMs: expect.any(Number),
+      }),
     );
     expect(session.feedback.value?.visitRatio).toBe(0.92);
   });
@@ -1241,9 +1245,9 @@ describe('useReviewSession — abort cleanup', () => {
    */
   function abortableMock(): { aborted: () => boolean } {
     let abortFired = false;
-    const impl = (_h: unknown, _n: unknown, _t: unknown, options: { signal?: AbortSignal }) => {
+    const impl = (request: WaitForAnalysisRequest) => {
       return new Promise<never>((_resolve, reject) => {
-        options.signal?.addEventListener('abort', () => {
+        request.signal?.addEventListener('abort', () => {
           abortFired = true;
           reject(new AnalysisWaitError('aborted'));
         });

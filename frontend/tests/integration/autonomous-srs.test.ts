@@ -142,7 +142,7 @@ function makePacket(opts: { turnNumber: number; delta?: number }): KataAnalysisR
  * enrichment store (keyed by `enrichedKey`), not from the raw return.
  */
 function resolveWaitSeedingDelta(delta: number): void {
-  vi.mocked(waitForAnalysis).mockImplementation(async (_rawKey, nodeId) => {
+  vi.mocked(waitForAnalysis).mockImplementation(async ({ nodeId }) => {
     ledger.recordEnrichment(activeAnalysisKeys.value.enrichedKey, nodeId, {
       black: { deltas: { '0': delta } },
       white: { deltas: { '0': delta } },
@@ -354,7 +354,7 @@ describe('runAutonomousDriver — session timeout', () => {
 
     // Card 0: waitForAnalysis rejects (timeout). Card 1: succeeds.
     let cardCount = 0;
-    vi.mocked(waitForAnalysis).mockImplementation(async (_rawKey, nodeId) => {
+    vi.mocked(waitForAnalysis).mockImplementation(async ({ nodeId }) => {
       // Each processUserMove calls waitForAnalysis twice (s_0 and s_1).
       // We want the FIRST card's pair to reject, the SECOND card's pair
       // to resolve. Switch on the call's call-count, not on the card

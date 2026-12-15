@@ -878,7 +878,8 @@ export function useReviewSession(
 
     let s_1_packet: RawAnalysis;
     try {
-      // Wait for BOTH s_0 and s_1 final (raw) packets. The proxy attaches
+      // Wait for BOTH s_0 and s_1 final raw packets from this exact
+      // `reviewQueryId`. The proxy attaches
       // the per-move delta to whichever packet on the analyzed range
       // it chose — most often the s_0 packet (the position the move
       // was played FROM, since the delta_fn references `x[0]` = the
@@ -888,16 +889,22 @@ export function useReviewSession(
       // that's about to land on s_0. Promise.all rejects on the first
       // failure (timeout / abort), preserving the existing catch
       // handling. The fuzzing harness in `tests/e2e/` reproducibly
-      // surfaces this race when only s_1 is awaited. The wait keys by
-      // `rawKey` (the raw final packet is the existence/settle anchor and
-      // carries `moveInfos` for the best-move follow-through below); the
+      // surfaces this race when only s_1 is awaited. Completion is scoped
+      // by `reviewQueryId` plus each target `NodeId`/turn; `rawKey` remains
+      // the cache identity, not a correlation token. The raw final packet is
+      // the existence/settle anchor and carries `moveInfos` for the best-move
+      // follow-through below; the
       // per-move delta is read from the enrichment store. Both halves are
       // recorded in the same `onAnalysisUpdate` tick, so the enrichment is
       // present once the raw final has settled.
-      const waitOpts = { timeoutMs: KATAGO_ANALYSIS_TIMEOUT_MS, signal: controller.signal };
+      const waitOpts = {
+        queryId: reviewQueryId,
+        timeoutMs: KATAGO_ANALYSIS_TIMEOUT_MS,
+        signal: controller.signal,
+      };
       const [, s1] = await Promise.all([
-        waitForAnalysis(keys.rawKey, s_0_id, s_0_idx, waitOpts),
-        waitForAnalysis(keys.rawKey, s_1_id, s_1_idx, waitOpts),
+        waitForAnalysis({ ...waitOpts, nodeId: s_0_id, turnNumber: s_0_idx }),
+        waitForAnalysis({ ...waitOpts, nodeId: s_1_id, turnNumber: s_1_idx }),
       ]);
       s_1_packet = s1;
     } catch (err) {

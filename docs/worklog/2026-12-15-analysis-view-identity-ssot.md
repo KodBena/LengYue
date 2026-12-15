@@ -119,3 +119,43 @@ I haven't confirmed that review boards can reach this state in practice. It is w
 ````
  
 License: Public Domain (The Unlicense).
+
+
+---
+
+## Follow-on — query-scoped analysis waits (#586)
+
+- **Date:** 2026-12-15
+- **Branch:** `fix/586-query-scoped-analysis-wait`
+- **Base:** `main` at `d24e5b9099630f3bbcf8b19f8a8130b0ab517201` (PR #590 merge commit)
+- **Issue:** [#586 — Bind analysis waits to the query that was actually dispatched](https://github.com/KodBena/LengYue/issues/586)
+
+### Defect analysis (ADR-0000 / ADR-0012)
+
+**(a) Type that forecloses the defect class.** Completion evidence must be operation-scoped: a final packet carries the dispatch `QueryId`, target `NodeId`, and the final-only discriminant. A wait request requires the exact `QueryId` returned by dispatch. The shared `(RawKey, NodeId)` ledger cannot satisfy this contract because its visit-count merge is intentionally a display/cache projection and may reject a lower-visit packet from a valid sibling query.
+
+**(b) Operational lapse.** `waitForAnalysis` observed that shared projection instead of the response stream for the query the caller had just dispatched. The per-query callback already carried the right identity, but the completion consumer did not.
+
+### Implementation
+
+- Added `QueryAnalysisChannel`, a non-buffering ephemeral fan-out keyed by `(QueryId, NodeId)`, with a type that admits only final packets and a terminal stop event. It retains no packets; listeners are released on resolution, timeout, abort, and `stopQuery`.
+- `AnalysisService` validates the wire response's echoed `id` against the callback's captured `QueryId` before re-branding and handling it. Every normalized final raw packet is published to the query-scoped channel independently of whether `ledger.recordRaw` accepts it.
+- Replaced the ledger watcher in `waitForAnalysis` with a required `WaitForAnalysisRequest` carrying `queryId`, `nodeId`, and `turnNumber`. Review grading and Learn Path pass the exact ID returned by their dispatch call. The merged ledger and its visit arbitration remain unchanged.
+- Added real-`AnalysisService` WebSocket regressions for all three interleavings from #586: Ponder preview wins the high-visit ledger slot before a lower-visit review final; Ponder final arrives before the review final; and the review final settles before later Ponder packets.
+
+### Verification / handoff
+
+The implementation was authored through the GitHub API because no local checkout/package environment was available in this execution. Therefore no local typecheck, lint, or Vitest run is claimed. The PR's hosted frontend static CI is the executable verification gate; report its exact result before treating this work as validated. The earlier #585 / PR #590 handoff above is historical; PR #590 has since merged at the base recorded here.
+
+
+### CI correction — first hosted run
+
+- **Run:** `frontend-static-ci #377` on the initial #591 head.
+- **Result:** 337 test files / 4,076 tests passed; the two new ledger-projection assertions failed at runtime because this test file had not imported the production `ledger` singleton. The query-scoped resolution assertions immediately before them had passed.
+- **Correction:** Import the same `ledger` singleton used by `AnalysisService`; do not construct a test-local ledger. Typecheck/lint/build had been skipped by the workflow after the test failure; they remain pending on the corrected head.
+
+### Corrected-head verification
+
+- **Run:** [`frontend-static-ci #378`](https://github.com/KodBena/LengYue/actions/runs/49647389763), commit `97683532f0d8fae411ad7dca42ee7fadb5c3d946).
+- **Conclusion:** success. The configured Vitest suite passed (338 files passed, 3 skipped; 4,078 tests passed, 8 skipped; 24.36 s). Typecheck, lint, and production build also passed.
+- **Disposition:** the ledger binding error from run #377 was confined to the two new test assertions and was corrected by importing the production singleton. No local execution is claimed; the full hosted gate is green on the corrected code head.

@@ -119,15 +119,18 @@
  * (`analysisService.analyzeActiveNode(viewContext, 'analyze', visits)` —
  * the same one-shot "deep-analyze-this-node" method the codebase
  * already has; never a parallel/bespoke engine client), then awaits
- * the SAME ledger entry (`rawKey`, `nodeId`, `turnNumber`) the walk's
- * own `ledger.getRaw` read already consults — `waitForAnalysis`
- * (`composables/analysis/wait-for-analysis.ts`), the same primitive
- * `useReviewSession.processUserTurn` uses to await a graded move's
- * analysis. Only once the wait settles does the walk rank
- * `moveInfos` and continue descending — the existing ranking law
- * (row 706) is unchanged; it now sometimes runs against a packet that
- * just landed instead of one already in the ledger.
- *
+ * a final packet tagged with the exact `QueryId` returned by dispatch
+ * and target `NodeId` — never by observing the shared
+ * `(RawKey, NodeId)` ledger slot. `waitForAnalysis` is the same
+ * primitive `useReviewSession.processUserTurn` uses to await a graded
+ * move's analysis. It settles only on this query's own final for the
+ * requested node/turn, even when a sibling query's higher-visit packet
+ * wins ledger arbitration. A query stopped before its final is surfaced
+ * as a stopped wait, rather than left pending until the timeout. Only once
+ * the wait settles does the walk rank `moveInfos` and continue descending —
+ * the existing ranking law (row 706) is unchanged; it now sometimes runs
+ * against a packet that just landed instead of one already in the ledger.
+
  * **Visit-count governance (the card-visit-count override machinery
  * does NOT apply here — finding, not an assumption).** The review
  * session's per-card visit budget
@@ -558,14 +561,13 @@ type OnDemandAnalysisResult =
  * already sitting there by construction — see `walk()`'s call site)
  * through the EXISTING one-shot engine-query machinery
  * (`analysisService.analyzeActiveNode`, mode `'analyze'` — never a
- * parallel/bespoke client), then awaits the SAME ledger entry the
- * walk's own `ledger.getRaw` read consults. Always releases the
- * engine-side query bookkeeping (`stopQuery`) in a `finally`,
- * regardless of how the wait settles — mirrors
- * `useReviewSession.processUserTurn`'s own
- * request/wait/release shape. See the module header's "On-demand
- * analysis" section for the full design (visit-count governance,
- * pacing, cancellation).
+ * parallel/bespoke client), then awaits a final packet belonging to that
+ * exact QueryId and NodeId, independently of the visit-arbitrated ledger.
+ * Always releases the engine-side query bookkeeping (`stopQuery`) in a
+ * `finally`, regardless of how the wait settles — mirrors
+ * `useReviewSession.processUserTurn`'s own request/wait/release shape.
+ * See the module header's "On-demand analysis" section for the full design
+ * (visit-count governance, pacing, cancellation).
  */
 async function requestOnDemandAnalysis(
   viewContext: ReadyBoardAnalysisViewContext,
@@ -583,7 +585,10 @@ async function requestOnDemandAnalysis(
     return { kind: 'refused' };
   }
   try {
-    const raw = await waitForAnalysis(viewContext.rawKey, nodeId, turnNumber, {
+    const raw = await waitForAnalysis({
+      queryId,
+      nodeId,
+      turnNumber,
       timeoutMs: KATAGO_ANALYSIS_TIMEOUT_MS,
       signal,
     });
