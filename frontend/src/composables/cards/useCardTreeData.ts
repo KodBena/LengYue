@@ -492,7 +492,7 @@ export function useCardTreeData(boardIdRef: Ref<BoardId | null>): CardTreeData {
   ): Promise<void> {
     const slotAtStart = getBoardCardTree(id);
     if (!slotAtStart) return;
-    const grouped: ResolveRootsResult = await backendService.resolveRoots(matchedIds);
+    const grouped: ResolveRootsResult = await backendService.resolveRoots([...matchedIds]);
     if (grouped.unmatchedCardIds.length > 0) {
       console.warn(
         '[useCardTreeData] resolve-roots reported unmatched ids:',
