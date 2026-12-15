@@ -6,12 +6,12 @@
 - **Branch:** `fix/issue-585-card-analysis-view-context`
 - **Base:** `main` at `9fea443d63103ccc89815608d3b58ffc1f528b24`
 - **Original #585 implementation head:** `04e1754cba401aa24bdd694e05e1af12d8bdf2fb`
-- **Current code head before this worklog update:** `c9eb90a6d48d447cc33b7313b271385c1ee6781f`
+- **Current code head before this worklog update:** `e463c93016a9aae19c3ea172c8abbf39bb99be2f`
 - **PR:** [#590](https://github.com/KodBena/LengYue/pull/590), draft, open, unmerged; preserve the maintainer testing gate.
 - **Scope:** close the second query-builder gap and every identified board-scoped producer/reader shortcut that could independently select the active-profile analysis identity.
 - **Core invariant:** one resolved `BoardAnalysisViewContext` (board id + descriptor + raw/enriched keys + saved/live config + engine overrides + seed names + selected model) is the identity authority for every board query producer and reader. Neither `analyzeRange` nor `analyzeActiveNode` may synthesize ambient identity or accept detached config overrides.
 - **Do not:** make `RawKey` palette-dependent; merge the raw/enriched namespaces; add review-only guards while leaving a parallel query path; change proxy/backend.
-- **Current verification:** hosted frontend static CI run #371 passed on `c64030537f7fb8195c0838d363407d9356fd6bd3` (full suite, both VM User Timing checks, request-counter contract, typecheck, lint, production build). Run #372 is in progress on the later `c9eb90a6...` head, which adds the malformed-card dispatch regression. Do not call the post-regression head green until #372 has completed successfully.
+- **Current verification:** hosted frontend static CI run [#374](https://github.com/KodBena/LengYue/actions/runs/49618071399) passed on `e463c93016a9aae19c3ea172c8abbf39bb99be2f` (full suite, both VM User Timing checks, request-counter contract, typecheck, lint, production build). The current follow-up commit after this verification is documentation-only.
 - **Local verification:** no local checkout or package environment was available in this execution; hosted CI is the recorded executable verification.
 
 ## ADR-0000 disposition
@@ -49,7 +49,10 @@ Review comment: [#7744246352](https://github.com/KodBena/LengYue/pull/590#issuec
 - **2026-12-15 — remaining producer/reader migration.** Migrated timeline queries, ponder keybinding, Follow Me, Learn Path on-demand query/wait, performance scenarios, ToolbarEngineMetrics, and board/chart readers. Reader hook signatures and overlay props now require `BoardAnalysisViewContext`.
 - **2026-12-15 — regression coverage.** Migrated service fakes and service tests to the required context. Added a real one-shot service regression proving saved-card wire config/overrides and response ledger write use the card key rather than the live profile key. Added malformed-card no-dispatch/no-move regression.
 - **2026-12-15 — hosted CI.** Run [#371](https://github.com/KodBena/LengYue/actions/runs/49615793857) passed on `c640305`: VM-thread and VM-fork User Timing checks, request-counter contract, full configured Vitest suite, typecheck, lint, production build. Later malformed-card regression is on `c9eb90a`; run #372 was in progress at the time of this update.
-- **Next:** wait for #372's completed result, update this worklog with the final head and exact outcome, then hand the still-draft PR to the maintainer for manual testing. Do not merge until the maintainer approves. Do not start #586 before #585 has been tested and merged.
+
+- **2026-12-15 — malformed-card regression CI correction.** Run [#372](https://github.com/KodBena/LengYue/actions/runs/49616634738) reached the full suite and failed only because the new test read `store.engine.messages[messagesBefore]` as though pushes appended. The sink prepends new messages, so that index referred to an older warning; all behavioral assertions before it (no board move, no query dispatch, no wait) passed. The test now inspects `messages[0]`, the newest entry. Run [#374](https://github.com/KodBena/LengYue/actions/runs/49618071399) on `e463c93016a9aae19c3ea172c8abbf39bb99be2f` passed every configured check: both VM User Timing tests, request-counter contract, full Vitest (including malformed-card refusal), typecheck, lint, and production build.
+
+- **Next:** hand the still-draft PR to the maintainer for manual testing. Do not merge until the maintainer approves. Do not start #586 before #585 has been tested and merged.
 
 ## Environment limitation — doc-graph
 
