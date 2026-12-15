@@ -46,3 +46,18 @@
 4. Exercise a hard reload while a review session is active with the Cards/Forest surface not selected; verify root-owned canonical hydration restores `currentCard` before review actions proceed.
 5. Exercise the Browse-edit / active-review interleaving and verify `defaultVisits`, tags, grading configuration, review model, recall projection, and Grind threshold logic all read the same canonical record.
 6. Keep #587 open until the above verification and merge are complete. No PR merge is implied by this worklog.
+
+
+## Verification follow-up — hosted PR run passed
+
+The latest branch head `19f0192aa18262b63f5620910aa1702db4ea35bb` passed hosted `frontend-static-ci` run [#49673693195](https://github.com/KodBena/LengYue/actions/runs/49673693195):
+
+- Full configured Vitest suite: **339 files passed, 3 skipped; 4,099 tests passed, 8 skipped** (22.10 s).
+- `vue-tsc -b`: passed.
+- `npx eslint .`: passed.
+- Production build (`vue-tsc -b && vite build`): passed.
+- Focused vmThreads, vmForks, and request-counter contract checks: passed.
+
+The first hosted run found four integration regressions. They were not papered over: the canonical slot accessor was corrected to return the same reactive proxy as the reader; the card-record teardown effect is directly asserted at identity reset; the teardown completeness expectation now follows actual registration order; and the metadata test now establishes its card in the canonical owner before issuing a PATCH. The next run exposed a strict-union inference error in the stale-workspace fallback; the branch now explicitly types that result as `OperationResult<ReviewFeedback>`, and the latest run is green.
+
+No local test/build invocation or browser interaction was performed by this assistant. The remaining manual acceptance check is to restore an active review after a hard reload while a non-Cards panel is selected, then edit metadata in Browse while that review remains active and verify the review panel, overlays, visit budget, and Grind decision all read the same latest canonical record. Keep #587 open until that hands-on check and merge.
