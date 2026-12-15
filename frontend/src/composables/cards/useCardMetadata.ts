@@ -7,8 +7,10 @@
  * live in services and are called from composables, never from a component).
  * The PATCH result is committed through the workspace-scoped canonical
  * `CardId -> ReviewCard` owner. Callers express the mutation intent; they do
- * not reconcile private queue/tree snapshots. Publication is fenced against
- * a newer card revision or an identity reset during the request.
+ * not reconcile private queue/tree snapshots. The write is serialized per
+ * CardId and commits only its declared patch fields, preserving review state
+ * that changed independently while the request was pending. Identity resets
+ * fence the response.
  *
  * Domain band (ADR-0003): game-tree-coupled (B2) — speaks `CardId` /
  * `ReviewCard`, the card vocabulary, but no Go rules.
@@ -17,7 +19,11 @@
  */
 import { backendService } from '../../services/backend-service';
 import { learnTags } from './useTags';
-import { captureCardRecordSnapshot, publishFetchedCard } from '../../state/card-records';
+import {
+  captureCardRecordSnapshot,
+  commitCardMetadataPatch,
+  withCardRecordMutation,
+} from '../../state/card-records';
 import type { CardId, CardMetadataPatch, ReviewCard } from '../../types';
 
 export function useCardMetadata(): {
@@ -25,18 +31,21 @@ export function useCardMetadata(): {
 } {
   /** Persist a metadata patch; resolves to the updated card. */
   async function updateMetadata(cardId: CardId, patch: CardMetadataPatch): Promise<ReviewCard> {
-    const snapshot = captureCardRecordSnapshot([cardId]);
-    const updated = await backendService.updateCardMetadata(cardId, patch);
-    const publication = publishFetchedCard(snapshot, updated);
-    if (publication.kind === 'workspace-reset') {
-      throw new Error(
-        `Discarded metadata response for card ${cardId}: workspace changed while PATCH was in flight.`,
-      );
-    }
-    // Learn the canonical record's tags. A competing newer write may have
-    // superseded this response while it was in flight.
-    learnTags(publication.card.tags ?? []);
-    return publication.card;
+    const updated = await withCardRecordMutation(cardId, async () => {
+      const snapshot = captureCardRecordSnapshot([cardId]);
+      const serverCard = await backendService.updateCardMetadata(cardId, patch);
+      const publication = commitCardMetadataPatch(snapshot, patch, serverCard);
+      if (publication.kind === 'workspace-reset') {
+        throw new Error(
+          `Discarded metadata response for card ${cardId}: workspace changed while PATCH was in flight.`,
+        );
+      }
+      return publication.card;
+    });
+    // Learn the canonical record's tags. Other per-card writes are serialized
+    // with this PATCH and the owner publishes one complete current record.
+    learnTags(updated.tags ?? []);
+    return updated;
   }
   return { updateMetadata };
 }

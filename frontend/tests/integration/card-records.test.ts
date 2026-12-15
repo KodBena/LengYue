@@ -12,12 +12,13 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import {
   captureCardRecordSnapshot,
   clearAllCardRecords,
+  commitCardMetadataPatch,
   getCardRecord,
   publishFetchedCard,
   replaceCardRecord,
   updateCardReviewState,
 } from '../../src/state/card-records';
-import type { CardId, ReviewCard, ReviewStateChange } from '../../src/types';
+import type { CardId, CardMetadataPatch, ReviewCard, ReviewStateChange } from '../../src/types';
 
 // The test fixture mints one stable CardId at the typed boundary.
 const cardId = 41 as CardId;
@@ -70,6 +71,55 @@ describe('canonical card-record owner', () => {
 
     expect(publishFetchedCard(request, card())).toEqual({ kind: 'workspace-reset' });
     expect(getCardRecord(cardId)).toBeNull();
+  });
+
+  it('merges a PATCH write set into the current record without erasing a newer review result', () => {
+    const original = card();
+    replaceCardRecord(original);
+    const snapshot = captureCardRecordSnapshot([cardId]);
+    const latestReview = updateCardReviewState(cardId, {
+      model: { alpha: 9, beta: 6, t: 3 },
+      lastReviewedAt: new Date('2026-12-15T13:00:00.000Z'),
+      numReviews: 4,
+    });
+    const patch: CardMetadataPatch = { tags: ['patched'] };
+    const staleServerResponse = card({
+      tags: ['patched'],
+      model: original.model,
+      lastReviewedAt: original.lastReviewedAt,
+      numReviews: original.numReviews,
+    });
+
+    const publication = commitCardMetadataPatch(snapshot, patch, staleServerResponse);
+    expect(publication.kind).toBe('committed');
+    if (publication.kind !== 'committed') throw new Error('Expected metadata publication.');
+    expect(publication.card.tags).toEqual(['patched']);
+    expect(publication.card.model).toEqual(latestReview.model);
+    expect(publication.card.lastReviewedAt).toEqual(latestReview.lastReviewedAt);
+    expect(publication.card.numReviews).toBe(latestReview.numReviews);
+  });
+
+  it('merges grading_parameter.data at one level and preserves sibling keys', () => {
+    const original = card({
+      gradingParameter: { data: { analysis_config: { name: 'keep' }, default_visits: 1000 } },
+    });
+    replaceCardRecord(original);
+    const snapshot = captureCardRecordSnapshot([cardId]);
+    const patch: CardMetadataPatch = {
+      gradingParameterData: { default_visits: 3200 },
+    };
+    const serverResponse = card({
+      defaultVisits: 3200,
+      gradingParameter: { data: { analysis_config: { name: 'keep' }, default_visits: 3200 } },
+    });
+
+    const publication = commitCardMetadataPatch(snapshot, patch, serverResponse);
+    expect(publication.kind).toBe('committed');
+    if (publication.kind !== 'committed') throw new Error('Expected metadata publication.');
+    expect(publication.card.gradingParameter).toEqual({
+      data: { analysis_config: { name: 'keep' }, default_visits: 3200 },
+    });
+    expect(publication.card.defaultVisits).toBe(3200);
   });
 
   it('merges review-owned fields into the latest canonical metadata record', () => {

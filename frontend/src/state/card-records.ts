@@ -14,7 +14,7 @@
  */
 
 import { reactive } from 'vue';
-import type { CardId, ReviewCard, ReviewStateChange } from '../types';
+import type { CardId, CardMetadataPatch, ReviewCard, ReviewStateChange } from '../types';
 import { registerWorkspaceResetHandler } from '../store/teardown-registry';
 
 declare const cardRecordRevisionBrand: unique symbol;
@@ -43,12 +43,113 @@ export type CardRecordPublication =
 const records = reactive(new Map<CardId, VersionedCardRecord>());
 let revisionSequence = 0;
 let workspaceEpoch = 0;
+const mutationTails = new Map<CardId, Promise<void>>();
 
 function nextRevision(): CardRecordRevision {
   revisionSequence += 1;
   // The single constructor for the opaque revision brand; the runtime
   // counter is monotone and private to this owner.
   return revisionSequence as CardRecordRevision;
+}
+
+/**
+ * Serialize backend writes that mutate the same CardId. Metadata PATCH and
+ * review submission have overlapping write authority over the Ebisu fields
+ * when resetPrior is requested; the operation lock gives those writes one
+ * order before their canonical results are committed.
+ */
+export async function withCardRecordMutation<T>(
+  cardId: CardId,
+  operation: () => Promise<T>,
+): Promise<T> {
+  const predecessor = mutationTails.get(cardId) ?? Promise.resolve();
+  let release!: () => void;
+  const barrier = new Promise<void>(resolve => { release = resolve; });
+  const tail = predecessor.then(() => barrier);
+  mutationTails.set(cardId, tail);
+
+  await predecessor;
+  try {
+    return await operation();
+  } finally {
+    release();
+    if (mutationTails.get(cardId) === tail) mutationTails.delete(cardId);
+  }
+}
+
+/** Workspace-generation check for a review result obtained under a write lease. */
+export function updateCardReviewStateIfWorkspaceCurrent(
+  snapshot: CardRecordSnapshot,
+  cardId: CardId,
+  reviewState: ReviewStateChange,
+): CardRecordPublication {
+  if (snapshot.workspaceEpoch !== workspaceEpoch) {
+    return { kind: 'workspace-reset' };
+  }
+  return { kind: 'committed', card: updateCardReviewState(cardId, reviewState) };
+}
+
+/**
+ * Commit only the fields named by a successful metadata PATCH. Review state
+ * may have changed while the request was in flight; it remains current unless
+ * this PATCH explicitly requested resetPrior. Grading-parameter data retains
+ * the backend's one-level merge semantics.
+ */
+export function commitCardMetadataPatch(
+  snapshot: CardRecordSnapshot,
+  patch: CardMetadataPatch,
+  serverCard: ReviewCard,
+): CardRecordPublication {
+  if (snapshot.workspaceEpoch !== workspaceEpoch) {
+    return { kind: 'workspace-reset' };
+  }
+  const current = getCardRecord(serverCard.id);
+  if (!current) {
+    throw new Error(
+      `Cannot commit metadata PATCH: card ${serverCard.id} has no canonical record.`,
+    );
+  }
+
+  let gradingParameter = current.gradingParameter;
+  let defaultVisits = current.defaultVisits;
+  let gamma = current.gamma;
+  if (patch.gradingParameterData !== undefined) {
+    const rawData = current.gradingParameter?.data;
+    const currentData =
+      typeof rawData === 'object' && rawData !== null && !Array.isArray(rawData)
+        ? rawData
+        : {};
+    gradingParameter = {
+      ...(current.gradingParameter ?? {}),
+      data: { ...currentData, ...patch.gradingParameterData },
+    };
+    if (Object.prototype.hasOwnProperty.call(patch.gradingParameterData, 'default_visits')) {
+      defaultVisits = serverCard.defaultVisits;
+    }
+    if (Object.prototype.hasOwnProperty.call(patch.gradingParameterData, 'gamma')) {
+      gamma = serverCard.gamma;
+    }
+  }
+
+  return {
+    kind: 'committed',
+    card: replaceCardRecord({
+      ...current,
+      ...(patch.tags !== undefined ? { tags: serverCard.tags } : {}),
+      ...(patch.numMoves !== undefined ? { numMoves: serverCard.numMoves } : {}),
+      ...(patch.suspended !== undefined ? { suspended: serverCard.suspended } : {}),
+      ...(patch.gradingParameterData !== undefined
+        ? { gradingParameter, defaultVisits, gamma }
+        : {}),
+      ...(patch.resetPrior === true
+        ? {
+            model: serverCard.model,
+            lastReviewedAt: serverCard.lastReviewedAt,
+            numReviews: serverCard.numReviews,
+          }
+        : {}),
+    }),
+  };
 }
 
 /** Read the current canonical record; absence remains distinct from an empty card. */

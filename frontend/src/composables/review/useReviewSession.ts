@@ -51,7 +51,13 @@ import { backendService } from '../../services/backend-service';
 import { analysisService } from '../../services/analysis-service';
 import { ledger } from '../../state/analysis-ledger';
 import { deriveBoardAnalysisViewContext } from '../../state/analysis-config';
-import { getCardRecord, rememberCardIfAbsent, updateCardReviewState } from '../../state/card-records';
+import {
+  captureCardRecordSnapshot,
+  getCardRecord,
+  rememberCardIfAbsent,
+  updateCardReviewStateIfWorkspaceCurrent,
+  withCardRecordMutation,
+} from '../../state/card-records';
 import { waitForAnalysis, AnalysisWaitError } from '../analysis/wait-for-analysis';
 import { blindModePrefs } from './blind-mode-prefs';
 import { KATAGO_ANALYSIS_TIMEOUT_MS } from '../../lib/timing';
@@ -1069,7 +1075,16 @@ export function useReviewSession(
     let persistenceResult: OperationResult<ReviewSubmission | null>;
     if (shouldSubmitReview) {
       persistenceResult = await captureOperation(
-        () => backendService.submitReview(card, scores),
+        () => withCardRecordMutation(card.id, async () => {
+          const snapshot = captureCardRecordSnapshot([card.id]);
+          const submission = await backendService.submitReview(card, scores);
+          updateCardReviewStateIfWorkspaceCurrent(
+            snapshot,
+            card.id,
+            submission.reviewState,
+          );
+          return submission;
+        }),
       );
     } else {
       persistenceResult = { kind: 'success', value: null };
@@ -1096,13 +1111,6 @@ export function useReviewSession(
     }
     if (persistenceResult.kind === 'failure') {
       errors.push(`Ebisu update: ${errorToMessage(persistenceResult.error)}`);
-    }
-
-    if (persistenceResult.kind === 'success' && persistenceResult.value !== null) {
-      // The card record owner merges the review-only fields into the current
-      // canonical record. The persisted queue carries only identity and is
-      // therefore never a competing metadata writer.
-      updateCardReviewState(card.id, persistenceResult.value.reviewState);
     }
 
     mutateReviewSession(bId, draft => {
