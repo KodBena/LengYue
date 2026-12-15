@@ -1097,12 +1097,13 @@ export function useReviewSession(
         // the score-only fallback with the new identity's credentials and
         // the prior workspace's CardId. The outer lease returns workspace-reset.
         if (!isCardRecordSnapshotCurrent(snapshot)) {
+          const staleWorkspaceScore: OperationResult<ReviewFeedback> = {
+            kind: 'failure',
+            error: new Error('Review attempt belongs to a workspace that is no longer active.'),
+          };
           return {
             persistenceResult: persistence,
-            scoreResult: {
-              kind: 'failure',
-              error: new Error('Review attempt belongs to a workspace that is no longer active.'),
-            },
+            scoreResult: staleWorkspaceScore,
           };
         }
 
