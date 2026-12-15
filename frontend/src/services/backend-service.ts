@@ -135,6 +135,20 @@ export class BackendService {
   private warnedAboutMissingParentId = false;
 
   /**
+   * Translate the card identity and record its first-seen position. Shared by
+   * complete card mapping and narrow review-result mapping so the ACL minting
+   * and the associated state effect have one home.
+   */
+  private mapAndRememberPosition(
+    raw: Pick<CardFromWire, 'id' | 'content_hash'>,
+  ): { readonly cardId: CardId; readonly contentHash: ContentHash } {
+    const cardId = raw.id as CardId; // ACL Band-2 brand mint (wire number -> CardId)
+    const contentHash = raw.content_hash as ContentHash; // ACL Band-2 brand mint (wire hex string -> ContentHash)
+    recordKnownPosition(contentHash, cardId);
+    return { cardId, contentHash };
+  }
+
+  /**
    * Translates the backend's wire shape into our strict domain type.
    * Isolates the frontend from backend schema changes and snake_case.
    *
@@ -178,14 +192,9 @@ export class BackendService {
       rewriteGradingParameterAnalysisConfig(raw.grading_parameter)
         .gradingParameter as CardFromWire['grading_parameter'];
 
-    // card-position-annotations Stage A: ACL Band-2 brand mints, then feed
-    // the known-positions state module. Every mapToReviewCard call is an
-    // opportunity to learn "this caller owns a card at this position" —
-    // see src/state/known-positions.ts's file header for why this is the
-    // module's sole population path (no dedicated bulk-fetch endpoint).
-    const cardId = raw.id as CardId; // ACL Band-2 brand mint (wire number -> CardId)
-    const contentHash = raw.content_hash as ContentHash; // ACL Band-2 brand mint (wire hex string -> ContentHash)
-    recordKnownPosition(contentHash, cardId);
+    // card-position-annotations Stage A: the shared ACL identity mapper
+    // registers this first-seen association as it mints the branded ids.
+    const { cardId, contentHash } = this.mapAndRememberPosition(raw);
 
     return {
       id: cardId,
@@ -252,8 +261,15 @@ export class BackendService {
       `/cards/${card.id}/review`,
       { scores },
     );
+    // Preserve submitReview's known-position registration without granting
+    // this delayed response authority over the card's independent metadata.
+    this.mapAndRememberPosition(raw);
     return {
-      card: this.mapToReviewCard(raw),
+      reviewState: {
+        model: { alpha: raw.alpha, beta: raw.beta, t: raw.t },
+        lastReviewedAt: raw.last_reviewed_at ? new Date(raw.last_reviewed_at) : null,
+        numReviews: raw.num_reviews,
+      },
       feedback: this.mapReviewFeedback({
         acc: raw.review_score.accuracy,
         discounted: raw.review_score.discounted_successes,

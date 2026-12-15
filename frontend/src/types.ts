@@ -247,6 +247,7 @@ export type {
   ReviewStatus,
   ReviewSessionData,
   ReviewFeedback,
+  ReviewStateChange,
   ReviewSubmission,
   ReviewScoreRatio,
   ReviewSessionMode,
