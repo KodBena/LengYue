@@ -28,12 +28,12 @@
 
 import { computed, type ComputedRef, type Ref } from 'vue';
 import { stabilityTrajectoryStore } from '../../state/stability-trajectory-store';
-import { activeAnalysisKeys } from '../../state/analysis-config';
+
 import {
   STABILITY_METRICS,
   anchoredAtVTerm,
 } from '../../lib/stability-trajectory';
-import type { NodeId, RootToLeafPath, ExtractorId, MetricId } from '../../types';
+import type { AnalysisViewContext, NodeId, RootToLeafPath, ExtractorId, MetricId } from '../../types';
 import type { StabilityFraction, StabilityMetricAnchor } from '../../types/analysis';
 
 export interface TurnStabilityMetric {
@@ -78,12 +78,15 @@ export function useStabilityMetrics(
   variationPath: Ref<RootToLeafPath>,
   extractorId: Ref<ExtractorId>,
   metricId: Ref<MetricId>,
+  getAnalysisViewContext: () => AnalysisViewContext,
   options: StabilityMetricsOptions = {},
 ): ComputedRef<TurnStabilityMetric[]> {
   return computed<TurnStabilityMetric[]>(() => {
     const vTerm = options.vTerm ?? 20;
     const threshold = options.threshold ?? 0.97;
-    const rawKey = activeAnalysisKeys.value.rawKey;
+    const context = getAnalysisViewContext();
+    if (context.kind !== 'ready') return [];
+    const rawKey = context.rawKey;
     const path = variationPath.value;
     const extractor = extractorId.value;
     // Anchored-at-V_term is the default fallback so an unknown
