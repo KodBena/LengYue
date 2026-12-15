@@ -82,6 +82,7 @@ describe('teardown registry — production completeness (the real load-guarantee
       'board-thumbnails',
       'card-thumbnails',
       'board-card-trees',
+      'card-records:clear-all',
       'nav:clear-toggle-memory-all',
       'node-position-hashes',
       'setup-tools:close-palette',

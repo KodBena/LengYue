@@ -2,7 +2,7 @@
  * src/composables/cards/board-card-trees.ts
  *
  * Per-board card-tree state at module scope. The forest, active set,
- * hydrated cards map, per-tree forest stats, and lifecycle flags all
+ * CardId membership, per-tree forest stats, and lifecycle flags all
  * become projections of "what this board is currently exploring," in
  * the same shape `store.session.reviews[boardId]` carries the review
  * session's projection.
@@ -24,8 +24,8 @@
  * slug, not the number, is the stable handle).
  *
  * Persistence: not persisted via SyncService. The forest, active set,
- * and hydrated cards are analysis-shaped data — large, regenerable
- * from the backend on demand, and ephemeral within a session. Same
+ * and CardId membership are ephemeral projections; current card records
+ * live in the workspace-scoped `state/card-records.ts` owner. Same
  * reasoning as `pendingAnalysisAborts` and the analysis ledger.
  *
  * License: Public Domain (The Unlicense)
@@ -135,16 +135,17 @@ export function clearAllBoardCardTrees(): void {
 // module registers them. Order-independent of the other teardown handlers.
 registerBoardCloseHandler({
   label: 'board-card-trees:remove',
-  // Drops the closing board's slot (forest, active set, hydrated cards keyed
-  // by raw CardId, forestStats). Must run before closeBoard's splice so a
+  // Drops the closing board's slot (forest, active set, CardId membership,
+  // forestStats). Canonical records are workspace-scoped and survive board
+  // close while another board may still reference them. Must run before closeBoard's splice so a
   // subsequent reactive read sees the empty state; the registry's
   // before-splice run position preserves that. (Audit O12 — board-card-trees.)
   run: (boardId) => removeBoardCardTree(boardId),
 });
 registerWorkspaceResetHandler({
   label: 'board-card-trees',
-  // Drops every card-tree slot on identity flip. Privacy-relevant: hydrated
-  // cards are keyed by raw per-tenant CardId, which collides across users.
+  // Drops every card-tree slot on identity flip. Canonical card records are
+  // released independently by `card-records:clear-all` in the same reset.
   // (Audit O12 — board-card-trees.)
   run: () => clearAllBoardCardTrees(),
 });
