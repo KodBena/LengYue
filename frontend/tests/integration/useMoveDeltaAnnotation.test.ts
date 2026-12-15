@@ -227,7 +227,11 @@ describe('useMoveDeltaAnnotation — absence (never a zero placeholder)', () => 
     ledger.recordRaw(rawKey, rootId, rawAt(1));
     ledger.recordEnrichment(enrichedKey, rootId, { black: { deltas: { '0': 0.1 } } });
 
-    const annotation = withSetup(() => useMoveDeltaAnnotation(() => board, () => rootId));
+    const annotation = withSetup(() => useMoveDeltaAnnotation(
+      () => board,
+      () => rootId,
+      () => activeAnalysisViewContext.value,
+    ));
     expect(annotation.value).toBeNull();
   });
 });
@@ -269,8 +273,10 @@ describe('board-scoped analysis view context', () => {
     // Make the active profile an intentionally different palette B and
     // different engine framing. The saved card descriptor below remains A.
     const environment = store.profile.settings.engine.katago.analysis_env;
-    const activePalette = environment.palettes[0];
+    const activePalette = environment.palettes.find(palette => palette.id === environment.activePaletteId)
+      ?? environment.palettes[0];
     if (!activePalette) throw new Error('test profile has no active palette fixture');
+    environment.activePaletteId = activePalette.id;
     activePalette.state_fns = { 'Profile B': 'profile_state' };
     store.profile.settings.engine.katago.overrideSettings = {
       reportAnalysisWinratesAs: 'BLACK',
@@ -298,6 +304,11 @@ describe('board-scoped analysis view context', () => {
     expect(cardView.descriptor.kind).toBe('card');
     expect(cardView.seedNames).toEqual(['Card A']);
     expect(profileView.seedNames).toEqual(['Profile B']);
+    expect(cardView.engineOverrides).toEqual(cardOverrides);
+    expect(profileView.engineOverrides).toEqual({ reportAnalysisWinratesAs: 'BLACK' });
+    // Model is intentionally shared between both descriptors in this
+    // comparison, isolating the raw-key difference to engine overrides.
+    expect(cardView.model).toBe(profileView.model);
     expect(cardView.rawKey).not.toBe(profileView.rawKey);
     expect(cardView.enrichedKey).not.toBe(profileView.enrichedKey);
 
