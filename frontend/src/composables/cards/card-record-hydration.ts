@@ -1,0 +1,60 @@
+/**
+ * src/composables/cards/card-record-hydration.ts
+ *
+ * Shared effect boundary for loading canonical card records by identity.
+ * Concurrent consumers (the root review lifecycle, ForestDirectory, and
+ * lazy tree-card hydration) share one in-flight request per CardId. The
+ * result is published only through the revision/workspace fence owned by
+ * state/card-records.ts.
+ *
+ * License: Public Domain (The Unlicense)
+ */
+
+import type { CardId, ReviewCard } from '../../types';
+import { backendService } from '../../services/backend-service';
+import {
+  captureCardRecordSnapshot,
+  getCardRecord,
+  publishFetchedCard,
+} from '../../state/card-records';
+
+export type CardRecordHydration =
+  | { readonly kind: 'ready'; readonly card: ReviewCard }
+  | { readonly kind: 'workspace-reset' };
+
+const inFlight = new Map<CardId, Promise<CardRecordHydration>>();
+
+/** Resolve an existing record or share one revision-fenced GET for its CardId. */
+export async function hydrateCardRecord(cardId: CardId): Promise<CardRecordHydration> {
+  const existing = getCardRecord(cardId);
+  if (existing) return { kind: 'ready', card: existing };
+
+  const pending = inFlight.get(cardId);
+  if (pending) return pending;
+
+  const snapshot = captureCardRecordSnapshot([cardId]);
+  const request = backendService.fetchCard(cardId).then(fetched => {
+    const publication = publishFetchedCard(snapshot, fetched);
+    if (publication.kind === 'workspace-reset') {
+      return { kind: 'workspace-reset' } as const;
+    }
+    return { kind: 'ready', card: publication.card } as const;
+  });
+  inFlight.set(cardId, request);
+  try {
+    return await request;
+  } finally {
+    if (inFlight.get(cardId) === request) inFlight.delete(cardId);
+  }
+}
+
+/** Hydrate a set of queue identities; duplicate ids share a single GET. */
+export async function hydrateCardRecords(
+  cardIds: readonly CardId[],
+): Promise<CardRecordHydration['kind']> {
+  const uniqueIds = [...new Set(cardIds)];
+  const results = await Promise.all(uniqueIds.map(hydrateCardRecord));
+  return results.some(result => result.kind === 'workspace-reset')
+    ? 'workspace-reset'
+    : 'ready';
+}

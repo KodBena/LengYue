@@ -52,10 +52,10 @@ import {
 import { cardExpandKeyFor, bucketIdFor } from './useCardTreeProjection';
 import {
   captureCardRecordSnapshot,
-  getCardRecord,
   getCardRecords,
   publishFetchedCard,
 } from '../../state/card-records';
+import { hydrateCardRecord, hydrateCardRecords } from './card-record-hydration';
 
 export interface CardTreeData {
   // Render inputs for `CardTreeWidget`. These are computeds projecting
@@ -115,14 +115,10 @@ export interface CardTreeData {
   // board's slot is missing or the tree isn't currently in the
   // forest.
   clearManualExpandForTree: (rootCardId: CardPublicId) => void;
-  // Re-hydrate the forest from a known queue of matched cards
-  // without re-running the deck pipeline. Used by the cards-tab
-  // re-hydrate path (browser reopen mid-session): the review
-  // queue persists via SyncService but the forest doesn't, and
-  // without this seed the user lands mid-session with no view of
-  // where they are in the forest. Idempotent — short-circuits if
-  // the slot's forest is already populated. See
-  // `ForestDirectory.vue`'s seed-from-queue watcher.
+  // Re-hydrate the forest from a persisted CardId queue without re-running
+  // the deck pipeline. Card records are fetched through the shared
+  // revision-fenced hydration boundary so this path and App's root review
+  // lifecycle cannot race duplicate GETs or overwrite newer metadata.
   seedFromQueue: (queue: readonly CardId[]) => Promise<void>;
 }
 
@@ -132,13 +128,22 @@ const EMPTY_CARDS: ReadonlyMap<CardId, ReviewCard> = new Map();
 const EMPTY_FOREST_STATS: ReadonlyMap<CardPublicId, ForestStat> = new Map();
 const EMPTY_MANUAL_EXPAND: ReadonlySet<CardTreeExpandKey> = new Set();
 
-// Per-composable-instance set of in-flight `requestCard` ids, scoped
-// across all boards the composable instance has seen. This is fine
-// because requestCard's job is to dedupe concurrent requests from
-// the same component tree; cross-board contention isn't a real shape
-// (each component instance focuses on one board at a time).
+function sameCardQueue(left: readonly CardId[], right: readonly CardId[]): boolean {
+  return left.length === right.length && left.every((cardId, index) => cardId === right[index]);
+}
+
+function isReviewQueueCurrent(boardId: BoardId, expected: readonly CardId[]): boolean {
+  const current = store.session.reviews[boardId]?.queue;
+  return current !== undefined && sameCardQueue(current, expected);
+}
+
+// The shared hydration result is the authority for presence; the tree slot
+// never stores card values. This read remains reactive through the owner Map.
+function getCardRecordPresence(cardId: CardId): boolean {
+  return getCardRecords(new Set([cardId])).has(cardId);
+}
+
 export function useCardTreeData(boardIdRef: Ref<BoardId | null>): CardTreeData {
-  const inflight = new Set<number>();
 
   const forest = computed<CardLineageTree[]>(() => {
     const id = boardIdRef.value;
@@ -439,25 +444,32 @@ export function useCardTreeData(boardIdRef: Ref<BoardId | null>): CardTreeData {
     const slot = getOrCreateBoardCardTree(id);
     slot.isLoading = true;
     slot.error = null;
-    const snapshot = captureCardRecordSnapshot(queue);
     try {
-      const missing = queue.filter(cardId => getCardRecord(cardId) === null);
-      const fetched = await Promise.all(missing.map(cardId => backendService.fetchCard(cardId)));
-      for (const card of fetched) {
-        const publication = publishFetchedCard(snapshot, card);
-        if (publication.kind === 'workspace-reset') return;
-      }
-      const absent = queue.filter(cardId => getCardRecord(cardId) === null);
+      const hydration = await hydrateCardRecords(queue);
+      if (hydration === 'workspace-reset') return;
+      if (!isReviewQueueCurrent(id, queue)) return;
+
+      const absent = queue.filter(cardId => !getCardRecordPresence(cardId));
       if (absent.length > 0) {
         throw new Error(`Review queue hydration left card record(s) missing: ${absent.join(', ')}.`);
       }
-      await populateSlotFromMatched(id, queue);
+      await populateSlotFromMatched(id, queue, () => isReviewQueueCurrent(id, queue));
     } catch (err) {
       const target = getBoardCardTree(id);
       if (target === slot) target.error = formatError(err);
     } finally {
       const target = getBoardCardTree(id);
-      if (target === slot) target.isLoading = false;
+      if (target === slot) {
+        target.isLoading = false;
+        const latestQueue = store.session.reviews[id]?.queue ?? [];
+        if (
+          boardIdRef.value === id
+          && latestQueue.length > 0
+          && !sameCardQueue(latestQueue, queue)
+        ) {
+          void seedFromQueue(latestQueue);
+        }
+      }
     }
   }
 
@@ -476,6 +488,7 @@ export function useCardTreeData(boardIdRef: Ref<BoardId | null>): CardTreeData {
   async function populateSlotFromMatched(
     id: BoardId,
     matchedIds: readonly CardId[],
+    isStillRelevant: () => boolean = () => true,
   ): Promise<void> {
     const slotAtStart = getBoardCardTree(id);
     if (!slotAtStart) return;
@@ -512,7 +525,7 @@ export function useCardTreeData(boardIdRef: Ref<BoardId | null>): CardTreeData {
       ),
     );
     const target = getBoardCardTree(id);
-    if (target !== slotAtStart) return;
+    if (target !== slotAtStart || !isStillRelevant()) return;
     target.forest = trees.filter((t): t is CardLineageTree => t !== null);
     target.activeSet = new Set(matchedIds);
     target.cardIds = new Set(matchedIds);
@@ -539,28 +552,14 @@ export function useCardTreeData(boardIdRef: Ref<BoardId | null>): CardTreeData {
     const id = boardIdRef.value;
     if (!id) return;
     const slot = getOrCreateBoardCardTree(id);
-    // Brand-strip CardId → raw number to key the `inflight` Set<number>;
-    // documented debt, IDENTIFIERS.md erosion (b) (re-brand-helper fix is
-    // maintainer-directed, not done here).
-    const rawId = cardId as unknown as number;
-    if (slot.cardIds.has(cardId) || inflight.has(rawId)) return;
-    const existing = getCardRecord(cardId);
-    if (existing) {
-      slot.cardIds = new Set([...slot.cardIds, cardId]);
-      return;
-    }
-    const snapshot = captureCardRecordSnapshot([cardId]);
-    inflight.add(rawId);
+    if (slot.cardIds.has(cardId)) return;
     try {
-      const card = await backendService.fetchCard(cardId);
-      const publication = publishFetchedCard(snapshot, card);
-      if (publication.kind === 'workspace-reset') return;
+      const hydration = await hydrateCardRecord(cardId);
+      if (hydration.kind === 'workspace-reset') return;
       const target = getBoardCardTree(id);
       if (target === slot) target.cardIds = new Set([...target.cardIds, cardId]);
     } catch (err) {
       console.error('[useCardTreeData] fetchCard failed for', cardId, err);
-    } finally {
-      inflight.delete(rawId);
     }
   }
 
