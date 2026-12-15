@@ -50,13 +50,6 @@ import {
   getBoardCardTree,
 } from './board-card-trees';
 import { cardExpandKeyFor, bucketIdFor } from './useCardTreeProjection';
-import {
-  captureCardRecordSnapshot,
-  getCardRecord,
-  getCardRecords,
-  publishFetchedCard,
-  rememberCardIfAbsent,
-} from '../../state/card-records';
 
 export interface CardTreeData {
   // Render inputs for `CardTreeWidget`. These are computeds projecting
@@ -94,6 +87,11 @@ export interface CardTreeData {
   ) => Promise<ReviewCard[]>;
   setForestStats: (stats: ForestStat[]) => void;
   requestCard: (cardId: CardId) => Promise<void>;
+  // Upsert a card into the active board's card map. Browse-view
+  // inline-edit splices PATCH responses through this so tooltips
+  // and the panel re-read the new values without a follow-up
+  // fetch. No-op when the active board's slot is missing.
+  setCard: (card: ReviewCard) => void;
   // Reactive read of the active board's persisted manual-expand
   // state. Source-of-truth lives at `store.session.ui.cardTreeNav`
   // (schema-version 45); this computed projects the persisted
@@ -116,11 +114,15 @@ export interface CardTreeData {
   // board's slot is missing or the tree isn't currently in the
   // forest.
   clearManualExpandForTree: (rootCardId: CardPublicId) => void;
-  // Re-hydrate the forest and missing canonical card records from the
-  // persisted CardId queue. The queue survives SyncService; tree state and
-  // canonical records are intentionally workspace-ephemeral. Stale fetches
-  // are revision-fenced by `state/card-records.ts`.
-  seedFromQueue: (queue: readonly CardId[]) => Promise<void>;
+  // Re-hydrate the forest from a known queue of matched cards
+  // without re-running the deck pipeline. Used by the cards-tab
+  // re-hydrate path (browser reopen mid-session): the review
+  // queue persists via SyncService but the forest doesn't, and
+  // without this seed the user lands mid-session with no view of
+  // where they are in the forest. Idempotent — short-circuits if
+  // the slot's forest is already populated. See
+  // `ForestDirectory.vue`'s seed-from-queue watcher.
+  seedFromQueue: (queue: ReviewCard[]) => Promise<void>;
 }
 
 const EMPTY_FOREST: CardLineageTree[] = [];
@@ -147,8 +149,7 @@ export function useCardTreeData(boardIdRef: Ref<BoardId | null>): CardTreeData {
   });
   const cards = computed<ReadonlyMap<CardId, ReviewCard>>(() => {
     const id = boardIdRef.value;
-    const slot = id ? getBoardCardTree(id) : null;
-    return slot ? getCardRecords(slot.cardIds) : EMPTY_CARDS;
+    return id ? (getBoardCardTree(id)?.cards ?? EMPTY_CARDS) : EMPTY_CARDS;
   });
   const forestStats = computed<ReadonlyMap<CardPublicId, ForestStat>>(() => {
     const id = boardIdRef.value;
@@ -221,7 +222,7 @@ export function useCardTreeData(boardIdRef: Ref<BoardId | null>): CardTreeData {
     const slot = getOrCreateBoardCardTree(boardId);
     slot.forest = [];
     slot.activeSet = new Set();
-    slot.cardIds = new Set();
+    slot.cards = new Map();
     slot.error = null;
     // Drop ownership — an empty slot is owned by no producer. Each producer
     // re-stamps `source` when it repopulates (see `BoardCardTreeState.source`).
@@ -374,7 +375,6 @@ export function useCardTreeData(boardIdRef: Ref<BoardId | null>): CardTreeData {
     const slot = getOrCreateBoardCardTree(id);
     slot.isLoading = true;
     reset(id);
-    const snapshot = captureCardRecordSnapshot();
     try {
       const resolved = substitute(deck.pipeline, hyperparameterValues);
       // macro-public-id-tokens: gameSourceOrdinals threads through
@@ -384,67 +384,60 @@ export function useCardTreeData(boardIdRef: Ref<BoardId | null>): CardTreeData {
         contextIds, resolved, gameSourceOrdinals,
       );
       if (matched.length === 0) {
-        const target = getBoardCardTree(id);
-        if (target === slot) target.error = 'Pipeline returned no cards.';
+        const target = getOrCreateBoardCardTree(id);
+        target.error = 'Pipeline returned no cards.';
         return [];
       }
-      const canonical = matched.map(card => {
-        const publication = publishFetchedCard(snapshot, card);
-        if (publication.kind === 'workspace-reset') {
-          throw new Error('Discarded deck result because the workspace changed while the pipeline was in flight.');
-        }
-        return publication.card;
-      });
-      await populateSlotFromMatched(id, canonical.map(card => card.id));
-      return canonical;
+      await populateSlotFromMatched(id, matched);
+      return matched;
     } catch (err) {
-      const target = getBoardCardTree(id);
-      if (target === slot) target.error = formatError(err);
+      const target = getOrCreateBoardCardTree(id);
+      target.error = formatError(err);
       return [];
     } finally {
-      const target = getBoardCardTree(id);
-      if (target === slot) target.isLoading = false;
+      const target = getOrCreateBoardCardTree(id);
+      target.isLoading = false;
     }
   }
 
   /**
-   * Re-hydrate the slot's forest and any missing canonical card records
-   * from persisted queue identities. The queue survives SyncService while
-   * card records and tree data are deliberately ephemeral.
+   * Re-hydrate the slot's forest from a pre-fetched queue of matched
+   * cards, skipping the deck-pipeline call. Used by the cards-tab
+   * re-hydrate path: when a review queue persists across a browser
+   * reload (via SyncService) but the forest doesn't (per
+   * `board-card-trees.ts`'s ephemeral-data rationale), the user
+   * lands mid-session with `inReviewSession === true` but
+   * `tree.forest === []`. Without re-fetching the trees, the
+   * Lineage Explorer is empty and the user has no view of where
+   * they are in the session.
    *
-   * Missing records are fetched once as a batch of concurrent GETs. Each
-   * result is published against the per-card revision/workspace snapshot
-   * taken before the requests, so a delayed GET cannot overwrite a PATCH or
-   * repopulate records after an identity reset.
+   * Idempotent: short-circuits when the slot's forest is already
+   * populated, so the watcher in ForestDirectory can fire freely on
+   * any board / queue change without producing duplicate fetches.
+   *
+   * Doesn't touch the active set or hydrated-cards map until the
+   * tree fetches actually complete — keeps the spinner visible
+   * until the forest is renderable rather than flashing an empty
+   * "0 active" header.
    */
-  async function seedFromQueue(queue: readonly CardId[]): Promise<void> {
+  async function seedFromQueue(queue: ReviewCard[]): Promise<void> {
     const id = boardIdRef.value;
-    if (!id || queue.length === 0) return;
+    if (!id) return;
+    if (queue.length === 0) return;
     const existingSlot = getBoardCardTree(id);
     if (existingSlot && existingSlot.forest.length > 0) return;
     if (existingSlot && existingSlot.isLoading) return;
     const slot = getOrCreateBoardCardTree(id);
     slot.isLoading = true;
     slot.error = null;
-    const snapshot = captureCardRecordSnapshot(queue);
     try {
-      const missing = queue.filter(cardId => getCardRecord(cardId) === null);
-      const fetched = await Promise.all(missing.map(cardId => backendService.fetchCard(cardId)));
-      for (const card of fetched) {
-        const publication = publishFetchedCard(snapshot, card);
-        if (publication.kind === 'workspace-reset') return;
-      }
-      const absent = queue.filter(cardId => getCardRecord(cardId) === null);
-      if (absent.length > 0) {
-        throw new Error(`Review queue hydration left card record(s) missing: ${absent.join(', ')}.`);
-      }
       await populateSlotFromMatched(id, queue);
     } catch (err) {
-      const target = getBoardCardTree(id);
-      if (target === slot) target.error = formatError(err);
+      const target = getOrCreateBoardCardTree(id);
+      target.error = formatError(err);
     } finally {
-      const target = getBoardCardTree(id);
-      if (target === slot) target.isLoading = false;
+      const target = getOrCreateBoardCardTree(id);
+      target.isLoading = false;
     }
   }
 
@@ -462,10 +455,9 @@ export function useCardTreeData(boardIdRef: Ref<BoardId | null>): CardTreeData {
    */
   async function populateSlotFromMatched(
     id: BoardId,
-    matchedIds: readonly CardId[],
+    matched: ReviewCard[],
   ): Promise<void> {
-    const slotAtStart = getBoardCardTree(id);
-    if (!slotAtStart) return;
+    const matchedIds = matched.map(c => c.id);
     const grouped: ResolveRootsResult = await backendService.resolveRoots(matchedIds);
     if (grouped.unmatchedCardIds.length > 0) {
       console.warn(
@@ -498,11 +490,10 @@ export function useCardTreeData(boardIdRef: Ref<BoardId | null>): CardTreeData {
           }),
       ),
     );
-    const target = getBoardCardTree(id);
-    if (target !== slotAtStart) return;
+    const target = getOrCreateBoardCardTree(id);
     target.forest = trees.filter((t): t is CardLineageTree => t !== null);
     target.activeSet = new Set(matchedIds);
-    target.cardIds = new Set(matchedIds);
+    target.cards = new Map(matched.map(c => [c.id, c] as const));
     // Pipeline / review content — NOT browse-clearable. This seam serves both
     // runPipeline and seedFromQueue, so a single 'matched' stamp covers the
     // review and pipeline-preview cases. See `BoardCardTreeState.source`.
@@ -530,26 +521,38 @@ export function useCardTreeData(boardIdRef: Ref<BoardId | null>): CardTreeData {
     // documented debt, IDENTIFIERS.md erosion (b) (re-brand-helper fix is
     // maintainer-directed, not done here).
     const rawId = cardId as unknown as number;
-    if (slot.cardIds.has(cardId)) return;
-    if (inflight.has(rawId)) return;
-    const existing = getCardRecord(cardId);
-    if (existing) {
-      slot.cardIds = new Set([...slot.cardIds, cardId]);
-      return;
-    }
-    const snapshot = captureCardRecordSnapshot([cardId]);
+    if (slot.cards.has(cardId) || inflight.has(rawId)) return;
     inflight.add(rawId);
     try {
       const card = await backendService.fetchCard(cardId);
-      const publication = publishFetchedCard(snapshot, card);
-      if (publication.kind === 'workspace-reset') return;
-      const target = getBoardCardTree(id);
-      if (target === slot) target.cardIds = new Set([...target.cardIds, cardId]);
+      const target = getOrCreateBoardCardTree(id);
+      const next = new Map(target.cards);
+      next.set(cardId, card);
+      target.cards = next;
     } catch (err) {
       console.error('[useCardTreeData] fetchCard failed for', cardId, err);
     } finally {
       inflight.delete(rawId);
     }
+  }
+
+  /**
+   * Upsert a card into the active board's card map. Used by the
+   * Browse-view metadata edit panel to splice a PATCH-returned
+   * card back into the local store so tooltips and the
+   * inline-edit panel re-read the new values without a follow-up
+   * fetch. Mirrors `requestCard`'s writeback shape (fresh Map →
+   * assign back to `target.cards`) so Vue picks up the change.
+   * No-op when the active board's slot is missing (caller raced
+   * past a board switch).
+   */
+  function setCard(card: ReviewCard): void {
+    const id = boardIdRef.value;
+    if (!id) return;
+    const target = getOrCreateBoardCardTree(id);
+    const next = new Map(target.cards);
+    next.set(card.id, card);
+    target.cards = next;
   }
 
   return {
@@ -565,6 +568,7 @@ export function useCardTreeData(boardIdRef: Ref<BoardId | null>): CardTreeData {
     runPipeline,
     setForestStats,
     requestCard,
+    setCard,
     seedFromQueue,
     manualExpand,
     toggleManualExpand,

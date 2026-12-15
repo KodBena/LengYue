@@ -50,6 +50,7 @@ import { backendService } from '../../services/backend-service';
 import { analysisService } from '../../services/analysis-service';
 import { ledger } from '../../state/analysis-ledger';
 import { deriveBoardAnalysisViewContext } from '../../state/analysis-config';
+import { getCardRecord, rememberCardIfAbsent, updateCardReviewState } from '../../state/card-records';
 import { waitForAnalysis, AnalysisWaitError } from '../analysis/wait-for-analysis';
 import { blindModePrefs } from './blind-mode-prefs';
 import { KATAGO_ANALYSIS_TIMEOUT_MS } from '../../lib/timing';
@@ -409,7 +410,7 @@ export function useReviewSession(
   });
 
   const state = computed<ReviewStatus>(() => reviewData.value?.status ?? 'IDLE');
-  const queue = computed<ReviewCard[]>(() => reviewData.value?.queue ?? []);
+  const queue = computed<CardId[]>(() => reviewData.value?.queue ?? []);
   const currentIndex = computed(() => reviewData.value?.currentIndex ?? -1);
   const userMovesCount = computed(() => reviewData.value?.userMovesCount ?? 0);
   const userMoveScores = computed(() => reviewData.value?.userMoveScores ?? []);
@@ -440,7 +441,7 @@ export function useReviewSession(
 
   const currentCard = computed(() => 
     currentIndex.value >= 0 && currentIndex.value < queue.value.length 
-      ? queue.value[currentIndex.value] 
+      ? getCardRecord(queue.value[currentIndex.value]!)
       : null
   );
 
@@ -514,8 +515,9 @@ export function useReviewSession(
     // ForestDirectory deck-run path) or from the autonomous-SR
     // driver. If the deck DSL eventually grows a `~$suspended`
     // virtual tag, this filter becomes a defensive fallback.
-    const filtered = prefetchedQueue.filter(c => !c.suspended);
-    const dropped  = prefetchedQueue.length - filtered.length;
+    const canonicalQueue = prefetchedQueue.map(rememberCardIfAbsent);
+    const filtered = canonicalQueue.filter(c => !c.suspended);
+    const dropped  = canonicalQueue.length - filtered.length;
 
     if (filtered.length === 0) {
       // Loud failure (ADR-0002): silently IDLEing when every matched
@@ -526,9 +528,9 @@ export function useReviewSession(
       // what happened and where to look. The empty-queue case
       // (prefetchedQueue itself was empty) keeps the silent IDLE
       // since the pipeline already gave nothing to act on.
-      if (prefetchedQueue.length > 0) {
+      if (canonicalQueue.length > 0) {
         pushSystemMessage('warning', i18n.global.t('review.session.allSuspended', {
-          n: prefetchedQueue.length,
+          n: canonicalQueue.length,
         }));
       }
       visitSnapshots.delete(bId);
@@ -556,14 +558,14 @@ export function useReviewSession(
       // queue is smaller than the forest's active set indicates.
       pushSystemMessage('info', i18n.global.t('review.session.someSuspended', {
         dropped,
-        total: prefetchedQueue.length,
+        total: canonicalQueue.length,
       }));
     }
 
     visitSnapshots.delete(bId);
     mutateReviewSession(bId, draft => {
       draft.status = 'LOADING';
-      draft.queue = filtered;
+      draft.queue = filtered.map(card => card.id);
       draft.currentIndex = -1;
       draft.startingNodeId = null;
       draft.userMovesCount = 0;
@@ -590,8 +592,14 @@ export function useReviewSession(
     const bId = boardIdRef.value;
     if (!bId) return;
 
-    const card = queue.value[index];
-    if (!card) return;
+    const cardId = queue.value[index];
+    if (cardId === undefined) return;
+    const card = getCardRecord(cardId);
+    if (!card) {
+      pushSystemMessage('error', `Review queue card ${cardId} is not hydrated in the canonical card-record owner.`);
+      mutateReviewSession(bId, draft => { draft.status = 'IDLE'; });
+      return;
+    }
 
     // Deck-repeat arc: snapshot the OUTGOING slot before transitioning
     // away from it — capture-at-advance-time is what lets a later
@@ -1017,7 +1025,7 @@ export function useReviewSession(
       && review.reviewAttemptId === attemptId
       && review.status === 'FINISHED'
       && review.currentIndex === index
-      && review.queue[index]?.id === cardId;
+      && review.queue[index] === cardId;
   }
 
   async function finishCard() {
@@ -1090,24 +1098,16 @@ export function useReviewSession(
       errors.push(`Ebisu update: ${errorToMessage(persistenceResult.error)}`);
     }
 
+    if (persistenceResult.kind === 'success' && persistenceResult.value !== null) {
+      // The card record owner merges the review-only fields into the current
+      // canonical record. The persisted queue carries only identity and is
+      // therefore never a competing metadata writer.
+      updateCardReviewState(card.id, persistenceResult.value.reviewState);
+    }
+
     mutateReviewSession(bId, draft => {
       if (scoreResult.kind === 'success') {
         draft.feedback = scoreResult.value;
-      }
-      if (persistenceResult.kind === 'success' && persistenceResult.value !== null) {
-        // The review response owns only review-state fields. Merge them into
-        // the card currently installed at this slot so an intervening metadata
-        // PATCH remains authoritative for tags, grading config, and other
-        // independently mutable card metadata.
-        const currentCard = draft.queue[index];
-        if (currentCard?.id === card.id) {
-          const updatedQueue = [...draft.queue];
-          updatedQueue[index] = {
-            ...currentCard,
-            ...persistenceResult.value.reviewState,
-          };
-          draft.queue = updatedQueue;
-        }
       }
 
       if (mode.kind === 'grind') {
@@ -1168,8 +1168,8 @@ export function useReviewSession(
     const review = store.session.reviews[bId];
     const pendingIds = new Set(review?.grindPendingCardIds ?? []);
     if (mode.kind === 'grind' && pendingIds.size > 0 && review) {
-      const nextQueue = review.queue.filter(card => pendingIds.has(card.id));
-      const foundIds = new Set(nextQueue.map(card => card.id));
+      const nextQueue = review.queue.filter(cardId => pendingIds.has(cardId));
+      const foundIds = new Set(nextQueue);
       const missingIds = [...pendingIds].filter(cardId => !foundIds.has(cardId));
       if (missingIds.length > 0) {
         pushSystemMessage(
