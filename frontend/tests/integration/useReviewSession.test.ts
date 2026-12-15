@@ -555,7 +555,7 @@ describe('useReviewSession.processUserMove — query-refused recovery (the wedge
     expect(fakeAnalysisService.analyzeRange).not.toHaveBeenCalled();
     expect(waitForAnalysis).not.toHaveBeenCalled();
     expect(store.engine.messages.length).toBe(messagesBefore + 1);
-    expect(store.engine.messages[messagesBefore]?.type).toBe('error');
+    expect(store.engine.messages[0]?.type).toBe('error');
   });
 
   it('recovers to AWAITING_MOVE at the pre-move position when analyzeRange refuses (returns null); the SAME move then succeeds once conditions clear', async () => {
