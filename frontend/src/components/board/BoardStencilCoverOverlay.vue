@@ -14,12 +14,12 @@ import {
   projectStencilCoverOutline,
 } from '../../engine/stencil-cover-geometry';
 import { useStencilCoverAnnotation } from '../../composables/board/useStencilCoverAnnotation';
-import type { AnalysisViewContext, NodeId } from '../../types';
+import type { BoardAnalysisViewContext, NodeId } from '../../types';
 
 const props = withDefaults(defineProps<{
   currentNodeId: NodeId;
   size: number;
-  analysisViewContext: AnalysisViewContext;
+  analysisViewContext: BoardAnalysisViewContext;
   /** Suppress actual-position geometry while a hypothetical PV is previewed. */
   suppressed?: boolean;
 }>(), {

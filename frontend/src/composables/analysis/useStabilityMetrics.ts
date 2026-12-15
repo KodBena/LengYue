@@ -33,7 +33,7 @@ import {
   STABILITY_METRICS,
   anchoredAtVTerm,
 } from '../../lib/stability-trajectory';
-import type { AnalysisViewContext, NodeId, RootToLeafPath, ExtractorId, MetricId } from '../../types';
+import type { BoardAnalysisViewContext, NodeId, RootToLeafPath, ExtractorId, MetricId } from '../../types';
 import type { StabilityFraction, StabilityMetricAnchor } from '../../types/analysis';
 
 export interface TurnStabilityMetric {
@@ -78,13 +78,13 @@ export function useStabilityMetrics(
   variationPath: Ref<RootToLeafPath>,
   extractorId: Ref<ExtractorId>,
   metricId: Ref<MetricId>,
-  getAnalysisViewContext: () => AnalysisViewContext,
+  getBoardAnalysisViewContext: () => BoardAnalysisViewContext,
   options: StabilityMetricsOptions = {},
 ): ComputedRef<TurnStabilityMetric[]> {
   return computed<TurnStabilityMetric[]>(() => {
     const vTerm = options.vTerm ?? 20;
     const threshold = options.threshold ?? 0.97;
-    const context = getAnalysisViewContext();
+    const context = getBoardAnalysisViewContext();
     if (context.kind !== 'ready') return [];
     const rawKey = context.rawKey;
     const path = variationPath.value;

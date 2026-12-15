@@ -16,7 +16,7 @@
 import { computed, type Ref } from 'vue';
 import { ledger } from '../../state/analysis-ledger';
 import type { ColorMoveIndex, PlyIndex, RootToLeafPath, StoneColor } from '../../types/game';
-import type { AnalysisViewContext } from '../../types';
+import type { BoardAnalysisViewContext } from '../../types';
 import type { HeatmapCell, HeatmapResult } from '../../types/charts';
 
 /**
@@ -49,14 +49,14 @@ function triangularHeatmapCell(
 // whole active line (branded-path-types arc; fed by useVariationPath).
 export function useTriangularHeatmap(
   variationPath: Ref<RootToLeafPath>,
-  getAnalysisViewContext: () => AnalysisViewContext,
+  getBoardAnalysisViewContext: () => BoardAnalysisViewContext,
 ) {
   return computed<HeatmapResult>(() => {
     const cells: HeatmapCell[] = [];
     let min = Infinity;
     let max = -Infinity;
 
-    const context = getAnalysisViewContext();
+    const context = getBoardAnalysisViewContext();
     if (context.kind !== 'ready') {
       return { cells, min: 0, max: 2, moveCount: Math.ceil(variationPath.value.length / 2) };
     }

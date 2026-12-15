@@ -66,12 +66,12 @@ import {
 import { themeColor, type ChromeAnchor } from '../../utils/theme-color';
 import { useMoveSuggestions } from '../../composables/board/use-move-suggestions';
 import { deriveVariationMarkers } from '../../composables/board/board-variations-markers';
-import type { AnalysisViewContext, BoardState } from '../../types';
+import type { BoardAnalysisViewContext, BoardState } from '../../types';
 
 const props = defineProps<{
   state: BoardState;
   size: number;
-  analysisViewContext: AnalysisViewContext;
+  analysisViewContext: BoardAnalysisViewContext;
   variationsMode: 'off' | 'circles' | 'letters';
   showActiveNextMove: boolean;
   // True iff `MoveSuggestions` is mounted on the same intersection

@@ -29,7 +29,7 @@ import {
 } from '../../lib/stability-trajectory';
 import { STABILITY_EXTRACTORS, STABILITY_EXTRACTOR_LABELS } from '../../engine/analysis/stability-extractors';
 import { pearson, type CorrelationResult } from '../../lib/correlation';
-import type { AnalysisViewContext, NodeId, RootToLeafPath, RawKey, ExtractorId, MetricId } from '../../types';
+import type { BoardAnalysisViewContext, NodeId, RootToLeafPath, RawKey, ExtractorId, MetricId } from '../../types';
 
 export interface CorrelationMatrix {
   /** Row / column labels in display order. */
@@ -107,13 +107,13 @@ export function useStabilityCrossCorrelations(
   variationPath: Ref<RootToLeafPath>,
   fixedExtractorId: Ref<ExtractorId>,
   fixedMetricId: Ref<MetricId>,
-  getAnalysisViewContext: () => AnalysisViewContext,
+  getBoardAnalysisViewContext: () => BoardAnalysisViewContext,
   options: CrossCorrelationOptions = {},
 ): ComputedRef<StabilityCrossCorrelations> {
   return computed<StabilityCrossCorrelations>(() => {
     const vTerm = options.vTerm ?? 20;
     const threshold = options.threshold ?? 0.97;
-    const context = getAnalysisViewContext();
+    const context = getBoardAnalysisViewContext();
     const path = variationPath.value;
     const fixedExtractor = fixedExtractorId.value;
     const fixedMetric = fixedMetricId.value;

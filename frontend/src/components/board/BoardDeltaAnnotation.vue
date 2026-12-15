@@ -19,13 +19,13 @@ import { computed } from 'vue';
 import { BOARD_PX, LABEL_BAND, TOTAL_PX, STONE_RADIUS_RATIO } from '../../engine/constants';
 import { useMoveDeltaAnnotation } from '../../composables/board/useMoveDeltaAnnotation';
 import { formatVisitsCompact } from '../../composables/board/use-move-suggestions';
-import type { AnalysisViewContext, BoardState, NodeId } from '../../types';
+import type { BoardAnalysisViewContext, BoardState, NodeId } from '../../types';
 
 const props = defineProps<{
   state: BoardState;
   currentNodeId: NodeId;
   boardSize: number;
-  analysisViewContext: AnalysisViewContext;
+  analysisViewContext: BoardAnalysisViewContext;
   /**
    * 'deltaVisits' — generic "Δ ±x.xx · Nv" label.
    * 'perPlayer'   — same delta value, framed as the mover's own score

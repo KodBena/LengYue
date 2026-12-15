@@ -40,7 +40,7 @@
 
 import { shallowRef, watch, onUnmounted, type Ref } from 'vue';
 import { ledger, onLedgerFlush } from '../../state/analysis-ledger';
-import type { AnalysisViewContext, NodeId, RootToLeafPath } from '../../types';
+import type { BoardAnalysisViewContext, NodeId, RootToLeafPath } from '../../types';
 import {
   EnrichedAccumulator,
   EMPTY_ENRICHED,
@@ -57,7 +57,7 @@ export type { EnrichedResult, EnrichedSeries } from './enriched-accumulator';
 // to the ambient profile because a review card owns its cache identity.
 export function useEnrichedData(
   pathIdsRef: Ref<RootToLeafPath>,
-  getAnalysisViewContext: () => AnalysisViewContext,
+  getBoardAnalysisViewContext: () => BoardAnalysisViewContext,
 ): Ref<EnrichedResult> {
   const acc = new EnrichedAccumulator();
   const out = shallowRef<EnrichedResult>(EMPTY_ENRICHED);
@@ -65,7 +65,7 @@ export function useEnrichedData(
   // Full rebuild for a structural change. Reads getCombined for every path
   // node only when path/context identity changes, not for each packet.
   function rebuild(): void {
-    const context = getAnalysisViewContext();
+    const context = getBoardAnalysisViewContext();
     acc.reset({
       pathIds: pathIdsRef.value,
       seedNames: context.kind === 'ready' ? [...context.seedNames] : [],
@@ -81,7 +81,7 @@ export function useEnrichedData(
   // override/model change alters both keys. The unavailable branch is also
   // distinct so a loading/malformed review never exposes ambient data.
   function viewContextSignal(): string {
-    const context = getAnalysisViewContext();
+    const context = getBoardAnalysisViewContext();
     return context.kind === 'ready'
       ? JSON.stringify(['ready', context.rawKey, context.enrichedKey, context.seedNames])
       : JSON.stringify(['unavailable', context.cardId ?? null, context.reason]);
@@ -105,7 +105,7 @@ export function useEnrichedData(
 
   // Per-node incremental patching, driven by the ledger's changed-key signal.
   const stopFlush = onLedgerFlush((changedKeys) => {
-    const context = getAnalysisViewContext();
+    const context = getBoardAnalysisViewContext();
     if (context.kind !== 'ready') return;
     const { rawKey, enrichedKey } = context;
     let dirty = false;

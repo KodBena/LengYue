@@ -13,7 +13,7 @@ import { usePvAnimation, type PvConfig, type PvMove } from '../../composables/bo
 import { usePvManualNavigation } from '../../composables/board/use-pv-manual-navigation';
 import { useTransientHint } from '../../composables/useTransientHint';
 import { isPasteClick, isMiddleButtonMousedown, pasteModifierLabel } from '../../utils/modifier-key';
-import type { AnalysisViewContext, BoardId, NodeId } from '../../types';
+import type { BoardAnalysisViewContext, BoardId, NodeId } from '../../types';
 
 // Branded-type signature discipline (Commit 5a): boardId and currentNodeId
 // are tightened from `string` to BoardId/NodeId. The caller (BoardWidget)
@@ -25,7 +25,7 @@ const props = defineProps<{
   boardId: BoardId;
   currentNodeId: NodeId;
   boardSize: number;
-  analysisViewContext: AnalysisViewContext;
+  analysisViewContext: BoardAnalysisViewContext;
   pvConfig?: PvConfig;
   currentMoveNumber?: number;
   // Whether to render the solid colored ring around moves that

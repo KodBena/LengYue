@@ -7,7 +7,7 @@ import { computed } from 'vue';
 import { ledger } from '../../state/analysis-ledger';
 import { store } from '../../store';
 import type { RawAnalysis } from '../../engine/katago/types';
-import type { AnalysisViewContext, StoneColor, NodeId } from '../../types';
+import type { BoardAnalysisViewContext, StoneColor, NodeId } from '../../types';
 import { 
   BEST_MOVE_COLOR, 
   getIntensityColor, 
@@ -78,12 +78,12 @@ export interface SuggestionDisk {
  */
 export function useMoveSuggestions(
   getNodeId: () => NodeId | null,
-  getAnalysisViewContext: () => AnalysisViewContext,
+  getBoardAnalysisViewContext: () => BoardAnalysisViewContext,
 ) {
   const packet = computed<RawAnalysis | null>(() => {
     const nodeId = getNodeId();
     if (nodeId === null) return null;
-    const context = getAnalysisViewContext();
+    const context = getBoardAnalysisViewContext();
     return context.kind === 'ready' ? ledger.getRaw(context.rawKey, nodeId) : null;
   });
 
