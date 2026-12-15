@@ -31,10 +31,10 @@ import CardMetadataPanel from './CardMetadataPanel.vue';
 import GoCardMetadataFields from './GoCardMetadataFields.vue';
 import { useReviewSession } from '../composables/review/useReviewSession';
 import { useCardMetadata } from '../composables/cards/useCardMetadata';
-import { activeBoard, mutateReviewSession, pushSystemMessage } from '../store';
+import { activeBoard, pushSystemMessage } from '../store';
 import { themeColor } from '../utils/theme-color';
 import { useAppDialogs } from '../composables/useAppDialogs';
-import type { BoardId, CardMetadataPatch, ReviewCard, ChartPointObject, CanonicalChartSeries } from '../types';
+import type { BoardId, CardMetadataPatch, ChartPointObject, CanonicalChartSeries } from '../types';
 
 const { t } = useI18n();
 const dialogs = useAppDialogs();
@@ -120,36 +120,17 @@ async function handleRetry() {
   reviewSession.retryCard();
 }
 
-// Card-metadata inline-edit arc 2 plumbing. The panel emits a
-// `CardMetadataPatch` per field-level save; this handler runs
-// the ACL round-trip, splices the returned `ReviewCard` back
-// into the queue (so the panel re-reads the updated card on
-// the next render cycle), and surfaces validation / network
-// errors as system messages per ADR-0002. `cardMetadataSaving`
-// disables the panel for the duration of the round-trip so
-// concurrent edits can't pile up against the same card.
+// Card-metadata edits publish through the workspace-scoped canonical
+// card-record owner. This component sends the intent; it does not reconcile
+// a private ReviewCard snapshot in the persisted queue.
 const cardMetadataSaving = ref(false);
 
 async function handleCardMetadataPatch(patch: CardMetadataPatch): Promise<void> {
-  const bId = activeBoardId.value;
-  if (!bId) return;
   const card = reviewSession.currentCard.value;
   if (!card) return;
   cardMetadataSaving.value = true;
   try {
-    const updated: ReviewCard = await cardMetadata.updateMetadata(card.id, patch);
-    // Splice the updated card into the queue at the same index.
-    // `mutateReviewSession` is the named-mutator path the rest of
-    // the SR composable already uses; assigning a fresh array
-    // keeps Vue's reactive tracking honest.
-    mutateReviewSession(bId, draft => {
-      const idx = draft.queue.findIndex((c: ReviewCard) => c.id === card.id);
-      if (idx >= 0) {
-        const next = [...draft.queue];
-        next[idx] = updated;
-        draft.queue = next;
-      }
-    });
+    await cardMetadata.updateMetadata(card.id, patch);
   } catch (err) {
     pushSystemMessage('error', t('cardMetadata.saveFailed', {
       detail: errorToMessage(err),
@@ -169,7 +150,7 @@ async function handleCardMetadataPatch(patch: CardMetadataPatch): Promise<void> 
     }}</h3>
     <p class="hint text-muted card-counter">
       {{ $t('review.session.cardOf', {
-        n: reviewSession.queue.value.indexOf(reviewSession.currentCard.value) + 1,
+        n: reviewSession.currentIndex.value + 1,
         total: reviewSession.queue.value.length,
       }) }}
     </p>

@@ -11,6 +11,7 @@ import { STANDARD_REVIEW_MODE } from '../../types';
 import { parseReviewSessionMode } from '../../types/cards';
 import type {
   ReviewCard,
+  CardId,
   ReviewFeedback,
   ReviewPersistence,
   ReviewSessionMode,

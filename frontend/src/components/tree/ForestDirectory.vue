@@ -225,25 +225,15 @@ watch(boardIdRef, () => {
   if (roots.value.length > 0) tree.setForestStats(roots.value);
 });
 
-// Re-hydrate the forest from the active board's review queue when
-// the queue is non-empty but the slot's forest hasn't been
-// populated yet — the cross-session re-hydrate path. The review
-// queue persists via SyncService so a browser reload restores it
-// from the backend; the forest doesn't (`board-card-trees.ts`
-// holds it as ephemeral analysis-shaped data, not synced). Without
-// this watcher the user lands mid-session with `inReviewSession`
-// true (panel visible, status correct) but the Lineage Explorer
-// empty — no view of where they are in the deck.
+// Re-hydrate the forest and canonical card records from the active board's
+// persisted CardId queue when the slot's forest is still empty. The queue
+// persists via SyncService; card records and tree data are intentionally
+// ephemeral. The watcher therefore restores the renderable forest and the
+// canonical record owner before ReviewSessionPanel becomes visible.
 //
-// `tree.seedFromQueue` is internally idempotent (short-circuits
-// when the slot's forest is already populated), so the watcher
-// can fire freely on any board switch or queue mutation. The
-// `immediate: true` flag covers the mount-time case where the
-// queue is already in the store from SyncService's hydrate.
-//
-// Reads the queue from the store directly rather than instantiating
-// `useReviewSession` for this single read — same cheap-projection
-// pattern the rest of this file uses for `currentCardId`.
+// `tree.seedFromQueue` short-circuits when the forest is already populated.
+// The `immediate: true` flag covers the mount-time case where SyncService
+// has already restored the queue.
 watch(
   [boardIdRef, () => {
     const id = boardIdRef.value;
@@ -487,14 +477,7 @@ async function handleCardMetadataPatch(patch: CardMetadataPatch): Promise<void> 
   if (!card) return;
   cardMetadataSaving.value = true;
   try {
-    const updated = await cardMetadata.updateMetadata(card.id, patch);
-    // Splice the updated card back into the tree composable's
-    // local card map so the panel's reactive props.card picks
-    // up the new values. The composable's Map is the source of
-    // truth for what tooltips and the tree's per-card lookups
-    // see; `setCard` keeps every Browse-side consumer
-    // consistent (mirrors `requestCard`'s writeback shape).
-    tree.setCard(updated);
+    await cardMetadata.updateMetadata(card.id, patch);
   } catch (err) {
     pushSystemMessage('error', t('cardMetadata.saveFailed', {
       detail: errorToMessage(err),
