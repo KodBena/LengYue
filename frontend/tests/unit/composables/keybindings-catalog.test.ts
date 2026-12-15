@@ -33,6 +33,7 @@ import { validateKeybindingsRegistry } from '../../../src/lib/keybindings';
 import { resetWorkspace, store, addBoard, mutateReviewSession } from '../../../src/store';
 import { createInitialBoard } from '../../../src/store/board-factory';
 import { mintDialogRequestCount } from '../../../src/composables/useMintDialogSignal';
+import { rememberCardIfAbsent } from '../../../src/state/card-records';
 import { passRequestCount } from '../../../src/composables/board/usePassSignal';
 import type { KeybindingActionId, ReviewCard, CardId, EbisuModel } from '../../../src/types';
 
@@ -43,9 +44,12 @@ import type { KeybindingActionId, ReviewCard, CardId, EbisuModel } from '../../.
 // own fields are irrelevant beyond satisfying the type.
 function makeStubCard(): ReviewCard {
   const model: EbisuModel = { alpha: 4, beta: 4, t: 1 };
-  return {
+  return rememberCardIfAbsent({
     id: 1 as CardId,
+    displayOrdinal: 1 as ReviewCard['displayOrdinal'],
+    publicId: 'keybinding-card-1' as ReviewCard['publicId'],
     canonicalContent: '(;FF[4]GM[1]SZ[19])',
+    contentHash: '1'.repeat(64) as ReviewCard['contentHash'],
     numMoves: 1,
     model,
     lastReviewedAt: null,
@@ -54,7 +58,7 @@ function makeStubCard(): ReviewCard {
     defaultVisits: 1000,
     gamma: 1.0,
     tags: [],
-  };
+  });
 }
 
 // ── enabledWhen predicates ─────────────────────────────────
@@ -132,7 +136,7 @@ describe('enabledWhen predicates', () => {
     const boardId = store.boards[store.activeBoardIndex].id;
     mutateReviewSession(boardId, (draft) => {
       draft.status = 'AWAITING_MOVE';
-      draft.queue = [makeStubCard()];
+      draft.queue = [makeStubCard().id];
       draft.currentIndex = 0;
     });
     expect(reviewSessionHasCurrentCard()).toBe(true);
@@ -142,7 +146,7 @@ describe('enabledWhen predicates', () => {
     const boardId = store.boards[store.activeBoardIndex].id;
     mutateReviewSession(boardId, (draft) => {
       draft.status = 'FINISHED';
-      draft.queue = [makeStubCard()];
+      draft.queue = [makeStubCard().id];
       draft.currentIndex = 1; // one past the single-card queue
     });
     expect(reviewSessionHasCurrentCard()).toBe(false);
@@ -155,7 +159,7 @@ describe('enabledWhen predicates', () => {
     const boardId = store.boards[store.activeBoardIndex].id;
     mutateReviewSession(boardId, (draft) => {
       draft.status = 'AWAITING_MOVE';
-      draft.queue = [makeStubCard(), makeStubCard()];
+      draft.queue = [makeStubCard().id, makeStubCard().id];
       draft.currentIndex = 0;
     });
     expect(reviewSessionCanGoBack()).toBe(false);
@@ -165,7 +169,7 @@ describe('enabledWhen predicates', () => {
     const boardId = store.boards[store.activeBoardIndex].id;
     mutateReviewSession(boardId, (draft) => {
       draft.status = 'AWAITING_MOVE';
-      draft.queue = [makeStubCard(), makeStubCard()];
+      draft.queue = [makeStubCard().id, makeStubCard().id];
       draft.currentIndex = 1;
     });
     expect(reviewSessionCanGoBack()).toBe(true);
@@ -330,7 +334,7 @@ describe('KEYBINDINGS_REGISTRY (ship-time smoke)', () => {
     const boardId = store.boards[store.activeBoardIndex].id;
     mutateReviewSession(boardId, (draft) => {
       draft.status = 'AWAITING_MOVE';
-      draft.queue = [makeStubCard(), makeStubCard()];
+      draft.queue = [makeStubCard().id, makeStubCard().id];
       draft.currentIndex = 1;
     });
     const action = KEYBINDINGS_REGISTRY.find((a) => a.id === ACTIONS.reviewPrevCard);

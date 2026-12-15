@@ -47,6 +47,7 @@ import { analysisService } from '../../src/services/analysis-service';
 import { readyBoardAnalysisViewContext } from '../fakes/analysis-view-context';
 import { activeAnalysisViewContext } from '../../src/state/analysis-config';
 import { ledger } from '../../src/state/analysis-ledger';
+import { replaceCardRecord } from '../../src/state/card-records';
 import { getActiveVariationPath } from '../../src/engine/util';
 import { resetFakeAnalysisPersistenceService } from '../fakes/analysis-persistence-service';
 import type {
@@ -244,9 +245,10 @@ describe('AnalysisService board-scoped query identity', () => {
     if (!activePalette) throw new Error('test profile has no active palette fixture');
     activePalette.state_fns = { 'Profile B': 'profile_state' };
 
+    replaceCardRecord(card);
     mutateReviewSession(board.id, draft => {
       draft.status = 'FINISHED';
-      draft.queue = [card];
+      draft.queue = [card.id];
       draft.currentIndex = 0;
     });
 

@@ -440,11 +440,10 @@ export function useReviewSession(
   // loading/unloading in this session the same way `state` already is.
   const startingNodeId = computed(() => reviewData.value?.startingNodeId ?? null);
 
-  const currentCard = computed(() => 
-    currentIndex.value >= 0 && currentIndex.value < queue.value.length 
-      ? getCardRecord(queue.value[currentIndex.value]!)
-      : null
-  );
+  const currentCard = computed(() => {
+    const cardId = queue.value[currentIndex.value];
+    return cardId === undefined ? null : getCardRecord(cardId);
+  });
 
   // Module-scope `pendingAnalysisAborts` (declared at file top) is
   // the per-board in-flight analysis-wait registry; see its block

@@ -69,6 +69,7 @@ import {
   resetWorkspace,
 } from '../../src/store';
 import { createInitialBoard } from '../../src/store/board-factory';
+import { rememberCardIfAbsent } from '../../src/state/card-records';
 import {
   AnalysisWaitError,
   waitForAnalysis,
@@ -95,9 +96,12 @@ import type { PvMove } from '../../src/composables/board/use-pv-animation';
 const SENTINEL_EBISU: EbisuModel = { alpha: 4, beta: 4, t: 1 };
 
 function makeReviewCard(overrides: Partial<ReviewCard> = {}): ReviewCard {
-  return {
+  return rememberCardIfAbsent({
     id: 1 as CardId,
+    displayOrdinal: 1 as ReviewCard['displayOrdinal'],
+    publicId: 'routing-card-1' as ReviewCard['publicId'],
     canonicalContent: '(;FF[4]GM[1]SZ[19])',
+    contentHash: '2'.repeat(64) as ReviewCard['contentHash'],
     numMoves: 5,
     model: SENTINEL_EBISU,
     lastReviewedAt: null,
@@ -105,8 +109,9 @@ function makeReviewCard(overrides: Partial<ReviewCard> = {}): ReviewCard {
     suspended: false,
     defaultVisits: 1000,
     gamma: 1.0,
+    tags: [],
     ...overrides,
-  };
+  });
 }
 
 function pvMove(x: number, y: number, moveNumber: number): PvMove {
@@ -139,7 +144,7 @@ function liveBoard(boardId: BoardId): BoardState {
 function setReviewStatus(boardId: BoardId, status: ReviewStatus, board: BoardState): void {
   mutateReviewSession(boardId, draft => {
     draft.status = status;
-    draft.queue = [makeReviewCard()];
+    draft.queue = [makeReviewCard().id];
     draft.currentIndex = 0;
     draft.startingNodeId = board.rootNodeId;
   });
