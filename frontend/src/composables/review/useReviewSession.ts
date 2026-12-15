@@ -1068,37 +1068,42 @@ export function useReviewSession(
     blindModePrefs.write('showMoveSuggestions', true);
     blindModePrefs.restoreKeys(['treeExpanded']);
 
+    // The whole per-card attempt holds one write lease, including a
+    // score-only fallback. A metadata PATCH cannot slip between a failed
+    // submit and scoreReview and change gamma/num_moves for the same attempt.
     // The first/standard review returns the exact aggregate consumed by
-    // Ebisu in the same response. Later grind attempts are score-only;
-    // asking both endpoints on the first attempt would re-read grading
-    // metadata and admit a gamma/num_moves TOCTOU mismatch.
-    let persistenceResult: OperationResult<ReviewSubmission | null>;
-    if (shouldSubmitReview) {
-      persistenceResult = await captureOperation(
-        () => withCardRecordMutation(card.id, async () => {
-          const snapshot = captureCardRecordSnapshot([card.id]);
-          const submission = await backendService.submitReview(card, scores);
-          updateCardReviewStateIfWorkspaceCurrent(
-            snapshot,
-            card.id,
-            submission.reviewState,
-          );
-          return submission;
-        }),
-      );
-    } else {
-      persistenceResult = { kind: 'success', value: null };
-    }
+    // Ebisu in the same response; later grind attempts remain score-only.
+    const { persistenceResult, scoreResult } = await withCardRecordMutation(
+      card.id,
+      async () => {
+        let persistence: OperationResult<ReviewSubmission | null>;
+        if (shouldSubmitReview) {
+          persistence = await captureOperation(async () => {
+            const snapshot = captureCardRecordSnapshot([card.id]);
+            const submission = await backendService.submitReview(card, scores);
+            updateCardReviewStateIfWorkspaceCurrent(
+              snapshot,
+              card.id,
+              submission.reviewState,
+            );
+            return submission;
+          });
+        } else {
+          persistence = { kind: 'success', value: null };
+        }
 
-    // If the mutating request failed, use the pure endpoint as a read-only
-    // fallback so the attempt can still be evaluated; never repeat the
-    // ambiguous mutating request on a primed grind encounter.
-    const scoreResult: OperationResult<ReviewFeedback> =
-      persistenceResult.kind === 'success' && persistenceResult.value !== null
-        ? { kind: 'success', value: persistenceResult.value.feedback }
-        : await captureOperation(
-            () => backendService.scoreReview(card.id, scores),
-          );
+        // If the mutating request failed, use the pure endpoint as a
+        // read-only fallback; never repeat an ambiguous submit on a
+        // primed grind encounter.
+        const score: OperationResult<ReviewFeedback> =
+          persistence.kind === 'success' && persistence.value !== null
+            ? { kind: 'success', value: persistence.value.feedback }
+            : await captureOperation(
+                () => backendService.scoreReview(card.id, scores),
+              );
+        return { persistenceResult: persistence, scoreResult: score };
+      },
+    );
 
     // A user may end the session or load another card while these requests
     // are in flight. The attempt ID prevents a stale response from reviving
