@@ -8,6 +8,7 @@
 import { computed } from 'vue';
 import { store } from '../../store';
 import { useVariationPath } from '../board/useVariationPath';
+import { useBoardAnalysisViewContext } from '../board/useBoardAnalysisViewContext';
 import { useEnrichedData } from './useEnrichedData';
 import { useAnalysisTimeline } from './useAnalysisTimeline';
 import type { BoardId, ColorMoveIndex } from '../../types';
@@ -28,16 +29,22 @@ import type { BoardId, ColorMoveIndex } from '../../types';
  *   truth and downstream consumers receive the branded shape directly.
  */
 export function useAnalysisProjection(boardId: BoardId) {
+  // One board-scoped descriptor is shared by every analysis reader. The
+  // provider chooses the active profile for ordinary boards and the current
+  // review card's persisted descriptor while a review session owns the board.
+  const analysisViewContext = useBoardAnalysisViewContext(() => boardId);
+  const getAnalysisViewContext = () => analysisViewContext.value;
+
   // 1. Source Data
   const variationPath = useVariationPath(() => boardId);
-  const enriched = useEnrichedData(variationPath);
+  const enriched = useEnrichedData(variationPath, getAnalysisViewContext);
 
   const {
     visitVector,
     selectionRange,
     setSelectionRange,
     analyzeSelection,
-  } = useAnalysisTimeline(variationPath, boardId);
+  } = useAnalysisTimeline(variationPath, boardId, getAnalysisViewContext);
 
   // 2. Index Calculation (The "Audit" Logic)
   const activeMainIndex = computed(() => {
@@ -96,6 +103,7 @@ export function useAnalysisProjection(boardId: BoardId) {
   return {
     // State
     variationPath,
+    analysisViewContext,
     mainSeries,
     enriched,
     

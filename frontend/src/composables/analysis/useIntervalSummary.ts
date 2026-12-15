@@ -31,7 +31,7 @@ import {
   plyRangeToColorMoveRange,
 } from './useTriangularHeatmap';
 import type { HeatmapCell } from '../../types/charts';
-import type { PlyIndex, RootToLeafPath, StoneColor } from '../../types';
+import type { AnalysisViewContext, PlyIndex, RootToLeafPath, StoneColor } from '../../types';
 
 export interface IntervalSummaryRow {
   readonly color: StoneColor;
@@ -46,10 +46,11 @@ export interface IntervalSummary {
 export function useIntervalSummary(
   variationPath: Ref<RootToLeafPath>,
   selectionRange: Ref<readonly [PlyIndex, PlyIndex]>,
+  getAnalysisViewContext: () => AnalysisViewContext,
 ) {
   // Shared kernel: the same composable instance-shape MultiresolutionIntervalPanel
   // uses. No parallel arithmetic over the delta stream happens here.
-  const heatmap = useTriangularHeatmap(variationPath);
+  const heatmap = useTriangularHeatmap(variationPath, getAnalysisViewContext);
 
   function lookupRow(color: StoneColor): IntervalSummaryRow {
     const [startPly, endPly] = selectionRange.value;

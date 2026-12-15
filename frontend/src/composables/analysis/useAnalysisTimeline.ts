@@ -18,8 +18,7 @@ import { computed, watch, type Ref, type ComputedRef } from 'vue';
 import { ledger } from '../../state/analysis-ledger';
 import { analysisService } from '../../services/analysis-service';
 import { store, mutateBoard } from '../../store';
-import type { BoardId, PlyIndex, RootToLeafPath } from '../../types';
-import { activeAnalysisKeys } from '../../state/analysis-config';
+import type { AnalysisViewContext, BoardId, PlyIndex, RootToLeafPath } from '../../types';
 import { deriveBranchRangeKey } from './branch-range-key';
 
 export interface AnalysisTimelineState {
@@ -43,13 +42,16 @@ export function useAnalysisTimeline(
   // below span the whole active line (branded-path-types arc).
   variationPath: Ref<RootToLeafPath>,
   boardId: BoardId,
+  getAnalysisViewContext: () => AnalysisViewContext,
 ): AnalysisTimelineState {
 
   const visitVector = computed<number[]>(() => {
     const ids = variationPath.value;
     if (ids.length === 0) return [];
 
-    const rawVisits = ids.map(id => ledger.getRaw(activeAnalysisKeys.value.rawKey, id)?.rootInfo?.visits ?? 0);
+    const context = getAnalysisViewContext();
+    if (context.kind !== 'ready') return ids.map(() => 0);
+    const rawVisits = ids.map(id => ledger.getRaw(context.rawKey, id)?.rootInfo?.visits ?? 0);
     const globalMax = Math.max(...rawVisits, 1);
     return rawVisits.map(v => v / globalMax);
   });
@@ -127,7 +129,18 @@ export function useAnalysisTimeline(
     if (path.length === 0 || endTurn <= startTurn) return;
 
     const clampedEnd = Math.min(endTurn, path.length - 1);
-    analysisService.analyzeRange(boardId, path, startTurn, clampedEnd, visits);
+    const context = getAnalysisViewContext();
+    if (context.kind !== 'ready') return;
+    analysisService.analyzeRange(
+      boardId,
+      path,
+      startTurn,
+      clampedEnd,
+      visits,
+      false,
+      true,
+      context.descriptor,
+    );
   }
 
   return { visitVector, selectionRange, setSelectionRange, analyzeSelection };

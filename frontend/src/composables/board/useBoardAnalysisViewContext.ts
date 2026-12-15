@@ -10,26 +10,38 @@
  */
 import { computed, type ComputedRef } from 'vue';
 import { store } from '../../store';
-import type { AnalysisViewContext, BoardId, ReviewStatus } from '../../types';
+import type { AnalysisViewContext, AnalysisViewDescriptor, BoardId, ReviewSessionData } from '../../types';
 import {
   activeAnalysisViewContext,
   deriveAnalysisViewContext,
   deriveReviewCardAnalysisViewDescriptor,
 } from '../../state/analysis-config';
 
-/** Explicitly enumerate the states in which the review queue owns the board. */
-function reviewOwnsBoardAnalysis(status: ReviewStatus): boolean {
-  switch (status) {
+/** Project review-session state into a descriptor without ambient fallbacks. */
+function descriptorForReview(review: ReviewSessionData): AnalysisViewDescriptor {
+  switch (review.status) {
+    case 'IDLE':
+      return { kind: 'active' };
+    case 'LOADING':
+      return {
+        kind: 'unavailable',
+        reason: 'The review session is loading its current card.',
+      };
     case 'AWAITING_MOVE':
     case 'ANALYZING':
     case 'FINISHED':
-    case 'REVIEWED':
-      return true;
-    case 'IDLE':
-    case 'LOADING':
-      return false;
+    case 'REVIEWED': {
+      const card = review.queue[review.currentIndex];
+      if (!card) {
+        return {
+          kind: 'unavailable',
+          reason: 'The review session has no current card.',
+        };
+      }
+      return deriveReviewCardAnalysisViewDescriptor(card);
+    }
     default: {
-      const exhaustive: never = status;
+      const exhaustive: never = review.status;
       return exhaustive;
     }
   }
@@ -47,18 +59,7 @@ export function useBoardAnalysisViewContext(
     if (boardId === null) return activeAnalysisViewContext.value;
 
     const review = store.session.reviews[boardId];
-    if (!review || !reviewOwnsBoardAnalysis(review.status)) {
-      return activeAnalysisViewContext.value;
-    }
-
-    const card = review.queue[review.currentIndex];
-    if (!card) {
-      return {
-        kind: 'unavailable',
-        reason: `Review session on board ${boardId} has no current card.`,
-      };
-    }
-
-    return deriveAnalysisViewContext(deriveReviewCardAnalysisViewDescriptor(card));
+    if (!review) return activeAnalysisViewContext.value;
+    return deriveAnalysisViewContext(descriptorForReview(review));
   });
 }

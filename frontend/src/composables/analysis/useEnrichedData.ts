@@ -40,9 +40,7 @@
 
 import { shallowRef, watch, onUnmounted, type Ref } from 'vue';
 import { ledger, onLedgerFlush } from '../../state/analysis-ledger';
-import { store } from '../../store';
-import { type NodeId, type RootToLeafPath } from '../../types';
-import { activeAnalysisKeys } from '../../state/analysis-config';
+import type { AnalysisViewContext, NodeId, RootToLeafPath } from '../../types';
 import {
   EnrichedAccumulator,
   EMPTY_ENRICHED,
@@ -53,30 +51,40 @@ import {
 // (e.g. useAnalysisContext) keep compiling unchanged.
 export type { EnrichedResult, EnrichedSeries } from './enriched-accumulator';
 
-/** The active palette's state_fn names — the series-seed set. */
-function activeSeedNames(): string[] {
-  const env = store.profile.settings.engine.katago.analysis_env;
-  const palette = env.palettes.find(p => p.id === env.activePaletteId);
-  return palette ? Object.keys(palette.state_fns) : [];
-}
-
 // Root→leaf by contract: the enriched series span the whole active
-// line (branded-path-types arc; fed by `useVariationPath`).
-export function useEnrichedData(pathIdsRef: Ref<RootToLeafPath>): Ref<EnrichedResult> {
+// line (branded-path-types arc; fed by `useVariationPath`). The caller
+// must provide the board-scoped context; there is deliberately no default
+// to the ambient profile because a review card owns its cache identity.
+export function useEnrichedData(
+  pathIdsRef: Ref<RootToLeafPath>,
+  getAnalysisViewContext: () => AnalysisViewContext,
+): Ref<EnrichedResult> {
   const acc = new EnrichedAccumulator();
   const out = shallowRef<EnrichedResult>(EMPTY_ENRICHED);
 
-  // Full rebuild for a structural change. Reads getRaw for every path node —
-  // but only on structural changes (nav / config / palette / theme), not per
-  // packet.
+  // Full rebuild for a structural change. Reads getCombined for every path
+  // node only when path/context identity changes, not for each packet.
   function rebuild(): void {
-    const { rawKey, enrichedKey } = activeAnalysisKeys.value;
+    const context = getAnalysisViewContext();
     acc.reset({
       pathIds: pathIdsRef.value,
-      seedNames: activeSeedNames(),
+      seedNames: context.kind === 'ready' ? [...context.seedNames] : [],
     });
-    acc.rebuild((nodeId) => ledger.getCombined(rawKey, enrichedKey, nodeId));
+    acc.rebuild((nodeId) => context.kind === 'ready'
+      ? ledger.getCombined(context.rawKey, context.enrichedKey, nodeId)
+      : null);
     out.value = acc.snapshot();
+  }
+
+  // Include both keys and the exact state-series seed vocabulary. A palette
+  // change can alter enrichment without altering raw identity; an engine
+  // override/model change alters both keys. The unavailable branch is also
+  // distinct so a loading/malformed review never exposes ambient data.
+  function viewContextSignal(): string {
+    const context = getAnalysisViewContext();
+    return context.kind === 'ready'
+      ? JSON.stringify(['ready', context.rawKey, context.enrichedKey, context.seedNames])
+      : JSON.stringify(['unavailable', context.cardId ?? null, context.reason]);
   }
 
   // Structural-change watcher. The palette seed set is reduced to a stable
@@ -90,14 +98,16 @@ export function useEnrichedData(pathIdsRef: Ref<RootToLeafPath>): Ref<EnrichedRe
   // the raw key (raw = overrides + model ⊆ enriched) — watching it alone
   // catches every rebuild trigger while keeping a primitive (string) compare.
   watch(
-    [pathIdsRef, () => activeAnalysisKeys.value.enrichedKey, () => JSON.stringify(activeSeedNames())],
+    [pathIdsRef, viewContextSignal],
     rebuild,
     { immediate: true },
   );
 
   // Per-node incremental patching, driven by the ledger's changed-key signal.
   const stopFlush = onLedgerFlush((changedKeys) => {
-    const { rawKey, enrichedKey } = activeAnalysisKeys.value;
+    const context = getAnalysisViewContext();
+    if (context.kind !== 'ready') return;
+    const { rawKey, enrichedKey } = context;
     let dirty = false;
     for (const key of changedKeys) {
       // key = `${key}:${nodeId}` where the key-part is EITHER the raw or the
