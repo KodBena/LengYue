@@ -45,6 +45,8 @@ import { addBoard, mutateReviewSession, resetWorkspace, store } from '../../src/
 import { createInitialBoard } from '../../src/store/board-factory';
 import { analysisService } from '../../src/services/analysis-service';
 import { readyBoardAnalysisViewContext } from '../fakes/analysis-view-context';
+import { activeAnalysisViewContext } from '../../src/state/analysis-config';
+import { ledger } from '../../src/state/analysis-ledger';
 import { getActiveVariationPath } from '../../src/engine/util';
 import { resetFakeAnalysisPersistenceService } from '../fakes/analysis-persistence-service';
 import type {
@@ -90,6 +92,10 @@ class MockWebSocket {
   close(): void {
     this.readyState = MockWebSocket.CLOSED;
     this.onclose?.({ code: 1000, reason: 'mock-close' });
+  }
+
+  inject(packet: Record<string, unknown>): void {
+    this.onmessage?.({ data: JSON.stringify(packet) });
   }
 
   analysisQueries(): SentQuery[] {
@@ -194,6 +200,7 @@ describe('AnalysisService ruleset wire assembly (analyzeRange)', () => {
 });
 
 
+describe('AnalysisService board-scoped query identity', () => {
   it('uses the saved card descriptor for a one-shot query even when the live profile diverges', () => {
     const board = createInitialBoard();
     addBoard(board);
@@ -247,6 +254,8 @@ describe('AnalysisService ruleset wire assembly (analyzeRange)', () => {
     expect(context.descriptor.kind).toBe('card');
     expect(context.analysisConfig).toEqual(savedConfig);
     expect(context.engineOverrides).toEqual(savedOverrides);
+    const liveRawKey = activeAnalysisViewContext.value.rawKey;
+    expect(context.rawKey).not.toBe(liveRawKey);
 
     const queryId = analysisService.analyzeActiveNode(context, 'analyze', 100);
     expect(queryId).not.toBeNull();
@@ -264,7 +273,20 @@ describe('AnalysisService ruleset wire assembly (analyzeRange)', () => {
       parameters: environment.parameters,
       symbols: environment.symbols,
     });
+
+    // The response must land in the exact raw bucket the same board context
+    // exposed to readers, not in the live profile's decoy bucket.
+    ws.inject({
+      id: queryId,
+      turnNumber: 0,
+      isDuringSearch: false,
+      moveInfos: [],
+      rootInfo: { currentPlayer: 'B', visits: 100, winrate: 0.61, scoreLead: 1.2 },
+    });
+    expect(ledger.getRaw(context.rawKey, board.rootNodeId)?.rootInfo?.visits).toBe(100);
+    expect(ledger.getRaw(liveRawKey, board.rootNodeId)).toBeNull();
   });
+});
 
 
 describe('AnalysisService ruleset wire assembly — fresh (non-SGF) board', () => {

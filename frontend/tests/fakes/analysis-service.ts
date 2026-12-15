@@ -20,6 +20,7 @@
 
 import { vi } from 'vitest';
 import type { BoardId, QueryId, ReadyBoardAnalysisViewContext, RootedPath } from '../../src/types';
+import { asQueryId } from '../../src/services/query-id';
 
 /**
  * Sentinel queryId returned by `analyzeRange` after each
@@ -30,7 +31,7 @@ import type { BoardId, QueryId, ReadyBoardAnalysisViewContext, RootedPath } from
  * `stopQuery` is invoked with *some* string consume this sentinel
  * indirectly through `expect(stopQuery).toHaveBeenCalledWith(...)`.
  */
-export const FAKE_QUERY_ID = 'fake-query-id' as QueryId; // Sole test-fixture QueryId mint.
+export const FAKE_QUERY_ID = asQueryId('fake-query-id');
 
 export const fakeAnalysisService = {
   analyzeRange: vi.fn<(
