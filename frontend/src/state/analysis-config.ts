@@ -420,18 +420,3 @@ export function deriveBoardAnalysisViewContext(
     boardId,
   };
 }
-
-/**
- * Re-resolve a query's captured descriptor for restart. Active descriptors
- * pick up current profile/model settings; card descriptors retain the exact
- * persisted card config/overrides while resolving the current selected model.
- */
-export function deriveBoardAnalysisViewContextFromDescriptor(
-  boardId: BoardId,
-  descriptor: AnalysisQueryDescriptor,
-): ReadyBoardAnalysisViewContext {
-  return {
-    ...deriveAnalysisViewContext(descriptor),
-    boardId,
-  };
-}

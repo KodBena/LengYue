@@ -77,7 +77,7 @@ import { ledger } from '../state/analysis-ledger';
 import { stabilityTrajectoryStore } from '../state/stability-trajectory-store';
 import { analysisPersistenceService } from './analysis-persistence-service';
 import {
-  deriveBoardAnalysisViewContextFromDescriptor,
+  deriveBoardAnalysisViewContext,
 } from '../state/analysis-config';
 import { KATAGO_WS_URL } from '../config/env';
 import {
@@ -949,7 +949,8 @@ export class AnalysisService {
       queryId,
       () => {
         this.stopQuery(queryId);
-        const restartContext = deriveBoardAnalysisViewContextFromDescriptor(boardId, viewContext.descriptor);
+        const restartContext = deriveBoardAnalysisViewContext(boardId);
+        if (restartContext.kind !== 'ready') return;
         this.analyzeRange(restartContext, fullPath, startTurn, endTurn, visits, forReview, isRealtime);
       },
     );
@@ -1190,7 +1191,8 @@ export class AnalysisService {
       queryId,
       () => {
         this.stopQuery(queryId);
-        const restartContext = deriveBoardAnalysisViewContextFromDescriptor(boardId, viewContext.descriptor);
+        const restartContext = deriveBoardAnalysisViewContext(boardId);
+        if (restartContext.kind !== 'ready') return;
         this.analyzeActiveNode(restartContext, mode, visits);
       },
     );

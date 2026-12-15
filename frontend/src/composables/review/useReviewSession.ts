@@ -49,10 +49,7 @@ import { i18n } from '../../i18n';
 import { backendService } from '../../services/backend-service';
 import { analysisService } from '../../services/analysis-service';
 import { ledger } from '../../state/analysis-ledger';
-import {
-  deriveAnalysisViewContext,
-  deriveReviewCardAnalysisViewDescriptor,
-} from '../../state/analysis-config';
+import { deriveBoardAnalysisViewContext } from '../../state/analysis-config';
 import { waitForAnalysis, AnalysisWaitError } from '../analysis/wait-for-analysis';
 import { blindModePrefs } from './blind-mode-prefs';
 import { KATAGO_ANALYSIS_TIMEOUT_MS } from '../../lib/timing';
@@ -749,13 +746,7 @@ export function useReviewSession(
   ) {
     const s_0_id = attempt.startingNodeId;
     const s_0_idx = attempt.startingMoveIndex;
-    const reviewCard = currentCard.value;
-    if (!reviewCard) {
-      pushSystemMessage('error', 'Review analysis refused: the session has no current card.');
-      return;
-    }
-    const viewDescriptor = deriveReviewCardAnalysisViewDescriptor(reviewCard);
-    const viewContext = deriveAnalysisViewContext(viewDescriptor);
+    const viewContext = deriveBoardAnalysisViewContext(bId);
     if (viewContext.kind !== 'ready') {
       pushSystemMessage('error', viewContext.reason);
       return;
@@ -837,14 +828,13 @@ export function useReviewSession(
     // actively terminates the hung query on the proxy side rather
     // than letting it consume KataGo compute indefinitely.
     const reviewQueryId = analysisService.analyzeRange(
-      nextBoard.id,
+      viewContext,
       newPath,
       s_0_idx,
       s_1_idx,
       visits,
       true,
       false,
-      viewContext.descriptor,
     );
 
     // The wedge (adjudication: `.claude/dispatch-reports/

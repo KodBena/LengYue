@@ -18,7 +18,7 @@ import { computed, watch, type Ref, type ComputedRef } from 'vue';
 import { ledger } from '../../state/analysis-ledger';
 import { analysisService } from '../../services/analysis-service';
 import { store, mutateBoard } from '../../store';
-import type { AnalysisViewContext, BoardId, PlyIndex, RootToLeafPath } from '../../types';
+import type { BoardAnalysisViewContext, BoardId, PlyIndex, RootToLeafPath } from '../../types';
 import { deriveBranchRangeKey } from './branch-range-key';
 
 export interface AnalysisTimelineState {
@@ -42,7 +42,7 @@ export function useAnalysisTimeline(
   // below span the whole active line (branded-path-types arc).
   variationPath: Ref<RootToLeafPath>,
   boardId: BoardId,
-  getAnalysisViewContext: () => AnalysisViewContext,
+  getAnalysisViewContext: () => BoardAnalysisViewContext,
 ): AnalysisTimelineState {
 
   const visitVector = computed<number[]>(() => {
@@ -132,14 +132,13 @@ export function useAnalysisTimeline(
     const context = getAnalysisViewContext();
     if (context.kind !== 'ready') return;
     analysisService.analyzeRange(
-      boardId,
+      context,
       path,
       startTurn,
       clampedEnd,
       visits,
       false,
       true,
-      context.descriptor,
     );
   }
 

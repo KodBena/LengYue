@@ -26,6 +26,7 @@ import { waitForCondition } from '../reactive-settle';
 import { loadSgfIntoBoard } from '../sgf/loadIntoBoard';
 import { getActiveVariationPath } from '../../engine/util';
 import { analysisService } from '../../services/analysis-service';
+import { deriveBoardAnalysisViewContext } from '../../state/analysis-config';
 import { libraryService } from '../../services/library-service';
 import { runAutonav } from './autonav';
 import { tryUserTimingMark, tryUserTimingMeasure } from '../../utils/user-timing';
@@ -167,7 +168,11 @@ function createScenarioContext(name: string): {
       const full = opts.full ?? true;
       const startTurn = full ? 0 : (opts.startTurn ?? 0);
       const endTurn = full ? fullPath.length - 1 : (opts.endTurn ?? fullPath.length - 1);
-      const queryId = analysisService.analyzeRange(boardId, fullPath, startTurn, endTurn, opts.visits);
+      const viewContext = deriveBoardAnalysisViewContext(boardId);
+      if (viewContext.kind !== 'ready') {
+        throw new Error(`scenarioContext.analyzeRange: board analysis view unavailable (${viewContext.reason})`);
+      }
+      const queryId = analysisService.analyzeRange(viewContext, fullPath, startTurn, endTurn, opts.visits);
       if (queryId === null) {
         throw new Error(`scenarioContext.analyzeRange: engine not connected or board missing (${boardId})`);
       }
@@ -175,7 +180,11 @@ function createScenarioContext(name: string): {
     },
 
     analyzeFullGame(boardId: BoardId, visits: number): QueryHandle {
-      const queryId = analysisService.analyzeFullGame(boardId, visits);
+      const viewContext = deriveBoardAnalysisViewContext(boardId);
+      if (viewContext.kind !== 'ready') {
+        throw new Error(`scenarioContext.analyzeFullGame: board analysis view unavailable (${viewContext.reason})`);
+      }
+      const queryId = analysisService.analyzeFullGame(viewContext, visits);
       if (queryId === null) {
         throw new Error(`scenarioContext.analyzeFullGame: engine not connected or board missing (${boardId})`);
       }
