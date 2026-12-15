@@ -19,7 +19,8 @@
  */
 
 import { vi } from 'vitest';
-import type { BoardId, NodeId, QueryId } from '../../src/types';
+import type { BoardId, QueryId, ReadyBoardAnalysisViewContext, RootedPath } from '../../src/types';
+import { asQueryId } from '../../src/services/query-id';
 
 /**
  * Sentinel queryId returned by `analyzeRange` after each
@@ -30,17 +31,18 @@ import type { BoardId, NodeId, QueryId } from '../../src/types';
  * `stopQuery` is invoked with *some* string consume this sentinel
  * indirectly through `expect(stopQuery).toHaveBeenCalledWith(...)`.
  */
-export const FAKE_QUERY_ID = 'fake-query-id';
+export const FAKE_QUERY_ID = asQueryId('fake-query-id');
 
 export const fakeAnalysisService = {
   analyzeRange: vi.fn<(
-    boardId: BoardId,
-    fullPath: NodeId[],
+    viewContext: ReadyBoardAnalysisViewContext,
+    fullPath: RootedPath,
     startTurn: number,
     endTurn: number,
     visits: number,
-    configOverride?: Record<string, unknown>,
-  ) => string | null>(),
+    forReview?: boolean,
+    isRealtime?: boolean,
+  ) => QueryId | null>(),
   stopBoardAnalysis: vi.fn<(boardId: BoardId) => void>(),
   stopAllBoardAnalyses: vi.fn<() => void>(),
   restartActiveAnalyses: vi.fn<() => void>(),
@@ -58,15 +60,13 @@ export const fakeAnalysisService = {
   // resetFakeAnalysisService.
   isPondering: vi.fn<(boardId: BoardId) => boolean>(),
   stopPonderOnBoard: vi.fn<(boardId: BoardId) => void>(),
-  // Return type widened to the real `QueryId | null` (commission ledger
-  // row 881 — `useLearnPath.ts`'s on-demand-analysis path is the first
-  // consumer that reads this return value; every prior caller
-  // (ponder toggles) ignored it, which is why the declared type had
-  // drifted to `void`). `visits` and the two override params are on
-  // the real signature too but no fake consumer passes the latter two
-  // yet, so they're omitted here per "keep the fake's surface strictly
-  // to what's actually exercised" (tests/CLAUDE.md).
-  analyzeActiveNode: vi.fn<(boardId: BoardId, mode: 'ponder' | 'analyze', visits?: number) => QueryId | null>(),
+  // The fake mirrors the real query boundary: a ready board-view context
+  // carries the board id and the resolved ledger identity together.
+  analyzeActiveNode: vi.fn<(
+    viewContext: ReadyBoardAnalysisViewContext,
+    mode: 'ponder' | 'analyze',
+    visits?: number,
+  ) => QueryId | null>(),
   // Connection lifecycle. Exercised by `useEngineControls` (the
   // toolbar CONNECT/DISCONNECT button) and by
   // `useEngineUriEditor` (the toolbar URI editor's reconnect-on-

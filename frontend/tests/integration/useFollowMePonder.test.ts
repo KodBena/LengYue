@@ -84,7 +84,12 @@ describe('useFollowMePonder', () => {
     await nextTick();
 
     expect(fakeAnalysisService.analyzeActiveNode).toHaveBeenCalledTimes(1);
-    expect(fakeAnalysisService.analyzeActiveNode).toHaveBeenCalledWith(board.id, 'ponder');
+    expect(fakeAnalysisService.analyzeActiveNode.mock.calls[0]?.[0]).toMatchObject({
+      kind: 'ready',
+      boardId: board.id,
+      descriptor: { kind: 'active' },
+    });
+    expect(fakeAnalysisService.analyzeActiveNode.mock.calls[0]?.[1]).toBe('ponder');
   });
 
   it('does nothing on same-board navigation when the board is not pondering', async () => {
@@ -157,6 +162,11 @@ describe('useFollowMePonder', () => {
     await nextTick();
 
     expect(fakeAnalysisService.analyzeActiveNode).toHaveBeenCalledTimes(1);
-    expect(fakeAnalysisService.analyzeActiveNode).toHaveBeenCalledWith(board.id, 'ponder');
+    expect(fakeAnalysisService.analyzeActiveNode.mock.calls[0]?.[0]).toMatchObject({
+      kind: 'ready',
+      boardId: board.id,
+      descriptor: { kind: 'active' },
+    });
+    expect(fakeAnalysisService.analyzeActiveNode.mock.calls[0]?.[1]).toBe('ponder');
   });
 });

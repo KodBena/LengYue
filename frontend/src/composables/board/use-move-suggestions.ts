@@ -7,7 +7,7 @@ import { computed } from 'vue';
 import { ledger } from '../../state/analysis-ledger';
 import { store } from '../../store';
 import type { RawAnalysis } from '../../engine/katago/types';
-import type { StoneColor, NodeId } from '../../types';
+import type { BoardAnalysisViewContext, StoneColor, NodeId } from '../../types';
 import { 
   BEST_MOVE_COLOR, 
   getIntensityColor, 
@@ -15,7 +15,6 @@ import {
 } from '../../engine/suggestion-colors';
 import { groupMovesByCluster } from '../../engine/analysis/clustering';
 import type { PvMove } from './use-pv-animation';
-import { activeAnalysisKeys } from '../../state/analysis-config';
 
 const GTP_ALPHABET = 'ABCDEFGHJKLMNOPQRSTUVWXYZ';
 
@@ -78,11 +77,14 @@ export interface SuggestionDisk {
  * synthetic placeholder NodeId into the ledger lookup.
  */
 export function useMoveSuggestions(
-  getNodeId: () => NodeId | null
+  getNodeId: () => NodeId | null,
+  getBoardAnalysisViewContext: () => BoardAnalysisViewContext,
 ) {
   const packet = computed<RawAnalysis | null>(() => {
     const nodeId = getNodeId();
-    return nodeId === null ? null : ledger.getRaw(activeAnalysisKeys.value.rawKey, nodeId);
+    if (nodeId === null) return null;
+    const context = getBoardAnalysisViewContext();
+    return context.kind === 'ready' ? ledger.getRaw(context.rawKey, nodeId) : null;
   });
 
   const compiledFilter = computed(() => {

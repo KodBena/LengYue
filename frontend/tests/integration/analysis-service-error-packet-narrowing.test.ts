@@ -45,6 +45,7 @@ vi.mock('../../src/services/analysis-persistence-service', async () => {
 import { loadSgf } from '../../src/engine/sgf-loader';
 import { addBoard, clearSystemMessages, resetWorkspace, store } from '../../src/store';
 import { analysisService } from '../../src/services/analysis-service';
+import { readyBoardAnalysisViewContext } from '../fakes/analysis-view-context';
 import { KataGoClient } from '../../src/engine/katago/katago-client';
 import { getActiveVariationPath } from '../../src/engine/util';
 import { resetFakeAnalysisPersistenceService } from '../fakes/analysis-persistence-service';
@@ -174,8 +175,7 @@ describe('AnalysisService subscribe-callback union narrowing (error packets)', (
   it('surfaces an error packet loudly via the system log (existing onError channel)', () => {
     const boardId = setupBoard(SGF);
     const ws = MockWebSocket.last!;
-    const queryId = analysisService.analyzeRange(
-      boardId, activePath(boardId), 1, 3, 100, undefined, undefined, false, false,
+    const queryId = analysisService.analyzeRange(readyBoardAnalysisViewContext(boardId), activePath(boardId), 1, 3, 100, false, false,
     );
     expect(queryId).not.toBeNull();
 
@@ -201,8 +201,7 @@ describe('AnalysisService subscribe-callback union narrowing (error packets)', (
     // packet never reaches recordPacket; stopQuery removes the row
     // cleanly. So a surviving row with turnsCompleted ≥ 1 is the bug
     // signature; an absent row is the fixed signature.
-    const queryId = analysisService.analyzeRange(
-      boardId, activePath(boardId), 1, 3, 100, undefined, undefined, false, false,
+    const queryId = analysisService.analyzeRange(readyBoardAnalysisViewContext(boardId), activePath(boardId), 1, 3, 100, false, false,
     );
     expect(inFlight.value.find(q => q.queryId === queryId)).toBeDefined();
     expect(inFlight.value.find(q => q.queryId === queryId)!.progress.turnsCompleted).toBe(0);
@@ -221,7 +220,7 @@ describe('AnalysisService subscribe-callback union narrowing (error packets)', (
     // current index. A ponder query carries a ponderCeiling, arming
     // the exhausted-warning path that the bug tripped on the absent
     // isDuringSearch.
-    const queryId = analysisService.analyzeActiveNode(boardId, 'ponder');
+    const queryId = analysisService.analyzeActiveNode(readyBoardAnalysisViewContext(boardId), 'ponder');
     expect(queryId).not.toBeNull();
 
     ws.inject(errorPacketFor(queryId!, 'model "strong" unknown to SELECTOR'));
@@ -235,7 +234,7 @@ describe('AnalysisService subscribe-callback union narrowing (error packets)', (
   it('releases bookkeeping (no leaked activeQueries / subscription) on an error packet', () => {
     const boardId = setupBoard(SGF);
     const ws = MockWebSocket.last!;
-    const queryId = analysisService.analyzeActiveNode(boardId, 'ponder');
+    const queryId = analysisService.analyzeActiveNode(readyBoardAnalysisViewContext(boardId), 'ponder');
     expect(queryId).not.toBeNull();
     // The ponder is live: isPondering reads the activeQueries entry.
     expect(analysisService.isPondering(boardId)).toBe(true);
@@ -274,8 +273,7 @@ describe('AnalysisService subscribe-callback union narrowing (error packets)', (
   it('still records a genuine final normally (the narrowing is variant-correct, not a blanket drop)', () => {
     const boardId = setupBoard(SGF);
     const ws = MockWebSocket.last!;
-    const queryId = analysisService.analyzeRange(
-      boardId, activePath(boardId), 1, 1, 100, undefined, undefined, false, false,
+    const queryId = analysisService.analyzeRange(readyBoardAnalysisViewContext(boardId), activePath(boardId), 1, 1, 100, false, false,
     );
     expect(queryId).not.toBeNull();
 

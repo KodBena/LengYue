@@ -66,11 +66,12 @@ import {
 import { themeColor, type ChromeAnchor } from '../../utils/theme-color';
 import { useMoveSuggestions } from '../../composables/board/use-move-suggestions';
 import { deriveVariationMarkers } from '../../composables/board/board-variations-markers';
-import type { BoardState } from '../../types';
+import type { BoardAnalysisViewContext, BoardState } from '../../types';
 
 const props = defineProps<{
   state: BoardState;
   size: number;
+  analysisViewContext: BoardAnalysisViewContext;
   variationsMode: 'off' | 'circles' | 'letters';
   showActiveNextMove: boolean;
   // True iff `MoveSuggestions` is mounted on the same intersection
@@ -100,7 +101,10 @@ const props = defineProps<{
 // shared prop. The set short-circuits to empty whenever the
 // fallback can't fire, so the steady-state cost is zero outside
 // the (letters-mode AND suggestions-on) case.
-const { suggestions } = useMoveSuggestions(() => props.state.currentNodeId);
+const { suggestions } = useMoveSuggestions(
+  () => props.state.currentNodeId,
+  () => props.analysisViewContext,
+);
 const suggestionPoints = computed<ReadonlySet<string>>(() => {
   if (!props.showMoveSuggestions) return new Set();
   if (props.variationsMode !== 'letters') return new Set();

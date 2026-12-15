@@ -49,10 +49,7 @@ import { i18n } from '../../i18n';
 import { backendService } from '../../services/backend-service';
 import { analysisService } from '../../services/analysis-service';
 import { ledger } from '../../state/analysis-ledger';
-import {
-  activeAnalysisKeys,
-  deriveAnalysisKeys,
-} from '../../state/analysis-config';
+import { deriveBoardAnalysisViewContext } from '../../state/analysis-config';
 import { waitForAnalysis, AnalysisWaitError } from '../analysis/wait-for-analysis';
 import { blindModePrefs } from './blind-mode-prefs';
 import { KATAGO_ANALYSIS_TIMEOUT_MS } from '../../lib/timing';
@@ -749,6 +746,16 @@ export function useReviewSession(
   ) {
     const s_0_id = attempt.startingNodeId;
     const s_0_idx = attempt.startingMoveIndex;
+    const viewContext = deriveBoardAnalysisViewContext(bId);
+    if (viewContext.kind !== 'ready') {
+      pushSystemMessage('error', viewContext.reason);
+      return;
+    }
+    const keys = {
+      rawKey: viewContext.rawKey,
+      enrichedKey: viewContext.enrichedKey,
+    };
+
     updateBoardState(store.activeBoardIndex, nextBoard);
     mutateReviewSession(bId, draft => {
       draft.status = 'ANALYZING';
@@ -758,37 +765,10 @@ export function useReviewSession(
     const s_1_id = adapter.currentNodeId(nextBoard);
     const s_1_idx = s_0_idx + 1;
 
-    // Two-leg replay descriptor: palette (`analysis_config`) +
-    // KataGo runtime overrides (`overrideSettings`). The hash
-    // combines both via the descriptor helper so cards minted under
-    // different overrides (e.g. a 'WHITE'-framed card vs. a
-    // 'BLACK'-framed one) bucket separately in the ledger. Legacy
-    // cards minted before the overrideSettings field existed leave
-    // `rawOverrides` undefined, which the analyze-service interprets
-    // as "no overrides on the wire" — preserving the no-overrides
-    // analysis posture the card was minted under instead of bleeding
-    // the user's current registry overrideSettings into the replay.
-    const rawConfig = currentCard.value?.gradingParameter?.data?.analysis_config;
-    const rawOverrides = currentCard.value?.gradingParameter?.data?.overrideSettings;
-    const configOverride = rawConfig ? rawConfig : undefined;
-    const overrideSettingsOverride =
-      configOverride !== undefined &&
-      rawOverrides &&
-      typeof rawOverrides === 'object' &&
-      !Array.isArray(rawOverrides)
-        ? (rawOverrides as Record<string, unknown>) // checked non-null non-array object above; narrow the untyped overrides blob to a record
-        : undefined;
-    // Read the current SELECTOR target live so a card replay under a
-    // different network buckets separately in the ledger from a prior
-    // replay under another network. `activeAnalysisKeys` already
-    // accounts for this in the no-configOverride branch (its source
-    // reads `store.engine.selectedModel` too). `rawKey` keys the raw
-    // waits below; `enrichedKey` keys the per-move delta lookup.
-    const keys = configOverride
-      ? deriveAnalysisKeys(
-          configOverride, overrideSettingsOverride, store.engine.selectedModel ?? undefined,
-        )
-      : activeAnalysisKeys.value;
+    // The validated descriptor is the one authority for the query identity
+    // and is also what board-scoped readers resolve from the current queue
+    // card. It preserves the raw-key/palette independence invariant while
+    // keeping card-recorded engine overrides in the raw bucket.
     // Single source of truth for the visits count — effectiveVisits
     // encapsulates the override-vs-default precedence. See the
     // computed's docstring for the resolution order.
@@ -848,13 +828,11 @@ export function useReviewSession(
     // actively terminates the hung query on the proxy side rather
     // than letting it consume KataGo compute indefinitely.
     const reviewQueryId = analysisService.analyzeRange(
-      nextBoard.id,
+      viewContext,
       newPath,
       s_0_idx,
       s_1_idx,
       visits,
-      configOverride,
-      overrideSettingsOverride,
       true,
       false,
     );

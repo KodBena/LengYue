@@ -50,6 +50,7 @@ vi.mock('../../src/services/analysis-persistence-service', async () => {
 import { loadSgf } from '../../src/engine/sgf-loader';
 import { addBoard, resetWorkspace, store } from '../../src/store';
 import { analysisService } from '../../src/services/analysis-service';
+import { readyBoardAnalysisViewContext } from '../fakes/analysis-view-context';
 import { getActiveVariationPath } from '../../src/engine/util';
 import { resetFakeAnalysisPersistenceService } from '../fakes/analysis-persistence-service';
 import type { BoardId, BoardState, KataAnalysisResponse, RootedPath } from '../../src/types';
@@ -183,8 +184,7 @@ describe('AnalysisService restart-thunk in-flight semantics', () => {
 
     // Range over turns 1..3 (3 analyzed turns). isRealtime=false so
     // the wire query is a single deterministic submission.
-    const queryId = analysisService.analyzeRange(
-      boardId, activePath(boardId), 1, 3, 100, undefined, undefined, false, false,
+    const queryId = analysisService.analyzeRange(readyBoardAnalysisViewContext(boardId), activePath(boardId), 1, 3, 100, false, false,
     );
     expect(queryId).not.toBeNull();
 
@@ -209,7 +209,7 @@ describe('AnalysisService restart-thunk in-flight semantics', () => {
     const ws = MockWebSocket.last!;
     const fullPath = activePath(boardId);
 
-    const queryId = analysisService.analyzeRange(boardId, fullPath, 1, 3, 100, undefined, undefined, false, false);
+    const queryId = analysisService.analyzeRange(readyBoardAnalysisViewContext(boardId), fullPath, 1, 3, 100, false, false);
     expect(queryId).not.toBeNull();
     expect(ws.analysisQueries()).toHaveLength(1);
 
@@ -228,7 +228,7 @@ describe('AnalysisService restart-thunk in-flight semantics', () => {
     const ws = MockWebSocket.last!;
     const fullPath = activePath(boardId);
 
-    const queryId = analysisService.analyzeRange(boardId, fullPath, 1, 3, 100, undefined, undefined, false, false);
+    const queryId = analysisService.analyzeRange(readyBoardAnalysisViewContext(boardId), fullPath, 1, 3, 100, false, false);
     expect(ws.analysisQueries()).toHaveLength(1);
 
     // Complete the query naturally BEFORE the drop.
@@ -252,7 +252,7 @@ describe('AnalysisService restart-thunk in-flight semantics', () => {
     const ws = MockWebSocket.last!;
     const fullPath = activePath(boardId);
 
-    const queryId = analysisService.analyzeRange(boardId, fullPath, 1, 3, 100, undefined, undefined, false, false);
+    const queryId = analysisService.analyzeRange(readyBoardAnalysisViewContext(boardId), fullPath, 1, 3, 100, false, false);
     expect(ws.analysisQueries()).toHaveLength(1);
 
     // Only one of three turns finalized — still in flight at the drop.
@@ -276,7 +276,7 @@ describe('AnalysisService restart-thunk in-flight semantics', () => {
     const ws = MockWebSocket.last!;
     // Position the cursor at the leaf so analyzeActiveNode has a
     // valid current index on the active path.
-    const queryId = analysisService.analyzeActiveNode(boardId, 'analyze', 100);
+    const queryId = analysisService.analyzeActiveNode(readyBoardAnalysisViewContext(boardId), 'analyze', 100);
     expect(queryId).not.toBeNull();
     const analyzed = ws.analysisQueries()[0].analyzeTurns!;
     expect(analyzed).toHaveLength(1);

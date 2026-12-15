@@ -314,7 +314,7 @@ describe('useBoardMoveRouting — AWAITING_MOVE routes to the graded handler', (
     // Grading engaged: the analysis query fired for this board and the
     // N-move discipline counted the move.
     expect(fakeAnalysisService.analyzeRange).toHaveBeenCalledTimes(1);
-    expect(fakeAnalysisService.analyzeRange.mock.calls[0]?.[0]).toBe(boardId);
+    expect(fakeAnalysisService.analyzeRange.mock.calls[0]?.[0].boardId).toBe(boardId);
     expect(store.session.reviews[boardId]?.userMovesCount).toBe(1);
     // The stone landed via the session's applyGoMove, not a second
     // free-play application.

@@ -49,7 +49,7 @@ import { useVariationPathFor } from '../../src/composables/board/useVariationPat
 import { useTriangularHeatmap } from '../../src/composables/analysis/useTriangularHeatmap';
 import { useIntervalSummary } from '../../src/composables/analysis/useIntervalSummary';
 import { ledger } from '../../src/state/analysis-ledger';
-import { activeAnalysisKeys } from '../../src/state/analysis-config';
+import { activeAnalysisKeys, deriveBoardAnalysisViewContext } from '../../src/state/analysis-config';
 import { withSetup } from './with-setup';
 import { resetFakeAnalysisService } from '../fakes/analysis-service';
 import { resetFakeAnalysisPersistenceService } from '../fakes/analysis-persistence-service';
@@ -97,8 +97,8 @@ describe('useIntervalSummary — shared-kernel equality with the multiresolution
     // projection's own coverage).
     const selectionRange = ref<[PlyIndex, PlyIndex]>([1, 6] as [PlyIndex, PlyIndex]);
 
-    const heatmap = withSetup(() => useTriangularHeatmap(path));
-    const summary = withSetup(() => useIntervalSummary(path, selectionRange));
+    const heatmap = withSetup(() => useTriangularHeatmap(path, () => deriveBoardAnalysisViewContext(boardId)));
+    const summary = withSetup(() => useIntervalSummary(path, selectionRange, () => deriveBoardAnalysisViewContext(boardId)));
 
     const heatmapBlackCell = heatmap.value.cells.find(
       (cell) => cell.color === 'B' && cell.s === 0 && cell.t === 2,
@@ -140,7 +140,7 @@ describe('useIntervalSummary — shared-kernel equality with the multiresolution
     });
 
     const selectionRange = ref<[PlyIndex, PlyIndex]>([1, 6] as [PlyIndex, PlyIndex]);
-    const summary = withSetup(() => useIntervalSummary(path, selectionRange));
+    const summary = withSetup(() => useIntervalSummary(path, selectionRange, () => deriveBoardAnalysisViewContext(boardId)));
 
     expect(summary.value.rows.find((r) => r.color === 'B')?.cell?.value).toBe(0.42);
     expect(summary.value.rows.find((r) => r.color === 'W')?.cell).toBeNull();

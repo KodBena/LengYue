@@ -10,19 +10,22 @@
  */
 import { computed, type ComputedRef } from 'vue';
 import { ledger } from '../../state/analysis-ledger';
-import { activeAnalysisKeys } from '../../state/analysis-config';
 import type { StencilCoverAnnotation } from '../../engine/katago/types';
-import type { NodeId } from '../../types';
+import type { BoardAnalysisViewContext, NodeId } from '../../types';
 
 /**
  * @param getCurrentNodeId Accessor so the current node and ledger version are
  *                         read inside this leaf's computed tracking scope.
+ * @param getBoardAnalysisViewContext Required descriptor/key projection for this
+ *                         board; unavailable contexts return absence.
  */
 export function useStencilCoverAnnotation(
   getCurrentNodeId: () => NodeId,
+  getBoardAnalysisViewContext: () => BoardAnalysisViewContext,
 ): ComputedRef<StencilCoverAnnotation | null> {
   return computed(() => {
-    const rawKey = activeAnalysisKeys.value.rawKey;
-    return ledger.getRaw(rawKey, getCurrentNodeId())?.stencilCover ?? null;
+    const context = getBoardAnalysisViewContext();
+    if (context.kind !== 'ready') return null;
+    return ledger.getRaw(context.rawKey, getCurrentNodeId())?.stencilCover ?? null;
   });
 }

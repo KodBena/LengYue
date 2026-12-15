@@ -113,7 +113,10 @@ import {
 } from '../fakes/analysis-service';
 import { resetFakeAnalysisPersistenceService } from '../fakes/analysis-persistence-service';
 import { ledger } from '../../src/state/analysis-ledger';
-import { activeAnalysisKeys } from '../../src/state/analysis-config';
+import {
+  activeAnalysisKeys,
+  deriveBoardAnalysisViewContext,
+} from '../../src/state/analysis-config';
 import {
   setVisitsLerpA,
   setVisitsLerpB,
@@ -428,7 +431,7 @@ describe('useReviewSession.processUserMove — timeout path', () => {
     // implementation detail of the path-projection logic, asserted
     // loosely here.
     expect(fakeAnalysisService.analyzeRange).toHaveBeenCalledTimes(1);
-    expect(fakeAnalysisService.analyzeRange.mock.calls[0]?.[0]).toBe(boardId);
+    expect(fakeAnalysisService.analyzeRange.mock.calls[0]?.[0].boardId).toBe(boardId);
 
     // waitForAnalysis was called and rejected; the catch block
     // pushed a system-message warning. The exact text isn't pinned
@@ -494,7 +497,7 @@ describe('useReviewSession.processUserPass — review-flow pass case', () => {
     // Same grading machinery as a placed move: one analyzeRange call
     // for this board.
     expect(fakeAnalysisService.analyzeRange).toHaveBeenCalledTimes(1);
-    expect(fakeAnalysisService.analyzeRange.mock.calls[0]?.[0]).toBe(boardId);
+    expect(fakeAnalysisService.analyzeRange.mock.calls[0]?.[0].boardId).toBe(boardId);
   });
 });
 
@@ -519,6 +522,41 @@ describe('useReviewSession.processUserMove — query-refused recovery (the wedge
   // via an unrecognized ruleset, which fix 1 above no longer produces)
   // — the general "query construction refused" class the composable
   // must tolerate regardless of cause.
+
+  it('refuses malformed saved analysis identity before applying the move or dispatching a query', async () => {
+    const board = createInitialBoard();
+    addBoard(board);
+    const boardId: BoardId = board.id;
+    const malformedCard = {
+      ...makeReviewCard(),
+      gradingParameter: { data: { analysis_config: 'not-an-object' } },
+    } as ReviewCard; // The cast injects corrupt persisted metadata at the decoder boundary.
+    mutateReviewSession(boardId, draft => {
+      draft.status = 'AWAITING_MOVE';
+      draft.queue = [malformedCard];
+      draft.currentIndex = 0;
+      draft.startingNodeId = board.rootNodeId;
+    });
+
+    const messagesBefore = store.engine.messages.length;
+    const boardIdRef = ref<BoardId | null>(boardId);
+    const { processUserMove, state } = useReviewSession(boardIdRef);
+
+    await processUserMove(3, 3);
+
+    // Refusal happens before the state transition: the user can retry after
+    // correcting the card metadata, and the malformed descriptor never
+    // reaches AnalysisService or waitForAnalysis.
+    expect(state.value).toBe('AWAITING_MOVE');
+    expect(store.session.reviews[boardId].userMovesCount).toBe(0);
+    const boardAfterRefusal = store.boards.find(b => b.id === boardId)!;
+    expect(boardAfterRefusal.currentNodeId).toBe(board.rootNodeId);
+    expect(Object.keys(boardAfterRefusal.stones)).toHaveLength(0);
+    expect(fakeAnalysisService.analyzeRange).not.toHaveBeenCalled();
+    expect(waitForAnalysis).not.toHaveBeenCalled();
+    expect(store.engine.messages.length).toBe(messagesBefore + 1);
+    expect(store.engine.messages[0]?.type).toBe('error');
+  });
 
   it('recovers to AWAITING_MOVE at the pre-move position when analyzeRange refuses (returns null); the SAME move then succeeds once conditions clear', async () => {
     const board = createInitialBoard();
@@ -582,6 +620,58 @@ describe('useReviewSession.processUserMove — query-refused recovery (the wedge
 });
 
 describe('useReviewSession.processUserMove — happy path', () => {
+  it('dispatches the card-recorded analysis descriptor and waits on its paired ledger identity', async () => {
+    const board = createInitialBoard();
+    addBoard(board);
+    const boardId: BoardId = board.id;
+    const cardConfig = {
+      bindings: { state_fns: { 'Saved Card': 'saved_state' } },
+      symbols: {},
+      parameters: {},
+    };
+    const cardOverrides = { reportAnalysisWinratesAs: 'WHITE' };
+    const card = makeReviewCard({
+      id: 47 as CardId,
+      numMoves: 1,
+      gradingParameter: {
+        data: {
+          analysis_config: cardConfig,
+          overrideSettings: cardOverrides,
+        },
+      },
+    });
+    mutateReviewSession(boardId, draft => {
+      draft.status = 'AWAITING_MOVE';
+      draft.queue = [card];
+      draft.currentIndex = 0;
+      draft.startingNodeId = board.rootNodeId;
+    });
+
+    const viewContext = deriveBoardAnalysisViewContext(boardId);
+    if (viewContext.kind !== 'ready') throw new Error(viewContext.reason);
+    ledger.recordEnrichment(viewContext.enrichedKey, board.rootNodeId, {
+      black: { deltas: { '0': 0.92 } },
+      white: { deltas: { '0': 0.92 } },
+    });
+    vi.mocked(waitForAnalysis).mockResolvedValue(makeAnalysisPacket({ turnNumber: 1, delta: 0.92 }));
+    fakeBackendService.submitReview.mockResolvedValueOnce(makeReviewSubmission(card, 0.92));
+
+    const boardIdRef = ref<BoardId | null>(boardId);
+    const session = useReviewSession(boardIdRef);
+    await session.processUserMove(3, 3);
+
+    const queryCall = fakeAnalysisService.analyzeRange.mock.calls[0];
+    expect(queryCall?.[0]).toEqual(viewContext);
+    expect(waitForAnalysis).toHaveBeenNthCalledWith(
+      1,
+      viewContext.rawKey,
+      board.rootNodeId,
+      0,
+      expect.objectContaining({ timeoutMs: expect.any(Number) }),
+    );
+    expect(session.feedback.value?.visitRatio).toBe(0.92);
+  });
+
   it('records the analysis delta on a non-final move and returns to AWAITING_MOVE', async () => {
     const board = createInitialBoard();
     addBoard(board);

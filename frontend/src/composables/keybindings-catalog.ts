@@ -40,8 +40,9 @@ import { useEngineModelSelection } from './useEngineModelSelection';
 import { useReviewSession } from './review/useReviewSession';
 import { requestMintDialog } from './useMintDialogSignal';
 import { requestPass } from './board/usePassSignal';
-import { activeBoard, store, touchSession } from '../store';
+import { activeBoard, store, touchSession, pushSystemMessage } from '../store';
 import { analysisService } from '../services/analysis-service';
+import { deriveBoardAnalysisViewContext } from '../state/analysis-config';
 import type { BoardId, KeybindingActionId } from '../types';
 import type { KeybindingActionDecl, KeybindingEnabledPredicate } from '../lib/keybindings';
 
@@ -249,9 +250,14 @@ const GO_ENGINE_KEYBINDINGS: ReadonlyArray<KeybindingActionDecl> = [
       const boardId = activeBoard.value.id;
       if (analysisService.isPondering(boardId)) {
         analysisService.stopPonderOnBoard(boardId);
-      } else {
-        analysisService.analyzeActiveNode(boardId, 'ponder');
+        return;
       }
+      const viewContext = deriveBoardAnalysisViewContext(boardId);
+      if (viewContext.kind !== 'ready') {
+        pushSystemMessage('warning', viewContext.reason);
+        return;
+      }
+      analysisService.analyzeActiveNode(viewContext, 'ponder');
     },
   },
   {

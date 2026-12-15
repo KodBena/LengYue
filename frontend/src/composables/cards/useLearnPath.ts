@@ -116,7 +116,7 @@
  * A visited position with no recorded analysis in the ledger is no
  * longer an automatic frontier: `walk()` requests analysis for it
  * through the app's EXISTING one-shot engine-query machinery
- * (`analysisService.analyzeActiveNode(boardId, 'analyze', visits)` —
+ * (`analysisService.analyzeActiveNode(viewContext, 'analyze', visits)` —
  * the same one-shot "deep-analyze-this-node" method the codebase
  * already has; never a parallel/bespoke engine client), then awaits
  * the SAME ledger entry (`rawKey`, `nodeId`, `turnNumber`) the walk's
@@ -300,7 +300,7 @@
  * `KataPlayerExtra.deltas`) — there is no per-sibling-candidate
  * palette-derived score anywhere in the ledger to sort by. Row 706
  * confirms this build's reading: "current palette" governs *which
- * analysis identity is live* (`activeAnalysisKeys.value.rawKey`), and
+ * analysis identity is live* (`deriveBoardAnalysisViewContext(boardId).rawKey`), and
  * *within* that bucket, ranking uses KataGo's own `order` field.
  *
  * ── Anchor resolution (generalized, commission row 832 — supersedes the
@@ -396,7 +396,7 @@ import { store, updateBoardState } from '../../store';
 import { backendService } from '../../services/backend-service';
 import { analysisService } from '../../services/analysis-service';
 import { ledger } from '../../state/analysis-ledger';
-import { activeAnalysisKeys } from '../../state/analysis-config';
+import { deriveBoardAnalysisViewContext } from '../../state/analysis-config';
 import { serializeActivePath } from '../../engine/sgf-writer';
 import { getPath } from '../../engine/navigator';
 import { applyGoMove } from '../../logic';
@@ -419,7 +419,7 @@ import type {
   CardLineageNode,
   GameNode,
   NodeId,
-  RawKey,
+  ReadyBoardAnalysisViewContext,
 } from '../../types';
 
 export class LearnPathError extends Error {
@@ -568,15 +568,14 @@ type OnDemandAnalysisResult =
  * pacing, cancellation).
  */
 async function requestOnDemandAnalysis(
-  boardId: BoardId,
+  viewContext: ReadyBoardAnalysisViewContext,
   nodeId: NodeId,
   turnNumber: number,
-  rawKey: RawKey,
   visits: number,
   signal: AbortSignal,
 ): Promise<OnDemandAnalysisResult> {
   if (signal.aborted) return { kind: 'aborted' };
-  const queryId = analysisService.analyzeActiveNode(boardId, 'analyze', visits);
+  const queryId = analysisService.analyzeActiveNode(viewContext, 'analyze', visits);
   if (queryId === null) {
     // Synchronous refusal — the engine disconnected between the
     // upfront precondition check and this call, or the board itself
@@ -584,7 +583,7 @@ async function requestOnDemandAnalysis(
     return { kind: 'refused' };
   }
   try {
-    const raw = await waitForAnalysis(rawKey, nodeId, turnNumber, {
+    const raw = await waitForAnalysis(viewContext.rawKey, nodeId, turnNumber, {
       timeoutMs: KATAGO_ANALYSIS_TIMEOUT_MS,
       signal,
     });
@@ -734,12 +733,11 @@ export function useLearnPath() {
     const policy = params.policy ?? spineFirstPolicy;
     const config: LearnPathPolicyConfig = { depth: params.depth, topK: params.topK };
     const yieldStep = params.yieldStep ?? defaultYieldStep;
-    // NOT captured here (fresh-context review MEDIUM finding, fixed): a
-    // walk spans many `await` checkpoints, during which the user can
-    // change the active model/palette/overrides. `rawKey` is re-derived
-    // from `activeAnalysisKeys.value` fresh at the top of every `walk()`
-    // step instead — see the module header note near that read for the
-    // full rationale.
+    // The analysis identity is re-resolved at each walk step (below), not
+    // captured here: a walk spans many `await` checkpoints, during which
+    // the selected model or active profile may change. The card descriptor
+    // remains card-owned when this board is in review; the query and wait
+    // still share one context snapshot per step.
 
     // Existing-descendant dedup only has a card to fetch descendants
     // FOR when the anchor resolved to an EXISTING card (module header's
@@ -785,19 +783,16 @@ export function useLearnPath() {
 
     async function walk(state: BoardState, plyDepth: number): Promise<void> {
       if (aborted) return;
-      // Fresh-context review MEDIUM finding, fixed: re-derived at the top
-      // of every step rather than captured once for the whole `explore()`
-      // call. `analysisService.analyzeActiveNode` (inside
-      // `requestOnDemandAnalysis` below) derives its own key from LIVE
-      // settings at the moment it fires; a `rawKey` captured once at walk
-      // start would drift the instant a mid-walk model/palette/overrides
-      // change landed, stranding `waitForAnalysis` on a key the engine's
-      // response will never match — silently riding the 30s timeout and
-      // misreporting a live engine as having refused. Reading it fresh
-      // here keeps the expected key and the fired query's actual key in
-      // lockstep at every step.
-      const rawKey = activeAnalysisKeys.value.rawKey;
-      let raw = ledger.getRaw(rawKey, state.currentNodeId);
+      // Resolve the current board view once per walk step. Profile/model
+      // edits can occur across the walk's await checkpoints, and a review
+      // board may be owned by a saved card descriptor rather than the
+      // active profile. The captured context below is shared by the
+      // on-demand query and its wait, so they cannot split identities.
+      const viewContext = deriveBoardAnalysisViewContext(params.boardId);
+      if (viewContext.kind !== 'ready') {
+        throw new LearnPathError(viewContext.reason);
+      }
+      let raw = ledger.getRaw(viewContext.rawKey, state.currentNodeId);
       if (!raw) {
         // No recorded analysis yet — request it on demand (commission
         // row 881) rather than treating the absence itself as a
@@ -806,7 +801,7 @@ export function useLearnPath() {
         setAnalyzingNode(params.boardId, state.currentNodeId);
         const turnNumber = countRealMoves(state.nodes, state.currentNodeId);
         const outcome = await requestOnDemandAnalysis(
-          params.boardId, state.currentNodeId, turnNumber, rawKey, onDemandVisits, walkAbort.signal,
+          viewContext, state.currentNodeId, turnNumber, onDemandVisits, walkAbort.signal,
         );
         clearAnalyzingNode(params.boardId);
         if (outcome.kind === 'aborted') {

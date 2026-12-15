@@ -41,12 +41,24 @@ vi.mock('../../src/services/analysis-persistence-service', async () => {
 });
 
 import { loadSgf } from '../../src/engine/sgf-loader';
-import { addBoard, resetWorkspace, store } from '../../src/store';
+import { addBoard, mutateReviewSession, resetWorkspace, store } from '../../src/store';
 import { createInitialBoard } from '../../src/store/board-factory';
 import { analysisService } from '../../src/services/analysis-service';
+import { readyBoardAnalysisViewContext } from '../fakes/analysis-view-context';
+import { activeAnalysisViewContext } from '../../src/state/analysis-config';
+import { ledger } from '../../src/state/analysis-ledger';
 import { getActiveVariationPath } from '../../src/engine/util';
 import { resetFakeAnalysisPersistenceService } from '../fakes/analysis-persistence-service';
-import type { BoardId, BoardState, RootedPath } from '../../src/types';
+import type {
+  BoardId,
+  BoardState,
+  RootedPath,
+  CardId,
+  CardDisplayOrdinal,
+  CardPublicId,
+  ContentHash,
+  ReviewCard,
+} from '../../src/types';
 
 interface SentQuery {
   readonly id?: string;
@@ -80,6 +92,10 @@ class MockWebSocket {
   close(): void {
     this.readyState = MockWebSocket.CLOSED;
     this.onclose?.({ code: 1000, reason: 'mock-close' });
+  }
+
+  inject(packet: Record<string, unknown>): void {
+    this.onmessage?.({ data: JSON.stringify(packet) });
   }
 
   analysisQueries(): SentQuery[] {
@@ -124,8 +140,7 @@ describe('AnalysisService ruleset wire assembly (analyzeRange)', () => {
     const boardId = setupBoard(SGF_JAPANESE);
     const ws = MockWebSocket.last!;
 
-    const queryId = analysisService.analyzeRange(
-      boardId, activePath(boardId), 1, 3, 100, undefined, undefined, false, false,
+    const queryId = analysisService.analyzeRange(readyBoardAnalysisViewContext(boardId), activePath(boardId), 1, 3, 100, false, false,
     );
     expect(queryId).not.toBeNull();
 
@@ -137,8 +152,7 @@ describe('AnalysisService ruleset wire assembly (analyzeRange)', () => {
     const boardId = setupBoard(SGF_AGA_MIXED_CASE);
     const ws = MockWebSocket.last!;
 
-    const queryId = analysisService.analyzeRange(
-      boardId, activePath(boardId), 1, 3, 100, undefined, undefined, false, false,
+    const queryId = analysisService.analyzeRange(readyBoardAnalysisViewContext(boardId), activePath(boardId), 1, 3, 100, false, false,
     );
     expect(queryId).not.toBeNull();
     expect(ws.analysisQueries()[0].rules).toBe('aga');
@@ -160,8 +174,7 @@ describe('AnalysisService ruleset wire assembly (analyzeRange)', () => {
     const ws = MockWebSocket.last!;
     const messagesBefore = store.engine.messages.length;
 
-    const queryId = analysisService.analyzeRange(
-      boardId, activePath(boardId), 1, 3, 100, undefined, undefined, false, false,
+    const queryId = analysisService.analyzeRange(readyBoardAnalysisViewContext(boardId), activePath(boardId), 1, 3, 100, false, false,
     );
 
     expect(queryId).not.toBeNull();
@@ -177,8 +190,7 @@ describe('AnalysisService ruleset wire assembly (analyzeRange)', () => {
     const boardId = setupBoard(SGF_NO_RU);
     const ws = MockWebSocket.last!;
 
-    const queryId = analysisService.analyzeRange(
-      boardId, activePath(boardId), 1, 3, 100, undefined, undefined, false, false,
+    const queryId = analysisService.analyzeRange(readyBoardAnalysisViewContext(boardId), activePath(boardId), 1, 3, 100, false, false,
     );
 
     expect(queryId).not.toBeNull();
@@ -186,6 +198,96 @@ describe('AnalysisService ruleset wire assembly (analyzeRange)', () => {
     expect(ws.analysisQueries()[0].rules).toBe('tromp-taylor');
   });
 });
+
+
+describe('AnalysisService board-scoped query identity', () => {
+  it('uses the saved card descriptor for a one-shot query even when the live profile diverges', () => {
+    const board = createInitialBoard();
+    addBoard(board);
+    const ws = MockWebSocket.last!;
+
+    const savedConfig = {
+      bindings: { state_fns: { 'Card A': 'card_state' } },
+      symbols: {},
+      parameters: {},
+    };
+    const savedOverrides = { reportAnalysisWinratesAs: 'WHITE' };
+    const card: ReviewCard = {
+      id: 700 as CardId, // Fixed domain id minted only for this fixture.
+      displayOrdinal: 700 as CardDisplayOrdinal, // Fixture-local display ordinal.
+      publicId: 'review-card-700' as CardPublicId, // Fixture-local opaque public handle.
+      canonicalContent: '(;FF[4]GM[1]SZ[19])',
+      contentHash: '0'.repeat(64) as ContentHash, // Valid-shaped fixed test digest.
+      numMoves: 1,
+      model: { alpha: 4, beta: 4, t: 1 },
+      lastReviewedAt: null,
+      numReviews: 0,
+      suspended: false,
+      defaultVisits: 100,
+      gamma: 0.9,
+      gradingParameter: {
+        data: {
+          analysis_config: savedConfig,
+          overrideSettings: savedOverrides,
+        },
+      },
+      tags: [],
+    };
+
+    // Deliberately diverge the live engine settings from this card's snapshot.
+    store.profile.settings.engine.katago.overrideSettings = {
+      reportAnalysisWinratesAs: 'BLACK',
+    };
+    const environment = store.profile.settings.engine.katago.analysis_env;
+    const activePalette = environment.palettes.find(palette => palette.id === environment.activePaletteId)
+      ?? environment.palettes[0];
+    if (!activePalette) throw new Error('test profile has no active palette fixture');
+    activePalette.state_fns = { 'Profile B': 'profile_state' };
+
+    mutateReviewSession(board.id, draft => {
+      draft.status = 'FINISHED';
+      draft.queue = [card];
+      draft.currentIndex = 0;
+    });
+
+    const context = readyBoardAnalysisViewContext(board.id);
+    expect(context.descriptor.kind).toBe('card');
+    expect(context.analysisConfig).toEqual(savedConfig);
+    expect(context.engineOverrides).toEqual(savedOverrides);
+    const liveRawKey = activeAnalysisViewContext.value.rawKey;
+    expect(context.rawKey).not.toBe(liveRawKey);
+
+    const queryId = analysisService.analyzeActiveNode(context, 'analyze', 100);
+    expect(queryId).not.toBeNull();
+
+    const sent = ws.analysisQueries()[0];
+    expect(sent).toBeDefined();
+    expect(sent.analysis_config).toEqual(savedConfig);
+    expect(sent.overrideSettings).toEqual(savedOverrides);
+    expect(sent.analysis_config).not.toEqual({
+      bindings: {
+        delta_fn: activePalette.delta_fn,
+        state_fns: { 'Profile B': 'profile_state' },
+        summary_fn: activePalette.summary_fn,
+      },
+      parameters: environment.parameters,
+      symbols: environment.symbols,
+    });
+
+    // The response must land in the exact raw bucket the same board context
+    // exposed to readers, not in the live profile's decoy bucket.
+    ws.inject({
+      id: queryId,
+      turnNumber: 0,
+      isDuringSearch: false,
+      moveInfos: [],
+      rootInfo: { currentPlayer: 'B', visits: 100, winrate: 0.61, scoreLead: 1.2 },
+    });
+    expect(ledger.getRaw(context.rawKey, board.rootNodeId)?.rootInfo?.visits).toBe(100);
+    expect(ledger.getRaw(liveRawKey, board.rootNodeId)).toBeNull();
+  });
+});
+
 
 describe('AnalysisService ruleset wire assembly — fresh (non-SGF) board', () => {
   // A board minted by createInitialBoard (the "New Game" path, not an
@@ -200,7 +302,7 @@ describe('AnalysisService ruleset wire assembly — fresh (non-SGF) board', () =
     addBoard(board);
     const ws = MockWebSocket.last!;
 
-    const queryId = analysisService.analyzeActiveNode(board.id, 'analyze', 100);
+    const queryId = analysisService.analyzeActiveNode(readyBoardAnalysisViewContext(board.id), 'analyze', 100);
 
     expect(queryId).not.toBeNull();
     expect(ws.analysisQueries()).toHaveLength(1);
@@ -213,7 +315,7 @@ describe('AnalysisService ruleset wire assembly (analyzeActiveNode)', () => {
     const boardId = setupBoard(SGF_JAPANESE);
     const ws = MockWebSocket.last!;
 
-    const queryId = analysisService.analyzeActiveNode(boardId, 'analyze', 100);
+    const queryId = analysisService.analyzeActiveNode(readyBoardAnalysisViewContext(boardId), 'analyze', 100);
     expect(queryId).not.toBeNull();
     expect(ws.analysisQueries()[0].rules).toBe('japanese');
   });
@@ -225,7 +327,7 @@ describe('AnalysisService ruleset wire assembly (analyzeActiveNode)', () => {
     const ws = MockWebSocket.last!;
     const messagesBefore = store.engine.messages.length;
 
-    const queryId = analysisService.analyzeActiveNode(boardId, 'analyze', 100);
+    const queryId = analysisService.analyzeActiveNode(readyBoardAnalysisViewContext(boardId), 'analyze', 100);
 
     expect(queryId).not.toBeNull();
     expect(ws.analysisQueries()).toHaveLength(1);

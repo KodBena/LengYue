@@ -38,6 +38,7 @@ import type { CorrelationResult } from '../../lib/correlation';
 // injected AnalysisContext rather than a prop.
 const ctx = injectAnalysisContext();
 const variationPath = ctx.variationPath;
+const analysisViewContext = ctx.analysisViewContext;
 
 const expanded = ref(false);
 
@@ -57,6 +58,7 @@ const correlations = useStabilityCrossCorrelations(
   variationPath,
   fixedExtractor,
   fixedMetric,
+  () => analysisViewContext.value,
 );
 
 /**

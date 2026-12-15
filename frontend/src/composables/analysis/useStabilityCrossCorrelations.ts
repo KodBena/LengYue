@@ -22,14 +22,14 @@
 
 import { computed, type ComputedRef, type Ref } from 'vue';
 import { stabilityTrajectoryStore } from '../../state/stability-trajectory-store';
-import { activeAnalysisKeys } from '../../state/analysis-config';
+
 import {
   STABILITY_METRICS,
   STABILITY_METRIC_LABELS,
 } from '../../lib/stability-trajectory';
 import { STABILITY_EXTRACTORS, STABILITY_EXTRACTOR_LABELS } from '../../engine/analysis/stability-extractors';
 import { pearson, type CorrelationResult } from '../../lib/correlation';
-import type { NodeId, RootToLeafPath, RawKey, ExtractorId, MetricId } from '../../types';
+import type { BoardAnalysisViewContext, NodeId, RootToLeafPath, RawKey, ExtractorId, MetricId } from '../../types';
 
 export interface CorrelationMatrix {
   /** Row / column labels in display order. */
@@ -107,12 +107,13 @@ export function useStabilityCrossCorrelations(
   variationPath: Ref<RootToLeafPath>,
   fixedExtractorId: Ref<ExtractorId>,
   fixedMetricId: Ref<MetricId>,
+  getBoardAnalysisViewContext: () => BoardAnalysisViewContext,
   options: CrossCorrelationOptions = {},
 ): ComputedRef<StabilityCrossCorrelations> {
   return computed<StabilityCrossCorrelations>(() => {
     const vTerm = options.vTerm ?? 20;
     const threshold = options.threshold ?? 0.97;
-    const rawKey = activeAnalysisKeys.value.rawKey;
+    const context = getBoardAnalysisViewContext();
     const path = variationPath.value;
     const fixedExtractor = fixedExtractorId.value;
     const fixedMetric = fixedMetricId.value;
@@ -124,9 +125,9 @@ export function useStabilityCrossCorrelations(
     );
     const metricFn = STABILITY_METRICS.get(fixedMetric);
     const extractorSeries = new Map<ExtractorId, (number | null)[]>();
-    if (metricFn) {
+    if (context.kind === 'ready' && metricFn) {
       for (const id of extractorIds) {
-        extractorSeries.set(id, computeSeries(path, rawKey, id, metricFn, vTerm, threshold));
+        extractorSeries.set(id, computeSeries(path, context.rawKey, id, metricFn, vTerm, threshold));
       }
     } else {
       for (const id of extractorIds) extractorSeries.set(id, []);
@@ -144,7 +145,9 @@ export function useStabilityCrossCorrelations(
         metricSeries.set(id, []);
         continue;
       }
-      metricSeries.set(id, computeSeries(path, rawKey, fixedExtractor, fn, vTerm, threshold));
+      metricSeries.set(id, context.kind === 'ready'
+        ? computeSeries(path, context.rawKey, fixedExtractor, fn, vTerm, threshold)
+        : Array.from({ length: path.length }, () => null));
     }
 
     return {

@@ -105,8 +105,8 @@ import { ledger } from '../../src/state/analysis-ledger';
 import { useReviewSession } from '../../src/composables/review/useReviewSession';
 import { createInitialBoard } from '../../src/store/board-factory';
 import {
-  deriveAnalysisKeys,
-  activeAnalysisKeys,
+  deriveAnalysisViewContext,
+  deriveReviewCardAnalysisViewDescriptor,
 } from '../../src/state/analysis-config';
 import { serializeActivePath } from '../../src/engine/sgf-writer';
 import { applyGoMove } from '../../src/logic';
@@ -362,14 +362,15 @@ async function runScenario(opts: {
   // 7. Mirror the configHash computation in `useReviewSession`
   // (lines 311-315) so our ledger reads target the same bucket the
   // session writes to.
-  const data = (card.gradingParameter as Record<string, unknown> | null)?.['data'] as
-    | Record<string, unknown>
-    | undefined;
-  const configOverride = data?.['analysis_config'] as Record<string, unknown> | undefined;
-  const overrideSettings = data?.['overrideSettings'] as Record<string, unknown> | undefined;
-  const sessionKeys = configOverride
-    ? deriveAnalysisKeys(configOverride, overrideSettings, store.engine.selectedModel ?? undefined)
-    : activeAnalysisKeys.value;
+  const viewDescriptor = deriveReviewCardAnalysisViewDescriptor(card);
+  const viewContext = deriveAnalysisViewContext(viewDescriptor);
+  if (viewContext.kind !== 'ready') {
+    throw new Error(`Harness card analysis descriptor is unavailable: ${viewContext.reason}`);
+  }
+  const sessionKeys = {
+    rawKey: viewContext.rawKey,
+    enrichedKey: viewContext.enrichedKey,
+  };
 
   // 8. Drive NUM_PLAY_MOVES turns. Per turn:
   //    a. Snapshot the pre-move (s_0) nodeId and active path.

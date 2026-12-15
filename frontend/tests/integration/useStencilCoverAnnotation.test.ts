@@ -26,7 +26,7 @@ vi.mock('../../src/composables/cards/useThumbnailCache', () => ({
 import { loadSgf } from '../../src/engine/sgf-loader';
 import { addBoard, resetWorkspace } from '../../src/store';
 import { ledger } from '../../src/state/analysis-ledger';
-import { activeAnalysisKeys } from '../../src/state/analysis-config';
+import { activeAnalysisKeys, deriveBoardAnalysisViewContext } from '../../src/state/analysis-config';
 import { useStencilCoverAnnotation } from '../../src/composables/board/useStencilCoverAnnotation';
 import { withSetup } from './with-setup';
 import { resetFakeAnalysisService } from '../fakes/analysis-service';
@@ -66,7 +66,7 @@ describe('useStencilCoverAnnotation', () => {
       optimal: true,
     };
 
-    const view = withSetup(() => useStencilCoverAnnotation(() => currentNodeId));
+    const view = withSetup(() => useStencilCoverAnnotation(() => currentNodeId, () => deriveBoardAnalysisViewContext(board.id)));
     expect(view.value).toBeNull();
 
     const raw: RawAnalysis = {

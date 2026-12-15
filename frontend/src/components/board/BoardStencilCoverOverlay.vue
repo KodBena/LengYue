@@ -14,18 +14,22 @@ import {
   projectStencilCoverOutline,
 } from '../../engine/stencil-cover-geometry';
 import { useStencilCoverAnnotation } from '../../composables/board/useStencilCoverAnnotation';
-import type { NodeId } from '../../types';
+import type { BoardAnalysisViewContext, NodeId } from '../../types';
 
 const props = withDefaults(defineProps<{
   currentNodeId: NodeId;
   size: number;
+  analysisViewContext: BoardAnalysisViewContext;
   /** Suppress actual-position geometry while a hypothetical PV is previewed. */
   suppressed?: boolean;
 }>(), {
   suppressed: false,
 });
 
-const annotation = useStencilCoverAnnotation(() => props.currentNodeId);
+const annotation = useStencilCoverAnnotation(
+  () => props.currentNodeId,
+  () => props.analysisViewContext,
+);
 
 const components = computed(() => {
   // Short-circuit before reading packet-rate ledger state while a PV is

@@ -160,6 +160,14 @@ export type {
   AnalysisPalette,
   ParameterMeta,
   AnalysisEnvironment,
+  AnalysisViewDescriptor,
+  AnalysisQueryDescriptor,
+  ReadyAnalysisViewContext,
+  UnavailableAnalysisViewContext,
+  AnalysisViewContext,
+  ReadyBoardAnalysisViewContext,
+  UnavailableBoardAnalysisViewContext,
+  BoardAnalysisViewContext,
 } from './types/analysis-env';
 
 // ── Per-turn analysis result values ────────────────────────────────────────────

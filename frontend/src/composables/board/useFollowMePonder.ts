@@ -38,6 +38,7 @@
 import { watch, onScopeDispose } from 'vue';
 import { activeBoard } from '../../store';
 import { analysisService } from '../../services/analysis-service';
+import { deriveBoardAnalysisViewContext } from '../../state/analysis-config';
 
 /**
  * Whether a follow-me watcher is currently installed. Module-scope so a
@@ -86,7 +87,10 @@ export function useFollowMePonder(): void {
       if (curr.id !== prev.id) return;       // board switch — not a "follow me" trigger
       if (curr.nodeId === prev.nodeId) return;
       if (analysisService.isPondering(curr.id)) {
-        analysisService.analyzeActiveNode(curr.id, 'ponder');
+        const viewContext = deriveBoardAnalysisViewContext(curr.id);
+        if (viewContext.kind === 'ready') {
+          analysisService.analyzeActiveNode(viewContext, 'ponder');
+        }
       }
     }
   );

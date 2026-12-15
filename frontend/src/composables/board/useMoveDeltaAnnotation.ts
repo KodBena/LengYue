@@ -43,7 +43,7 @@
  */
 import { computed, type ComputedRef } from 'vue';
 import { ledger } from '../../state/analysis-ledger';
-import { activeAnalysisKeys } from '../../state/analysis-config';
+import type { BoardAnalysisViewContext } from '../../types';
 import { useVariationPathFor } from './useVariationPath';
 import { useEnrichedData } from '../analysis/useEnrichedData';
 import { plyToColorMove } from '../analysis/useTriangularHeatmap';
@@ -62,17 +62,23 @@ export interface MoveDeltaAnnotation {
  * @param getCurrentNodeId Accessor (not a `Ref`) so the leaf establishes the
  *                          subscription inside its own tracking scope — see
  *                          the read-locality note above.
+ * @param getBoardAnalysisViewContext Required board-scoped ledger identity; the
+ *                          annotation may not borrow ambient active keys.
  */
 export function useMoveDeltaAnnotation(
   getBoard: () => BoardState | null,
   getCurrentNodeId: () => NodeId,
+  getBoardAnalysisViewContext: () => BoardAnalysisViewContext,
 ): ComputedRef<MoveDeltaAnnotation | null> {
   const variationPath = useVariationPathFor(getBoard);
-  const enriched = useEnrichedData(variationPath);
+  const enriched = useEnrichedData(variationPath, getBoardAnalysisViewContext);
 
   return computed<MoveDeltaAnnotation | null>(() => {
     const board = getBoard();
     if (!board) return null;
+
+    const context = getBoardAnalysisViewContext();
+    if (context.kind !== 'ready') return null;
 
     const nodeId = getCurrentNodeId();
     const node = board.nodes[nodeId];
@@ -97,8 +103,7 @@ export function useMoveDeltaAnnotation(
     // zero-delta move).
     if (delta === null || delta === undefined) return null;
 
-    const rawKey = activeAnalysisKeys.value.rawKey;
-    const visits = rawKey ? ledger.getRaw(rawKey, nodeId)?.rootInfo?.visits : undefined;
+    const visits = ledger.getRaw(context.rawKey, nodeId)?.rootInfo?.visits;
     if (visits === null || visits === undefined) return null;
 
     return { point: { x: node.move.x, y: node.move.y }, color, delta, visits };

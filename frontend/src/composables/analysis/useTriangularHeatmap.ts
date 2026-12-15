@@ -16,8 +16,8 @@
 import { computed, type Ref } from 'vue';
 import { ledger } from '../../state/analysis-ledger';
 import type { ColorMoveIndex, PlyIndex, RootToLeafPath, StoneColor } from '../../types/game';
+import type { BoardAnalysisViewContext } from '../../types';
 import type { HeatmapCell, HeatmapResult } from '../../types/charts';
-import { activeAnalysisKeys } from '../../state/analysis-config';
 
 /**
  * The proxy's triangular tuples are a numeric wire boundary. Mint the
@@ -47,14 +47,22 @@ function triangularHeatmapCell(
 
 // Root→leaf by contract: the triangular heatmap is anchored on the
 // whole active line (branded-path-types arc; fed by useVariationPath).
-export function useTriangularHeatmap(variationPath: Ref<RootToLeafPath>) {
+export function useTriangularHeatmap(
+  variationPath: Ref<RootToLeafPath>,
+  getBoardAnalysisViewContext: () => BoardAnalysisViewContext,
+) {
   return computed<HeatmapResult>(() => {
     const cells: HeatmapCell[] = [];
     let min = Infinity;
     let max = -Infinity;
 
+    const context = getBoardAnalysisViewContext();
+    if (context.kind !== 'ready') {
+      return { cells, min: 0, max: 2, moveCount: Math.ceil(variationPath.value.length / 2) };
+    }
+
     variationPath.value.forEach((nodeId) => {
-      const enrichment = ledger.getEnrichment(activeAnalysisKeys.value.enrichedKey, nodeId);
+      const enrichment = ledger.getEnrichment(context.enrichedKey, nodeId);
       if (!enrichment) return;
 
       enrichment.black?.triangular?.forEach(([[s, t], value]) => {

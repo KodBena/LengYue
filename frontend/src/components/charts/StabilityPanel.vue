@@ -48,6 +48,7 @@ const ctx = injectAnalysisContext();
 const boardId        = ctx.boardId;
 const variationPath  = ctx.variationPath;
 const selectionRange = ctx.selectionRange;
+const analysisViewContext = ctx.analysisViewContext;
 
 // V_term constant — duplicated from the useStabilityMetrics default
 // so the help text can reference the same value the composable
@@ -107,7 +108,12 @@ const helpTitle = computed(() => {
   ].join('\n');
 });
 
-const metrics = useStabilityMetrics(variationPath, selectedExtractor, selectedMetric);
+const metrics = useStabilityMetrics(
+  variationPath,
+  selectedExtractor,
+  selectedMetric,
+  () => analysisViewContext.value,
+);
 
 const series = computed<ChartSeriesInput[]>(() => {
   const data: ChartPointObject[] = metrics.value.map((metric): ChartPointObject => {

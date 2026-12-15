@@ -10,6 +10,7 @@ import BoardVariationsOverlay from './BoardVariationsOverlay.vue';
 import BoardDeltaAnnotation from './BoardDeltaAnnotation.vue';
 import BoardStencilCoverOverlay from './BoardStencilCoverOverlay.vue';
 import MoveSuggestions from './MoveSuggestions.vue';
+import { useBoardAnalysisViewContext } from '../../composables/board/useBoardAnalysisViewContext';
 import type { BoardState, NodeId, GameNode } from '../../types';
 import { getBoardSize, decodeBoardArray } from '../../engine/util';
 import { useScopedScroll } from '../../composables/useScopedScroll';
@@ -18,7 +19,6 @@ import { useSetupTools } from '../../composables/board/useSetupTools';
 import { findPlacementOnActivePath } from '../../engine/navigator';
 import { store } from '../../store';
 import { ledger } from '../../state/analysis-ledger';
-import { activeAnalysisKeys } from '../../state/analysis-config';
 
 // ── Ownership overlay glue ───────────────────────────────────────────────────
 // KataGo's `ownership` field comes back length size² in row-major order.
@@ -92,6 +92,7 @@ useScopedScroll(containerRef, (deltaY) => {
 });
 
 const boardSize = computed(() => getBoardSize(props.state));
+const analysisViewContext = useBoardAnalysisViewContext(() => props.state.id);
 
 const lastMovePoint = computed(() => {
   const currentNode = props.state.nodes[props.state.currentNodeId];
@@ -102,9 +103,9 @@ const lastMovePoint = computed(() => {
 // current node. Both the continuous and dots sub-modes consume this
 // list; the liveness sub-mode consumes its sibling `livenessCells`.
 const decodedOwnership = computed(() => {
-  const rawKey = activeAnalysisKeys.value.rawKey;
-  if (!rawKey) return null;
-  const packet = ledger.getRaw(rawKey, props.state.currentNodeId);
+  const context = analysisViewContext.value;
+  if (context.kind !== 'ready') return null;
+  const packet = ledger.getRaw(context.rawKey, props.state.currentNodeId);
   const raw = packet?.ownership;
   if (!raw) return null;
   return decodeBoardArray(raw, boardSize.value);
@@ -327,6 +328,7 @@ function onShiftClick(x: number, y: number) {
       v-if="store.session.ui.overlayLayers.ownership.stencilCover"
       :current-node-id="state.currentNodeId"
       :size="boardSize"
+      :analysis-view-context="analysisViewContext"
       :suppressed="pvHoverActive"
     />
     <!-- Bound to the new global toggle -->
@@ -335,6 +337,7 @@ function onShiftClick(x: number, y: number) {
       :board-id="state.id"
       :current-node-id="state.currentNodeId"
       :board-size="boardSize"
+      :analysis-view-context="analysisViewContext"
       :pv-config="store.session.ui.pvAnimation"
       :current-move-number="currentMoveNumber"
       :show-transposition-rings="store.session.ui.showTranspositionRings"
@@ -357,6 +360,7 @@ function onShiftClick(x: number, y: number) {
       :size="boardSize"
       :variations-mode="store.session.ui.boardVariations"
       :show-active-next-move="store.session.ui.showActiveNextMove"
+      :analysis-view-context="analysisViewContext"
       :show-move-suggestions="store.session.ui.showMoveSuggestions"
       :suppressed="pvHoverActive"
     />
@@ -370,6 +374,7 @@ function onShiftClick(x: number, y: number) {
       :state="state"
       :current-node-id="state.currentNodeId"
       :board-size="boardSize"
+      :analysis-view-context="analysisViewContext"
       :mode="store.session.ui.moveDeltaAnnotation"
     />
   </div>

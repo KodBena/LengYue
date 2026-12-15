@@ -90,7 +90,7 @@ import { useI18n } from 'vue-i18n';
 import EngineModelSelect from './EngineModelSelect.vue';
 import EngineNncacheControl from './EngineNncacheControl.vue';
 import { store, activeBoard } from '../../store';
-import { activeAnalysisKeys } from '../../state/analysis-config';
+import { deriveBoardAnalysisViewContext } from '../../state/analysis-config';
 import { ledger } from '../../state/analysis-ledger';
 import { useEngineControls } from '../../composables/useEngineControls';
 import { useHoverPopover } from '../../composables/chrome/useHoverPopover';
@@ -228,7 +228,9 @@ const versionTooltip = computed(() => {
 const rootInfo = computed(() => {
   const board = activeBoard.value;
   if (!board) return null;
-  const packet = ledger.getRaw(activeAnalysisKeys.value.rawKey, board.currentNodeId);
+  const viewContext = deriveBoardAnalysisViewContext(board.id);
+  if (viewContext.kind !== 'ready') return null;
+  const packet = ledger.getRaw(viewContext.rawKey, board.currentNodeId);
   return packet?.rootInfo ?? null;
 });
 const winrateDisplay = computed(() => {
