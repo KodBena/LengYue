@@ -44,13 +44,15 @@ vi.mock('../../src/services/analysis-persistence-service', async () => {
 
 import { loadSgf } from '../../src/engine/sgf-loader';
 import { addBoard, clearSystemMessages, resetWorkspace, store } from '../../src/store';
+import { createInitialBoard } from '../../src/store/board-factory';
 import { analysisService } from '../../src/services/analysis-service';
+import { waitForAnalysis } from '../../src/composables/analysis/wait-for-analysis';
 import { readyBoardAnalysisViewContext } from '../fakes/analysis-view-context';
 import { KataGoClient } from '../../src/engine/katago/katago-client';
 import { getActiveVariationPath } from '../../src/engine/util';
 import { resetFakeAnalysisPersistenceService } from '../fakes/analysis-persistence-service';
 import { useQueryTelemetry, __resetQueryTelemetryForTests } from '../../src/composables/useQueryTelemetry';
-import type { BoardId, BoardState, RootedPath } from '../../src/types';
+import type { BoardId, BoardState, QueryId, RootedPath } from '../../src/types';
 
 const { inFlight } = useQueryTelemetry();
 
@@ -138,6 +140,53 @@ function activePath(boardId: BoardId): RootedPath {
 }
 
 const PONDER_CEILING_PREFIX = 'Ponder reached its visit ceiling';
+
+function dispatchSiblingQueries() {
+  // A new board keeps the active cursor on its root, making both queries'
+  // turn-zero target explicit and identical.
+  const board = createInitialBoard();
+  addBoard(board);
+  const boardId = board.id;
+  const context = readyBoardAnalysisViewContext(boardId);
+  const ponderQueryId = analysisService.analyzeActiveNode(context, 'ponder');
+  const reviewQueryId = analysisService.analyzeRange(
+    context,
+    activePath(boardId),
+    0,
+    0,
+    100,
+    true,
+    false,
+  );
+  if (ponderQueryId === null || reviewQueryId === null) {
+    throw new Error('test setup could not dispatch both sibling queries');
+  }
+  const ws = MockWebSocket.last;
+  if (!ws) throw new Error('test setup lost its WebSocket');
+  return {
+    context,
+    nodeId: board.rootNodeId,
+    ponderQueryId,
+    reviewQueryId,
+    ws,
+  };
+}
+
+function injectAnalysisPacket(
+  ws: MockWebSocket,
+  queryId: QueryId,
+  isDuringSearch: boolean,
+  visits: number,
+): void {
+  ws.inject({
+    id: queryId,
+    turnNumber: 0,
+    isDuringSearch,
+    moveInfos: [],
+    rootInfo: { currentPlayer: 'B', visits, winrate: 0.5, scoreLead: 0 },
+  });
+}
+
 
 // A 3-move game: root + B[pd] + W[dp] + B[pp] → 4 path entries
 // (turns 0..3). Enough turns for a multi-turn range query. RU[Chinese]
@@ -297,6 +346,67 @@ describe('AnalysisService subscribe-callback union narrowing (error packets)', (
     const queriesBefore = ws.analysisQueries().length;
     analysisService.restartActiveAnalyses();
     expect(ws.analysisQueries().length).toBe(queriesBefore);
+  });
+
+  it('resolves the review final even when a higher-visit Ponder preview wins the ledger slot', async () => {
+    const { context, nodeId, ponderQueryId, reviewQueryId, ws } = dispatchSiblingQueries();
+    const waiting = waitForAnalysis({
+      queryId: reviewQueryId,
+      nodeId,
+      turnNumber: 0,
+      timeoutMs: 1_000,
+    });
+
+    injectAnalysisPacket(ws, ponderQueryId, true, 10_000);
+    injectAnalysisPacket(ws, reviewQueryId, true, 500);
+    injectAnalysisPacket(ws, reviewQueryId, false, 100);
+
+    const result = await waiting;
+    expect(result.id).toBe(reviewQueryId);
+    expect(result.isDuringSearch).toBe(false);
+    expect(result.rootInfo?.visits).toBe(100);
+    expect(ledger.getRaw(context.rawKey, nodeId)?.rootInfo?.visits).toBe(10_000);
+  });
+
+  it('does not let a sibling Ponder final satisfy the review wait', async () => {
+    const { nodeId, ponderQueryId, reviewQueryId, ws } = dispatchSiblingQueries();
+    let settled = false;
+    const waiting = waitForAnalysis({
+      queryId: reviewQueryId,
+      nodeId,
+      turnNumber: 0,
+      timeoutMs: 1_000,
+    }).then(packet => {
+      settled = true;
+      return packet;
+    });
+
+    injectAnalysisPacket(ws, ponderQueryId, false, 10_000);
+    await Promise.resolve();
+    expect(settled).toBe(false);
+
+    injectAnalysisPacket(ws, reviewQueryId, false, 100);
+    const result = await waiting;
+    expect(result.id).toBe(reviewQueryId);
+    expect(result.rootInfo?.visits).toBe(100);
+  });
+
+  it('keeps the review result when Ponder packets arrive after the wait settles', async () => {
+    const { context, nodeId, ponderQueryId, reviewQueryId, ws } = dispatchSiblingQueries();
+    const waiting = waitForAnalysis({
+      queryId: reviewQueryId,
+      nodeId,
+      turnNumber: 0,
+      timeoutMs: 1_000,
+    });
+
+    injectAnalysisPacket(ws, reviewQueryId, false, 100);
+    const result = await waiting;
+
+    injectAnalysisPacket(ws, ponderQueryId, false, 10_000);
+    expect(result.id).toBe(reviewQueryId);
+    expect(result.rootInfo?.visits).toBe(100);
+    expect(ledger.getRaw(context.rawKey, nodeId)?.rootInfo?.visits).toBe(10_000);
   });
 
   it('uses Error.message for clear-cache failures instead of the Error.toString prefix', async () => {

@@ -44,6 +44,7 @@ import {
   type ReadyBoardAnalysisViewContext,
 } from '../types';
 import { asQueryId } from './query-id';
+import { QueryAnalysisChannel, type QueryAnalysisListener } from './query-analysis-channel';
 import { moveToKataCoord, getActiveVariationPath, getBoardSize, getKomi, getInitialStones, getInitialPlayer, getRulesetResolution, pathHasMidTreeSetup } from '../engine/util';
 import { rulesetToWireName } from '../engine/rulesets';
 import { rootToCurrentPrefix } from '../engine/navigator';
@@ -258,6 +259,10 @@ export class AnalysisService {
     analyzedTurnCount: number,
     finalizedTurns: Set<number>,
   }>();
+  // Operation-scoped final packets, separate from the visit-arbitrated
+  // ledger projection. A sibling query can win the shared cache without
+  // suppressing this query's own completion result.
+  private readonly queryAnalysisChannel = new QueryAnalysisChannel();
   // Per-query subscription unsubscribers. Keyed by queryId.
   // `stopQuery` reads and calls the entry; `stopBoardAnalysis`
   // iterates `boardToQueries[boardId]` and delegates to `stopQuery`.
@@ -1331,21 +1336,34 @@ export class AnalysisService {
     res: KataAnalysisResponse | KataErrorResponse,
     queryId: QueryId,
   ): void {
+    // The callback is closed over the SPA-minted query id, while the
+    // response id is wire data. Validate their equality before re-branding:
+    // a TypeScript union cannot establish runtime correlation.
+    if (res.id !== queryId) {
+      console.warn(
+        `[analysis-service] response id mismatch for analysis subscription; `
+        + `expected ${queryId}, received ${String(res.id)}. Releasing the expected query.`,
+      );
+      this.stopQuery(queryId);
+      return;
+    }
+    const correlatedQueryId = asQueryId(res.id);
+
     if ('error' in res) {
       console.warn(
-        `[analysis-service] error packet routed onto analysis query ${queryId}; `
+        `[analysis-service] error packet routed onto analysis query ${correlatedQueryId}; `
         + `surfaced via the global onError channel, releasing query bookkeeping:`,
         res.error,
       );
-      this.stopQuery(queryId);
+      this.stopQuery(correlatedQueryId);
       return;
     }
     // The `'error' in res` discriminant removed `KataErrorResponse`, so
     // `res` is `KataAnalysisResponse` here with no cast — the type the
     // generic `subscribe<KataGoAnalysisQuery>` already guarantees. (An
     // action response would never reach an analyze query's id; that
-    // invariant is now encoded in `ResponseFor`, not asserted by an `as`.)
-    this.onAnalysisUpdate(res, queryId);
+    // invariant is encoded in `ResponseFor` and the runtime id check above.)
+    this.onAnalysisUpdate(res, correlatedQueryId);
   }
 
   private onAnalysisUpdate(response: KataAnalysisResponse, queryId: QueryId) {
@@ -1386,8 +1404,8 @@ export class AnalysisService {
       // (that is counted via `rb3:firstBump` in analysis-ledger.ts).
       const rb3Start = import.meta.env.DEV ? tryUserTimingNow() : undefined;
       // Normalise to canonical 'WHITE' framing before recording so
-      // every consumer downstream — `waitForAnalysis`, the chart
-      // composables, the ownership renderer, the bundle export —
+      // every downstream raw consumer — the query-scoped wait channel,
+      // chart composables, ownership renderer, and bundle export —
       // sees consistent sign conventions regardless of what the user
       // asked KataGo for. Pure function over the typed signed
       // scalars; identity-returns the input when no flip is needed
@@ -1423,6 +1441,14 @@ export class AnalysisService {
       // composable layer, so this hook always fires regardless.
       if (!response.isDuringSearch) {
         analysisPersistenceService.markDirty(queryInfo.boardId);
+        // Publish this query's own final independently of ledger merge
+        // arbitration. A lower-visit final may be rejected by recordRaw,
+        // but it remains authoritative for this dispatch.
+        this.queryAnalysisChannel.publish({
+          queryId,
+          nodeId,
+          raw: { ...raw, isDuringSearch: false },
+        });
       }
       if (import.meta.env.DEV && rb3Start !== undefined) {
         tryUserTimingMeasure({
@@ -1515,7 +1541,17 @@ export class AnalysisService {
    * `activeQueries` — early-returns before doing any work, so the
    * wire `terminate` is not emitted for already-released queries.
    */
+  public subscribeToQueryPackets(
+    queryId: QueryId,
+    nodeId: NodeId,
+    listener: QueryAnalysisListener,
+  ): () => void {
+    return this.queryAnalysisChannel.subscribe(queryId, nodeId, listener);
+  }
+
   public stopQuery(queryId: QueryId): void {
+    // Stop waiters before releasing the corresponding transport bookkeeping.
+    this.queryAnalysisChannel.clear(queryId);
     const queryInfo = this.activeQueries.get(queryId);
     if (queryInfo === undefined) {
       return;

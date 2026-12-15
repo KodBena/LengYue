@@ -19,7 +19,8 @@
  */
 
 import { vi } from 'vitest';
-import type { BoardId, QueryId, ReadyBoardAnalysisViewContext, RootedPath } from '../../src/types';
+import type { BoardId, NodeId, QueryId, ReadyBoardAnalysisViewContext, RootedPath } from '../../src/types';
+import { QueryAnalysisChannel, type QueryAnalysisListener, type QueryScopedAnalysisPacket } from '../../src/services/query-analysis-channel';
 import { asQueryId } from '../../src/services/query-id';
 
 /**
@@ -32,6 +33,11 @@ import { asQueryId } from '../../src/services/query-id';
  * indirectly through `expect(stopQuery).toHaveBeenCalledWith(...)`.
  */
 export const FAKE_QUERY_ID = asQueryId('fake-query-id');
+const queryAnalysisChannel = new QueryAnalysisChannel();
+
+export function publishFakeQueryAnalysisPacket(packet: QueryScopedAnalysisPacket): void {
+  queryAnalysisChannel.publish(packet);
+}
 
 export const fakeAnalysisService = {
   analyzeRange: vi.fn<(
@@ -51,7 +57,12 @@ export const fakeAnalysisService = {
   // release the queryId returned from `analyzeRange`. The fake is a
   // no-op spy; tests assert on the call shape, not on any per-query
   // map state.
-  stopQuery: vi.fn<(queryId: string) => void>(),
+  stopQuery: vi.fn<(queryId: QueryId) => void>(),
+  subscribeToQueryPackets: vi.fn<(
+    queryId: QueryId,
+    nodeId: NodeId,
+    listener: QueryAnalysisListener,
+  ) => () => void>(),
   // Ponder lifecycle. Exercised by useUserIORegistry's space-key
   // handler (the keybindings registry's `engine.ponderToggle`
   // action). The integration tests for the dispatcher need
@@ -96,7 +107,13 @@ export function resetFakeAnalysisService(): void {
   fakeAnalysisService.stopBoardAnalysis.mockReset();
   fakeAnalysisService.stopAllBoardAnalyses.mockReset();
   fakeAnalysisService.restartActiveAnalyses.mockReset();
+  queryAnalysisChannel.clearAll();
   fakeAnalysisService.stopQuery.mockReset();
+  fakeAnalysisService.stopQuery.mockImplementation(queryId => queryAnalysisChannel.clear(queryId));
+  fakeAnalysisService.subscribeToQueryPackets.mockReset();
+  fakeAnalysisService.subscribeToQueryPackets.mockImplementation(
+    (queryId, nodeId, listener) => queryAnalysisChannel.subscribe(queryId, nodeId, listener),
+  );
   fakeAnalysisService.isPondering.mockReset();
   // Default: not pondering — the keybindings ponderToggle handler
   // branches into `analyzeActiveNode` (start), which matches the
