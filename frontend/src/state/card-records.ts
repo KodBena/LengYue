@@ -127,9 +127,16 @@ export function commitCardMetadataPatch(
   }
   const current = getCardRecord(serverCard.id);
   if (!current) {
-    throw new Error(
-      `Cannot commit metadata PATCH: card ${serverCard.id} has no canonical record.`,
-    );
+    if (!snapshot.revisions.has(serverCard.id) || snapshot.revisions.get(serverCard.id) !== null) {
+      throw new Error(
+        `Cannot commit metadata PATCH: card ${serverCard.id} disappeared after the request snapshot.`,
+      );
+    }
+    // A PATCH response is a complete ReviewCard projection. When the record
+    // was absent at request start, this is the first authoritative value for
+    // that identity; the workspace fence above still forbids cross-identity
+    // publication.
+    return publishFetchedCard(snapshot, serverCard);
   }
 
   let gradingParameter = current.gradingParameter;
@@ -141,14 +148,38 @@ export function commitCardMetadataPatch(
       typeof rawData === 'object' && rawData !== null && !Array.isArray(rawData)
         ? rawData
         : {};
+    const rawServerData = serverCard.gradingParameter?.data;
+    const serverData =
+      typeof rawServerData === 'object' && rawServerData !== null && !Array.isArray(rawServerData)
+        ? rawServerData
+        : {};
+    const mergedData: Record<string, unknown> = { ...currentData };
+    for (const [key, requestedValue] of Object.entries(patch.gradingParameterData)) {
+      // undefined is omitted by JSON serialization and therefore means
+      // "preserve", not "write undefined". Every actually serialized key
+      // must be present in the backend's complete response projection.
+      if (requestedValue === undefined) continue;
+      if (!Object.prototype.hasOwnProperty.call(serverData, key)) {
+        throw new Error(
+          `Metadata PATCH response for card ${serverCard.id} omitted updated grading_parameter.data key "${key}".`,
+        );
+      }
+      mergedData[key] = serverData[key];
+    }
     gradingParameter = {
       ...(current.gradingParameter ?? {}),
-      data: { ...currentData, ...patch.gradingParameterData },
+      data: mergedData,
     };
-    if (Object.prototype.hasOwnProperty.call(patch.gradingParameterData, 'default_visits')) {
+    if (
+      Object.prototype.hasOwnProperty.call(patch.gradingParameterData, 'default_visits')
+      && patch.gradingParameterData.default_visits !== undefined
+    ) {
       defaultVisits = serverCard.defaultVisits;
     }
-    if (Object.prototype.hasOwnProperty.call(patch.gradingParameterData, 'gamma')) {
+    if (
+      Object.prototype.hasOwnProperty.call(patch.gradingParameterData, 'gamma')
+      && patch.gradingParameterData.gamma !== undefined
+    ) {
       gamma = serverCard.gamma;
     }
   }
@@ -180,12 +211,12 @@ export function commitCardMetadataPatch(
   };
 }
 
-/** Read the current canonical record; absence remains distinct from an empty card. */
 /** Whether a request snapshot still belongs to the active workspace generation. */
 export function isCardRecordSnapshotCurrent(snapshot: CardRecordSnapshot): boolean {
   return snapshot.workspaceEpoch === workspaceEpoch;
 }
 
+/** Read the current canonical record; absence remains distinct from an empty card. */
 export function getCardRecord(cardId: CardId): ReviewCard | null {
   return records.get(cardId)?.card ?? null;
 }

@@ -96,10 +96,15 @@ const emptyState = (): BoardCardTreeState => ({
 const boardCardTrees = reactive(new Map<BoardId, BoardCardTreeState>());
 
 export function getOrCreateBoardCardTree(boardId: BoardId): BoardCardTreeState {
-  let slot = boardCardTrees.get(boardId);
+  if (!boardCardTrees.has(boardId)) {
+    boardCardTrees.set(boardId, emptyState());
+  }
+  // Return the Map's reactive proxy, not the raw value just passed to set().
+  // Callers use slot identity to fence async writes against board teardown /
+  // replacement; both accessors must therefore return the same canonical object.
+  const slot = boardCardTrees.get(boardId);
   if (!slot) {
-    slot = emptyState();
-    boardCardTrees.set(boardId, slot);
+    throw new Error(`Card-tree slot ${boardId} disappeared during synchronous creation.`);
   }
   return slot;
 }

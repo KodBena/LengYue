@@ -37,6 +37,7 @@ import { mutateReviewSession } from '../../src/store';
 import { clearAllCardRecords, replaceCardRecord } from '../../src/state/card-records';
 import {
   getOrCreateBoardCardTree,
+  getBoardCardTree,
   clearAllBoardCardTrees,
   type ForestSource,
 } from '../../src/composables/cards/board-card-trees';
@@ -76,6 +77,14 @@ function seedSlot(source: ForestSource): void {
   slot.forest = [FAKE_TREE];
   slot.source = source;
 }
+
+describe('board card-tree slot identity', () => {
+  it('returns the same reactive slot through both accessors', () => {
+    const created = getOrCreateBoardCardTree(BOARD);
+    expect(getBoardCardTree(BOARD)).toBe(created);
+    expect(getOrCreateBoardCardTree(BOARD)).toBe(created);
+  });
+});
 
 describe('useCardTreeData.clearBrowse — producer ownership', () => {
   it("does NOT clear a slot the pipeline/review owns ('matched')", () => {

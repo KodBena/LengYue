@@ -133,6 +133,28 @@ describe('canonical card-record owner', () => {
     expect(publication.card.defaultVisits).toBe(3200);
   });
 
+  it('preserves grading data for keys omitted by JSON serialization', () => {
+    const original = card({
+      defaultVisits: 1800,
+      gradingParameter: { data: { default_visits: 1800, analysis_config: { name: 'keep' } } },
+    });
+    replaceCardRecord(original);
+    const snapshot = captureCardRecordSnapshot([cardId]);
+    const patch: CardMetadataPatch = {
+      gradingParameterData: { default_visits: undefined },
+    };
+    const serverResponse = card({
+      defaultVisits: 1800,
+      gradingParameter: { data: { default_visits: 1800, analysis_config: { name: 'keep' } } },
+    });
+
+    const publication = commitCardMetadataPatch(snapshot, patch, serverResponse);
+    expect(publication.kind).toBe('committed');
+    if (publication.kind !== 'committed') throw new Error('Expected metadata publication.');
+    expect(publication.card.defaultVisits).toBe(1800);
+    expect(publication.card.gradingParameter).toEqual(serverResponse.gradingParameter);
+  });
+
   it('merges review-owned fields into the latest canonical metadata record', () => {
     const latest = card({
       defaultVisits: 2400,

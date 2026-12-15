@@ -134,6 +134,8 @@ import { ledger } from '../../src/state/analysis-ledger';
 import { stabilityTrajectoryStore } from '../../src/state/stability-trajectory-store';
 import * as knownPositionsModule from '../../src/state/known-positions';
 import * as nodePositionHashesModule from '../../src/state/node-position-hashes';
+import { getCardRecord, replaceCardRecord } from '../../src/state/card-records';
+import type { CardId, ReviewCard } from '../../src/types';
 import { i18n } from '../../src/i18n';
 import { fakeAnalysisService, resetFakeAnalysisService } from '../fakes/analysis-service';
 import {
@@ -262,6 +264,9 @@ const NON_CACHE_RESET_LABELS = new Set<string>([
   'review:visit-snapshots-clear-all',
   'nav:clear-toggle-memory-all',
   'setup-tools:close-palette',
+  // Canonical records have no spyable per-module cache-clear port. The
+  // identity-boundary effect is asserted directly in the 401 lifecycle test.
+  'card-records:clear-all',
 ]);
 
 function expectFullDrain(spies: DrainSpies): void {
@@ -383,6 +388,27 @@ describe('mid-session 401 on a non-auth endpoint (multi-tenant mode, dead sessio
     withSetupAndDispose(() => sync.connect());
     await flushPromises();
     // Hydration completed for bob — the precondition for the wipe branch.
+    // Seed tenant-owned canonical state so the identity reset proves this
+    // owner drains too, rather than merely asserting that its handler is listed.
+    const identityCardId = 987654 as CardId; // Test fixture mints an isolated CardId.
+    const identityCard: ReviewCard = {
+      id: identityCardId,
+      displayOrdinal: 987654 as ReviewCard['displayOrdinal'], // Test fixture mints the opaque display ordinal.
+      publicId: 'auth-lifecycle-reset-card' as ReviewCard['publicId'], // Test fixture mints the public handle.
+      canonicalContent: '(;FF[4]GM[1]SZ[19])',
+      contentHash: 'b'.repeat(64) as ReviewCard['contentHash'], // Fixed synthetic test digest.
+      numMoves: 5,
+      model: { alpha: 4, beta: 4, t: 1 },
+      lastReviewedAt: null,
+      numReviews: 0,
+      suspended: false,
+      defaultVisits: 1000,
+      gamma: 0.95,
+      tags: [],
+    };
+    replaceCardRecord(identityCard);
+    expect(getCardRecord(identityCardId)).toEqual(identityCard);
+
     expect(store.engine.messages.some(
       (m) => m.text === i18n.global.t('sync.workspaceLoaded'),
     )).toBe(true);
@@ -424,6 +450,7 @@ describe('mid-session 401 on a non-auth endpoint (multi-tenant mode, dead sessio
     // assertion list silently omitted — gate-411 finding 5).
     await flushPromises();
     expectFullDrain(drainSpies);
+    expect(getCardRecord(identityCardId)).toBeNull();
 
     drainSpies.restore();
   });
