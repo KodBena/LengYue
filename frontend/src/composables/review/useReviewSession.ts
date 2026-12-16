@@ -6,7 +6,7 @@
  */
 
 import { errorToMessage } from '../../lib/error-message';
-import { computed, toRaw, type Ref } from 'vue';
+import { computed, reactive, toRaw, type Ref } from 'vue';
 import { STANDARD_REVIEW_MODE } from '../../types';
 import { parseReviewSessionMode } from '../../types/cards';
 import type {
@@ -14,6 +14,8 @@ import type {
   CardId,
   ReviewFeedback,
   ReviewPersistence,
+  PersistedReviewPersistence,
+  ReviewRuntimeStatus,
   ReviewSessionMode,
   ReviewSubmission,
   BoardId,
@@ -87,8 +89,8 @@ const ABSOLUTE_FALLBACK_VISITS = 1000;
 // a newly-started session on the same board. Only equality matters.
 let nextReviewAttemptId = 0;
 
-function mintReviewAttemptId(): number {
-  nextReviewAttemptId += 1;
+function mintReviewAttemptId(after = 0): number {
+  nextReviewAttemptId = Math.max(nextReviewAttemptId, after) + 1;
   return nextReviewAttemptId;
 }
 
@@ -145,6 +147,31 @@ async function captureOperation<T>(
  * lazy initialization. Resource-ownership audit O5 / O11.
  */
 const pendingAnalysisAborts = new Map<BoardId, AbortController>();
+
+/**
+ * Runtime-only transitions. The persisted ReviewSessionData type cannot
+ * express an in-flight load or analysis; those states live here and are
+ * projected only while the matching attempt still owns the board row.
+ */
+interface ReviewRuntimeTransition {
+  readonly status: ReviewRuntimeStatus | 'FINISHED';
+  readonly attemptId: number;
+}
+
+const reviewRuntimeTransitions = reactive(new Map<BoardId, ReviewRuntimeTransition>());
+const reviewRuntimePersistence = reactive(new Map<BoardId, number>());
+
+function clearReviewRuntimeTransition(boardId: BoardId, attemptId?: number): void {
+  const current = reviewRuntimeTransitions.get(boardId);
+  if (!current || (attemptId !== undefined && current.attemptId !== attemptId)) return;
+  reviewRuntimeTransitions.delete(boardId);
+}
+
+function clearReviewRuntimePersistence(boardId: BoardId, attemptId?: number): void {
+  const current = reviewRuntimePersistence.get(boardId);
+  if (current === undefined || (attemptId !== undefined && current !== attemptId)) return;
+  reviewRuntimePersistence.delete(boardId);
+}
 
 /**
  * Deck-repeat arc (`.claude/dispatch-reports/deck-repeat-design.md`,
@@ -226,16 +253,16 @@ function snapshotsFor(boardId: BoardId): Map<number, CardVisitSnapshot> {
  * every `NodeId` string value verbatim, which is the load-bearing
  * property the whole feature depends on (design doc §1b/§2a).
  */
-function captureSlot(boardId: BoardId, index: number): void {
+function captureSlot(boardId: BoardId, index: number, status: ReviewStatus): void {
   if (index < 0) return;
   const review = store.session.reviews[boardId];
   if (!review) return;
-  if (review.status !== 'AWAITING_MOVE' && review.status !== 'FINISHED') return;
+  if (status !== 'AWAITING_MOVE' && status !== 'FINISHED') return;
   if (!review.startingNodeId) return;
   const board = store.boards.find(b => b.id === boardId);
   if (!board) return;
   snapshotsFor(boardId).set(index, {
-    status: review.status,
+    status,
     userMovesCount: review.userMovesCount,
     userMoveScores: [...review.userMoveScores],
     visitsOverride: review.visitsOverride,
@@ -419,7 +446,15 @@ export function useReviewSession(
     return id ? store.session.reviews[id] : null;
   });
 
-  const state = computed<ReviewStatus>(() => reviewData.value?.status ?? 'IDLE');
+  const state = computed<ReviewStatus>(() => {
+    const id = boardIdRef.value;
+    const review = reviewData.value;
+    if (!id || !review) return 'IDLE';
+    const transition = reviewRuntimeTransitions.get(id);
+    return transition?.attemptId === review.reviewAttemptId
+      ? transition.status
+      : review.status;
+  });
   const queue = computed<CardId[]>(() => reviewData.value?.queue ?? []);
   const currentIndex = computed(() => reviewData.value?.currentIndex ?? -1);
   const userMovesCount = computed(() => reviewData.value?.userMovesCount ?? 0);
@@ -430,9 +465,15 @@ export function useReviewSession(
   const feedback = computed<ReviewFeedback | null>(
     () => reviewData.value?.feedback ?? null,
   );
-  const persistence = computed<ReviewPersistence>(
-    () => reviewData.value?.persistence ?? { kind: 'idle' },
-  );
+  const persistence = computed<ReviewPersistence>(() => {
+    const id = boardIdRef.value;
+    const review = reviewData.value;
+    if (!id || !review) return { kind: 'idle' };
+    if (reviewRuntimePersistence.get(id) === review.reviewAttemptId) {
+      return { kind: 'pending' };
+    }
+    return review.persistence ?? { kind: 'idle' };
+  });
   const grindRound = computed(() => reviewData.value?.grindRound ?? 1);
   const willStartGrindRound = computed(() =>
     reviewMode.value.kind === 'grind'
@@ -508,41 +549,38 @@ export function useReviewSession(
    * queue-generation result where appropriate.
    */
   async function startSession(
-    prefetchedQueue: CanonicalReviewQueue,
-    mode: ReviewSessionMode = STANDARD_REVIEW_MODE,
+    canonicalQueue: CanonicalReviewQueue,
+    sessionMode: ReviewSessionMode = STANDARD_REVIEW_MODE,
   ) {
     const bId = boardIdRef.value;
     if (!bId) return;
-    const sessionMode = parseReviewSessionMode(mode);
 
-    if (!isWorkspaceGenerationCurrent(prefetchedQueue.workspaceGeneration)) {
-      throw new Error('Cannot start review session from a queue owned by a prior workspace generation.');
+    const { cardIds } = canonicalQueue;
+    if (!isWorkspaceGenerationCurrent(canonicalQueue.workspaceGeneration)) return;
+
+    const queueCards = cardIds
+      .map(cardId => getCardRecord(cardId))
+      .filter((card): card is ReviewCard => card !== null);
+
+    // Re-check the generation after filtering: the canonical owner may have
+    // been reset between the first check and the synchronous projection.
+    if (!isWorkspaceGenerationCurrent(canonicalQueue.workspaceGeneration)) return;
+    if (queueCards.length !== cardIds.length) {
+      throw new Error('Review queue lost canonical card ownership before session start.');
     }
-    const canonicalQueue = prefetchedQueue.cardIds.map(cardId => {
-      const card = getCardRecord(cardId);
-      if (!card) {
-        throw new Error(`Canonical review queue lost card ${cardId} before session start.`);
-      }
-      return card;
-    });
-    const filtered = canonicalQueue.filter(c => !c.suspended);
-    const dropped  = canonicalQueue.length - filtered.length;
+
+    const filtered = queueCards.filter(card => !card.suspended);
+    const dropped = queueCards.length - filtered.length;
 
     if (filtered.length === 0) {
-      // Loud failure (ADR-0002): silently IDLEing when every matched
-      // card was suspended makes the UI look broken — the user sees
-      // their pipeline produce a non-empty active set in the forest
-      // but "Start Review Session" does nothing. Surface the
-      // "every card suspended" case explicitly so the user knows
-      // what happened and where to look. The empty-queue case
-      // (prefetchedQueue itself was empty) keeps the silent IDLE
-      // since the pipeline already gave nothing to act on.
-      if (canonicalQueue.length > 0) {
+      if (canonicalQueue.cardIds.length > 0) {
         pushSystemMessage('warning', i18n.global.t('review.session.allSuspended', {
-          n: canonicalQueue.length,
+          n: canonicalQueue.cardIds.length,
         }));
       }
       visitSnapshots.delete(bId);
+      clearReviewRuntimeTransition(bId);
+      clearReviewRuntimePersistence(bId);
       mutateReviewSession(bId, draft => {
         draft.status = 'IDLE';
         draft.queue = [];
@@ -554,6 +592,8 @@ export function useReviewSession(
         draft.reviewMode = sessionMode;
         draft.feedback = null;
         draft.persistence = { kind: 'idle' };
+        draft.visitedQueueIndices = [];
+        draft.loadFailure = null;
         draft.grindReviewedCardIds = [];
         draft.grindPendingCardIds = [];
         draft.grindRound = 1;
@@ -563,8 +603,6 @@ export function useReviewSession(
     }
 
     if (dropped > 0) {
-      // Partial suspension — surface the count so the user knows the
-      // queue is smaller than the forest's active set indicates.
       pushSystemMessage('info', i18n.global.t('review.session.someSuspended', {
         dropped,
         total: canonicalQueue.length,
@@ -572,8 +610,12 @@ export function useReviewSession(
     }
 
     visitSnapshots.delete(bId);
+    clearReviewRuntimeTransition(bId);
+    clearReviewRuntimePersistence(bId);
     mutateReviewSession(bId, draft => {
-      draft.status = 'LOADING';
+      // IDLE is the settled persisted state. loadCard owns the runtime-only
+      // LOADING projection while it hydrates and parses the first record.
+      draft.status = 'IDLE';
       draft.queue = filtered.map(card => card.id);
       draft.currentIndex = -1;
       draft.startingNodeId = null;
@@ -583,21 +625,26 @@ export function useReviewSession(
       draft.reviewMode = sessionMode;
       draft.feedback = null;
       draft.persistence = { kind: 'idle' };
+      draft.visitedQueueIndices = [];
+      draft.loadFailure = null;
       draft.grindReviewedCardIds = [];
       draft.grindPendingCardIds = [];
       draft.grindRound = 1;
       draft.reviewAttemptId = 0;
     });
 
-    try {
-      await loadCard(0);
-    } catch (err) {
-      console.error('[ReviewSession] Failed to start session:', err);
-      mutateReviewSession(bId, draft => { draft.status = 'IDLE'; });
-    }
+    await loadCard(0);
   }
-  
-  async function loadCard(index: number): Promise<boolean> {
+
+  /**
+   * Begin loading a target queue slot. This operation is intentionally not
+   * used for cache restoration: it creates a fresh attempt and replaces the
+   * board only after the canonical content has been validated and parsed.
+   */
+  async function loadCard(
+    index: number,
+    options: { readonly allowPreviouslyVisited?: boolean } = {},
+  ): Promise<boolean> {
     const bId = boardIdRef.value;
     if (!bId) return false;
 
@@ -605,22 +652,29 @@ export function useReviewSession(
     if (cardId === undefined) return false;
 
     const previousReview = store.session.reviews[bId];
-    const previousStatus = previousReview?.status ?? 'IDLE';
-    const previousIndex = previousReview?.currentIndex ?? -1;
-    const attemptId = mintReviewAttemptId();
+    if (
+      !options.allowPreviouslyVisited
+      && previousReview?.visitedQueueIndices.includes(index)
+      && !snapshotsFor(bId).has(index)
+    ) {
+      return false;
+    }
 
-    // Snapshot the outgoing slot before beginning the transition. The
-    // current index and card remain stable until the target is hydrated
-    // and its SGF has parsed successfully.
-    captureSlot(bId, currentIndex.value);
+    const attemptId = mintReviewAttemptId(previousReview?.reviewAttemptId ?? 0);
+
+    // Preserve the outgoing slot before any asynchronous boundary. The
+    // current board and settled persisted status remain untouched until the
+    // target record is ready and its domain content has parsed.
+    captureSlot(bId, currentIndex.value, state.value);
 
     pendingAnalysisAborts.get(bId)?.abort();
     pendingAnalysisAborts.delete(bId);
 
     mutateReviewSession(bId, draft => {
-      draft.status = 'LOADING';
       draft.reviewAttemptId = attemptId;
+      draft.loadFailure = null;
     });
+    reviewRuntimeTransitions.set(bId, { status: 'LOADING', attemptId });
 
     const isCurrentAttempt = (): boolean => {
       const current = store.session.reviews[bId];
@@ -629,93 +683,143 @@ export function useReviewSession(
         && current.queue[index] === cardId;
     };
 
-    const restorePreviousSlot = (): void => {
-      mutateReviewSession(bId, draft => {
-        if (draft.reviewAttemptId !== attemptId) return;
-        draft.status = previousStatus;
-        draft.currentIndex = previousIndex;
-      });
+    const failCurrentLoad = (kind: 'hydration' | 'invalid-content', error: unknown): void => {
+      if (isCurrentAttempt()) {
+        const detail = errorToMessage(error);
+        mutateReviewSession(bId, draft => {
+          if (draft.reviewAttemptId !== attemptId) return;
+          draft.loadFailure = { kind, index, cardId, detail };
+        });
+        pushSystemMessage(
+          'error',
+          kind === 'hydration'
+            ? i18n.global.t('review.session.cardHydrationFailed', { detail })
+            : i18n.global.t('sgf.loadFailed', { detail }),
+        );
+      }
+      clearReviewRuntimeTransition(bId, attemptId);
     };
 
     let card = getCardRecord(cardId);
     if (!card) {
       try {
         const hydration = await hydrateCardRecord(cardId);
-        if (hydration.kind === 'workspace-reset' || !isCurrentAttempt()) return false;
+        if (hydration.kind === 'workspace-reset' || !isCurrentAttempt()) {
+          clearReviewRuntimeTransition(bId, attemptId);
+          return false;
+        }
         card = getCardRecord(cardId);
         if (!card) {
           throw new Error(`Card ${cardId} hydration completed without a canonical record.`);
         }
-      } catch (err) {
-        if (isCurrentAttempt()) {
-          pushSystemMessage(
-            'error',
-            i18n.global.t('review.session.cardHydrationFailed', {
-              detail: errorToMessage(err),
-            }),
-          );
-          restorePreviousSlot();
-        }
+      } catch (error) {
+        failCurrentLoad('hydration', error);
         return false;
       }
     }
 
-    if (!card || !isCurrentAttempt()) return false;
+    if (!card || !isCurrentAttempt()) {
+      clearReviewRuntimeTransition(bId, attemptId);
+      return false;
+    }
+
+    let parsedBoard: BoardState;
+    let targetLeafId: NodeId;
+    try {
+      parsedBoard = adapter.loadContent(card.canonicalContent);
+      parsedBoard.sourceCardId = card.id;
+      const path = adapter.getActivePath(parsedBoard);
+      const leaf = path[path.length - 1];
+      if (!leaf) throw new Error(`Card ${cardId} has no navigable root position.`);
+      targetLeafId = leaf;
+    } catch (error) {
+      failCurrentLoad('invalid-content', error);
+      return false;
+    }
+
+    if (!isCurrentAttempt()) {
+      clearReviewRuntimeTransition(bId, attemptId);
+      return false;
+    }
+
+    const existingIdx = store.boards.findIndex(board => board.id === bId);
+    if (existingIdx !== -1) {
+      parsedBoard.id = bId;
+      updateBoardState(existingIdx, parsedBoard);
+    } else {
+      addBoard(parsedBoard);
+    }
+    mutateBoard(bId, draft => { adapter.navigateTo(draft, targetLeafId); });
+
+    mutateReviewSession(bId, draft => {
+      if (draft.reviewAttemptId !== attemptId || draft.queue[index] !== cardId) return;
+      draft.currentIndex = index;
+      draft.userMovesCount = 0;
+      draft.userMoveScores = [];
+      draft.visitsOverride = null;
+      draft.feedback = null;
+      draft.persistence = { kind: 'idle' };
+      draft.startingNodeId = targetLeafId;
+      draft.loadFailure = null;
+      draft.visitedQueueIndices = [...new Set([...draft.visitedQueueIndices, index])].sort((a, b) => a - b);
+      draft.status = 'AWAITING_MOVE';
+    });
+    clearReviewRuntimeTransition(bId, attemptId);
+
+    blindModePrefs.capture(bId);
+    blindModePrefs.write('showMoveSuggestions', false);
+    blindModePrefs.write('treeExpanded', false);
+
+    void transitionNncacheContext(cardCacheContext(card.id), parentSourceOf(card.parentId));
+    return true;
+  }
+
+  /** Restore only the missing canonical dependency; never replace the board or create an attempt. */
+  async function retryCurrentCardHydration(): Promise<boolean> {
+    const bId = boardIdRef.value;
+    const index = currentIndex.value;
+    const cardId = queue.value[index];
+    if (!bId || index < 0 || cardId === undefined) return false;
+    if (getCardRecord(cardId)) return true;
 
     try {
-      const parsedBoard = adapter.loadContent(card.canonicalContent);
-      parsedBoard.sourceCardId = card.id;
-
-      const path = adapter.getActivePath(parsedBoard);
-      const targetLeafId = path[path.length - 1];
-
-      // Commit the board only after hydration and parsing succeeded. Until
-      // this point a failed next-card GET leaves the previous card usable.
-      const existingIdx = store.boards.findIndex(b => b.id === bId);
-      if (existingIdx !== -1) {
-        parsedBoard.id = bId;
-        updateBoardState(existingIdx, parsedBoard);
-      } else {
-        addBoard(parsedBoard);
-      }
-      mutateBoard(bId, draft => { adapter.navigateTo(draft, targetLeafId); });
-
+      const hydration = await hydrateCardRecord(cardId);
+      if (hydration.kind === 'workspace-reset') return false;
+      const restored = getCardRecord(cardId);
+      if (!restored) return false;
       mutateReviewSession(bId, draft => {
-        if (draft.reviewAttemptId !== attemptId || draft.queue[index] !== cardId) return;
-        draft.currentIndex = index;
-        draft.userMovesCount = 0;
-        draft.userMoveScores = [];
-        draft.visitsOverride = null;
-        draft.feedback = null;
-        draft.persistence = { kind: 'idle' };
-        draft.startingNodeId = targetLeafId;
-        draft.status = 'AWAITING_MOVE';
+        if (draft.queue[draft.currentIndex] === cardId) draft.loadFailure = null;
       });
-
-      if (!isCurrentAttempt()) return false;
-
-      blindModePrefs.capture(bId);
-      blindModePrefs.write('showMoveSuggestions', false);
-      blindModePrefs.write('treeExpanded', false);
-
-      void transitionNncacheContext(cardCacheContext(card.id), parentSourceOf(card.parentId));
       return true;
-    } catch (err) {
-      if (isCurrentAttempt()) {
-        const detail = errorToMessage(err);
-        pushSystemMessage('error', i18n.global.t('sgf.loadFailed', { detail }));
-        console.error('[ReviewSession] Failed to load card SGF:', err);
-        restorePreviousSlot();
-      }
+    } catch (error) {
+      const detail = errorToMessage(error);
+      mutateReviewSession(bId, draft => {
+        if (draft.queue[draft.currentIndex] === cardId) {
+          draft.loadFailure = { kind: 'hydration', index, cardId, detail };
+        }
+      });
+      pushSystemMessage('error', i18n.global.t('review.session.cardHydrationFailed', { detail }));
       return false;
     }
   }
 
-  /** Retry hydration of the active queue identity (including a restored slot). */
-  async function retryCurrentCardHydration(): Promise<boolean> {
-    const index = currentIndex.value >= 0 ? currentIndex.value : 0;
-    if (queue.value[index] === undefined) return false;
-    return loadCard(index);
+  async function retryFailedCardLoad(): Promise<boolean> {
+    const failure = reviewData.value?.loadFailure;
+    if (!failure) return false;
+    return loadCard(failure.index);
+  }
+
+  function skipFailedCard(): void {
+    const bId = boardIdRef.value;
+    const failure = reviewData.value?.loadFailure;
+    if (!bId || !failure) return;
+    const nextIndex = failure.index + 1;
+    mutateReviewSession(bId, draft => { draft.loadFailure = null; });
+    if (nextIndex < queue.value.length) {
+      void loadCard(nextIndex);
+    } else {
+      endSession();
+    }
   }
 
   async function processUserMove(x: number, y: number) {
@@ -1491,6 +1595,8 @@ export function useReviewSession(
     jumpTo,
     retryCard,
     retryCurrentCardHydration,
+    retryFailedCardLoad,
+    skipFailedCard,
     canGoBack,
     canGoForward,
     rewindToStart,
