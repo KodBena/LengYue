@@ -22,7 +22,7 @@
 -->
 <script setup lang="ts">
 import { errorToMessage } from '../lib/error-message';
-import { computed, ref } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import BaseChart from './charts/BaseChart.vue';
 import ReviewScoreSummary from './ReviewScoreSummary.vue';
@@ -52,6 +52,28 @@ const cardMetadata = useCardMetadata();
 // same underlying state.
 const activeBoardId = computed(() => activeBoard.value?.id as BoardId | null);
 const reviewSession = useReviewSession(activeBoardId);
+
+const cardHydrationRetrying = ref(false);
+const cardHydrationUnavailable = ref(false);
+
+async function retryCurrentCardHydration(): Promise<void> {
+  if (cardHydrationRetrying.value) return;
+  cardHydrationRetrying.value = true;
+  cardHydrationUnavailable.value = false;
+  try {
+    cardHydrationUnavailable.value = !(await reviewSession.retryCurrentCardHydration());
+  } catch {
+    cardHydrationUnavailable.value = true;
+  } finally {
+    cardHydrationRetrying.value = false;
+  }
+}
+
+onMounted(() => {
+  if (reviewSession.queue.value.length > 0 && reviewSession.currentCard.value === null) {
+    void retryCurrentCardHydration();
+  }
+});
 
 // Deck-repeat arc: FINISHED (live intermission) and REVIEWED (a
 // goBack/goForward-restored, view-only snapshot of a prior FINISHED
@@ -276,6 +298,25 @@ async function handleCardMetadataPatch(patch: CardMetadataPatch): Promise<void> 
       {{ $t('review.session.endSession') }}
     </button>
   </div>
+  <div v-else-if="reviewSession.queue.value.length > 0" class="review-session-panel card-hydration-fallback">
+    <p role="status" aria-live="polite">
+      {{ cardHydrationUnavailable
+        ? $t('review.session.cardUnavailable')
+        : $t('review.session.cardRestoring') }}
+    </p>
+    <div class="nav-buttons-row">
+      <button
+        class="toolbar-btn-sm"
+        :disabled="cardHydrationRetrying"
+        @click="retryCurrentCardHydration"
+      >
+        {{ cardHydrationRetrying ? $t('review.session.cardRestoring') : $t('app.workspace.retry') }}
+      </button>
+      <button class="toolbar-btn-sm end-session-btn" @click="reviewSession.endSession">
+        {{ $t('review.session.endSession') }}
+      </button>
+    </div>
+  </div>
 </template>
 
 <style scoped>
@@ -285,6 +326,7 @@ async function handleCardMetadataPatch(patch: CardMetadataPatch): Promise<void> 
 .grind-round { margin-top: calc(-1 * var(--space-tight)); }
 .intermission-score { margin-bottom: var(--space-tight); }
 .review-operation-error { color: var(--state-error); font-size: var(--text-body); margin: 0 0 var(--space-tight); }
+.card-hydration-fallback p { margin: 0 0 var(--space-tight); }
 .nav-buttons-row { display: flex; gap: var(--space-tight); margin-bottom: var(--space-tight); }
 .nav-buttons-row button { flex: 1; }
 .retry-btn { margin-bottom: var(--space-tight); }

@@ -73,7 +73,7 @@ import { reviewScoreRatio } from '../../src/types/cards';
 import { publishPrefetchedReviewQueue } from '../../src/state/card-records';
 import { useBoardMoveRouting } from '../../src/composables/board/useBoardMoveRouting';
 import type { EngineResponderHandle } from '../../src/composables/board/useEngineResponder';
-import { store, addBoard, mutateBoard, resetWorkspace } from '../../src/store';
+import { store, addBoard, mutateBoard, mutateReviewSession, resetWorkspace } from '../../src/store';
 import { navigateTo } from '../../src/engine/navigator';
 import { createInitialBoard } from '../../src/store/board-factory';
 import { waitForAnalysis } from '../../src/composables/analysis/wait-for-analysis';
@@ -427,6 +427,93 @@ describe('useReviewSession — deck repeat: Retry and the double-fire tripwire',
     session.retryCard(); // not REVIEWED — must not touch anything
     expect(session.state.value).toBe('AWAITING_MOVE');
     expect(fakeBackendService.submitReview).not.toHaveBeenCalled();
+  });
+});
+
+describe('useReviewSession — card hydration recovery', () => {
+  it('keeps the outgoing card and status when the next card GET fails, then retries cleanly', async () => {
+    const board = createInitialBoard();
+    addBoard(board);
+    const card1 = makeReviewCard({ id: 501 as CardId });
+    const card2 = makeReviewCard({ id: 502 as CardId });
+    const session = useReviewSession(ref<BoardId | null>(board.id));
+
+    await session.startSession(publishPrefetchedReviewQueue([card1]));
+    await flushPromises();
+    mutateReviewSession(board.id, draft => { draft.queue = [card1.id, card2.id]; });
+
+    fakeBackendService.fetchCard.mockRejectedValueOnce(new Error('offline'));
+    expect(session.goForward()).toBe(true);
+    await flushPromises();
+
+    expect(session.state.value).toBe('AWAITING_MOVE');
+    expect(session.currentIndex.value).toBe(0);
+    expect(session.currentCard.value?.id).toBe(card1.id);
+    expect(session.queue.value).toEqual([card1.id, card2.id]);
+
+    fakeBackendService.fetchCard.mockResolvedValueOnce(card2);
+    expect(session.goForward()).toBe(true);
+    await flushPromises();
+
+    expect(session.state.value).toBe('AWAITING_MOVE');
+    expect(session.currentIndex.value).toBe(1);
+    expect(session.currentCard.value?.id).toBe(card2.id);
+  });
+
+  it('keeps a restored missing card retryable and always permits ending the session', async () => {
+    const board = createInitialBoard();
+    addBoard(board);
+    const restoredCard = makeReviewCard({ id: 503 as CardId });
+    const session = useReviewSession(ref<BoardId | null>(board.id));
+    mutateReviewSession(board.id, draft => {
+      draft.status = 'AWAITING_MOVE';
+      draft.queue = [restoredCard.id];
+      draft.currentIndex = 0;
+    });
+
+    fakeBackendService.fetchCard.mockRejectedValueOnce(new Error('offline'));
+    await expect(session.retryCurrentCardHydration()).resolves.toBe(false);
+
+    expect(session.state.value).toBe('AWAITING_MOVE');
+    expect(session.currentIndex.value).toBe(0);
+    expect(session.queue.value).toEqual([restoredCard.id]);
+    expect(session.currentCard.value).toBeNull();
+
+    fakeBackendService.fetchCard.mockResolvedValueOnce(restoredCard);
+    await expect(session.retryCurrentCardHydration()).resolves.toBe(true);
+    expect(session.currentCard.value?.id).toBe(restoredCard.id);
+
+    session.endSession();
+    expect(session.state.value).toBe('IDLE');
+    expect(session.queue.value).toEqual([]);
+  });
+
+  it('ignores a second advance while the next card is still hydrating', async () => {
+    const board = createInitialBoard();
+    addBoard(board);
+    const card1 = makeReviewCard({ id: 504 as CardId });
+    const card2 = makeReviewCard({ id: 505 as CardId });
+    const session = useReviewSession(ref<BoardId | null>(board.id));
+
+    await session.startSession(publishPrefetchedReviewQueue([card1]));
+    await flushPromises();
+    mutateReviewSession(board.id, draft => { draft.queue = [card1.id, card2.id]; });
+
+    let resolveFetch!: (card: ReviewCard) => void;
+    fakeBackendService.fetchCard.mockImplementationOnce(
+      () => new Promise(resolve => { resolveFetch = resolve; }),
+    );
+
+    expect(session.goForward()).toBe(true);
+    expect(session.state.value).toBe('LOADING');
+    session.nextCard();
+    expect(fakeBackendService.fetchCard).toHaveBeenCalledTimes(1);
+
+    resolveFetch(card2);
+    await flushPromises();
+    expect(session.state.value).toBe('AWAITING_MOVE');
+    expect(session.currentIndex.value).toBe(1);
+    expect(session.currentCard.value?.id).toBe(card2.id);
   });
 });
 

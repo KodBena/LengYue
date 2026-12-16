@@ -61,6 +61,7 @@ import {
   type CanonicalReviewQueue,
 } from '../../state/card-records';
 import { waitForAnalysis, AnalysisWaitError } from '../analysis/wait-for-analysis';
+import { hydrateCardRecord } from '../cards/card-record-hydration';
 import { blindModePrefs } from './blind-mode-prefs';
 import { KATAGO_ANALYSIS_TIMEOUT_MS } from '../../lib/timing';
 import { lerpVisits, visitsLerpParams } from '../../state/visits-lerp';
@@ -596,125 +597,126 @@ export function useReviewSession(
     }
   }
   
-  async function loadCard(index: number) {
+  async function loadCard(index: number): Promise<boolean> {
     const bId = boardIdRef.value;
-    if (!bId) return;
+    if (!bId) return false;
 
     const cardId = queue.value[index];
-    if (cardId === undefined) return;
-    const card = getCardRecord(cardId);
-    if (!card) {
-      pushSystemMessage('error', `Review queue card ${cardId} is not hydrated in the canonical card-record owner.`);
-      mutateReviewSession(bId, draft => { draft.status = 'IDLE'; });
-      return;
-    }
+    if (cardId === undefined) return false;
 
-    // Deck-repeat arc: snapshot the OUTGOING slot before transitioning
-    // away from it — capture-at-advance-time is what lets a later
-    // goBack() restore this exact visit without re-parsing (design doc
-    // §2a), whether the advance came from an explicit goForward() or
-    // from an ordinary nextCard()/loadCard() walk. No-op when there is
-    // no active slot (currentIndex -1, e.g. startSession's initial
-    // loadCard(0)) or when the outgoing slot isn't settled (see
-    // captureSlot).
+    const previousReview = store.session.reviews[bId];
+    const previousStatus = previousReview?.status ?? 'IDLE';
+    const previousIndex = previousReview?.currentIndex ?? -1;
+    const attemptId = mintReviewAttemptId();
+
+    // Snapshot the outgoing slot before beginning the transition. The
+    // current index and card remain stable until the target is hydrated
+    // and its SGF has parsed successfully.
     captureSlot(bId, currentIndex.value);
 
-    // Cancel any in-flight analysis wait for this board before
-    // starting the new card. If the previous card's processUserMove
-    // is mid-wait, its promise rejects with 'aborted' and silently
-    // returns — we take ownership of the status from here on.
     pendingAnalysisAborts.get(bId)?.abort();
     pendingAnalysisAborts.delete(bId);
 
-    // Reset per-card state. `visitsOverride` goes back to null so the
-    // new card's defaultVisits takes effect; the user can re-override
-    // if they want a different starting point for this card.
     mutateReviewSession(bId, draft => {
       draft.status = 'LOADING';
-      draft.currentIndex = index;
-      draft.userMovesCount = 0;
-      draft.userMoveScores = [];
-      draft.visitsOverride = null;
-      draft.feedback = null;
-      draft.persistence = { kind: 'idle' };
-      draft.reviewAttemptId = mintReviewAttemptId();
+      draft.reviewAttemptId = attemptId;
     });
+
+    const isCurrentAttempt = (): boolean => {
+      const current = store.session.reviews[bId];
+      return boardIdRef.value === bId
+        && current?.reviewAttemptId === attemptId
+        && current.queue[index] === cardId;
+    };
+
+    const restorePreviousSlot = (): void => {
+      mutateReviewSession(bId, draft => {
+        if (draft.reviewAttemptId !== attemptId) return;
+        draft.status = previousStatus;
+        draft.currentIndex = previousIndex;
+      });
+    };
+
+    let card = getCardRecord(cardId);
+    if (!card) {
+      try {
+        const hydration = await hydrateCardRecord(cardId);
+        if (hydration.kind === 'workspace-reset' || !isCurrentAttempt()) return false;
+        card = getCardRecord(cardId);
+        if (!card) {
+          throw new Error(`Card ${cardId} hydration completed without a canonical record.`);
+        }
+      } catch (err) {
+        if (isCurrentAttempt()) {
+          pushSystemMessage(
+            'error',
+            i18n.global.t('review.session.cardHydrationFailed', {
+              detail: errorToMessage(err),
+            }),
+          );
+          restorePreviousSlot();
+        }
+        return false;
+      }
+    }
+
+    if (!card || !isCurrentAttempt()) return false;
 
     try {
       const parsedBoard = adapter.loadContent(card.canonicalContent);
-      // Stamp the lineage source onto the board so a subsequent mint
-      // from this exploration session populates `parent_card_id`
-      // correctly (consumed by `useMinting.prepareDraft`). Set before
-      // either branch below so the addBoard fallback also carries it.
       parsedBoard.sourceCardId = card.id;
 
-      // Mutate the active board to become the loaded card
+      const path = adapter.getActivePath(parsedBoard);
+      const targetLeafId = path[path.length - 1];
+      adapter.navigateTo(parsedBoard, targetLeafId);
+
+      // Commit the board and session slot only after hydration and parsing
+      // succeeded. Until this point a failed next-card GET leaves the
+      // previous current card/index available for retry or session end.
       const existingIdx = store.boards.findIndex(b => b.id === bId);
       if (existingIdx !== -1) {
-        // Retain the tab ID: both sides are BoardId (loadSgf mints a fresh
-        // branded id; we overwrite it with the existing tab's), so no cast.
         parsedBoard.id = bId;
         updateBoardState(existingIdx, parsedBoard);
       } else {
         addBoard(parsedBoard);
       }
 
-      // Fast-forward to the end of the SGF's pre-defined mainline —
-      // root→leaf is the genuine shape here (the card-load leaf of the
-      // branded-path arc; the brand arrives from the producer).
-      const path = adapter.getActivePath(parsedBoard);
-      const targetLeafId = path[path.length - 1];
-      
-      mutateBoard(bId, draft => { 
-        adapter.navigateTo(draft, targetLeafId); 
-      });
-
       mutateReviewSession(bId, draft => {
+        if (draft.reviewAttemptId !== attemptId || draft.queue[index] !== cardId) return;
+        draft.currentIndex = index;
+        draft.userMovesCount = 0;
+        draft.userMoveScores = [];
+        draft.visitsOverride = null;
+        draft.feedback = null;
+        draft.persistence = { kind: 'idle' };
         draft.startingNodeId = targetLeafId;
         draft.status = 'AWAITING_MOVE';
       });
 
-      // Enter "Blind Mode" through the pref owner: snapshot the
-      // user's pre-review values once per session (capture is
-      // idempotent across the session's loadCard calls), then apply
-      // the blind overrides as owned writes. Release is watcher-
-      // driven: capture arms a sync watcher on this board's review
-      // status, and ANY exit out of the active states — endSession's
-      // IDLE, every failure-path IDLE in this file, closeBoard's
-      // row deletion — restores the snapshot; there is no per-exit
-      // release call to forget. A manual mid-review toggle updates
-      // the snapshot (the user's new choice wins). See
-      // blind-mode-prefs.ts.
+      if (!isCurrentAttempt()) return false;
+
       blindModePrefs.capture(bId);
       blindModePrefs.write('showMoveSuggestions', false);
       blindModePrefs.write('treeExpanded', false);
 
-      // NN-cache-context (ratified feature): every card advance
-      // re-enables under `card-<id>`, regardless of whether the user
-      // disabled it mid-way through the PREVIOUS card — a mid-card
-      // disable holds only until the next card. `transition` handles
-      // both legs itself (dump+detach the outgoing context if one was
-      // attached, prewarm from the parent if any, then attach `card-<id>`); fire-and-forget from this
-      // synchronous flow, same disposition as the blind-mode writes
-      // above — a refusal surfaces its own system message from the
-      // driver and this composable does not retry.
-      // A child card also names its parent: the driver prewarms the ordinary
-      // L1 from the parent's persisted cache before attaching the child
-      // (best-effort; the child remains the sole attribution context).
       void transitionNncacheContext(cardCacheContext(card.id), parentSourceOf(card.parentId));
-
+      return true;
     } catch (err) {
-      // Surface a corrupt card SGF to the user (ADR-0002 level 4): the
-      // card's stored content failed to parse / load (unparseable tree,
-      // bad SZ geometry, or a malformed coordinate `loadSgf` rejects).
-      // The status reset alone left the user staring at an unchanged
-      // board with no explanation; the message names the fault. Same
-      // file-trust boundary as the file-pick path in `useSgfLoader`.
-      const detail = errorToMessage(err);
-      pushSystemMessage('error', i18n.global.t('sgf.loadFailed', { detail }));
-      console.error('[ReviewSession] Failed to load card SGF:', err);
-      mutateReviewSession(bId, draft => { draft.status = 'IDLE'; });
+      if (isCurrentAttempt()) {
+        const detail = errorToMessage(err);
+        pushSystemMessage('error', i18n.global.t('sgf.loadFailed', { detail }));
+        console.error('[ReviewSession] Failed to load card SGF:', err);
+        restorePreviousSlot();
+      }
+      return false;
     }
+  }
+
+  /** Retry hydration of the active queue identity (including a restored slot). */
+  async function retryCurrentCardHydration(): Promise<boolean> {
+    const index = currentIndex.value >= 0 ? currentIndex.value : 0;
+    if (queue.value[index] === undefined) return false;
+    return loadCard(index);
   }
 
   async function processUserMove(x: number, y: number) {
@@ -1177,7 +1179,7 @@ export function useReviewSession(
   function nextCard(): void {
     const bId = boardIdRef.value;
     if (!bId) return;
-    if (persistence.value.kind === 'pending') return;
+    if (persistence.value.kind === 'pending' || state.value === 'LOADING') return;
 
     const mode = reviewMode.value;
     const activeCard = currentCard.value;
@@ -1241,7 +1243,9 @@ export function useReviewSession(
    * `:disabled` binding) so the index arithmetic lives in one place.
    */
   const canGoBack = computed(() =>
-    persistence.value.kind !== 'pending' && currentIndex.value > 0,
+    persistence.value.kind !== 'pending'
+    && state.value !== 'LOADING'
+    && currentIndex.value > 0,
   );
 
   /**
@@ -1251,6 +1255,7 @@ export function useReviewSession(
    */
   const canGoForward = computed(() =>
     persistence.value.kind !== 'pending'
+    && state.value !== 'LOADING'
     && currentIndex.value >= 0
     && currentIndex.value + 1 < queue.value.length,
   );
@@ -1269,7 +1274,7 @@ export function useReviewSession(
    */
   function goBack(): boolean {
     const bId = boardIdRef.value;
-    if (!bId || persistence.value.kind === 'pending') return false;
+    if (!bId || persistence.value.kind === 'pending' || state.value === 'LOADING') return false;
     const idx = currentIndex.value;
     if (idx <= 0) return false;
     const targetIndex = idx - 1;
@@ -1296,7 +1301,7 @@ export function useReviewSession(
    */
   function goForward(): boolean {
     const bId = boardIdRef.value;
-    if (!bId || persistence.value.kind === 'pending') return false;
+    if (!bId || persistence.value.kind === 'pending' || state.value === 'LOADING') return false;
     const idx = currentIndex.value;
     if (idx < 0 || idx + 1 >= queue.value.length) return false;
     const targetIndex = idx + 1;
@@ -1323,7 +1328,7 @@ export function useReviewSession(
    */
   function jumpTo(index: number): boolean {
     const bId = boardIdRef.value;
-    if (!bId || persistence.value.kind === 'pending') return false;
+    if (!bId || persistence.value.kind === 'pending' || state.value === 'LOADING') return false;
     if (index < 0 || index >= queue.value.length) return false;
     const idx = currentIndex.value;
     if (index === idx) return true;
@@ -1486,6 +1491,7 @@ export function useReviewSession(
     goForward,
     jumpTo,
     retryCard,
+    retryCurrentCardHydration,
     canGoBack,
     canGoForward,
     rewindToStart,

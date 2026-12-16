@@ -163,7 +163,7 @@ const effectiveTwoColumnReflow = computed(() => !treePanelTooNarrowForTwoCol.val
 // in-session controls when a current card exists. Per
 // `cards-tab-merge-plan.md`'s "in-session state" section.
 const inReviewSession = computed<boolean>(() =>
-  reviewSession.currentCard.value !== null
+  reviewSession.queue.value.length > 0
 );
 
 // Render-time overlay: highlight the active board's current review
