@@ -5,7 +5,7 @@
  * migrations as style anchors. See `migrations.ts`'s rolling-archive
  * discipline docstring for the per-PR cadence.
  *
- * Scope as of 2026-12-15: migrations 1 → 2 through 77 → 78.
+ * Scope as of 2026-12-16: migrations 1 → 2 through 78 → 79.
  * The allocation-family steps through 77 → 78 now live here; active
  * maintenance keeps only the two latest steps in migrations.ts. The first eight covered pre-v1.0.0 schema
  * evolution; the rest are the v1.0.x – v1.1.x active cycle, archived
@@ -3361,5 +3361,45 @@ export const archivedMigrations: Migration[] = [
     }
     return out;
   },
+
+  // 78 → 79: independent stencil-cover configuration and display state.
+  // The profile-level fields control proxy computation and its truncation
+  // cutoff; the session-level field controls only whether the board paints
+  // the returned geometry. Keeping both sides independent is intentional:
+  // compute may be enabled while the overlay is hidden, and presentation
+  // does not imply that a query has requested cover data.
+  //
+  // Both containers are witnessed against the live persisted shape. Valid
+  // pre-existing values survive unchanged; missing or wrong-typed leaves
+  // receive the registration defaults. The defaults/slider range are
+  // provisional until the proxy wire contract is introduced.
+  (blob: any) => {
+    const out = structuredClone(blob);
+    const katago = witnessedContainer(out, 'profile.settings.engine.katago');
+    if (katago) {
+      const k = katago as {
+        useStencilCover?: unknown;
+        stencilTruncationThreshold?: unknown;
+      };
+      if (typeof k.useStencilCover !== 'boolean') {
+        k.useStencilCover = false;
+      }
+      if (
+        typeof k.stencilTruncationThreshold !== 'number' ||
+        !Number.isFinite(k.stencilTruncationThreshold)
+      ) {
+        k.stencilTruncationThreshold = 0;
+      }
+    }
+    const ownership = witnessedContainer(out, 'session.ui.overlayLayers.ownership');
+    if (ownership) {
+      const o = ownership as { stencilCover?: unknown };
+      if (typeof o.stencilCover !== 'boolean') {
+        o.stencilCover = false;
+      }
+    }
+    return out;
+  },
+
 
 ];
