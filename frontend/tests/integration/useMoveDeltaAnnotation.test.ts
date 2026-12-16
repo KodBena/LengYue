@@ -46,7 +46,7 @@ import { loadSgf } from '../../src/engine/sgf-loader';
 import { addBoard, mutateBoard, mutateReviewSession, resetWorkspace, store } from '../../src/store';
 import { navigateTo } from '../../src/engine/navigator';
 import { ledger } from '../../src/state/analysis-ledger';
-import { rememberCardIfAbsent, replaceCardRecord } from '../../src/state/card-records';
+import { publishCardFixture } from '../helpers/card-record-fixtures';
 import { activeAnalysisKeys, activeAnalysisViewContext, deriveBoardAnalysisViewContext } from '../../src/state/analysis-config';
 import { useMoveDeltaAnnotation } from '../../src/composables/board/useMoveDeltaAnnotation';
 import { useAnalysisProjection } from '../../src/composables/analysis/useAnalysisProjection';
@@ -244,7 +244,7 @@ describe('board-scoped analysis view context', () => {
     analysisConfig: Record<string, unknown>,
     engineOverrides: Record<string, unknown>,
   ): ReviewCard {
-    return rememberCardIfAbsent({
+    return publishCardFixture({
       id: cardId as CardId, // Test fixture mints a domain id.
       displayOrdinal: cardId as CardDisplayOrdinal, // Test fixture mints a display ordinal.
       publicId: `public-${cardId}` as CardPublicId, // Test fixture mints an opaque public handle.
@@ -371,7 +371,7 @@ describe('board-scoped analysis view context', () => {
       ...malformedCard,
       gradingParameter: { data: { analysis_config: 'not-an-object' } },
     } as ReviewCard; // The cast is the explicit corrupt-persistence fixture.
-    replaceCardRecord(corruptedCard);
+    publishCardFixture(corruptedCard);
     mutateReviewSession(boardId, draft => {
       draft.status = 'REVIEWED';
       draft.queue = [corruptedCard.id];

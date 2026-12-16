@@ -23,7 +23,8 @@ import { learnTags } from '../../src/composables/cards/useTags';
 import { useCardMetadata } from '../../src/composables/cards/useCardMetadata';
 import { fakeBackendService, resetFakeBackendService } from '../fakes/backend-service';
 import type { CardId, ReviewCard } from '../../src/types';
-import { clearAllCardRecords, replaceCardRecord } from '../../src/state/card-records';
+import { clearAllCardRecords } from '../../src/state/card-records';
+import { publishCardFixture } from '../helpers/card-record-fixtures';
 
 beforeEach(() => {
   resetFakeBackendService();
@@ -71,7 +72,7 @@ describe('useCardMetadata.updateMetadata — folds edited tags into the dictiona
       gamma: 0.95,
       tags: ['$mistake'],
     };
-    replaceCardRecord(currentCard);
+    publishCardFixture(currentCard);
     const updatedCard: ReviewCard = { ...currentCard, tags: ['$mistake', 'brand-new'] };
     fakeBackendService.updateCardMetadata.mockResolvedValue(updatedCard);
 

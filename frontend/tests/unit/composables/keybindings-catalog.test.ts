@@ -33,7 +33,7 @@ import { validateKeybindingsRegistry } from '../../../src/lib/keybindings';
 import { resetWorkspace, store, addBoard, mutateReviewSession } from '../../../src/store';
 import { createInitialBoard } from '../../../src/store/board-factory';
 import { mintDialogRequestCount } from '../../../src/composables/useMintDialogSignal';
-import { rememberCardIfAbsent } from '../../../src/state/card-records';
+import { publishCardFixture } from '../../helpers/card-record-fixtures';
 import { passRequestCount } from '../../../src/composables/board/usePassSignal';
 import type { KeybindingActionId, ReviewCard, CardId, EbisuModel } from '../../../src/types';
 
@@ -44,7 +44,7 @@ import type { KeybindingActionId, ReviewCard, CardId, EbisuModel } from '../../.
 // own fields are irrelevant beyond satisfying the type.
 function makeStubCard(): ReviewCard {
   const model: EbisuModel = { alpha: 4, beta: 4, t: 1 };
-  return rememberCardIfAbsent({
+  return publishCardFixture({
     id: 1 as CardId,
     displayOrdinal: 1 as ReviewCard['displayOrdinal'],
     publicId: 'keybinding-card-1' as ReviewCard['publicId'],
