@@ -79,12 +79,8 @@ import { resetFakeAnalysisService } from '../fakes/analysis-service';
 import { resetFakeAnalysisPersistenceService } from '../fakes/analysis-persistence-service';
 import { ledger } from '../../src/state/analysis-ledger';
 import { activeAnalysisKeys } from '../../src/state/analysis-config';
-import {
-  canonicalReviewQueue,
-  captureCardRecordSnapshot,
-  getCardRecord,
-  publishFetchedCard,
-} from '../../src/state/card-records';
+import { canonicalReviewQueue, getCardRecord } from '../../src/state/card-records';
+import { publishCardFixture } from '../helpers/card-record-fixtures';
 import {
   runAutonomousDriver,
   type AutonomousMove,
@@ -198,19 +194,9 @@ function makeCounterPolicy(): { policy: Policy; calls: { board: unknown; card: R
 }
 
 function canonicalQueueFrom(cards: readonly ReviewCard[]) {
-  const cardIds = cards.map(card => {
-    const publication = publishFetchedCard(
-      captureCardRecordSnapshot([card.id]),
-      card,
-    );
-    if (publication.kind !== 'committed') {
-      throw new Error(`Fixture card ${card.id} did not publish into the current canonical owner.`);
-    }
-    return card.id;
-  });
-  return canonicalReviewQueue(cardIds);
+  for (const card of cards) publishCardFixture(card);
+  return canonicalReviewQueue(cards.map(card => card.id));
 }
-
 beforeEach(() => {
   resetFakeBackendService();
   resetFakeAnalysisService();
@@ -236,11 +222,7 @@ describe('runAutonomousDriver — canonical queue identity', () => {
       suspended: true,
       canonicalContent: '(;FF[4]GM[1]SZ[19];B[pd])',
     });
-    const published = publishFetchedCard(
-      captureCardRecordSnapshot([canonical.id]),
-      canonical,
-    );
-    expect(published.kind).toBe('committed');
+    publishCardFixture(canonical);
     // The driver's input type is CanonicalReviewQueue, not ReviewCard[]:
     // staleProjection cannot cross that boundary.
     expect(staleProjection.canonicalContent).not.toBe(canonical.canonicalContent);
