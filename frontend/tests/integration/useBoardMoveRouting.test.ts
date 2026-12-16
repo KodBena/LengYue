@@ -357,6 +357,7 @@ describe.each(['LOADING', 'ANALYZING'] as const)(
   status => {
     it('handleBoardMove is a no-op', () => {
       const { board, boardId, routing, fireAndAdvanceHead } = setup(status);
+      setReviewStatus(boardId, 'IDLE', board);
       const nodeBefore = liveBoard(boardId).currentNodeId;
 
       routing.handleBoardMove(3, 3);
