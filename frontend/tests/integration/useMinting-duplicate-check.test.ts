@@ -42,6 +42,7 @@ vi.mock('../../src/services/backend-service', async () => {
 });
 
 import { useMinting } from '../../src/composables/review/useMinting';
+import { useKnownPositions } from '../../src/composables/cards/useKnownPositions';
 import { fakeBackendService, resetFakeBackendService } from '../fakes/backend-service';
 import { asNodeId } from '../../src/store/board-factory';
 import {
@@ -49,6 +50,7 @@ import {
   purgeKnownPositions,
   lookupKnownPosition,
 } from '../../src/state/known-positions';
+import { captureWorkspaceGeneration, clearAllCardRecords } from '../../src/state/card-records';
 import type { CardId, ContentHash } from '../../src/types';
 
 const KNOWN_HASH = 'a'.repeat(64) as ContentHash;
@@ -62,7 +64,7 @@ beforeEach(() => {
 
 describe('useMinting — duplicate-position check', () => {
   it('surfaces the existing card id when the position is already known', async () => {
-    recordKnownPosition(KNOWN_HASH, EXISTING_CARD_ID);
+    recordKnownPosition(captureWorkspaceGeneration(), KNOWN_HASH, EXISTING_CARD_ID);
     fakeBackendService.hashPosition.mockResolvedValue(KNOWN_HASH);
 
     const { checkDuplicate, duplicateCardId, duplicateCheckStatus } = useMinting();
@@ -104,7 +106,7 @@ describe('useMinting — duplicate-position check', () => {
   });
 
   it('resetDuplicateCheck returns to idle with no duplicate', async () => {
-    recordKnownPosition(KNOWN_HASH, EXISTING_CARD_ID);
+    recordKnownPosition(captureWorkspaceGeneration(), KNOWN_HASH, EXISTING_CARD_ID);
     fakeBackendService.hashPosition.mockResolvedValue(KNOWN_HASH);
 
     const { checkDuplicate, resetDuplicateCheck, duplicateCardId, duplicateCheckStatus } = useMinting();
@@ -124,6 +126,21 @@ describe('useMinting — duplicate-position check', () => {
 // `commitMintBatch`'s identical best-effort known-positions recording,
 // a batch of one card being the exact shape `MintCardModal`'s
 // degenerate empty-selection case sends.
+describe('useKnownPositions — workspace-generation fencing', () => {
+  it('does not publish a delayed bulk hydrate into the next workspace', async () => {
+    let resolvePairs!: (pairs: Array<{ contentHash: ContentHash; cardId: CardId }>) => void;
+    fakeBackendService.fetchKnownPositionHashes.mockReturnValue(new Promise(resolve => { resolvePairs = resolve; }));
+
+    const pending = useKnownPositions().hydrateKnownPositions();
+    clearAllCardRecords();
+    purgeKnownPositions();
+    resolvePairs([{ contentHash: NOVEL_HASH, cardId: EXISTING_CARD_ID }]);
+    await pending;
+
+    expect(lookupKnownPosition(NOVEL_HASH)).toBeUndefined();
+  });
+});
+
 describe('useMinting — commitMintBatch remembers minted cards (state-module refresh on mint)', () => {
   it('records the newly-minted card in known-positions without a re-fetch', async () => {
     const NEW_CARD_ID = 99;
@@ -149,6 +166,31 @@ describe('useMinting — commitMintBatch remembers minted cards (state-module re
 
     expect(returnedIds).toEqual([NEW_CARD_ID]);
     expect(lookupKnownPosition(NOVEL_HASH)).toBe(NEW_CARD_ID as unknown as CardId);
+  });
+
+  it('does not publish a delayed mint response into the next workspace', async () => {
+    let resolveCreated!: (ids: number[]) => void;
+    fakeBackendService.createCardsBatch.mockReturnValue(new Promise(resolve => { resolveCreated = resolve; }));
+    fakeBackendService.hashPosition.mockResolvedValue(NOVEL_HASH);
+
+    const { commitMintBatch } = useMinting();
+    const pending = commitMintBatch({
+      cards: [{
+        raw_content: '(;FF[4]SZ[19];B[pd])',
+        num_moves: 5,
+        tags: ['old-workspace-tag'],
+        grading_parameter: { data: { default_visits: 1000 } },
+        parent_ref: null,
+        game_metadata: {},
+      }],
+      nodeOrder: [asNodeId('n1')],
+    });
+
+    clearAllCardRecords();
+    purgeKnownPositions();
+    resolveCreated([98]);
+    await pending;
+    expect(lookupKnownPosition(NOVEL_HASH)).toBeUndefined();
   });
 
   it('a subsequent duplicate check against the just-minted content finds it immediately', async () => {

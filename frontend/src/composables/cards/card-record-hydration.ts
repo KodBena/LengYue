@@ -12,6 +12,8 @@
 
 import type { CardId, ReviewCard } from '../../types';
 import { backendService } from '../../services/backend-service';
+import { recordKnownPosition } from '../../state/known-positions';
+import type { WorkspaceGenerationCapability } from '../../state/card-records';
 import {
   captureCardRecordSnapshot,
   getCardRecord,
@@ -23,7 +25,7 @@ export type CardRecordHydration =
   | { readonly kind: 'workspace-reset' };
 
 interface PendingCardHydration {
-  readonly workspaceEpoch: number;
+  readonly workspaceGeneration: WorkspaceGenerationCapability;
   readonly promise: Promise<CardRecordHydration>;
 }
 
@@ -36,7 +38,7 @@ export async function hydrateCardRecord(cardId: CardId): Promise<CardRecordHydra
 
   const snapshot = captureCardRecordSnapshot([cardId]);
   const pending = inFlight.get(cardId);
-  if (pending?.workspaceEpoch === snapshot.workspaceEpoch) {
+  if (pending?.workspaceGeneration === snapshot.workspaceGeneration) {
     return pending.promise;
   }
 
@@ -44,11 +46,12 @@ export async function hydrateCardRecord(cardId: CardId): Promise<CardRecordHydra
     (fetched): CardRecordHydration => {
       const publication = publishFetchedCard(snapshot, fetched);
       if (publication.kind === 'workspace-reset') return { kind: 'workspace-reset' };
+      recordKnownPosition(snapshot.workspaceGeneration, publication.card.contentHash, publication.card.id);
       return { kind: 'ready', card: publication.card };
     },
   );
   const request: PendingCardHydration = {
-    workspaceEpoch: snapshot.workspaceEpoch,
+    workspaceGeneration: snapshot.workspaceGeneration,
     promise,
   };
   inFlight.set(cardId, request);

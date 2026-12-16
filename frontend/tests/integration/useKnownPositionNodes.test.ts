@@ -30,6 +30,7 @@ import { store, addBoard, resetWorkspace } from '../../src/store';
 import { createInitialBoard } from '../../src/store/board-factory';
 import { cacheNodeHash, purgeAllNodeHashes } from '../../src/state/node-position-hashes';
 import { recordKnownPosition, purgeKnownPositions } from '../../src/state/known-positions';
+import { captureWorkspaceGeneration } from '../../src/state/card-records';
 import type { CardId, ContentHash } from '../../src/types';
 
 const HASH_KNOWN = 'a'.repeat(64) as ContentHash;
@@ -56,7 +57,7 @@ describe('useKnownPositionNodes — activeBoardKnownPositionNodeIds', () => {
     const board = createInitialBoard();
     addBoard(board);
     cacheNodeHash(board.rootNodeId, HASH_KNOWN);
-    recordKnownPosition(HASH_KNOWN, CARD_1);
+    recordKnownPosition(captureWorkspaceGeneration(), HASH_KNOWN, CARD_1);
 
     const { activeBoardKnownPositionNodeIds } = useKnownPositionNodes();
     expect(activeBoardKnownPositionNodeIds.value?.has(board.rootNodeId)).toBe(true);
@@ -76,7 +77,7 @@ describe('useKnownPositionNodes — activeBoardKnownPositionNodeIds', () => {
     const board = createInitialBoard();
     addBoard(board);
     // No cacheNodeHash call — the fill hasn't landed.
-    recordKnownPosition(HASH_KNOWN, CARD_1); // even if this WOULD match once fetched
+    recordKnownPosition(captureWorkspaceGeneration(), HASH_KNOWN, CARD_1); // even if this WOULD match once fetched
 
     const { activeBoardKnownPositionNodeIds } = useKnownPositionNodes();
     expect(activeBoardKnownPositionNodeIds.value?.has(board.rootNodeId)).toBe(false);
@@ -85,7 +86,7 @@ describe('useKnownPositionNodes — activeBoardKnownPositionNodeIds', () => {
   it('updates reactively when a later fill lands (no re-fetch of this computed)', () => {
     const board = createInitialBoard();
     addBoard(board);
-    recordKnownPosition(HASH_KNOWN, CARD_1);
+    recordKnownPosition(captureWorkspaceGeneration(), HASH_KNOWN, CARD_1);
 
     const { activeBoardKnownPositionNodeIds } = useKnownPositionNodes();
     expect(activeBoardKnownPositionNodeIds.value?.has(board.rootNodeId)).toBe(false);
@@ -102,7 +103,7 @@ describe('useKnownPositionNodes — activeBoardKnownPositionNodeIds', () => {
     const { activeBoardKnownPositionNodeIds } = useKnownPositionNodes();
     expect(activeBoardKnownPositionNodeIds.value?.has(board.rootNodeId)).toBe(false);
 
-    recordKnownPosition(HASH_KNOWN, CARD_1); // "mint" — this position is now owned
+    recordKnownPosition(captureWorkspaceGeneration(), HASH_KNOWN, CARD_1); // "mint" — this position is now owned
     expect(activeBoardKnownPositionNodeIds.value?.has(board.rootNodeId)).toBe(true);
   });
 
@@ -110,7 +111,7 @@ describe('useKnownPositionNodes — activeBoardKnownPositionNodeIds', () => {
     const board = createInitialBoard();
     addBoard(board);
     cacheNodeHash(board.rootNodeId, HASH_KNOWN);
-    recordKnownPosition(HASH_KNOWN, CARD_1);
+    recordKnownPosition(captureWorkspaceGeneration(), HASH_KNOWN, CARD_1);
 
     const { activeBoardKnownPositionNodeIds } = useKnownPositionNodes();
     expect(activeBoardKnownPositionNodeIds.value?.has(board.rootNodeId)).toBe(true);

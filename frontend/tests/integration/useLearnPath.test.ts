@@ -74,6 +74,7 @@ import {
   publishFakeQueryAnalysisPacket,
 } from '../fakes/analysis-service';
 import { recordKnownPosition, purgeKnownPositions } from '../../src/state/known-positions';
+import { captureWorkspaceGeneration } from '../../src/state/card-records';
 import en from '../../src/locales/en.json';
 import type { BoardId, BoardState, CardId, CardLineageTree, CardPublicId, ContentHash, GameDisplayOrdinal, NodeId, RawAnalysis, ReviewCard } from '../../src/types';
 
@@ -222,7 +223,7 @@ function mockContentIdentityHashing() {
 }
 
 function seedAnchorKnownPosition(board: BoardState, anchorCardId: CardId): void {
-  recordKnownPosition(serializeActivePath(board) as unknown as ContentHash, anchorCardId);
+  recordKnownPosition(captureWorkspaceGeneration(), serializeActivePath(board) as unknown as ContentHash, anchorCardId);
 }
 
 beforeEach(() => {

@@ -55,6 +55,7 @@ import {
 import { cardExpandKeyFor, bucketIdFor } from './useCardTreeProjection';
 import {
   captureCardRecordSnapshot,
+import { recordKnownPosition } from '../../state/known-positions';
   getCardRecord,
   getCardRecords,
   publishFetchedCard,
@@ -400,6 +401,7 @@ export function useCardTreeData(boardIdRef: Ref<BoardId | null>): CardTreeData {
         if (publication.kind === 'workspace-reset') {
           throw new Error('Discarded deck result because the workspace changed while the pipeline was in flight.');
         }
+        recordKnownPosition(snapshot.workspaceGeneration, publication.card.contentHash, publication.card.id);
         return publication.card;
       });
       await populateSlotFromMatched(id, canonical.map(card => card.id));

@@ -27,6 +27,7 @@ vi.mock('../../src/services/backend-service', () => ({
 import { backendService } from '../../src/services/backend-service';
 import { hydrateCardRecord } from '../../src/composables/cards/card-record-hydration';
 import { withCardRecordMutation } from '../../src/state/card-records';
+import { lookupKnownPosition, purgeKnownPositions } from '../../src/state/known-positions';
 
 // The test fixture mints one stable CardId at the typed boundary.
 const cardId = 41 as CardId;
@@ -54,6 +55,7 @@ function card(overrides: Partial<ReviewCard> = {}): ReviewCard {
 
 beforeEach(() => {
   clearAllCardRecords();
+  purgeKnownPositions();
   vi.mocked(backendService.fetchCard).mockReset();
 });
 
@@ -195,13 +197,19 @@ describe('workspace-aware card hydration and write serialization', () => {
     const newRequest = hydrateCardRecord(cardId);
 
     expect(backendService.fetchCard).toHaveBeenCalledTimes(2);
-    const newCard = card({ defaultVisits: 4200, tags: ['new-workspace'] });
+    const newCard = card({
+      contentHash: 'hash-new-workspace' as ReviewCard['contentHash'],
+      defaultVisits: 4200,
+      tags: ['new-workspace'],
+    });
     resolveNew(newCard);
     await expect(newRequest).resolves.toEqual({ kind: 'ready', card: newCard });
 
     resolveOld(card());
     await expect(oldRequest).resolves.toEqual({ kind: 'workspace-reset' });
     expect(getCardRecord(cardId)).toEqual(newCard);
+    expect(lookupKnownPosition(newCard.contentHash)).toBe(cardId);
+    expect(lookupKnownPosition(card().contentHash)).toBeUndefined();
   });
 
 

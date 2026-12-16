@@ -36,6 +36,7 @@ import MintCardModal from '../../src/components/modals/MintCardModal.vue';
 import { addToSelection, getSelectedNodeIds, removeSelectionSlot } from '../../src/composables/cards/mint-selection';
 import { cacheNodeHash, purgeAllNodeHashes } from '../../src/state/node-position-hashes';
 import { recordKnownPosition } from '../../src/state/known-positions';
+import { captureWorkspaceGeneration } from '../../src/state/card-records';
 import { currentDialogRequest, settleConfirm } from '../../src/composables/useAppDialogs';
 import { fakeBackendService, resetFakeBackendService } from '../fakes/backend-service';
 import { purgeKnownPositions } from '../../src/state/known-positions';
@@ -189,7 +190,7 @@ describe('MintCardModal — pre-existing-card exclusion, type-level (commissione
 
     const c1Hash = serializeActivePath(board, c1) as unknown as ContentHash;
     cacheNodeHash(c1, c1Hash);
-    recordKnownPosition(c1Hash, 999 as CardId);
+    recordKnownPosition(captureWorkspaceGeneration(), c1Hash, 999 as CardId);
     fakeBackendService.createCardsBatch.mockResolvedValue([801]);
 
     const wrapper = mount(MintCardModal, { global: { plugins: [i18n] } });
@@ -222,8 +223,8 @@ describe('MintCardModal — pre-existing-card exclusion, type-level (commissione
     const c2Hash = serializeActivePath(board, c2) as unknown as ContentHash;
     cacheNodeHash(c1, c1Hash);
     cacheNodeHash(c2, c2Hash);
-    recordKnownPosition(c1Hash, 991 as CardId);
-    recordKnownPosition(c2Hash, 992 as CardId);
+    recordKnownPosition(captureWorkspaceGeneration(), c1Hash, 991 as CardId);
+    recordKnownPosition(captureWorkspaceGeneration(), c2Hash, 992 as CardId);
 
     const wrapper = mount(MintCardModal, { global: { plugins: [i18n] } });
     await (wrapper.vm as unknown as { open: (b: BoardId) => Promise<void> }).open(boardId);

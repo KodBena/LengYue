@@ -39,6 +39,11 @@ import {
   lookupKnownPosition,
   recordKnownPosition,
 } from '../../state/known-positions';
+import {
+  captureWorkspaceGeneration,
+  isWorkspaceGenerationCurrent,
+  type WorkspaceGenerationCapability,
+} from '../../state/card-records';
 import type { CardId, ContentHash } from '../../types';
 
 export function useKnownPositions() {
@@ -60,7 +65,9 @@ export function useKnownPositions() {
    * and it already awaits this Promise.
    */
   async function checkForDuplicate(rawContent: string): Promise<CardId | null> {
+    const generation = captureWorkspaceGeneration();
     const hash: ContentHash = await backendService.hashPosition(rawContent);
+    if (!isWorkspaceGenerationCurrent(generation)) return null;
     return lookupKnownPosition(hash) ?? null;
   }
 
@@ -72,9 +79,13 @@ export function useKnownPositions() {
    * backend's per-call cost is a single parse + SHA-256, sub-millisecond
    * per the design's §5) rather than re-fetching the full card.
    */
-  async function rememberMintedCard(rawContent: string, cardId: CardId): Promise<void> {
+  async function rememberMintedCard(
+    rawContent: string,
+    cardId: CardId,
+    generation: WorkspaceGenerationCapability,
+  ): Promise<void> {
     const hash: ContentHash = await backendService.hashPosition(rawContent);
-    recordKnownPosition(hash, cardId);
+    recordKnownPosition(generation, hash, cardId);
   }
 
   /**
@@ -100,10 +111,11 @@ export function useKnownPositions() {
    * the meantime).
    */
   async function hydrateKnownPositions(): Promise<void> {
+    const generation = captureWorkspaceGeneration();
     try {
       const pairs = await backendService.fetchKnownPositionHashes();
       for (const { contentHash, cardId } of pairs) {
-        recordKnownPosition(contentHash, cardId);
+        recordKnownPosition(generation, contentHash, cardId);
       }
     } catch (err) {
       console.error(

@@ -18,10 +18,16 @@ import type { CardId, CardMetadataPatch, ReviewCard, ReviewStateChange } from '.
 import { registerWorkspaceResetHandler } from '../store/teardown-registry';
 
 declare const cardRecordRevisionBrand: unique symbol;
+declare const workspaceGenerationCapabilityBrand: unique symbol;
 
 /** Opaque monotone revision for one canonical CardId record. */
 export type CardRecordRevision = number & {
   readonly [cardRecordRevisionBrand]: true;
+};
+
+/** Typed authority to publish workspace-owned state before an identity reset. */
+export type WorkspaceGenerationCapability = number & {
+  readonly [workspaceGenerationCapabilityBrand]: true;
 };
 
 interface VersionedCardRecord {
@@ -31,7 +37,7 @@ interface VersionedCardRecord {
 
 /** Snapshot of record revisions plus the workspace generation at request time. */
 export interface CardRecordSnapshot {
-  readonly workspaceEpoch: number;
+  readonly workspaceGeneration: WorkspaceGenerationCapability;
   readonly revisions: ReadonlyMap<CardId, CardRecordRevision | null>;
 }
 
@@ -43,7 +49,19 @@ export type CardRecordPublication =
 const records = reactive(new Map<CardId, VersionedCardRecord>());
 let revisionSequence = 0;
 let workspaceEpoch = 0;
-const mutationTails = new Map<number, Map<CardId, Promise<void>>>();
+const mutationTails = new Map<WorkspaceGenerationCapability, Map<CardId, Promise<void>>>();
+
+/** Capture the single workspace-generation capability shared by workspace-owned caches. */
+export function captureWorkspaceGeneration(): WorkspaceGenerationCapability {
+  // The card-record owner is the single source of truth for workspace identity.
+  // This is the one runtime-to-brand mint for the capability.
+  return workspaceEpoch as WorkspaceGenerationCapability;
+}
+
+/** Refuse a delayed write after the canonical owner has advanced generations. */
+export function isWorkspaceGenerationCurrent(capability: WorkspaceGenerationCapability): boolean {
+  return capability === workspaceEpoch;
+}
 
 function nextRevision(): CardRecordRevision {
   revisionSequence += 1;
@@ -71,7 +89,7 @@ export async function withCardRecordMutation<T>(
   cardId: CardId,
   operation: () => Promise<T>,
 ): Promise<CardRecordMutationResult<T>> {
-  const leaseEpoch = workspaceEpoch;
+  const leaseEpoch = captureWorkspaceGeneration();
   let workspaceTails = mutationTails.get(leaseEpoch);
   if (!workspaceTails) {
     workspaceTails = new Map<CardId, Promise<void>>();
@@ -86,9 +104,9 @@ export async function withCardRecordMutation<T>(
 
   await predecessor;
   try {
-    if (workspaceEpoch !== leaseEpoch) return { kind: 'workspace-reset' };
+    if (!isWorkspaceGenerationCurrent(leaseEpoch)) return { kind: 'workspace-reset' };
     const value = await operation();
-    if (workspaceEpoch !== leaseEpoch) return { kind: 'workspace-reset' };
+    if (!isWorkspaceGenerationCurrent(leaseEpoch)) return { kind: 'workspace-reset' };
     return { kind: 'completed', value };
   } finally {
     release();
@@ -105,7 +123,7 @@ export function updateCardReviewStateIfWorkspaceCurrent(
   cardId: CardId,
   reviewState: ReviewStateChange,
 ): CardRecordPublication {
-  if (snapshot.workspaceEpoch !== workspaceEpoch) {
+  if (!isWorkspaceGenerationCurrent(snapshot.workspaceGeneration)) {
     return { kind: 'workspace-reset' };
   }
   return { kind: 'committed', card: updateCardReviewState(cardId, reviewState) };
@@ -122,7 +140,7 @@ export function commitCardMetadataPatch(
   patch: CardMetadataPatch,
   serverCard: ReviewCard,
 ): CardRecordPublication {
-  if (snapshot.workspaceEpoch !== workspaceEpoch) {
+  if (!isWorkspaceGenerationCurrent(snapshot.workspaceGeneration)) {
     return { kind: 'workspace-reset' };
   }
   const current = getCardRecord(serverCard.id);
@@ -213,7 +231,7 @@ export function commitCardMetadataPatch(
 
 /** Whether a request snapshot still belongs to the active workspace generation. */
 export function isCardRecordSnapshotCurrent(snapshot: CardRecordSnapshot): boolean {
-  return snapshot.workspaceEpoch === workspaceEpoch;
+  return isWorkspaceGenerationCurrent(snapshot.workspaceGeneration);
 }
 
 /** Read the current canonical record; absence remains distinct from an empty card. */
@@ -263,7 +281,7 @@ export function captureCardRecordSnapshot(
       revisions.set(cardId, record.revision);
     }
   }
-  return { workspaceEpoch, revisions };
+  return { workspaceGeneration: captureWorkspaceGeneration(), revisions };
 }
 
 /**
@@ -275,7 +293,7 @@ export function publishFetchedCard(
   snapshot: CardRecordSnapshot,
   fetched: ReviewCard,
 ): CardRecordPublication {
-  if (snapshot.workspaceEpoch !== workspaceEpoch) {
+  if (!isWorkspaceGenerationCurrent(snapshot.workspaceGeneration)) {
     return { kind: 'workspace-reset' };
   }
 

@@ -11,6 +11,7 @@ import { compileAnalysisConfig, compileEngineOverrides } from '../../state/analy
 import { learnTags } from '../cards/useTags';
 import { useKomiCalibration } from './useKomiCalibration';
 import { useKnownPositions } from '../cards/useKnownPositions';
+import { captureWorkspaceGeneration, isWorkspaceGenerationCurrent } from '../../state/card-records';
 import { backendService } from '../../services/backend-service';
 import { normalizeKomiForRuleset, type KomiCalibrationResult } from '../../engine/katago/komi-calibration';
 import type { BuildBatchMintPayloadResult } from '../cards/batch-mint-core';
@@ -257,18 +258,22 @@ export function useMinting() {
   async function commitMintBatch(
     items: Pick<BuildBatchMintPayloadResult, 'cards' | 'nodeOrder'>,
   ): Promise<number[]> {
+    // Capture before the create request. Capturing after its response would
+    // grant a stale prior-workspace mint the next workspace's authority.
+    const generation = captureWorkspaceGeneration();
     const cardIds = await backendService.createCardsBatch({ cards: [...items.cards] });
 
     for (let i = 0; i < items.cards.length; i++) {
       const card = items.cards[i];
       const cardId = cardIds[i];
+      if (!isWorkspaceGenerationCurrent(generation)) continue;
       learnTags(card.tags);
       try {
         // Brand mint: `cardIds` are wire numbers straight off the batch
         // response (`backendService.createCardsBatch`); this is the ACL
         // handoff re-branding the freshly-minted id into the domain
         // CardId used by known-positions recording.
-        await rememberMintedCard(card.raw_content, cardId as unknown as CardId);
+        await rememberMintedCard(card.raw_content, cardId as unknown as CardId, generation);
       } catch (err) {
         console.warn('[useMinting] rememberMintedCard failed for batch item (non-fatal):', err);
       }
