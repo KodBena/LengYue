@@ -45,6 +45,33 @@ const inFlight = new Map<CardId, PendingCardHydration>();
  * Keep pressure bounded while allowing several independent GETs in flight.
  */
 const MAX_CONCURRENT_CARD_HYDRATIONS = 8;
+let activeHydrationRequests = 0;
+const hydrationPermitWaiters: Array<() => void> = [];
+
+/**
+ * The permit belongs to the shared hydration owner, not to an individual
+ * batch. Concurrent review and tree batches therefore share one application
+ * budget, including batches containing disjoint CardIds.
+ */
+async function withHydrationPermit<T>(operation: () => Promise<T>): Promise<T> {
+  if (activeHydrationRequests >= MAX_CONCURRENT_CARD_HYDRATIONS) {
+    await new Promise<void>(resolve => hydrationPermitWaiters.push(resolve));
+  } else {
+    activeHydrationRequests += 1;
+  }
+
+  try {
+    return await operation();
+  } finally {
+    const next = hydrationPermitWaiters.shift();
+    if (next) {
+      // Transfer the already-counted permit directly to the oldest waiter.
+      next();
+    } else {
+      activeHydrationRequests -= 1;
+    }
+  }
+}
 
 /** Resolve an existing record or share one revision-fenced GET for its CardId. */
 async function hydrateCardRecordInGeneration(
@@ -64,14 +91,16 @@ async function hydrateCardRecordInGeneration(
     return pending.promise;
   }
 
-  const promise: Promise<CardRecordHydration> = backendService.fetchCard(cardId).then(
-    (fetched): CardRecordHydration => {
-      const publication = publishFetchedCard(snapshot, fetched);
-      if (publication.kind === 'workspace-reset') return { kind: 'workspace-reset' };
-      recordKnownPosition(snapshot.workspaceGeneration, publication.card.contentHash, publication.card.id);
-      return { kind: 'ready', card: publication.card };
-    },
-  );
+  const promise: Promise<CardRecordHydration> = withHydrationPermit(async () => {
+    // A caller can wait for capacity across an identity flip. Refuse before
+    // issuing the GET rather than letting queued work acquire new authority.
+    if (!isWorkspaceGenerationCurrent(generation)) return { kind: 'workspace-reset' };
+    const fetched = await backendService.fetchCard(cardId);
+    const publication = publishFetchedCard(snapshot, fetched);
+    if (publication.kind === 'workspace-reset') return { kind: 'workspace-reset' };
+    recordKnownPosition(snapshot.workspaceGeneration, publication.card.contentHash, publication.card.id);
+    return { kind: 'ready', card: publication.card };
+  });
   const request: PendingCardHydration = {
     workspaceGeneration: generation,
     promise,
@@ -95,29 +124,60 @@ export async function hydrateCardRecord(cardId: CardId): Promise<CardRecordHydra
  * Workers never mint new authority when dequeuing: after a workspace reset,
  * pending ids are abandoned rather than being fetched under the next identity.
  */
+export interface CardRecordHydrationFailure {
+  readonly cardId: CardId;
+  readonly error: unknown;
+}
+
+export type CardRecordBatchHydration =
+  | { readonly kind: 'ready' }
+  | { readonly kind: 'workspace-reset' }
+  | { readonly kind: 'failed'; readonly failures: readonly CardRecordHydrationFailure[] };
+
+/**
+ * Hydrate a queue under one workspace capability. The shared permit owner
+ * bounds requests across overlapping batches; each worker converts an
+ * individual request rejection into a per-card outcome and keeps servicing
+ * independent ids. A failed card must not retire the worker or starve the
+ * rest of this queue.
+ */
 export async function hydrateCardRecords(
   cardIds: readonly CardId[],
-): Promise<CardRecordHydration['kind']> {
+): Promise<CardRecordBatchHydration> {
   const generation = captureWorkspaceGeneration();
   const uniqueIds = [...new Set(cardIds)];
-  const results: Array<CardRecordHydration | undefined> = new Array(uniqueIds.length);
+  const failures: CardRecordHydrationFailure[] = [];
   let nextIndex = 0;
+  let workspaceReset = false;
   const workerCount = Math.min(MAX_CONCURRENT_CARD_HYDRATIONS, uniqueIds.length);
 
   await Promise.all(Array.from({ length: workerCount }, async () => {
     while (true) {
-      if (!isWorkspaceGenerationCurrent(generation)) return;
+      if (!isWorkspaceGenerationCurrent(generation)) {
+        workspaceReset = true;
+        return;
+      }
 
       const index = nextIndex++;
       if (index >= uniqueIds.length) return;
 
-      const result = await hydrateCardRecordInGeneration(uniqueIds[index], generation);
-      results[index] = result;
-      if (result.kind === 'workspace-reset') return;
+      const cardId = uniqueIds[index];
+      try {
+        const result = await hydrateCardRecordInGeneration(cardId, generation);
+        if (result.kind === 'workspace-reset') {
+          workspaceReset = true;
+          return;
+        }
+      } catch (error) {
+        failures.push({ cardId, error });
+      }
     }
   }));
 
-  return results.some(result => result === undefined || result.kind === 'workspace-reset')
-    ? 'workspace-reset'
-    : 'ready';
+  if (workspaceReset || !isWorkspaceGenerationCurrent(generation)) {
+    return { kind: 'workspace-reset' };
+  }
+  return failures.length > 0
+    ? { kind: 'failed', failures }
+    : { kind: 'ready' };
 }

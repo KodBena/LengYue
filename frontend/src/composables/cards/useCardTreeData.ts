@@ -438,8 +438,15 @@ export function useCardTreeData(boardIdRef: Ref<BoardId | null>): CardTreeData {
     slot.error = null;
     try {
       const hydration = await hydrateCardRecords(queue);
-      if (hydration === 'workspace-reset') return;
+      if (hydration.kind === 'workspace-reset') return;
       if (!isReviewQueueCurrent(id, queue)) return;
+      if (hydration.kind === 'failed') {
+        throw new Error(
+          `Unable to hydrate review card record(s): ${hydration.failures.map(({ cardId, error }) =>
+            `#${cardId}: ${errorToMessage(error)}`,
+          ).join('; ')}`,
+        );
+      }
 
       const absent = queue.filter(cardId => getCardRecord(cardId) === null);
       if (absent.length > 0) {

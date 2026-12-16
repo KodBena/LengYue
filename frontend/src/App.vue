@@ -297,7 +297,22 @@ watch(
   [activeBoardId, reviewSession.queue],
   ([boardId, cardIds]) => {
     if (!boardId || cardIds.length === 0) return;
-    void hydrateCardRecords(cardIds).catch(err => {
+    void hydrateCardRecords(cardIds).then(result => {
+      const latest = store.session.reviews[boardId]?.queue;
+      const queueStillCurrent = latest !== undefined
+        && latest.length === cardIds.length
+        && latest.every((cardId, index) => cardId === cardIds[index]);
+      if (activeBoardId.value !== boardId || !queueStillCurrent) return;
+      if (result.kind === 'failed') {
+        const details = result.failures.map(({ cardId, error }) =>
+          `#${cardId}: ${errorToMessage(error)}`,
+        ).join('; ');
+        pushSystemMessage(
+          'error',
+          `Unable to restore review card data: ${details}`,
+        );
+      }
+    }).catch(err => {
       const latest = store.session.reviews[boardId]?.queue;
       const queueStillCurrent = latest !== undefined
         && latest.length === cardIds.length
