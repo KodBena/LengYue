@@ -134,7 +134,8 @@ import { ledger } from '../../src/state/analysis-ledger';
 import { stabilityTrajectoryStore } from '../../src/state/stability-trajectory-store';
 import * as knownPositionsModule from '../../src/state/known-positions';
 import * as nodePositionHashesModule from '../../src/state/node-position-hashes';
-import { getCardRecord, replaceCardRecord } from '../../src/state/card-records';
+import { getCardRecord } from '../../src/state/card-records';
+import { publishCardFixture } from '../helpers/card-record-fixtures';
 import type { CardId, ReviewCard } from '../../src/types';
 import { i18n } from '../../src/i18n';
 import { fakeAnalysisService, resetFakeAnalysisService } from '../fakes/analysis-service';
@@ -406,7 +407,7 @@ describe('mid-session 401 on a non-auth endpoint (multi-tenant mode, dead sessio
       gamma: 0.95,
       tags: [],
     };
-    replaceCardRecord(identityCard);
+    publishCardFixture(identityCard);
     expect(getCardRecord(identityCardId)).toEqual(identityCard);
 
     expect(store.engine.messages.some(

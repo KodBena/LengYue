@@ -130,7 +130,7 @@ function makeReviewCard(overrides: Partial<ReviewCard> = {}): ReviewCard {
     defaultVisits: 1000,
     gamma: 1.0,
     ...overrides,
-  };
+  });
 }
 
 function makeAnalysisPacket(delta: number): KataAnalysisResponse {
