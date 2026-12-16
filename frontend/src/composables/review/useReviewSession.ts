@@ -307,6 +307,8 @@ function restoreSlot(boardId: BoardId, index: number, snap: CardVisitSnapshot): 
   if (boardIdx === -1) return;
   const restoredBoard: BoardState = { ...JSON.parse(JSON.stringify(snap.board)), id: boardId };
   updateBoardState(boardIdx, restoredBoard);
+  clearReviewRuntimeTransition(boardId);
+  clearReviewRuntimePersistence(boardId);
   mutateReviewSession(boardId, draft => {
     draft.currentIndex = index;
     draft.userMovesCount = snap.userMovesCount;
@@ -355,6 +357,8 @@ export function abortBoardReview(boardId: BoardId): void {
     controller.abort();
     pendingAnalysisAborts.delete(boardId);
   }
+  clearReviewRuntimeTransition(boardId);
+  clearReviewRuntimePersistence(boardId);
   // Blind-mode prefs: no explicit release here. The snapshot owner's
   // release is watcher-driven (blind-mode-prefs.ts): its exit
   // predicate reads the owner board's `store.session.reviews` row,
@@ -377,6 +381,8 @@ export function abortAllReviews(): void {
     controller.abort();
   }
   pendingAnalysisAborts.clear();
+  reviewRuntimeTransitions.clear();
+  reviewRuntimePersistence.clear();
   // Identity flip / workspace reset: release the blind-mode pref
   // snapshot EXPLICITLY, not via the owner's exit watcher — the one
   // deliberately-kept manual release, justified by a real ordering
@@ -877,11 +883,17 @@ export function useReviewSession(
       enrichedKey: viewContext.enrichedKey,
     };
 
+    const reviewAttemptId = store.session.reviews[bId]?.reviewAttemptId;
+    if (reviewAttemptId === undefined) return;
+
     updateBoardState(store.activeBoardIndex, nextBoard);
     mutateReviewSession(bId, draft => {
-      draft.status = 'ANALYZING';
+      // The persisted row records an interrupted attempt while the engine
+      // query is outstanding. ANALYZING is runtime-only.
+      draft.status = 'INTERRUPTED';
       draft.userMovesCount++;
     });
+    reviewRuntimeTransitions.set(bId, { status: 'ANALYZING', attemptId: reviewAttemptId });
 
     const s_1_id = adapter.currentNodeId(nextBoard);
     const s_1_idx = s_0_idx + 1;
@@ -985,6 +997,7 @@ export function useReviewSession(
         draft.userMovesCount = Math.max(0, draft.userMovesCount - 1);
         draft.status = 'AWAITING_MOVE';
       });
+      clearReviewRuntimeTransition(bId, reviewAttemptId);
       pushSystemMessage('warning', i18n.global.t('review.queryRefused'));
       return;
     }
@@ -1053,14 +1066,20 @@ export function useReviewSession(
             'warning',
             i18n.global.t('review.kataGoTimeout', { seconds: KATAGO_ANALYSIS_TIMEOUT_MS / 1000 }),
           );
-          mutateReviewSession(bId, draft => { draft.status = 'IDLE'; });
+          mutateReviewSession(bId, draft => { draft.status = 'INTERRUPTED'; });
         }
-        // For 'aborted': silently return. The aborter (loadCard,
-        // etc.) owns the post-abort status transition.
+        // For 'aborted': token-checked cleanup cannot erase a newer transition.
+        clearReviewRuntimeTransition(bId, reviewAttemptId);
         return;
       }
+      clearReviewRuntimeTransition(bId, reviewAttemptId);
       throw err; // unexpected — propagate
     }
+
+    // Analysis is settled. Persisted state remains INTERRUPTED until scoring
+    // returns the attempt to AWAITING_MOVE or completes the card.
+    clearReviewRuntimeTransition(bId, reviewAttemptId);
+    if (store.session.reviews[bId]?.reviewAttemptId !== reviewAttemptId) return;
 
     // Success path. Drop the map entry before continuing, again
     // guarded against a later replacement having overwritten us.
@@ -1106,7 +1125,7 @@ export function useReviewSession(
           index: scored.perColorIndex,
         }),
       );
-      mutateReviewSession(bId, draft => { draft.status = 'IDLE'; });
+      mutateReviewSession(bId, draft => { draft.status = 'INTERRUPTED'; });
       return;
     }
 
@@ -1136,7 +1155,7 @@ export function useReviewSession(
     const review = store.session.reviews[bId];
     return review !== undefined
       && review.reviewAttemptId === attemptId
-      && review.status === 'FINISHED'
+      && review.status === 'REVIEWED'
       && review.currentIndex === index
       && review.queue[index] === cardId;
   }
@@ -1157,9 +1176,14 @@ export function useReviewSession(
     const shouldSubmitReview = mode.kind === 'standard' || !alreadySubmitted;
 
     mutateReviewSession(bId, draft => {
-      draft.status = 'FINISHED';
+      // Persist a settled, view-only outcome. Pending is a runtime projection,
+      // never a value written into the synchronised session row.
+      draft.status = 'REVIEWED';
       draft.feedback = null;
-      draft.persistence = { kind: 'pending' };
+      draft.persistence = {
+        kind: 'failed',
+        detail: 'The application stopped before the review submission outcome was confirmed.',
+      };
       // Mark before the outbound request: even an ambiguous network failure
       // must not cause a primed grind attempt to submit a second Ebisu update.
       if (mode.kind === 'grind' && shouldSubmitReview
@@ -1167,6 +1191,9 @@ export function useReviewSession(
         draft.grindReviewedCardIds.push(card.id);
       }
     });
+
+    reviewRuntimeTransitions.set(bId, { status: 'FINISHED', attemptId });
+    reviewRuntimePersistence.set(bId, attemptId);
 
     // Intermission reveal — deliberate pedagogy, maintainer-approved
     // 2026-06-10 (history-lessons audit §7.3): suggestions become
@@ -1226,7 +1253,11 @@ export function useReviewSession(
         return { persistenceResult: persistence, scoreResult: score };
       },
     );
-    if (cardMutation.kind === 'workspace-reset') return;
+    if (cardMutation.kind === 'workspace-reset') {
+      clearReviewRuntimeTransition(bId, attemptId);
+      clearReviewRuntimePersistence(bId, attemptId);
+      return;
+    }
     const { persistenceResult, scoreResult } = cardMutation.value;
 
     // A user may end the session or load another card while these requests
@@ -1272,6 +1303,8 @@ export function useReviewSession(
       );
     }
 
+    clearReviewRuntimePersistence(bId, attemptId);
+
     const current = store.session.reviews[bId];
     if (current?.reviewAttemptId === attemptId && current.startingNodeId) {
       const startId = current.startingNodeId;
@@ -1283,6 +1316,7 @@ export function useReviewSession(
     const bId = boardIdRef.value;
     if (!bId) return;
     if (persistence.value.kind === 'pending' || state.value === 'LOADING') return;
+    if (reviewData.value?.loadFailure) return;
 
     const mode = reviewMode.value;
     const activeCard = currentCard.value;
@@ -1324,12 +1358,14 @@ export function useReviewSession(
         draft.queue = fisherYatesShuffle(nextQueue);
         draft.currentIndex = -1;
         draft.startingNodeId = null;
-        draft.status = 'LOADING';
+        draft.status = 'IDLE';
         draft.userMovesCount = 0;
         draft.userMoveScores = [];
         draft.visitsOverride = null;
         draft.feedback = null;
         draft.persistence = { kind: 'idle' };
+        draft.visitedQueueIndices = [];
+        draft.loadFailure = null;
         draft.grindPendingCardIds = [];
         draft.grindRound += 1;
       });
@@ -1345,23 +1381,31 @@ export function useReviewSession(
    * Convenience for the UI (`ReviewSessionPanel`'s back button
    * `:disabled` binding) so the index arithmetic lives in one place.
    */
-  const canGoBack = computed(() =>
-    persistence.value.kind !== 'pending'
-    && state.value !== 'LOADING'
-    && currentIndex.value > 0,
-  );
+  const canGoBack = computed(() => {
+    const targetIndex = currentIndex.value - 1;
+    const boardId = boardIdRef.value;
+    return persistence.value.kind !== 'pending'
+      && state.value !== 'LOADING'
+      && targetIndex >= 0
+      && (boardId !== null && snapshotsFor(boardId).has(targetIndex)
+        || !(reviewData.value?.visitedQueueIndices ?? []).includes(targetIndex));
+  });
 
   /**
    * True when a higher queue slot exists to navigate forward to
    * (whether previously visited or not — `goForward` falls through to
    * a fresh `loadCard` for an unvisited slot, same as `nextCard`).
    */
-  const canGoForward = computed(() =>
-    persistence.value.kind !== 'pending'
-    && state.value !== 'LOADING'
-    && currentIndex.value >= 0
-    && currentIndex.value + 1 < queue.value.length,
-  );
+  const canGoForward = computed(() => {
+    const targetIndex = currentIndex.value + 1;
+    const boardId = boardIdRef.value;
+    return persistence.value.kind !== 'pending'
+      && state.value !== 'LOADING'
+      && currentIndex.value >= 0
+      && targetIndex < queue.value.length
+      && (boardId !== null && snapshotsFor(boardId).has(targetIndex)
+        || !(reviewData.value?.visitedQueueIndices ?? []).includes(targetIndex));
+  });
 
   /**
    * Navigate to the previous queue slot, restoring its retained
@@ -1384,13 +1428,15 @@ export function useReviewSession(
 
     pendingAnalysisAborts.get(bId)?.abort();
     pendingAnalysisAborts.delete(bId);
-    captureSlot(bId, idx);
+    captureSlot(bId, idx, state.value);
 
     const snap = snapshotsFor(bId).get(targetIndex);
     if (snap) {
       restoreSlot(bId, targetIndex, snap);
-    } else {
+    } else if (!(store.session.reviews[bId]?.visitedQueueIndices ?? []).includes(targetIndex)) {
       void loadCard(targetIndex);
+    } else {
+      return false;
     }
     return true;
   }
@@ -1411,13 +1457,15 @@ export function useReviewSession(
 
     pendingAnalysisAborts.get(bId)?.abort();
     pendingAnalysisAborts.delete(bId);
-    captureSlot(bId, idx);
+    captureSlot(bId, idx, state.value);
 
     const snap = snapshotsFor(bId).get(targetIndex);
     if (snap) {
       restoreSlot(bId, targetIndex, snap);
-    } else {
+    } else if (!(store.session.reviews[bId]?.visitedQueueIndices ?? []).includes(targetIndex)) {
       void loadCard(targetIndex);
+    } else {
+      return false;
     }
     return true;
   }
@@ -1438,13 +1486,15 @@ export function useReviewSession(
 
     pendingAnalysisAborts.get(bId)?.abort();
     pendingAnalysisAborts.delete(bId);
-    captureSlot(bId, idx);
+    captureSlot(bId, idx, state.value);
 
     const snap = snapshotsFor(bId).get(index);
     if (snap) {
       restoreSlot(bId, index, snap);
-    } else {
+    } else if (!(store.session.reviews[bId]?.visitedQueueIndices ?? []).includes(index)) {
       void loadCard(index);
+    } else {
+      return false;
     }
     return true;
   }
@@ -1472,7 +1522,7 @@ export function useReviewSession(
     if (state.value !== 'REVIEWED') return;
     const idx = currentIndex.value;
     snapshotsFor(bId).delete(idx);
-    void loadCard(idx);
+    void loadCard(idx, { allowPreviouslyVisited: true });
   }
 
   /**
@@ -1506,6 +1556,8 @@ export function useReviewSession(
     // loadCard's pre-transition cleanup.
     pendingAnalysisAborts.get(bId)?.abort();
     pendingAnalysisAborts.delete(bId);
+    clearReviewRuntimeTransition(bId);
+    clearReviewRuntimePersistence(bId);
 
     // Deck-repeat arc: a session ending drops its retained per-visit
     // snapshots (design doc "Memory growth / ownership call" — bounded
@@ -1542,6 +1594,8 @@ export function useReviewSession(
       draft.reviewMode = STANDARD_REVIEW_MODE;
       draft.feedback = null;
       draft.persistence = { kind: 'idle' };
+      draft.visitedQueueIndices = [];
+      draft.loadFailure = null;
       draft.grindReviewedCardIds = [];
       draft.grindPendingCardIds = [];
       draft.grindRound = 1;
