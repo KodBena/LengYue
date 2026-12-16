@@ -395,6 +395,7 @@
  *
  * License: Public Domain (The Unlicense)
  */
+import { errorToMessage } from '../../lib/error-message';
 import { store, updateBoardState } from '../../store';
 import { backendService } from '../../services/backend-service';
 import {
