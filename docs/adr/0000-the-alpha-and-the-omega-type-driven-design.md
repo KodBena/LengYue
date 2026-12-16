@@ -615,6 +615,67 @@ they are the demurral shapes the question catches. Enforcement surface, honest:
 review-only — it is a question, cheap, binary, and asked first of one's own
 proposals.
 
+
+## Amendment — 2026-12-16: generalization, outward search, and institutional disposition are mandatory
+
+*(Dated append per ADR-0005 Rule 8. Provenance: the independent review of PR #593 found a workspace-generation escape in the card-response mapper. Generalizing that instance exposed two additional asynchronous writers of the same identity-scoped state: bulk hydration and post-mint recording. The initial local diagnosis was real but too narrow; the wider owner-level defect class was visible only after tracing the invariant across independent producers. This is the concrete substrate for the procedural extension below.)*
+
+The 2026-07-02 amendment already states that the class as first named is presumed too narrow and requires an explicit quantification universe. That requirement has nevertheless been under-realized in practice: the search often stops at the code path that caused the current report, and a class boundary is allowed to coincide with the boundary of the current diff. The earlier wording named the presumption but did not make the *outward search and institutional record* sufficiently explicit. This amendment closes that operational gap. It is not a relaxation or replacement of the prior closure statement; it makes the generalization obligation executable and reviewable.
+
+### The two generalizations
+
+On every identified defect, the executor MUST make two distinct generalizations before settling the scope of the correction:
+
+1. **Vertical generalization — instance to defect class.** Remove incidental names and circumstances from the observed failure. State the invariant or forbidden shape in its most general form: not merely which function failed, but what class of invalid state, transition, ownership, effect, boundary, concurrency, or information-flow relationship was permitted. This is the Rule 2(a) class statement and remains subject to the 2026-07-02 closure statement's three parts.
+2. **Horizontal generalization — defect class to underlying structural problem.** Abstract again, away from the particular language construct, module, feature, or layer. Ask what more general architectural relation makes this class possible, and what *homeomorphic* defect could instantiate that same relation elsewhere under different names or implementation forms. Examples include an effect whose authority is not carried by its input, a resource whose lifetime is not tied to its owner, two mutable representations without a convergence owner, a boundary that validates one output but leaks another side effect, or a state transition whose precondition is checked before an asynchronous gap but not at commit.
+
+The second generalization is not satisfied by renaming the first class with broader words. It must identify the structural relation that survives substitution of the observed module, technology, or feature for another one. The executor must be able to explain what remains invariant when those particulars are changed.
+
+### The outward source survey
+
+After deriving the structural problem, the executor MUST search for other instances and credible candidate instances beyond the immediate path, files, or feature implicated by the triggering defect. The survey is directed by the generalized structure, not by textual similarity alone. It includes relevant sibling producers, consumers, state owners, lifecycle paths, and other layers or sub-projects in which the same relation could exist — including places not directly relevant to the initiating issue.
+
+This is a defect-triggered, shape-directed survey, not a licence for an indiscriminate repository-wide rewrite or a retroactive retyping campaign (see ADR-0004 and “What this tenet does NOT mean”). Search and inspect enough of the surrounding codebase to test the generalized class, rather than merely grep for the original symbol. For each relevant candidate, record one of:
+
+- **Confirmed instance** — the same structural invariant is violated, with concrete evidence.
+- **Disconfirmed candidate** — the surface was inspected and the relevant contract or ownership boundary prevents the class; state what evidence disconfirms it.
+- **Unexamined / excluded surface** — the surface could not be inspected or was excluded for a named reason. Do not silently count it as clean.
+
+A clean result is an evidenced result over a named search universe, not an assertion that “no other instances were found” without stating where and how the search was conducted. The survey may be proportionate to the class, but “not part of this issue”, “not in the diff”, “not worth the churn”, and YAGNI are not reasons to omit a relevant surface. Where the required evidence cannot be obtained in the current task, preserve the gap as an explicit follow-up rather than claiming closure.
+
+### The institutional paper trail
+
+Every **confirmed generalized defect class** MUST have one canonical GitHub issue, even when its complete correction is small enough to land in the same PR that exposed it. The issue is the durable institutional record of what the defect taught the project; it is not merely a request for future work and it is not a substitute for making a correction now when the correction belongs in the current mandate.
+
+The issue title MUST state the generalized invariant or failure class, not merely the affected file, local symptom, implementation task, or proposed patch. Its body MUST preserve:
+
+- the two generalizations: the observed instance → defect class, and defect class → underlying structural problem;
+- the evidence for the triggering instance and every additional confirmed instance;
+- the named survey universe, search/inspection method, and the confirmed, disconfirmed, and unexamined candidates;
+- the type/contract that would make the class unrepresentable, and the operational lapse that allowed it;
+- the correction and regression witnesses, or the precise remaining disposition and reason it is not yet corrected;
+- links to the originating PR, relevant code, and any related issue, decision, or verification artifact.
+
+Use **one issue per generalized defect class**, not one issue per occurrence. Add later sightings of the same class to its canonical issue; do not mint duplicate issues for the same invariant under different local names. If the class is fully corrected in the originating PR, the issue is still created and linked, then closed only after the PR has landed and the closure evidence is verified. If any confirmed instance or required structural correction remains, the issue stays open with that residual scope explicit. The tracker record preserves the knowledge even when it does not represent deferred work.
+
+A one-off for which the two questions honestly establish that no defect class or homeomorphic risk is at stake remains within the existing direct-fix exception and does not require an invented issue. A candidate that the survey disconfirms is recorded as such in the survey artifact, not promoted into a speculative defect issue. This rule therefore requires institutionalizing **discovered classes**, not manufacturing work.
+
+The issue is the minimum durable paper trail. A substantial investigation may additionally require a worklog or evidence artifact, but those are linked from the issue and do not replace its canonical class record. GitHub issue filing also does not replace the repository's separate work-status mechanism: status is maintained where that project governs it (ADR-0005 Rule 10 / AGENTS.md), while the issue preserves the technical invariant, evidence, and disposition.
+
+### Enforcement and relation to the existing rules
+
+**Enforcement surface: review-only, with an artifact obligation.** Review of a defect disposition must now ask for both generalizations, the outward survey, and the canonical issue. The issue and its evidence make those claims falsifiable; a PR that reports only the triggering path has not discharged the obligation. The act of recognizing the structural relation remains judgment-shaped, but the absence of the required artifact is observable. If this omission recurs, ADR-0011 Rule 2 requires a mechanism that checks the artifact contract rather than another reminder in prose.
+
+This amendment composes with, and does not displace:
+
+- the 2026-07-02 closure statement: invariant, quantification universe, and denomination check remain mandatory;
+- ADR-0011: the net quantifies over the class, and recurrence converts to mechanism;
+- ADR-0012: the correction is determined by the type/contract, not by the shape of the patch;
+- ADR-0013 Rule 4: a known defect is fixed or filed, never narrated-and-left; filing preserves the class even when the immediate instance is fixed;
+- ADR-0004: the outward survey is targeted at the generalized structure, not permission for blind whole-tree rewriting.
+
+The operational lesson is explicit: **finding the defect is only the beginning of the work. The defect is evidence about the shape of the system that permitted it. The executor is obliged to extract that evidence, test the shape elsewhere, and leave the result in the institution's memory.**
+
 ## License
 
 Public Domain (The Unlicense).
