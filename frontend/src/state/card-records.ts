@@ -19,7 +19,7 @@ import { registerWorkspaceResetHandler } from '../store/teardown-registry';
 
 declare const cardRecordRevisionBrand: unique symbol;
 declare const workspaceGenerationCapabilityBrand: unique symbol;
-declare const canonicalReviewQueueBrand: unique symbol;
+const canonicalReviewQueueBrand: unique symbol = Symbol('CanonicalReviewQueue');
 
 /** Opaque monotone revision for one canonical CardId record. */
 export type CardRecordRevision = number & {

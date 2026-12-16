@@ -58,12 +58,14 @@ import '../state/stability-trajectory-store';
 // fork-toggle history, node-position-hash cache + its fill orchestration,
 // setup-toolkit tool-selection state.
 import '../services/analysis-persistence-service';
+// ReviewSession's card-record-hydration dependency loads this owner eagerly;
+// keep the explicit bootstrap import here so that ownership remains visible.
+import '../state/known-positions';
 import '../composables/review/useReviewSession';
 import '../composables/cards/thumbnail-render-resources';
 import '../composables/cards/useCardThumbnail';
 import '../composables/cards/board-card-trees';
 import '../composables/useNavigation';
-import '../state/known-positions';
 import '../state/card-records';
 import '../state/node-position-hashes';
 // Fill-orchestration state (perBoard debounce timers) for the cache above —

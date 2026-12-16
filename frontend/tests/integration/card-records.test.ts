@@ -12,6 +12,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushPromises } from '@vue/test-utils';
 import {
   captureCardRecordSnapshot,
+  canonicalReviewQueue,
   clearAllCardRecords,
   commitCardMetadataPatch,
   getCardRecord,
@@ -61,6 +62,21 @@ beforeEach(() => {
 });
 
 describe('canonical card-record owner', () => {
+  it('constructs a frozen canonical review queue only from owned CardIds', () => {
+    replaceCardRecord(card());
+    const input = [cardId];
+
+    const queue = canonicalReviewQueue(input);
+
+    expect(queue.cardIds).toEqual([cardId]);
+    expect(queue.workspaceGeneration).toBeDefined();
+    expect(Object.isFrozen(queue)).toBe(true);
+    expect(Object.isFrozen(queue.cardIds)).toBe(true);
+    expect(() => canonicalReviewQueue([999 as CardId])).toThrow(
+      /card 999 has no canonical record/,
+    );
+  });
+
   it('refuses a delayed response after a newer metadata publication', () => {
     const original = card();
     replaceCardRecord(original);

@@ -64,11 +64,14 @@ describe('teardown registry — production completeness (the real load-guarantee
     ]);
   });
 
-  // The COMPLETE workspace-reset handler set, in run order. ENGINE_STOP first
-  // (analysis:active-board-analyses), the rest DEFAULT-band. Includes
-  // `review:abort-all` (abortAllReviews), which the prior IDENTITY_SCOPED_CACHES
-  // registry did NOT carry (it was called separately); it is a co-equal handler
-  // now.
+  // The COMPLETE workspace-reset handler set, in actual run order. The
+  // card-record owner is evaluated before the analysis warning owner through
+  // the existing dependency graph. known-positions is loaded transitively by
+  // useReviewSession -> card-record-hydration, so it registers before the
+  // review abort handler even though the bootstrap's explicit import is later.
+  // All DEFAULT-band handlers are otherwise order-independent; the important
+  // generation invariant is that card-records revokes old capabilities before
+  // known-positions purges its identity-scoped map.
   it('every resource owner registers its workspace-reset handler, in run order', () => {
     expect([...registeredWorkspaceResetLabels()]).toEqual([
       'analysis:active-board-analyses',
@@ -77,13 +80,13 @@ describe('teardown registry — production completeness (the real load-guarantee
       'analysis-bundle-summaries',
       'card-records:clear-all',
       'analysis-service:mid-tree-setup-warnings-all',
+      'known-positions:purge',
       'review:abort-all',
       'review:visit-snapshots-clear-all',
       'board-thumbnails',
       'card-thumbnails',
       'board-card-trees',
       'nav:clear-toggle-memory-all',
-      'known-positions:purge',
       'node-position-hashes',
       'setup-tools:close-palette',
     ]);
