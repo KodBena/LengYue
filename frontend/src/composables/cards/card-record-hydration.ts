@@ -7,6 +7,11 @@
  * result is published only through the revision/workspace fence owned by
  * state/card-records.ts.
  *
+ * Cache policy: an existing canonical record is reused until workspace reset.
+ * This owner intentionally does not poll for edits made in another tab or on
+ * another device. A deck pipeline or other explicit authoritative publication
+ * is the refresh boundary; cross-tab freshness is a separate concern.
+ *
  * License: Public Domain (The Unlicense)
  */
 
