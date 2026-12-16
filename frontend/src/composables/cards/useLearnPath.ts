@@ -397,6 +397,13 @@
  */
 import { store, updateBoardState } from '../../store';
 import { backendService } from '../../services/backend-service';
+import {
+  captureWorkspaceGeneration,
+  getCardRecord,
+  isWorkspaceGenerationCurrent,
+  type WorkspaceGenerationCapability,
+} from '../../state/card-records';
+import { hydrateCardRecordsUnderGeneration } from './card-record-hydration';
 import { analysisService } from '../../services/analysis-service';
 import { ledger } from '../../state/analysis-ledger';
 import { deriveBoardAnalysisViewContext } from '../../state/analysis-config';
@@ -662,8 +669,18 @@ export function useLearnPath() {
    */
   async function loadExistingDescendantContent(
     anchorCardId: CardId,
+    generation: WorkspaceGenerationCapability,
   ): Promise<Map<string, CardId>> {
+    const assertCurrent = (): void => {
+      if (!isWorkspaceGenerationCurrent(generation)) {
+        throw new LearnPathError(
+          'Learn this path: workspace changed while loading existing-card dedup data.',
+        );
+      }
+    };
+    assertCurrent();
     const resolved = await backendService.resolveRoots([anchorCardId]);
+    assertCurrent();
     const group = resolved.roots.find(r => r.cardIdsInTree.includes(anchorCardId));
     if (!group) {
       throw new LearnPathError(
@@ -676,6 +693,7 @@ export function useLearnPath() {
     // tree BODY still speaks raw `CardId` per node (`CardLineageNode.id`),
     // only the root-lookup argument changed shape.
     const tree = await backendService.fetchTreeByRoot(group.rootCardPublicId);
+    assertCurrent();
     const anchorNode = findLineageNode(tree.tree, anchorCardId);
     if (!anchorNode) {
       throw new LearnPathError(
@@ -685,9 +703,32 @@ export function useLearnPath() {
     }
     const descendantIds: CardId[] = [];
     collectDescendantIds(anchorNode, descendantIds);
-    const cards = await Promise.all(descendantIds.map(id => backendService.fetchCard(id)));
+    const hydration = await hydrateCardRecordsUnderGeneration(descendantIds, generation);
+    if (hydration.kind === 'workspace-reset') {
+      throw new LearnPathError(
+        'Learn this path: workspace changed while hydrating existing-card dedup records.',
+      );
+    }
+    if (hydration.kind === 'failed') {
+      throw new LearnPathError(
+        'Learn this path: failed to load existing-card dedup records: ' +
+        hydration.failures.map(({ cardId, error }) =>
+          `#${cardId}: ${errorToMessage(error)}`,
+        ).join('; '),
+      );
+    }
+    assertCurrent();
+    const cards = descendantIds.map(cardId => getCardRecord(cardId));
+    const missingIds = descendantIds.filter((_cardId, index) => cards[index] === null);
+    if (missingIds.length > 0) {
+      throw new LearnPathError(
+        `Learn this path: canonical hydration omitted descendant card(s): ${missingIds.join(', ')}.`,
+      );
+    }
     const byContent = new Map<string, CardId>();
-    for (const card of cards) byContent.set(card.canonicalContent, card.id);
+    for (const card of cards) {
+      if (card) byContent.set(card.canonicalContent, card.id);
+    }
     return byContent;
   }
 
@@ -702,6 +743,10 @@ export function useLearnPath() {
    * BATCH CARD-MINTING AFFORDANCE" section).
    */
   async function explore(params: LearnPathParams): Promise<LearnPathExploration> {
+    // Capture the workspace authority before the first asynchronous boundary.
+    // Every descendant lookup/hydration below is subordinate to this one
+    // operation; it must not acquire a new identity after an earlier await.
+    const workspaceGeneration = captureWorkspaceGeneration();
     // Genuinely-impossible-input validation stays on `LearnPathPreconditionError`
     // (row 832's design). The two REJECTED preconditions — sourceCardId
     // required, cursor pinned at the board root — are gone; anchor
@@ -726,6 +771,11 @@ export function useLearnPath() {
     }
 
     const anchor = await resolveAnchor(params.boardId);
+    if (!isWorkspaceGenerationCurrent(workspaceGeneration)) {
+      throw new LearnPathError(
+        'Learn this path: workspace changed while resolving the current-position anchor.',
+      );
+    }
     const addedNodeIds: NodeId[] = [];
     if (anchor.cardId === null) {
       // Fresh anchor: select it instead of minting it (module header's
@@ -749,7 +799,7 @@ export function useLearnPath() {
     // "Existing-card dedup" section) — a freshly-selected anchor has no
     // descendants recorded anywhere yet.
     const existingContent = anchor.cardId !== null
-      ? await loadExistingDescendantContent(anchor.cardId)
+      ? await loadExistingDescendantContent(anchor.cardId, workspaceGeneration)
       : new Map<string, CardId>();
 
     // Snapshot the anchor's own cursor fields — restored once the walk

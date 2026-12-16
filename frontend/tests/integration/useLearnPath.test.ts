@@ -74,7 +74,11 @@ import {
   publishFakeQueryAnalysisPacket,
 } from '../fakes/analysis-service';
 import { recordKnownPosition, purgeKnownPositions } from '../../src/state/known-positions';
-import { captureWorkspaceGeneration } from '../../src/state/card-records';
+import {
+  captureWorkspaceGeneration,
+  clearAllCardRecords,
+  replaceCardRecord,
+} from '../../src/state/card-records';
 import en from '../../src/locales/en.json';
 import type { BoardId, BoardState, CardId, CardLineageTree, CardPublicId, ContentHash, GameDisplayOrdinal, NodeId, RawAnalysis, ReviewCard } from '../../src/types';
 
@@ -189,6 +193,12 @@ function mockDedupFakes(
     gameSourceDisplayOrdinal: GAME_DISPLAY_ORDINAL,
     tree: { id: anchorCardId, children: existingContent.map(e => ({ id: e.cardId, children: [] })) },
   } satisfies CardLineageTree);
+  // Existing descendants are canonical records, not independent
+  // fetch results. The production path resolves them through the shared
+  // generation-fenced hydration owner.
+  for (const entry of existingContent) {
+    replaceCardRecord(stubReviewCard(entry.cardId, entry.sgf));
+  }
   fakeBackendService.fetchCard.mockImplementation(async (id: CardId) => {
     const hit = existingContent.find(e => e.cardId === id);
     if (!hit) throw new Error(`unexpected fetchCard(${id})`);
@@ -229,6 +239,7 @@ function seedAnchorKnownPosition(board: BoardState, anchorCardId: CardId): void 
 beforeEach(() => {
   resetFakeBackendService();
   mockContentIdentityHashing();
+  clearAllCardRecords();
   purgeKnownPositions();
   ledger.purgeAll();
   store.boards.length = 0;

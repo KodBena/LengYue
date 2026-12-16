@@ -141,10 +141,10 @@ export type CardRecordBatchHydration =
  * independent ids. A failed card must not retire the worker or starve the
  * rest of this queue.
  */
-export async function hydrateCardRecords(
+export async function hydrateCardRecordsUnderGeneration(
   cardIds: readonly CardId[],
+  generation: WorkspaceGenerationCapability,
 ): Promise<CardRecordBatchHydration> {
-  const generation = captureWorkspaceGeneration();
   const uniqueIds = [...new Set(cardIds)];
   const failures: CardRecordHydrationFailure[] = [];
   let nextIndex = 0;
@@ -180,4 +180,11 @@ export async function hydrateCardRecords(
   return failures.length > 0
     ? { kind: 'failed', failures }
     : { kind: 'ready' };
+}
+
+/** Start a batch under the workspace generation current at the call boundary. */
+export async function hydrateCardRecords(
+  cardIds: readonly CardId[],
+): Promise<CardRecordBatchHydration> {
+  return hydrateCardRecordsUnderGeneration(cardIds, captureWorkspaceGeneration());
 }
