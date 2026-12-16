@@ -33,6 +33,7 @@ import { parseForestNavSortKey, useForestNavigation } from '../../composables/fo
 import { useForestBrowsePolicy } from '../../composables/forest/useForestBrowsePolicy';
 import { useForestStats } from '../../composables/forest/useForestStats';
 import { useReviewSession } from '../../composables/review/useReviewSession';
+import { canonicalReviewQueue } from '../../state/card-records';
 import { useAuth } from '../../composables/auth-app/useAuth';
 import { FOREST_NARROW_THRESHOLD_PX, FOREST_TREE_TWO_COL_THRESHOLD_PX, PANEL_CONTENT_READING_MEASURE_CH } from '../../state/layout-model';
 import { expandContextIdMacros } from '../../utils/context-id-macros';
@@ -345,7 +346,7 @@ async function startReviewFromConfig(): Promise<void> {
     store.session.ui.cardsContextGameSourceOrdinals,
   );
   if (matched.length > 0) {
-    await reviewSession.startSession(matched, mode);
+    await reviewSession.startSession(canonicalReviewQueue(matched.map(card => card.id)), mode);
   }
 }
 

@@ -70,6 +70,7 @@ import {
   _visitSnapshotStonesForTesting,
 } from '../../src/composables/review/useReviewSession';
 import { reviewScoreRatio } from '../../src/types/cards';
+import { publishPrefetchedReviewQueue } from '../../src/state/card-records';
 import { useBoardMoveRouting } from '../../src/composables/board/useBoardMoveRouting';
 import type { EngineResponderHandle } from '../../src/composables/board/useEngineResponder';
 import { store, addBoard, mutateBoard, resetWorkspace } from '../../src/store';
@@ -178,7 +179,7 @@ describe('useReviewSession — deck repeat: goBack restores the exact visit', ()
     const boardIdRef = ref<BoardId | null>(boardId);
     const session = useReviewSession(boardIdRef);
 
-    await session.startSession([card1, card2]);
+    await session.startSession(publishPrefetchedReviewQueue([card1, card2]));
     await flushPromises();
     expect(session.state.value).toBe('AWAITING_MOVE');
 
@@ -232,7 +233,7 @@ describe('useReviewSession — deck repeat: goBack restores the exact visit', ()
     const boardIdRef = ref<BoardId | null>(boardId);
     const session = useReviewSession(boardIdRef);
 
-    await session.startSession([card1, card2]);
+    await session.startSession(publishPrefetchedReviewQueue([card1, card2]));
     await flushPromises();
 
     primeAnalysis(boardId, 0.5);
@@ -284,7 +285,7 @@ describe('useReviewSession — deck repeat: goBack restores the exact visit', ()
     const boardIdRef = ref<BoardId | null>(boardId);
     const session = useReviewSession(boardIdRef);
 
-    await session.startSession([card0, card1]);
+    await session.startSession(publishPrefetchedReviewQueue([card0, card1]));
     await flushPromises();
 
     primeAnalysis(boardId, 0.5);
@@ -328,7 +329,7 @@ describe('useReviewSession — deck repeat: REVIEWED is structurally view-only',
       vi.fn<EngineResponderHandle['fireAndAdvanceHead']>().mockResolvedValue(undefined);
     const routing = useBoardMoveRouting(session, { fireAndAdvanceHead });
 
-    await session.startSession([card1, card2]);
+    await session.startSession(publishPrefetchedReviewQueue([card1, card2]));
     await flushPromises();
     primeAnalysis(boardId, 0.5);
     fakeBackendService.submitReview.mockResolvedValueOnce(makeReviewSubmission(card1, 0.5));
@@ -367,7 +368,7 @@ describe('useReviewSession — deck repeat: Retry and the double-fire tripwire',
     const boardIdRef = ref<BoardId | null>(boardId);
     const session = useReviewSession(boardIdRef);
 
-    await session.startSession([card1, card2]);
+    await session.startSession(publishPrefetchedReviewQueue([card1, card2]));
     await flushPromises();
 
     primeAnalysis(boardId, 0.4);
@@ -419,7 +420,7 @@ describe('useReviewSession — deck repeat: Retry and the double-fire tripwire',
     const boardIdRef = ref<BoardId | null>(boardId);
     const session = useReviewSession(boardIdRef);
 
-    await session.startSession([card1]);
+    await session.startSession(publishPrefetchedReviewQueue([card1]));
     await flushPromises();
     expect(session.state.value).toBe('AWAITING_MOVE');
 
@@ -440,7 +441,7 @@ describe('useReviewSession — deck repeat: resource ownership', () => {
     const boardIdRef = ref<BoardId | null>(boardId);
     const session = useReviewSession(boardIdRef);
 
-    await session.startSession([card1, card2]);
+    await session.startSession(publishPrefetchedReviewQueue([card1, card2]));
     await flushPromises();
     primeAnalysis(boardId, 0.3);
     fakeBackendService.submitReview.mockResolvedValueOnce(makeReviewSubmission(card1, 0.3));
@@ -456,7 +457,7 @@ describe('useReviewSession — deck repeat: resource ownership', () => {
     // freshly-started session has nothing below index 0 regardless,
     // but the real guarantee is the map itself: canGoBack is false at
     // a fresh session's first card.
-    await session.startSession([card1, card2]);
+    await session.startSession(publishPrefetchedReviewQueue([card1, card2]));
     await flushPromises();
     expect(session.canGoBack.value).toBe(false);
   });

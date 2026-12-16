@@ -91,7 +91,7 @@ import {
   useReviewSession,
 } from '../../src/composables/review/useReviewSession';
 import { reviewScoreRatio } from '../../src/types/cards';
-import { rememberCardIfAbsent, replaceCardRecord } from '../../src/state/card-records';
+import { rememberCardIfAbsent, replaceCardRecord, canonicalReviewQueue } from '../../src/state/card-records';
 import {
   store,
   addBoard,
@@ -377,7 +377,7 @@ describe('useReviewSession.startSession', () => {
     const boardIdRef = ref<BoardId | null>(boardId);
     const { startSession, state } = useReviewSession(boardIdRef);
 
-    await startSession([]);
+    await startSession(canonicalReviewQueue([]));
     await flushPromises();
 
     expect(state.value).toBe('IDLE');
@@ -1029,7 +1029,7 @@ describe('useReviewSession.processUserMove — happy path', () => {
     );
     vi.mocked(waitForAnalysis).mockResolvedValue(packet);
 
-    await session.startSession([card], {
+    await session.startSession(canonicalReviewQueue([card.id]), {
       kind: 'grind',
       threshold: reviewScoreRatio(0.8),
     });
@@ -1091,7 +1091,7 @@ describe('useReviewSession.processUserMove — happy path', () => {
     const boardIdRef = ref<BoardId | null>(boardId);
     const session = useReviewSession(boardIdRef);
 
-    await session.startSession([card], {
+    await session.startSession(canonicalReviewQueue([card.id]), {
       kind: 'grind',
       threshold: reviewScoreRatio(0.8),
     });
@@ -1402,7 +1402,7 @@ describe('useReviewSession — blind-mode pref ownership', () => {
     const boardIdRef = ref<BoardId | null>(boardId);
     const composable = useReviewSession(boardIdRef);
 
-    await composable.startSession([card]);
+    await composable.startSession(canonicalReviewQueue([card.id]));
     await flushPromises();
 
     // Blind mode entered through the owner: both prefs forced off,
@@ -1451,7 +1451,7 @@ describe('useReviewSession — blind-mode pref ownership', () => {
     const boardIdRef = ref<BoardId | null>(boardId);
     const composable = useReviewSession(boardIdRef);
 
-    await composable.startSession([card]);
+    await composable.startSession(canonicalReviewQueue([card.id]));
     await flushPromises();
 
     expect(store.session.ui.showMoveSuggestions).toBe(false);
@@ -1500,7 +1500,7 @@ describe('useReviewSession — blind-mode pref ownership', () => {
     const boardIdRef = ref<BoardId | null>(boardId);
     const composable = useReviewSession(boardIdRef);
 
-    await composable.startSession([card1, card2]);
+    await composable.startSession(canonicalReviewQueue([card1.id, card2.id]));
     await flushPromises();
     expect(composable.state.value).toBe('AWAITING_MOVE');
 
@@ -1537,7 +1537,7 @@ describe('useReviewSession — blind-mode pref ownership', () => {
     // rather than capture() no-opping against a snapshot the failed
     // session never released. (endSession fires straight from
     // AWAITING_MOVE — no move is played, so no submitReview.)
-    await composable.startSession([makeReviewCard({ id: 13 as CardId, numMoves: 1 })]);
+    await composable.startSession(canonicalReviewQueue([makeReviewCard({ id: 13 as CardId, numMoves: 1 }).id]));
     await flushPromises();
     expect(composable.state.value).toBe('AWAITING_MOVE');
     expect(store.session.ui.treeExpanded).toBe(false); // blind again — fresh capture
@@ -1568,7 +1568,7 @@ describe('useReviewSession — blind-mode pref ownership', () => {
 
     // Real entry path: startSession → loadCard parses the card SGF
     // and applies the blind writes through the owner.
-    await composable.startSession([card]);
+    await composable.startSession(canonicalReviewQueue([card.id]));
     await flushPromises();
     expect(composable.state.value).toBe('AWAITING_MOVE');
     expect(store.session.ui.showMoveSuggestions).toBe(false);
@@ -1596,7 +1596,7 @@ describe('useReviewSession — blind-mode pref ownership', () => {
     const boardIdRef = ref<BoardId | null>(boardId);
     const composable = useReviewSession(boardIdRef);
 
-    await composable.startSession([card]);
+    await composable.startSession(canonicalReviewQueue([card.id]));
     await flushPromises();
     expect(store.session.ui.showMoveSuggestions).toBe(false);
 

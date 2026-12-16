@@ -37,6 +37,7 @@ import { ref, type Ref } from 'vue';
 import type { BoardId, BoardState, CardId, ReviewCard, ReviewStatus } from '../../types';
 import { store } from '../../store';
 import { useReviewSession } from '../review/useReviewSession';
+import { publishPrefetchedReviewQueue } from '../../state/card-records';
 import { waitForCondition } from '../reactive-settle';
 import { queryEngineMove } from './usePlayFromPosition';
 
@@ -227,14 +228,21 @@ export async function runAutonomousDriver(opts: DriverOptions): Promise<DriverRe
 
   // Begin the session with the full prefetched queue. This loads the
   // first card; subsequent cards advance via `session.nextCard()`.
-  await session.startSession(Array.from(opts.cards));
+  // The autonomous inputs are prefetched projections, so publish them as one
+  // authoritative owner update before constructing the session queue.
+  await session.startSession(publishPrefetchedReviewQueue(opts.cards));
   await waitForCondition(
     () => session.state.value === 'AWAITING_MOVE' || session.state.value === 'IDLE',
   );
 
+  // The session filters suspended cards and owns the canonical order.
+  // Read that identity queue once; the policy card itself is resolved anew
+  // from currentCard so policy and session cannot consume different records.
+  const sessionQueue = [...session.queue.value];
+
   // Per-card loop. Each iteration: play moves until the card finishes
   // or fails; record the card-end; advance.
-  for (let cardIndex = 0; cardIndex < opts.cards.length; cardIndex++) {
+  for (let cardIndex = 0; cardIndex < sessionQueue.length; cardIndex++) {
     if (opts.shouldStop?.()) {
       stopReason = 'stop-signal';
       break;
@@ -244,7 +252,13 @@ export async function runAutonomousDriver(opts: DriverOptions): Promise<DriverRe
       break;
     }
 
-    const card = opts.cards[cardIndex];
+    const cardId = sessionQueue[cardIndex];
+    const card = session.currentCard.value;
+    if (!card || card.id !== cardId) {
+      throw new Error(
+        `runAutonomousDriver: session card at index ${cardIndex} does not match canonical queue identity ${cardId}.`,
+      );
+    }
     cardsAttempted++;
 
     const perCardScores: number[] = [];
@@ -346,7 +360,7 @@ export async function runAutonomousDriver(opts: DriverOptions): Promise<DriverRe
     // exhausted, state goes to IDLE with empty queue). After IDLE we
     // wait for AWAITING_MOVE on the new card; after queue-exhaust the
     // outer `for` exits naturally.
-    if (cardIndex < opts.cards.length - 1) {
+    if (cardIndex < sessionQueue.length - 1) {
       session.nextCard();
       await waitForCondition(
         () => session.state.value === 'AWAITING_MOVE' || session.state.value === 'IDLE',

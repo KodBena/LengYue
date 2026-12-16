@@ -19,6 +19,7 @@ import { registerWorkspaceResetHandler } from '../store/teardown-registry';
 
 declare const cardRecordRevisionBrand: unique symbol;
 declare const workspaceGenerationCapabilityBrand: unique symbol;
+declare const canonicalReviewQueueBrand: unique symbol;
 
 /** Opaque monotone revision for one canonical CardId record. */
 export type CardRecordRevision = number & {
@@ -29,6 +30,13 @@ export type CardRecordRevision = number & {
 export type WorkspaceGenerationCapability = number & {
   readonly [workspaceGenerationCapabilityBrand]: true;
 };
+
+/** A review queue whose identities resolve in one canonical workspace generation. */
+export interface CanonicalReviewQueue {
+  readonly cardIds: readonly CardId[];
+  readonly workspaceGeneration: WorkspaceGenerationCapability;
+  readonly [canonicalReviewQueueBrand]: true;
+}
 
 interface VersionedCardRecord {
   readonly card: ReviewCard;
@@ -255,6 +263,36 @@ export function rememberCardIfAbsent(card: ReviewCard): ReviewCard {
   if (existing) return existing;
   records.set(card.id, { card, revision: nextRevision() });
   return card;
+}
+
+/** Create the opaque queue value after verifying every identity has a canonical record. */
+export function canonicalReviewQueue(cardIds: readonly CardId[]): CanonicalReviewQueue {
+  const generation = captureWorkspaceGeneration();
+  for (const cardId of cardIds) {
+    if (!records.has(cardId)) {
+      throw new Error(`Cannot construct review queue: card ${cardId} has no canonical record.`);
+    }
+  }
+  return Object.freeze({
+    cardIds: Object.freeze([...cardIds]),
+    workspaceGeneration: generation,
+  }) as CanonicalReviewQueue;
+}
+
+/**
+ * Publish a prefetched queue as an authoritative owner update, then return
+ * the only queue representation accepted by useReviewSession.
+ */
+export function publishPrefetchedReviewQueue(cards: readonly ReviewCard[]): CanonicalReviewQueue {
+  const generation = captureWorkspaceGeneration();
+  const cardIds = cards.map(card => replaceCardRecord(card).id);
+  if (!isWorkspaceGenerationCurrent(generation)) {
+    throw new Error('Cannot publish prefetched review queue after workspace reset.');
+  }
+  return Object.freeze({
+    cardIds: Object.freeze(cardIds),
+    workspaceGeneration: generation,
+  }) as CanonicalReviewQueue;
 }
 
 /** Replace the canonical record at an explicit authoritative mutation boundary. */

@@ -79,6 +79,7 @@ import { resetFakeAnalysisService } from '../fakes/analysis-service';
 import { resetFakeAnalysisPersistenceService } from '../fakes/analysis-persistence-service';
 import { ledger } from '../../src/state/analysis-ledger';
 import { activeAnalysisKeys } from '../../src/state/analysis-config';
+import { getCardRecord, replaceCardRecord } from '../../src/state/card-records';
 import {
   runAutonomousDriver,
   type AutonomousMove,
@@ -201,6 +202,41 @@ beforeEach(() => {
 });
 
 // ── Tests ────────────────────────────────────────────────────────────────────
+
+describe('runAutonomousDriver — canonical queue identity', () => {
+  it('publishes the prefetched record and passes that exact canonical record to policy', async () => {
+    const board = createInitialBoard();
+    addBoard(board);
+    const stale = makeReviewCard({
+      id: 777 as CardId,
+      suspended: true,
+      canonicalContent: '(;FF[4]GM[1]SZ[19];B[aa])',
+    });
+    const fresh = makeReviewCard({
+      id: stale.id,
+      suspended: false,
+      canonicalContent: '(;FF[4]GM[1]SZ[19];B[pd])',
+    });
+    replaceCardRecord(stale);
+
+    let policyCard: ReviewCard | undefined;
+    const spy = makeSpyRecorder();
+    const result = await runAutonomousDriver({
+      boardId: board.id,
+      cards: [fresh],
+      policy: async (_board, card) => {
+        policyCard = card;
+        throw new Error('stop after canonical identity assertion');
+      },
+      recorder: spy.recorder,
+    });
+
+    expect(result.cardsAttempted).toBe(1);
+    expect(policyCard).toBe(fresh);
+    expect(policyCard).toBe(getCardRecord(fresh.id));
+    expect(spy.cardEnds()[0].failureMessage).toContain('stop after canonical identity assertion');
+  });
+});
 
 describe('runAutonomousDriver — happy path', () => {
   it('runs N cards × 1 move each through finished, recording move + card-end + run-end', async () => {

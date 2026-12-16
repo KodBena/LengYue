@@ -103,6 +103,7 @@ import { backendService } from '../../src/services/backend-service';
 import { analysisService } from '../../src/services/analysis-service';
 import { ledger } from '../../src/state/analysis-ledger';
 import { useReviewSession } from '../../src/composables/review/useReviewSession';
+import { publishPrefetchedReviewQueue } from '../../src/state/card-records';
 import { createInitialBoard } from '../../src/store/board-factory';
 import {
   deriveAnalysisViewContext,
@@ -356,7 +357,7 @@ async function runScenario(opts: {
   const session = useReviewSession(boardIdRef);
 
   mark('session.startSession');
-  await session.startSession([card]);
+  await session.startSession(publishPrefetchedReviewQueue([card]));
   mark(`session.startSession ok: state=${session.state.value}`);
 
   // 7. Mirror the configHash computation in `useReviewSession`

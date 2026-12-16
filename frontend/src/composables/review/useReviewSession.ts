@@ -55,9 +55,10 @@ import {
   captureCardRecordSnapshot,
   getCardRecord,
   isCardRecordSnapshotCurrent,
-  rememberCardIfAbsent,
+  isWorkspaceGenerationCurrent,
   updateCardReviewStateIfWorkspaceCurrent,
   withCardRecordMutation,
+  type CanonicalReviewQueue,
 } from '../../state/card-records';
 import { waitForAnalysis, AnalysisWaitError } from '../analysis/wait-for-analysis';
 import { blindModePrefs } from './blind-mode-prefs';
@@ -497,32 +498,32 @@ export function useReviewSession(
    * Starts a new Sparring Session against a pre-fetched queue of
    * cards. The caller is responsible for running the deck pipeline
    * (typically via `useCardTreeData.runPipeline`) and handing the
-   * matched cards in here. The cards-tab-merge arc collapses two
-   * backend round-trips (pipeline + start-session) to one — this
-   * signature is the load-bearing change.
+   * canonical identities from the sole card-record owner. A queue
+   * cannot carry an independent ReviewCard snapshot that diverges from
+   * the record the session itself will use.
    *
-   * If `prefetchedQueue` is empty, the session goes straight to
-   * IDLE without spinning up state. The caller should typically
-   * surface that to the user via the slot's `error` field; this
-   * composable only owns the per-board review state.
+   * If the queue is empty, the session goes straight to IDLE without
+   * spinning up state. The caller should surface that through its own
+   * queue-generation result where appropriate.
    */
   async function startSession(
-    prefetchedQueue: ReviewCard[],
+    prefetchedQueue: CanonicalReviewQueue,
     mode: ReviewSessionMode = STANDARD_REVIEW_MODE,
   ) {
     const bId = boardIdRef.value;
     if (!bId) return;
     const sessionMode = parseReviewSessionMode(mode);
 
-    // Card-metadata inline-edit arc 2 (2026-05-13): drop suspended
-    // cards from the review queue before starting. The pipeline DSL
-    // doesn't currently express suspension as a predicate, so the
-    // filter lives here at the queue boundary — applies uniformly
-    // whether the queue came from `tree.runPipeline` (the
-    // ForestDirectory deck-run path) or from the autonomous-SR
-    // driver. If the deck DSL eventually grows a `~$suspended`
-    // virtual tag, this filter becomes a defensive fallback.
-    const canonicalQueue = prefetchedQueue.map(rememberCardIfAbsent);
+    if (!isWorkspaceGenerationCurrent(prefetchedQueue.workspaceGeneration)) {
+      throw new Error('Cannot start review session from a queue owned by a prior workspace generation.');
+    }
+    const canonicalQueue = prefetchedQueue.cardIds.map(cardId => {
+      const card = getCardRecord(cardId);
+      if (!card) {
+        throw new Error(`Canonical review queue lost card ${cardId} before session start.`);
+      }
+      return card;
+    });
     const filtered = canonicalQueue.filter(c => !c.suspended);
     const dropped  = canonicalQueue.length - filtered.length;
 
