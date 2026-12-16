@@ -120,12 +120,10 @@ function getReviewState(boardId: BoardId) {
   const status = store.session.reviews[boardId]?.status;
   if (!status) return null;
 
-  if (status === 'AWAITING_MOVE' || status === 'ANALYZING' || status === 'LOADING') return 'ACTIVE';
-  // REVIEWED (deck-repeat arc: a goBack/goForward-restored, view-only
-  // card) reads as the same tab-badge bucket as FINISHED — both are
-  // "not actively awaiting a move," and REVIEWED has no dedicated
-  // badge state of its own yet.
-  if (status === 'FINISHED' || status === 'REVIEWED') return 'INTERMISSION';
+  if (status === 'AWAITING_MOVE') return 'ACTIVE';
+  // Persisted interrupted and previously-completed rows are settled,
+  // view-only intermissions; runtime LOADING/ANALYZING never enter the store.
+  if (status === 'FINISHED' || status === 'REVIEWED' || status === 'INTERRUPTED') return 'INTERMISSION';
   return null;
 }
 

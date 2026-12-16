@@ -70,7 +70,13 @@ async function retryCurrentCardHydration(): Promise<void> {
 }
 
 onMounted(() => {
-  if (reviewSession.queue.value.length > 0 && reviewSession.currentCard.value === null) {
+  if (
+    reviewSession.queue.value.length > 0
+    && reviewSession.currentIndex.value >= 0
+    && reviewSession.currentCard.value === null
+    && reviewSession.state.value !== 'LOADING'
+    && reviewSession.state.value !== 'ANALYZING'
+  ) {
     void retryCurrentCardHydration();
   }
 });
@@ -142,6 +148,21 @@ async function handleRetry() {
   reviewSession.retryCard();
 }
 
+async function handleRetryFailedCard(): Promise<void> {
+  if (cardHydrationRetrying.value) return;
+  cardHydrationRetrying.value = true;
+  cardHydrationUnavailable.value = false;
+  try {
+    await reviewSession.retryFailedCardLoad();
+  } finally {
+    cardHydrationRetrying.value = false;
+  }
+}
+
+function handleSkipFailedCard(): void {
+  reviewSession.skipFailedCard();
+}
+
 // Card-metadata edits publish through the workspace-scoped canonical
 // card-record owner. This component sends the intent; it does not reconcile
 // a private ReviewCard snapshot in the persisted queue.
@@ -206,6 +227,22 @@ async function handleCardMetadataPatch(patch: CardMetadataPatch): Promise<void> 
        :style="{ color: isReadOnlyDisplay ? 'var(--text-0)' : 'var(--state-attention)' }">
       {{ $t('review.session.statusLine', { state: $t(stateLabelKey(reviewSession.state.value)) }) }}
       <span v-if="reviewSession.state.value === 'ANALYZING'">{{ $t('review.session.ponderHint') }}</span>
+    </p>
+    <div v-if="reviewSession.loadFailure.value" class="load-failure" role="alert">
+      <p>{{ $t('review.session.cardLoadFailed', {
+        detail: reviewSession.loadFailure.value.detail,
+      }) }}</p>
+      <div class="nav-buttons-row">
+        <button class="toolbar-btn-sm" @click="handleRetryFailedCard">
+          {{ $t('app.workspace.retry') }}
+        </button>
+        <button class="toolbar-btn-sm" @click="handleSkipFailedCard">
+          {{ $t('review.session.skipUnavailableCard') }}
+        </button>
+      </div>
+    </div>
+    <p v-if="reviewSession.state.value === 'INTERRUPTED'" class="load-failure" role="status">
+      {{ $t('review.session.interruptedNotice') }}
     </p>
 
     <div v-if="isReadOnlyDisplay" class="intermission-score">
@@ -300,18 +337,30 @@ async function handleCardMetadataPatch(patch: CardMetadataPatch): Promise<void> 
   </div>
   <div v-else-if="reviewSession.queue.value.length > 0" class="review-session-panel card-hydration-fallback">
     <p role="status" aria-live="polite">
-      {{ cardHydrationUnavailable
-        ? $t('review.session.cardUnavailable')
-        : $t('review.session.cardRestoring') }}
+      <template v-if="reviewSession.loadFailure.value">
+        {{ $t('review.session.cardLoadFailed', { detail: reviewSession.loadFailure.value.detail }) }}
+      </template>
+      <template v-else>
+        {{ cardHydrationUnavailable
+          ? $t('review.session.cardUnavailable')
+          : $t('review.session.cardRestoring') }}
+      </template>
     </p>
     <div class="nav-buttons-row">
       <button
         class="toolbar-btn-sm"
         :disabled="cardHydrationRetrying"
-        @click="retryCurrentCardHydration"
+        @click="reviewSession.loadFailure.value
+          ? handleRetryFailedCard()
+          : retryCurrentCardHydration()"
       >
         {{ cardHydrationRetrying ? $t('review.session.cardRestoring') : $t('app.workspace.retry') }}
       </button>
+      <button
+        v-if="reviewSession.loadFailure.value"
+        class="toolbar-btn-sm"
+        @click="handleSkipFailedCard"
+      >{{ $t('review.session.skipUnavailableCard') }}</button>
       <button class="toolbar-btn-sm end-session-btn" @click="reviewSession.endSession">
         {{ $t('review.session.endSession') }}
       </button>
@@ -327,6 +376,7 @@ async function handleCardMetadataPatch(patch: CardMetadataPatch): Promise<void> 
 .intermission-score { margin-bottom: var(--space-tight); }
 .review-operation-error { color: var(--state-error); font-size: var(--text-body); margin: 0 0 var(--space-tight); }
 .card-hydration-fallback p { margin: 0 0 var(--space-tight); }
+.load-failure { color: var(--state-error); margin: 0 0 var(--space-tight); }
 .nav-buttons-row { display: flex; gap: var(--space-tight); margin-bottom: var(--space-tight); }
 .nav-buttons-row button { flex: 1; }
 .retry-btn { margin-bottom: var(--space-tight); }

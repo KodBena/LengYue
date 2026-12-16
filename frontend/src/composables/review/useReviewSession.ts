@@ -219,7 +219,7 @@ interface CardVisitSnapshot {
   visitsOverride: number | null;
   startingNodeId: NodeId;
   feedback: ReviewFeedback | null;
-  persistence: ReviewPersistence;
+  persistence: PersistedReviewPersistence;
   reviewAttemptId: number;
   board: BoardState;
 }
@@ -471,6 +471,7 @@ export function useReviewSession(
   const feedback = computed<ReviewFeedback | null>(
     () => reviewData.value?.feedback ?? null,
   );
+  const loadFailure = computed(() => reviewData.value?.loadFailure ?? null);
   const persistence = computed<ReviewPersistence>(() => {
     const id = boardIdRef.value;
     const review = reviewData.value;
@@ -611,7 +612,7 @@ export function useReviewSession(
     if (dropped > 0) {
       pushSystemMessage('info', i18n.global.t('review.session.someSuspended', {
         dropped,
-        total: canonicalQueue.length,
+        total: canonicalQueue.cardIds.length,
       }));
     }
 
@@ -1649,6 +1650,7 @@ export function useReviewSession(
     jumpTo,
     retryCard,
     retryCurrentCardHydration,
+    loadFailure,
     retryFailedCardLoad,
     skipFailedCard,
     canGoBack,

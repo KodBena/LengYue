@@ -84,6 +84,7 @@ function passRouteFor(status: ReviewStatus): PassRoute {
     case 'LOADING':
     case 'ANALYZING':
     case 'REVIEWED':
+    case 'INTERRUPTED':
       return { kind: 'blocked' };
   }
 

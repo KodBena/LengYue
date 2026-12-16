@@ -291,10 +291,9 @@ function isReviewSessionExited(status: ReviewStatus | undefined): boolean {
     case 'FINISHED':
       return false;
     case 'REVIEWED':
-      // Deck-repeat arc: a goBack/goForward restore onto a previously-
-      // FINISHED slot. The overall session is still active (currentIndex
-      // just moved within the same board's queue) — not an exit any
-      // more than FINISHED's own intermission is.
+    case 'INTERRUPTED':
+      // REVIEWED is a previously completed slot; INTERRUPTED preserves a
+      // move whose engine analysis did not settle. Neither ends the session.
       return false;
     default: {
       // Exhaustiveness guard: a new ReviewStatus member fails to

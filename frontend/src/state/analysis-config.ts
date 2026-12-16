@@ -369,13 +369,12 @@ function descriptorForReviewSession(review: ReviewSessionData): AnalysisViewDesc
   switch (review.status) {
     case 'IDLE':
       return { kind: 'active' };
-    case 'LOADING':
+    case 'INTERRUPTED':
       return {
         kind: 'unavailable',
-        reason: 'The review session is loading its current card.',
+        reason: 'The review move was interrupted before its analysis settled.',
       };
     case 'AWAITING_MOVE':
-    case 'ANALYZING':
     case 'FINISHED':
     case 'REVIEWED': {
       const cardId = review.queue[review.currentIndex];
