@@ -204,26 +204,26 @@ beforeEach(() => {
 // ── Tests ────────────────────────────────────────────────────────────────────
 
 describe('runAutonomousDriver — canonical queue identity', () => {
-  it('publishes the prefetched record and passes that exact canonical record to policy', async () => {
+  it('uses the owner record for queue eligibility and policy when a prefetch conflicts', async () => {
     const board = createInitialBoard();
     addBoard(board);
-    const stale = makeReviewCard({
+    const canonical = makeReviewCard({
       id: 777 as CardId,
-      suspended: true,
+      suspended: false,
       canonicalContent: '(;FF[4]GM[1]SZ[19];B[aa])',
     });
-    const fresh = makeReviewCard({
-      id: stale.id,
-      suspended: false,
+    const stalePrefetch = makeReviewCard({
+      id: canonical.id,
+      suspended: true,
       canonicalContent: '(;FF[4]GM[1]SZ[19];B[pd])',
     });
-    replaceCardRecord(stale);
+    replaceCardRecord(canonical);
 
     let policyCard: ReviewCard | undefined;
     const spy = makeSpyRecorder();
     const result = await runAutonomousDriver({
       boardId: board.id,
-      cards: [fresh],
+      cards: [stalePrefetch],
       policy: async (_board, card) => {
         policyCard = card;
         throw new Error('stop after canonical identity assertion');
@@ -232,8 +232,9 @@ describe('runAutonomousDriver — canonical queue identity', () => {
     });
 
     expect(result.cardsAttempted).toBe(1);
-    expect(policyCard).toEqual(fresh);
-    expect(policyCard).toBe(getCardRecord(fresh.id));
+    expect(policyCard).toBe(canonical);
+    expect(policyCard).toBe(getCardRecord(canonical.id));
+    expect(getCardRecord(canonical.id)).toBe(canonical);
     expect(spy.cardEnds()[0].failureMessage).toContain('stop after canonical identity assertion');
   });
 });
