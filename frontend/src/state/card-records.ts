@@ -19,6 +19,7 @@ import { registerWorkspaceResetHandler } from '../store/teardown-registry';
 
 declare const cardRecordRevisionBrand: unique symbol;
 declare const workspaceGenerationCapabilityBrand: unique symbol;
+declare const cardRecordSnapshotBrand: unique symbol;
 const canonicalReviewQueueBrand: unique symbol = Symbol('CanonicalReviewQueue');
 
 /** Opaque monotone revision for one canonical CardId record. */
@@ -45,6 +46,7 @@ interface VersionedCardRecord {
 
 /** Snapshot of record revisions plus the workspace generation at request time. */
 export interface CardRecordSnapshot {
+  readonly [cardRecordSnapshotBrand]: true;
   readonly workspaceGeneration: WorkspaceGenerationCapability;
   readonly revisions: ReadonlyMap<CardId, CardRecordRevision | null>;
 }
@@ -308,7 +310,12 @@ export function captureCardRecordSnapshot(
       revisions.set(cardId, record.revision);
     }
   }
-  return { workspaceGeneration: captureWorkspaceGeneration(), revisions };
+  // Sole mint for the request-time revision capability. Consumers cannot
+  // fabricate a structurally similar object and pass it to a publication API.
+  return {
+    workspaceGeneration: captureWorkspaceGeneration(),
+    revisions,
+  } as CardRecordSnapshot;
 }
 
 /**

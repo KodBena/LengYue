@@ -17,8 +17,6 @@ import {
   commitCardMetadataPatch,
   getCardRecord,
   publishFetchedCard,
-  publishPrefetchedReviewQueue,
-  publishFetchedCard,
   updateCardReviewStateIfWorkspaceCurrent,
 } from '../../src/state/card-records';
 import type { CardId, CardMetadataPatch, ReviewCard, ReviewStateChange } from '../../src/types';
