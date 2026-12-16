@@ -34,7 +34,7 @@
 
 import { errorToMessage } from '../../lib/error-message';
 import { ref, type Ref } from 'vue';
-import type { BoardId, BoardState, CardId, ReviewCard } from '../../types';
+import type { BoardId, BoardState, CardId, ReviewCard, ReviewStatus } from '../../types';
 import { store } from '../../store';
 import { useReviewSession } from '../review/useReviewSession';
 import type { CanonicalReviewQueue } from '../../state/card-records';
