@@ -482,6 +482,12 @@
   "review.session.state.LOADING":         "로딩 중",
   "review.session.state.AWAITING_MOVE":   "수 대기",
   "review.session.state.ANALYZING":       "분석 중",
+  "review.session.state.REVIEWED": "검토됨",
+  "review.session.state.INTERRUPTED": "중단됨",
+  "review.session.cardLoadFailed": "카드를 불러오지 못했습니다: {detail}",
+  "review.session.skipUnavailableCard": "사용할 수 없는 카드 건너뛰기",
+  "review.session.retryFailedCardConfirm": "이 카드 로드를 다시 시도할까요?",
+  "review.session.interruptedNotice": "분석이 완료되기 전에 이 복습 수가 중단되었습니다. 세션을 종료하거나 다른 카드로 이동하세요. 이 수는 자동으로 다시 채점되지 않습니다.",
   "review.session.state.FINISHED":        "완료",
 
   "lineage.fetchFailedBrowse":            "계보 탐색기: {count}개 트리 ({head}{tail})를 가져올 수 없습니다. 첫 실패: {reason}.",

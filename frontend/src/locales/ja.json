@@ -482,6 +482,12 @@
   "review.session.state.LOADING":         "読み込み中",
   "review.session.state.AWAITING_MOVE":   "着手待ち",
   "review.session.state.ANALYZING":       "解析中",
+  "review.session.state.REVIEWED": "確認済み",
+  "review.session.state.INTERRUPTED": "中断",
+  "review.session.cardLoadFailed": "カードを読み込めません: {detail}",
+  "review.session.skipUnavailableCard": "利用できないカードをスキップ",
+  "review.session.retryFailedCardConfirm": "このカードの読み込みを再試行しますか？",
+  "review.session.interruptedNotice": "分析が完了する前にこの復習手が中断されました。セッションを終了するか別のカードへ移動してください。この手が自動的に採点されることはありません。",
   "review.session.state.FINISHED":        "完了",
 
   "lineage.fetchFailedBrowse":            "系譜エクスプローラ: {count} 個のツリー ({head}{tail}) を取得できませんでした。初回失敗: {reason}。",

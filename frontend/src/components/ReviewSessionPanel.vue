@@ -22,7 +22,7 @@
 -->
 <script setup lang="ts">
 import { errorToMessage } from '../lib/error-message';
-import { computed, onMounted, ref } from 'vue';
+import { computed, onMounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import BaseChart from './charts/BaseChart.vue';
 import ReviewScoreSummary from './ReviewScoreSummary.vue';
@@ -69,17 +69,31 @@ async function retryCurrentCardHydration(): Promise<void> {
   }
 }
 
-onMounted(() => {
+async function restorePersistedCardState(): Promise<void> {
+  if (reviewSession.queue.value.length === 0) return;
   if (
-    reviewSession.queue.value.length > 0
-    && reviewSession.currentIndex.value >= 0
+    reviewSession.currentIndex.value === -1
+    && reviewSession.state.value === 'IDLE'
+    && reviewSession.loadFailure.value === null
+  ) {
+    await reviewSession.resumeInitialCardLoad();
+    return;
+  }
+  if (
+    reviewSession.currentIndex.value >= 0
     && reviewSession.currentCard.value === null
     && reviewSession.state.value !== 'LOADING'
     && reviewSession.state.value !== 'ANALYZING'
   ) {
-    void retryCurrentCardHydration();
+    await retryCurrentCardHydration();
   }
-});
+}
+
+onMounted(() => { void restorePersistedCardState(); });
+watch(
+  () => [activeBoardId.value, reviewSession.queue.value.length, reviewSession.currentIndex.value],
+  () => { void restorePersistedCardState(); },
+);
 
 // Deck-repeat arc: FINISHED (live intermission) and REVIEWED (a
 // goBack/goForward-restored, view-only snapshot of a prior FINISHED
@@ -150,12 +164,32 @@ async function handleRetry() {
 
 async function handleRetryFailedCard(): Promise<void> {
   if (cardHydrationRetrying.value) return;
+  const ok = await dialogs.confirm({
+    message: t('review.session.retryFailedCardConfirm'),
+  });
+  if (!ok) return;
   cardHydrationRetrying.value = true;
   cardHydrationUnavailable.value = false;
   try {
     await reviewSession.retryFailedCardLoad();
   } finally {
     cardHydrationRetrying.value = false;
+  }
+}
+
+async function handleRestoreMissingCard(): Promise<void> {
+  if (cardHydrationRetrying.value) return;
+  if (reviewSession.loadFailure.value) {
+    await handleRetryFailedCard();
+  } else if (reviewSession.currentIndex.value < 0) {
+    cardHydrationRetrying.value = true;
+    try {
+      cardHydrationUnavailable.value = !(await reviewSession.resumeInitialCardLoad());
+    } finally {
+      cardHydrationRetrying.value = false;
+    }
+  } else {
+    await retryCurrentCardHydration();
   }
 }
 
@@ -350,9 +384,7 @@ async function handleCardMetadataPatch(patch: CardMetadataPatch): Promise<void> 
       <button
         class="toolbar-btn-sm"
         :disabled="cardHydrationRetrying"
-        @click="reviewSession.loadFailure.value
-          ? handleRetryFailedCard()
-          : retryCurrentCardHydration()"
+        @click="handleRestoreMissingCard"
       >
         {{ cardHydrationRetrying ? $t('review.session.cardRestoring') : $t('app.workspace.retry') }}
       </button>

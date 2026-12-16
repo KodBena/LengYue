@@ -482,6 +482,12 @@
   "review.session.state.LOADING":         "加载中",
   "review.session.state.AWAITING_MOVE":   "等待落子",
   "review.session.state.ANALYZING":       "分析中",
+  "review.session.state.REVIEWED": "已复核",
+  "review.session.state.INTERRUPTED": "已中断",
+  "review.session.cardLoadFailed": "无法加载卡片：{detail}",
+  "review.session.skipUnavailableCard": "跳过无法使用的卡片",
+  "review.session.retryFailedCardConfirm": "重试加载此卡片？",
+  "review.session.interruptedNotice": "此复习着手在分析完成前中断。请结束会话或移至另一张卡片；系统不会自动重新评分。",
   "review.session.state.FINISHED":        "已完成",
 
   "lineage.fetchFailedBrowse":            "谱系浏览器:无法获取 {count} 个树({head}{tail})。首次失败:{reason}。",
