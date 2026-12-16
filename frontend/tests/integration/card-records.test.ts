@@ -18,8 +18,8 @@ import {
   getCardRecord,
   publishFetchedCard,
   publishPrefetchedReviewQueue,
-  replaceCardRecord,
-  updateCardReviewState,
+  publishFetchedCard,
+  updateCardReviewStateIfWorkspaceCurrent,
 } from '../../src/state/card-records';
 import type { CardId, CardMetadataPatch, ReviewCard, ReviewStateChange } from '../../src/types';
 
@@ -34,6 +34,17 @@ import { lookupKnownPosition, purgeKnownPositions } from '../../src/state/known-
 
 // The test fixture mints one stable CardId at the typed boundary.
 const cardId = 41 as CardId;
+
+function publishCardFixture(value: ReviewCard): ReviewCard {
+  const publication = publishFetchedCard(
+    captureCardRecordSnapshot([value.id]),
+    value,
+  );
+  if (publication.kind !== 'committed') {
+    throw new Error(`Fixture card ${value.id} did not publish into the canonical owner.`);
+  }
+  return publication.card;
+}
 
 function card(overrides: Partial<ReviewCard> = {}): ReviewCard {
   return {
@@ -64,7 +75,7 @@ beforeEach(() => {
 
 describe('canonical card-record owner', () => {
   it('constructs a frozen canonical review queue only from owned CardIds', () => {
-    replaceCardRecord(card());
+    publishCardFixture(card());
     const input = [cardId];
 
     const queue = canonicalReviewQueue(input);
@@ -79,44 +90,16 @@ describe('canonical card-record owner', () => {
     );
   });
 
-  it('does not let an older prefetched card overwrite an existing canonical record', () => {
-    const current = card({
-      defaultVisits: 3200,
-      tags: ['current'],
-      gradingParameter: { data: { analysis_config: { name: 'current' } } },
-    });
-    const stalePrefetch = card({
-      defaultVisits: 1000,
-      tags: ['prefetched-stale'],
-      gradingParameter: { data: { analysis_config: { name: 'prefetched-stale' } } },
-    });
-    replaceCardRecord(current);
-
-    const queue = publishPrefetchedReviewQueue([stalePrefetch]);
-
-    expect(queue.cardIds).toEqual([cardId]);
-    expect(getCardRecord(cardId)).toEqual(current);
-  });
-
-  it('seeds a missing canonical record from a prefetched queue', () => {
-    const prefetched = card();
-
-    const queue = publishPrefetchedReviewQueue([prefetched]);
-
-    expect(queue.cardIds).toEqual([cardId]);
-    expect(getCardRecord(cardId)).toEqual(prefetched);
-  });
-
   it('refuses a delayed response after a newer metadata publication', () => {
     const original = card();
-    replaceCardRecord(original);
+    publishCardFixture(original);
     const request = captureCardRecordSnapshot([cardId]);
     const newer = card({
       defaultVisits: 3200,
       tags: ['new'],
       gradingParameter: { data: { analysis_config: { name: 'new' } } },
     });
-    replaceCardRecord(newer);
+    publishCardFixture(newer);
 
     expect(publishFetchedCard(request, original)).toEqual({
       kind: 'superseded',
@@ -135,13 +118,21 @@ describe('canonical card-record owner', () => {
 
   it('merges a PATCH write set into the current record without erasing a newer review result', () => {
     const original = card();
-    replaceCardRecord(original);
+    publishCardFixture(original);
     const snapshot = captureCardRecordSnapshot([cardId]);
-    const latestReview = updateCardReviewState(cardId, {
-      model: { alpha: 9, beta: 6, t: 3 },
-      lastReviewedAt: new Date('2026-12-15T13:00:00.000Z'),
-      numReviews: 4,
-    });
+    const reviewPublication = updateCardReviewStateIfWorkspaceCurrent(
+      captureCardRecordSnapshot([cardId]),
+      cardId,
+      {
+        model: { alpha: 9, beta: 6, t: 3 },
+        lastReviewedAt: new Date('2026-12-15T13:00:00.000Z'),
+        numReviews: 4,
+      },
+    );
+    if (reviewPublication.kind !== 'committed') {
+      throw new Error('Expected workspace-current review publication.');
+    }
+    const latestReview = reviewPublication.card;
     const patch: CardMetadataPatch = { tags: ['patched'] };
     const staleServerResponse = card({
       tags: ['patched'],
@@ -163,7 +154,7 @@ describe('canonical card-record owner', () => {
     const original = card({
       gradingParameter: { data: { analysis_config: { name: 'keep' }, default_visits: 1000 } },
     });
-    replaceCardRecord(original);
+    publishCardFixture(original);
     const snapshot = captureCardRecordSnapshot([cardId]);
     const patch: CardMetadataPatch = {
       gradingParameterData: { default_visits: 3200 },
@@ -187,7 +178,7 @@ describe('canonical card-record owner', () => {
       defaultVisits: 1800,
       gradingParameter: { data: { default_visits: 1800, analysis_config: { name: 'keep' } } },
     });
-    replaceCardRecord(original);
+    publishCardFixture(original);
     const snapshot = captureCardRecordSnapshot([cardId]);
     const patch: CardMetadataPatch = {
       gradingParameterData: { default_visits: undefined },
@@ -211,14 +202,20 @@ describe('canonical card-record owner', () => {
       tags: ['latest'],
       gradingParameter: { data: { analysis_config: { name: 'latest' } } },
     });
-    replaceCardRecord(latest);
+    publishCardFixture(latest);
     const reviewState: ReviewStateChange = {
       model: { alpha: 7, beta: 5, t: 2 },
       lastReviewedAt: new Date('2026-12-15T12:00:00.000Z'),
       numReviews: 3,
     };
 
-    const updated = updateCardReviewState(cardId, reviewState);
+    const update = updateCardReviewStateIfWorkspaceCurrent(
+      captureCardRecordSnapshot([cardId]),
+      cardId,
+      reviewState,
+    );
+    if (update.kind !== 'committed') throw new Error('Expected review-state publication.');
+    const updated = update.card;
     expect(updated).toMatchObject({
       defaultVisits: 2400,
       gamma: 0.8,

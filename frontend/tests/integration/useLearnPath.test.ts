@@ -75,9 +75,10 @@ import {
 } from '../fakes/analysis-service';
 import { recordKnownPosition, purgeKnownPositions } from '../../src/state/known-positions';
 import {
+  captureCardRecordSnapshot,
   captureWorkspaceGeneration,
   clearAllCardRecords,
-  replaceCardRecord,
+  publishFetchedCard,
 } from '../../src/state/card-records';
 import en from '../../src/locales/en.json';
 import type { BoardId, BoardState, CardId, CardLineageTree, CardPublicId, ContentHash, GameDisplayOrdinal, NodeId, RawAnalysis, ReviewCard } from '../../src/types';
@@ -197,7 +198,11 @@ function mockDedupFakes(
   // fetch results. The production path resolves them through the shared
   // generation-fenced hydration owner.
   for (const entry of existingContent) {
-    replaceCardRecord(stubReviewCard(entry.cardId, entry.sgf));
+    const card = stubReviewCard(entry.cardId, entry.sgf);
+    const publication = publishFetchedCard(captureCardRecordSnapshot([card.id]), card);
+    if (publication.kind !== 'committed') {
+      throw new Error(`Learn Path fixture card ${card.id} did not publish.`);
+    }
   }
   fakeBackendService.fetchCard.mockImplementation(async (id: CardId) => {
     const hit = existingContent.find(e => e.cardId === id);

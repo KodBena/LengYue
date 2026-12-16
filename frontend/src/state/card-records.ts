@@ -257,14 +257,6 @@ export function getCardRecords(cardIds: ReadonlySet<CardId>): ReadonlyMap<CardId
   return result;
 }
 
-/** Add a prefetched record only when no canonical record exists yet. */
-export function rememberCardIfAbsent(card: ReviewCard): ReviewCard {
-  const existing = getCardRecord(card.id);
-  if (existing) return existing;
-  records.set(card.id, { card, revision: nextRevision() });
-  return card;
-}
-
 /**
  * The one construction boundary that can introduce the private queue brand.
  * Contextual typing makes the brand field compiler-checked rather than cast.
@@ -292,23 +284,8 @@ export function canonicalReviewQueue(cardIds: readonly CardId[]): CanonicalRevie
   return makeCanonicalReviewQueue(cardIds, generation);
 }
 
-/**
- * Seed missing canonical records from a prefetched queue, then return the
- * only queue representation accepted by useReviewSession. An existing
- * canonical value always wins: a prefetch carries no revision proof and
- * therefore has no authority to replace metadata or review state.
- */
-export function publishPrefetchedReviewQueue(cards: readonly ReviewCard[]): CanonicalReviewQueue {
-  const generation = captureWorkspaceGeneration();
-  const cardIds = cards.map(card => rememberCardIfAbsent(card).id);
-  if (!isWorkspaceGenerationCurrent(generation)) {
-    throw new Error('Cannot publish prefetched review queue after workspace reset.');
-  }
-  return makeCanonicalReviewQueue(cardIds, generation);
-}
-
 /** Replace the canonical record at an explicit authoritative mutation boundary. */
-export function replaceCardRecord(card: ReviewCard): ReviewCard {
+function replaceCardRecord(card: ReviewCard): ReviewCard {
   records.set(card.id, { card, revision: nextRevision() });
   return card;
 }
@@ -367,7 +344,7 @@ export function publishFetchedCard(
  * Metadata PATCH and delayed review responses therefore share one owner and
  * the review response cannot replace independent grading/tag metadata.
  */
-export function updateCardReviewState(
+function updateCardReviewState(
   cardId: CardId,
   reviewState: ReviewStateChange,
 ): ReviewCard {

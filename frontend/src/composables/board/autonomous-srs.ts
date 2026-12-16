@@ -34,10 +34,10 @@
 
 import { errorToMessage } from '../../lib/error-message';
 import { ref, type Ref } from 'vue';
-import type { BoardId, BoardState, CardId, ReviewCard, ReviewStatus } from '../../types';
+import type { BoardId, BoardState, CardId, ReviewCard } from '../../types';
 import { store } from '../../store';
 import { useReviewSession } from '../review/useReviewSession';
-import { publishPrefetchedReviewQueue } from '../../state/card-records';
+import type { CanonicalReviewQueue } from '../../state/card-records';
 import { waitForCondition } from '../reactive-settle';
 import { queryEngineMove } from './usePlayFromPosition';
 
@@ -109,7 +109,7 @@ export interface Recorder {
 
 export interface DriverOptions {
   readonly boardId: BoardId;
-  readonly cards: readonly ReviewCard[];
+  readonly queue: CanonicalReviewQueue;
   readonly policy: Policy;
   readonly recorder: Recorder;
   /**
@@ -226,11 +226,10 @@ export async function runAutonomousDriver(opts: DriverOptions): Promise<DriverRe
   let cardsIdle = 0;
   let stopReason: StopReason = 'queue-exhausted';
 
-  // Begin the session with the full prefetched queue. This loads the
-  // first card; subsequent cards advance via `session.nextCard()`.
-  // The autonomous inputs are prefetched projections, so publish them as one
-  // authoritative owner update before constructing the session queue.
-  await session.startSession(publishPrefetchedReviewQueue(opts.cards));
+  // The caller supplies an owner-constructed queue. A ReviewCard[] would
+  // be an unversioned snapshot and must not be allowed to publish or replace
+  // the canonical record when the driver begins.
+  await session.startSession(opts.queue);
   await waitForCondition(
     () => session.state.value === 'AWAITING_MOVE'
       || session.state.value === 'IDLE'
