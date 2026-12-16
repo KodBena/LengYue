@@ -61,3 +61,52 @@ The latest branch head `19f0192aa18262b63f5620910aa1702db4ea35bb` passed hosted 
 The first hosted run found four integration regressions. They were not papered over: the canonical slot accessor was corrected to return the same reactive proxy as the reader; the card-record teardown effect is directly asserted at identity reset; the teardown completeness expectation now follows actual registration order; and the metadata test now establishes its card in the canonical owner before issuing a PATCH. The next run exposed a strict-union inference error in the stale-workspace fallback; the branch now explicitly types that result as `OperationResult<ReviewFeedback>`, and the latest run is green.
 
 No local test/build invocation or browser interaction was performed by this assistant. The remaining manual acceptance check is to restore an active review after a hard reload while a non-Cards panel is selected, then edit metadata in Browse while that review remains active and verify the review panel, overlays, visit budget, and Grind decision all read the same latest canonical record. Keep #587 open until that hands-on check and merge.
+
+
+## Independent re-review and remediation — 2026-12-16
+
+The PR #593 re-review was checked against the current source rather than accepted on the strength of the reviewer's reputation. The following defect classes were reproduced and remediated:
+
+### Session restoration and lifecycle ownership
+
+- **#596 — restoration must not create a new attempt.** Split canonical-record restoration from attempt creation. `retryCurrentCardHydration()` is now data-only: it cannot replace the board, clear visit scores, reset the active move, or mint a new attempt. `loadCard()` remains the explicit attempt-creation operation.
+- **#597 — persisted states must be settled.** The persisted `ReviewSessionData` type now excludes `LOADING`, `ANALYZING`, live `FINISHED`, and in-flight persistence. Those are runtime projections keyed by board and attempt. A cancelled/unanswered analysis becomes `INTERRUPTED`, rather than falsely returning to an apparently gradeable state. A completed card persists as `REVIEWED`; the active tab projects `FINISHED` for the intermission.
+- Added a schema 80 → 81 migration. Legacy transient states settle to `IDLE` or `INTERRUPTED`; a formerly `FINISHED` row becomes `REVIEWED`; an in-flight submission with unknown post-restart outcome becomes an explicit failed/unknown outcome. Legacy queue slots are marked visited conservatively so loss of in-memory visit snapshots cannot silently make them fresh attempts. The former active 78 → 79 migration was moved into the rolling archive without rewriting its body.
+- Late card-load/hydration effects are fenced by board, attempt, slot, and CardId. A failed next-card load leaves the current board intact and exposes explicit retry/skip operations. A prior live FINISHED presentation is restored after a destination-load failure, but an aborted ANALYZING operation is never resurrected.
+- Updated board routing, blind-mode ownership, analysis configuration, sidebar state, autonomous driver handling, panel recovery, and locale strings to consume the new settled/runtime distinction.
+
+### Shared card-hydration scheduling
+
+- **#598 — application-wide concurrency.** The eight-request permit now belongs to the shared hydration owner, so overlapping review/tree batches share the same capacity rather than each receiving eight requests.
+- **#599 — per-item failure isolation.** Rejected card GETs become explicit per-CardId failures; workers continue servicing unrelated queue entries and return the aggregate outcomes.
+- The permit is checked against the captured workspace generation before dispatch, so queued stale work cannot begin a GET after an identity reset.
+
+### Canonical owner authority
+
+- **#600 — prefetched snapshots cannot replace newer canonical state.** `publishPrefetchedReviewQueue()` now seeds absent records only. A plain prefetched `ReviewCard` carries no revision/freshness proof and therefore cannot overwrite an existing record. The autonomous driver reads `session.currentCard` for policy input, so suspension filtering and policy evaluation use the same canonical record; the regression witness covers conflicting prefetched and owned versions.
+- The independent re-review's other workspace-generation concern is tracked by **#594**. That issue's required producer coverage remains the authority for bulk known-position hydration, post-mint publication, and response-mapper side effects.
+
+### Ledger
+
+All newly generalized entries carry `generalized-defect-class`: [#596](https://github.com/KodBena/LengYue/issues/596), [#597](https://github.com/KodBena/LengYue/issues/597), [#598](https://github.com/KodBena/LengYue/issues/598), [#599](https://github.com/KodBena/LengYue/issues/599), and [#600](https://github.com/KodBena/LengYue/issues/600). Existing [#594](https://github.com/KodBena/LengYue/issues/594) remains the workspace-generation ledger. Issues are intentionally left open pending all required witnesses and acceptance; creation of a ledger entry is not itself proof of full class remediation.
+
+### Commit chain
+
+Append-only commits on `fix/587-canonical-card-metadata-owner`:
+
+- `8844626` — shared hydration permit ownership and per-card failure outcomes.
+- `366839d` — overlapping-batch and worker-liveness regression witnesses.
+- `1056337` — settled persisted review state and schema 80 → 81 migration.
+- `62a25e5`, `30669dd`, `b7dbac1`, `115139d` — attempt/restore separation, async lifecycle settlement, explicit recovery, and consumers.
+- `141ef71`, `8831c79` — persisted/runtime test fixtures and public type-barrel exports.
+- `c937501`, `d2ffdbb` — canonical prefetch seeding and regression for canonical owner precedence.
+
+No branch was force-updated; each ref move was a fast-forward guarded by the expected previous head.
+
+### Hosted verification
+
+- Head `8831c79`, run [#49728970434](https://github.com/KodBena/LengYue/actions/runs/49728970434): **passed** — 339 test files passed, 3 skipped; 4,113 tests passed, 8 skipped; typecheck, lint, and production build passed.
+- Head `c937501`, run [#49729164298](https://github.com/KodBena/LengYue/actions/runs/49729164298): the suite reported 338 files passed, 3 skipped, and one failure in the old autonomous-prefetch assertion. That assertion expected the now-forbidden replacement semantics. It has been rewritten at `d2ffdbb` to test canonical-owner precedence.
+- Head `d2ffdbb`: hosted run [#49729272361](https://github.com/KodBena/LengYue/actions/runs/49729272361) was in progress when this entry was appended. No result is claimed here.
+
+No local test/build invocation or browser interaction was performed by this assistant. The manual acceptance check remains: hard-reload an active review while a non-Cards panel is selected; then edit metadata in Browse while that review remains active; verify that the review panel, overlays, visit budget, and Grind decision all read the same latest canonical record. Keep #587 open until that hands-on check and merge.
