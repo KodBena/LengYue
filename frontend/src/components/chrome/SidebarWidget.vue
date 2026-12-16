@@ -123,7 +123,7 @@ function getReviewState(boardId: BoardId) {
   if (status === 'AWAITING_MOVE') return 'ACTIVE';
   // Persisted interrupted and previously-completed rows are settled,
   // view-only intermissions; runtime LOADING/ANALYZING never enter the store.
-  if (status === 'FINISHED' || status === 'REVIEWED' || status === 'INTERRUPTED') return 'INTERMISSION';
+  if (status === 'REVIEWED' || status === 'INTERRUPTED') return 'INTERMISSION';
   return null;
 }
 

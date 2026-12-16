@@ -280,10 +280,9 @@ export interface CardSet {
 export type PersistedReviewStatus =
   | 'IDLE'
   | 'AWAITING_MOVE'
-  | 'FINISHED'
   | 'REVIEWED'
   | 'INTERRUPTED';
-export type ReviewRuntimeStatus = 'LOADING' | 'ANALYZING';
+export type ReviewRuntimeStatus = 'LOADING' | 'ANALYZING' | 'FINISHED';
 export type ReviewStatus = PersistedReviewStatus | ReviewRuntimeStatus;
 
 export interface ReviewCardLoadFailure {

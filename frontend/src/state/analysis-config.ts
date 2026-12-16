@@ -375,7 +375,6 @@ function descriptorForReviewSession(review: ReviewSessionData): AnalysisViewDesc
         reason: 'The review move was interrupted before its analysis settled.',
       };
     case 'AWAITING_MOVE':
-    case 'FINISHED':
     case 'REVIEWED': {
       const cardId = review.queue[review.currentIndex];
       if (cardId === undefined) {

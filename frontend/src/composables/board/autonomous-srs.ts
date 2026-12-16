@@ -232,7 +232,9 @@ export async function runAutonomousDriver(opts: DriverOptions): Promise<DriverRe
   // authoritative owner update before constructing the session queue.
   await session.startSession(publishPrefetchedReviewQueue(opts.cards));
   await waitForCondition(
-    () => session.state.value === 'AWAITING_MOVE' || session.state.value === 'IDLE',
+    () => session.state.value === 'AWAITING_MOVE'
+      || session.state.value === 'IDLE'
+      || session.state.value === 'INTERRUPTED',
   );
 
   // The session filters suspended cards and owns the canonical order.
@@ -332,8 +334,11 @@ export async function runAutonomousDriver(opts: DriverOptions): Promise<DriverRe
     if (finalState === 'FINISHED') {
       cardStatus = 'finished';
       cardsFinished++;
-    } else if (finalState === 'IDLE' && failureMessage === undefined) {
-      // session-driven IDLE (timeout / missing-delta) — distinct from
+    } else if (
+      (finalState === 'IDLE' || finalState === 'INTERRUPTED')
+      && failureMessage === undefined
+    ) {
+      // session-driven IDLE/INTERRUPTED (timeout / missing-delta) — distinct from
       // policy-error IDLE which already set failureMessage above.
       // Guard on `failureMessage === undefined` (not on `cardStatus`)
       // because `cardStatus` defaults to 'idle'; using cardStatus as

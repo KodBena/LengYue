@@ -154,7 +154,7 @@ const pendingAnalysisAborts = new Map<BoardId, AbortController>();
  * projected only while the matching attempt still owns the board row.
  */
 interface ReviewRuntimeTransition {
-  readonly status: ReviewRuntimeStatus | 'FINISHED';
+  readonly status: ReviewRuntimeStatus;
   readonly attemptId: number;
 }
 
@@ -667,6 +667,9 @@ export function useReviewSession(
       return false;
     }
 
+    const outgoingStatus = state.value;
+    const outgoingRuntimeStatus: ReviewRuntimeStatus | null =
+      outgoingStatus === 'FINISHED' ? 'FINISHED' : null;
     const attemptId = mintReviewAttemptId(previousReview?.reviewAttemptId ?? 0);
 
     // Preserve the outgoing slot before any asynchronous boundary. The
@@ -704,7 +707,11 @@ export function useReviewSession(
             : i18n.global.t('sgf.loadFailed', { detail }),
         );
       }
-      clearReviewRuntimeTransition(bId, attemptId);
+      if (isCurrentAttempt() && outgoingRuntimeStatus !== null) {
+        reviewRuntimeTransitions.set(bId, { status: outgoingRuntimeStatus, attemptId });
+      } else {
+        clearReviewRuntimeTransition(bId, attemptId);
+      }
     };
 
     let card = getCardRecord(cardId);
@@ -781,29 +788,52 @@ export function useReviewSession(
     return true;
   }
 
+  /**
+   * Resume the initial slot only when a persisted queue has no current
+   * position and no runtime load is active (the v80→v81 reload shape).
+   */
+  async function resumeInitialCardLoad(): Promise<boolean> {
+    const bId = boardIdRef.value;
+    const review = bId ? store.session.reviews[bId] : undefined;
+    if (
+      !bId || !review || review.queue.length === 0 || review.currentIndex !== -1
+      || review.status !== 'IDLE' || review.loadFailure !== null || state.value !== 'IDLE'
+    ) return false;
+    return loadCard(0);
+  }
+
   /** Restore only the missing canonical dependency; never replace the board or create an attempt. */
   async function retryCurrentCardHydration(): Promise<boolean> {
     const bId = boardIdRef.value;
     const index = currentIndex.value;
     const cardId = queue.value[index];
-    if (!bId || index < 0 || cardId === undefined) return false;
-    if (getCardRecord(cardId)) return true;
+    const review = bId ? store.session.reviews[bId] : undefined;
+    if (!bId || !review || index < 0 || cardId === undefined) return false;
+    const attemptId = review.reviewAttemptId;
+    const isCurrentRestore = (): boolean => {
+      const latest = store.session.reviews[bId];
+      return boardIdRef.value === bId && latest?.reviewAttemptId === attemptId
+        && latest.currentIndex === index && latest.queue[index] === cardId;
+    };
+    if (getCardRecord(cardId)) {
+      if (review.loadFailure?.kind === 'hydration' && review.loadFailure.index === index) {
+        mutateReviewSession(bId, draft => { if (isCurrentRestore()) draft.loadFailure = null; });
+      }
+      return true;
+    }
 
     try {
       const hydration = await hydrateCardRecord(cardId);
-      if (hydration.kind === 'workspace-reset') return false;
+      if (hydration.kind === 'workspace-reset' || !isCurrentRestore()) return false;
       const restored = getCardRecord(cardId);
       if (!restored) return false;
-      mutateReviewSession(bId, draft => {
-        if (draft.queue[draft.currentIndex] === cardId) draft.loadFailure = null;
-      });
+      mutateReviewSession(bId, draft => { if (isCurrentRestore()) draft.loadFailure = null; });
       return true;
     } catch (error) {
       const detail = errorToMessage(error);
+      if (!isCurrentRestore()) return false;
       mutateReviewSession(bId, draft => {
-        if (draft.queue[draft.currentIndex] === cardId) {
-          draft.loadFailure = { kind: 'hydration', index, cardId, detail };
-        }
+        if (isCurrentRestore()) draft.loadFailure = { kind: 'hydration', index, cardId, detail };
       });
       pushSystemMessage('error', i18n.global.t('review.session.cardHydrationFailed', { detail }));
       return false;
@@ -813,7 +843,12 @@ export function useReviewSession(
   async function retryFailedCardLoad(): Promise<boolean> {
     const failure = reviewData.value?.loadFailure;
     if (!failure) return false;
-    return loadCard(failure.index);
+    if (failure.kind === 'hydration' && failure.index === currentIndex.value) {
+      return retryCurrentCardHydration();
+    }
+    return loadCard(failure.index, {
+      allowPreviouslyVisited: failure.index === currentIndex.value,
+    });
   }
 
   function skipFailedCard(): void {
@@ -1650,6 +1685,7 @@ export function useReviewSession(
     jumpTo,
     retryCard,
     retryCurrentCardHydration,
+    resumeInitialCardLoad,
     loadFailure,
     retryFailedCardLoad,
     skipFailedCard,
