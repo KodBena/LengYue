@@ -19,7 +19,7 @@ import { registerWorkspaceResetHandler } from '../store/teardown-registry';
 
 declare const cardRecordRevisionBrand: unique symbol;
 declare const workspaceGenerationCapabilityBrand: unique symbol;
-declare const cardRecordSnapshotBrand: unique symbol;
+const cardRecordSnapshotBrand: unique symbol = Symbol('CardRecordSnapshot');
 const canonicalReviewQueueBrand: unique symbol = Symbol('CanonicalReviewQueue');
 
 /** Opaque monotone revision for one canonical CardId record. */
@@ -310,12 +310,13 @@ export function captureCardRecordSnapshot(
       revisions.set(cardId, record.revision);
     }
   }
-  // Sole mint for the request-time revision capability. Consumers cannot
-  // fabricate a structurally similar object and pass it to a publication API.
-  return {
+  // Sole runtime mint for the request-time revision capability. Consumers
+  // cannot fabricate a structurally similar object and pass it to a publication API.
+  return Object.freeze({
+    [cardRecordSnapshotBrand]: true as const,
     workspaceGeneration: captureWorkspaceGeneration(),
     revisions,
-  } as CardRecordSnapshot;
+  });
 }
 
 /**
