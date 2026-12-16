@@ -15,6 +15,12 @@ when an ADR changes without it.
 
 <!-- derived-from: docs/adr/*.md -->
 
+## ADR-0000: Type-Driven Design — root obligation
+
+**Decision.** Before correcting a defect, ask what type or contract makes its entire class unrepresentable and what operational lapse allowed it. Generalize twice: first from the observed instance to the defect class, then from that class to the underlying structural problem that could recur in a different module, feature, layer, or technology. Search the codebase outward for homeomorphic instances, recording confirmed, disconfirmed, and unexamined surfaces. Every confirmed generalized class receives one canonical GitHub issue with its invariant, evidence, search universe, type/contract correction, operational lapse, and disposition — even when the originating PR fixes the instance; close that issue only after the fix and evidence are verified.
+
+**Why care.** A defect is evidence about the shape of the system that permitted it, not merely a local task. The first formulation of a defect class is presumed too narrow; the second generalization and outward survey prevent the investigation from stopping at the current diff. The issue preserves the knowledge institutionally, while the actual correction remains owed under ADR-0013. A genuine one-off with no class or homeomorphic risk does not generate an invented issue. The full rule and its closure statement live in [ADR-0000](adr/0000-the-alpha-and-the-omega-type-driven-design.md); ADR-0000 is the root to read before the specialized rules below.
+
 ## ADR-0001: State Mutation and `readonly` Policy
 
 **Decision.** Vue 3 reactive state containers — `BoardState`,
