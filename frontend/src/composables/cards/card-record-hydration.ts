@@ -13,7 +13,11 @@
 import type { CardId, ReviewCard } from '../../types';
 import { backendService } from '../../services/backend-service';
 import { recordKnownPosition } from '../../state/known-positions';
-import type { WorkspaceGenerationCapability } from '../../state/card-records';
+import {
+  captureWorkspaceGeneration,
+  isWorkspaceGenerationCurrent,
+  type WorkspaceGenerationCapability,
+} from '../../state/card-records';
 import {
   captureCardRecordSnapshot,
   getCardRecord,
@@ -31,14 +35,27 @@ interface PendingCardHydration {
 
 const inFlight = new Map<CardId, PendingCardHydration>();
 
+/**
+ * A review queue is a user-driven batch, not a bulk-prefetch entitlement.
+ * Keep pressure bounded while allowing several independent GETs in flight.
+ */
+const MAX_CONCURRENT_CARD_HYDRATIONS = 8;
+
 /** Resolve an existing record or share one revision-fenced GET for its CardId. */
-export async function hydrateCardRecord(cardId: CardId): Promise<CardRecordHydration> {
+async function hydrateCardRecordInGeneration(
+  cardId: CardId,
+  generation: WorkspaceGenerationCapability,
+): Promise<CardRecordHydration> {
+  if (!isWorkspaceGenerationCurrent(generation)) return { kind: 'workspace-reset' };
+
   const existing = getCardRecord(cardId);
   if (existing) return { kind: 'ready', card: existing };
 
   const snapshot = captureCardRecordSnapshot([cardId]);
+  if (snapshot.workspaceGeneration !== generation) return { kind: 'workspace-reset' };
+
   const pending = inFlight.get(cardId);
-  if (pending?.workspaceGeneration === snapshot.workspaceGeneration) {
+  if (pending?.workspaceGeneration === generation) {
     return pending.promise;
   }
 
@@ -51,7 +68,7 @@ export async function hydrateCardRecord(cardId: CardId): Promise<CardRecordHydra
     },
   );
   const request: PendingCardHydration = {
-    workspaceGeneration: snapshot.workspaceGeneration,
+    workspaceGeneration: generation,
     promise,
   };
   inFlight.set(cardId, request);
@@ -62,13 +79,40 @@ export async function hydrateCardRecord(cardId: CardId): Promise<CardRecordHydra
   }
 }
 
-/** Hydrate a set of queue identities; duplicate ids share a single GET. */
+/** Resolve one card using a capability captured before the first async boundary. */
+export async function hydrateCardRecord(cardId: CardId): Promise<CardRecordHydration> {
+  const generation = captureWorkspaceGeneration();
+  return hydrateCardRecordInGeneration(cardId, generation);
+}
+
+/**
+ * Hydrate a queue under one workspace capability with bounded request fan-out.
+ * Workers never mint new authority when dequeuing: after a workspace reset,
+ * pending ids are abandoned rather than being fetched under the next identity.
+ */
 export async function hydrateCardRecords(
   cardIds: readonly CardId[],
 ): Promise<CardRecordHydration['kind']> {
+  const generation = captureWorkspaceGeneration();
   const uniqueIds = [...new Set(cardIds)];
-  const results = await Promise.all(uniqueIds.map(hydrateCardRecord));
-  return results.some(result => result.kind === 'workspace-reset')
+  const results: Array<CardRecordHydration | undefined> = new Array(uniqueIds.length);
+  let nextIndex = 0;
+  const workerCount = Math.min(MAX_CONCURRENT_CARD_HYDRATIONS, uniqueIds.length);
+
+  await Promise.all(Array.from({ length: workerCount }, async () => {
+    while (true) {
+      if (!isWorkspaceGenerationCurrent(generation)) return;
+
+      const index = nextIndex++;
+      if (index >= uniqueIds.length) return;
+
+      const result = await hydrateCardRecordInGeneration(uniqueIds[index], generation);
+      results[index] = result;
+      if (result.kind === 'workspace-reset') return;
+    }
+  }));
+
+  return results.some(result => result === undefined || result.kind === 'workspace-reset')
     ? 'workspace-reset'
     : 'ready';
 }

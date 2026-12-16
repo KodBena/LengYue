@@ -9,6 +9,7 @@
  */
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { flushPromises } from '@vue/test-utils';
 import {
   captureCardRecordSnapshot,
   clearAllCardRecords,
@@ -25,7 +26,7 @@ vi.mock('../../src/services/backend-service', () => ({
 }));
 
 import { backendService } from '../../src/services/backend-service';
-import { hydrateCardRecord } from '../../src/composables/cards/card-record-hydration';
+import { hydrateCardRecord, hydrateCardRecords } from '../../src/composables/cards/card-record-hydration';
 import { withCardRecordMutation } from '../../src/state/card-records';
 import { lookupKnownPosition, purgeKnownPositions } from '../../src/state/known-positions';
 
@@ -185,6 +186,70 @@ describe('canonical card-record owner', () => {
 
 
 describe('workspace-aware card hydration and write serialization', () => {
+  it('bounds queue hydration to eight in-flight requests and eventually visits every unique id', async () => {
+    const ids = Array.from({ length: 19 }, (_, index) => (100 + index) as CardId);
+    const resolvers = new Map<CardId, (value: ReviewCard) => void>();
+    let active = 0;
+    let maximumActive = 0;
+    vi.mocked(backendService.fetchCard).mockImplementation((id: number) => {
+      const typedId = id as CardId;
+      active += 1;
+      maximumActive = Math.max(maximumActive, active);
+      return new Promise<ReviewCard>(resolve => {
+        resolvers.set(typedId, value => {
+          active -= 1;
+          resolve(value);
+        });
+      });
+    });
+
+    const pending = hydrateCardRecords(ids);
+    expect(backendService.fetchCard).toHaveBeenCalledTimes(8);
+    expect(maximumActive).toBe(8);
+
+    let completed = 0;
+    while (completed < ids.length) {
+      const batch = [...resolvers.entries()].filter(([id]) => !getCardRecord(id));
+      expect(batch.length).toBeGreaterThan(0);
+      for (const [id, resolve] of batch) {
+        resolve(card({
+          id,
+          contentHash: `hash-${id}` as ReviewCard['contentHash'],
+        }));
+        completed += 1;
+      }
+      await flushPromises();
+    }
+
+    await expect(pending).resolves.toBe('ready');
+    expect(backendService.fetchCard).toHaveBeenCalledTimes(ids.length);
+    expect(maximumActive).toBe(8);
+    for (const id of ids) expect(getCardRecord(id)?.id).toBe(id);
+  });
+
+  it('does not dispatch queued ids under a later workspace after reset', async () => {
+    const ids = Array.from({ length: 17 }, (_, index) => (200 + index) as CardId);
+    const resolvers: Array<(value: ReviewCard) => void> = [];
+    vi.mocked(backendService.fetchCard).mockImplementation(() =>
+      new Promise<ReviewCard>(resolve => { resolvers.push(resolve); }),
+    );
+
+    const pending = hydrateCardRecords(ids);
+    expect(backendService.fetchCard).toHaveBeenCalledTimes(8);
+    clearAllCardRecords();
+
+    for (const [index, resolve] of resolvers.entries()) {
+      resolve(card({
+        id: ids[index],
+        contentHash: `stale-${ids[index]}` as ReviewCard['contentHash'],
+      }));
+    }
+
+    await expect(pending).resolves.toBe('workspace-reset');
+    expect(backendService.fetchCard).toHaveBeenCalledTimes(8);
+    for (const id of ids) expect(getCardRecord(id)).toBeNull();
+  });
+
   it('does not let an old workspace request occupy the new workspace CardId slot', async () => {
     let resolveOld!: (value: ReviewCard) => void;
     let resolveNew!: (value: ReviewCard) => void;
