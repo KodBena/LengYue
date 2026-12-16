@@ -238,10 +238,80 @@ describe('workspace-aware card hydration and write serialization', () => {
       await flushPromises();
     }
 
-    await expect(pending).resolves.toBe('ready');
+    await expect(pending).resolves.toEqual({ kind: 'ready' });
     expect(backendService.fetchCard).toHaveBeenCalledTimes(ids.length);
     expect(maximumActive).toBe(8);
     for (const id of ids) expect(getCardRecord(id)?.id).toBe(id);
+  });
+
+  it('shares the eight-request budget across overlapping hydration batches', async () => {
+    const firstIds = Array.from({ length: 7 }, (_, index) => (300 + index) as CardId);
+    const secondIds = Array.from({ length: 7 }, (_, index) => (400 + index) as CardId);
+    const allIds = [...firstIds, ...secondIds];
+    const resolvers = new Map<CardId, (value: ReviewCard) => void>();
+    let active = 0;
+    let maximumActive = 0;
+    vi.mocked(backendService.fetchCard).mockImplementation((id: number) => {
+      const typedId = id as CardId;
+      active += 1;
+      maximumActive = Math.max(maximumActive, active);
+      return new Promise<ReviewCard>(resolve => {
+        resolvers.set(typedId, value => {
+          active -= 1;
+          resolve(value);
+        });
+      });
+    });
+
+    const first = hydrateCardRecords(firstIds);
+    const second = hydrateCardRecords(secondIds);
+    expect(backendService.fetchCard).toHaveBeenCalledTimes(8);
+    expect(maximumActive).toBe(8);
+
+    const completed = new Set<CardId>();
+    while (completed.size < allIds.length) {
+      const activeRequests = [...resolvers.entries()].filter(([id]) => !completed.has(id));
+      expect(activeRequests.length).toBeGreaterThan(0);
+      for (const [id, resolve] of activeRequests) {
+        completed.add(id);
+        resolve(card({
+          id,
+          contentHash: `hash-${id}` as ReviewCard['contentHash'],
+        }));
+      }
+      await flushPromises();
+    }
+
+    const [firstResult, secondResult] = await Promise.all([first, second]);
+    expect(firstResult).toEqual({ kind: 'ready' });
+    expect(secondResult).toEqual({ kind: 'ready' });
+    expect(backendService.fetchCard).toHaveBeenCalledTimes(allIds.length);
+    expect(maximumActive).toBe(8);
+    for (const id of allIds) expect(getCardRecord(id)?.id).toBe(id);
+  });
+
+  it('continues hydrating independent ids after every initial worker encounters a failed GET', async () => {
+    const ids = Array.from({ length: 19 }, (_, index) => (500 + index) as CardId);
+    let requestCount = 0;
+    vi.mocked(backendService.fetchCard).mockImplementation(async (id: number) => {
+      requestCount += 1;
+      if (requestCount <= 8) throw new Error(`unavailable-${id}`);
+      return card({
+        id: id as CardId,
+        contentHash: `hash-${id}` as ReviewCard['contentHash'],
+      });
+    });
+
+    const result = await hydrateCardRecords(ids);
+
+    expect(result.kind).toBe('failed');
+    if (result.kind !== 'failed') throw new Error('Expected per-card hydration failures.');
+    expect(result.failures).toHaveLength(8);
+    expect(result.failures.map(failure => failure.cardId).sort((a, b) => a - b))
+      .toEqual(ids.slice(0, 8));
+    expect(backendService.fetchCard).toHaveBeenCalledTimes(ids.length);
+    for (const id of ids.slice(8)) expect(getCardRecord(id)?.id).toBe(id);
+    for (const id of ids.slice(0, 8)) expect(getCardRecord(id)).toBeNull();
   });
 
   it('does not dispatch queued ids under a later workspace after reset', async () => {
@@ -262,7 +332,7 @@ describe('workspace-aware card hydration and write serialization', () => {
       }));
     }
 
-    await expect(pending).resolves.toBe('workspace-reset');
+    await expect(pending).resolves.toEqual({ kind: 'workspace-reset' });
     expect(backendService.fetchCard).toHaveBeenCalledTimes(8);
     for (const id of ids) expect(getCardRecord(id)).toBeNull();
   });
