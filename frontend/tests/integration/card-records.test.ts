@@ -72,7 +72,8 @@ describe('canonical card-record owner', () => {
     expect(queue.workspaceGeneration).toBeDefined();
     expect(Object.isFrozen(queue)).toBe(true);
     expect(Object.isFrozen(queue.cardIds)).toBe(true);
-    expect(() => canonicalReviewQueue([999 as CardId])).toThrow(
+    const missingCardId = 999 as CardId; // Test fixture mints an unowned CardId.
+    expect(() => canonicalReviewQueue([missingCardId])).toThrow(
       /card 999 has no canonical record/,
     );
   });
