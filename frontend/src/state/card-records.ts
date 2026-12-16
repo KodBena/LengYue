@@ -293,12 +293,14 @@ export function canonicalReviewQueue(cardIds: readonly CardId[]): CanonicalRevie
 }
 
 /**
- * Publish a prefetched queue as an authoritative owner update, then return
- * the only queue representation accepted by useReviewSession.
+ * Seed missing canonical records from a prefetched queue, then return the
+ * only queue representation accepted by useReviewSession. An existing
+ * canonical value always wins: a prefetch carries no revision proof and
+ * therefore has no authority to replace metadata or review state.
  */
 export function publishPrefetchedReviewQueue(cards: readonly ReviewCard[]): CanonicalReviewQueue {
   const generation = captureWorkspaceGeneration();
-  const cardIds = cards.map(card => replaceCardRecord(card).id);
+  const cardIds = cards.map(card => rememberCardIfAbsent(card).id);
   if (!isWorkspaceGenerationCurrent(generation)) {
     throw new Error('Cannot publish prefetched review queue after workspace reset.');
   }

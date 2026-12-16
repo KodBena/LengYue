@@ -17,6 +17,7 @@ import {
   commitCardMetadataPatch,
   getCardRecord,
   publishFetchedCard,
+  publishPrefetchedReviewQueue,
   replaceCardRecord,
   updateCardReviewState,
 } from '../../src/state/card-records';
@@ -76,6 +77,34 @@ describe('canonical card-record owner', () => {
     expect(() => canonicalReviewQueue([missingCardId])).toThrow(
       /card 999 has no canonical record/,
     );
+  });
+
+  it('does not let an older prefetched card overwrite an existing canonical record', () => {
+    const current = card({
+      defaultVisits: 3200,
+      tags: ['current'],
+      gradingParameter: { data: { analysis_config: { name: 'current' } } },
+    });
+    const stalePrefetch = card({
+      defaultVisits: 1000,
+      tags: ['prefetched-stale'],
+      gradingParameter: { data: { analysis_config: { name: 'prefetched-stale' } } },
+    });
+    replaceCardRecord(current);
+
+    const queue = publishPrefetchedReviewQueue([stalePrefetch]);
+
+    expect(queue.cardIds).toEqual([cardId]);
+    expect(getCardRecord(cardId)).toEqual(current);
+  });
+
+  it('seeds a missing canonical record from a prefetched queue', () => {
+    const prefetched = card();
+
+    const queue = publishPrefetchedReviewQueue([prefetched]);
+
+    expect(queue.cardIds).toEqual([cardId]);
+    expect(getCardRecord(cardId)).toEqual(prefetched);
   });
 
   it('refuses a delayed response after a newer metadata publication', () => {
