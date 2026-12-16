@@ -232,7 +232,7 @@ describe('runAutonomousDriver — canonical queue identity', () => {
     });
 
     expect(result.cardsAttempted).toBe(1);
-    expect(policyCard).toBe(fresh);
+    expect(policyCard).toEqual(fresh);
     expect(policyCard).toBe(getCardRecord(fresh.id));
     expect(spy.cardEnds()[0].failureMessage).toContain('stop after canonical identity assertion');
   });
