@@ -1469,16 +1469,12 @@ describe('useReviewSession — blind-mode pref ownership', () => {
     expect(store.session.ui.treeExpanded).toBe(true);
   });
 
-  it('loadCard parse-failure exit (real nextCard path) restores the prefs and re-arms the next session', async () => {
-    // The first of the three exits PR #382's out-of-frame audit
-    // runtime-demonstrated leaking (audit comment, FINDINGS): card
-    // N≥2's SGF fails to parse, nextCard's fire-and-forget loadCard
-    // self-handles (catch → status IDLE) — and at that moment the
-    // prefs hold finishCard's intermission reveal, so without a
-    // release on this exit a preference-OFF user leaves the session
-    // with showMoveSuggestions=true PERSISTED (the literal
-    // commissioned defect shape, surviving reload via
-    // buildPersistencePayload).
+  it('loadCard parse failure preserves the intermission until explicit session end', async () => {
+    // A failed target-card transition must not end the session or
+    // discard its outgoing FINISHED intermission. FINISHED is active
+    // under blindModePrefs' exit contract; only IDLE releases the
+    // snapshot. The user must retain the current card and the explicit
+    // End Session path while the malformed target is being corrected.
     const board = createInitialBoard();
     addBoard(board);
     const boardId: BoardId = board.id;
@@ -1519,24 +1515,29 @@ describe('useReviewSession — blind-mode pref ownership', () => {
     expect(composable.state.value).toBe('FINISHED');
     expect(store.session.ui.showMoveSuggestions).toBe(true);
 
-    // Advance. nextCard fire-and-forgets loadCard(1); the parse
-    // throws and the catch's status→IDLE write is the exit the
-    // owner's status watcher observes.
+    // Advance. nextCard fire-and-forgets loadCard(1); parsing fails,
+    // so the attempted transition restores the prior FINISHED status
+    // and current index instead of converting a transient target-card
+    // error into a session exit.
     composable.nextCard();
     await flushPromises();
 
-    expect(composable.state.value).toBe('IDLE');
-    // The preference-off user ends preference-off: the intermission
-    // reveal did not leak into the persisted pref.
-    expect(store.session.ui.showMoveSuggestions).toBe(false);
+    expect(composable.state.value).toBe('FINISHED');
+    expect(composable.currentIndex.value).toBe(0);
+    expect(composable.currentCard.value?.id).toBe(card1.id);
+    // The intermission reveal remains flow-owned because the session
+    // is still active; it is not the user's saved preference.
+    expect(store.session.ui.showMoveSuggestions).toBe(true);
     expect(store.session.ui.treeExpanded).toBe(true);
 
-    // Secondary-leak guard (audit FINDINGS, second bullet): the
-    // release cleared the snapshot, so the NEXT session re-captures
-    // — blind mode engages fresh and a clean endSession restores —
-    // rather than capture() no-opping against a snapshot the failed
-    // session never released. (endSession fires straight from
-    // AWAITING_MOVE — no move is played, so no submitReview.)
+    // Explicit End Session is the actual exit: the status watcher
+    // releases the snapshot and restores the preference-off user's
+    // original values. A new session must then capture afresh.
+    composable.endSession();
+    await flushPromises();
+    expect(composable.state.value).toBe('IDLE');
+    expect(store.session.ui.showMoveSuggestions).toBe(false);
+    expect(store.session.ui.treeExpanded).toBe(true);
     await composable.startSession(canonicalReviewQueue([makeReviewCard({ id: 13 as CardId, numMoves: 1 }).id]));
     await flushPromises();
     expect(composable.state.value).toBe('AWAITING_MOVE');
