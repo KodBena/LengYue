@@ -668,11 +668,9 @@ export function useReviewSession(
 
       const path = adapter.getActivePath(parsedBoard);
       const targetLeafId = path[path.length - 1];
-      adapter.navigateTo(parsedBoard, targetLeafId);
 
-      // Commit the board and session slot only after hydration and parsing
-      // succeeded. Until this point a failed next-card GET leaves the
-      // previous current card/index available for retry or session end.
+      // Commit the board only after hydration and parsing succeeded. Until
+      // this point a failed next-card GET leaves the previous card usable.
       const existingIdx = store.boards.findIndex(b => b.id === bId);
       if (existingIdx !== -1) {
         parsedBoard.id = bId;
@@ -680,6 +678,7 @@ export function useReviewSession(
       } else {
         addBoard(parsedBoard);
       }
+      mutateBoard(bId, draft => { adapter.navigateTo(draft, targetLeafId); });
 
       mutateReviewSession(bId, draft => {
         if (draft.reviewAttemptId !== attemptId || draft.queue[index] !== cardId) return;
