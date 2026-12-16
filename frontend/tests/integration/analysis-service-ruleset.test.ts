@@ -247,7 +247,7 @@ describe('AnalysisService board-scoped query identity', () => {
 
     replaceCardRecord(card);
     mutateReviewSession(board.id, draft => {
-      draft.status = 'FINISHED';
+      draft.status = 'REVIEWED';
       draft.queue = [card.id];
       draft.currentIndex = 0;
     });

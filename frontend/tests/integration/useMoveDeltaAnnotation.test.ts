@@ -292,7 +292,7 @@ describe('board-scoped analysis view context', () => {
     const cardOverrides = { reportAnalysisWinratesAs: 'WHITE' };
     const card = cardWithSavedAnalysis(501, cardConfig, cardOverrides);
     mutateReviewSession(boardId, draft => {
-      draft.status = 'FINISHED';
+      draft.status = 'REVIEWED';
       draft.queue = [card.id];
       draft.currentIndex = 0;
     });
@@ -373,7 +373,7 @@ describe('board-scoped analysis view context', () => {
     } as ReviewCard; // The cast is the explicit corrupt-persistence fixture.
     replaceCardRecord(corruptedCard);
     mutateReviewSession(boardId, draft => {
-      draft.status = 'FINISHED';
+      draft.status = 'REVIEWED';
       draft.queue = [corruptedCard.id];
       draft.currentIndex = 0;
     });

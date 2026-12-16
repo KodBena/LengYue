@@ -145,7 +145,7 @@ describe('enabledWhen predicates', () => {
   it("'reviewSessionHasCurrentCard' is false once currentIndex runs past the queue (post-nextCard end-of-queue shape)", () => {
     const boardId = store.boards[store.activeBoardIndex].id;
     mutateReviewSession(boardId, (draft) => {
-      draft.status = 'FINISHED';
+      draft.status = 'REVIEWED';
       draft.queue = [makeStubCard().id];
       draft.currentIndex = 1; // one past the single-card queue
     });

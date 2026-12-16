@@ -427,7 +427,7 @@ describe('useReviewSession.processUserMove — timeout path', () => {
 
     // Status reset; user move was counted (the increment happens
     // before the await on waitForAnalysis).
-    expect(state.value).toBe('IDLE');
+    expect(state.value).toBe('INTERRUPTED');
     expect(store.session.reviews[boardId].userMovesCount).toBe(1);
 
     // analysisService.analyzeRange was called exactly once with the
@@ -488,7 +488,7 @@ describe('useReviewSession.processUserPass — review-flow pass case', () => {
 
     // Same terminal shape as the processUserMove timeout test:
     // status resets to IDLE, the move was counted before the wait.
-    expect(state.value).toBe('IDLE');
+    expect(state.value).toBe('INTERRUPTED');
     expect(store.session.reviews[boardId].userMovesCount).toBe(1);
 
     // The board actually advanced via a pass, not a placement: no
@@ -826,7 +826,7 @@ describe('useReviewSession.processUserMove — happy path', () => {
     await processUserMove(3, 3);
 
     expect(userMoveScores.value).toEqual([]);
-    expect(state.value).toBe('IDLE');
+    expect(state.value).toBe('INTERRUPTED');
     expect(store.engine.messages.length).toBe(messagesBefore + 1);
     // pushSystemMessage `unshift`s — newest message is at index 0,
     // not at `messagesBefore`. Mirrors the assertion shape in the
@@ -1547,7 +1547,7 @@ describe('useReviewSession — blind-mode pref ownership', () => {
     expect(store.session.ui.treeExpanded).toBe(true);
   });
 
-  it('analysis-timeout exit (AnalysisWaitError(timeout) → IDLE) restores the prefs', async () => {
+  it('analysis-timeout interruption remains active until explicit session end restores prefs', async () => {
     // The second runtime-demonstrated leak from PR #382's
     // out-of-frame audit: KataGo times out mid-card, processUserMove's
     // catch sets status IDLE — an exit no hand-enumerated release()
@@ -1577,8 +1577,13 @@ describe('useReviewSession — blind-mode pref ownership', () => {
 
     await composable.processUserMove(3, 3);
 
-    // The timeout branch's status→IDLE write is the exit; the
-    // owner's watcher restores both prefs in the same tick.
+    // An unanswered query is durably INTERRUPTED, not an exit: keep the
+    // review-owned blind-mode preferences until the user explicitly ends.
+    expect(composable.state.value).toBe('INTERRUPTED');
+    expect(store.session.ui.showMoveSuggestions).toBe(false);
+    expect(store.session.ui.treeExpanded).toBe(false);
+
+    composable.endSession();
     expect(composable.state.value).toBe('IDLE');
     expect(store.session.ui.showMoveSuggestions).toBe(true);
     expect(store.session.ui.treeExpanded).toBe(true);
