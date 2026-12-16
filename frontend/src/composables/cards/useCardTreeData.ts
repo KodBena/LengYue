@@ -55,11 +55,11 @@ import {
 import { cardExpandKeyFor, bucketIdFor } from './useCardTreeProjection';
 import {
   captureCardRecordSnapshot,
-import { recordKnownPosition } from '../../state/known-positions';
   getCardRecord,
   getCardRecords,
   publishFetchedCard,
 } from '../../state/card-records';
+import { recordKnownPosition } from '../../state/known-positions';
 import { hydrateCardRecord, hydrateCardRecords } from './card-record-hydration';
 
 export interface CardTreeData {
