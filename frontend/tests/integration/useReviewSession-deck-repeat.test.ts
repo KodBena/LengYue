@@ -70,7 +70,8 @@ import {
   _visitSnapshotStonesForTesting,
 } from '../../src/composables/review/useReviewSession';
 import { reviewScoreRatio } from '../../src/types/cards';
-import { publishPrefetchedReviewQueue } from '../../src/state/card-records';
+import { canonicalReviewQueue } from '../../src/state/card-records';
+import { publishCardFixture } from '../helpers/card-record-fixtures';
 import { useBoardMoveRouting } from '../../src/composables/board/useBoardMoveRouting';
 import type { EngineResponderHandle } from '../../src/composables/board/useEngineResponder';
 import { store, addBoard, mutateBoard, mutateReviewSession, resetWorkspace } from '../../src/store';
@@ -118,7 +119,7 @@ function makeReviewSubmission(
 }
 
 function makeReviewCard(overrides: Partial<ReviewCard> = {}): ReviewCard {
-  return {
+  return publishCardFixture({
     id: 1 as CardId,
     canonicalContent: '(;FF[4]GM[1]SZ[19])',
     numMoves: 1,
@@ -179,7 +180,7 @@ describe('useReviewSession — deck repeat: goBack restores the exact visit', ()
     const boardIdRef = ref<BoardId | null>(boardId);
     const session = useReviewSession(boardIdRef);
 
-    await session.startSession(publishPrefetchedReviewQueue([card1, card2]));
+    await session.startSession(canonicalReviewQueue([card1.id, card2.id]));
     await flushPromises();
     expect(session.state.value).toBe('AWAITING_MOVE');
 
@@ -233,7 +234,7 @@ describe('useReviewSession — deck repeat: goBack restores the exact visit', ()
     const boardIdRef = ref<BoardId | null>(boardId);
     const session = useReviewSession(boardIdRef);
 
-    await session.startSession(publishPrefetchedReviewQueue([card1, card2]));
+    await session.startSession(canonicalReviewQueue([card1.id, card2.id]));
     await flushPromises();
 
     primeAnalysis(boardId, 0.5);
@@ -285,7 +286,7 @@ describe('useReviewSession — deck repeat: goBack restores the exact visit', ()
     const boardIdRef = ref<BoardId | null>(boardId);
     const session = useReviewSession(boardIdRef);
 
-    await session.startSession(publishPrefetchedReviewQueue([card0, card1]));
+    await session.startSession(canonicalReviewQueue([card0.id, card1.id]));
     await flushPromises();
 
     primeAnalysis(boardId, 0.5);
@@ -329,7 +330,7 @@ describe('useReviewSession — deck repeat: REVIEWED is structurally view-only',
       vi.fn<EngineResponderHandle['fireAndAdvanceHead']>().mockResolvedValue(undefined);
     const routing = useBoardMoveRouting(session, { fireAndAdvanceHead });
 
-    await session.startSession(publishPrefetchedReviewQueue([card1, card2]));
+    await session.startSession(canonicalReviewQueue([card1.id, card2.id]));
     await flushPromises();
     primeAnalysis(boardId, 0.5);
     fakeBackendService.submitReview.mockResolvedValueOnce(makeReviewSubmission(card1, 0.5));
@@ -368,7 +369,7 @@ describe('useReviewSession — deck repeat: Retry and the double-fire tripwire',
     const boardIdRef = ref<BoardId | null>(boardId);
     const session = useReviewSession(boardIdRef);
 
-    await session.startSession(publishPrefetchedReviewQueue([card1, card2]));
+    await session.startSession(canonicalReviewQueue([card1.id, card2.id]));
     await flushPromises();
 
     primeAnalysis(boardId, 0.4);
@@ -420,7 +421,7 @@ describe('useReviewSession — deck repeat: Retry and the double-fire tripwire',
     const boardIdRef = ref<BoardId | null>(boardId);
     const session = useReviewSession(boardIdRef);
 
-    await session.startSession(publishPrefetchedReviewQueue([card1]));
+    await session.startSession(canonicalReviewQueue([card1.id]));
     await flushPromises();
     expect(session.state.value).toBe('AWAITING_MOVE');
 
@@ -438,7 +439,7 @@ describe('useReviewSession — card hydration recovery', () => {
     const card2 = makeReviewCard({ id: 502 as CardId });
     const session = useReviewSession(ref<BoardId | null>(board.id));
 
-    await session.startSession(publishPrefetchedReviewQueue([card1]));
+    await session.startSession(canonicalReviewQueue([card1.id]));
     await flushPromises();
     mutateReviewSession(board.id, draft => { draft.queue = [card1.id, card2.id]; });
 
@@ -495,7 +496,7 @@ describe('useReviewSession — card hydration recovery', () => {
     const card2 = makeReviewCard({ id: 505 as CardId });
     const session = useReviewSession(ref<BoardId | null>(board.id));
 
-    await session.startSession(publishPrefetchedReviewQueue([card1]));
+    await session.startSession(canonicalReviewQueue([card1.id]));
     await flushPromises();
     mutateReviewSession(board.id, draft => { draft.queue = [card1.id, card2.id]; });
 
@@ -528,7 +529,7 @@ describe('useReviewSession — deck repeat: resource ownership', () => {
     const boardIdRef = ref<BoardId | null>(boardId);
     const session = useReviewSession(boardIdRef);
 
-    await session.startSession(publishPrefetchedReviewQueue([card1, card2]));
+    await session.startSession(canonicalReviewQueue([card1.id, card2.id]));
     await flushPromises();
     primeAnalysis(boardId, 0.3);
     fakeBackendService.submitReview.mockResolvedValueOnce(makeReviewSubmission(card1, 0.3));
@@ -544,7 +545,7 @@ describe('useReviewSession — deck repeat: resource ownership', () => {
     // freshly-started session has nothing below index 0 regardless,
     // but the real guarantee is the map itself: canGoBack is false at
     // a fresh session's first card.
-    await session.startSession(publishPrefetchedReviewQueue([card1, card2]));
+    await session.startSession(canonicalReviewQueue([card1.id, card2.id]));
     await flushPromises();
     expect(session.canGoBack.value).toBe(false);
   });

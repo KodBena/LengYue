@@ -34,7 +34,8 @@ import { withSetup } from './with-setup';
 import { useCardTreeData } from '../../src/composables/cards/useCardTreeData';
 import { backendService } from '../../src/services/backend-service';
 import { mutateReviewSession } from '../../src/store';
-import { clearAllCardRecords, replaceCardRecord } from '../../src/state/card-records';
+import { clearAllCardRecords } from '../../src/state/card-records';
+import { publishCardFixture } from '../helpers/card-record-fixtures';
 import {
   getOrCreateBoardCardTree,
   getBoardCardTree,
@@ -133,7 +134,7 @@ describe('useCardTreeData.seedFromQueue — canonical record publication', () =>
 
     const hydration = tree.seedFromQueue([card.id]);
     const newer = makeCard(41, { defaultVisits: 3200, tags: ['reviewed-later'] });
-    replaceCardRecord(newer);
+    publishCardFixture(newer);
     resolveFetch(card);
     await hydration;
 
