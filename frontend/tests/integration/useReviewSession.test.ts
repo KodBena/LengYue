@@ -91,7 +91,8 @@ import {
   useReviewSession,
 } from '../../src/composables/review/useReviewSession';
 import { reviewScoreRatio } from '../../src/types/cards';
-import { rememberCardIfAbsent, replaceCardRecord, canonicalReviewQueue } from '../../src/state/card-records';
+import { canonicalReviewQueue } from '../../src/state/card-records';
+import { publishCardFixture } from '../helpers/card-record-fixtures';
 import {
   store,
   addBoard,
@@ -173,7 +174,7 @@ function makeReviewCard(overrides: Partial<ReviewCard> = {}): ReviewCard {
     gamma: 1.0,
     ...overrides,
   };
-  return rememberCardIfAbsent(card);
+  return publishCardFixture(card);
 }
 
 /**
@@ -535,7 +536,7 @@ describe('useReviewSession.processUserMove — query-refused recovery (the wedge
       ...makeReviewCard(),
       gradingParameter: { data: { analysis_config: 'not-an-object' } },
     } as ReviewCard; // The cast injects corrupt persisted metadata at the decoder boundary.
-    replaceCardRecord(malformedCard);
+    publishCardFixture(malformedCard);
     mutateReviewSession(boardId, draft => {
       draft.status = 'AWAITING_MOVE';
       draft.queue = [malformedCard.id];
@@ -931,7 +932,7 @@ describe('useReviewSession.processUserMove — happy path', () => {
       gamma: 0.85,
       gradingParameter: { data: { analysis_config: { name: 'new palette' } } },
     };
-    replaceCardRecord(patchedCard);
+    publishCardFixture(patchedCard);
 
     const reviewState: ReviewStateChange = {
       model: { alpha: 7, beta: 5, t: 2 },
@@ -993,7 +994,7 @@ describe('useReviewSession.processUserMove — happy path', () => {
       defaultVisits: 1800,
       gamma: 0.8,
     };
-    replaceCardRecord(patchedCard);
+    publishCardFixture(patchedCard);
 
     expect(session.currentCard.value).toMatchObject({
       tags: ['patch-after-review'],

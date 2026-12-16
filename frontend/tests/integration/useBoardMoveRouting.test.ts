@@ -69,7 +69,7 @@ import {
   resetWorkspace,
 } from '../../src/store';
 import { createInitialBoard } from '../../src/store/board-factory';
-import { rememberCardIfAbsent } from '../../src/state/card-records';
+import { publishCardFixture } from '../helpers/card-record-fixtures';
 import {
   AnalysisWaitError,
   waitForAnalysis,
@@ -97,7 +97,7 @@ import type { PvMove } from '../../src/composables/board/use-pv-animation';
 const SENTINEL_EBISU: EbisuModel = { alpha: 4, beta: 4, t: 1 };
 
 function makeReviewCard(overrides: Partial<ReviewCard> = {}): ReviewCard {
-  return rememberCardIfAbsent({
+  return publishCardFixture({
     id: 1 as CardId,
     displayOrdinal: 1 as ReviewCard['displayOrdinal'],
     publicId: 'routing-card-1' as ReviewCard['publicId'],
