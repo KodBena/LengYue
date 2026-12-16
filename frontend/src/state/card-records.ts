@@ -265,6 +265,22 @@ export function rememberCardIfAbsent(card: ReviewCard): ReviewCard {
   return card;
 }
 
+/**
+ * The one construction boundary that can introduce the private queue brand.
+ * Contextual typing makes the brand field compiler-checked rather than cast.
+ */
+function makeCanonicalReviewQueue(
+  cardIds: readonly CardId[],
+  generation: WorkspaceGenerationCapability,
+): CanonicalReviewQueue {
+  const queue: CanonicalReviewQueue = {
+    cardIds: Object.freeze([...cardIds]),
+    workspaceGeneration: generation,
+    [canonicalReviewQueueBrand]: true,
+  };
+  return Object.freeze(queue);
+}
+
 /** Create the opaque queue value after verifying every identity has a canonical record. */
 export function canonicalReviewQueue(cardIds: readonly CardId[]): CanonicalReviewQueue {
   const generation = captureWorkspaceGeneration();
@@ -273,10 +289,7 @@ export function canonicalReviewQueue(cardIds: readonly CardId[]): CanonicalRevie
       throw new Error(`Cannot construct review queue: card ${cardId} has no canonical record.`);
     }
   }
-  return Object.freeze({
-    cardIds: Object.freeze([...cardIds]),
-    workspaceGeneration: generation,
-  }) as CanonicalReviewQueue;
+  return makeCanonicalReviewQueue(cardIds, generation);
 }
 
 /**
@@ -289,10 +302,7 @@ export function publishPrefetchedReviewQueue(cards: readonly ReviewCard[]): Cano
   if (!isWorkspaceGenerationCurrent(generation)) {
     throw new Error('Cannot publish prefetched review queue after workspace reset.');
   }
-  return Object.freeze({
-    cardIds: Object.freeze(cardIds),
-    workspaceGeneration: generation,
-  }) as CanonicalReviewQueue;
+  return makeCanonicalReviewQueue(cardIds, generation);
 }
 
 /** Replace the canonical record at an explicit authoritative mutation boundary. */
