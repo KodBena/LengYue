@@ -278,7 +278,7 @@
   "analysis.ownership.setReference": "将当前节点设为参考",
   "analysis.ownership.referenceUnset": "参考节点：未设置",
   "analysis.ownership.referenceUnavailable": "参考节点：不可用",
-  "analysis.ownership.referenceAt": "参考：棋盘 {board} · 第 {move} 手 · {node}"
+  "analysis.ownership.referenceAt": "参考：棋盘 {board} · 第 {move} 手 · {node}",
   "analysis.purge":                       "清除",
   "analysis.purgeTooltip":                "清除缓存",
   "analysis.confirmPurge":                "清除此棋盘所有调色板的所有分析数据?",

@@ -278,7 +278,7 @@
   "analysis.ownership.setReference": "現在のノードを参照に設定",
   "analysis.ownership.referenceUnset": "参照ノード: 未設定",
   "analysis.ownership.referenceUnavailable": "参照ノード: 利用不可",
-  "analysis.ownership.referenceAt": "参照: ボード {board} · 手数 {move} · {node}"
+  "analysis.ownership.referenceAt": "参照: ボード {board} · 手数 {move} · {node}",
   "analysis.purge":                       "削除",
   "analysis.purgeTooltip":                "キャッシュ削除",
   "analysis.confirmPurge":                "このボードの全パレットの分析データを削除しますか?",
