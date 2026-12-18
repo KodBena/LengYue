@@ -51,6 +51,7 @@ export type OwnershipProjectionUnavailableReason =
   | 'malformed-ownership-map';
 
 export type OwnershipProjection =
+  | { readonly kind: 'hidden' }
   | { readonly kind: 'absolute'; readonly cells: readonly OwnershipCell[] }
   | { readonly kind: 'delta'; readonly cells: readonly HeatmapCell[] }
   | { readonly kind: 'unavailable'; readonly reason: OwnershipProjectionUnavailableReason };
@@ -190,6 +191,8 @@ export function useOwnershipProjection(
   return computed<OwnershipProjection>(() => {
     const scope: OwnershipScope = store.session.ui.ownershipScope;
     if (scope === 'none') {
+      const layers = store.session.ui.overlayLayers.ownership;
+      if (!layers.continuous && !layers.dots && !layers.liveness) return { kind: 'hidden' };
       const current = readCurrent();
       return current.kind === 'available'
         ? { kind: 'absolute', cells: decodeBoardArray(current.value.values, current.value.boardSize) }

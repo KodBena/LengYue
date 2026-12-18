@@ -9,7 +9,8 @@
  */
 
 /** Which ownership-map facet is active; comparison facets replace the absolute map. */
-export type OwnershipScope = 'none' | 'last-move' | 'reference';
+export const OWNERSHIP_SCOPES = ['none', 'last-move', 'reference'] as const;
+export type OwnershipScope = typeof OWNERSHIP_SCOPES[number];
 
 export type StabilityMetricUnavailableReason =
   | 'window-not-open'

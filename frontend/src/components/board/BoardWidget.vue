@@ -48,67 +48,6 @@ const lastMovePoint = computed(() => {
   return currentNode?.move ?? null;
 });
 
-// Decoded ownership cells reactive to the active-palette hash and the
-// current node. Both the continuous and dots sub-modes consume this
-// list; the liveness sub-mode consumes its sibling `livenessCells`.
-const decodedOwnership = computed(() => {
-  const context = analysisViewContext.value;
-  if (context.kind !== 'ready') return null;
-  const packet = ledger.getRaw(context.rawKey, props.state.currentNodeId);
-  const raw = packet?.ownership;
-  if (!raw) return null;
-  return decodeBoardArray(raw, boardSize.value);
-});
-
-// Split into two variants because the continuous-mode shading
-// extends across occupied vertices (rendered as an underlay
-// INSIDE BoardDisplay's SVG, between hoshi and stones — the
-// stones occlude the underlay's centers while the corners remain
-// visible at the cell boundaries, giving the "spatial
-// continuity" reading of the engine's ownership map). The
-// dots-mode markers stay empty-only — discrete markers on
-// stones aren't a meaningful signal.
-const allOwnershipCells = computed(() => {
-  return decodedOwnership.value ?? [];
-});
-const emptyOwnershipCells = computed(() => {
-  const cells = decodedOwnership.value;
-  if (!cells) return [];
-  return cells.filter(({ x, y }) => !props.state.stones[`${x},${y}`]);
-});
-
-const continuousCells = computed(
-  () => store.session.ui.overlayLayers.ownership.continuous ? allOwnershipCells.value : [],
-);
-
-const dotsCells = computed(
-  () => store.session.ui.overlayLayers.ownership.dots ? emptyOwnershipCells.value : [],
-);
-
-// Stone-position cells where the engine's predicted owner disagrees
-// with the stone's own colour. The encoded `value` is the raw
-// ownership reading — its sign already addresses the colorMap toward
-// the *opposing* colour (positive ownership = white-tint over a black
-// stone; negative ownership = black-tint over a white stone).
-const livenessCells = computed(() => {
-  if (!store.session.ui.overlayLayers.ownership.liveness) return [];
-  const cells = decodedOwnership.value;
-  if (!cells) return [];
-  // Liveness threshold sourced from the registry leaf promoted in
-  // the knob-registry Phase 6 magic-literals sweep (was a hardcoded
-  // `LIVENESS_THRESHOLD = 0.3` const). Below this magnitude the
-  // engine is genuinely undecided about the region; the highlight
-  // would flicker as packets arrive. Drives via the
-  // `display.liveness-threshold` KnobDecl.
-  const livenessThreshold = store.profile.settings.appearance.livenessThreshold;
-  return cells.filter(({ x, y, value }) => {
-    const stone = props.state.stones[`${x},${y}`];
-    if (!stone) return false;
-    return (stone === 'B' && value > livenessThreshold)
-        || (stone === 'W' && value < -livenessThreshold);
-  });
-});
-
 const currentMoveNumber = computed(() => {
   let count = 0;
   // Tightened from `string | null` to `NodeId | null`. The walk starts

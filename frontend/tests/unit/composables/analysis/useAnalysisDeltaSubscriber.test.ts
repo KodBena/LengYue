@@ -5,7 +5,7 @@
  *
  * License: Public Domain (The Unlicense)
  */
-import { effectScope, nextTick, ref } from 'vue';
+import { effectScope, nextTick, ref, watchEffect } from 'vue';
 import { describe, expect, it } from 'vitest';
 import {
   resolveAnalysisDeltaPair,
@@ -14,6 +14,7 @@ import {
 } from '../../../../src/composables/analysis/useAnalysisDeltaSubscriber';
 import type { RawKey } from '../../../../src/types/ids';
 
+// Test-only brand mints: unique fixture literals stand in for factory-issued RawKeys.
 const keyA = 'raw-a' as RawKey;
 const keyB = 'raw-b' as RawKey;
 
@@ -64,9 +65,9 @@ describe('useAnalysisDeltaSubscriber', () => {
         () => ({ kind: 'available', rawKey: key.value, value: current.value }),
         () => ({ kind: 'available', rawKey: key.value, value: reference.value }),
       );
-      // Keep the computed live through a consumer effect.
-      const consume = () => { result = pair.value; };
-      consume();
+      // The consumer effect is the subscription witness; a direct one-off
+      // read would not observe later ledger-source changes.
+      watchEffect(() => { result = pair.value; });
       current.value = 5;
     });
     await nextTick();
