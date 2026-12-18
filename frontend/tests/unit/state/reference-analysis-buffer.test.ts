@@ -1,0 +1,33 @@
+/**
+ * tests/unit/state/reference-analysis-buffer.test.ts
+ *
+ * The reference buffer owns a reactive node identity, never an analysis packet.
+ *
+ * License: Public Domain (The Unlicense)
+ */
+import { describe, expect, it } from 'vitest';
+import {
+  clearReferenceNode,
+  selectedReferenceNode,
+  setReferenceNode,
+} from '../../../src/state/reference-analysis-buffer';
+import type { BoardId, NodeId } from '../../../src/types/ids';
+
+const boardId = 'board-616' as BoardId;
+const nodeId = 'node-616' as NodeId;
+
+describe('reference-analysis-buffer', () => {
+  it('replaces its node identity reactively', () => {
+    clearReferenceNode();
+    expect(selectedReferenceNode.value).toBeNull();
+    setReferenceNode({ boardId, nodeId });
+    expect(selectedReferenceNode.value).toEqual({ boardId, nodeId });
+  });
+
+  it('stores no packet payload and clears explicitly', () => {
+    setReferenceNode({ boardId, nodeId });
+    expect(Object.keys(selectedReferenceNode.value ?? {}).sort()).toEqual(['boardId', 'nodeId']);
+    clearReferenceNode();
+    expect(selectedReferenceNode.value).toBeNull();
+  });
+});
