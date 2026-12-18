@@ -88,7 +88,7 @@ describe('ownership visual transfer functions', () => {
     const suppressed = ownershipDeltaStyle(-0.4, deltaPolicy, {
       kind: 'same-direction-as-current', currentOwnership: 0.8,
     });
-    expect(allowed.opacity).toBe(ownershipSignalOpacity(-0.4, policy));
+    expect(allowed.opacity).toBe(ownershipSignalOpacity(-0.4, deltaPolicy));
     expect(suppressed.opacity).toBe(0);
     expect(suppressed.fill).toBe(allowed.fill);
     expect(suppressed.fill).toBe(ownershipDeltaRamp(-0.4));

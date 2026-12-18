@@ -159,6 +159,7 @@ const ownershipOpacityPolicy = computed(() => ({
   deadband: store.profile.settings.appearance.ownershipDeadbandThreshold,
   ceiling: store.profile.settings.appearance.ownershipOpacityCeiling,
 }));
+const deltaOpacityPolicy = computed(() => ownershipDeltaOpacityPolicy(ownershipOpacityPolicy.value));
 
 const dotsOwnershipCells = computed(() => {
   const projection = ownershipProjection.value;
@@ -186,7 +187,7 @@ const renderedUnderlayCells = computed(() => {
       const point = toSVG(x, y);
       const style = ownershipDeltaStyle(
         value,
-        ownershipDeltaOpacityPolicy(ownershipOpacityPolicy.value),
+        deltaOpacityPolicy.value,
         conservativeDelta
           ? { kind: 'same-direction-as-current', currentOwnership }
           : { kind: 'unrestricted' },
