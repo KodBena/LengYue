@@ -390,6 +390,8 @@ describe('ownership comparison keybindings', () => {
     action.handler();
     expect(store.session.ui.ownershipScope).toBe('reference');
     action.handler();
+    expect(store.session.ui.ownershipScope).toBe('smart');
+    action.handler();
     expect(store.session.ui.ownershipScope).toBe('none');
   });
 
