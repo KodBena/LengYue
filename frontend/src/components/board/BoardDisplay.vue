@@ -14,11 +14,21 @@ import {
 import { boardGeometry, boardPointFromTopOrigin, gridLines } from '../../engine/board-geometry';
 
 import { computeGhostStone } from '../../composables/board/ghost-stone';
-import type { StoneColor, Move, Point } from '../../types';
-import type { HeatmapCell, HeatmapStyle } from './BoardHeatmapOverlay.vue';
+import type { StoneColor, Move, Point, BoardAnalysisViewContext, BoardId, NodeId, GameNode } from '../../types';
+import { useOwnershipProjection } from '../../composables/board/useOwnershipProjection';
+import {
+  ownershipAbsoluteStyle,
+  ownershipDeltaStyle,
+  ownershipLivenessStyle,
+} from '../../engine/ownership-delta';
+import { store } from '../../store';
 
 const props = withDefaults(defineProps<{
   size?: number;
+  boardId: BoardId;
+  currentNodeId: NodeId;
+  nodes: Record<NodeId, GameNode>;
+  analysisViewContext: BoardAnalysisViewContext;
   stones: Record<string, StoneColor>;
   lastMove?: Move | null;
   showLabels?: boolean;
@@ -30,18 +40,6 @@ const props = withDefaults(defineProps<{
   // the prop entirely rather than passing an empty map; keeps
   // the v-if reactive without an extra props comparison.
   moveNumbers?: Record<string, number>;
-  // Optional ownership-shading underlay. When provided, the cells
-  // render as cell-sized translucent squares INSIDE the SVG,
-  // between the hoshi and stones layers — so stones naturally
-  // occlude the underlay's centers while the corners remain
-  // visible at cell boundaries, giving the "spatial continuity"
-  // reading of the engine's ownership map. The caller
-  // (BoardWidget) feeds the same colour-map function it would
-  // pass to a standalone BoardHeatmapOverlay; the two paths
-  // share the `HeatmapCell` / `HeatmapStyle` types so the call-
-  // site contract is one-for-one with the overlay component.
-  underlayCells?: readonly HeatmapCell[];
-  underlayColorMap?: HeatmapStyle;
   // Setup-toolkit triangle marks (SGF `TR`) for the current node.
   // Deliberately the only markup shape rendered today (ledger rows
   // 603/604's skeleton scope) — a square/circle/label renderer is the
@@ -83,6 +81,14 @@ const emit = defineEmits<{
 const uid = Math.random().toString(36).substring(2, 6);
 
 const boardSize = computed(() => props.size ?? 19);
+// The renderer is the owner of the only packet-rate ownership subscription (ADR-0010).
+// Its parent passes only the structural board/node identity and canonical read context.
+const ownershipProjection = useOwnershipProjection(
+  () => props.boardId,
+  () => props.currentNodeId,
+  () => props.nodes,
+  () => props.analysisViewContext,
+);
 
 // Inner-board geometry from the shared SSOT (src/engine/board-geometry.ts).
 // `pad` is the inset within the playable area from the area edge to the
@@ -146,6 +152,59 @@ function toSVG(bx: number, by: number): { x: number; y: number } {
   // coordinates.
   return geo.value.toSVG({ x: bx, y: by });
 }
+// Absolute ownership and normalized delta share this opacity transfer.
+// Their hue ramps remain separate, named and replaceable pure functions.
+const ownershipOpacityPolicy = computed(() => ({
+  deadband: store.profile.settings.appearance.ownershipDeadbandThreshold,
+  ceiling: store.profile.settings.appearance.ownershipOpacityCeiling,
+}));
+
+const continuousOwnershipCells = computed(() => {
+  const projection = ownershipProjection.value;
+  if (projection.kind === 'delta') return projection.cells;
+  if (projection.kind === 'absolute' && store.session.ui.overlayLayers.ownership.continuous) {
+    return projection.cells;
+  }
+  return [];
+});
+
+const dotsOwnershipCells = computed(() => {
+  const projection = ownershipProjection.value;
+  if (projection.kind !== 'absolute' || !store.session.ui.overlayLayers.ownership.dots) return [];
+  return projection.cells.filter(({ x, y }) => !props.stones[x + ',' + y]);
+});
+
+const livenessOwnershipCells = computed(() => {
+  const projection = ownershipProjection.value;
+  if (projection.kind !== 'absolute' || !store.session.ui.overlayLayers.ownership.liveness) return [];
+  const threshold = store.profile.settings.appearance.livenessThreshold;
+  return projection.cells.filter(({ x, y, value }) => {
+    const stone = props.stones[x + ',' + y];
+    if (!stone) return false;
+    return (stone === 'B' && value > threshold) || (stone === 'W' && value < -threshold);
+  });
+});
+
+// Project each cell to its final SVG geometry/style once per ledger update.
+const renderedUnderlayCells = computed(() => continuousOwnershipCells.value.map(({ x, y, value }) => {
+  const point = toSVG(x, y);
+  const style = ownershipProjection.value.kind === 'delta'
+    ? ownershipDeltaStyle(value, ownershipOpacityPolicy.value)
+    : ownershipAbsoluteStyle(value, ownershipOpacityPolicy.value);
+  return { key: 'under-' + x + ',' + y, x: point.x, y: point.y, fill: style.fill, opacity: style.opacity };
+}));
+
+const renderedDots = computed(() => dotsOwnershipCells.value.map(({ x, y, value }) => {
+  const point = toSVG(x, y);
+  const style = ownershipAbsoluteStyle(value, ownershipOpacityPolicy.value);
+  return { key: 'dot-' + x + ',' + y, x: point.x, y: point.y, fill: style.fill, opacity: style.opacity };
+}));
+
+const renderedLiveness = computed(() => livenessOwnershipCells.value.map(({ x, y, value }) => {
+  const point = toSVG(x, y);
+  const style = ownershipLivenessStyle(value);
+  return { key: 'live-' + x + ',' + y, x: point.x, y: point.y, fill: style.fill, opacity: style.opacity };
+}));
 
 // Triangle-mark polygon points, computed per stone-radius so the mark
 // scales with board size like every other geometry primitive here.
@@ -317,26 +376,20 @@ const ghostStone = computed(() =>
         fill="#222"
       />
 
-      <!-- 3b-bis. Ownership-shading underlay. Cell-sized squares
-           (half-extent = cell/2, so each square exactly tiles its
-           intersection's box) drawn BEFORE the stones so the stones
-           paint over the underlay's centers. The four corners of
-           each underlay square remain visible at the cell boundaries
-           — the result is a continuous ownership-tint shading
-           interrupted only by the stone discs themselves. -->
-      <g v-if="underlayCells && underlayColorMap && underlayCells.length > 0">
+      <!-- Ownership is a display facet. Its packet-rate projection is sourced in this leaf;
+           the fill remains beneath stones, preserving the original spatial continuity. -->
+      <g v-if="renderedUnderlayCells.length">
         <rect
-          v-for="ucell in underlayCells"
-          :key="`under-${ucell.x},${ucell.y}`"
-          :x="toSVG(ucell.x, ucell.y).x - cell / 2"
-          :y="toSVG(ucell.x, ucell.y).y - cell / 2"
+          v-for="ucell in renderedUnderlayCells"
+          :key="ucell.key"
+          :x="ucell.x - cell / 2"
+          :y="ucell.y - cell / 2"
           :width="cell"
           :height="cell"
-          :fill="underlayColorMap(ucell.value).fill"
-          :opacity="underlayColorMap(ucell.value).opacity"
+          :fill="ucell.fill"
+          :opacity="ucell.opacity"
         />
       </g>
-
       <!-- 3c. Stones -->
       <g v-for="stone in stoneList" :key="stone.key" v-memo="[stone.color, stone.x, stone.y]">
         <circle
@@ -423,6 +476,30 @@ const ghostStone = computed(() =>
         </template>
       </g>
 
+      <!-- The dots and liveness modes are absolute-map-only. Comparison scopes
+           select the continuous diverging facet instead, never both at once. -->
+      <g v-if="renderedDots.length">
+        <circle
+          v-for="marker in renderedDots"
+          :key="marker.key"
+          :cx="marker.x"
+          :cy="marker.y"
+          :r="cell * 0.3"
+          :fill="marker.fill"
+          :opacity="marker.opacity"
+        />
+      </g>
+      <g v-if="renderedLiveness.length">
+        <circle
+          v-for="marker in renderedLiveness"
+          :key="marker.key"
+          :cx="marker.x"
+          :cy="marker.y"
+          :r="cell * 0.13"
+          :fill="marker.fill"
+          :opacity="marker.opacity"
+        />
+      </g>
       <!-- 3f. Setup-toolkit triangle marks (SGF `TR`, current node
            only). Stroke-only outline so it reads over both an empty
            point and an occupied one; pointer-events disabled so the
