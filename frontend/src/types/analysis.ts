@@ -8,6 +8,16 @@
  * License: Public Domain (The Unlicense).
  */
 
+/** Which ownership-map facet is active; comparison facets replace the absolute map. */
+export const OWNERSHIP_SCOPES = ['none', 'last-move', 'reference', 'smart'] as const;
+export type OwnershipScope = typeof OWNERSHIP_SCOPES[number];
+
+/** Raw ownership-difference domain used by Smart mode and its scalar knob. */
+export const OWNERSHIP_DELTA_THRESHOLD_RANGE = [0, 2] as const;
+
+/** Five percentage points in normalized ownership, expressed before /2. */
+export const DEFAULT_OWNERSHIP_DELTA_THRESHOLD = 0.1;
+
 export type StabilityMetricUnavailableReason =
   | 'window-not-open'
   | 'no-anchor-value-at-v-term'

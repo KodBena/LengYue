@@ -30,6 +30,7 @@ import type {
 import type { BoardState } from '../types/game';
 import type { EngineState } from '../types/engine';
 import type { AnalysisEnvironment } from '../types/analysis-env';
+import type { OwnershipScope } from '../types/analysis';
 import type { KnobRegistry } from '../types/knobs';
 import type { CardSet, ReviewSessionData } from '../types/cards';
 import type { QeuboBookmark } from '../types/qeubo';
@@ -795,6 +796,10 @@ export interface UISession {
   // composable's hard-coded fallback remains as a safety net for
   // unconfigured callers.
   pvAnimation: PvAnimationSettings;
+  /** Active ownership-map facet; Smart selects a facet from PV agreement and delta magnitude. */
+  ownershipScope: OwnershipScope;
+  /** Raw (pre-normalization) L-infinity cutoff for the Smart ownership facet; bounded by its display KnobDecl. */
+  ownershipDeltaThreshold: number;
   // Per-metric board overlays. Each metric carries its own set of
   // orthogonal sub-toggles describing the visual mode(s) the user
   // wants applied to that data; multiple sub-modes may be

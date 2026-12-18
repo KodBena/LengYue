@@ -172,6 +172,7 @@ export type {
 
 // ── Per-turn analysis result values ────────────────────────────────────────────
 export type {
+  OwnershipScope,
   StabilityMetricUnavailableReason,
   StabilityAnchorUnavailableReason,
   StabilityMetricAnchor,

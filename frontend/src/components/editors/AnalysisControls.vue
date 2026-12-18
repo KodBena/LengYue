@@ -4,7 +4,8 @@
  * Per-board analysis control surface — engine status, palette
  * picker, ledger purge, server-side bundle persistence
  * (Save / Discard with reactive summary subtitle), move-filter
- * threshold, and the AnalysisDashboard chart cluster.
+ * threshold, and the AnalysisDashboard chart cluster. Ownership
+ * facet selection lives in the board status bar beside move navigation.
  *
  * License: Public Domain (The Unlicense)
  */
@@ -24,7 +25,6 @@ const dialogs = useAppDialogs();
 const props = defineProps<{ boardId: BoardId; }>();
 const persist = useAnalysisPersistence(() => props.boardId);
 const palettes = computed(() => store.profile.settings.engine.katago.analysis_env.palettes);
-
 // ── Owner-routed v-model targets ──────────────────────────────────────────
 //
 // The five profile-settings leaves this editor binds were template

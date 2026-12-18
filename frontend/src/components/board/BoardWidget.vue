@@ -5,69 +5,18 @@
 <script setup lang="ts">
 import { computed, ref, toRaw } from 'vue';
 import BoardDisplay from './BoardDisplay.vue';
-import BoardHeatmapOverlay from './BoardHeatmapOverlay.vue';
 import BoardVariationsOverlay from './BoardVariationsOverlay.vue';
 import BoardDeltaAnnotation from './BoardDeltaAnnotation.vue';
 import BoardStencilCoverOverlay from './BoardStencilCoverOverlay.vue';
 import MoveSuggestions from './MoveSuggestions.vue';
 import { useBoardAnalysisViewContext } from '../../composables/board/useBoardAnalysisViewContext';
 import type { BoardState, NodeId, GameNode } from '../../types';
-import { getBoardSize, decodeBoardArray } from '../../engine/util';
+import { getBoardSize } from '../../engine/util';
 import { useScopedScroll } from '../../composables/useScopedScroll';
 import { useNavigation } from '../../composables/useNavigation';
 import { useSetupTools } from '../../composables/board/useSetupTools';
 import { findPlacementOnActivePath } from '../../engine/navigator';
 import { store } from '../../store';
-import { ledger } from '../../state/analysis-ledger';
-
-// ── Ownership overlay glue ───────────────────────────────────────────────────
-// KataGo's `ownership` field comes back length size² in row-major order.
-// The project follows KataGo's default convention: positive values
-// indicate the *white* player expects to own that point; negative
-// indicate black. Empirically verified against the live engine.
-//
-// The colorMap is shared across all three ownership sub-modes
-// (continuous fill, discrete dots, stone liveness). For the liveness
-// case, the call site encodes the disagreement-magnitude as a signed
-// value — sign carries the opposing-stone colour, magnitude carries
-// the confidence of the disagreement — and this same map paints it.
-function ownershipColor(v: number): { fill: string; opacity: number } {
-  const mag = Math.abs(v);
-  // Dead-band threshold sourced from the registry leaf promoted in
-  // the knob-registry Phase 6 magic-literals sweep (was a hardcoded
-  // 0.05 literal). Below this magnitude the ownership signal is too
-  // weak to render — paints transparent to prevent flicker as the
-  // engine's confidence wavers around 0. Drives via the
-  // `display.ownership-deadband-threshold` KnobDecl.
-  const deadband = store.profile.settings.appearance.ownershipDeadbandThreshold;
-  if (mag < deadband) return { fill: 'transparent', opacity: 0 };
-  // Ownership overlay ceiling — sourced from the registry leaf
-  // promoted in knob-registry Phase 3a (was a hardcoded 0.55 here
-  // and at the magnitude multiplier; both still pull from the same
-  // leaf so the "signal tops out at the same value it scales by"
-  // coupling is preserved). The leaf is reactive — reads during
-  // render trigger re-render on slider drag through the
-  // `display.ownership-opacity-ceiling` KnobDecl.
-  const ceiling = store.profile.settings.appearance.ownershipOpacityCeiling;
-  return {
-    fill: v > 0 ? '#fff' : '#000',
-    opacity: Math.min(ceiling, mag * ceiling),
-  };
-}
-
-// Liveness marker uses the conventional small-opposing-coloured-dot
-// rendering inside the stone (Lizzie / KaTrain / Sabaki convention).
-// The threshold filter at the call site has already gated to confident
-// disagreement, so a flat near-opaque fill reads cleanly without the
-// magnitude-modulated opacity that the territory overlays use.
-function livenessColor(v: number): { fill: string; opacity: number } {
-  // magic-literal: 0.95 liveness opacity — band-3 Go-bound visualization
-  // decision. Higher than ownershipColor's ceiling because liveness
-  // markers have already passed the registry-driven liveness-threshold
-  // gate in `livenessCells` below, so the rendering can be near-opaque
-  // without the magnitude-modulated fade territory overlays use.
-  return { fill: v > 0 ? '#fff' : '#000', opacity: 0.95 };
-}
 
 const props = defineProps<{
   state: BoardState;
@@ -97,67 +46,6 @@ const analysisViewContext = useBoardAnalysisViewContext(() => props.state.id);
 const lastMovePoint = computed(() => {
   const currentNode = props.state.nodes[props.state.currentNodeId];
   return currentNode?.move ?? null;
-});
-
-// Decoded ownership cells reactive to the active-palette hash and the
-// current node. Both the continuous and dots sub-modes consume this
-// list; the liveness sub-mode consumes its sibling `livenessCells`.
-const decodedOwnership = computed(() => {
-  const context = analysisViewContext.value;
-  if (context.kind !== 'ready') return null;
-  const packet = ledger.getRaw(context.rawKey, props.state.currentNodeId);
-  const raw = packet?.ownership;
-  if (!raw) return null;
-  return decodeBoardArray(raw, boardSize.value);
-});
-
-// Split into two variants because the continuous-mode shading
-// extends across occupied vertices (rendered as an underlay
-// INSIDE BoardDisplay's SVG, between hoshi and stones — the
-// stones occlude the underlay's centers while the corners remain
-// visible at the cell boundaries, giving the "spatial
-// continuity" reading of the engine's ownership map). The
-// dots-mode markers stay empty-only — discrete markers on
-// stones aren't a meaningful signal.
-const allOwnershipCells = computed(() => {
-  return decodedOwnership.value ?? [];
-});
-const emptyOwnershipCells = computed(() => {
-  const cells = decodedOwnership.value;
-  if (!cells) return [];
-  return cells.filter(({ x, y }) => !props.state.stones[`${x},${y}`]);
-});
-
-const continuousCells = computed(
-  () => store.session.ui.overlayLayers.ownership.continuous ? allOwnershipCells.value : [],
-);
-
-const dotsCells = computed(
-  () => store.session.ui.overlayLayers.ownership.dots ? emptyOwnershipCells.value : [],
-);
-
-// Stone-position cells where the engine's predicted owner disagrees
-// with the stone's own colour. The encoded `value` is the raw
-// ownership reading — its sign already addresses the colorMap toward
-// the *opposing* colour (positive ownership = white-tint over a black
-// stone; negative ownership = black-tint over a white stone).
-const livenessCells = computed(() => {
-  if (!store.session.ui.overlayLayers.ownership.liveness) return [];
-  const cells = decodedOwnership.value;
-  if (!cells) return [];
-  // Liveness threshold sourced from the registry leaf promoted in
-  // the knob-registry Phase 6 magic-literals sweep (was a hardcoded
-  // `LIVENESS_THRESHOLD = 0.3` const). Below this magnitude the
-  // engine is genuinely undecided about the region; the highlight
-  // would flicker as packets arrive. Drives via the
-  // `display.liveness-threshold` KnobDecl.
-  const livenessThreshold = store.profile.settings.appearance.livenessThreshold;
-  return cells.filter(({ x, y, value }) => {
-    const stone = props.state.stones[`${x},${y}`];
-    if (!stone) return false;
-    return (stone === 'B' && value > livenessThreshold)
-        || (stone === 'W' && value < -livenessThreshold);
-  });
 });
 
 const currentMoveNumber = computed(() => {
@@ -293,39 +181,25 @@ function onShiftClick(x: number, y: number) {
   <div ref="containerRef" class="board-widget-container">
     <BoardDisplay
       :size="boardSize"
+      :board-id="state.id"
+      :current-node-id="state.currentNodeId"
+      :nodes="state.nodes"
+      :analysis-view-context="analysisViewContext"
       :stones="state.stones"
       :last-move="lastMovePoint"
       :show-labels="true"
       :move-numbers="moveNumbersByCoord"
-      :underlay-cells="continuousCells"
-      :underlay-color-map="ownershipColor"
       :triangles="triangleMarks"
       :ghost-stone-enabled="store.session.ui.showGhostStone"
       :turn="state.turn"
       @click="onBoardClick"
       @shift-click="onShiftClick"
     />
-    <BoardHeatmapOverlay
-      v-if="dotsCells.length > 0"
-      :cells="dotsCells"
-      :size="boardSize"
-      :color-map="ownershipColor"
-      shape="disc"
-      :scale="0.3"
-    />
-    <BoardHeatmapOverlay
-      v-if="livenessCells.length > 0"
-      :cells="livenessCells"
-      :size="boardSize"
-      :color-map="livenessColor"
-      shape="disc"
-      :scale="0.13"
-    />
     <!-- Leaf-sourced raw-ledger annotation (ADR-0010): the parent passes
          only nav-rate identity/geometry and the PV-preview suppression flag.
          Packet-rate stencilCover reads stay inside the leaf. -->
     <BoardStencilCoverOverlay
-      v-if="store.session.ui.overlayLayers.ownership.stencilCover"
+      v-if="store.session.ui.ownershipScope === 'none' && store.session.ui.overlayLayers.ownership.stencilCover"
       :current-node-id="state.currentNodeId"
       :size="boardSize"
       :analysis-view-context="analysisViewContext"

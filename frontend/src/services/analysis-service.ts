@@ -836,7 +836,7 @@ export class AnalysisService {
     // Computation is independent of overlay visibility: request source maps
     // whenever the profile setting is enabled and this proxy advertises it.
     const needsOwnership = ownershipModes.continuous || ownershipModes.dots || ownershipModes.liveness
-      || stencilCoverAvailable;
+      || stencilCoverAvailable || store.session.ui.ownershipScope !== 'none';
     // Replay-cache flags are user-controlled via the registry editor;
     // read fresh on each call so a registry-edit-then-restart picks up
     // the new value immediately. Schema-version 14 surfaced these.
@@ -1099,7 +1099,7 @@ export class AnalysisService {
     // Computation is independent of overlay visibility: request source maps
     // whenever the profile setting is enabled and this proxy advertises it.
     const needsOwnership = ownershipModes.continuous || ownershipModes.dots || ownershipModes.liveness
-      || stencilCoverAvailable;
+      || stencilCoverAvailable || store.session.ui.ownershipScope !== 'none';
     const cacheFlags = {
       cache: store.profile.settings.engine.katago.cache,
       lookup_cache: store.profile.settings.engine.katago.lookup_cache,

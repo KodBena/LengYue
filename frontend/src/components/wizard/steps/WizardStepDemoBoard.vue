@@ -33,10 +33,9 @@
  * The five sliders are the registry's first five scalar
  * (`inputs.length === 1`) KnobDecls IN ASCENDING PRIORITY ORDER —
  * verified directly against `store/defaults.ts`'s `knobs` object
- * (priorities 0/10/20/30/40), the same ordering
- * `ToolbarSliderPopover.vue` renders. That order differs from the
- * commission text's listed order (which put hue-offset third); the
- * registry is the source of truth and is what's reused here.
+ * (priorities 0/10/20/25/30), the same ordering
+ * `ToolbarSliderPopover.vue` renders. Smart ownership's cutoff occupies
+ * the fourth slot; hue-offset follows after the five-slider boundary.
  *
  * ── THE LIVE PV-FEEDBACK MECHANISM (found, not assumed) ──────────
  * `BoardWidget.vue` mounts the real `MoveSuggestions.vue` whenever
@@ -82,8 +81,8 @@ const FIRST_FIVE_KNOB_IDS: readonly KnobId[] = [
   'display.move-filter-threshold' as KnobId, // KnobId brand mint: static registry-key literal
   'display.ownership-opacity-ceiling' as KnobId, // KnobId brand mint: static registry-key literal
   'display.ownership-deadband-threshold' as KnobId, // KnobId brand mint: static registry-key literal
+  'display.ownership-delta-threshold' as KnobId, // KnobId brand mint: static registry-key literal
   'display.liveness-threshold' as KnobId, // KnobId brand mint: static registry-key literal
-  'display.hue-offset' as KnobId, // KnobId brand mint: static registry-key literal
 ];
 
 const showMoveSuggestions = computed({

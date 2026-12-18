@@ -1,6 +1,6 @@
 <!--
   src/components/board/StatusBar.vue
-  Purely presentational game status bar. Engine info (version,
+  Board-adjacent game status controls and readouts. Engine info (version,
   model, telemetry) lives in ToolbarEngineControls/ToolbarEngineMetrics
   (M2 stage B2b boot-restoration wiring split the retired
   ToolbarEngineCluster into these — `.claude/dispatch-reports/lyt-boot-
@@ -17,9 +17,9 @@
   into I_board because StatusBar already carries both an info readout
   and action buttons internally), so board-scoped navigation joins the
   board-scoped action row it already reserves rather than opening a
-  third band. No new component, no new wiring beyond mounting the
-  existing `ToolbarMoveNav.vue` (unchanged, still wired to the same
-  `useNavigation()` actions the keybindings dispatch).
+  third band. The ownership-scope selector and reference action live
+  immediately before that cluster, keeping comparison configuration
+  with the board controls rather than in the analysis panel.
 
   Player-color indicators. Each player name carries a small
   filled stone-chip (black disc for the SGF `PB` player, white
@@ -39,11 +39,14 @@
 import { computed, onMounted, onUnmounted, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import type { StoneColor, BoardState, GameNode, NodeId } from '../../types';
+import { OWNERSHIP_SCOPES } from '../../types/analysis';
 import ToolbarMoveNav from '../chrome/ToolbarMoveNav.vue';
 import { useTransientHint } from '../../composables/useTransientHint';
 import { useSetupTools, SETUP_TOOL_LABEL_KEYS } from '../../composables/board/useSetupTools';
 import { useDeferredContainerBreakpoint } from '../../composables/chrome/useDeferredContainerBreakpoint';
-import { store, touchSession } from '../../store';
+import { boardsById, store, touchSession } from '../../store';
+import { getPath } from '../../engine/navigator';
+import { selectedReferenceNode, setReferenceNode } from '../../state/reference-analysis-buffer';
 import { getRulesetResolution } from '../../engine/util';
 import { RULESET_NAMES, type RulesetName } from '../../engine/rulesets';
 import { komiDomainStep } from '../../engine/katago/komi-calibration';
@@ -178,6 +181,66 @@ function toggleStoneMoveNumbers(): void {
   touchSession();
 }
 
+/** Scope parser is the DOM boundary: only members of the closed domain are accepted. */
+function onOwnershipScopeChange(event: Event): void {
+  const target = event.currentTarget;
+  if (!(target instanceof HTMLSelectElement)) return;
+  const nextScope = OWNERSHIP_SCOPES.find(scope => scope === target.value);
+  if (!nextScope) return;
+  store.session.ui.ownershipScope = nextScope;
+  touchSession();
+}
+
+function setCurrentNodeAsOwnershipReference(): void {
+  setReferenceNode({
+    boardId: props.board.id,
+    nodeId: props.board.currentNodeId,
+  });
+}
+
+const ownershipReference = computed(() => {
+  const reference = selectedReferenceNode.value;
+  if (!reference) return { kind: 'unset' } as const;
+
+  const board = boardsById.value[reference.boardId];
+  if (!board || !board.nodes[reference.nodeId]) {
+    return { kind: 'unavailable' } as const;
+  }
+
+  const path = getPath(board.nodes, reference.nodeId);
+  const referenceMoveNumber = path.reduce(
+    (count, nodeId) => count + (board.nodes[nodeId].move !== null ? 1 : 0),
+    0,
+  );
+  return {
+    kind: 'available' as const,
+    boardNumber: store.boards.findIndex(candidate => candidate.id === reference.boardId) + 1,
+    moveNumber: referenceMoveNumber,
+    nodeId: reference.nodeId,
+  };
+});
+
+const ownershipReferenceSummary = computed(() => {
+  const reference = ownershipReference.value;
+  if (reference.kind === 'unset') return t('statusBar.ownershipReferenceUnset');
+  if (reference.kind === 'unavailable') return t('statusBar.ownershipReferenceUnavailable');
+  return t('statusBar.ownershipReferenceAt', {
+    board: reference.boardNumber,
+    move: reference.moveNumber,
+  });
+});
+
+const ownershipReferenceTitle = computed(() => {
+  const reference = ownershipReference.value;
+  if (reference.kind === 'unset') return t('statusBar.ownershipReferenceUnset');
+  if (reference.kind === 'unavailable') return t('statusBar.ownershipReferenceUnavailable');
+  return t('statusBar.ownershipReferenceTitle', {
+    board: reference.boardNumber,
+    move: reference.moveNumber,
+    node: reference.nodeId.slice(0, 8),
+  });
+});
+
 interface StatusMetadata {
   readonly blackName: string;
   readonly whiteName: string;
@@ -301,9 +364,37 @@ const moveNumber = computed((): number => {
     :class="{ 'status-bar--narrow': statusBarNarrow, 'status-bar--ultra-narrow': statusBarUltraNarrow }"
   >
     <div class="status-left">
+      <!-- The ownership facet belongs with board controls, directly before move navigation. -->
+      <div class="ownership-scope-control" data-testid="ownership-scope-control">
+        <label class="ownership-scope-label" for="ownership-scope-select">{{ $t('statusBar.ownershipLabel') }}</label>
+        <select
+          id="ownership-scope-select"
+          class="ownership-scope-select"
+          data-testid="ownership-scope-select"
+          :value="store.session.ui.ownershipScope"
+          :title="$t('statusBar.ownershipScopeTitle')"
+          @change="onOwnershipScopeChange"
+        >
+          <option value="none">{{ $t('statusBar.ownershipScope.none') }}</option>
+          <option value="last-move">{{ $t('statusBar.ownershipScope.lastMove') }}</option>
+          <option value="reference">{{ $t('statusBar.ownershipScope.reference') }}</option>
+          <option value="smart">{{ $t('statusBar.ownershipScope.smart') }}</option>
+        </select>
+        <button
+          class="ownership-reference-btn"
+          data-testid="ownership-reference-button"
+          :title="$t('statusBar.ownershipSetReferenceTitle')"
+          :aria-label="$t('statusBar.ownershipSetReferenceTitle')"
+          @click="setCurrentNodeAsOwnershipReference"
+        >{{ $t('statusBar.ownershipSetReference') }}</button>
+        <span
+          class="ownership-reference-summary"
+          data-testid="ownership-reference-summary"
+          :title="ownershipReferenceTitle"
+        >{{ ownershipReferenceSummary }}</span>
+      </div>
       <!-- Move-navigation cluster (item 1, see header comment above) —
-           leftmost, board-adjacent, genre position (Sabaki/KaTrain/
-           Lizzie: |< < > >| sits directly under/beside the board). -->
+           follows the ownership configuration in the board-adjacent control order. -->
       <ToolbarMoveNav />
       <!-- M8(b): persistent setup-mode indicator. Opaque chip (no
            translucent overlay — standing ruling), visible for as long
@@ -458,6 +549,71 @@ const moveNumber = computed((): number => {
    inside a box that was never allowed to grow. */
 .status-left  { display: flex; flex: 1 1 auto; gap: var(--space-medium); align-items: center; min-width: 0; }
 .status-right { display: flex; gap: var(--space-medium); align-items: center; flex-shrink: 0; }
+
+/* Ownership-scope controls are permanent board chrome, not an analysis-panel-only
+   setting. The selector stays visible in both responsive tiers; reference
+   detail/action yield only at ultra-narrow widths, where the existing 'a'
+   keybinding remains available. All pointer controls share the bar's G30
+   height anchor. */
+.ownership-scope-control {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-tight);
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+.ownership-scope-label {
+  color: var(--text-disabled);
+  font-size: var(--text-body);
+  white-space: nowrap;
+}
+.ownership-scope-select {
+  box-sizing: border-box;
+  min-width: 84px;
+  min-height: var(--control-height-min);
+  max-width: 112px;
+  padding: 1px 3px;
+  background: transparent;
+  border: 1px solid var(--border-3);
+  border-radius: var(--radius-default);
+  color: var(--text-0);
+  font-size: var(--text-body);
+  font-family: inherit;
+}
+.ownership-scope-select:focus-visible,
+.ownership-reference-btn:focus-visible {
+  outline: 2px solid var(--accent-primary);
+  outline-offset: 2px;
+}
+.ownership-reference-btn {
+  box-sizing: border-box;
+  min-width: var(--control-height-min);
+  min-height: var(--control-height-min);
+  padding: 1px 5px;
+  background: transparent;
+  border: 1px solid var(--border-3);
+  border-radius: var(--radius-default);
+  color: var(--text-0);
+  font-size: var(--text-body);
+  font-family: inherit;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.ownership-reference-btn:hover {
+  border-color: var(--accent-primary);
+}
+.ownership-reference-summary {
+  display: inline-block;
+  width: 52px;
+  max-width: 52px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--text-disabled);
+  font-family: var(--font-mono);
+  font-size: var(--text-body);
+  text-align: center;
+  white-space: nowrap;
+}
 
 .move-badge {
   /* wC-contrast (F9 named site — the "MOVE 95" chip): --surface-0 text
@@ -859,6 +1015,17 @@ const moveNumber = computed((): number => {
 }
 .status-bar--narrow .move-badge {
   padding: 1px 4px;
+}
+.status-bar--narrow .ownership-scope-label {
+  display: none;
+}
+.status-bar--narrow .ownership-scope-select {
+  min-width: 76px;
+  max-width: 92px;
+}
+.status-bar--ultra-narrow .ownership-reference-btn,
+.status-bar--ultra-narrow .ownership-reference-summary {
+  display: none;
 }
 .status-bar--narrow .pass-btn {
   padding: 1px 6px;

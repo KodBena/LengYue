@@ -43,6 +43,8 @@ import { requestPass } from './board/usePassSignal';
 import { activeBoard, store, touchSession, pushSystemMessage } from '../store';
 import { analysisService } from '../services/analysis-service';
 import { deriveBoardAnalysisViewContext } from '../state/analysis-config';
+import { setReferenceNode } from '../state/reference-analysis-buffer';
+import { OWNERSHIP_SCOPES } from '../types/analysis';
 import type { BoardId, KeybindingActionId } from '../types';
 import type { KeybindingActionDecl, KeybindingEnabledPredicate } from '../lib/keybindings';
 
@@ -73,6 +75,8 @@ export const ACTIONS = {
   displayToggleOwnershipDots:       asActionId('display.toggleOwnershipDots'),
   displayToggleOwnershipLiveness:   asActionId('display.toggleOwnershipLiveness'),
   displayToggleOwnershipStencilCover: asActionId('display.toggleOwnershipStencilCover'),
+  displayCycleOwnershipScope:       asActionId('display.cycleOwnershipScope'),
+  displaySetOwnershipReference:      asActionId('display.setOwnershipReference'),
   reviewNextCard:                   asActionId('review.nextCard'),
   reviewPrevCard:                   asActionId('review.prevCard'),
   cardMint:                         asActionId('card.mint'),
@@ -359,6 +363,33 @@ const GO_DISPLAY_KEYBINDINGS: ReadonlyArray<KeybindingActionDecl> = [
       store.session.ui.overlayLayers.ownership.stencilCover =
         !store.session.ui.overlayLayers.ownership.stencilCover;
       touchSession();
+    },
+  },
+  {
+    id: ACTIONS.displayCycleOwnershipScope,
+    labelKey: 'keybindings.action.displayCycleOwnershipScope.label',
+    descriptionKey: 'keybindings.action.displayCycleOwnershipScope.description',
+    defaultKey: "'",
+    dispatchMode: 'immediate',
+    enabledWhen: activeBoardExists,
+    handler: () => {
+      const current = store.session.ui.ownershipScope;
+      const index = OWNERSHIP_SCOPES.indexOf(current);
+      store.session.ui.ownershipScope = OWNERSHIP_SCOPES[(index + 1) % OWNERSHIP_SCOPES.length];
+      touchSession();
+    },
+  },
+  {
+    id: ACTIONS.displaySetOwnershipReference,
+    labelKey: 'keybindings.action.displaySetOwnershipReference.label',
+    descriptionKey: 'keybindings.action.displaySetOwnershipReference.description',
+    defaultKey: 'a',
+    dispatchMode: 'immediate',
+    enabledWhen: activeBoardExists,
+    handler: () => {
+      const board = activeBoard.value;
+      if (!board) return;
+      setReferenceNode({ boardId: board.id, nodeId: board.currentNodeId });
     },
   },
 ];

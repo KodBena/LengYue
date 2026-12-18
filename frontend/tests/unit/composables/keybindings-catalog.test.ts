@@ -35,6 +35,7 @@ import { createInitialBoard } from '../../../src/store/board-factory';
 import { mintDialogRequestCount } from '../../../src/composables/useMintDialogSignal';
 import { publishCardFixture } from '../../helpers/card-record-fixtures';
 import { passRequestCount } from '../../../src/composables/board/usePassSignal';
+import { selectedReferenceNode } from '../../../src/state/reference-analysis-buffer';
 import type { KeybindingActionId, ReviewCard, CardId, EbisuModel } from '../../../src/types';
 
 // Minimal fixture — mirrors `makeStubCard` in
@@ -183,7 +184,7 @@ describe('KEYBINDINGS_REGISTRY (ship-time smoke)', () => {
     const partitioned = [...GENERIC_KEYBINDINGS, ...GAME_TREE_KEYBINDINGS, ...GO_KEYBINDINGS];
     const partitionedIds = partitioned.map(action => action.id);
     expect(new Set(partitionedIds).size).toBe(partitioned.length);
-    expect(partitioned.length).toBe(20);
+    expect(partitioned.length).toBe(22);
     expect(GENERIC_KEYBINDINGS.map(action => action.id)).toEqual([
       'review.nextCard', 'review.prevCard', 'card.mint',
     ]);
@@ -213,6 +214,8 @@ describe('KEYBINDINGS_REGISTRY (ship-time smoke)', () => {
       'display.toggleOwnershipDots',
       'display.toggleOwnershipLiveness',
       'display.toggleOwnershipStencilCover',
+      'display.cycleOwnershipScope',
+      'display.setOwnershipReference',
       'review.nextCard',
       'review.prevCard',
       'card.mint',
@@ -220,9 +223,9 @@ describe('KEYBINDINGS_REGISTRY (ship-time smoke)', () => {
     ]);
   });
 
-  it('contains the 20 actions ACTIONS catalog declares', () => {
+  it('contains the 22 actions ACTIONS catalog declares', () => {
     expect(KEYBINDINGS_REGISTRY.length).toBe(Object.keys(ACTIONS).length);
-    expect(KEYBINDINGS_REGISTRY.length).toBe(20);
+    expect(KEYBINDINGS_REGISTRY.length).toBe(22);
   });
 
   it('every action id is unique', () => {
@@ -247,6 +250,8 @@ describe('KEYBINDINGS_REGISTRY (ship-time smoke)', () => {
     expect(ids).toEqual([
       'board.pass',
       'card.mint',
+      'display.cycleOwnershipScope',
+      'display.setOwnershipReference',
       'display.toggleMoveNumbers',
       'display.toggleMoveSuggestions',
       'display.toggleOwnershipContinuous',
@@ -368,5 +373,41 @@ describe('stencil-cover display keybinding', () => {
     // This keybinding is presentation-only; it must not opt the proxy
     // into cover computation as a side effect.
     expect(store.profile.settings.engine.katago.useStencilCover).toBe(false);
+  });
+});
+
+describe('ownership comparison keybindings', () => {
+  it('cycles scope in the declared order and persists the session preference', () => {
+    resetWorkspace();
+    const action = KEYBINDINGS_REGISTRY.find(
+      entry => entry.id === ACTIONS.displayCycleOwnershipScope,
+    );
+    if (!action) throw new Error('Missing ownership scope keybinding.');
+    expect(action.defaultKey).toBe("'");
+    expect(store.session.ui.ownershipScope).toBe('none');
+    action.handler();
+    expect(store.session.ui.ownershipScope).toBe('last-move');
+    action.handler();
+    expect(store.session.ui.ownershipScope).toBe('reference');
+    action.handler();
+    expect(store.session.ui.ownershipScope).toBe('smart');
+    action.handler();
+    expect(store.session.ui.ownershipScope).toBe('none');
+  });
+
+  it('captures only the active board/node identity without writing session state', () => {
+    resetWorkspace();
+    const action = KEYBINDINGS_REGISTRY.find(
+      entry => entry.id === ACTIONS.displaySetOwnershipReference,
+    );
+    if (!action) throw new Error('Missing ownership reference keybinding.');
+    expect(action.defaultKey).toBe('a');
+    action.handler();
+    // Reference state is owned by reference-analysis-buffer, not UISession.
+    expect(selectedReferenceNode.value).toEqual({
+      boardId: store.boards[store.activeBoardIndex].id,
+      nodeId: store.boards[store.activeBoardIndex].currentNodeId,
+    });
+    expect(store.session.ui.ownershipScope).toBe('none');
   });
 });

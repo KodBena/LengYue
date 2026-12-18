@@ -270,6 +270,15 @@ const EXPECTED_DEFAULTS_ONLY_PATHS: string[] = [
   'profile.settings.knobs.display.mistake-finder-threshold.label',
   'profile.settings.knobs.display.mistake-finder-threshold.outputs',
   'profile.settings.knobs.display.mistake-finder-threshold.priority',
+  // [no-backfill] Smart ownership's KnobDecl is default-registry seed data;
+  // the 82 → 83 migration backfills the session scalar, while the registry
+  // declaration is supplied by deepMerge just like the other default knobs.
+  'profile.settings.knobs.display.ownership-delta-threshold.domain',
+  'profile.settings.knobs.display.ownership-delta-threshold.id',
+  'profile.settings.knobs.display.ownership-delta-threshold.inputs',
+  'profile.settings.knobs.display.ownership-delta-threshold.label',
+  'profile.settings.knobs.display.ownership-delta-threshold.outputs',
+  'profile.settings.knobs.display.ownership-delta-threshold.priority',
   // [no-backfill] The stencil-threshold KnobDecl is part of the default
   // registry seed; its target setting leaf is backfilled by 78 → 79.
   'profile.settings.knobs.engine.stencil-truncation-threshold.domain',
