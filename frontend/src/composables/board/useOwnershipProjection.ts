@@ -175,6 +175,7 @@ function readOwnershipMap(
 function readAnalysis(
   address: BoardNodeAddress,
   side: 'current' | 'reference',
+  expectedTurnNumber: number,
   suppliedContext?: BoardAnalysisViewContext,
 ): OwnershipRead {
   const board = boardsById.value[address.boardId];
@@ -194,9 +195,9 @@ function readAnalysis(
     return unavailable(side === 'current' ? 'current-analysis-unavailable' : 'reference-analysis-unavailable');
   }
 
-  // RawAnalysis.turnNumber is KataGo's count of real moves. Validate it
-  // against the same path-derived coordinate, including moveless-node paths.
-  const expectedTurnNumber = analysisTurnNumberAtNode(board.nodes, address.nodeId);
+  // RawAnalysis.turnNumber is KataGo's count of real moves. The caller passes
+  // the path-derived count from the memoized transition/reference resolver;
+  // packet updates do not need to rewalk the game tree.
   if (raw.turnNumber !== expectedTurnNumber) return unavailable('analysis-turn-mismatch');
 
   const boardSize = getBoardSize(board);
@@ -308,20 +309,39 @@ export function useOwnershipProjection(
     () => findLastMoveTransition(getNodes(), getCurrentNodeId()),
   );
 
-  const readCurrent = (): OwnershipRead => readAnalysis(
-    { boardId: getBoardId(), nodeId: getCurrentNodeId() },
-    'current',
-    getAnalysisViewContext(),
-  );
+  // The selected reference can be any node/board, but its turn coordinate
+  // changes only when that identity or its game-tree path changes. Memoize
+  // it separately so reactive ledger packet updates remain O(1) in path depth.
+  const selectedReferenceTurnNumber = computed<number | null>(() => {
+    const selected = selectedReferenceNode.value;
+    if (!selected) return null;
+    const board = boardsById.value[selected.boardId];
+    if (!board || !board.nodes[selected.nodeId]) return null;
+    return analysisTurnNumberAtNode(board.nodes, selected.nodeId);
+  });
+
+  const readCurrent = (): OwnershipRead => {
+    const transition = lastMoveTransition.value;
+    return readAnalysis(
+      { boardId: getBoardId(), nodeId: getCurrentNodeId() },
+      'current',
+      transition?.currentTurnNumber ?? 0,
+      getAnalysisViewContext(),
+    );
+  };
 
   const readReference = (): OwnershipRead => {
-    const address = referenceAddress(
-      store.session.ui.ownershipScope,
-      getBoardId(),
-      lastMoveTransition.value,
-    );
+    const scope = store.session.ui.ownershipScope;
+    const transition = lastMoveTransition.value;
+    const address = referenceAddress(scope, getBoardId(), transition);
     if (typeof address === 'string') return unavailable(address);
-    return readAnalysis(address, 'reference');
+
+    // Both comparison scopes resolve to the previous real-move turn. Only
+    // the user-selected reference needs an independently memoized path count.
+    const expectedTurnNumber = scope === 'reference'
+      ? selectedReferenceTurnNumber.value ?? 0
+      : transition?.previousTurnNumber ?? 0;
+    return readAnalysis(address, 'reference', expectedTurnNumber);
   };
 
   const pairedAnalysis = useAnalysisDeltaSubscriber<OwnershipReading, OwnershipProjectionUnavailableReason>(
