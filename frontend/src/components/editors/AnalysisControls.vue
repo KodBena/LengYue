@@ -10,13 +10,15 @@
  */
 import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
-import type { BoardId, NodeId } from '../../types';
-import { store } from '../../store';
+import type { BoardId, NodeId, OwnershipScope } from '../../types';
+import { boardsById, store, touchSession } from '../../store';
 import { mutateProfile } from '../../store/profile-owner';
 import { ledger } from '../../state/analysis-ledger';
 import { useAnalysisPersistence } from '../../composables/analysis/useAnalysisPersistence';
 import type { AnalysisBundleStorageError } from '../../services/analysis-bundle';
 import { useAppDialogs } from '../../composables/useAppDialogs';
+import { getPath } from '../../engine/navigator';
+import { selectedReferenceNode, setReferenceNode } from '../../state/reference-analysis-buffer';
 import AnalysisDashboard from '../charts/AnalysisDashboard.vue';
 
 const { t } = useI18n();
@@ -24,6 +26,36 @@ const dialogs = useAppDialogs();
 const props = defineProps<{ boardId: BoardId; }>();
 const persist = useAnalysisPersistence(() => props.boardId);
 const palettes = computed(() => store.profile.settings.engine.katago.analysis_env.palettes);
+const ownershipScope = computed<OwnershipScope>({
+  get: () => store.session.ui.ownershipScope,
+  set: (scope) => {
+    store.session.ui.ownershipScope = scope;
+    touchSession();
+  },
+});
+
+const referenceDescription = computed(() => {
+  const reference = selectedReferenceNode.value;
+  if (!reference) return t('analysis.ownership.referenceUnset');
+  const board = boardsById.value[reference.boardId];
+  if (!board || !board.nodes[reference.nodeId]) {
+    return t('analysis.ownership.referenceUnavailable');
+  }
+  const path = getPath(board.nodes, reference.nodeId);
+  const moveNumber = path.reduce((count, nodeId) => count + (board.nodes[nodeId].move !== null ? 1 : 0), 0);
+  const boardNumber = store.boards.findIndex(candidate => candidate.id === reference.boardId) + 1;
+  return t('analysis.ownership.referenceAt', {
+    board: boardNumber,
+    move: moveNumber,
+    node: reference.nodeId.slice(0, 8),
+  });
+});
+
+function setCurrentNodeAsReference(): void {
+  const board = boardsById.value[props.boardId];
+  if (!board) return;
+  setReferenceNode({ boardId: board.id, nodeId: board.currentNodeId });
+}
 
 // ── Owner-routed v-model targets ──────────────────────────────────────────
 //
@@ -268,6 +300,19 @@ async function purgeLedger() {
       </div>
     </div>
 
+    <div class="ownership-comparison-row" data-testid="ownership-comparison-controls">
+      <label for="ownership-scope-select">{{ $t('analysis.ownership.scopeLabel') }}</label>
+      <select id="ownership-scope-select" v-model="ownershipScope" class="dark-select">
+        <option value="none">{{ $t('analysis.ownership.scope.none') }}</option>
+        <option value="last-move">{{ $t('analysis.ownership.scope.lastMove') }}</option>
+        <option value="reference">{{ $t('analysis.ownership.scope.reference') }}</option>
+      </select>
+      <button class="toolbar-btn-sm" @click="setCurrentNodeAsReference">
+        {{ $t('analysis.ownership.setReference') }}
+      </button>
+      <span class="ownership-reference" :title="referenceDescription">{{ referenceDescription }}</span>
+    </div>
+
     <!-- Move-filter threshold lives in the cross-domain knob registry
          editor (knob-registry Phase 3b + 6 sweep); this badge mirrors
          the live value read-only (ADR-0019 S3/S16). -->
@@ -405,6 +450,24 @@ async function purgeLedger() {
    and pushing PURGE entirely off-screen. `row-gap` keeps a
    little vertical breathing room when wrap engages. */
 .header-row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; margin-bottom: var(--space-tight); row-gap: var(--space-tight); }
+.ownership-comparison-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-tight);
+  min-width: 0;
+  margin-bottom: var(--space-tight);
+  color: var(--text-0);
+  font-size: var(--text-body);
+}
+.ownership-reference {
+  flex: 1 1 100%;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-1);
+}
 /* wC-contrast (F9): readable text is --text-0, not accent-primary — 2.08:1 in the default cluster theme. */
 h3 { margin-top: 0; font-size: var(--text-emphasis); color: var(--text-0); }
 /* M11: bordered status chip — same shape as this file's own
