@@ -11,6 +11,7 @@ import type { GameNode, NodeId } from '../../../src/types/game';
 import {
   calculateOwnershipDelta,
   ownershipAbsoluteStyle,
+  ownershipDeltaDirectionEligible,
   ownershipDeltaRamp,
   ownershipDeltaStyle,
   ownershipDeltaTransform,
@@ -54,6 +55,43 @@ describe('ownership delta algebra', () => {
 });
 
 describe('ownership visual transfer functions', () => {
+  it.each([
+    { current: 0.7, delta: 0.2, eligible: true },
+    { current: 0.7, delta: -0.2, eligible: false },
+    { current: -0.7, delta: 0.2, eligible: false },
+    { current: -0.7, delta: -0.2, eligible: true },
+    { current: 0, delta: 0.2, eligible: false },
+    { current: 0.7, delta: 0, eligible: false },
+  ])('applies the strict current-direction predicate: c=$current, d=$delta', ({ current, delta, eligible }) => {
+    expect(ownershipDeltaDirectionEligible(delta, {
+      kind: 'same-direction-as-current',
+      currentOwnership: current,
+    })).toBe(eligible);
+  });
+
+  it('fails closed for non-finite directional inputs and permits unrestricted mode', () => {
+    expect(ownershipDeltaDirectionEligible(Number.NaN, {
+      kind: 'same-direction-as-current', currentOwnership: 0.5,
+    })).toBe(false);
+    expect(ownershipDeltaDirectionEligible(0.5, {
+      kind: 'same-direction-as-current', currentOwnership: Number.POSITIVE_INFINITY,
+    })).toBe(false);
+    expect(ownershipDeltaDirectionEligible(Number.NaN, { kind: 'unrestricted' })).toBe(true);
+  });
+
+  it('suppresses only opacity, preserving signed colour selection and the allowed transfer', () => {
+    const allowed = ownershipDeltaStyle(-0.4, policy, {
+      kind: 'same-direction-as-current', currentOwnership: -0.8,
+    });
+    const suppressed = ownershipDeltaStyle(-0.4, policy, {
+      kind: 'same-direction-as-current', currentOwnership: 0.8,
+    });
+    expect(allowed.opacity).toBe(ownershipSignalOpacity(-0.4, policy));
+    expect(suppressed.opacity).toBe(0);
+    expect(suppressed.fill).toBe(allowed.fill);
+    expect(suppressed.fill).toBe(ownershipDeltaRamp(-0.4));
+  });
+
   it('uses tanh(5 × |value|) as the nonlinear opacity response', () => {
     for (const value of [-0.75, -0.2, 0.2, 0.75]) {
       const expected = Math.min(policy.ceiling, Math.tanh(5 * Math.abs(value)) * policy.ceiling);
@@ -69,15 +107,15 @@ describe('ownership visual transfer functions', () => {
     const magnitudes = [0, 0.04, 0.05, 0.2, 0.75, 1];
     for (const magnitude of magnitudes) {
       expect(ownershipAbsoluteStyle(magnitude, policy).opacity)
-        .toBe(ownershipDeltaStyle(magnitude, policy).opacity);
+        .toBe(ownershipDeltaStyle(magnitude, policy, { kind: 'unrestricted' }).opacity);
       expect(ownershipSignalOpacity(-magnitude, policy))
         .toBe(ownershipAbsoluteStyle(-magnitude, policy).opacity);
     }
   });
 
   it('has a neutral transparent dead-band and a distinct diverging ramp', () => {
-    expect(ownershipDeltaStyle(0, policy).opacity).toBe(0);
-    expect(ownershipDeltaStyle(0.01, policy).opacity).toBe(0);
+    expect(ownershipDeltaStyle(0, policy, { kind: 'unrestricted' }).opacity).toBe(0);
+    expect(ownershipDeltaStyle(0.01, policy, { kind: 'unrestricted' }).opacity).toBe(0);
     expect(ownershipDeltaRamp(-0.5)).toBe('#32cbe8');
     expect(ownershipDeltaRamp(0.5)).toBe('#e65bc5');
     expect(ownershipDeltaRamp(-0.5)).not.toBe(ownershipAbsoluteStyle(-0.5, policy).fill);

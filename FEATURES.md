@@ -204,6 +204,14 @@ as a git submodule).
   key cycles the four scopes; **a** sets the current position
   as the reference.
 
+  **Conservative delta** (optional, off by default) is a Session (UI) setting
+  with the **v** shortcut. When enabled, a delta point keeps opacity only
+  if its signed change agrees with the sign of current absolute ownership
+  (`c * d > 0`). Counter-directional changes and either exact-zero case are
+  transparent. It applies to Last move, Reference, and Smart when Smart
+  displays a delta; it does not modify signed values or hues and does not
+  affect Absolute ownership or Smart's absolute branch.
+
 - **Sibling-variation rings.** The current node's siblings (the
   other moves that could be played from the parent position)
   are rendered as stroke-only coloured rings on the board, so

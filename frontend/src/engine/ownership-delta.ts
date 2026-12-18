@@ -25,6 +25,22 @@ export interface OwnershipOpacityPolicy {
   readonly ceiling: number;
 }
 
+/** Directional eligibility is independent of opacity magnitude and the colour ramp. */
+export type OwnershipDeltaDirectionPolicy =
+  | { readonly kind: 'unrestricted' }
+  | { readonly kind: 'same-direction-as-current'; readonly currentOwnership: number };
+
+/** Counter-directional or exactly-neutral points are ineligible in conservative mode. */
+export function ownershipDeltaDirectionEligible(
+  normalizedDelta: number,
+  policy: OwnershipDeltaDirectionPolicy,
+): boolean {
+  if (policy.kind === 'unrestricted') return true;
+  return Number.isFinite(normalizedDelta)
+    && Number.isFinite(policy.currentOwnership)
+    && policy.currentOwnership * normalizedDelta > 0;
+}
+
 /**
  * Normalize current-minus-reference ownership from [-2, 2] to [-1, 1].
  * Positive values mean an increase in KataGo's predicted White ownership.
@@ -109,10 +125,13 @@ export function ownershipDeltaRamp(normalizedDelta: number): string {
 export function ownershipDeltaStyle(
   normalizedDelta: number,
   policy: OwnershipOpacityPolicy,
+  directionPolicy: OwnershipDeltaDirectionPolicy,
 ): { readonly fill: string; readonly opacity: number } {
   return {
     fill: ownershipDeltaRamp(normalizedDelta),
-    opacity: ownershipSignalOpacity(normalizedDelta, policy),
+    opacity: ownershipDeltaDirectionEligible(normalizedDelta, directionPolicy)
+      ? ownershipSignalOpacity(normalizedDelta, policy)
+      : 0,
   };
 }
 

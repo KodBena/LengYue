@@ -186,13 +186,13 @@ export class FutureSchemaVersionError extends Error {
  * forward-migration. Pair every bump with a new entry in the
  * migrations array below.
  */
-export const CURRENT_SCHEMA_VERSION = 83;
+export const CURRENT_SCHEMA_VERSION = 84;
 
 /**
  * Append-only ordered list of migrations. `migrations[i]`
  * migrates from version `(i + 1)` to `(i + 2)`.
  *
- * The first `N` entries (currently 1 → 2 through 80 → 81) are
+ * The first `N` entries (currently 1 → 2 through 81 → 82) are
  * spread in from `archived-migrations.ts`; the two newest steps live below.
  *
  * ── Rolling-archive discipline (2026-05-14) ────────────────────
@@ -214,24 +214,6 @@ export const CURRENT_SCHEMA_VERSION = 83;
  */
 export const migrations: Migration[] = [
   ...archivedMigrations,
-  // 81 → 82: add an explicit ownership-map facet selector. Legacy sessions
-  // must retain the absolute ownership-map behaviour until the user chooses
-  // one of the reactive comparison scopes.
-  (blob: any) => {
-    const out = structuredClone(blob);
-    const ui = witnessedContainer(out, 'session.ui');
-    if (ui) {
-      // witnessedContainer has established the session.ui object; this structural view exposes only the leaf validated below.
-      const u = ui as { ownershipScope?: unknown };
-      if (u.ownershipScope !== 'none'
-        && u.ownershipScope !== 'last-move'
-        && u.ownershipScope !== 'reference') {
-        u.ownershipScope = 'none';
-      }
-    }
-    return out;
-  },
-
   // 82 → 83: add Smart ownership scope and its bounded raw-delta cutoff.
   // Existing sessions preserve their prior facet when it remains valid;
   // missing/unknown facets return to the backwards-compatible absolute map.
@@ -255,6 +237,21 @@ export const migrations: Migration[] = [
         || u.ownershipDeltaThreshold > maximum
       ) {
         u.ownershipDeltaThreshold = DEFAULT_OWNERSHIP_DELTA_THRESHOLD;
+      }
+    }
+    return out;
+  },
+
+  // 83 → 84: add the opt-in Conservative delta direction gate.
+  // Existing sessions preserve their historical unrestricted delta rendering.
+  // Missing or malformed values backfill to false; valid user choices survive.
+  (blob: any) => {
+    const out = structuredClone(blob);
+    const ui = witnessedContainer(out, 'session.ui');
+    if (ui) {
+      const u = ui as { conservativeDelta?: unknown };
+      if (typeof u.conservativeDelta !== 'boolean') {
+        u.conservativeDelta = false;
       }
     }
     return out;

@@ -159,15 +159,6 @@ const ownershipOpacityPolicy = computed(() => ({
   ceiling: store.profile.settings.appearance.ownershipOpacityCeiling,
 }));
 
-const continuousOwnershipCells = computed(() => {
-  const projection = ownershipProjection.value;
-  if (projection.kind === 'delta') return projection.cells;
-  if (projection.kind === 'absolute' && store.session.ui.overlayLayers.ownership.continuous) {
-    return projection.cells;
-  }
-  return [];
-});
-
 const dotsOwnershipCells = computed(() => {
   const projection = ownershipProjection.value;
   if (projection.kind !== 'absolute' || !store.session.ui.overlayLayers.ownership.dots) return [];
@@ -186,13 +177,29 @@ const livenessOwnershipCells = computed(() => {
 });
 
 // Project each cell to its final SVG geometry/style once per ledger update.
-const renderedUnderlayCells = computed(() => continuousOwnershipCells.value.map(({ x, y, value }) => {
-  const point = toSVG(x, y);
-  const style = ownershipProjection.value.kind === 'delta'
-    ? ownershipDeltaStyle(value, ownershipOpacityPolicy.value)
-    : ownershipAbsoluteStyle(value, ownershipOpacityPolicy.value);
-  return { key: 'under-' + x + ',' + y, x: point.x, y: point.y, fill: style.fill, opacity: style.opacity };
-}));
+const renderedUnderlayCells = computed(() => {
+  const projection = ownershipProjection.value;
+  if (projection.kind === 'delta') {
+    const conservativeDelta = store.session.ui.conservativeDelta;
+    return projection.cells.map(({ x, y, value, currentOwnership }) => {
+      const point = toSVG(x, y);
+      const style = ownershipDeltaStyle(
+        value,
+        ownershipOpacityPolicy.value,
+        conservativeDelta
+          ? { kind: 'same-direction-as-current', currentOwnership }
+          : { kind: 'unrestricted' },
+      );
+      return { key: 'under-' + x + ',' + y, x: point.x, y: point.y, fill: style.fill, opacity: style.opacity };
+    });
+  }
+  if (projection.kind !== 'absolute' || !store.session.ui.overlayLayers.ownership.continuous) return [];
+  return projection.cells.map(({ x, y, value }) => {
+    const point = toSVG(x, y);
+    const style = ownershipAbsoluteStyle(value, ownershipOpacityPolicy.value);
+    return { key: 'under-' + x + ',' + y, x: point.x, y: point.y, fill: style.fill, opacity: style.opacity };
+  });
+});
 
 const renderedDots = computed(() => dotsOwnershipCells.value.map(({ x, y, value }) => {
   const point = toSVG(x, y);

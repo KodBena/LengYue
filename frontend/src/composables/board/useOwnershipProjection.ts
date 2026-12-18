@@ -43,6 +43,11 @@ export interface OwnershipCell {
   readonly value: number;
 }
 
+/** A delta cell retains its paired current ownership for directional policies. */
+export interface OwnershipDeltaCell extends OwnershipCell {
+  readonly currentOwnership: number;
+}
+
 export type OwnershipProjectionUnavailableReason =
   | 'current-board-unavailable'
   | 'current-node-unavailable'
@@ -66,7 +71,7 @@ export type OwnershipProjectionUnavailableReason =
 export type OwnershipProjection =
   | { readonly kind: 'hidden' }
   | { readonly kind: 'absolute'; readonly cells: readonly OwnershipCell[] }
-  | { readonly kind: 'delta'; readonly cells: readonly OwnershipCell[] }
+  | { readonly kind: 'delta'; readonly cells: readonly OwnershipDeltaCell[] }
   | { readonly kind: 'unavailable'; readonly reason: OwnershipProjectionUnavailableReason };
 
 type OwnershipMapRead =
@@ -258,9 +263,8 @@ function absoluteProjection(reading: OwnershipReading): OwnershipProjection {
 type DeltaRead =
   | {
       readonly kind: 'available';
-      readonly values: readonly number[];
+      readonly cells: readonly OwnershipDeltaCell[];
       readonly supremumNorm: number;
-      readonly boardSize: number;
     }
   | { readonly kind: 'unavailable'; readonly reason: OwnershipProjectionUnavailableReason };
 
@@ -285,11 +289,20 @@ function deltaProjection(current: OwnershipReading, reference: OwnershipReading)
       reason: delta.reason === 'board-size-mismatch' ? 'board-size-mismatch' : 'malformed-ownership-map',
     };
   }
+  const decoded = decodeBoardArray(delta.values, current.boardSize);
+  const cells: OwnershipDeltaCell[] = [];
+  for (let index = 0; index < decoded.length; index += 1) {
+    const cell = decoded[index];
+    const currentOwnership = current.ownership.values[index];
+    if (!cell || currentOwnership === undefined) {
+      return { kind: 'unavailable', reason: 'malformed-ownership-map' };
+    }
+    cells.push({ ...cell, currentOwnership });
+  }
   return {
     kind: 'available',
-    values: delta.values,
+    cells,
     supremumNorm: delta.supremumNorm,
-    boardSize: current.boardSize,
   };
 }
 
@@ -396,7 +409,7 @@ export function useOwnershipProjection(
 
     return {
       kind: 'delta',
-      cells: decodeBoardArray(delta.values, delta.boardSize),
+      cells: delta.cells,
     };
   });
 }

@@ -76,7 +76,7 @@ frontend/src/
 │   ├── board/                                Go-board surface. Renderers + overlays.
 │   │   ├── BoardDeltaAnnotation.vue   [B3]  Wiki Wanted #7/#7.1: single-label overlay for the just-played move's ledger delta + child visit count (or per-player-framed score delta); self-sources via useMoveDeltaAnnotation, renders nothing when the ledger has no delta for the node.
 │   │   ├── BoardStencilCoverOverlay.vue [B3] Leaf-sourced raw thresholded component tint (cluster-8 contact coloring + per-component solve status) beneath independent proxy-computed signed stencil-cover outlines.
-│   │   ├── BoardDisplay.vue           [B3]  Self-sourcing board renderer for the reactive ownership facet (absolute / diverging delta), plus stones, grid, markers, and setup-toolkit triangle marks.
+│   │   ├── BoardDisplay.vue           [B3]  Self-sourcing board renderer for the reactive ownership facet (absolute / diverging delta), with an opt-in conservative opacity gate on delta facets; also stones, grid, markers, and setup-toolkit triangle marks.
 │   │   ├── BoardHeatmapOverlay.vue    [B3]  Stateless per-intersection heatmap renderer; accepts decoded cells and a color-map, with no ledger ownership.
 │   │   ├── BoardTab.vue               [B3]  Tab row in the board-list rail (label, close, canvas analysis-depth rugplot drawn imperatively off the render path).
 │   │   ├── BoardVariationsOverlay.vue [B3]  Sibling-variation rings + active-next-move hint on the board.
@@ -285,7 +285,7 @@ frontend/src/
 │   │   ├── useBoardAnalysisViewContext.ts [B3] Board-scoped analysis descriptor: current review card's saved raw/enriched identity, otherwise the active profile context.
 │   │   ├── useMoveDeltaAnnotation.ts  [B3]  Wiki Wanted #7/#7.1: per-node delta+visits derivation for the board overlay, reused unmodified from the same `useEnrichedData`/`enriched-accumulator` authority MergedDeltaPanel charts against — no separate delta formula. Returns null (absence) when the ledger lacks the node's delta.
 │   │   ├── useStencilCoverAnnotation.ts [B3] Leaf-local raw-ledger subscription for the current node's proxy-computed signed stencil cover.
-│   │   ├── useOwnershipProjection.ts  [B3] BoardDisplay leaf's reactive absolute/delta/smart ownership projection; predecessor PV evidence remains distinct from optional ownership maps and follows KataGo's real-turn node mapping.
+│   │   ├── useOwnershipProjection.ts  [B3] BoardDisplay leaf's reactive absolute/delta/smart ownership projection; delta cells retain paired current ownership for direction-gating, while predecessor PV evidence remains distinct from optional ownership maps.
 │   │   ├── use-move-suggestions.ts    [B3]  Refined intensity-mapping for KataGo move suggestions.
 │   │   ├── usePassSignal.ts           [B1]  Board-pass adapter over `lib/request-counter-signal.ts`; preserves the `requestPass()` / `passRequestCount` API for the `board.pass` keybinding and App.vue watcher.
 │   │   ├── usePlayFromPosition.ts     [B3]  "Engine plays from here" — looped applyGoMove (or applyPass, for an engine-recommended pass; ledger item engine-pass-throw) against a KataGo URL.
@@ -402,7 +402,7 @@ frontend/src/
 │   ├── handicap.ts                    [B3]  Handicap-stone placement tables (19×19 N=2-9, 13×13 N=2-5, 9×9 N=2-4; GNU-Go-convention hoshi progression) + applyHandicap — places root AB stones via logic.ts's applySetup, sets turn/PL[W]/HA[n]/default KM. Refuses (HandicapOnStartedGameError) once the root has children.
 │   ├── helper.ts                      [B1]  Piecewise cubic Hermite interpolation (pure math).
 │   ├── navigator.ts                   [B3]  Go-board navigation adapter and branch-navigation operations; delegates cursor LCA traversal to tree-navigation.ts.
-│   ├── ownership-delta.ts            [B3] Pure signed ownership-delta algebra, raw L-infinity measurement, normalized transfer function, shared opacity curve, and replaceable diverging color ramp.
+│   ├── ownership-delta.ts            [B3] Pure signed ownership-delta algebra, raw L-infinity measurement, normalized transfer function, independent direction-eligibility policy, shared opacity curve, and replaceable diverging color ramp.
 │   ├── ownership-smart-mode.ts       [B3] Pure PV/played-move agreement and bounded L-infinity facet-selection policy.
 │   ├── tree-navigation.ts              [B2]  Domain-neutral LCA cursor traversal over typed tree and delta-applier ports.
 │   ├── rules.ts                       [B3]  Pure Go rules engine (legality, captures, ko).

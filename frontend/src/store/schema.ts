@@ -800,6 +800,12 @@ export interface UISession {
   ownershipScope: OwnershipScope;
   /** Raw (pre-normalization) L-infinity cutoff for the Smart ownership facet; bounded by its display KnobDecl. */
   ownershipDeltaThreshold: number;
+  /**
+   * When true, counter-directional ownership deltas have zero opacity.
+   * Applies only to delta facets; the signed delta and ramp are unchanged.
+   * Schema-version 83 → 84 introduces this opt-in session UI preference.
+   */
+  conservativeDelta: boolean;
   // Per-metric board overlays. Each metric carries its own set of
   // orthogonal sub-toggles describing the visual mode(s) the user
   // wants applied to that data; multiple sub-modes may be

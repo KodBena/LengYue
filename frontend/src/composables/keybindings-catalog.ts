@@ -73,6 +73,7 @@ export const ACTIONS = {
   displayToggleMoveNumbers:         asActionId('display.toggleMoveNumbers'),
   displayToggleOwnershipContinuous: asActionId('display.toggleOwnershipContinuous'),
   displayToggleOwnershipDots:       asActionId('display.toggleOwnershipDots'),
+  displayToggleConservativeDelta:    asActionId('display.toggleConservativeDelta'),
   displayToggleOwnershipLiveness:   asActionId('display.toggleOwnershipLiveness'),
   displayToggleOwnershipStencilCover: asActionId('display.toggleOwnershipStencilCover'),
   displayCycleOwnershipScope:       asActionId('display.cycleOwnershipScope'),
@@ -337,6 +338,18 @@ const GO_DISPLAY_KEYBINDINGS: ReadonlyArray<KeybindingActionDecl> = [
     enabledWhen: activeBoardExists,
     handler: () => {
       store.session.ui.overlayLayers.ownership.dots = !store.session.ui.overlayLayers.ownership.dots;
+      touchSession();
+    },
+  },
+  {
+    id: ACTIONS.displayToggleConservativeDelta,
+    labelKey: 'keybindings.action.displayToggleConservativeDelta.label',
+    descriptionKey: 'keybindings.action.displayToggleConservativeDelta.description',
+    defaultKey: 'v',
+    dispatchMode: 'immediate',
+    enabledWhen: activeBoardExists,
+    handler: () => {
+      store.session.ui.conservativeDelta = !store.session.ui.conservativeDelta;
       touchSession();
     },
   },
