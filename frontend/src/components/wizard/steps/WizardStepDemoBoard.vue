@@ -83,7 +83,6 @@ const FIRST_FIVE_KNOB_IDS: readonly KnobId[] = [
   'display.ownership-deadband-threshold' as KnobId, // KnobId brand mint: static registry-key literal
   'display.ownership-delta-threshold' as KnobId, // KnobId brand mint: static registry-key literal
   'display.liveness-threshold' as KnobId, // KnobId brand mint: static registry-key literal
-  'display.hue-offset' as KnobId, // KnobId brand mint: static registry-key literal
 ];
 
 const showMoveSuggestions = computed({
