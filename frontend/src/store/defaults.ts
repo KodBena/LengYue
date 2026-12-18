@@ -847,6 +847,9 @@ export const defaultSessionUI: UISession = {
     pvOpacity: 1,
     annotation: 'from1',
   },
+  // Absolute ownership is the backwards-compatible default facet. Comparison
+  // scopes explicitly replace it with a delta map.
+  ownershipScope: 'none',
   overlayLayers: {
     ownership: {
       continuous: false,

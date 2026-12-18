@@ -8,6 +8,9 @@
  * License: Public Domain (The Unlicense).
  */
 
+/** Which ownership-map facet is active; comparison facets replace the absolute map. */
+export type OwnershipScope = 'none' | 'last-move' | 'reference';
+
 export type StabilityMetricUnavailableReason =
   | 'window-not-open'
   | 'no-anchor-value-at-v-term'

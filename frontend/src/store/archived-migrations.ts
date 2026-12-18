@@ -5,7 +5,7 @@
  * migrations as style anchors. See `migrations.ts`'s rolling-archive
  * discipline docstring for the per-PR cadence.
  *
- * Scope as of 2026-12-16: migrations 1 → 2 through 78 → 79.
+ * Scope as of 2026-12-16: migrations 1 → 2 through 79 → 80.
  * The allocation-family steps through 77 → 78 now live here; active
  * maintenance keeps only the two latest steps in migrations.ts. The first eight covered pre-v1.0.0 schema
  * evolution; the rest are the v1.0.x – v1.1.x active cycle, archived
@@ -3402,4 +3402,49 @@ export const archivedMigrations: Migration[] = [
   },
 
 
+  // 79 → 80: persist review-queue identities, not ReviewCard snapshots.
+  // Card records are now owned once by the workspace-scoped
+  // `state/card-records.ts` map; the queue carries only CardIds and the
+  // per-board tree projection carries only those same identities. Translate
+  // every historical queue entry at the persistence boundary so metadata has
+  // one in-memory authority after hydrate.
+  //
+  // Numeric entries are already migrated and are preserved, making the
+  // transformation idempotent. Object entries must contain a positive safe
+  // integer `id`; malformed entries fail rather than producing a plausible
+  // but unusable queue identity.
+  (blob: any) => {
+    const out = structuredClone(blob);
+    const reviews = witnessedContainer(out, 'session.reviews');
+    if (reviews) {
+      for (const [boardId, rawReview] of Object.entries(reviews)) {
+        if (typeof rawReview !== 'object' || rawReview === null || Array.isArray(rawReview)) {
+          throw new TypeError(`79 → 80: review row for board ${boardId} must be an object.`);
+        }
+        // The guard above proves a non-null, non-array object; the assertion
+        // supplies the string-keyed view needed to validate its queue leaf.
+        const review = rawReview as Record<string, unknown>;
+        if (review.queue === undefined) continue;
+        if (!Array.isArray(review.queue)) {
+          throw new TypeError(`79 → 80: review queue for board ${boardId} must be an array.`);
+        }
+        review.queue = review.queue.map((entry: unknown, index: number) => {
+          const id = typeof entry === 'number'
+            ? entry
+            : typeof entry === 'object' && entry !== null && !Array.isArray(entry)
+              // This branch has established a non-null, non-array object;
+              // the assertion exposes its unknown-valued id property.
+              ? (entry as Record<string, unknown>).id
+              : undefined;
+          if (typeof id !== 'number' || !Number.isSafeInteger(id) || id <= 0) {
+            throw new TypeError(
+              `79 → 80: review queue entry ${index} for board ${boardId} must carry a positive safe-integer CardId.`,
+            );
+          }
+          return id;
+        });
+      }
+    }
+    return out;
+  },
 ];

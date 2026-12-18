@@ -30,6 +30,7 @@ import type {
 import type { BoardState } from '../types/game';
 import type { EngineState } from '../types/engine';
 import type { AnalysisEnvironment } from '../types/analysis-env';
+import type { OwnershipScope } from '../types/analysis';
 import type { KnobRegistry } from '../types/knobs';
 import type { CardSet, ReviewSessionData } from '../types/cards';
 import type { QeuboBookmark } from '../types/qeubo';
@@ -802,6 +803,8 @@ export interface UISession {
   // registry. The wire-flag plumbing in analysis-service consults
   // these to decide whether to request `includeOwnership` (and later
   // `includePolicy`) — any sub-toggle being on is sufficient.
+  /** Active ownership-map facet: absolute map, last-move delta, or selected-reference delta. */
+  ownershipScope: OwnershipScope;
   overlayLayers: {
     ownership: {
       // Adjacent gap-less squares filling empty intersections.

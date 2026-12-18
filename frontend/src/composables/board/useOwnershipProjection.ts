@@ -9,8 +9,9 @@
  * License: Public Domain (The Unlicense)
  */
 import { computed, type ComputedRef } from 'vue';
-import type { BoardAnalysisViewContext, NodeId } from '../../types';
-import type { BoardId, RawKey } from '../../types/ids';
+import type { BoardAnalysisViewContext } from '../../types/analysis-env';
+import type { OwnershipScope } from '../../types/analysis';
+import type { BoardId, NodeId } from '../../types/ids';
 import type { GameNode } from '../../types/game';
 import { getPath } from '../../engine/navigator';
 import { decodeBoardArray, getBoardSize } from '../../engine/util';
@@ -26,9 +27,11 @@ import {
   useAnalysisDeltaSubscriber,
   type AnalysisDeltaRead,
 } from '../analysis/useAnalysisDeltaSubscriber';
-import type { HeatmapCell } from '../../components/board/BoardHeatmapOverlay.vue';
-
-export type OwnershipScope = 'none' | 'last-move' | 'reference';
+export interface OwnershipCell {
+  readonly x: number;
+  readonly y: number;
+  readonly value: number;
+}
 
 export type OwnershipProjectionUnavailableReason =
   | 'current-board-unavailable'
@@ -48,7 +51,7 @@ export type OwnershipProjectionUnavailableReason =
   | 'malformed-ownership-map';
 
 export type OwnershipProjection =
-  | { readonly kind: 'absolute'; readonly cells: readonly HeatmapCell[] }
+  | { readonly kind: 'absolute'; readonly cells: readonly OwnershipCell[] }
   | { readonly kind: 'delta'; readonly cells: readonly HeatmapCell[] }
   | { readonly kind: 'unavailable'; readonly reason: OwnershipProjectionUnavailableReason };
 
@@ -184,7 +187,7 @@ export function useOwnershipProjection(
     readReference,
   );
 
-  return computed(() => {
+  return computed<OwnershipProjection>(() => {
     const scope: OwnershipScope = store.session.ui.ownershipScope;
     if (scope === 'none') {
       const current = readCurrent();

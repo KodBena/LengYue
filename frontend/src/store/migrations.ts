@@ -181,13 +181,13 @@ export class FutureSchemaVersionError extends Error {
  * forward-migration. Pair every bump with a new entry in the
  * migrations array below.
  */
-export const CURRENT_SCHEMA_VERSION = 81;
+export const CURRENT_SCHEMA_VERSION = 82;
 
 /**
  * Append-only ordered list of migrations. `migrations[i]`
  * migrates from version `(i + 1)` to `(i + 2)`.
  *
- * The first `N` entries (currently 1 → 2 through 78 → 79) are
+ * The first `N` entries (currently 1 → 2 through 79 → 80) are
  * spread in from `archived-migrations.ts`; the two newest steps live below.
  *
  * ── Rolling-archive discipline (2026-05-14) ────────────────────
@@ -209,51 +209,6 @@ export const CURRENT_SCHEMA_VERSION = 81;
  */
 export const migrations: Migration[] = [
   ...archivedMigrations,
-  // 79 → 80: persist review-queue identities, not ReviewCard snapshots.
-  // Card records are now owned once by the workspace-scoped
-  // `state/card-records.ts` map; the queue carries only CardIds and the
-  // per-board tree projection carries only those same identities. Translate
-  // every historical queue entry at the persistence boundary so metadata has
-  // one in-memory authority after hydrate.
-  //
-  // Numeric entries are already migrated and are preserved, making the
-  // transformation idempotent. Object entries must contain a positive safe
-  // integer `id`; malformed entries fail rather than producing a plausible
-  // but unusable queue identity.
-  (blob: any) => {
-    const out = structuredClone(blob);
-    const reviews = witnessedContainer(out, 'session.reviews');
-    if (reviews) {
-      for (const [boardId, rawReview] of Object.entries(reviews)) {
-        if (typeof rawReview !== 'object' || rawReview === null || Array.isArray(rawReview)) {
-          throw new TypeError(`79 → 80: review row for board ${boardId} must be an object.`);
-        }
-        // The guard above proves a non-null, non-array object; the assertion
-        // supplies the string-keyed view needed to validate its queue leaf.
-        const review = rawReview as Record<string, unknown>;
-        if (review.queue === undefined) continue;
-        if (!Array.isArray(review.queue)) {
-          throw new TypeError(`79 → 80: review queue for board ${boardId} must be an array.`);
-        }
-        review.queue = review.queue.map((entry: unknown, index: number) => {
-          const id = typeof entry === 'number'
-            ? entry
-            : typeof entry === 'object' && entry !== null && !Array.isArray(entry)
-              // This branch has established a non-null, non-array object;
-              // the assertion exposes its unknown-valued id property.
-              ? (entry as Record<string, unknown>).id
-              : undefined;
-          if (typeof id !== 'number' || !Number.isSafeInteger(id) || id <= 0) {
-            throw new TypeError(
-              `79 → 80: review queue entry ${index} for board ${boardId} must carry a positive safe-integer CardId.`,
-            );
-          }
-          return id;
-        });
-      }
-    }
-    return out;
-  },
   // 80 → 81: review-session persistence distinguishes settled state
   // from runtime-only work. An older LOADING row either had not begun its
   // first attempt (currentIndex < 0) or was interrupted while changing slots;
@@ -336,6 +291,23 @@ export const migrations: Migration[] = [
         }
         review.visitedQueueIndices = [...visited].sort((a, b) => a - b);
         review.loadFailure = null;
+      }
+    }
+    return out;
+  },
+
+  // 81 → 82: add an explicit ownership-map facet selector. Legacy sessions
+  // must retain the absolute ownership-map behaviour until the user chooses
+  // one of the reactive comparison scopes.
+  (blob: any) => {
+    const out = structuredClone(blob);
+    const ui = witnessedContainer(out, 'session.ui');
+    if (ui) {
+      const u = ui as { ownershipScope?: unknown };
+      if (u.ownershipScope !== 'none'
+        && u.ownershipScope !== 'last-move'
+        && u.ownershipScope !== 'reference') {
+        u.ownershipScope = 'none';
       }
     }
     return out;
