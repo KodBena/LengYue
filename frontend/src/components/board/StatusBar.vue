@@ -209,7 +209,7 @@ const ownershipReference = computed(() => {
 
   const path = getPath(board.nodes, reference.nodeId);
   const referenceMoveNumber = path.reduce(
-    (count, nodeId) => count + (board.nodes[nodeId].move?.type === 'place' ? 1 : 0),
+    (count, nodeId) => count + (board.nodes[nodeId].move !== null ? 1 : 0),
     0,
   );
   return {
