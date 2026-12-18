@@ -194,8 +194,9 @@ as a git submodule).
   they are not painted on top of it. Delta shading uses a
   fixed cyan (`#32cbe8`) for negative deltas and magenta
   (`#e65bc5`) for zero or positive deltas; hue is sign-selected
-  only, while magnitude is conveyed through the shared
-  opacity/dead-band policy. Those two colours are currently
+  only. Magnitude follows the shared nonlinear/dead-band transfer,
+  but delta uses a fixed opacity ceiling of 1.0 rather than the
+  configurable base-ownership ceiling. Those two colours are currently
   hard-coded in `ownershipDeltaRamp`, not user settings. The Smart
   cutoff is adjustable through the slider registry as
   **Smart ownership delta cutoff** (`display.ownership-delta-threshold`):

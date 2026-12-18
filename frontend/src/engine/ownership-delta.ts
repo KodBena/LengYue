@@ -25,6 +25,17 @@ export interface OwnershipOpacityPolicy {
   readonly ceiling: number;
 }
 
+/** Delta opacity has its own contract: its ceiling is always exactly one. */
+export type OwnershipDeltaOpacityPolicy =
+  Omit<OwnershipOpacityPolicy, 'ceiling'> & { readonly ceiling: 1 };
+
+/** Preserve the configured dead-band while refusing the base-ownership ceiling. */
+export function ownershipDeltaOpacityPolicy(
+  basePolicy: Pick<OwnershipOpacityPolicy, 'deadband'>,
+): OwnershipDeltaOpacityPolicy {
+  return { deadband: basePolicy.deadband, ceiling: 1 };
+}
+
 /** Directional eligibility is independent of opacity magnitude and the colour ramp. */
 export type OwnershipDeltaDirectionPolicy =
   | { readonly kind: 'unrestricted' }
@@ -85,9 +96,9 @@ export function calculateOwnershipDelta(
 }
 
 /**
- * Shared opacity transfer for absolute ownership and normalized delta.
- * Delta values are normalized to [-1, 1] before reaching this function, so
- * equal signal magnitudes have exactly equal transparency in both facets.
+ * Shared nonlinear/dead-band opacity transfer. Each facet supplies its own
+ * ceiling: absolute ownership uses the user-configured ceiling, while delta
+ * uses the unit-ceiling policy built by ownershipDeltaOpacityPolicy().
  */
 export function ownershipSignalOpacity(
   value: number,
@@ -124,7 +135,7 @@ export function ownershipDeltaRamp(normalizedDelta: number): string {
 
 export function ownershipDeltaStyle(
   normalizedDelta: number,
-  policy: OwnershipOpacityPolicy,
+  policy: OwnershipDeltaOpacityPolicy,
   directionPolicy: OwnershipDeltaDirectionPolicy,
 ): { readonly fill: string; readonly opacity: number } {
   return {

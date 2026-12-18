@@ -402,7 +402,7 @@ frontend/src/
 │   ├── handicap.ts                    [B3]  Handicap-stone placement tables (19×19 N=2-9, 13×13 N=2-5, 9×9 N=2-4; GNU-Go-convention hoshi progression) + applyHandicap — places root AB stones via logic.ts's applySetup, sets turn/PL[W]/HA[n]/default KM. Refuses (HandicapOnStartedGameError) once the root has children.
 │   ├── helper.ts                      [B1]  Piecewise cubic Hermite interpolation (pure math).
 │   ├── navigator.ts                   [B3]  Go-board navigation adapter and branch-navigation operations; delegates cursor LCA traversal to tree-navigation.ts.
-│   ├── ownership-delta.ts            [B3] Pure signed ownership-delta algebra, raw L-infinity measurement, normalized transfer function, independent direction-eligibility policy, shared opacity curve, and replaceable diverging color ramp.
+│   ├── ownership-delta.ts            [B3] Pure signed ownership-delta algebra, raw L-infinity measurement, normalized transfer function, independent direction-eligibility policy and unit-ceiling delta opacity contract, shared nonlinear/dead-band transfer, and replaceable diverging color ramp.
 │   ├── ownership-smart-mode.ts       [B3] Pure PV/played-move agreement and bounded L-infinity facet-selection policy.
 │   ├── tree-navigation.ts              [B2]  Domain-neutral LCA cursor traversal over typed tree and delta-applier ports.
 │   ├── rules.ts                       [B3]  Pure Go rules engine (legality, captures, ko).

@@ -18,6 +18,7 @@ import type { StoneColor, Move, Point, BoardAnalysisViewContext, BoardId, NodeId
 import { useOwnershipProjection } from '../../composables/board/useOwnershipProjection';
 import {
   ownershipAbsoluteStyle,
+  ownershipDeltaOpacityPolicy,
   ownershipDeltaStyle,
   ownershipLivenessStyle,
 } from '../../engine/ownership-delta';
@@ -185,7 +186,7 @@ const renderedUnderlayCells = computed(() => {
       const point = toSVG(x, y);
       const style = ownershipDeltaStyle(
         value,
-        ownershipOpacityPolicy.value,
+        ownershipDeltaOpacityPolicy(ownershipOpacityPolicy.value),
         conservativeDelta
           ? { kind: 'same-direction-as-current', currentOwnership }
           : { kind: 'unrestricted' },
