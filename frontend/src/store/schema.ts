@@ -796,6 +796,8 @@ export interface UISession {
   // composable's hard-coded fallback remains as a safety net for
   // unconfigured callers.
   pvAnimation: PvAnimationSettings;
+  /** Active ownership-map facet: absolute map, last-move delta, or selected-reference delta. */
+  ownershipScope: OwnershipScope;
   // Per-metric board overlays. Each metric carries its own set of
   // orthogonal sub-toggles describing the visual mode(s) the user
   // wants applied to that data; multiple sub-modes may be
@@ -803,8 +805,6 @@ export interface UISession {
   // registry. The wire-flag plumbing in analysis-service consults
   // these to decide whether to request `includeOwnership` (and later
   // `includePolicy`) — any sub-toggle being on is sufficient.
-  /** Active ownership-map facet: absolute map, last-move delta, or selected-reference delta. */
-  ownershipScope: OwnershipScope;
   overlayLayers: {
     ownership: {
       // Adjacent gap-less squares filling empty intersections.

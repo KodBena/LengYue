@@ -35,6 +35,7 @@ import { createInitialBoard } from '../../../src/store/board-factory';
 import { mintDialogRequestCount } from '../../../src/composables/useMintDialogSignal';
 import { publishCardFixture } from '../../helpers/card-record-fixtures';
 import { passRequestCount } from '../../../src/composables/board/usePassSignal';
+import { selectedReferenceNode } from '../../../src/state/reference-analysis-buffer';
 import type { KeybindingActionId, ReviewCard, CardId, EbisuModel } from '../../../src/types';
 
 // Minimal fixture — mirrors `makeStubCard` in
@@ -222,7 +223,7 @@ describe('KEYBINDINGS_REGISTRY (ship-time smoke)', () => {
     ]);
   });
 
-  it('contains the 20 actions ACTIONS catalog declares', () => {
+  it('contains the 22 actions ACTIONS catalog declares', () => {
     expect(KEYBINDINGS_REGISTRY.length).toBe(Object.keys(ACTIONS).length);
     expect(KEYBINDINGS_REGISTRY.length).toBe(22);
   });
@@ -401,6 +402,10 @@ describe('ownership comparison keybindings', () => {
     expect(action.defaultKey).toBe('a');
     action.handler();
     // Reference state is owned by reference-analysis-buffer, not UISession.
+    expect(selectedReferenceNode.value).toEqual({
+      boardId: store.boards[store.activeBoardIndex].id,
+      nodeId: store.boards[store.activeBoardIndex].currentNodeId,
+    });
     expect(store.session.ui.ownershipScope).toBe('none');
   });
 });

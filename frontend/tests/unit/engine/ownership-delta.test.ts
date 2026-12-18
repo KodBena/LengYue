@@ -6,6 +6,8 @@
  * License: Public Domain (The Unlicense)
  */
 import { describe, expect, it } from 'vitest';
+import { findLastMoveReferenceNode } from '../../../src/composables/board/useOwnershipProjection';
+import type { GameNode, NodeId } from '../../../src/types/game';
 import {
   calculateOwnershipDelta,
   ownershipAbsoluteStyle,
@@ -68,5 +70,48 @@ describe('ownership visual transfer functions', () => {
     expect(ownershipDeltaRamp(0.5)).toBe('#e65bc5');
     expect(ownershipDeltaRamp(-0.5)).not.toBe(ownershipAbsoluteStyle(-0.5, policy).fill);
     expect(ownershipDeltaRamp(0.5)).not.toBe(ownershipAbsoluteStyle(0.5, policy).fill);
+  });
+});
+
+describe('last-move reference position', () => {
+  // Test-only brand mints: the fixture is a closed four-node tree with stable ids.
+  const rootId = 'root' as NodeId;
+  const moveOneId = 'move-one' as NodeId;
+  const setupId = 'setup' as NodeId;
+  const moveTwoId = 'move-two' as NodeId;
+  const commentId = 'comment' as NodeId;
+  const nodes: Record<NodeId, GameNode> = {
+    [rootId]: {
+      id: rootId, parent: null, children: [moveOneId], activeChildIndex: 0,
+      properties: {}, move: null,
+    },
+    [moveOneId]: {
+      id: moveOneId, parent: rootId, children: [setupId], activeChildIndex: 0,
+      properties: {}, move: { x: 3, y: 3, color: 'B', type: 'place' },
+    },
+    [setupId]: {
+      id: setupId, parent: moveOneId, children: [moveTwoId], activeChildIndex: 0,
+      properties: { AB: ['dd'] }, move: null,
+    },
+    [moveTwoId]: {
+      id: moveTwoId, parent: setupId, children: [commentId], activeChildIndex: 0,
+      properties: {}, move: { x: 4, y: 4, color: 'W', type: 'place' },
+    },
+    [commentId]: {
+      id: commentId, parent: moveTwoId, children: [], activeChildIndex: 0,
+      properties: { C: ['note'] }, move: null,
+    },
+  };
+
+  it('resolves the position immediately before the most recent actual move', () => {
+    expect(findLastMoveReferenceNode(nodes, moveTwoId)).toBe(setupId);
+  });
+
+  it('skips trailing moveless nodes but retains the exact position before that move', () => {
+    expect(findLastMoveReferenceNode(nodes, commentId)).toBe(setupId);
+  });
+
+  it('returns absence when the path contains no actual move', () => {
+    expect(findLastMoveReferenceNode({ [rootId]: nodes[rootId] }, rootId)).toBeNull();
   });
 });

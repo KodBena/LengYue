@@ -53,7 +53,7 @@ export type OwnershipProjectionUnavailableReason =
 export type OwnershipProjection =
   | { readonly kind: 'hidden' }
   | { readonly kind: 'absolute'; readonly cells: readonly OwnershipCell[] }
-  | { readonly kind: 'delta'; readonly cells: readonly HeatmapCell[] }
+  | { readonly kind: 'delta'; readonly cells: readonly OwnershipCell[] }
   | { readonly kind: 'unavailable'; readonly reason: OwnershipProjectionUnavailableReason };
 
 interface OwnershipReading {

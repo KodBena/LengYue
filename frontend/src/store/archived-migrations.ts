@@ -5,7 +5,7 @@
  * migrations as style anchors. See `migrations.ts`'s rolling-archive
  * discipline docstring for the per-PR cadence.
  *
- * Scope as of 2026-12-16: migrations 1 → 2 through 79 → 80.
+ * Scope as of 2026-12-18: migrations 1 → 2 through 79 → 80.
  * The allocation-family steps through 77 → 78 now live here; active
  * maintenance keeps only the two latest steps in migrations.ts. The first eight covered pre-v1.0.0 schema
  * evolution; the rest are the v1.0.x – v1.1.x active cycle, archived
