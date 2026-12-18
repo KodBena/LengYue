@@ -110,8 +110,8 @@ describe('WizardStepDemoBoard — checkboxes write the real session.ui cells', (
       'display.move-filter-threshold',
       'display.ownership-opacity-ceiling',
       'display.ownership-deadband-threshold',
+      'display.ownership-delta-threshold',
       'display.liveness-threshold',
-      'display.hue-offset',
     ]);
   });
 });
