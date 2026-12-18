@@ -62,6 +62,13 @@ export type OwnershipProjectionUnavailableReason =
   | 'malformed-ownership-map'
   | 'invalid-ownership-delta-threshold';
 
+/** Exclusive renderer contract: absence, one absolute facet, or one delta facet. */
+export type OwnershipProjection =
+  | { readonly kind: 'hidden' }
+  | { readonly kind: 'absolute'; readonly cells: readonly OwnershipCell[] }
+  | { readonly kind: 'delta'; readonly cells: readonly OwnershipCell[] }
+  | { readonly kind: 'unavailable'; readonly reason: OwnershipProjectionUnavailableReason };
+
 type OwnershipMapRead =
   | { readonly kind: 'available'; readonly values: readonly number[] }
   | { readonly kind: 'unavailable'; readonly reason: 'not-supplied' | 'malformed' };

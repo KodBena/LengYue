@@ -48,6 +48,7 @@ export function pvPredictsPlayedMove(
     || !Number.isSafeInteger(transition.previousTurnNumber)
     || !Number.isSafeInteger(transition.currentTurnNumber)
     || turnDistance !== 1
+    || !Array.isArray(evidence.principalVariation)
     || evidence.principalVariation.length < turnDistance
     || evidence.turnNumber + evidence.principalVariation.length < transition.currentTurnNumber
     || evidence.currentPlayer !== transition.move.color
