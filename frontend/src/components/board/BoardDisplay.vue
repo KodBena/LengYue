@@ -1,6 +1,6 @@
 <!--
   src/components/board/BoardDisplay.vue
-  Stateless SVG Go board with gradients and textures.
+  Go board SVG renderer with leaf-local reactive ownership projection, stones, grid, and annotations.
   License: Public Domain (The Unlicense)
 -->
 <script setup lang="ts">
@@ -476,6 +476,22 @@ const ghostStone = computed(() =>
         </template>
       </g>
 
+      <!-- 3f. Setup-toolkit triangle marks (SGF `TR`, current node
+           only). Stroke-only outline so it reads over both an empty
+           point and an occupied one; pointer-events disabled so the
+           mark never steals the board's own click handling. -->
+      <g v-if="triangles && triangles.length > 0">
+        <polygon
+          v-for="tri in triangles"
+          :key="`tri-${tri.x},${tri.y}`"
+          :points="trianglePoints(toSVG(tri.x, tri.y).x, toSVG(tri.x, tri.y).y)"
+          fill="none"
+          :stroke="stones[`${tri.x},${tri.y}`] === 'B' ? '#fff' : 'var(--state-attention)'"
+          stroke-width="1.5"
+          stroke-linejoin="round"
+          pointer-events="none"
+        />
+      </g>
       <!-- The dots and liveness modes are absolute-map-only. Comparison scopes
            select the continuous diverging facet instead, never both at once. -->
       <g v-if="renderedDots.length">
@@ -498,22 +514,6 @@ const ghostStone = computed(() =>
           :r="cell * 0.13"
           :fill="marker.fill"
           :opacity="marker.opacity"
-        />
-      </g>
-      <!-- 3f. Setup-toolkit triangle marks (SGF `TR`, current node
-           only). Stroke-only outline so it reads over both an empty
-           point and an occupied one; pointer-events disabled so the
-           mark never steals the board's own click handling. -->
-      <g v-if="triangles && triangles.length > 0">
-        <polygon
-          v-for="tri in triangles"
-          :key="`tri-${tri.x},${tri.y}`"
-          :points="trianglePoints(toSVG(tri.x, tri.y).x, toSVG(tri.x, tri.y).y)"
-          fill="none"
-          :stroke="stones[`${tri.x},${tri.y}`] === 'B' ? '#fff' : 'var(--state-attention)'"
-          stroke-width="1.5"
-          stroke-linejoin="round"
-          pointer-events="none"
         />
       </g>
     </g>
