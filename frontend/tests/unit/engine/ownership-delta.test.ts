@@ -6,7 +6,7 @@
  * License: Public Domain (The Unlicense)
  */
 import { describe, expect, it } from 'vitest';
-import { findLastMoveReferenceNode } from '../../../src/composables/board/useOwnershipProjection';
+import { findLastMoveReferenceNode, findLastMoveTransition } from '../../../src/composables/board/useOwnershipProjection';
 import type { GameNode, NodeId } from '../../../src/types/game';
 import {
   calculateOwnershipDelta,
@@ -110,6 +110,14 @@ describe('last-move reference position', () => {
 
   it('skips trailing moveless nodes but retains the exact position before that move', () => {
     expect(findLastMoveReferenceNode(nodes, commentId)).toBe(setupId);
+    expect(findLastMoveTransition(nodes, commentId)).toEqual({
+      moveNodeId: moveTwoId,
+      referenceNodeId: setupId,
+      previousAnalysisNodeId: moveOneId,
+      move: { x: 4, y: 4, color: 'W', type: 'place' },
+      previousTurnNumber: 1,
+      currentTurnNumber: 2,
+    });
   });
 
   it('returns absence when the path contains no actual move', () => {
