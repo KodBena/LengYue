@@ -86,7 +86,7 @@ frontend/src/
 │   │   ├── MiniBoardSvg.vue          [B3]  SVG renderer (default) — memoised grid + per-stone v-memo; the carried-over pre-split MiniBoard body, parity-tested against a frozen reference (MiniBoardSvg.parity.test.ts).
 │   │   ├── MoveSuggestions.vue        [B3]  KataGo move-suggestion overlay; PV preview on hover; paste-pv on modifier/middle-click.
 │   │   ├── PreviewBoardPanel.vue      [B3]  W2 (roadmap §8 W2 item 3, ledger row 1743): the `previewBoard` LYT leaf's first content — read-only MiniBoard projection of `activeBoard`'s current position (a straight port of LibraryPreviewPane's own boardSnapshot computed). DISCLOSED SCOPE NARROWING: true variation-hover content doesn't exist as readable state yet, so this mounts the active board's position as an honest placeholder — see the file's own header.
-│   │   └── StatusBar.vue              [B3]  Move number, player names, komi, turn indicator, captures, transient hint, # toggle, move-navigation cluster (ToolbarMoveNav, relocated here 2026-08-11 — LYT toolbar ontology reencode item 1, "board controls go to the board").
+│   │   └── StatusBar.vue              [B3]  Board-adjacent status/readout plus ownership-scope selector/reference action immediately before the move-navigation cluster; move number, players, komi, turn, captures, hint and # toggle.
 │   │
 │   ├── charts/                              ECharts wrappers. Mostly B2/B3; the renderer itself is generic.
 │   │   ├── AnalysisChartPanel.vue     [B3]  Standardised analysis chart panel host (visits, winrate, scoreLead, …).
