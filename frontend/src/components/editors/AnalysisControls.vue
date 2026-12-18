@@ -466,7 +466,7 @@ async function purgeLedger() {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  color: var(--text-1);
+  color: var(--text-disabled);
 }
 /* wC-contrast (F9): readable text is --text-0, not accent-primary — 2.08:1 in the default cluster theme. */
 h3 { margin-top: 0; font-size: var(--text-emphasis); color: var(--text-0); }

@@ -268,6 +268,10 @@ const NON_CACHE_RESET_LABELS = new Set<string>([
   // Canonical records have no spyable per-module cache-clear port. The
   // identity-boundary effect is asserted directly in the 401 lifecycle test.
   'card-records:clear-all',
+  // The reference buffer owns one ephemeral identity ref, not a module cache;
+  // its source-board and workspace teardown paths are asserted directly in
+  // reference-analysis-buffer.test.ts.
+  'reference-analysis-buffer:clear-workspace',
 ]);
 
 function expectFullDrain(spies: DrainSpies): void {
