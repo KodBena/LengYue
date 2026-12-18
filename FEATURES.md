@@ -192,9 +192,11 @@ as a git submodule).
 
   Comparison facets replace the absolute continuous fill;
   they are not painted on top of it. Delta shading uses a
-  cyan/magenta diverging colour scheme (negative = less White
-  ownership, positive = more White ownership), with the same
-  opacity/dead-band policy as the absolute map. The Smart
+  fixed cyan (`#32cbe8`) for negative deltas and magenta
+  (`#e65bc5`) for zero or positive deltas; hue is sign-selected
+  only, while magnitude is conveyed through the shared
+  opacity/dead-band policy. Those two colours are currently
+  hard-coded in `ownershipDeltaRamp`, not user settings. The Smart
   cutoff is adjustable through the slider registry as
   **Smart ownership delta cutoff** (`display.ownership-delta-threshold`):
   default `0.1`, range `[0, 2]` in raw ownership-difference
