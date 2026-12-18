@@ -12,7 +12,9 @@ import {
   setReferenceNode,
 } from '../../../src/state/reference-analysis-buffer';
 import type { BoardId, NodeId } from '../../../src/types/ids';
+import { runBoardCloseHandlers, runWorkspaceResetHandlers } from '../../../src/store/teardown-registry';
 
+// Test-only brand mints: these values identify only the isolated teardown fixture.
 const boardId = 'board-616' as BoardId;
 const nodeId = 'node-616' as NodeId;
 
@@ -28,6 +30,18 @@ describe('reference-analysis-buffer', () => {
     setReferenceNode({ boardId, nodeId });
     expect(Object.keys(selectedReferenceNode.value ?? {}).sort()).toEqual(['boardId', 'nodeId']);
     clearReferenceNode();
+    expect(selectedReferenceNode.value).toBeNull();
+  });
+
+  it('clears the reference when its source board closes', () => {
+    setReferenceNode({ boardId, nodeId });
+    runBoardCloseHandlers(boardId, []);
+    expect(selectedReferenceNode.value).toBeNull();
+  });
+
+  it('clears the reference when workspace identity resets', () => {
+    setReferenceNode({ boardId, nodeId });
+    runWorkspaceResetHandlers();
     expect(selectedReferenceNode.value).toBeNull();
   });
 });

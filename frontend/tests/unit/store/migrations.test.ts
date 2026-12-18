@@ -3980,3 +3980,43 @@ describe('79 → 80: persist review-queue CardId identities', () => {
     expect(out.session.reviews['board-a'].queue).toEqual([31]);
   });
 });
+
+describe('81 → 82: ownership comparison scope', () => {
+  function blobWithUi(ownershipScope?: unknown): any {
+    const ui: Record<string, unknown> = { activeTab: 'cards' };
+    if (ownershipScope !== undefined) ui.ownershipScope = ownershipScope;
+    return { session: { ui } };
+  }
+
+  it('backfills the absolute-map facet for legacy sessions', () => {
+    const out = step(81)(blobWithUi());
+    expect(out.session.ui.ownershipScope).toBe('none');
+  });
+
+  it.each(['none', 'last-move', 'reference'] as const)(
+    'preserves the valid scope %s',
+    (scope) => {
+      const out = step(81)(blobWithUi(scope));
+      expect(out.session.ui.ownershipScope).toBe(scope);
+    },
+  );
+
+  it('repairs an unknown scope to the backwards-compatible absolute-map facet', () => {
+    const out = step(81)(blobWithUi('ambient'));
+    expect(out.session.ui.ownershipScope).toBe('none');
+  });
+
+  it('is a no-op when the session.ui container is absent', () => {
+    const out = step(81)({ session: {} });
+    expect(out.session.ui).toBeUndefined();
+  });
+
+  it('walks end-to-end from v81 and reaches the current schema', () => {
+    const out = migrate({
+      schemaVersion: 81,
+      session: { ui: { activeTab: 'cards' } },
+    });
+    expect(out.schemaVersion).toBe(CURRENT_SCHEMA_VERSION);
+    expect(out.session.ui.ownershipScope).toBe('none');
+  });
+});

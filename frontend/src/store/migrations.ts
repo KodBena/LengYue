@@ -303,6 +303,7 @@ export const migrations: Migration[] = [
     const out = structuredClone(blob);
     const ui = witnessedContainer(out, 'session.ui');
     if (ui) {
+      // witnessedContainer has established the session.ui object; this structural view exposes only the leaf validated below.
       const u = ui as { ownershipScope?: unknown };
       if (u.ownershipScope !== 'none'
         && u.ownershipScope !== 'last-move'

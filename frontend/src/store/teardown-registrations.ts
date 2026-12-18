@@ -52,6 +52,7 @@ import '../services/analysis-service';
 // legible and independent of that coupling.)
 import '../state/analysis-ledger';
 import '../state/stability-trajectory-store';
+import '../state/reference-analysis-buffer';
 
 // Order-independent owners (DEFAULT band): persisted bundles, review-wait
 // aborts, thumbnail caches, card-thumbnail cache, card-tree slots,

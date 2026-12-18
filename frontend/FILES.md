@@ -76,11 +76,11 @@ frontend/src/
 │   ├── board/                                Go-board surface. Renderers + overlays.
 │   │   ├── BoardDeltaAnnotation.vue   [B3]  Wiki Wanted #7/#7.1: single-label overlay for the just-played move's ledger delta + child visit count (or per-player-framed score delta); self-sources via useMoveDeltaAnnotation, renders nothing when the ledger has no delta for the node.
 │   │   ├── BoardStencilCoverOverlay.vue [B3] Leaf-sourced raw thresholded component tint (cluster-8 contact coloring + per-component solve status) beneath independent proxy-computed signed stencil-cover outlines.
-│   │   ├── BoardDisplay.vue           [B3]  Stateless SVG Go board with stone gradients, hoshi, last-move ring, move-number text, and setup-toolkit triangle marks (`triangles` prop, current node only).
-│   │   ├── BoardHeatmapOverlay.vue    [B3]  Stateless per-intersection heatmap (ownership / liveness / dots).
+│   │   ├── BoardDisplay.vue           [B3]  Self-sourcing board renderer for the reactive ownership facet (absolute / diverging delta), plus stones, grid, markers, and setup-toolkit triangle marks.
+│   │   ├── BoardHeatmapOverlay.vue    [B3]  Stateless per-intersection heatmap renderer; accepts decoded cells and a color-map, with no ledger ownership.
 │   │   ├── BoardTab.vue               [B3]  Tab row in the board-list rail (label, close, canvas analysis-depth rugplot drawn imperatively off the render path).
 │   │   ├── BoardVariationsOverlay.vue [B3]  Sibling-variation rings + active-next-move hint on the board.
-│   │   ├── BoardWidget.vue            [B3]  Hosts BoardDisplay + overlays + MoveSuggestions; computes derived view-model. Board clicks route through useSetupTools.applyToolAt first (setup-toolkit edit) and only fall back to the normal `move` emit when no tool is armed.
+│   │   ├── BoardWidget.vue            [B3]  Hosts BoardDisplay + overlays + MoveSuggestions; passes structural board/node analysis identity (no packet-rate ownership reads). Board clicks route through useSetupTools.applyToolAt first.
 │   │   ├── MiniBoard.vue             [B3]  Renderer dispatcher — mounts MiniBoardSvg or MiniBoardCanvas per `appearance.miniBoardRenderer` (v-if; only the chosen path mounts, so neither affects the other's perf). Used by ChartPreviewBox + heatmap preview.
 │   │   ├── MiniBoardCanvas.vue       [B3]  Canvas renderer (opt-in) — imperative draw off a watch, ResizeObserver-cached dims, stones blitted from the shared sprite store (thumbnail-render-resources owns wood + sprites; ADR-0010 canvas rule). No render fn on the nav hot path.
 │   │   ├── MiniBoardSvg.vue          [B3]  SVG renderer (default) — memoised grid + per-stone v-memo; the carried-over pre-split MiniBoard body, parity-tested against a frozen reference (MiniBoardSvg.parity.test.ts).
@@ -245,6 +245,7 @@ frontend/src/
 │   │   ├── useAnalysisTabs.ts         [B3]  Analysis-tab state: persisted tab list (AppSettings.analysisTabs) + ephemeral active-tab selection. No component imports (resolution is the dashboard's job).
 │   │   ├── useAnalysisProjection.ts   [B3]  Projects raw board + analysis ledger to UI-ready view model.
 │   │   ├── useAnalysisPersistence.ts  [B2]  Effectful boundary for AnalysisControls' save/discard + reactive summary/auto-save-error + stopBoardAnalysis; keeps the analysisPersistenceService/analysisService imports out of the component.
+│   │   ├── useAnalysisDeltaSubscriber.ts [B3] Typed reactive pair of two analysis-ledger reads; refuses cross-RawKey comparisons, owns no packet buffer or event bus.
 │   │   ├── useAnalysisTimeline.ts     [B3]  Owns the per-branch-stem chart selection range (keyed by `BranchRangeKey`, uncapped) + visit-vector from the ledger.
 │   │   ├── useChartNavigation.ts      [B3]  Pure black-box click-navigation handler for analysis charts (hover-preview is owned panel-side).
 │   │   ├── useDeltaViewMode.ts        [B3]  MergedDeltaPanel's three-mode view cycle (shared/black/white) + the seriesForMode projection both the render and the click-dispatch path read through.
@@ -284,6 +285,7 @@ frontend/src/
 │   │   ├── useBoardAnalysisViewContext.ts [B3] Board-scoped analysis descriptor: current review card's saved raw/enriched identity, otherwise the active profile context.
 │   │   ├── useMoveDeltaAnnotation.ts  [B3]  Wiki Wanted #7/#7.1: per-node delta+visits derivation for the board overlay, reused unmodified from the same `useEnrichedData`/`enriched-accumulator` authority MergedDeltaPanel charts against — no separate delta formula. Returns null (absence) when the ledger lacks the node's delta.
 │   │   ├── useStencilCoverAnnotation.ts [B3] Leaf-local raw-ledger subscription for the current node's proxy-computed signed stencil cover.
+│   │   ├── useOwnershipProjection.ts  [B3] BoardDisplay leaf's reactive absolute/delta ownership projection over explicit node identities and canonical analysis contexts.
 │   │   ├── use-move-suggestions.ts    [B3]  Refined intensity-mapping for KataGo move suggestions.
 │   │   ├── usePassSignal.ts           [B1]  Board-pass adapter over `lib/request-counter-signal.ts`; preserves the `requestPass()` / `passRequestCount` API for the `board.pass` keybinding and App.vue watcher.
 │   │   ├── usePlayFromPosition.ts     [B3]  "Engine plays from here" — looped applyGoMove (or applyPass, for an engine-recommended pass; ledger item engine-pass-throw) against a KataGo URL.
@@ -400,6 +402,7 @@ frontend/src/
 │   ├── handicap.ts                    [B3]  Handicap-stone placement tables (19×19 N=2-9, 13×13 N=2-5, 9×9 N=2-4; GNU-Go-convention hoshi progression) + applyHandicap — places root AB stones via logic.ts's applySetup, sets turn/PL[W]/HA[n]/default KM. Refuses (HandicapOnStartedGameError) once the root has children.
 │   ├── helper.ts                      [B1]  Piecewise cubic Hermite interpolation (pure math).
 │   ├── navigator.ts                   [B3]  Go-board navigation adapter and branch-navigation operations; delegates cursor LCA traversal to tree-navigation.ts.
+│   ├── ownership-delta.ts            [B3] Pure signed ownership-delta algebra, normalized transfer function, shared opacity curve, and replaceable diverging color ramp.
 │   ├── tree-navigation.ts              [B2]  Domain-neutral LCA cursor traversal over typed tree and delta-applier ports.
 │   ├── rules.ts                       [B3]  Pure Go rules engine (legality, captures, ko).
 │   ├── rulesets.ts                    [B3]  The four ruling-mandated named rulesets (AGA/Chinese/Japanese/Tromp-Taylor): RulesetName, total case-insensitive normalizeRuleset (sole RulesetName construction site), and rulesetToWireName (display name → KataGo wire spelling, single home).
@@ -453,6 +456,7 @@ frontend/src/
 ├── state/                                   Reactive-state modules: analysis-domain stores read directly by display leaves (ADR-0010 read-locality). Not effectful singletons; the component→services boundary lint does not police this directory (relocated from services/ 2026-06-11, item reactive-state-modules-relocation).
 │   ├── analysis-config.ts             [B3]  Palette compile + ledger hash. Sole factory for the `RawKey` / `EnrichedKey` brands (`deriveAnalysisKeys`); reactive `activeAnalysisKeys` over the qEUBO audition overlay.
 │   ├── analysis-ledger.ts             [B3]  Provenance-stratified merged-packet store: raw store keyed by `RawKey`, enrichment store keyed by `EnrichedKey`. Per-node version refs (pull consumers) + `onLedgerFlush` changed-key signal (incremental push consumers).
+│   ├── reference-analysis-buffer.ts [B3] Workspace-ephemeral reference identity `(BoardId, NodeId)` only; explicit board-close and identity-reset teardown.
 │   ├── card-records.ts                [B2]  Workspace-scoped canonical `CardId -> ReviewCard` owner; revision-fenced async publication, identity-reset cleanup, and merge of review-only state into current metadata.
 │   ├── base-chart-legend-state.ts    [B1]  Module-scoped reactive legend visibility preferences shared by BaseChart and MergedDeltaPanel's derived mistake-series.
 │   ├── known-positions.ts             [B1]  Per-user reactive `ContentHash -> CardId` map (card-position-annotations Stage A); populated incidentally via BackendService.mapToReviewCard AND in bulk at boot/re-auth via useKnownPositions.hydrateKnownPositions (GET /cards/hashes), first-seen-wins on write, purged on identity flip.
