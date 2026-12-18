@@ -64,6 +64,8 @@ describe('StatusBar — ownership scope and reference controls', () => {
     expect(store.session.ui.ownershipScope).toBe('last-move');
     await selector.setValue('reference');
     expect(store.session.ui.ownershipScope).toBe('reference');
+    await selector.setValue('smart');
+    expect(store.session.ui.ownershipScope).toBe('smart');
   });
 
   it('sets the reference to this status bar board and current node without changing scope', async () => {

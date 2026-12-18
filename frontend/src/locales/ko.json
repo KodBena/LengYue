@@ -257,6 +257,7 @@
   "statusBar.ownershipScope.none": "절대값",
   "statusBar.ownershipScope.lastMove": "직전 수",
   "statusBar.ownershipScope.reference": "참조",
+  "statusBar.ownershipScope.smart": "스마트",
   "statusBar.ownershipSetReference": "참조",
   "statusBar.ownershipSetReferenceTitle": "현재 노드를 소유권 비교 참조로 설정 (a)",
   "statusBar.ownershipReferenceUnset": "—",

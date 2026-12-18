@@ -378,6 +378,7 @@ const moveNumber = computed((): number => {
           <option value="none">{{ $t('statusBar.ownershipScope.none') }}</option>
           <option value="last-move">{{ $t('statusBar.ownershipScope.lastMove') }}</option>
           <option value="reference">{{ $t('statusBar.ownershipScope.reference') }}</option>
+          <option value="smart">{{ $t('statusBar.ownershipScope.smart') }}</option>
         </select>
         <button
           class="ownership-reference-btn"

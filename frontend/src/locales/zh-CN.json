@@ -257,6 +257,7 @@
   "statusBar.ownershipScope.none": "绝对值",
   "statusBar.ownershipScope.lastMove": "最近一手",
   "statusBar.ownershipScope.reference": "参考",
+  "statusBar.ownershipScope.smart": "智能",
   "statusBar.ownershipSetReference": "参考",
   "statusBar.ownershipSetReferenceTitle": "将当前节点设为归属比较参考 (a)",
   "statusBar.ownershipReferenceUnset": "—",

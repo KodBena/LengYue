@@ -257,6 +257,7 @@
   "statusBar.ownershipScope.none": "絶対値",
   "statusBar.ownershipScope.lastMove": "直前の手",
   "statusBar.ownershipScope.reference": "参照",
+  "statusBar.ownershipScope.smart": "スマート",
   "statusBar.ownershipSetReference": "参照",
   "statusBar.ownershipSetReferenceTitle": "現在のノードを所有権比較の参照に設定 (a)",
   "statusBar.ownershipReferenceUnset": "—",
