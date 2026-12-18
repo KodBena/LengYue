@@ -6,6 +6,10 @@
 import type { AppSettings, ProfileState, UISession, ProfileId, ThumbnailSettings, CardSet, KnobId } from '../types';
 import { detectBrowserLocale } from '../i18n/locales';
 import { KATAGO_FIRST_REPORT_FLOOR_S } from '../lib/timing';
+import {
+  DEFAULT_OWNERSHIP_DELTA_THRESHOLD,
+  OWNERSHIP_DELTA_THRESHOLD_RANGE,
+} from '../types/analysis';
 // SFC-free panel-id SSOT (no Vue imports — keeps this module pure).
 import { PANEL_ID } from '../components/charts/panel-ids';
 
@@ -522,6 +526,14 @@ export const defaultSettings = {
       outputs: [{ path: 'profile.settings.appearance.ownershipDeadbandThreshold' }],
       priority: 20,
     },
+    'display.ownership-delta-threshold': {
+      id: 'display.ownership-delta-threshold',
+      label: 'Smart ownership delta cutoff (L-infinity)',
+      domain: 'display',
+      inputs: [{ range: OWNERSHIP_DELTA_THRESHOLD_RANGE }],
+      outputs: [{ path: 'session.ui.ownershipDeltaThreshold' }],
+      priority: 25,
+    },
     'display.liveness-threshold': {
       id: 'display.liveness-threshold',
       label: 'Liveness marker threshold',
@@ -850,6 +862,7 @@ export const defaultSessionUI: UISession = {
   // Absolute ownership is the backwards-compatible default facet. Comparison
   // scopes explicitly replace it with a delta map.
   ownershipScope: 'none',
+  ownershipDeltaThreshold: DEFAULT_OWNERSHIP_DELTA_THRESHOLD,
   overlayLayers: {
     ownership: {
       continuous: false,

@@ -4020,3 +4020,59 @@ describe('81 → 82: ownership comparison scope', () => {
     expect(out.session.ui.ownershipScope).toBe('none');
   });
 });
+
+
+describe('82 → 83: Smart ownership facet and threshold', () => {
+  function blobWithUi(
+    ownershipScope?: unknown,
+    ownershipDeltaThreshold?: unknown,
+  ): any {
+    const ui: Record<string, unknown> = { activeTab: 'cards' };
+    if (ownershipScope !== undefined) ui.ownershipScope = ownershipScope;
+    if (ownershipDeltaThreshold !== undefined) ui.ownershipDeltaThreshold = ownershipDeltaThreshold;
+    return { session: { ui } };
+  }
+
+  it('defaults the threshold for legacy schema-82 sessions', () => {
+    const out = step(82)(blobWithUi('none'));
+    expect(out.session.ui.ownershipDeltaThreshold).toBe(0.1);
+  });
+
+  it.each(['none', 'last-move', 'reference', 'smart'] as const)(
+    'preserves the valid scope %s',
+    scope => {
+      const out = step(82)(blobWithUi(scope, 0.4));
+      expect(out.session.ui.ownershipScope).toBe(scope);
+      expect(out.session.ui.ownershipDeltaThreshold).toBe(0.4);
+    },
+  );
+
+  it.each([-0.01, 2.01, Number.NaN, Number.POSITIVE_INFINITY, '0.5'])(
+    'repairs an invalid threshold %s to the registered default',
+    threshold => {
+      const out = step(82)(blobWithUi('smart', threshold));
+      expect(out.session.ui.ownershipDeltaThreshold).toBe(0.1);
+    },
+  );
+
+  it('repairs unknown scopes while preserving an in-domain threshold', () => {
+    const out = step(82)(blobWithUi('ambient', 2));
+    expect(out.session.ui.ownershipScope).toBe('none');
+    expect(out.session.ui.ownershipDeltaThreshold).toBe(2);
+  });
+
+  it('is a no-op when the session.ui container is absent', () => {
+    const out = step(82)({ session: {} });
+    expect(out.session.ui).toBeUndefined();
+  });
+
+  it('walks end-to-end from v82 and reaches the current schema', () => {
+    const out = migrate({
+      schemaVersion: 82,
+      session: { ui: { activeTab: 'cards', ownershipScope: 'smart' } },
+    });
+    expect(out.schemaVersion).toBe(CURRENT_SCHEMA_VERSION);
+    expect(out.session.ui.ownershipScope).toBe('smart');
+    expect(out.session.ui.ownershipDeltaThreshold).toBe(0.1);
+  });
+});

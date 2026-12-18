@@ -796,8 +796,10 @@ export interface UISession {
   // composable's hard-coded fallback remains as a safety net for
   // unconfigured callers.
   pvAnimation: PvAnimationSettings;
-  /** Active ownership-map facet: absolute map, last-move delta, or selected-reference delta. */
+  /** Active ownership-map facet; Smart selects a facet from PV agreement and delta magnitude. */
   ownershipScope: OwnershipScope;
+  /** Raw (pre-normalization) L-infinity cutoff for the Smart ownership facet; bounded by its display KnobDecl. */
+  ownershipDeltaThreshold: number;
   // Per-metric board overlays. Each metric carries its own set of
   // orthogonal sub-toggles describing the visual mode(s) the user
   // wants applied to that data; multiple sub-modes may be
