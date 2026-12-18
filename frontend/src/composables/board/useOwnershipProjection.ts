@@ -11,8 +11,8 @@
 import { computed, type ComputedRef } from 'vue';
 import type { BoardAnalysisViewContext } from '../../types/analysis-env';
 import type { OwnershipScope } from '../../types/analysis';
-import type { BoardId, NodeId } from '../../types/ids';
-import type { GameNode } from '../../types/game';
+import type { BoardId } from '../../types/ids';
+import type { GameNode, NodeId } from '../../types/game';
 import { getPath } from '../../engine/navigator';
 import { decodeBoardArray, getBoardSize } from '../../engine/util';
 import { calculateOwnershipDelta } from '../../engine/ownership-delta';

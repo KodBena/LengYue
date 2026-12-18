@@ -11,7 +11,8 @@
  * License: Public Domain (The Unlicense)
  */
 import { computed, shallowRef } from 'vue';
-import type { BoardId, NodeId } from '../types/ids';
+import type { BoardId } from '../types/ids';
+import type { NodeId } from '../types/game';
 import {
   registerBoardCloseHandler,
   registerWorkspaceResetHandler,
