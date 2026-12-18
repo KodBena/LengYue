@@ -38,7 +38,7 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
-import type { StoneColor, BoardState, GameNode, NodeId, OwnershipScope } from '../../types';
+import type { StoneColor, BoardState, GameNode, NodeId } from '../../types';
 import { OWNERSHIP_SCOPES } from '../../types/analysis';
 import ToolbarMoveNav from '../chrome/ToolbarMoveNav.vue';
 import { useTransientHint } from '../../composables/useTransientHint';
