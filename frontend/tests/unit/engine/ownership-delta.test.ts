@@ -30,6 +30,7 @@ describe('ownership delta algebra', () => {
     expect(calculateOwnershipDelta([1, 0, -1, 0.4], [-1, 0, 1, 0.2], 2)).toEqual({
       kind: 'available',
       values: [1, 0, -1, 0.1],
+      supremumNorm: 2,
     });
   });
 

@@ -17,7 +17,7 @@ export type OwnershipDeltaFailure =
   | 'invalid-reference-value';
 
 export type OwnershipDeltaResult =
-  | { readonly kind: 'available'; readonly values: readonly number[] }
+  | { readonly kind: 'available'; readonly values: readonly number[]; readonly supremumNorm: number }
   | { readonly kind: 'unavailable'; readonly reason: OwnershipDeltaFailure };
 
 export interface OwnershipOpacityPolicy {
@@ -51,6 +51,7 @@ export function calculateOwnershipDelta(
   }
 
   const values: number[] = [];
+  let supremumNorm = 0;
   for (let index = 0; index < expectedLength; index += 1) {
     const currentValue = current[index];
     const referenceValue = reference[index];
@@ -60,9 +61,11 @@ export function calculateOwnershipDelta(
     if (!Number.isFinite(referenceValue) || referenceValue < -1 || referenceValue > 1) {
       return { kind: 'unavailable', reason: 'invalid-reference-value' };
     }
+    const rawDifference = Math.abs(currentValue - referenceValue);
+    supremumNorm = Math.max(supremumNorm, rawDifference);
     values.push(ownershipDeltaTransform(currentValue, referenceValue));
   }
-  return { kind: 'available', values };
+  return { kind: 'available', values, supremumNorm };
 }
 
 /**
