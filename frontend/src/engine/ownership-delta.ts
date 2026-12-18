@@ -77,8 +77,9 @@ export function ownershipSignalOpacity(
   value: number,
   policy: OwnershipOpacityPolicy,
 ): number {
+  if (!Number.isFinite(value)) return 0;
   const magnitude = Math.tanh(5 * Math.abs(value));
-  if (!Number.isFinite(magnitude) || magnitude < policy.deadband) return 0;
+  if (magnitude < policy.deadband) return 0;
   return Math.min(policy.ceiling, magnitude * policy.ceiling);
 }
 

@@ -60,6 +60,11 @@ describe('ownership visual transfer functions', () => {
       expect(ownershipSignalOpacity(value, policy)).toBeCloseTo(expected, 12);
     }
   });
+  it('rejects non-finite inputs before tanh can map infinity to a finite magnitude', () => {
+    for (const value of [Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY]) {
+      expect(ownershipSignalOpacity(value, policy)).toBe(0);
+    }
+  });
   it('uses the same opacity function for absolute ownership and normalized delta', () => {
     const magnitudes = [0, 0.04, 0.05, 0.2, 0.75, 1];
     for (const magnitude of magnitudes) {
