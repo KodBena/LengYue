@@ -54,6 +54,12 @@ describe('ownership delta algebra', () => {
 });
 
 describe('ownership visual transfer functions', () => {
+  it('uses tanh(5 × |value|) as the nonlinear opacity response', () => {
+    for (const value of [-0.75, -0.2, 0.2, 0.75]) {
+      const expected = Math.min(policy.ceiling, Math.tanh(5 * Math.abs(value)) * policy.ceiling);
+      expect(ownershipSignalOpacity(value, policy)).toBeCloseTo(expected, 12);
+    }
+  });
   it('uses the same opacity function for absolute ownership and normalized delta', () => {
     const magnitudes = [0, 0.04, 0.05, 0.2, 0.75, 1];
     for (const magnitude of magnitudes) {
