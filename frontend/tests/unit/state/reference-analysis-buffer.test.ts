@@ -17,6 +17,7 @@ import { runBoardCloseHandlers, runWorkspaceResetHandlers } from '../../../src/s
 // Test-only brand mints: these values identify only the isolated teardown fixture.
 const boardId = 'board-616' as BoardId;
 const nodeId = 'node-616' as NodeId;
+const otherBoardId = 'board-616-other' as BoardId;
 
 describe('reference-analysis-buffer', () => {
   it('replaces its node identity reactively', () => {
@@ -31,6 +32,13 @@ describe('reference-analysis-buffer', () => {
     expect(Object.keys(selectedReferenceNode.value ?? {}).sort()).toEqual(['boardId', 'nodeId']);
     clearReferenceNode();
     expect(selectedReferenceNode.value).toBeNull();
+  });
+
+  it('retains the reference when an unrelated board closes', () => {
+    setReferenceNode({ boardId, nodeId });
+    runBoardCloseHandlers(otherBoardId, []);
+    expect(selectedReferenceNode.value).toEqual({ boardId, nodeId });
+    clearReferenceNode();
   });
 
   it('clears the reference when its source board closes', () => {
