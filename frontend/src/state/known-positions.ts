@@ -6,32 +6,20 @@
  * `.claude/dispatch-reports/card-position-annotations-design.md`, §3
  * "Fetch + freshness" and §6's Stage-A acceptance handle).
  *
- * ── Population: bulk hydrate at auth-readiness, PLUS incidental fill ──────
- * Two population paths, not one:
+ * ── Population: every writer is generation-fenced ───────────────────────────
  *
- *   1. **Bulk hydrate** (`useKnownPositions.hydrateKnownPositions`, wired
- *      at auth-readiness by `useAppBootstrap.ts`'s
- *      `installKnownPositionsHydrateWatcher` — see
- *      `.claude/dispatch-reports/known-positions-boot-hydrate.md`): fetches
- *      every `(content_hash, card_id)` pair the caller owns via
- *      `GET /cards/hashes` (the design's §3 dispatch-flag-#3 option (b),
- *      landed) and records each pair. This is the completeness guarantee —
- *      it runs once per authenticated flip-in (cold-start login AND any
- *      later re-authentication), independent of what the user has actually
- *      navigated to.
- *   2. **Incidental fill** (pre-existing, still active): every card-fetch
- *      path the SPA already drives (`queryForest`, `fetchCard`,
- *      `submitReview`, `updateCardMetadata`) carries `content_hash` on the
- *      wire, so `BackendService.mapToReviewCard` — the ACL boundary every
- *      one of those paths funnels through — calls `recordKnownPosition` for
- *      every card it projects. This still matters even with the bulk
- *      hydrate in place: it's what keeps the map current for a card minted
- *      or fetched *after* the last hydrate, without waiting on the next
- *      auth flip.
- *
- * Mint-time duplicate warnings (`useKnownPositions.ts`) additionally append
- * eagerly on a successful mint, so a just-minted card is known immediately
- * without a re-fetch.
+ *   1. **Bulk hydrate** captures the workspace capability before
+ *      `GET /cards/hashes`; returned pairs publish only while that same
+ *      generation remains current.
+ *   2. **Accepted card publication** (`card-record-hydration` and
+ *      `useCardTreeData.runPipeline`) records the content-hash association
+ *      only after the canonical card-record owner accepts or supersedes the
+ *      fetched projection. `BackendService.mapToReviewCard` is pure: wire
+ *      projection itself does not mutate tenant-owned state.
+ *   3. **Mint transaction** captures the workspace capability before
+ *      `POST /cards/batch` and carries it through the later hash request.
+ *      A mint response that settles after identity reset therefore cannot
+ *      annotate the next workspace.
  *
  * ── First-seen-wins ────────────────────────────────────────────────────────
  * `recordKnownPosition` does NOT overwrite an existing entry. If the user
@@ -58,6 +46,10 @@
 import { ref, type Ref } from 'vue';
 import type { CardId, ContentHash } from '../types';
 import { registerWorkspaceResetHandler } from '../store/teardown-registry';
+import {
+  isWorkspaceGenerationCurrent,
+  type WorkspaceGenerationCapability,
+} from './card-records';
 // Self-import: a same-module function-declaration export is a live
 // binding resolved at the declaration site, so a consumer's
 // `vi.spyOn(namespaceObject, 'purgeKnownPositions')` does NOT intercept
@@ -80,10 +72,16 @@ const knownPositions: Ref<Map<ContentHash, CardId>> = ref(new Map<ContentHash, C
  * Record that `cardId` owns the position hashing to `hash`. First-seen-wins
  * (see file header) — a hash already present is left untouched.
  */
-export function recordKnownPosition(hash: ContentHash, cardId: CardId): void {
+export function recordKnownPosition(
+  generation: WorkspaceGenerationCapability,
+  hash: ContentHash,
+  cardId: CardId,
+): boolean {
+  if (!isWorkspaceGenerationCurrent(generation)) return false;
   if (!knownPositions.value.has(hash)) {
     knownPositions.value.set(hash, cardId);
   }
+  return true;
 }
 
 /**
@@ -119,7 +117,7 @@ export function getKnownPositionHashes(): ReadonlySet<ContentHash> {
   return new Set(knownPositions.value.keys());
 }
 
-/** Test-only / identity-flip escape hatch: drop every recorded position. */
+/** Clear every association; card-records advances the shared generation on workspace reset. */
 export function purgeKnownPositions(): void {
   knownPositions.value.clear();
 }

@@ -273,20 +273,47 @@ export interface CardSet {
 // finishCard from here without an explicit "Retry" that discards the
 // snapshot and re-enters via loadCard. See useReviewSession.ts's
 // visitSnapshots block comment for the capture/restore contract.
-export type ReviewStatus = 'IDLE' | 'LOADING' | 'AWAITING_MOVE' | 'ANALYZING' | 'FINISHED' | 'REVIEWED';
+//
+// Persisted state is restricted to settled facts. LOADING and ANALYZING
+// describe live operations and exist only in the runtime projection; they
+// are not legal members of a persisted ReviewSessionData row.
+export type PersistedReviewStatus =
+  | 'IDLE'
+  | 'AWAITING_MOVE'
+  | 'REVIEWED'
+  | 'INTERRUPTED';
+export type ReviewRuntimeStatus = 'LOADING' | 'ANALYZING' | 'FINISHED';
+export type ReviewStatus = PersistedReviewStatus | ReviewRuntimeStatus;
+
+export interface ReviewCardLoadFailure {
+  readonly kind: 'hydration' | 'invalid-content';
+  readonly index: number;
+  readonly cardId: CardId;
+  readonly detail: string;
+}
 
 // ReviewSessionData is mutated through `mutateReviewSession` in store/index.ts;
 // the SR session writes back queue progression, scores, override values.
 export interface ReviewSessionData {
-  status: ReviewStatus;
-  queue: ReviewCard[];
+  status: PersistedReviewStatus;
+  // Persist identities only. Current card records are resolved through
+  // the workspace-scoped canonical owner (`state/card-records.ts`), so
+  // separate boards and delayed review responses cannot create snapshots.
+  queue: CardId[];
   currentIndex: number;
   startingNodeId: NodeId | null;
   userMovesCount: number;
   userMoveScores: number[];
   reviewMode: ReviewSessionMode;
   feedback: ReviewFeedback | null;
-  persistence: ReviewPersistence;
+  persistence: PersistedReviewPersistence;
+  // Queue slots for which an attempt has been entered. This survives reload
+  // so navigation cannot silently create a new gradeable attempt after the
+  // in-memory board snapshot has been lost.
+  visitedQueueIndices: number[];
+  // A failed target-card transition remains explicit and typed; hydration
+  // retry and skipping a permanently invalid document are distinct actions.
+  loadFailure: ReviewCardLoadFailure | null;
   // Card IDs whose first encounter has already issued its one Ebisu update
   // request in this grind session. Primed retry attempts never write again.
   grindReviewedCardIds: CardId[];
@@ -396,6 +423,11 @@ export type ReviewPersistence =
   | { readonly kind: 'pending' }
   | { readonly kind: 'complete' }
   | { readonly kind: 'failed'; readonly detail: string };
+
+// The persisted owner cannot represent an operation that is still in flight.
+// Runtime consumers may project `pending`, but it is never written to SyncService.
+export type PersistedReviewPersistence =
+  Exclude<ReviewPersistence, { readonly kind: 'pending' }>;
 
 // ── Wire types (going outbound) — no readonly, mutable construction ───────────
 

@@ -29,7 +29,6 @@ import type {
 import { CardTreeOverflowError, reviewScoreRatio } from '../types';
 import type { components } from '../types/backend';
 import { rewriteGradingParameterAnalysisConfig } from '../engine/analysis-config-curation';
-import { recordKnownPosition } from '../state/known-positions';
 
 // ─── Wire-type aliases (the ACL boundary) ────────────────────────────────────
 // These names describe what the backend sends, not what the app speaks in.
@@ -135,16 +134,15 @@ export class BackendService {
   private warnedAboutMissingParentId = false;
 
   /**
-   * Translate the card identity and record its first-seen position. Shared by
-   * complete card mapping and narrow review-result mapping so the ACL minting
-   * and the associated state effect have one home.
+   * Purely translate the card identity from the backend wire shape.
+   * Tenant-owned associations are committed by the canonical publication
+   * owner after its workspace-generation fence accepts the card.
    */
-  private mapAndRememberPosition(
+  private mapPositionIdentity(
     raw: Pick<CardFromWire, 'id' | 'content_hash'>,
   ): { readonly cardId: CardId; readonly contentHash: ContentHash } {
     const cardId = raw.id as CardId; // ACL Band-2 brand mint (wire number -> CardId)
     const contentHash = raw.content_hash as ContentHash; // ACL Band-2 brand mint (wire hex string -> ContentHash)
-    recordKnownPosition(contentHash, cardId);
     return { cardId, contentHash };
   }
 
@@ -194,7 +192,7 @@ export class BackendService {
 
     // card-position-annotations Stage A: the shared ACL identity mapper
     // registers this first-seen association as it mints the branded ids.
-    const { cardId, contentHash } = this.mapAndRememberPosition(raw);
+    const { cardId, contentHash } = this.mapPositionIdentity(raw);
 
     return {
       id: cardId,
@@ -263,7 +261,6 @@ export class BackendService {
     );
     // Preserve submitReview's known-position registration without granting
     // this delayed response authority over the card's independent metadata.
-    this.mapAndRememberPosition(raw);
     return {
       reviewState: {
         model: { alpha: raw.alpha, beta: raw.beta, t: raw.t },

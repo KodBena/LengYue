@@ -416,6 +416,8 @@ export function mutateReviewSession(boardId: BoardId, fn: (draft: ReviewSessionD
       reviewMode: { kind: 'standard' },
       feedback: null,
       persistence: { kind: 'idle' },
+      visitedQueueIndices: [],
+      loadFailure: null,
       grindReviewedCardIds: [],
       grindPendingCardIds: [],
       grindRound: 1,
@@ -428,6 +430,8 @@ export function mutateReviewSession(boardId: BoardId, fn: (draft: ReviewSessionD
     review.reviewMode = parseReviewSessionMode(review.reviewMode);
     review.feedback ??= null;
     review.persistence ??= { kind: 'idle' };
+    review.visitedQueueIndices ??= [];
+    review.loadFailure ??= null;
     review.grindReviewedCardIds ??= [];
     review.grindPendingCardIds ??= [];
     review.grindRound ??= 1;

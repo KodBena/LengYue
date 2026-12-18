@@ -181,13 +181,13 @@ export class FutureSchemaVersionError extends Error {
  * forward-migration. Pair every bump with a new entry in the
  * migrations array below.
  */
-export const CURRENT_SCHEMA_VERSION = 79;
+export const CURRENT_SCHEMA_VERSION = 81;
 
 /**
  * Append-only ordered list of migrations. `migrations[i]`
  * migrates from version `(i + 1)` to `(i + 2)`.
  *
- * The first `N` entries (currently 1 → 2 through 76 → 77) are
+ * The first `N` entries (currently 1 → 2 through 78 → 79) are
  * spread in from `archived-migrations.ts`; the two newest steps live below.
  *
  * ── Rolling-archive discipline (2026-05-14) ────────────────────
@@ -209,76 +209,133 @@ export const CURRENT_SCHEMA_VERSION = 79;
  */
 export const migrations: Migration[] = [
   ...archivedMigrations,
-  // 77 → 78: allocation-family closing arc, item 1 — card-tree
-  // orientation now auto-derives from the tree/card-editor container's
-  // aspect ratio (`ForestDirectory.vue`); the panel-header toggle
-  // becomes an override of that derived value rather than the sole
-  // source of truth. Introduces `session.ui.cardTreeOrientationOverride`
-  // ('horizontal' | 'vertical' | null); see the field's doc comment on
-  // `UISession` in schema.ts for the auto-vs-override contract.
+  // 79 → 80: persist review-queue identities, not ReviewCard snapshots.
+  // Card records are now owned once by the workspace-scoped
+  // `state/card-records.ts` map; the queue carries only CardIds and the
+  // per-board tree projection carries only those same identities. Translate
+  // every historical queue entry at the persistence boundary so metadata has
+  // one in-memory authority after hydrate.
   //
-  // No legacy predecessor to carry forward — the pre-78 orientation
-  // toggle was component-local (`ForestDirectory.vue`'s own `ref`, not
-  // persisted at all), so every existing blob simply gets the field
-  // backfilled to its registration default (`null`, i.e. "auto").
-  //
-  // Container witnessed against the runtime shape (`witnessedContainer`,
-  // step 3 of the add-a-migration recipe): `session.ui` exists from the
-  // original UISession seed (v1), so a typo'd path fails loudly here
-  // rather than no-oping and stamping the version.
-  //
-  // Idempotent: a pre-existing valid value ('horizontal' | 'vertical' |
-  // null) is preserved unchanged; only a missing / wrong-typed leaf is
-  // backfilled to `null`.
+  // Numeric entries are already migrated and are preserved, making the
+  // transformation idempotent. Object entries must contain a positive safe
+  // integer `id`; malformed entries fail rather than producing a plausible
+  // but unusable queue identity.
   (blob: any) => {
     const out = structuredClone(blob);
-    const ui = witnessedContainer(out, 'session.ui');
-    if (ui) {
-      const u = ui as { cardTreeOrientationOverride?: unknown };
-      if (
-        u.cardTreeOrientationOverride !== 'horizontal' &&
-        u.cardTreeOrientationOverride !== 'vertical' &&
-        u.cardTreeOrientationOverride !== null
-      ) {
-        u.cardTreeOrientationOverride = null;
+    const reviews = witnessedContainer(out, 'session.reviews');
+    if (reviews) {
+      for (const [boardId, rawReview] of Object.entries(reviews)) {
+        if (typeof rawReview !== 'object' || rawReview === null || Array.isArray(rawReview)) {
+          throw new TypeError(`79 → 80: review row for board ${boardId} must be an object.`);
+        }
+        // The guard above proves a non-null, non-array object; the assertion
+        // supplies the string-keyed view needed to validate its queue leaf.
+        const review = rawReview as Record<string, unknown>;
+        if (review.queue === undefined) continue;
+        if (!Array.isArray(review.queue)) {
+          throw new TypeError(`79 → 80: review queue for board ${boardId} must be an array.`);
+        }
+        review.queue = review.queue.map((entry: unknown, index: number) => {
+          const id = typeof entry === 'number'
+            ? entry
+            : typeof entry === 'object' && entry !== null && !Array.isArray(entry)
+              // This branch has established a non-null, non-array object;
+              // the assertion exposes its unknown-valued id property.
+              ? (entry as Record<string, unknown>).id
+              : undefined;
+          if (typeof id !== 'number' || !Number.isSafeInteger(id) || id <= 0) {
+            throw new TypeError(
+              `79 → 80: review queue entry ${index} for board ${boardId} must carry a positive safe-integer CardId.`,
+            );
+          }
+          return id;
+        });
       }
     }
     return out;
   },
-  // 78 → 79: independent stencil-cover configuration and display state.
-  // The profile-level fields control proxy computation and its truncation
-  // cutoff; the session-level field controls only whether the board paints
-  // the returned geometry. Keeping both sides independent is intentional:
-  // compute may be enabled while the overlay is hidden, and presentation
-  // does not imply that a query has requested cover data.
+  // 80 → 81: review-session persistence distinguishes settled state
+  // from runtime-only work. An older LOADING row either had not begun its
+  // first attempt (currentIndex < 0) or was interrupted while changing slots;
+  // ANALYZING is always interrupted on reload. Neither transient value is
+  // allowed to survive this boundary. FINISHED becomes REVIEWED: after a
+  // process restart the in-memory visit snapshot is gone, so the prior
+  // intermission must be view-only rather than gradeable/free-play state.
+  // A persisted pending submission has an unknown outcome and must not be
+  // retried implicitly after restart.
   //
-  // Both containers are witnessed against the live persisted shape. Valid
-  // pre-existing values survive unchanged; missing or wrong-typed leaves
-  // receive the registration defaults. The defaults/slider range are
-  // provisional until the proxy wire contract is introduced.
+  // visitedQueueIndices records prior slot entry. For ordinary rows, every
+  // index through currentIndex was entered. REVIEWED means navigation returned
+  // to a completed slot; since older rows have no high-water mark, fencing
+  // the whole queue is the conservative no-double-submit migration.
+  //
+  // The container and every discriminator are validated at this boundary;
+  // malformed persisted state is refused, not silently coerced.
   (blob: any) => {
     const out = structuredClone(blob);
-    const katago = witnessedContainer(out, 'profile.settings.engine.katago');
-    if (katago) {
-      const k = katago as {
-        useStencilCover?: unknown;
-        stencilTruncationThreshold?: unknown;
-      };
-      if (typeof k.useStencilCover !== 'boolean') {
-        k.useStencilCover = false;
-      }
-      if (
-        typeof k.stencilTruncationThreshold !== 'number' ||
-        !Number.isFinite(k.stencilTruncationThreshold)
-      ) {
-        k.stencilTruncationThreshold = 0;
-      }
-    }
-    const ownership = witnessedContainer(out, 'session.ui.overlayLayers.ownership');
-    if (ownership) {
-      const o = ownership as { stencilCover?: unknown };
-      if (typeof o.stencilCover !== 'boolean') {
-        o.stencilCover = false;
+    const reviews = witnessedContainer(out, 'session.reviews');
+    if (reviews) {
+      for (const [boardId, rawReview] of Object.entries(reviews)) {
+        if (typeof rawReview !== 'object' || rawReview === null || Array.isArray(rawReview)) {
+          throw new TypeError(`80 → 81: review row for board ${boardId} must be an object.`);
+        }
+        const review = rawReview as Record<string, unknown>;
+        const queue = review.queue;
+        if (!Array.isArray(queue)) {
+          throw new TypeError(`80 → 81: review queue for board ${boardId} must be an array.`);
+        }
+        const currentIndex = typeof review.currentIndex === 'number'
+          && Number.isSafeInteger(review.currentIndex)
+          ? review.currentIndex
+          : -1;
+        const priorStatus = review.status;
+        if (priorStatus === 'LOADING') {
+          review.status = currentIndex < 0 ? 'IDLE' : 'INTERRUPTED';
+        } else if (priorStatus === 'ANALYZING') {
+          review.status = 'INTERRUPTED';
+        } else if (priorStatus === 'FINISHED') {
+          review.status = 'REVIEWED';
+        } else if (priorStatus === undefined) {
+          review.status = 'IDLE';
+        } else if (!['IDLE', 'AWAITING_MOVE', 'REVIEWED', 'INTERRUPTED'].includes(String(priorStatus))) {
+          throw new TypeError(`80 → 81: unknown review status for board ${boardId}: ${String(priorStatus)}.`);
+        }
+
+        const persistence = review.persistence;
+        if (persistence === undefined || persistence === null) {
+          review.persistence = { kind: 'idle' };
+        } else if (typeof persistence === 'object' && !Array.isArray(persistence)) {
+          const persisted = persistence as Record<string, unknown>;
+          if (persisted.kind === 'pending') {
+            review.persistence = {
+              kind: 'failed',
+              detail: 'The application restarted while the review submission was in flight; its outcome could not be confirmed.',
+            };
+          } else if (!['idle', 'complete', 'failed'].includes(String(persisted.kind))) {
+            throw new TypeError(`80 → 81: unknown review persistence state for board ${boardId}.`);
+          }
+        } else {
+          throw new TypeError(`80 → 81: review persistence for board ${boardId} must be an object.`);
+        }
+
+        const visited = new Set<number>();
+        if (Array.isArray(review.visitedQueueIndices)) {
+          for (const index of review.visitedQueueIndices) {
+            if (typeof index !== 'number' || !Number.isSafeInteger(index) || index < 0 || index >= queue.length) {
+              throw new TypeError(`80 → 81: invalid visited queue index for board ${boardId}.`);
+            }
+            visited.add(index);
+          }
+        } else {
+          for (let index = 0; index <= currentIndex && index < queue.length; index += 1) {
+            if (index >= 0) visited.add(index);
+          }
+          if (priorStatus === 'REVIEWED' || priorStatus === 'FINISHED') {
+            for (let index = 0; index < queue.length; index += 1) visited.add(index);
+          }
+        }
+        review.visitedQueueIndices = [...visited].sort((a, b) => a - b);
+        review.loadFailure = null;
       }
     }
     return out;

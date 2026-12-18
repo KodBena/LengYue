@@ -48,11 +48,10 @@ import {
   addBoard,
   resetWorkspace,
 } from '../../src/store';
-import { backendService } from '../../src/services/backend-service';
 import { analysisService } from '../../src/services/analysis-service';
 import { createInitialBoard } from '../../src/store/board-factory';
 import { serializeActivePath } from '../../src/engine/sgf-writer';
-import type { BoardId, ReviewCard } from '../../src/types';
+import type { BoardId, CardId } from '../../src/types';
 
 import { playEngineMoves } from '../../src/composables/board/usePlayFromPosition';
 import {
@@ -62,6 +61,8 @@ import {
   type RecorderEntry,
 } from '../../src/composables/board/autonomous-srs';
 import { seedTestUser, seedTestCard } from './seed';
+import { hydrateCardRecords } from '../../src/composables/cards/card-record-hydration';
+import { canonicalReviewQueue } from '../../src/state/card-records';
 
 // ── Configuration ────────────────────────────────────────────────────────────
 
@@ -219,7 +220,7 @@ describe.skipIf(!PROXY_URL)(
         // 4. Seed N cards, all sharing the same starting SGF + flat
         //    palette + numMoves budget.
         mark(`seedTestCard × ${NUM_CARDS}`);
-        const cards: ReviewCard[] = [];
+        const cardIds: CardId[] = [];
         for (let i = 0; i < NUM_CARDS; i++) {
           const cardId = await seedTestCard({
             sgf: generatedSgf,
@@ -229,10 +230,14 @@ describe.skipIf(!PROXY_URL)(
             analysis_config: buildFlatVisitRatioPalette(),
             description: `autonomous run card #${i + 1}`,
           });
-          const card = await backendService.fetchCard(cardId);
-          cards.push(card);
+          cardIds.push(cardId);
         }
-        mark(`seedTestCard ok: ${cards.length} cards seeded`);
+        const hydration = await hydrateCardRecords(cardIds);
+        if (hydration.kind !== 'ready') {
+          throw new Error(`autonomous card hydration failed: ${JSON.stringify(hydration)}`);
+        }
+        const queue = canonicalReviewQueue(cardIds);
+        mark(`seedTestCard ok: ${queue.cardIds.length} cards hydrated and canonicalized`);
 
         // 5. Add a fresh board the session writes to. addBoard sets
         //    activeBoardIndex so subsequent store reads see this board.
@@ -270,7 +275,7 @@ describe.skipIf(!PROXY_URL)(
         mark('runAutonomousDriver: starting');
         const result = await runAutonomousDriver({
           boardId,
-          cards,
+          queue,
           policy,
           recorder,
           shouldStop: () => stopRef.value,

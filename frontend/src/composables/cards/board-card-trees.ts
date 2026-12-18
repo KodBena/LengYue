@@ -2,10 +2,9 @@
  * src/composables/cards/board-card-trees.ts
  *
  * Per-board card-tree state at module scope. The forest, active set,
- * hydrated cards map, per-tree forest stats, and lifecycle flags all
- * become projections of "what this board is currently exploring," in
- * the same shape `store.session.reviews[boardId]` carries the review
- * session's projection.
+ * CardId membership, per-tree forest stats, and lifecycle flags all
+ * become projections of "what this board is currently exploring."
+ * Card values themselves are workspace-scoped in `state/card-records.ts`.
  *
  * Why module-scope rather than per-composable-instance: the same
  * board may be displayed by multiple components — `ForestDirectory`'s
@@ -24,8 +23,8 @@
  * slug, not the number, is the stable handle).
  *
  * Persistence: not persisted via SyncService. The forest, active set,
- * and hydrated cards are analysis-shaped data — large, regenerable
- * from the backend on demand, and ephemeral within a session. Same
+ * and CardId membership are ephemeral projections; current card records
+ * live in the workspace-scoped `state/card-records.ts` owner. Same
  * reasoning as `pendingAnalysisAborts` and the analysis ledger.
  *
  * License: Public Domain (The Unlicense)
@@ -38,7 +37,6 @@ import type {
   CardLineageTree,
   CardPublicId,
   ForestStat,
-  ReviewCard,
 } from '../../types';
 import {
   registerBoardCloseHandler,
@@ -68,7 +66,7 @@ export type ForestSource = 'browse' | 'matched' | null;
 export interface BoardCardTreeState {
   forest: CardLineageTree[];
   activeSet: ReadonlySet<CardId>;
-  cards: ReadonlyMap<CardId, ReviewCard>;
+  cardIds: ReadonlySet<CardId>;
   // Browse-leak-fix (ledger rows 417/423): keyed by the root's
   // CardPublicId (was CardId).
   forestStats: ReadonlyMap<CardPublicId, ForestStat>;
@@ -83,7 +81,7 @@ export interface BoardCardTreeState {
 const emptyState = (): BoardCardTreeState => ({
   forest: [],
   activeSet: new Set(),
-  cards: new Map(),
+  cardIds: new Set(),
   forestStats: new Map(),
   isLoading: false,
   error: null,
@@ -98,10 +96,15 @@ const emptyState = (): BoardCardTreeState => ({
 const boardCardTrees = reactive(new Map<BoardId, BoardCardTreeState>());
 
 export function getOrCreateBoardCardTree(boardId: BoardId): BoardCardTreeState {
-  let slot = boardCardTrees.get(boardId);
+  if (!boardCardTrees.has(boardId)) {
+    boardCardTrees.set(boardId, emptyState());
+  }
+  // Return the Map's reactive proxy, not the raw value just passed to set().
+  // Callers use slot identity to fence async writes against board teardown /
+  // replacement; both accessors must therefore return the same canonical object.
+  const slot = boardCardTrees.get(boardId);
   if (!slot) {
-    slot = emptyState();
-    boardCardTrees.set(boardId, slot);
+    throw new Error(`Card-tree slot ${boardId} disappeared during synchronous creation.`);
   }
   return slot;
 }
@@ -136,16 +139,17 @@ export function clearAllBoardCardTrees(): void {
 // module registers them. Order-independent of the other teardown handlers.
 registerBoardCloseHandler({
   label: 'board-card-trees:remove',
-  // Drops the closing board's slot (forest, active set, hydrated cards keyed
-  // by raw CardId, forestStats). Must run before closeBoard's splice so a
+  // Drops the closing board's slot (forest, active set, CardId membership,
+  // forestStats). Canonical records are workspace-scoped and survive board
+  // close while another board may still reference them. Must run before closeBoard's splice so a
   // subsequent reactive read sees the empty state; the registry's
   // before-splice run position preserves that. (Audit O12 — board-card-trees.)
   run: (boardId) => removeBoardCardTree(boardId),
 });
 registerWorkspaceResetHandler({
   label: 'board-card-trees',
-  // Drops every card-tree slot on identity flip. Privacy-relevant: hydrated
-  // cards are keyed by raw per-tenant CardId, which collides across users.
+  // Drops every card-tree slot on identity flip. Canonical card records are
+  // released independently by `card-records:clear-all` in the same reset.
   // (Audit O12 — board-card-trees.)
   run: () => clearAllBoardCardTrees(),
 });

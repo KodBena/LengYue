@@ -299,9 +299,9 @@ frontend/src/
 │   │   └── useVariationPath.ts        [B2]  Full active game-line root → leaf.
 │   │
 │   ├── cards/                                Card-tree exploration state.
-│   │   ├── board-card-trees.ts        [B2]  Per-board card-tree state at module scope (forest, active set, hydration).
+│   │   ├── board-card-trees.ts        [B2]  Per-board ephemeral forest / active-set / CardId membership projection; canonical ReviewCard values live in state/card-records.ts.
 │   │   ├── useCardThumbnail.ts        [B3]  Memoised SGF → SVG renderer for tooltips.
-│   │   ├── useCardTreeData.ts         [B2]  Per-board card-tree projection + loadBrowse / runPipeline entry points.
+│   │   ├── useCardTreeData.ts         [B2]  Per-board card-tree projection over canonical card records + loadBrowse / runPipeline / identity-queue rehydration entry points.
 │   │   ├── useCardTreeHydration.ts    [B2]  Lazy-hydration walker over the render forest.
 │   │   ├── learn-path-policy.ts       [B2]  "Learn this path" (wiki #8) exploration-policy seam: pure `LearnPathPolicy` interface + `spineFirstPolicy` (ratified rows 706-708) — ranks candidates by `order` ascending, rank 1 = uncarded spine, ranks 2..K = carded deviations.
 │   │   ├── learn-path-pending-markers.ts [B2] Per-board "would be carded on mint all" NodeId registry (ledger row 718) — module-scope since LearnPathModal and TreeWidget are siblings; TreeWidget reads it as a prop-shaped ReadonlySet for the dashed pre-mint ring.
@@ -312,7 +312,8 @@ frontend/src/
 │   │   ├── useMintCardModal.ts       [B3]  Card-mint transaction orchestration over the existing lineage, batch, selection, preparation, and mint owners.
 │   │   ├── useMintCardModalForm.ts   [B3]  Closed/editing/submitting form lifecycle, numeric validation gate, tag commands, and suggestion timer cleanup.
 │   │   ├── useLearnPath.ts            [B2]  "Learn this path" (wiki #8): `explore()` grows the board's live tree (spine-first, deviations recurse as their own subtree) from EXISTING ledger analysis, registering pre-mint markers — mints NOTHING; `confirmMint()` is the explicit, caller-driven batch mint with existing-card dedup. A position lacking analysis is a reported frontier, never silently truncated.
-│   │   ├── useCardMetadata.ts         [B2]  Effectful boundary for card-metadata edits (updateCardMetadata); shared by ReviewSessionPanel + ForestDirectory, which splice the returned card into their own state.
+│   │   ├── useCardMetadata.ts         [B2]  Effectful card-metadata PATCH boundary; publishes through the workspace-scoped canonical card-record owner with revision/workspace fencing.
+│   │   ├── card-record-hydration.ts   [B2]  Deduplicated CardId GET boundary; publishes with the canonical owner’s revision/workspace fence and is shared by the root review lifecycle and tree projections.
 │   │   ├── useCardTreeProjection.ts   [B2]  Pure projection: forest + active-set + manual-expand → role-annotated render forest.
 │   │   ├── useKnownPositions.ts       [B1]  Fetch/mutation API over the known-positions state module: the mint-time duplicate-position check (POST /positions/hash + lookup), append-on-mint, and hydrateKnownPositions (bulk boot-time fetch via GET /cards/hashes); state owned by state/known-positions.ts.
 │   │   ├── useNodePositionHashes.ts   [B2]  card-position-annotations Stage B: viewport-driven, debounced (150ms) batch fill of the node-position-hashes cache via POST /positions/hash-batch; failure surfaces one non-blocking notice, never a stale/partial cache write. Called from TreeWidget's own nodeList watcher.
@@ -452,6 +453,7 @@ frontend/src/
 ├── state/                                   Reactive-state modules: analysis-domain stores read directly by display leaves (ADR-0010 read-locality). Not effectful singletons; the component→services boundary lint does not police this directory (relocated from services/ 2026-06-11, item reactive-state-modules-relocation).
 │   ├── analysis-config.ts             [B3]  Palette compile + ledger hash. Sole factory for the `RawKey` / `EnrichedKey` brands (`deriveAnalysisKeys`); reactive `activeAnalysisKeys` over the qEUBO audition overlay.
 │   ├── analysis-ledger.ts             [B3]  Provenance-stratified merged-packet store: raw store keyed by `RawKey`, enrichment store keyed by `EnrichedKey`. Per-node version refs (pull consumers) + `onLedgerFlush` changed-key signal (incremental push consumers).
+│   ├── card-records.ts                [B2]  Workspace-scoped canonical `CardId -> ReviewCard` owner; revision-fenced async publication, identity-reset cleanup, and merge of review-only state into current metadata.
 │   ├── base-chart-legend-state.ts    [B1]  Module-scoped reactive legend visibility preferences shared by BaseChart and MergedDeltaPanel's derived mistake-series.
 │   ├── known-positions.ts             [B1]  Per-user reactive `ContentHash -> CardId` map (card-position-annotations Stage A); populated incidentally via BackendService.mapToReviewCard AND in bulk at boot/re-auth via useKnownPositions.hydrateKnownPositions (GET /cards/hashes), first-seen-wins on write, purged on identity flip.
 │   ├── nncache-context.ts             [B3]  NN-cache-context feature [experimental]: session-ephemeral reactive slot for the currently ATTACHED context (`EngineCacheContext | null`), read by `engine/katago/query-routing.ts::finalizeAnalysisRouting` to auto-stamp `cacheContext` on every outgoing analysis query. Split out of `services/nncache-session.ts` (the sole writer) specifically to avoid an import cycle back through `services/analysis-service.ts` — see this file's own header.

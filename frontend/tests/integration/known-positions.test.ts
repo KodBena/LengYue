@@ -32,6 +32,7 @@ import {
   purgeKnownPositions,
   knownPositionCount,
 } from '../../src/state/known-positions';
+import { captureWorkspaceGeneration, clearAllCardRecords } from '../../src/state/card-records';
 import type { CardId, ContentHash } from '../../src/types';
 
 const HASH_A = 'a'.repeat(64) as ContentHash;
@@ -50,14 +51,14 @@ describe('known-positions — record / lookup', () => {
   });
 
   it('records and looks up a position', () => {
-    recordKnownPosition(HASH_A, CARD_1);
+    recordKnownPosition(captureWorkspaceGeneration(), HASH_A, CARD_1);
     expect(lookupKnownPosition(HASH_A)).toBe(CARD_1);
     expect(isKnownPosition(HASH_A)).toBe(true);
   });
 
   it('tracks multiple distinct positions independently', () => {
-    recordKnownPosition(HASH_A, CARD_1);
-    recordKnownPosition(HASH_B, CARD_2);
+    recordKnownPosition(captureWorkspaceGeneration(), HASH_A, CARD_1);
+    recordKnownPosition(captureWorkspaceGeneration(), HASH_B, CARD_2);
     expect(lookupKnownPosition(HASH_A)).toBe(CARD_1);
     expect(lookupKnownPosition(HASH_B)).toBe(CARD_2);
     expect(knownPositionCount()).toBe(2);
@@ -71,16 +72,26 @@ describe('known-positions — first-seen-wins', () => {
     // "not a hard block"). The map must keep pointing at the ORIGINAL
     // card, so the mint-dialog warning always names #1, not whichever
     // card happened to be recorded last.
-    recordKnownPosition(HASH_A, CARD_1);
-    recordKnownPosition(HASH_A, CARD_2);
+    recordKnownPosition(captureWorkspaceGeneration(), HASH_A, CARD_1);
+    recordKnownPosition(captureWorkspaceGeneration(), HASH_A, CARD_2);
     expect(lookupKnownPosition(HASH_A)).toBe(CARD_1);
+  });
+});
+
+describe('known-positions — workspace generation', () => {
+  it('refuses an association captured before the canonical owner advances workspace generation', () => {
+    const capability = captureWorkspaceGeneration();
+    clearAllCardRecords();
+
+    expect(recordKnownPosition(capability, HASH_A, CARD_1)).toBe(false);
+    expect(lookupKnownPosition(HASH_A)).toBeUndefined();
   });
 });
 
 describe('known-positions — purge', () => {
   it('purgeKnownPositions clears every recorded entry', () => {
-    recordKnownPosition(HASH_A, CARD_1);
-    recordKnownPosition(HASH_B, CARD_2);
+    recordKnownPosition(captureWorkspaceGeneration(), HASH_A, CARD_1);
+    recordKnownPosition(captureWorkspaceGeneration(), HASH_B, CARD_2);
     expect(knownPositionCount()).toBe(2);
 
     purgeKnownPositions();

@@ -6,13 +6,16 @@
  */
 
 import { errorToMessage } from '../../lib/error-message';
-import { computed, toRaw, type Ref } from 'vue';
+import { computed, reactive, toRaw, type Ref } from 'vue';
 import { STANDARD_REVIEW_MODE } from '../../types';
 import { parseReviewSessionMode } from '../../types/cards';
 import type {
   ReviewCard,
+  CardId,
   ReviewFeedback,
   ReviewPersistence,
+  PersistedReviewPersistence,
+  ReviewRuntimeStatus,
   ReviewSessionMode,
   ReviewSubmission,
   BoardId,
@@ -50,7 +53,17 @@ import { backendService } from '../../services/backend-service';
 import { analysisService } from '../../services/analysis-service';
 import { ledger } from '../../state/analysis-ledger';
 import { deriveBoardAnalysisViewContext } from '../../state/analysis-config';
+import {
+  captureCardRecordSnapshot,
+  getCardRecord,
+  isCardRecordSnapshotCurrent,
+  isWorkspaceGenerationCurrent,
+  updateCardReviewStateIfWorkspaceCurrent,
+  withCardRecordMutation,
+  type CanonicalReviewQueue,
+} from '../../state/card-records';
 import { waitForAnalysis, AnalysisWaitError } from '../analysis/wait-for-analysis';
+import { hydrateCardRecord } from '../cards/card-record-hydration';
 import { blindModePrefs } from './blind-mode-prefs';
 import { KATAGO_ANALYSIS_TIMEOUT_MS } from '../../lib/timing';
 import { lerpVisits, visitsLerpParams } from '../../state/visits-lerp';
@@ -76,8 +89,8 @@ const ABSOLUTE_FALLBACK_VISITS = 1000;
 // a newly-started session on the same board. Only equality matters.
 let nextReviewAttemptId = 0;
 
-function mintReviewAttemptId(): number {
-  nextReviewAttemptId += 1;
+function mintReviewAttemptId(after = 0): number {
+  nextReviewAttemptId = Math.max(nextReviewAttemptId, after) + 1;
   return nextReviewAttemptId;
 }
 
@@ -136,6 +149,31 @@ async function captureOperation<T>(
 const pendingAnalysisAborts = new Map<BoardId, AbortController>();
 
 /**
+ * Runtime-only transitions. The persisted ReviewSessionData type cannot
+ * express an in-flight load or analysis; those states live here and are
+ * projected only while the matching attempt still owns the board row.
+ */
+interface ReviewRuntimeTransition {
+  readonly status: ReviewRuntimeStatus;
+  readonly attemptId: number;
+}
+
+const reviewRuntimeTransitions = reactive(new Map<BoardId, ReviewRuntimeTransition>());
+const reviewRuntimePersistence = reactive(new Map<BoardId, number>());
+
+function clearReviewRuntimeTransition(boardId: BoardId, attemptId?: number): void {
+  const current = reviewRuntimeTransitions.get(boardId);
+  if (!current || (attemptId !== undefined && current.attemptId !== attemptId)) return;
+  reviewRuntimeTransitions.delete(boardId);
+}
+
+function clearReviewRuntimePersistence(boardId: BoardId, attemptId?: number): void {
+  const current = reviewRuntimePersistence.get(boardId);
+  if (current === undefined || (attemptId !== undefined && current !== attemptId)) return;
+  reviewRuntimePersistence.delete(boardId);
+}
+
+/**
  * Deck-repeat arc (`.claude/dispatch-reports/deck-repeat-design.md`,
  * option (a)): a per-board, per-visit snapshot registry that lets
  * `goBack`/`goForward`/`jumpTo` restore a card the user has already
@@ -181,7 +219,7 @@ interface CardVisitSnapshot {
   visitsOverride: number | null;
   startingNodeId: NodeId;
   feedback: ReviewFeedback | null;
-  persistence: ReviewPersistence;
+  persistence: PersistedReviewPersistence;
   reviewAttemptId: number;
   board: BoardState;
 }
@@ -215,16 +253,16 @@ function snapshotsFor(boardId: BoardId): Map<number, CardVisitSnapshot> {
  * every `NodeId` string value verbatim, which is the load-bearing
  * property the whole feature depends on (design doc §1b/§2a).
  */
-function captureSlot(boardId: BoardId, index: number): void {
+function captureSlot(boardId: BoardId, index: number, status: ReviewStatus): void {
   if (index < 0) return;
   const review = store.session.reviews[boardId];
   if (!review) return;
-  if (review.status !== 'AWAITING_MOVE' && review.status !== 'FINISHED') return;
+  if (status !== 'AWAITING_MOVE' && status !== 'FINISHED') return;
   if (!review.startingNodeId) return;
   const board = store.boards.find(b => b.id === boardId);
   if (!board) return;
   snapshotsFor(boardId).set(index, {
-    status: review.status,
+    status,
     userMovesCount: review.userMovesCount,
     userMoveScores: [...review.userMoveScores],
     visitsOverride: review.visitsOverride,
@@ -269,6 +307,8 @@ function restoreSlot(boardId: BoardId, index: number, snap: CardVisitSnapshot): 
   if (boardIdx === -1) return;
   const restoredBoard: BoardState = { ...JSON.parse(JSON.stringify(snap.board)), id: boardId };
   updateBoardState(boardIdx, restoredBoard);
+  clearReviewRuntimeTransition(boardId);
+  clearReviewRuntimePersistence(boardId);
   mutateReviewSession(boardId, draft => {
     draft.currentIndex = index;
     draft.userMovesCount = snap.userMovesCount;
@@ -317,6 +357,8 @@ export function abortBoardReview(boardId: BoardId): void {
     controller.abort();
     pendingAnalysisAborts.delete(boardId);
   }
+  clearReviewRuntimeTransition(boardId);
+  clearReviewRuntimePersistence(boardId);
   // Blind-mode prefs: no explicit release here. The snapshot owner's
   // release is watcher-driven (blind-mode-prefs.ts): its exit
   // predicate reads the owner board's `store.session.reviews` row,
@@ -339,6 +381,8 @@ export function abortAllReviews(): void {
     controller.abort();
   }
   pendingAnalysisAborts.clear();
+  reviewRuntimeTransitions.clear();
+  reviewRuntimePersistence.clear();
   // Identity flip / workspace reset: release the blind-mode pref
   // snapshot EXPLICITLY, not via the owner's exit watcher — the one
   // deliberately-kept manual release, justified by a real ordering
@@ -408,8 +452,16 @@ export function useReviewSession(
     return id ? store.session.reviews[id] : null;
   });
 
-  const state = computed<ReviewStatus>(() => reviewData.value?.status ?? 'IDLE');
-  const queue = computed<ReviewCard[]>(() => reviewData.value?.queue ?? []);
+  const state = computed<ReviewStatus>(() => {
+    const id = boardIdRef.value;
+    const review = reviewData.value;
+    if (!id || !review) return 'IDLE';
+    const transition = reviewRuntimeTransitions.get(id);
+    return transition?.attemptId === review.reviewAttemptId
+      ? transition.status
+      : review.status;
+  });
+  const queue = computed<CardId[]>(() => reviewData.value?.queue ?? []);
   const currentIndex = computed(() => reviewData.value?.currentIndex ?? -1);
   const userMovesCount = computed(() => reviewData.value?.userMovesCount ?? 0);
   const userMoveScores = computed(() => reviewData.value?.userMoveScores ?? []);
@@ -419,9 +471,16 @@ export function useReviewSession(
   const feedback = computed<ReviewFeedback | null>(
     () => reviewData.value?.feedback ?? null,
   );
-  const persistence = computed<ReviewPersistence>(
-    () => reviewData.value?.persistence ?? { kind: 'idle' },
-  );
+  const loadFailure = computed(() => reviewData.value?.loadFailure ?? null);
+  const persistence = computed<ReviewPersistence>(() => {
+    const id = boardIdRef.value;
+    const review = reviewData.value;
+    if (!id || !review) return { kind: 'idle' };
+    if (reviewRuntimePersistence.get(id) === review.reviewAttemptId) {
+      return { kind: 'pending' };
+    }
+    return review.persistence ?? { kind: 'idle' };
+  });
   const grindRound = computed(() => reviewData.value?.grindRound ?? 1);
   const willStartGrindRound = computed(() =>
     reviewMode.value.kind === 'grind'
@@ -438,11 +497,10 @@ export function useReviewSession(
   // loading/unloading in this session the same way `state` already is.
   const startingNodeId = computed(() => reviewData.value?.startingNodeId ?? null);
 
-  const currentCard = computed(() => 
-    currentIndex.value >= 0 && currentIndex.value < queue.value.length 
-      ? queue.value[currentIndex.value] 
-      : null
-  );
+  const currentCard = computed(() => {
+    const cardId = queue.value[currentIndex.value];
+    return cardId === undefined ? null : getCardRecord(cardId);
+  });
 
   // Module-scope `pendingAnalysisAborts` (declared at file top) is
   // the per-board in-flight analysis-wait registry; see its block
@@ -489,49 +547,47 @@ export function useReviewSession(
    * Starts a new Sparring Session against a pre-fetched queue of
    * cards. The caller is responsible for running the deck pipeline
    * (typically via `useCardTreeData.runPipeline`) and handing the
-   * matched cards in here. The cards-tab-merge arc collapses two
-   * backend round-trips (pipeline + start-session) to one — this
-   * signature is the load-bearing change.
+   * canonical identities from the sole card-record owner. A queue
+   * cannot carry an independent ReviewCard snapshot that diverges from
+   * the record the session itself will use.
    *
-   * If `prefetchedQueue` is empty, the session goes straight to
-   * IDLE without spinning up state. The caller should typically
-   * surface that to the user via the slot's `error` field; this
-   * composable only owns the per-board review state.
+   * If the queue is empty, the session goes straight to IDLE without
+   * spinning up state. The caller should surface that through its own
+   * queue-generation result where appropriate.
    */
   async function startSession(
-    prefetchedQueue: ReviewCard[],
-    mode: ReviewSessionMode = STANDARD_REVIEW_MODE,
+    canonicalQueue: CanonicalReviewQueue,
+    sessionMode: ReviewSessionMode = STANDARD_REVIEW_MODE,
   ) {
     const bId = boardIdRef.value;
     if (!bId) return;
-    const sessionMode = parseReviewSessionMode(mode);
 
-    // Card-metadata inline-edit arc 2 (2026-05-13): drop suspended
-    // cards from the review queue before starting. The pipeline DSL
-    // doesn't currently express suspension as a predicate, so the
-    // filter lives here at the queue boundary — applies uniformly
-    // whether the queue came from `tree.runPipeline` (the
-    // ForestDirectory deck-run path) or from the autonomous-SR
-    // driver. If the deck DSL eventually grows a `~$suspended`
-    // virtual tag, this filter becomes a defensive fallback.
-    const filtered = prefetchedQueue.filter(c => !c.suspended);
-    const dropped  = prefetchedQueue.length - filtered.length;
+    const { cardIds } = canonicalQueue;
+    if (!isWorkspaceGenerationCurrent(canonicalQueue.workspaceGeneration)) return;
+
+    const queueCards = cardIds
+      .map(cardId => getCardRecord(cardId))
+      .filter((card): card is ReviewCard => card !== null);
+
+    // Re-check the generation after filtering: the canonical owner may have
+    // been reset between the first check and the synchronous projection.
+    if (!isWorkspaceGenerationCurrent(canonicalQueue.workspaceGeneration)) return;
+    if (queueCards.length !== cardIds.length) {
+      throw new Error('Review queue lost canonical card ownership before session start.');
+    }
+
+    const filtered = queueCards.filter(card => !card.suspended);
+    const dropped = queueCards.length - filtered.length;
 
     if (filtered.length === 0) {
-      // Loud failure (ADR-0002): silently IDLEing when every matched
-      // card was suspended makes the UI look broken — the user sees
-      // their pipeline produce a non-empty active set in the forest
-      // but "Start Review Session" does nothing. Surface the
-      // "every card suspended" case explicitly so the user knows
-      // what happened and where to look. The empty-queue case
-      // (prefetchedQueue itself was empty) keeps the silent IDLE
-      // since the pipeline already gave nothing to act on.
-      if (prefetchedQueue.length > 0) {
+      if (canonicalQueue.cardIds.length > 0) {
         pushSystemMessage('warning', i18n.global.t('review.session.allSuspended', {
-          n: prefetchedQueue.length,
+          n: canonicalQueue.cardIds.length,
         }));
       }
       visitSnapshots.delete(bId);
+      clearReviewRuntimeTransition(bId);
+      clearReviewRuntimePersistence(bId);
       mutateReviewSession(bId, draft => {
         draft.status = 'IDLE';
         draft.queue = [];
@@ -543,6 +599,8 @@ export function useReviewSession(
         draft.reviewMode = sessionMode;
         draft.feedback = null;
         draft.persistence = { kind: 'idle' };
+        draft.visitedQueueIndices = [];
+        draft.loadFailure = null;
         draft.grindReviewedCardIds = [];
         draft.grindPendingCardIds = [];
         draft.grindRound = 1;
@@ -552,18 +610,20 @@ export function useReviewSession(
     }
 
     if (dropped > 0) {
-      // Partial suspension — surface the count so the user knows the
-      // queue is smaller than the forest's active set indicates.
       pushSystemMessage('info', i18n.global.t('review.session.someSuspended', {
         dropped,
-        total: prefetchedQueue.length,
+        total: canonicalQueue.cardIds.length,
       }));
     }
 
     visitSnapshots.delete(bId);
+    clearReviewRuntimeTransition(bId);
+    clearReviewRuntimePersistence(bId);
     mutateReviewSession(bId, draft => {
-      draft.status = 'LOADING';
-      draft.queue = filtered;
+      // IDLE is the settled persisted state. loadCard owns the runtime-only
+      // LOADING projection while it hydrates and parses the first record.
+      draft.status = 'IDLE';
+      draft.queue = filtered.map(card => card.id);
       draft.currentIndex = -1;
       draft.startingNodeId = null;
       draft.userMovesCount = 0;
@@ -572,132 +632,235 @@ export function useReviewSession(
       draft.reviewMode = sessionMode;
       draft.feedback = null;
       draft.persistence = { kind: 'idle' };
+      draft.visitedQueueIndices = [];
+      draft.loadFailure = null;
       draft.grindReviewedCardIds = [];
       draft.grindPendingCardIds = [];
       draft.grindRound = 1;
       draft.reviewAttemptId = 0;
     });
 
-    try {
-      await loadCard(0);
-    } catch (err) {
-      console.error('[ReviewSession] Failed to start session:', err);
-      mutateReviewSession(bId, draft => { draft.status = 'IDLE'; });
-    }
+    await loadCard(0);
   }
-  
-  async function loadCard(index: number) {
+
+  /**
+   * Begin loading a target queue slot. This operation is intentionally not
+   * used for cache restoration: it creates a fresh attempt and replaces the
+   * board only after the canonical content has been validated and parsed.
+   */
+  async function loadCard(
+    index: number,
+    options: { readonly allowPreviouslyVisited?: boolean } = {},
+  ): Promise<boolean> {
     const bId = boardIdRef.value;
-    if (!bId) return;
+    if (!bId) return false;
 
-    const card = queue.value[index];
-    if (!card) return;
+    const cardId = queue.value[index];
+    if (cardId === undefined) return false;
 
-    // Deck-repeat arc: snapshot the OUTGOING slot before transitioning
-    // away from it — capture-at-advance-time is what lets a later
-    // goBack() restore this exact visit without re-parsing (design doc
-    // §2a), whether the advance came from an explicit goForward() or
-    // from an ordinary nextCard()/loadCard() walk. No-op when there is
-    // no active slot (currentIndex -1, e.g. startSession's initial
-    // loadCard(0)) or when the outgoing slot isn't settled (see
-    // captureSlot).
-    captureSlot(bId, currentIndex.value);
+    const previousReview = store.session.reviews[bId];
+    if (
+      !options.allowPreviouslyVisited
+      && previousReview?.visitedQueueIndices.includes(index)
+      && !snapshotsFor(bId).has(index)
+    ) {
+      return false;
+    }
 
-    // Cancel any in-flight analysis wait for this board before
-    // starting the new card. If the previous card's processUserMove
-    // is mid-wait, its promise rejects with 'aborted' and silently
-    // returns — we take ownership of the status from here on.
+    const outgoingStatus = state.value;
+    const outgoingRuntimeStatus: ReviewRuntimeStatus | null =
+      outgoingStatus === 'FINISHED' ? 'FINISHED' : null;
+    const attemptId = mintReviewAttemptId(previousReview?.reviewAttemptId ?? 0);
+
+    // Preserve the outgoing slot before any asynchronous boundary. The
+    // current board and settled persisted status remain untouched until the
+    // target record is ready and its domain content has parsed.
+    captureSlot(bId, currentIndex.value, state.value);
+
     pendingAnalysisAborts.get(bId)?.abort();
     pendingAnalysisAborts.delete(bId);
 
-    // Reset per-card state. `visitsOverride` goes back to null so the
-    // new card's defaultVisits takes effect; the user can re-override
-    // if they want a different starting point for this card.
     mutateReviewSession(bId, draft => {
-      draft.status = 'LOADING';
+      draft.reviewAttemptId = attemptId;
+      draft.loadFailure = null;
+    });
+    reviewRuntimeTransitions.set(bId, { status: 'LOADING', attemptId });
+
+    const isCurrentAttempt = (): boolean => {
+      const current = store.session.reviews[bId];
+      return boardIdRef.value === bId
+        && current?.reviewAttemptId === attemptId
+        && current.queue[index] === cardId;
+    };
+
+    const failCurrentLoad = (kind: 'hydration' | 'invalid-content', error: unknown): void => {
+      if (isCurrentAttempt()) {
+        const detail = errorToMessage(error);
+        mutateReviewSession(bId, draft => {
+          if (draft.reviewAttemptId !== attemptId) return;
+          draft.loadFailure = { kind, index, cardId, detail };
+        });
+        pushSystemMessage(
+          'error',
+          kind === 'hydration'
+            ? i18n.global.t('review.session.cardHydrationFailed', { detail })
+            : i18n.global.t('sgf.loadFailed', { detail }),
+        );
+      }
+      if (isCurrentAttempt() && outgoingRuntimeStatus !== null) {
+        reviewRuntimeTransitions.set(bId, { status: outgoingRuntimeStatus, attemptId });
+      } else {
+        clearReviewRuntimeTransition(bId, attemptId);
+      }
+    };
+
+    let card = getCardRecord(cardId);
+    if (!card) {
+      try {
+        const hydration = await hydrateCardRecord(cardId);
+        if (hydration.kind === 'workspace-reset' || !isCurrentAttempt()) {
+          clearReviewRuntimeTransition(bId, attemptId);
+          return false;
+        }
+        card = getCardRecord(cardId);
+        if (!card) {
+          throw new Error(`Card ${cardId} hydration completed without a canonical record.`);
+        }
+      } catch (error) {
+        failCurrentLoad('hydration', error);
+        return false;
+      }
+    }
+
+    if (!card || !isCurrentAttempt()) {
+      clearReviewRuntimeTransition(bId, attemptId);
+      return false;
+    }
+
+    let parsedBoard: BoardState;
+    let targetLeafId: NodeId;
+    try {
+      parsedBoard = adapter.loadContent(card.canonicalContent);
+      parsedBoard.sourceCardId = card.id;
+      const path = adapter.getActivePath(parsedBoard);
+      const leaf = path[path.length - 1];
+      if (!leaf) throw new Error(`Card ${cardId} has no navigable root position.`);
+      targetLeafId = leaf;
+    } catch (error) {
+      failCurrentLoad('invalid-content', error);
+      return false;
+    }
+
+    if (!isCurrentAttempt()) {
+      clearReviewRuntimeTransition(bId, attemptId);
+      return false;
+    }
+
+    const existingIdx = store.boards.findIndex(board => board.id === bId);
+    if (existingIdx !== -1) {
+      parsedBoard.id = bId;
+      updateBoardState(existingIdx, parsedBoard);
+    } else {
+      addBoard(parsedBoard);
+    }
+    mutateBoard(bId, draft => { adapter.navigateTo(draft, targetLeafId); });
+
+    mutateReviewSession(bId, draft => {
+      if (draft.reviewAttemptId !== attemptId || draft.queue[index] !== cardId) return;
       draft.currentIndex = index;
       draft.userMovesCount = 0;
       draft.userMoveScores = [];
       draft.visitsOverride = null;
       draft.feedback = null;
       draft.persistence = { kind: 'idle' };
-      draft.reviewAttemptId = mintReviewAttemptId();
+      draft.startingNodeId = targetLeafId;
+      draft.loadFailure = null;
+      draft.visitedQueueIndices = [...new Set([...draft.visitedQueueIndices, index])].sort((a, b) => a - b);
+      draft.status = 'AWAITING_MOVE';
     });
+    clearReviewRuntimeTransition(bId, attemptId);
+
+    blindModePrefs.capture(bId);
+    blindModePrefs.write('showMoveSuggestions', false);
+    blindModePrefs.write('treeExpanded', false);
+
+    void transitionNncacheContext(cardCacheContext(card.id), parentSourceOf(card.parentId));
+    return true;
+  }
+
+  /**
+   * Resume the initial slot only when a persisted queue has no current
+   * position and no runtime load is active (the v80→v81 reload shape).
+   */
+  async function resumeInitialCardLoad(): Promise<boolean> {
+    const bId = boardIdRef.value;
+    const review = bId ? store.session.reviews[bId] : undefined;
+    if (
+      !bId || !review || review.queue.length === 0 || review.currentIndex !== -1
+      || review.status !== 'IDLE' || review.loadFailure !== null || state.value !== 'IDLE'
+    ) return false;
+    return loadCard(0);
+  }
+
+  /** Restore only the missing canonical dependency; never replace the board or create an attempt. */
+  async function retryCurrentCardHydration(): Promise<boolean> {
+    const bId = boardIdRef.value;
+    const index = currentIndex.value;
+    const cardId = queue.value[index];
+    const review = bId ? store.session.reviews[bId] : undefined;
+    if (!bId || !review || index < 0 || cardId === undefined) return false;
+    const attemptId = review.reviewAttemptId;
+    const isCurrentRestore = (): boolean => {
+      const latest = store.session.reviews[bId];
+      return boardIdRef.value === bId && latest?.reviewAttemptId === attemptId
+        && latest.currentIndex === index && latest.queue[index] === cardId;
+    };
+    if (getCardRecord(cardId)) {
+      if (review.loadFailure?.kind === 'hydration' && review.loadFailure.index === index) {
+        mutateReviewSession(bId, draft => { if (isCurrentRestore()) draft.loadFailure = null; });
+      }
+      return true;
+    }
 
     try {
-      const parsedBoard = adapter.loadContent(card.canonicalContent);
-      // Stamp the lineage source onto the board so a subsequent mint
-      // from this exploration session populates `parent_card_id`
-      // correctly (consumed by `useMinting.prepareDraft`). Set before
-      // either branch below so the addBoard fallback also carries it.
-      parsedBoard.sourceCardId = card.id;
-
-      // Mutate the active board to become the loaded card
-      const existingIdx = store.boards.findIndex(b => b.id === bId);
-      if (existingIdx !== -1) {
-        // Retain the tab ID: both sides are BoardId (loadSgf mints a fresh
-        // branded id; we overwrite it with the existing tab's), so no cast.
-        parsedBoard.id = bId;
-        updateBoardState(existingIdx, parsedBoard);
-      } else {
-        addBoard(parsedBoard);
-      }
-
-      // Fast-forward to the end of the SGF's pre-defined mainline —
-      // root→leaf is the genuine shape here (the card-load leaf of the
-      // branded-path arc; the brand arrives from the producer).
-      const path = adapter.getActivePath(parsedBoard);
-      const targetLeafId = path[path.length - 1];
-      
-      mutateBoard(bId, draft => { 
-        adapter.navigateTo(draft, targetLeafId); 
-      });
-
+      const hydration = await hydrateCardRecord(cardId);
+      if (hydration.kind === 'workspace-reset' || !isCurrentRestore()) return false;
+      const restored = getCardRecord(cardId);
+      if (!restored) return false;
+      mutateReviewSession(bId, draft => { if (isCurrentRestore()) draft.loadFailure = null; });
+      return true;
+    } catch (error) {
+      const detail = errorToMessage(error);
+      if (!isCurrentRestore()) return false;
       mutateReviewSession(bId, draft => {
-        draft.startingNodeId = targetLeafId;
-        draft.status = 'AWAITING_MOVE';
+        if (isCurrentRestore()) draft.loadFailure = { kind: 'hydration', index, cardId, detail };
       });
+      pushSystemMessage('error', i18n.global.t('review.session.cardHydrationFailed', { detail }));
+      return false;
+    }
+  }
 
-      // Enter "Blind Mode" through the pref owner: snapshot the
-      // user's pre-review values once per session (capture is
-      // idempotent across the session's loadCard calls), then apply
-      // the blind overrides as owned writes. Release is watcher-
-      // driven: capture arms a sync watcher on this board's review
-      // status, and ANY exit out of the active states — endSession's
-      // IDLE, every failure-path IDLE in this file, closeBoard's
-      // row deletion — restores the snapshot; there is no per-exit
-      // release call to forget. A manual mid-review toggle updates
-      // the snapshot (the user's new choice wins). See
-      // blind-mode-prefs.ts.
-      blindModePrefs.capture(bId);
-      blindModePrefs.write('showMoveSuggestions', false);
-      blindModePrefs.write('treeExpanded', false);
+  async function retryFailedCardLoad(): Promise<boolean> {
+    const failure = reviewData.value?.loadFailure;
+    if (!failure) return false;
+    if (failure.kind === 'hydration' && failure.index === currentIndex.value) {
+      return retryCurrentCardHydration();
+    }
+    return loadCard(failure.index, {
+      allowPreviouslyVisited: failure.index === currentIndex.value,
+    });
+  }
 
-      // NN-cache-context (ratified feature): every card advance
-      // re-enables under `card-<id>`, regardless of whether the user
-      // disabled it mid-way through the PREVIOUS card — a mid-card
-      // disable holds only until the next card. `transition` handles
-      // both legs itself (dump+detach the outgoing context if one was
-      // attached, prewarm from the parent if any, then attach `card-<id>`); fire-and-forget from this
-      // synchronous flow, same disposition as the blind-mode writes
-      // above — a refusal surfaces its own system message from the
-      // driver and this composable does not retry.
-      // A child card also names its parent: the driver prewarms the ordinary
-      // L1 from the parent's persisted cache before attaching the child
-      // (best-effort; the child remains the sole attribution context).
-      void transitionNncacheContext(cardCacheContext(card.id), parentSourceOf(card.parentId));
-
-    } catch (err) {
-      // Surface a corrupt card SGF to the user (ADR-0002 level 4): the
-      // card's stored content failed to parse / load (unparseable tree,
-      // bad SZ geometry, or a malformed coordinate `loadSgf` rejects).
-      // The status reset alone left the user staring at an unchanged
-      // board with no explanation; the message names the fault. Same
-      // file-trust boundary as the file-pick path in `useSgfLoader`.
-      const detail = errorToMessage(err);
-      pushSystemMessage('error', i18n.global.t('sgf.loadFailed', { detail }));
-      console.error('[ReviewSession] Failed to load card SGF:', err);
-      mutateReviewSession(bId, draft => { draft.status = 'IDLE'; });
+  function skipFailedCard(): void {
+    const bId = boardIdRef.value;
+    const failure = reviewData.value?.loadFailure;
+    if (!bId || !failure) return;
+    const nextIndex = failure.index + 1;
+    mutateReviewSession(bId, draft => { draft.loadFailure = null; });
+    if (nextIndex < queue.value.length) {
+      void loadCard(nextIndex);
+    } else {
+      endSession();
     }
   }
 
@@ -756,11 +919,17 @@ export function useReviewSession(
       enrichedKey: viewContext.enrichedKey,
     };
 
+    const reviewAttemptId = store.session.reviews[bId]?.reviewAttemptId;
+    if (reviewAttemptId === undefined) return;
+
     updateBoardState(store.activeBoardIndex, nextBoard);
     mutateReviewSession(bId, draft => {
-      draft.status = 'ANALYZING';
+      // The persisted row records an interrupted attempt while the engine
+      // query is outstanding. ANALYZING is runtime-only.
+      draft.status = 'INTERRUPTED';
       draft.userMovesCount++;
     });
+    reviewRuntimeTransitions.set(bId, { status: 'ANALYZING', attemptId: reviewAttemptId });
 
     const s_1_id = adapter.currentNodeId(nextBoard);
     const s_1_idx = s_0_idx + 1;
@@ -864,6 +1033,7 @@ export function useReviewSession(
         draft.userMovesCount = Math.max(0, draft.userMovesCount - 1);
         draft.status = 'AWAITING_MOVE';
       });
+      clearReviewRuntimeTransition(bId, reviewAttemptId);
       pushSystemMessage('warning', i18n.global.t('review.queryRefused'));
       return;
     }
@@ -932,14 +1102,20 @@ export function useReviewSession(
             'warning',
             i18n.global.t('review.kataGoTimeout', { seconds: KATAGO_ANALYSIS_TIMEOUT_MS / 1000 }),
           );
-          mutateReviewSession(bId, draft => { draft.status = 'IDLE'; });
+          mutateReviewSession(bId, draft => { draft.status = 'INTERRUPTED'; });
         }
-        // For 'aborted': silently return. The aborter (loadCard,
-        // etc.) owns the post-abort status transition.
+        // For 'aborted': token-checked cleanup cannot erase a newer transition.
+        clearReviewRuntimeTransition(bId, reviewAttemptId);
         return;
       }
+      clearReviewRuntimeTransition(bId, reviewAttemptId);
       throw err; // unexpected — propagate
     }
+
+    // Analysis is settled. Persisted state remains INTERRUPTED until scoring
+    // returns the attempt to AWAITING_MOVE or completes the card.
+    clearReviewRuntimeTransition(bId, reviewAttemptId);
+    if (store.session.reviews[bId]?.reviewAttemptId !== reviewAttemptId) return;
 
     // Success path. Drop the map entry before continuing, again
     // guarded against a later replacement having overwritten us.
@@ -985,7 +1161,7 @@ export function useReviewSession(
           index: scored.perColorIndex,
         }),
       );
-      mutateReviewSession(bId, draft => { draft.status = 'IDLE'; });
+      mutateReviewSession(bId, draft => { draft.status = 'INTERRUPTED'; });
       return;
     }
 
@@ -1015,9 +1191,9 @@ export function useReviewSession(
     const review = store.session.reviews[bId];
     return review !== undefined
       && review.reviewAttemptId === attemptId
-      && review.status === 'FINISHED'
+      && review.status === 'REVIEWED'
       && review.currentIndex === index
-      && review.queue[index]?.id === cardId;
+      && review.queue[index] === cardId;
   }
 
   async function finishCard() {
@@ -1036,9 +1212,14 @@ export function useReviewSession(
     const shouldSubmitReview = mode.kind === 'standard' || !alreadySubmitted;
 
     mutateReviewSession(bId, draft => {
-      draft.status = 'FINISHED';
+      // Persist a settled, view-only outcome. Pending is a runtime projection,
+      // never a value written into the synchronised session row.
+      draft.status = 'REVIEWED';
       draft.feedback = null;
-      draft.persistence = { kind: 'pending' };
+      draft.persistence = {
+        kind: 'failed',
+        detail: 'The application stopped before the review submission outcome was confirmed.',
+      };
       // Mark before the outbound request: even an ambiguous network failure
       // must not cause a primed grind attempt to submit a second Ebisu update.
       if (mode.kind === 'grind' && shouldSubmitReview
@@ -1047,6 +1228,9 @@ export function useReviewSession(
       }
     });
 
+    reviewRuntimeTransitions.set(bId, { status: 'FINISHED', attemptId });
+    reviewRuntimePersistence.set(bId, attemptId);
+
     // Intermission reveal — deliberate pedagogy, maintainer-approved
     // 2026-06-10 (history-lessons audit §7.3): suggestions become
     // visible after the blind attempt. The pref owner restores the
@@ -1054,28 +1238,63 @@ export function useReviewSession(
     blindModePrefs.write('showMoveSuggestions', true);
     blindModePrefs.restoreKeys(['treeExpanded']);
 
+    // The whole per-card attempt holds one write lease, including a
+    // score-only fallback. A metadata PATCH cannot slip between a failed
+    // submit and scoreReview and change gamma/num_moves for the same attempt.
     // The first/standard review returns the exact aggregate consumed by
-    // Ebisu in the same response. Later grind attempts are score-only;
-    // asking both endpoints on the first attempt would re-read grading
-    // metadata and admit a gamma/num_moves TOCTOU mismatch.
-    let persistenceResult: OperationResult<ReviewSubmission | null>;
-    if (shouldSubmitReview) {
-      persistenceResult = await captureOperation(
-        () => backendService.submitReview(card, scores),
-      );
-    } else {
-      persistenceResult = { kind: 'success', value: null };
-    }
+    // Ebisu in the same response; later grind attempts remain score-only.
+    const cardMutation = await withCardRecordMutation(
+      card.id,
+      async () => {
+        const snapshot = captureCardRecordSnapshot([card.id]);
+        let persistence: OperationResult<ReviewSubmission | null>;
+        if (shouldSubmitReview) {
+          persistence = await captureOperation(async () => {
+            const submission = await backendService.submitReview(card, scores);
+            updateCardReviewStateIfWorkspaceCurrent(
+              snapshot,
+              card.id,
+              submission.reviewState,
+            );
+            return submission;
+          });
+        } else {
+          persistence = { kind: 'success', value: null };
+        }
 
-    // If the mutating request failed, use the pure endpoint as a read-only
-    // fallback so the attempt can still be evaluated; never repeat the
-    // ambiguous mutating request on a primed grind encounter.
-    const scoreResult: OperationResult<ReviewFeedback> =
-      persistenceResult.kind === 'success' && persistenceResult.value !== null
-        ? { kind: 'success', value: persistenceResult.value.feedback }
-        : await captureOperation(
-            () => backendService.scoreReview(card.id, scores),
-          );
+        // A failed request may have outlived an identity change. Do not send
+        // the score-only fallback with the new identity's credentials and
+        // the prior workspace's CardId. The outer lease returns workspace-reset.
+        if (!isCardRecordSnapshotCurrent(snapshot)) {
+          const staleWorkspaceScore: OperationResult<ReviewFeedback> = {
+            kind: 'failure',
+            error: new Error('Review attempt belongs to a workspace that is no longer active.'),
+          };
+          return {
+            persistenceResult: persistence,
+            scoreResult: staleWorkspaceScore,
+          };
+        }
+
+        // If the mutating request failed, use the pure endpoint as a
+        // read-only fallback; never repeat an ambiguous submit on a
+        // primed grind encounter. Keep it under the same lease so its
+        // grading inputs cannot change between the two requests.
+        const score: OperationResult<ReviewFeedback> =
+          persistence.kind === 'success' && persistence.value !== null
+            ? { kind: 'success', value: persistence.value.feedback }
+            : await captureOperation(
+                () => backendService.scoreReview(card.id, scores),
+              );
+        return { persistenceResult: persistence, scoreResult: score };
+      },
+    );
+    if (cardMutation.kind === 'workspace-reset') {
+      clearReviewRuntimeTransition(bId, attemptId);
+      clearReviewRuntimePersistence(bId, attemptId);
+      return;
+    }
+    const { persistenceResult, scoreResult } = cardMutation.value;
 
     // A user may end the session or load another card while these requests
     // are in flight. The attempt ID prevents a stale response from reviving
@@ -1093,21 +1312,6 @@ export function useReviewSession(
     mutateReviewSession(bId, draft => {
       if (scoreResult.kind === 'success') {
         draft.feedback = scoreResult.value;
-      }
-      if (persistenceResult.kind === 'success' && persistenceResult.value !== null) {
-        // The review response owns only review-state fields. Merge them into
-        // the card currently installed at this slot so an intervening metadata
-        // PATCH remains authoritative for tags, grading config, and other
-        // independently mutable card metadata.
-        const currentCard = draft.queue[index];
-        if (currentCard?.id === card.id) {
-          const updatedQueue = [...draft.queue];
-          updatedQueue[index] = {
-            ...currentCard,
-            ...persistenceResult.value.reviewState,
-          };
-          draft.queue = updatedQueue;
-        }
       }
 
       if (mode.kind === 'grind') {
@@ -1135,6 +1339,8 @@ export function useReviewSession(
       );
     }
 
+    clearReviewRuntimePersistence(bId, attemptId);
+
     const current = store.session.reviews[bId];
     if (current?.reviewAttemptId === attemptId && current.startingNodeId) {
       const startId = current.startingNodeId;
@@ -1145,7 +1351,8 @@ export function useReviewSession(
   function nextCard(): void {
     const bId = boardIdRef.value;
     if (!bId) return;
-    if (persistence.value.kind === 'pending') return;
+    if (persistence.value.kind === 'pending' || state.value === 'LOADING') return;
+    if (reviewData.value?.loadFailure) return;
 
     const mode = reviewMode.value;
     const activeCard = currentCard.value;
@@ -1168,8 +1375,8 @@ export function useReviewSession(
     const review = store.session.reviews[bId];
     const pendingIds = new Set(review?.grindPendingCardIds ?? []);
     if (mode.kind === 'grind' && pendingIds.size > 0 && review) {
-      const nextQueue = review.queue.filter(card => pendingIds.has(card.id));
-      const foundIds = new Set(nextQueue.map(card => card.id));
+      const nextQueue = review.queue.filter(cardId => pendingIds.has(cardId));
+      const foundIds = new Set(nextQueue);
       const missingIds = [...pendingIds].filter(cardId => !foundIds.has(cardId));
       if (missingIds.length > 0) {
         pushSystemMessage(
@@ -1187,12 +1394,14 @@ export function useReviewSession(
         draft.queue = fisherYatesShuffle(nextQueue);
         draft.currentIndex = -1;
         draft.startingNodeId = null;
-        draft.status = 'LOADING';
+        draft.status = 'IDLE';
         draft.userMovesCount = 0;
         draft.userMoveScores = [];
         draft.visitsOverride = null;
         draft.feedback = null;
         draft.persistence = { kind: 'idle' };
+        draft.visitedQueueIndices = [];
+        draft.loadFailure = null;
         draft.grindPendingCardIds = [];
         draft.grindRound += 1;
       });
@@ -1208,20 +1417,31 @@ export function useReviewSession(
    * Convenience for the UI (`ReviewSessionPanel`'s back button
    * `:disabled` binding) so the index arithmetic lives in one place.
    */
-  const canGoBack = computed(() =>
-    persistence.value.kind !== 'pending' && currentIndex.value > 0,
-  );
+  const canGoBack = computed(() => {
+    const targetIndex = currentIndex.value - 1;
+    const boardId = boardIdRef.value;
+    return persistence.value.kind !== 'pending'
+      && state.value !== 'LOADING'
+      && targetIndex >= 0
+      && (boardId !== null && snapshotsFor(boardId).has(targetIndex)
+        || !(reviewData.value?.visitedQueueIndices ?? []).includes(targetIndex));
+  });
 
   /**
    * True when a higher queue slot exists to navigate forward to
    * (whether previously visited or not — `goForward` falls through to
    * a fresh `loadCard` for an unvisited slot, same as `nextCard`).
    */
-  const canGoForward = computed(() =>
-    persistence.value.kind !== 'pending'
-    && currentIndex.value >= 0
-    && currentIndex.value + 1 < queue.value.length,
-  );
+  const canGoForward = computed(() => {
+    const targetIndex = currentIndex.value + 1;
+    const boardId = boardIdRef.value;
+    return persistence.value.kind !== 'pending'
+      && state.value !== 'LOADING'
+      && currentIndex.value >= 0
+      && targetIndex < queue.value.length
+      && (boardId !== null && snapshotsFor(boardId).has(targetIndex)
+        || !(reviewData.value?.visitedQueueIndices ?? []).includes(targetIndex));
+  });
 
   /**
    * Navigate to the previous queue slot, restoring its retained
@@ -1237,20 +1457,22 @@ export function useReviewSession(
    */
   function goBack(): boolean {
     const bId = boardIdRef.value;
-    if (!bId || persistence.value.kind === 'pending') return false;
+    if (!bId || persistence.value.kind === 'pending' || state.value === 'LOADING') return false;
     const idx = currentIndex.value;
     if (idx <= 0) return false;
     const targetIndex = idx - 1;
 
     pendingAnalysisAborts.get(bId)?.abort();
     pendingAnalysisAborts.delete(bId);
-    captureSlot(bId, idx);
+    captureSlot(bId, idx, state.value);
 
     const snap = snapshotsFor(bId).get(targetIndex);
     if (snap) {
       restoreSlot(bId, targetIndex, snap);
-    } else {
+    } else if (!(store.session.reviews[bId]?.visitedQueueIndices ?? []).includes(targetIndex)) {
       void loadCard(targetIndex);
+    } else {
+      return false;
     }
     return true;
   }
@@ -1264,20 +1486,22 @@ export function useReviewSession(
    */
   function goForward(): boolean {
     const bId = boardIdRef.value;
-    if (!bId || persistence.value.kind === 'pending') return false;
+    if (!bId || persistence.value.kind === 'pending' || state.value === 'LOADING') return false;
     const idx = currentIndex.value;
     if (idx < 0 || idx + 1 >= queue.value.length) return false;
     const targetIndex = idx + 1;
 
     pendingAnalysisAborts.get(bId)?.abort();
     pendingAnalysisAborts.delete(bId);
-    captureSlot(bId, idx);
+    captureSlot(bId, idx, state.value);
 
     const snap = snapshotsFor(bId).get(targetIndex);
     if (snap) {
       restoreSlot(bId, targetIndex, snap);
-    } else {
+    } else if (!(store.session.reviews[bId]?.visitedQueueIndices ?? []).includes(targetIndex)) {
       void loadCard(targetIndex);
+    } else {
+      return false;
     }
     return true;
   }
@@ -1291,20 +1515,22 @@ export function useReviewSession(
    */
   function jumpTo(index: number): boolean {
     const bId = boardIdRef.value;
-    if (!bId || persistence.value.kind === 'pending') return false;
+    if (!bId || persistence.value.kind === 'pending' || state.value === 'LOADING') return false;
     if (index < 0 || index >= queue.value.length) return false;
     const idx = currentIndex.value;
     if (index === idx) return true;
 
     pendingAnalysisAborts.get(bId)?.abort();
     pendingAnalysisAborts.delete(bId);
-    captureSlot(bId, idx);
+    captureSlot(bId, idx, state.value);
 
     const snap = snapshotsFor(bId).get(index);
     if (snap) {
       restoreSlot(bId, index, snap);
-    } else {
+    } else if (!(store.session.reviews[bId]?.visitedQueueIndices ?? []).includes(index)) {
       void loadCard(index);
+    } else {
+      return false;
     }
     return true;
   }
@@ -1332,7 +1558,7 @@ export function useReviewSession(
     if (state.value !== 'REVIEWED') return;
     const idx = currentIndex.value;
     snapshotsFor(bId).delete(idx);
-    void loadCard(idx);
+    void loadCard(idx, { allowPreviouslyVisited: true });
   }
 
   /**
@@ -1366,6 +1592,8 @@ export function useReviewSession(
     // loadCard's pre-transition cleanup.
     pendingAnalysisAborts.get(bId)?.abort();
     pendingAnalysisAborts.delete(bId);
+    clearReviewRuntimeTransition(bId);
+    clearReviewRuntimePersistence(bId);
 
     // Deck-repeat arc: a session ending drops its retained per-visit
     // snapshots (design doc "Memory growth / ownership call" — bounded
@@ -1402,6 +1630,8 @@ export function useReviewSession(
       draft.reviewMode = STANDARD_REVIEW_MODE;
       draft.feedback = null;
       draft.persistence = { kind: 'idle' };
+      draft.visitedQueueIndices = [];
+      draft.loadFailure = null;
       draft.grindReviewedCardIds = [];
       draft.grindPendingCardIds = [];
       draft.grindRound = 1;
@@ -1454,6 +1684,11 @@ export function useReviewSession(
     goForward,
     jumpTo,
     retryCard,
+    retryCurrentCardHydration,
+    resumeInitialCardLoad,
+    loadFailure,
+    retryFailedCardLoad,
+    skipFailedCard,
     canGoBack,
     canGoForward,
     rewindToStart,

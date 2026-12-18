@@ -37,6 +37,7 @@ import { ref, type Ref } from 'vue';
 import type { BoardId, BoardState, CardId, ReviewCard, ReviewStatus } from '../../types';
 import { store } from '../../store';
 import { useReviewSession } from '../review/useReviewSession';
+import type { CanonicalReviewQueue } from '../../state/card-records';
 import { waitForCondition } from '../reactive-settle';
 import { queryEngineMove } from './usePlayFromPosition';
 
@@ -108,7 +109,7 @@ export interface Recorder {
 
 export interface DriverOptions {
   readonly boardId: BoardId;
-  readonly cards: readonly ReviewCard[];
+  readonly queue: CanonicalReviewQueue;
   readonly policy: Policy;
   readonly recorder: Recorder;
   /**
@@ -225,16 +226,24 @@ export async function runAutonomousDriver(opts: DriverOptions): Promise<DriverRe
   let cardsIdle = 0;
   let stopReason: StopReason = 'queue-exhausted';
 
-  // Begin the session with the full prefetched queue. This loads the
-  // first card; subsequent cards advance via `session.nextCard()`.
-  await session.startSession(Array.from(opts.cards));
+  // The caller supplies an owner-constructed queue. A ReviewCard[] would
+  // be an unversioned snapshot and must not be allowed to publish or replace
+  // the canonical record when the driver begins.
+  await session.startSession(opts.queue);
   await waitForCondition(
-    () => session.state.value === 'AWAITING_MOVE' || session.state.value === 'IDLE',
+    () => session.state.value === 'AWAITING_MOVE'
+      || session.state.value === 'IDLE'
+      || session.state.value === 'INTERRUPTED',
   );
+
+  // The session filters suspended cards and owns the canonical order.
+  // Read that identity queue once; the policy card itself is resolved anew
+  // from currentCard so policy and session cannot consume different records.
+  const sessionQueue = [...session.queue.value];
 
   // Per-card loop. Each iteration: play moves until the card finishes
   // or fails; record the card-end; advance.
-  for (let cardIndex = 0; cardIndex < opts.cards.length; cardIndex++) {
+  for (let cardIndex = 0; cardIndex < sessionQueue.length; cardIndex++) {
     if (opts.shouldStop?.()) {
       stopReason = 'stop-signal';
       break;
@@ -244,7 +253,13 @@ export async function runAutonomousDriver(opts: DriverOptions): Promise<DriverRe
       break;
     }
 
-    const card = opts.cards[cardIndex];
+    const cardId = sessionQueue[cardIndex];
+    const card = session.currentCard.value;
+    if (!card || card.id !== cardId) {
+      throw new Error(
+        `runAutonomousDriver: session card at index ${cardIndex} does not match canonical queue identity ${cardId}.`,
+      );
+    }
     cardsAttempted++;
 
     const perCardScores: number[] = [];
@@ -318,8 +333,11 @@ export async function runAutonomousDriver(opts: DriverOptions): Promise<DriverRe
     if (finalState === 'FINISHED') {
       cardStatus = 'finished';
       cardsFinished++;
-    } else if (finalState === 'IDLE' && failureMessage === undefined) {
-      // session-driven IDLE (timeout / missing-delta) — distinct from
+    } else if (
+      (finalState === 'IDLE' || finalState === 'INTERRUPTED')
+      && failureMessage === undefined
+    ) {
+      // session-driven IDLE/INTERRUPTED (timeout / missing-delta) — distinct from
       // policy-error IDLE which already set failureMessage above.
       // Guard on `failureMessage === undefined` (not on `cardStatus`)
       // because `cardStatus` defaults to 'idle'; using cardStatus as
@@ -346,7 +364,7 @@ export async function runAutonomousDriver(opts: DriverOptions): Promise<DriverRe
     // exhausted, state goes to IDLE with empty queue). After IDLE we
     // wait for AWAITING_MOVE on the new card; after queue-exhaust the
     // outer `for` exits naturally.
-    if (cardIndex < opts.cards.length - 1) {
+    if (cardIndex < sessionQueue.length - 1) {
       session.nextCard();
       await waitForCondition(
         () => session.state.value === 'AWAITING_MOVE' || session.state.value === 'IDLE',

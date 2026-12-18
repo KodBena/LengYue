@@ -79,6 +79,8 @@ import { resetFakeAnalysisService } from '../fakes/analysis-service';
 import { resetFakeAnalysisPersistenceService } from '../fakes/analysis-persistence-service';
 import { ledger } from '../../src/state/analysis-ledger';
 import { activeAnalysisKeys } from '../../src/state/analysis-config';
+import { canonicalReviewQueue, getCardRecord } from '../../src/state/card-records';
+import { publishCardFixture } from '../helpers/card-record-fixtures';
 import {
   runAutonomousDriver,
   type AutonomousMove,
@@ -191,6 +193,10 @@ function makeCounterPolicy(): { policy: Policy; calls: { board: unknown; card: R
   return { policy, calls };
 }
 
+function canonicalQueueFrom(cards: readonly ReviewCard[]) {
+  for (const card of cards) publishCardFixture(card);
+  return canonicalReviewQueue(cards.map(card => card.id));
+}
 beforeEach(() => {
   resetFakeBackendService();
   resetFakeAnalysisService();
@@ -201,6 +207,45 @@ beforeEach(() => {
 });
 
 // ── Tests ────────────────────────────────────────────────────────────────────
+
+describe('runAutonomousDriver — canonical queue identity', () => {
+  it('uses the owner record for queue eligibility and policy', async () => {
+    const board = createInitialBoard();
+    addBoard(board);
+    const canonical = makeReviewCard({
+      id: 777 as CardId,
+      suspended: false,
+      canonicalContent: '(;FF[4]GM[1]SZ[19];B[aa])',
+    });
+    const staleProjection = makeReviewCard({
+      id: canonical.id,
+      suspended: true,
+      canonicalContent: '(;FF[4]GM[1]SZ[19];B[pd])',
+    });
+    publishCardFixture(canonical);
+    // The driver's input type is CanonicalReviewQueue, not ReviewCard[]:
+    // staleProjection cannot cross that boundary.
+    expect(staleProjection.canonicalContent).not.toBe(canonical.canonicalContent);
+
+    let policyCard: ReviewCard | undefined;
+    const spy = makeSpyRecorder();
+    const result = await runAutonomousDriver({
+      boardId: board.id,
+      queue: canonicalReviewQueue([canonical.id]),
+      policy: async (_board, card) => {
+        policyCard = card;
+        throw new Error('stop after canonical identity assertion');
+      },
+      recorder: spy.recorder,
+    });
+
+    expect(result.cardsAttempted).toBe(1);
+    expect(policyCard).toEqual(canonical);
+    expect(policyCard).toBe(getCardRecord(canonical.id));
+    expect(getCardRecord(canonical.id)).toEqual(canonical);
+    expect(spy.cardEnds()[0].failureMessage).toContain('stop after canonical identity assertion');
+  });
+});
 
 describe('runAutonomousDriver — happy path', () => {
   it('runs N cards × 1 move each through finished, recording move + card-end + run-end', async () => {
@@ -223,7 +268,7 @@ describe('runAutonomousDriver — happy path', () => {
 
     const result = await runAutonomousDriver({
       boardId,
-      cards,
+      queue: canonicalQueueFrom(cards),
       policy,
       recorder: spy.recorder,
     });
@@ -266,7 +311,7 @@ describe('runAutonomousDriver — happy path', () => {
 
     await runAutonomousDriver({
       boardId: board.id,
-      cards: [makeReviewCard({ numMoves: 1 })],
+      queue: canonicalQueueFrom([makeReviewCard({ numMoves: 1 })]),
       policy,
       recorder: spy.recorder,
     });
@@ -288,7 +333,7 @@ describe('runAutonomousDriver — empty queue', () => {
 
     const result = await runAutonomousDriver({
       boardId: board.id,
-      cards: [],
+      queue: canonicalReviewQueue([]),
       policy,
       recorder: spy.recorder,
     });
@@ -320,10 +365,10 @@ describe('runAutonomousDriver — policy failure', () => {
     const spy = makeSpyRecorder();
     const result = await runAutonomousDriver({
       boardId: board.id,
-      cards: [
+      queue: canonicalQueueFrom([
         makeReviewCard({ numMoves: 1 }),
         makeReviewCard({ numMoves: 1 }),
-      ],
+      ]),
       policy,
       recorder: spy.recorder,
     });
@@ -374,10 +419,10 @@ describe('runAutonomousDriver — session timeout', () => {
 
     const result = await runAutonomousDriver({
       boardId: board.id,
-      cards: [
+      queue: canonicalQueueFrom([
         makeReviewCard({ numMoves: 1 }),
         makeReviewCard({ numMoves: 1 }),
-      ],
+      ]),
       policy,
       recorder: spy.recorder,
     });
@@ -413,11 +458,11 @@ describe('runAutonomousDriver — cooperative stop', () => {
 
     const result = await runAutonomousDriver({
       boardId: board.id,
-      cards: [
+      queue: canonicalQueueFrom([
         makeReviewCard({ numMoves: 1 }),
         makeReviewCard({ numMoves: 1 }),
         makeReviewCard({ numMoves: 1 }),
-      ],
+      ]),
       policy: async () => {
         return { x: cardsCompleted, y: 0, gtp: `m-${cardsCompleted}` };
       },
@@ -462,12 +507,12 @@ describe('runAutonomousDriver — error budget', () => {
     const spy = makeSpyRecorder();
     const result = await runAutonomousDriver({
       boardId: board.id,
-      cards: [
+      queue: canonicalQueueFrom([
         makeReviewCard({ numMoves: 1 }),
         makeReviewCard({ numMoves: 1 }),
         makeReviewCard({ numMoves: 1 }),
         makeReviewCard({ numMoves: 1 }),
-      ],
+      ]),
       policy,
       recorder: spy.recorder,
       errorBudget: 2,

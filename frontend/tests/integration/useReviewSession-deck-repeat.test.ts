@@ -70,9 +70,11 @@ import {
   _visitSnapshotStonesForTesting,
 } from '../../src/composables/review/useReviewSession';
 import { reviewScoreRatio } from '../../src/types/cards';
+import { canonicalReviewQueue } from '../../src/state/card-records';
+import { publishCardFixture } from '../helpers/card-record-fixtures';
 import { useBoardMoveRouting } from '../../src/composables/board/useBoardMoveRouting';
 import type { EngineResponderHandle } from '../../src/composables/board/useEngineResponder';
-import { store, addBoard, mutateBoard, resetWorkspace } from '../../src/store';
+import { store, addBoard, mutateBoard, mutateReviewSession, resetWorkspace } from '../../src/store';
 import { navigateTo } from '../../src/engine/navigator';
 import { createInitialBoard } from '../../src/store/board-factory';
 import { waitForAnalysis } from '../../src/composables/analysis/wait-for-analysis';
@@ -131,6 +133,11 @@ function makeReviewCard(overrides: Partial<ReviewCard> = {}): ReviewCard {
   };
 }
 
+function canonicalQueueFrom(cards: readonly ReviewCard[]) {
+  for (const card of cards) publishCardFixture(card);
+  return canonicalReviewQueue(cards.map(card => card.id));
+}
+
 function makeAnalysisPacket(delta: number): KataAnalysisResponse {
   return {
     isDuringSearch: false,
@@ -178,7 +185,7 @@ describe('useReviewSession — deck repeat: goBack restores the exact visit', ()
     const boardIdRef = ref<BoardId | null>(boardId);
     const session = useReviewSession(boardIdRef);
 
-    await session.startSession([card1, card2]);
+    await session.startSession(canonicalQueueFrom([card1, card2]));
     await flushPromises();
     expect(session.state.value).toBe('AWAITING_MOVE');
 
@@ -232,7 +239,7 @@ describe('useReviewSession — deck repeat: goBack restores the exact visit', ()
     const boardIdRef = ref<BoardId | null>(boardId);
     const session = useReviewSession(boardIdRef);
 
-    await session.startSession([card1, card2]);
+    await session.startSession(canonicalQueueFrom([card1, card2]));
     await flushPromises();
 
     primeAnalysis(boardId, 0.5);
@@ -284,7 +291,7 @@ describe('useReviewSession — deck repeat: goBack restores the exact visit', ()
     const boardIdRef = ref<BoardId | null>(boardId);
     const session = useReviewSession(boardIdRef);
 
-    await session.startSession([card0, card1]);
+    await session.startSession(canonicalQueueFrom([card0, card1]));
     await flushPromises();
 
     primeAnalysis(boardId, 0.5);
@@ -328,7 +335,7 @@ describe('useReviewSession — deck repeat: REVIEWED is structurally view-only',
       vi.fn<EngineResponderHandle['fireAndAdvanceHead']>().mockResolvedValue(undefined);
     const routing = useBoardMoveRouting(session, { fireAndAdvanceHead });
 
-    await session.startSession([card1, card2]);
+    await session.startSession(canonicalQueueFrom([card1, card2]));
     await flushPromises();
     primeAnalysis(boardId, 0.5);
     fakeBackendService.submitReview.mockResolvedValueOnce(makeReviewSubmission(card1, 0.5));
@@ -367,7 +374,7 @@ describe('useReviewSession — deck repeat: Retry and the double-fire tripwire',
     const boardIdRef = ref<BoardId | null>(boardId);
     const session = useReviewSession(boardIdRef);
 
-    await session.startSession([card1, card2]);
+    await session.startSession(canonicalQueueFrom([card1, card2]));
     await flushPromises();
 
     primeAnalysis(boardId, 0.4);
@@ -419,13 +426,100 @@ describe('useReviewSession — deck repeat: Retry and the double-fire tripwire',
     const boardIdRef = ref<BoardId | null>(boardId);
     const session = useReviewSession(boardIdRef);
 
-    await session.startSession([card1]);
+    await session.startSession(canonicalQueueFrom([card1]));
     await flushPromises();
     expect(session.state.value).toBe('AWAITING_MOVE');
 
     session.retryCard(); // not REVIEWED — must not touch anything
     expect(session.state.value).toBe('AWAITING_MOVE');
     expect(fakeBackendService.submitReview).not.toHaveBeenCalled();
+  });
+});
+
+describe('useReviewSession — card hydration recovery', () => {
+  it('keeps the outgoing card and status when the next card GET fails, then retries cleanly', async () => {
+    const board = createInitialBoard();
+    addBoard(board);
+    const card1 = makeReviewCard({ id: 501 as CardId });
+    const card2 = makeReviewCard({ id: 502 as CardId });
+    const session = useReviewSession(ref<BoardId | null>(board.id));
+
+    await session.startSession(canonicalQueueFrom([card1]));
+    await flushPromises();
+    mutateReviewSession(board.id, draft => { draft.queue = [card1.id, card2.id]; });
+
+    fakeBackendService.fetchCard.mockRejectedValueOnce(new Error('offline'));
+    expect(session.goForward()).toBe(true);
+    await flushPromises();
+
+    expect(session.state.value).toBe('AWAITING_MOVE');
+    expect(session.currentIndex.value).toBe(0);
+    expect(session.currentCard.value?.id).toBe(card1.id);
+    expect(session.queue.value).toEqual([card1.id, card2.id]);
+
+    fakeBackendService.fetchCard.mockResolvedValueOnce(card2);
+    expect(session.goForward()).toBe(true);
+    await flushPromises();
+
+    expect(session.state.value).toBe('AWAITING_MOVE');
+    expect(session.currentIndex.value).toBe(1);
+    expect(session.currentCard.value?.id).toBe(card2.id);
+  });
+
+  it('keeps a restored missing card retryable and always permits ending the session', async () => {
+    const board = createInitialBoard();
+    addBoard(board);
+    const restoredCard = makeReviewCard({ id: 503 as CardId });
+    const session = useReviewSession(ref<BoardId | null>(board.id));
+    mutateReviewSession(board.id, draft => {
+      draft.status = 'AWAITING_MOVE';
+      draft.queue = [restoredCard.id];
+      draft.currentIndex = 0;
+    });
+
+    fakeBackendService.fetchCard.mockRejectedValueOnce(new Error('offline'));
+    await expect(session.retryCurrentCardHydration()).resolves.toBe(false);
+
+    expect(session.state.value).toBe('AWAITING_MOVE');
+    expect(session.currentIndex.value).toBe(0);
+    expect(session.queue.value).toEqual([restoredCard.id]);
+    expect(session.currentCard.value).toBeNull();
+
+    fakeBackendService.fetchCard.mockResolvedValueOnce(restoredCard);
+    await expect(session.retryCurrentCardHydration()).resolves.toBe(true);
+    expect(session.currentCard.value?.id).toBe(restoredCard.id);
+
+    session.endSession();
+    expect(session.state.value).toBe('IDLE');
+    expect(session.queue.value).toEqual([]);
+  });
+
+  it('ignores a second advance while the next card is still hydrating', async () => {
+    const board = createInitialBoard();
+    addBoard(board);
+    const card1 = makeReviewCard({ id: 504 as CardId });
+    const card2 = makeReviewCard({ id: 505 as CardId });
+    const session = useReviewSession(ref<BoardId | null>(board.id));
+
+    await session.startSession(canonicalQueueFrom([card1]));
+    await flushPromises();
+    mutateReviewSession(board.id, draft => { draft.queue = [card1.id, card2.id]; });
+
+    let resolveFetch!: (card: ReviewCard) => void;
+    fakeBackendService.fetchCard.mockImplementationOnce(
+      () => new Promise(resolve => { resolveFetch = resolve; }),
+    );
+
+    expect(session.goForward()).toBe(true);
+    expect(session.state.value).toBe('LOADING');
+    session.nextCard();
+    expect(fakeBackendService.fetchCard).toHaveBeenCalledTimes(1);
+
+    resolveFetch(card2);
+    await flushPromises();
+    expect(session.state.value).toBe('AWAITING_MOVE');
+    expect(session.currentIndex.value).toBe(1);
+    expect(session.currentCard.value?.id).toBe(card2.id);
   });
 });
 
@@ -440,7 +534,7 @@ describe('useReviewSession — deck repeat: resource ownership', () => {
     const boardIdRef = ref<BoardId | null>(boardId);
     const session = useReviewSession(boardIdRef);
 
-    await session.startSession([card1, card2]);
+    await session.startSession(canonicalQueueFrom([card1, card2]));
     await flushPromises();
     primeAnalysis(boardId, 0.3);
     fakeBackendService.submitReview.mockResolvedValueOnce(makeReviewSubmission(card1, 0.3));
@@ -456,7 +550,7 @@ describe('useReviewSession — deck repeat: resource ownership', () => {
     // freshly-started session has nothing below index 0 regardless,
     // but the real guarantee is the map itself: canGoBack is false at
     // a fresh session's first card.
-    await session.startSession([card1, card2]);
+    await session.startSession(canonicalQueueFrom([card1, card2]));
     await flushPromises();
     expect(session.canGoBack.value).toBe(false);
   });

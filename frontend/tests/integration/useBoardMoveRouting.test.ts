@@ -27,7 +27,7 @@
  * License: Public Domain (The Unlicense)
  */
 
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { flushPromises } from '@vue/test-utils';
 
@@ -69,6 +69,7 @@ import {
   resetWorkspace,
 } from '../../src/store';
 import { createInitialBoard } from '../../src/store/board-factory';
+import { publishCardFixture } from '../helpers/card-record-fixtures';
 import {
   AnalysisWaitError,
   waitForAnalysis,
@@ -87,6 +88,7 @@ import type {
   NodeId,
   ReviewCard,
   ReviewStatus,
+  PersistedReviewStatus,
 } from '../../src/types';
 import type { PvMove } from '../../src/composables/board/use-pv-animation';
 
@@ -95,9 +97,12 @@ import type { PvMove } from '../../src/composables/board/use-pv-animation';
 const SENTINEL_EBISU: EbisuModel = { alpha: 4, beta: 4, t: 1 };
 
 function makeReviewCard(overrides: Partial<ReviewCard> = {}): ReviewCard {
-  return {
+  return publishCardFixture({
     id: 1 as CardId,
+    displayOrdinal: 1 as ReviewCard['displayOrdinal'],
+    publicId: 'routing-card-1' as ReviewCard['publicId'],
     canonicalContent: '(;FF[4]GM[1]SZ[19])',
+    contentHash: '2'.repeat(64) as ReviewCard['contentHash'],
     numMoves: 5,
     model: SENTINEL_EBISU,
     lastReviewedAt: null,
@@ -105,8 +110,9 @@ function makeReviewCard(overrides: Partial<ReviewCard> = {}): ReviewCard {
     suspended: false,
     defaultVisits: 1000,
     gamma: 1.0,
+    tags: [],
     ...overrides,
-  };
+  });
 }
 
 function pvMove(x: number, y: number, moveNumber: number): PvMove {
@@ -116,7 +122,7 @@ function pvMove(x: number, y: number, moveNumber: number): PvMove {
 }
 
 /** Mount a board, the real review session over it, and the routing gate. */
-function setup() {
+function setup(projectedState?: ReviewStatus) {
   const board = createInitialBoard();
   addBoard(board);
   const boardId: BoardId = board.id;
@@ -125,7 +131,10 @@ function setup() {
   const fireAndAdvanceHead =
     vi.fn<EngineResponderHandle['fireAndAdvanceHead']>().mockResolvedValue(undefined);
   const responder: EngineResponderHandle = { fireAndAdvanceHead };
-  const routing = useBoardMoveRouting(reviewSession, responder);
+  const routingSession = projectedState === undefined
+    ? reviewSession
+    : { ...reviewSession, state: computed(() => projectedState) };
+  const routing = useBoardMoveRouting(routingSession, responder);
   return { board, boardId, reviewSession, routing, fireAndAdvanceHead };
 }
 
@@ -136,10 +145,10 @@ function liveBoard(boardId: BoardId): BoardState {
 }
 
 /** Put the per-board review row into a given status with one queued card. */
-function setReviewStatus(boardId: BoardId, status: ReviewStatus, board: BoardState): void {
+function setReviewStatus(boardId: BoardId, status: PersistedReviewStatus, board: BoardState): void {
   mutateReviewSession(boardId, draft => {
     draft.status = status;
-    draft.queue = [makeReviewCard()];
+    draft.queue = [makeReviewCard().id];
     draft.currentIndex = 0;
     draft.startingNodeId = board.rootNodeId;
   });
@@ -163,9 +172,13 @@ describe('useBoardMoveRouting — pass availability shares command disposition',
     { status: 'ANALYZING', expected: false },
     { status: 'FINISHED', expected: true },
     { status: 'REVIEWED', expected: false },
+    { status: 'INTERRUPTED', expected: false },
   ] as const)('$status exposes the same pass availability as its route', ({ status, expected }) => {
-    const { board, boardId, routing } = setup();
-    setReviewStatus(boardId, status, board);
+    const { board, boardId, routing } = setup(status);
+    if (
+      status === 'IDLE' || status === 'AWAITING_MOVE'
+      || status === 'REVIEWED' || status === 'INTERRUPTED'
+    ) setReviewStatus(boardId, status, board);
 
     expect(routing.canPass.value).toBe(expected);
   });
@@ -189,8 +202,7 @@ describe('useBoardMoveRouting — handlePass mirrors handleBoardMove\'s gating',
   });
 
   it.each(['LOADING', 'ANALYZING'] as const)('%s: handlePass is a no-op', status => {
-    const { board, boardId, routing } = setup();
-    setReviewStatus(boardId, status, board);
+    const { board, boardId, routing } = setup(status);
     const nodeBefore = liveBoard(boardId).currentNodeId;
 
     routing.handlePass();
@@ -261,8 +273,8 @@ describe('useBoardMoveRouting — handlePass mirrors handleBoardMove\'s gating',
   });
 
   it('FINISHED: a pass is allowed (intermission exploration) and is not counted as a review move', () => {
-    const { board, boardId, routing } = setup();
-    setReviewStatus(boardId, 'FINISHED', board);
+    const { board, boardId, routing } = setup('FINISHED');
+    setReviewStatus(boardId, 'REVIEWED', board);
 
     routing.handlePass();
 
@@ -344,8 +356,8 @@ describe.each(['LOADING', 'ANALYZING'] as const)(
   'useBoardMoveRouting — %s refuses board mutation',
   status => {
     it('handleBoardMove is a no-op', () => {
-      const { board, boardId, routing, fireAndAdvanceHead } = setup();
-      setReviewStatus(boardId, status, board);
+      const { board, boardId, routing, fireAndAdvanceHead } = setup(status);
+      setReviewStatus(boardId, 'IDLE', board);
       const nodeBefore = liveBoard(boardId).currentNodeId;
 
       routing.handleBoardMove(3, 3);
@@ -358,8 +370,7 @@ describe.each(['LOADING', 'ANALYZING'] as const)(
     });
 
     it('handlePastePv is a no-op', () => {
-      const { board, boardId, routing } = setup();
-      setReviewStatus(boardId, status, board);
+      const { board, boardId, routing } = setup(status);
       const nodeBefore = liveBoard(boardId).currentNodeId;
 
       routing.handlePastePv([pvMove(3, 3, 1)]);
@@ -384,8 +395,8 @@ describe('useBoardMoveRouting — free play in IDLE and FINISHED', () => {
   });
 
   it('FINISHED (intermission): exploration is allowed', () => {
-    const { board, boardId, routing } = setup();
-    setReviewStatus(boardId, 'FINISHED', board);
+    const { board, boardId, routing } = setup('FINISHED');
+    setReviewStatus(boardId, 'REVIEWED', board);
 
     routing.handleBoardMove(3, 3);
 

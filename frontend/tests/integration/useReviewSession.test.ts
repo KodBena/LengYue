@@ -91,6 +91,8 @@ import {
   useReviewSession,
 } from '../../src/composables/review/useReviewSession';
 import { reviewScoreRatio } from '../../src/types/cards';
+import { canonicalReviewQueue } from '../../src/state/card-records';
+import { publishCardFixture } from '../helpers/card-record-fixtures';
 import {
   store,
   addBoard,
@@ -160,7 +162,7 @@ function makeReviewSubmission(
 }
 
 function makeReviewCard(overrides: Partial<ReviewCard> = {}): ReviewCard {
-  return {
+  const card: ReviewCard = {
     id: 1 as CardId,
     canonicalContent: '(;FF[4]GM[1]SZ[19])',
     numMoves: 5,
@@ -172,6 +174,7 @@ function makeReviewCard(overrides: Partial<ReviewCard> = {}): ReviewCard {
     gamma: 1.0,
     ...overrides,
   };
+  return publishCardFixture(card);
 }
 
 /**
@@ -249,7 +252,7 @@ describe('useReviewSession.endSession', () => {
     // the reset transitioning every field back to defaults.
     mutateReviewSession(boardId, draft => {
       draft.status = 'AWAITING_MOVE';
-      draft.queue = [makeReviewCard()];
+      draft.queue = [makeReviewCard().id];
       draft.currentIndex = 0;
       draft.userMovesCount = 3;
       draft.userMoveScores = [0.1, 0.2, 0.3];
@@ -375,7 +378,7 @@ describe('useReviewSession.startSession', () => {
     const boardIdRef = ref<BoardId | null>(boardId);
     const { startSession, state } = useReviewSession(boardIdRef);
 
-    await startSession([]);
+    await startSession(canonicalReviewQueue([]));
     await flushPromises();
 
     expect(state.value).toBe('IDLE');
@@ -401,7 +404,7 @@ describe('useReviewSession.processUserMove — timeout path', () => {
     const card = makeReviewCard({ numMoves: 5, defaultVisits: 1000 });
     mutateReviewSession(boardId, draft => {
       draft.status = 'AWAITING_MOVE';
-      draft.queue = [card];
+      draft.queue = [card.id];
       draft.currentIndex = 0;
       draft.startingNodeId = board.rootNodeId;
     });
@@ -425,7 +428,7 @@ describe('useReviewSession.processUserMove — timeout path', () => {
 
     // Status reset; user move was counted (the increment happens
     // before the await on waitForAnalysis).
-    expect(state.value).toBe('IDLE');
+    expect(state.value).toBe('INTERRUPTED');
     expect(store.session.reviews[boardId].userMovesCount).toBe(1);
 
     // analysisService.analyzeRange was called exactly once with the
@@ -472,7 +475,7 @@ describe('useReviewSession.processUserPass — review-flow pass case', () => {
     const card = makeReviewCard({ numMoves: 5, defaultVisits: 1000 });
     mutateReviewSession(boardId, draft => {
       draft.status = 'AWAITING_MOVE';
-      draft.queue = [card];
+      draft.queue = [card.id];
       draft.currentIndex = 0;
       draft.startingNodeId = board.rootNodeId;
     });
@@ -486,7 +489,7 @@ describe('useReviewSession.processUserPass — review-flow pass case', () => {
 
     // Same terminal shape as the processUserMove timeout test:
     // status resets to IDLE, the move was counted before the wait.
-    expect(state.value).toBe('IDLE');
+    expect(state.value).toBe('INTERRUPTED');
     expect(store.session.reviews[boardId].userMovesCount).toBe(1);
 
     // The board actually advanced via a pass, not a placement: no
@@ -533,9 +536,10 @@ describe('useReviewSession.processUserMove — query-refused recovery (the wedge
       ...makeReviewCard(),
       gradingParameter: { data: { analysis_config: 'not-an-object' } },
     } as ReviewCard; // The cast injects corrupt persisted metadata at the decoder boundary.
+    publishCardFixture(malformedCard);
     mutateReviewSession(boardId, draft => {
       draft.status = 'AWAITING_MOVE';
-      draft.queue = [malformedCard];
+      draft.queue = [malformedCard.id];
       draft.currentIndex = 0;
       draft.startingNodeId = board.rootNodeId;
     });
@@ -568,7 +572,7 @@ describe('useReviewSession.processUserMove — query-refused recovery (the wedge
     const card = makeReviewCard({ numMoves: 5, defaultVisits: 1000 });
     mutateReviewSession(boardId, draft => {
       draft.status = 'AWAITING_MOVE';
-      draft.queue = [card];
+      draft.queue = [card.id];
       draft.currentIndex = 0;
       draft.startingNodeId = board.rootNodeId;
     });
@@ -644,7 +648,7 @@ describe('useReviewSession.processUserMove — happy path', () => {
     });
     mutateReviewSession(boardId, draft => {
       draft.status = 'AWAITING_MOVE';
-      draft.queue = [card];
+      draft.queue = [card.id];
       draft.currentIndex = 0;
       draft.startingNodeId = board.rootNodeId;
     });
@@ -684,7 +688,7 @@ describe('useReviewSession.processUserMove — happy path', () => {
     const card = makeReviewCard({ numMoves: 5, defaultVisits: 1000 });
     mutateReviewSession(boardId, draft => {
       draft.status = 'AWAITING_MOVE';
-      draft.queue = [card];
+      draft.queue = [card.id];
       draft.currentIndex = 0;
       draft.startingNodeId = board.rootNodeId;
     });
@@ -754,7 +758,7 @@ describe('useReviewSession.processUserMove — happy path', () => {
     const card = makeReviewCard({ numMoves: 5 });
     mutateReviewSession(boardId, draft => {
       draft.status = 'AWAITING_MOVE';
-      draft.queue = [card];
+      draft.queue = [card.id];
       draft.currentIndex = 0;
       draft.startingNodeId = board.rootNodeId;
     });
@@ -803,7 +807,7 @@ describe('useReviewSession.processUserMove — happy path', () => {
     const card = makeReviewCard({ numMoves: 5 });
     mutateReviewSession(boardId, draft => {
       draft.status = 'AWAITING_MOVE';
-      draft.queue = [card];
+      draft.queue = [card.id];
       draft.currentIndex = 0;
       draft.startingNodeId = board.rootNodeId;
     });
@@ -823,7 +827,7 @@ describe('useReviewSession.processUserMove — happy path', () => {
     await processUserMove(3, 3);
 
     expect(userMoveScores.value).toEqual([]);
-    expect(state.value).toBe('IDLE');
+    expect(state.value).toBe('INTERRUPTED');
     expect(store.engine.messages.length).toBe(messagesBefore + 1);
     // pushSystemMessage `unshift`s — newest message is at index 0,
     // not at `messagesBefore`. Mirrors the assertion shape in the
@@ -851,7 +855,7 @@ describe('useReviewSession.processUserMove — happy path', () => {
     const card = makeReviewCard({ id: 42 as CardId, numMoves: 1 });
     mutateReviewSession(boardId, draft => {
       draft.status = 'AWAITING_MOVE';
-      draft.queue = [card];
+      draft.queue = [card.id];
       draft.currentIndex = 0;
       draft.startingNodeId = board.rootNodeId;
     });
@@ -891,7 +895,7 @@ describe('useReviewSession.processUserMove — happy path', () => {
     const card = makeReviewCard({ id: 45 as CardId, numMoves: 1, tags: ['original'] });
     mutateReviewSession(boardId, draft => {
       draft.status = 'AWAITING_MOVE';
-      draft.queue = [card];
+      draft.queue = [card.id];
       draft.currentIndex = 0;
       draft.startingNodeId = board.rootNodeId;
     });
@@ -918,8 +922,8 @@ describe('useReviewSession.processUserMove — happy path', () => {
     expect(session.persistence.value).toEqual({ kind: 'pending' });
 
     // Simulate the metadata PATCH publication while POST /review is still
-    // pending. ReviewSessionPanel publishes the returned card by replacing
-    // this queue slot; the later review result must merge into THIS card.
+    // pending. The canonical owner publishes it; the later review result must
+    // merge its review-only fields into THIS current record.
     const patchedCard: ReviewCard = {
       ...card,
       tags: ['patched'],
@@ -928,11 +932,7 @@ describe('useReviewSession.processUserMove — happy path', () => {
       gamma: 0.85,
       gradingParameter: { data: { analysis_config: { name: 'new palette' } } },
     };
-    mutateReviewSession(boardId, draft => {
-      const updatedQueue = [...draft.queue];
-      updatedQueue[0] = patchedCard;
-      draft.queue = updatedQueue;
-    });
+    publishCardFixture(patchedCard);
 
     const reviewState: ReviewStateChange = {
       model: { alpha: 7, beta: 5, t: 2 },
@@ -942,7 +942,7 @@ describe('useReviewSession.processUserMove — happy path', () => {
     resolveSubmission(makeReviewSubmission(card, 0.92, reviewState));
     await movePromise;
 
-    expect(session.queue.value[0]).toMatchObject({
+    expect(session.currentCard.value).toMatchObject({
       tags: ['patched'],
       suspended: true,
       defaultVisits: 1600,
@@ -961,7 +961,7 @@ describe('useReviewSession.processUserMove — happy path', () => {
     const card = makeReviewCard({ id: 46 as CardId, numMoves: 1 });
     mutateReviewSession(boardId, draft => {
       draft.status = 'AWAITING_MOVE';
-      draft.queue = [card];
+      draft.queue = [card.id];
       draft.currentIndex = 0;
       draft.startingNodeId = board.rootNodeId;
     });
@@ -985,22 +985,18 @@ describe('useReviewSession.processUserMove — happy path', () => {
     await session.processUserMove(3, 3);
     expect(session.persistence.value).toEqual({ kind: 'complete' });
 
-    // The later PATCH publication replaces the then-current queue card and
-    // remains intact; both response orders have an explicit regression lock.
+    // The later PATCH publication replaces the canonical record and remains
+    // intact; both response orders have an explicit regression lock.
     const patchedCard: ReviewCard = {
-      ...session.queue.value[0]!,
+      ...session.currentCard.value!,
       tags: ['patch-after-review'],
       suspended: true,
       defaultVisits: 1800,
       gamma: 0.8,
     };
-    mutateReviewSession(boardId, draft => {
-      const updatedQueue = [...draft.queue];
-      updatedQueue[0] = patchedCard;
-      draft.queue = updatedQueue;
-    });
+    publishCardFixture(patchedCard);
 
-    expect(session.queue.value[0]).toMatchObject({
+    expect(session.currentCard.value).toMatchObject({
       tags: ['patch-after-review'],
       suspended: true,
       defaultVisits: 1800,
@@ -1034,7 +1030,7 @@ describe('useReviewSession.processUserMove — happy path', () => {
     );
     vi.mocked(waitForAnalysis).mockResolvedValue(packet);
 
-    await session.startSession([card], {
+    await session.startSession(canonicalReviewQueue([card.id]), {
       kind: 'grind',
       threshold: reviewScoreRatio(0.8),
     });
@@ -1096,7 +1092,7 @@ describe('useReviewSession.processUserMove — happy path', () => {
     const boardIdRef = ref<BoardId | null>(boardId);
     const session = useReviewSession(boardIdRef);
 
-    await session.startSession([card], {
+    await session.startSession(canonicalReviewQueue([card.id]), {
       kind: 'grind',
       threshold: reviewScoreRatio(0.8),
     });
@@ -1132,7 +1128,7 @@ describe('useReviewSession.processUserMove — visits LERP override (wiki wanted
     const card = makeReviewCard({ numMoves: 5, defaultVisits: 1000 });
     mutateReviewSession(boardId, draft => {
       draft.status = 'AWAITING_MOVE';
-      draft.queue = [card];
+      draft.queue = [card.id];
       draft.currentIndex = 0;
       draft.startingNodeId = board.rootNodeId;
     });
@@ -1157,7 +1153,7 @@ describe('useReviewSession.processUserMove — visits LERP override (wiki wanted
     const card = makeReviewCard({ numMoves: 5, defaultVisits: 1000 });
     mutateReviewSession(boardId, draft => {
       draft.status = 'AWAITING_MOVE';
-      draft.queue = [card];
+      draft.queue = [card.id];
       draft.currentIndex = 0;
       draft.startingNodeId = board.rootNodeId;
     });
@@ -1181,7 +1177,7 @@ describe('useReviewSession.processUserMove — visits LERP override (wiki wanted
     const card = makeReviewCard({ numMoves: 5, defaultVisits: 5 });
     mutateReviewSession(boardId, draft => {
       draft.status = 'AWAITING_MOVE';
-      draft.queue = [card];
+      draft.queue = [card.id];
       draft.currentIndex = 0;
       draft.startingNodeId = board.rootNodeId;
     });
@@ -1204,7 +1200,7 @@ describe('useReviewSession.processUserMove — visits LERP override (wiki wanted
     const card = makeReviewCard({ numMoves: 5, defaultVisits: 1000 });
     mutateReviewSession(boardId, draft => {
       draft.status = 'AWAITING_MOVE';
-      draft.queue = [card];
+      draft.queue = [card.id];
       draft.currentIndex = 0;
       draft.startingNodeId = board.rootNodeId;
       draft.visitsOverride = 200; // user's sticky per-card override takes precedence over defaultVisits
@@ -1277,7 +1273,7 @@ describe('useReviewSession — abort cleanup', () => {
     const card2 = makeReviewCard({ id: 2 as CardId, numMoves: 5 });
     mutateReviewSession(boardId, draft => {
       draft.status = 'AWAITING_MOVE';
-      draft.queue = [card1, card2];
+      draft.queue = [card1.id, card2.id];
       draft.currentIndex = 0;
       draft.startingNodeId = board.rootNodeId;
     });
@@ -1307,7 +1303,7 @@ describe('useReviewSession — abort cleanup', () => {
     const card = makeReviewCard({ numMoves: 5 });
     mutateReviewSession(boardId, draft => {
       draft.status = 'AWAITING_MOVE';
-      draft.queue = [card];
+      draft.queue = [card.id];
       draft.currentIndex = 0;
       draft.startingNodeId = board.rootNodeId;
     });
@@ -1340,7 +1336,7 @@ describe('useReviewSession — abort cleanup', () => {
     for (const board of [boardA, boardB]) {
       mutateReviewSession(board.id, draft => {
         draft.status = 'AWAITING_MOVE';
-        draft.queue = [card];
+        draft.queue = [card.id];
         draft.currentIndex = 0;
         draft.startingNodeId = board.rootNodeId;
       });
@@ -1407,7 +1403,7 @@ describe('useReviewSession — blind-mode pref ownership', () => {
     const boardIdRef = ref<BoardId | null>(boardId);
     const composable = useReviewSession(boardIdRef);
 
-    await composable.startSession([card]);
+    await composable.startSession(canonicalReviewQueue([card.id]));
     await flushPromises();
 
     // Blind mode entered through the owner: both prefs forced off,
@@ -1456,7 +1452,7 @@ describe('useReviewSession — blind-mode pref ownership', () => {
     const boardIdRef = ref<BoardId | null>(boardId);
     const composable = useReviewSession(boardIdRef);
 
-    await composable.startSession([card]);
+    await composable.startSession(canonicalReviewQueue([card.id]));
     await flushPromises();
 
     expect(store.session.ui.showMoveSuggestions).toBe(false);
@@ -1474,16 +1470,12 @@ describe('useReviewSession — blind-mode pref ownership', () => {
     expect(store.session.ui.treeExpanded).toBe(true);
   });
 
-  it('loadCard parse-failure exit (real nextCard path) restores the prefs and re-arms the next session', async () => {
-    // The first of the three exits PR #382's out-of-frame audit
-    // runtime-demonstrated leaking (audit comment, FINDINGS): card
-    // N≥2's SGF fails to parse, nextCard's fire-and-forget loadCard
-    // self-handles (catch → status IDLE) — and at that moment the
-    // prefs hold finishCard's intermission reveal, so without a
-    // release on this exit a preference-OFF user leaves the session
-    // with showMoveSuggestions=true PERSISTED (the literal
-    // commissioned defect shape, surviving reload via
-    // buildPersistencePayload).
+  it('loadCard parse failure preserves the intermission until explicit session end', async () => {
+    // A failed target-card transition must not end the session or
+    // discard its outgoing FINISHED intermission. FINISHED is active
+    // under blindModePrefs' exit contract; only IDLE releases the
+    // snapshot. The user must retain the current card and the explicit
+    // End Session path while the malformed target is being corrected.
     const board = createInitialBoard();
     addBoard(board);
     const boardId: BoardId = board.id;
@@ -1505,7 +1497,7 @@ describe('useReviewSession — blind-mode pref ownership', () => {
     const boardIdRef = ref<BoardId | null>(boardId);
     const composable = useReviewSession(boardIdRef);
 
-    await composable.startSession([card1, card2]);
+    await composable.startSession(canonicalReviewQueue([card1.id, card2.id]));
     await flushPromises();
     expect(composable.state.value).toBe('AWAITING_MOVE');
 
@@ -1524,25 +1516,30 @@ describe('useReviewSession — blind-mode pref ownership', () => {
     expect(composable.state.value).toBe('FINISHED');
     expect(store.session.ui.showMoveSuggestions).toBe(true);
 
-    // Advance. nextCard fire-and-forgets loadCard(1); the parse
-    // throws and the catch's status→IDLE write is the exit the
-    // owner's status watcher observes.
+    // Advance. nextCard fire-and-forgets loadCard(1); parsing fails,
+    // so the attempted transition restores the prior FINISHED status
+    // and current index instead of converting a transient target-card
+    // error into a session exit.
     composable.nextCard();
     await flushPromises();
 
-    expect(composable.state.value).toBe('IDLE');
-    // The preference-off user ends preference-off: the intermission
-    // reveal did not leak into the persisted pref.
-    expect(store.session.ui.showMoveSuggestions).toBe(false);
+    expect(composable.state.value).toBe('FINISHED');
+    expect(composable.currentIndex.value).toBe(0);
+    expect(composable.currentCard.value?.id).toBe(card1.id);
+    // The intermission reveal remains flow-owned because the session
+    // is still active; it is not the user's saved preference.
+    expect(store.session.ui.showMoveSuggestions).toBe(true);
     expect(store.session.ui.treeExpanded).toBe(true);
 
-    // Secondary-leak guard (audit FINDINGS, second bullet): the
-    // release cleared the snapshot, so the NEXT session re-captures
-    // — blind mode engages fresh and a clean endSession restores —
-    // rather than capture() no-opping against a snapshot the failed
-    // session never released. (endSession fires straight from
-    // AWAITING_MOVE — no move is played, so no submitReview.)
-    await composable.startSession([makeReviewCard({ id: 13 as CardId, numMoves: 1 })]);
+    // Explicit End Session is the actual exit: the status watcher
+    // releases the snapshot and restores the preference-off user's
+    // original values. A new session must then capture afresh.
+    composable.endSession();
+    await flushPromises();
+    expect(composable.state.value).toBe('IDLE');
+    expect(store.session.ui.showMoveSuggestions).toBe(false);
+    expect(store.session.ui.treeExpanded).toBe(true);
+    await composable.startSession(canonicalReviewQueue([makeReviewCard({ id: 13 as CardId, numMoves: 1 }).id]));
     await flushPromises();
     expect(composable.state.value).toBe('AWAITING_MOVE');
     expect(store.session.ui.treeExpanded).toBe(false); // blind again — fresh capture
@@ -1551,7 +1548,7 @@ describe('useReviewSession — blind-mode pref ownership', () => {
     expect(store.session.ui.treeExpanded).toBe(true);
   });
 
-  it('analysis-timeout exit (AnalysisWaitError(timeout) → IDLE) restores the prefs', async () => {
+  it('analysis-timeout interruption remains active until explicit session end restores prefs', async () => {
     // The second runtime-demonstrated leak from PR #382's
     // out-of-frame audit: KataGo times out mid-card, processUserMove's
     // catch sets status IDLE — an exit no hand-enumerated release()
@@ -1573,7 +1570,7 @@ describe('useReviewSession — blind-mode pref ownership', () => {
 
     // Real entry path: startSession → loadCard parses the card SGF
     // and applies the blind writes through the owner.
-    await composable.startSession([card]);
+    await composable.startSession(canonicalReviewQueue([card.id]));
     await flushPromises();
     expect(composable.state.value).toBe('AWAITING_MOVE');
     expect(store.session.ui.showMoveSuggestions).toBe(false);
@@ -1581,8 +1578,13 @@ describe('useReviewSession — blind-mode pref ownership', () => {
 
     await composable.processUserMove(3, 3);
 
-    // The timeout branch's status→IDLE write is the exit; the
-    // owner's watcher restores both prefs in the same tick.
+    // An unanswered query is durably INTERRUPTED, not an exit: keep the
+    // review-owned blind-mode preferences until the user explicitly ends.
+    expect(composable.state.value).toBe('INTERRUPTED');
+    expect(store.session.ui.showMoveSuggestions).toBe(false);
+    expect(store.session.ui.treeExpanded).toBe(false);
+
+    composable.endSession();
     expect(composable.state.value).toBe('IDLE');
     expect(store.session.ui.showMoveSuggestions).toBe(true);
     expect(store.session.ui.treeExpanded).toBe(true);
@@ -1601,7 +1603,7 @@ describe('useReviewSession — blind-mode pref ownership', () => {
     const boardIdRef = ref<BoardId | null>(boardId);
     const composable = useReviewSession(boardIdRef);
 
-    await composable.startSession([card]);
+    await composable.startSession(canonicalReviewQueue([card.id]));
     await flushPromises();
     expect(store.session.ui.showMoveSuggestions).toBe(false);
 

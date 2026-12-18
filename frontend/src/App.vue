@@ -220,6 +220,8 @@ import PreviewBoardPanel from './components/board/PreviewBoardPanel.vue';
 import WorkspaceRecoveryGate from './components/chrome/WorkspaceRecoveryGate.vue';
 
 import { useReviewSession } from './composables/review/useReviewSession';
+import { hydrateCardRecords } from './composables/cards/card-record-hydration';
+import { errorToMessage } from './lib/error-message';
 import ColorDebugStrip  from './components/charts/ColorDebugStrip.vue';
 import QeuboBookmarks   from './components/qeubo/QeuboBookmarks.vue';
 import KnobRegistryEditor from './components/KnobRegistryEditor.vue';
@@ -284,6 +286,46 @@ const activeBoardAnalyzingNodeId = computed(() =>
 // Derivation (and why username, not userId) in workspace-identity-key.ts.
 const controlPanelIdentityKey = computed(() => workspaceIdentityKey(auth.state.value));
 const reviewSession = useReviewSession(activeBoardId);
+
+// The root owns the active review lifecycle even when the Cards/Forest
+// surface is absent (e.g. the user restores a workspace while another
+// right-panel surface is selected). The persisted queue contains CardIds;
+// hydrate their canonical records here so board routing, grading and
+// analysis do not depend on ForestDirectory being mounted. The shared
+// hydration boundary deduplicates this with the forest's own hydration.
+watch(
+  [activeBoardId, reviewSession.queue],
+  ([boardId, cardIds]) => {
+    if (!boardId || cardIds.length === 0) return;
+    void hydrateCardRecords(cardIds).then(result => {
+      const latest = store.session.reviews[boardId]?.queue;
+      const queueStillCurrent = latest !== undefined
+        && latest.length === cardIds.length
+        && latest.every((cardId, index) => cardId === cardIds[index]);
+      if (activeBoardId.value !== boardId || !queueStillCurrent) return;
+      if (result.kind === 'failed') {
+        const details = result.failures.map(({ cardId, error }) =>
+          `#${cardId}: ${errorToMessage(error)}`,
+        ).join('; ');
+        pushSystemMessage(
+          'error',
+          `Unable to restore review card data: ${details}`,
+        );
+      }
+    }).catch(err => {
+      const latest = store.session.reviews[boardId]?.queue;
+      const queueStillCurrent = latest !== undefined
+        && latest.length === cardIds.length
+        && latest.every((cardId, index) => cardId === cardIds[index]);
+      if (activeBoardId.value !== boardId || !queueStillCurrent) return;
+      pushSystemMessage(
+        'error',
+        `Unable to restore review card data: ${errorToMessage(err)}`,
+      );
+    });
+  },
+  { immediate: true },
+);
 const mintModalRef = vueRef<InstanceType<typeof MintCardModal> | null>(null);
 const learnPathModalRef = vueRef<InstanceType<typeof LearnPathModal> | null>(null);
 const matchModalRef = vueRef<EngineMatchDialogPort | null>(null);

@@ -46,6 +46,7 @@ import { loadSgf } from '../../src/engine/sgf-loader';
 import { addBoard, mutateBoard, mutateReviewSession, resetWorkspace, store } from '../../src/store';
 import { navigateTo } from '../../src/engine/navigator';
 import { ledger } from '../../src/state/analysis-ledger';
+import { publishCardFixture } from '../helpers/card-record-fixtures';
 import { activeAnalysisKeys, activeAnalysisViewContext, deriveBoardAnalysisViewContext } from '../../src/state/analysis-config';
 import { useMoveDeltaAnnotation } from '../../src/composables/board/useMoveDeltaAnnotation';
 import { useAnalysisProjection } from '../../src/composables/analysis/useAnalysisProjection';
@@ -243,7 +244,7 @@ describe('board-scoped analysis view context', () => {
     analysisConfig: Record<string, unknown>,
     engineOverrides: Record<string, unknown>,
   ): ReviewCard {
-    return {
+    return publishCardFixture({
       id: cardId as CardId, // Test fixture mints a domain id.
       displayOrdinal: cardId as CardDisplayOrdinal, // Test fixture mints a display ordinal.
       publicId: `public-${cardId}` as CardPublicId, // Test fixture mints an opaque public handle.
@@ -263,7 +264,7 @@ describe('board-scoped analysis view context', () => {
         },
       },
       tags: [],
-    };
+    });
   }
 
   it('uses the review card A raw/enriched identity while the active profile has diverged to B', () => {
@@ -291,8 +292,8 @@ describe('board-scoped analysis view context', () => {
     const cardOverrides = { reportAnalysisWinratesAs: 'WHITE' };
     const card = cardWithSavedAnalysis(501, cardConfig, cardOverrides);
     mutateReviewSession(boardId, draft => {
-      draft.status = 'FINISHED';
-      draft.queue = [card];
+      draft.status = 'REVIEWED';
+      draft.queue = [card.id];
       draft.currentIndex = 0;
     });
 
@@ -370,9 +371,10 @@ describe('board-scoped analysis view context', () => {
       ...malformedCard,
       gradingParameter: { data: { analysis_config: 'not-an-object' } },
     } as ReviewCard; // The cast is the explicit corrupt-persistence fixture.
+    publishCardFixture(corruptedCard);
     mutateReviewSession(boardId, draft => {
-      draft.status = 'FINISHED';
-      draft.queue = [corruptedCard];
+      draft.status = 'REVIEWED';
+      draft.queue = [corruptedCard.id];
       draft.currentIndex = 0;
     });
 

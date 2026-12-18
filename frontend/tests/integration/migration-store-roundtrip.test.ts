@@ -322,6 +322,69 @@ beforeEach(() => {
   resetWorkspace();
 });
 
+describe('review-session v80 → v81 migration', () => {
+  it('settles transient rows and fences visited queue slots after reload', () => {
+    const blob = migrate(legacyV1Blob());
+    blob.schemaVersion = 80;
+    blob.session.reviews = {
+      reviewBoard: {
+        status: 'ANALYZING',
+        queue: [11, 12, 13],
+        currentIndex: 1,
+        startingNodeId: null,
+        userMovesCount: 2,
+        userMoveScores: [0.4],
+        persistence: { kind: 'pending' },
+        reviewMode: { kind: 'standard' },
+        grindReviewedCardIds: [],
+        grindPendingCardIds: [],
+        grindRound: 1,
+        reviewAttemptId: 9,
+        visitsOverride: null,
+      },
+      initialBoard: {
+        status: 'LOADING',
+        queue: [21],
+        currentIndex: -1,
+        persistence: { kind: 'idle' },
+      },
+      restoredBoard: {
+        status: 'REVIEWED',
+        queue: [31, 32, 33],
+        currentIndex: 0,
+        persistence: { kind: 'complete' },
+      },
+      finishedBoard: {
+        status: 'FINISHED',
+        queue: [41, 42],
+        currentIndex: 0,
+        persistence: { kind: 'complete' },
+      },
+    };
+
+    const migrated = migrate(blob);
+    expect(migrated.schemaVersion).toBe(CURRENT_SCHEMA_VERSION);
+    expect(migrated.session.reviews.reviewBoard.status).toBe('INTERRUPTED');
+    expect(migrated.session.reviews.reviewBoard.visitedQueueIndices).toEqual([0, 1]);
+    expect(migrated.session.reviews.reviewBoard.loadFailure).toBeNull();
+    expect(migrated.session.reviews.reviewBoard.persistence).toEqual({
+      kind: 'failed',
+      detail: expect.stringContaining('outcome could not be confirmed'),
+    });
+
+    expect(migrated.session.reviews.initialBoard.status).toBe('IDLE');
+    expect(migrated.session.reviews.initialBoard.visitedQueueIndices).toEqual([]);
+    expect(migrated.session.reviews.initialBoard.loadFailure).toBeNull();
+
+    // Older REVIEWED/FINISHED rows do not carry the old high-water mark.
+    // Marking the whole queue visited is conservative: no slot may become
+    // gradeable merely because its in-memory snapshot was lost.
+    expect(migrated.session.reviews.restoredBoard.visitedQueueIndices).toEqual([0, 1, 2]);
+    expect(migrated.session.reviews.finishedBoard.status).toBe('REVIEWED');
+    expect(migrated.session.reviews.finishedBoard.visitedQueueIndices).toEqual([0, 1]);
+  });
+});
+
 describe('migration corpus ∘ updateFromRemote ∘ buildPersistencePayload', () => {
   it('stamps the saved payload at CURRENT_SCHEMA_VERSION', () => {
     updateFromRemote(legacyV1Blob());

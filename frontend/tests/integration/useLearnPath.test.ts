@@ -74,6 +74,12 @@ import {
   publishFakeQueryAnalysisPacket,
 } from '../fakes/analysis-service';
 import { recordKnownPosition, purgeKnownPositions } from '../../src/state/known-positions';
+import {
+  captureCardRecordSnapshot,
+  captureWorkspaceGeneration,
+  clearAllCardRecords,
+  publishFetchedCard,
+} from '../../src/state/card-records';
 import en from '../../src/locales/en.json';
 import type { BoardId, BoardState, CardId, CardLineageTree, CardPublicId, ContentHash, GameDisplayOrdinal, NodeId, RawAnalysis, ReviewCard } from '../../src/types';
 
@@ -188,6 +194,16 @@ function mockDedupFakes(
     gameSourceDisplayOrdinal: GAME_DISPLAY_ORDINAL,
     tree: { id: anchorCardId, children: existingContent.map(e => ({ id: e.cardId, children: [] })) },
   } satisfies CardLineageTree);
+  // Existing descendants are canonical records, not independent
+  // fetch results. The production path resolves them through the shared
+  // generation-fenced hydration owner.
+  for (const entry of existingContent) {
+    const card = stubReviewCard(entry.cardId, entry.sgf);
+    const publication = publishFetchedCard(captureCardRecordSnapshot([card.id]), card);
+    if (publication.kind !== 'committed') {
+      throw new Error(`Learn Path fixture card ${card.id} did not publish.`);
+    }
+  }
   fakeBackendService.fetchCard.mockImplementation(async (id: CardId) => {
     const hit = existingContent.find(e => e.cardId === id);
     if (!hit) throw new Error(`unexpected fetchCard(${id})`);
@@ -222,12 +238,13 @@ function mockContentIdentityHashing() {
 }
 
 function seedAnchorKnownPosition(board: BoardState, anchorCardId: CardId): void {
-  recordKnownPosition(serializeActivePath(board) as unknown as ContentHash, anchorCardId);
+  recordKnownPosition(captureWorkspaceGeneration(), serializeActivePath(board) as unknown as ContentHash, anchorCardId);
 }
 
 beforeEach(() => {
   resetFakeBackendService();
   mockContentIdentityHashing();
+  clearAllCardRecords();
   purgeKnownPositions();
   ledger.purgeAll();
   store.boards.length = 0;

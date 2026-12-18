@@ -22,7 +22,7 @@
 -->
 <script setup lang="ts">
 import { errorToMessage } from '../lib/error-message';
-import { computed, ref } from 'vue';
+import { computed, onMounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import BaseChart from './charts/BaseChart.vue';
 import ReviewScoreSummary from './ReviewScoreSummary.vue';
@@ -31,10 +31,10 @@ import CardMetadataPanel from './CardMetadataPanel.vue';
 import GoCardMetadataFields from './GoCardMetadataFields.vue';
 import { useReviewSession } from '../composables/review/useReviewSession';
 import { useCardMetadata } from '../composables/cards/useCardMetadata';
-import { activeBoard, mutateReviewSession, pushSystemMessage } from '../store';
+import { activeBoard, pushSystemMessage } from '../store';
 import { themeColor } from '../utils/theme-color';
 import { useAppDialogs } from '../composables/useAppDialogs';
-import type { BoardId, CardMetadataPatch, ReviewCard, ChartPointObject, CanonicalChartSeries } from '../types';
+import type { BoardId, CardMetadataPatch, ChartPointObject, CanonicalChartSeries } from '../types';
 
 const { t } = useI18n();
 const dialogs = useAppDialogs();
@@ -52,6 +52,48 @@ const cardMetadata = useCardMetadata();
 // same underlying state.
 const activeBoardId = computed(() => activeBoard.value?.id as BoardId | null);
 const reviewSession = useReviewSession(activeBoardId);
+
+const cardHydrationRetrying = ref(false);
+const cardHydrationUnavailable = ref(false);
+
+async function retryCurrentCardHydration(): Promise<void> {
+  if (cardHydrationRetrying.value) return;
+  cardHydrationRetrying.value = true;
+  cardHydrationUnavailable.value = false;
+  try {
+    cardHydrationUnavailable.value = !(await reviewSession.retryCurrentCardHydration());
+  } catch {
+    cardHydrationUnavailable.value = true;
+  } finally {
+    cardHydrationRetrying.value = false;
+  }
+}
+
+async function restorePersistedCardState(): Promise<void> {
+  if (reviewSession.queue.value.length === 0) return;
+  if (
+    reviewSession.currentIndex.value === -1
+    && reviewSession.state.value === 'IDLE'
+    && reviewSession.loadFailure.value === null
+  ) {
+    await reviewSession.resumeInitialCardLoad();
+    return;
+  }
+  if (
+    reviewSession.currentIndex.value >= 0
+    && reviewSession.currentCard.value === null
+    && reviewSession.state.value !== 'LOADING'
+    && reviewSession.state.value !== 'ANALYZING'
+  ) {
+    await retryCurrentCardHydration();
+  }
+}
+
+onMounted(() => { void restorePersistedCardState(); });
+watch(
+  () => [activeBoardId.value, reviewSession.queue.value.length, reviewSession.currentIndex.value],
+  () => { void restorePersistedCardState(); },
+);
 
 // Deck-repeat arc: FINISHED (live intermission) and REVIEWED (a
 // goBack/goForward-restored, view-only snapshot of a prior FINISHED
@@ -120,36 +162,52 @@ async function handleRetry() {
   reviewSession.retryCard();
 }
 
-// Card-metadata inline-edit arc 2 plumbing. The panel emits a
-// `CardMetadataPatch` per field-level save; this handler runs
-// the ACL round-trip, splices the returned `ReviewCard` back
-// into the queue (so the panel re-reads the updated card on
-// the next render cycle), and surfaces validation / network
-// errors as system messages per ADR-0002. `cardMetadataSaving`
-// disables the panel for the duration of the round-trip so
-// concurrent edits can't pile up against the same card.
+async function handleRetryFailedCard(): Promise<void> {
+  if (cardHydrationRetrying.value) return;
+  const ok = await dialogs.confirm({
+    message: t('review.session.retryFailedCardConfirm'),
+  });
+  if (!ok) return;
+  cardHydrationRetrying.value = true;
+  cardHydrationUnavailable.value = false;
+  try {
+    await reviewSession.retryFailedCardLoad();
+  } finally {
+    cardHydrationRetrying.value = false;
+  }
+}
+
+async function handleRestoreMissingCard(): Promise<void> {
+  if (cardHydrationRetrying.value) return;
+  if (reviewSession.loadFailure.value) {
+    await handleRetryFailedCard();
+  } else if (reviewSession.currentIndex.value < 0) {
+    cardHydrationRetrying.value = true;
+    try {
+      cardHydrationUnavailable.value = !(await reviewSession.resumeInitialCardLoad());
+    } finally {
+      cardHydrationRetrying.value = false;
+    }
+  } else {
+    await retryCurrentCardHydration();
+  }
+}
+
+function handleSkipFailedCard(): void {
+  reviewSession.skipFailedCard();
+}
+
+// Card-metadata edits publish through the workspace-scoped canonical
+// card-record owner. This component sends the intent; it does not reconcile
+// a private ReviewCard snapshot in the persisted queue.
 const cardMetadataSaving = ref(false);
 
 async function handleCardMetadataPatch(patch: CardMetadataPatch): Promise<void> {
-  const bId = activeBoardId.value;
-  if (!bId) return;
   const card = reviewSession.currentCard.value;
   if (!card) return;
   cardMetadataSaving.value = true;
   try {
-    const updated: ReviewCard = await cardMetadata.updateMetadata(card.id, patch);
-    // Splice the updated card into the queue at the same index.
-    // `mutateReviewSession` is the named-mutator path the rest of
-    // the SR composable already uses; assigning a fresh array
-    // keeps Vue's reactive tracking honest.
-    mutateReviewSession(bId, draft => {
-      const idx = draft.queue.findIndex((c: ReviewCard) => c.id === card.id);
-      if (idx >= 0) {
-        const next = [...draft.queue];
-        next[idx] = updated;
-        draft.queue = next;
-      }
-    });
+    await cardMetadata.updateMetadata(card.id, patch);
   } catch (err) {
     pushSystemMessage('error', t('cardMetadata.saveFailed', {
       detail: errorToMessage(err),
@@ -169,7 +227,7 @@ async function handleCardMetadataPatch(patch: CardMetadataPatch): Promise<void> 
     }}</h3>
     <p class="hint text-muted card-counter">
       {{ $t('review.session.cardOf', {
-        n: reviewSession.queue.value.indexOf(reviewSession.currentCard.value) + 1,
+        n: reviewSession.currentIndex.value + 1,
         total: reviewSession.queue.value.length,
       }) }}
     </p>
@@ -203,6 +261,22 @@ async function handleCardMetadataPatch(patch: CardMetadataPatch): Promise<void> 
        :style="{ color: isReadOnlyDisplay ? 'var(--text-0)' : 'var(--state-attention)' }">
       {{ $t('review.session.statusLine', { state: $t(stateLabelKey(reviewSession.state.value)) }) }}
       <span v-if="reviewSession.state.value === 'ANALYZING'">{{ $t('review.session.ponderHint') }}</span>
+    </p>
+    <div v-if="reviewSession.loadFailure.value" class="load-failure" role="alert">
+      <p>{{ $t('review.session.cardLoadFailed', {
+        detail: reviewSession.loadFailure.value.detail,
+      }) }}</p>
+      <div class="nav-buttons-row">
+        <button class="toolbar-btn-sm" @click="handleRetryFailedCard">
+          {{ $t('app.workspace.retry') }}
+        </button>
+        <button class="toolbar-btn-sm" @click="handleSkipFailedCard">
+          {{ $t('review.session.skipUnavailableCard') }}
+        </button>
+      </div>
+    </div>
+    <p v-if="reviewSession.state.value === 'INTERRUPTED'" class="load-failure" role="status">
+      {{ $t('review.session.interruptedNotice') }}
     </p>
 
     <div v-if="isReadOnlyDisplay" class="intermission-score">
@@ -295,6 +369,35 @@ async function handleCardMetadataPatch(patch: CardMetadataPatch): Promise<void> 
       {{ $t('review.session.endSession') }}
     </button>
   </div>
+  <div v-else-if="reviewSession.queue.value.length > 0" class="review-session-panel card-hydration-fallback">
+    <p role="status" aria-live="polite">
+      <template v-if="reviewSession.loadFailure.value">
+        {{ $t('review.session.cardLoadFailed', { detail: reviewSession.loadFailure.value.detail }) }}
+      </template>
+      <template v-else>
+        {{ cardHydrationUnavailable
+          ? $t('review.session.cardUnavailable')
+          : $t('review.session.cardRestoring') }}
+      </template>
+    </p>
+    <div class="nav-buttons-row">
+      <button
+        class="toolbar-btn-sm"
+        :disabled="cardHydrationRetrying"
+        @click="handleRestoreMissingCard"
+      >
+        {{ cardHydrationRetrying ? $t('review.session.cardRestoring') : $t('app.workspace.retry') }}
+      </button>
+      <button
+        v-if="reviewSession.loadFailure.value"
+        class="toolbar-btn-sm"
+        @click="handleSkipFailedCard"
+      >{{ $t('review.session.skipUnavailableCard') }}</button>
+      <button class="toolbar-btn-sm end-session-btn" @click="reviewSession.endSession">
+        {{ $t('review.session.endSession') }}
+      </button>
+    </div>
+  </div>
 </template>
 
 <style scoped>
@@ -304,6 +407,8 @@ async function handleCardMetadataPatch(patch: CardMetadataPatch): Promise<void> 
 .grind-round { margin-top: calc(-1 * var(--space-tight)); }
 .intermission-score { margin-bottom: var(--space-tight); }
 .review-operation-error { color: var(--state-error); font-size: var(--text-body); margin: 0 0 var(--space-tight); }
+.card-hydration-fallback p { margin: 0 0 var(--space-tight); }
+.load-failure { color: var(--state-error); margin: 0 0 var(--space-tight); }
 .nav-buttons-row { display: flex; gap: var(--space-tight); margin-bottom: var(--space-tight); }
 .nav-buttons-row button { flex: 1; }
 .retry-btn { margin-bottom: var(--space-tight); }

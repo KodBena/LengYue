@@ -3911,3 +3911,72 @@ describe('78 → 79: independent stencil-cover settings', () => {
     expect(out.session.ui.overlayLayers.ownership.stencilCover).toBe(false);
   });
 });
+
+describe('79 → 80: persist review-queue CardId identities', () => {
+  it('projects ReviewCard snapshots to their ids, preserving order and surrounding review state', () => {
+    const blob: any = {
+      session: {
+        reviews: {
+          'board-a': {
+            status: 'AWAITING_MOVE',
+            currentIndex: 1,
+            queue: [{ id: 17, defaultVisits: 500 }, { id: 29, defaultVisits: 900 }],
+            userMovesCount: 2,
+          },
+        },
+      },
+    };
+    const out = step(79)(blob);
+    expect(out.session.reviews['board-a']).toEqual({
+      status: 'AWAITING_MOVE',
+      currentIndex: 1,
+      queue: [17, 29],
+      userMovesCount: 2,
+    });
+  });
+
+  it('preserves an already identity-shaped queue (idempotent)', () => {
+    const blob: any = { session: { reviews: { 'board-a': { queue: [3, 5, 8] } } } };
+    expect(step(79)(blob).session.reviews['board-a'].queue).toEqual([3, 5, 8]);
+  });
+
+  it('leaves a review row with no queue leaf untouched for default hydration', () => {
+    const blob: any = { session: { reviews: { 'board-a': { status: 'IDLE' } } } };
+    expect(step(79)(blob).session.reviews['board-a']).toEqual({ status: 'IDLE' });
+  });
+
+  it('leaves the migration as a no-op when the legacy blob has no reviews container', () => {
+    const blob: any = { session: { ui: {} } };
+    expect(step(79)(blob).session.reviews).toBeUndefined();
+  });
+
+  it('refuses an entry without a positive safe-integer id', () => {
+    const blob: any = {
+      session: { reviews: { 'board-a': { queue: [{ id: '17' }] } } },
+    };
+    expect(() => step(79)(blob)).toThrow(/board board-a.*positive safe-integer CardId/);
+  });
+
+  it('refuses a malformed review row rather than silently dropping it', () => {
+    const blob: any = { session: { reviews: { 'board-a': null } } };
+    expect(() => step(79)(blob)).toThrow(/review row for board board-a must be an object/);
+  });
+
+  it('walks end-to-end from v79 and stamps the identity-queue schema', () => {
+    const blob: any = {
+      schemaVersion: 79,
+      session: {
+        reviews: {
+          'board-a': {
+            status: 'AWAITING_MOVE',
+            currentIndex: 0,
+            queue: [{ id: 31, defaultVisits: 1200 }],
+          },
+        },
+      },
+    };
+    const out = migrate(blob);
+    expect(out.schemaVersion).toBe(CURRENT_SCHEMA_VERSION);
+    expect(out.session.reviews['board-a'].queue).toEqual([31]);
+  });
+});
