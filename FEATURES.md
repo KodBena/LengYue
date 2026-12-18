@@ -161,15 +161,46 @@ as a git submodule).
   existing branch extends cleanly from the divergence point.
   A status-bar hint surfaces the gesture on hover.
 
-- **Ownership overlay.** Three orthogonal sub-modes,
-  independently toggle-able:
+- **Ownership overlay.** In *Absolute* mode, the existing
+  display layers remain available:
   - *Continuous fill* — every empty intersection tinted by
     territorial expectation (white-fill for expected-W,
     black-fill for expected-B).
-  - *Discrete dots* — same data as small markers.
+  - *Discrete dots* — the same data as small markers.
   - *Stone liveness* — placed stones gain a marker when the
     engine expects the *opposing* colour to own that point
     (i.e., the stone is at risk of capture).
+
+  The **Own** selector in the status bar (immediately before
+  move navigation) chooses the continuous ownership facet:
+  - *Absolute* — the current position's ordinary ownership map.
+  - *Last move* — the current map minus the map immediately
+    before the most recent actual move. Moveless SGF nodes do
+    not count as moves.
+  - *Reference* — compare the current map with a user-selected
+    board position. Press **Ref** at the position to capture it;
+    the reference stores the board/node identity and follows
+    later analysis updates rather than freezing a packet.
+  - *Smart* — first inspect the analysis from the position
+    before the latest actual move. When its best PV extends to
+    the current ply and begins with the move that was actually
+    played (including pass), show absolute ownership. An empty
+    or non-matching PV is not a match. Otherwise, compute the
+    ownership difference and show absolute ownership when the
+    largest pointwise change is at or below the Smart cutoff;
+    show the delta facet only when it exceeds that cutoff.
+
+  Comparison facets replace the absolute continuous fill;
+  they are not painted on top of it. Delta shading uses a
+  cyan/magenta diverging colour scheme (negative = less White
+  ownership, positive = more White ownership), with the same
+  opacity/dead-band policy as the absolute map. The Smart
+  cutoff is adjustable through the slider registry as
+  **Smart ownership delta cutoff** (`display.ownership-delta-threshold`):
+  default `0.1`, range `[0, 2]` in raw ownership-difference
+  units, before the delta map's normalization. The apostrophe
+  key cycles the four scopes; **a** sets the current position
+  as the reference.
 
 - **Sibling-variation rings.** The current node's siblings (the
   other moves that could be played from the parent position)
