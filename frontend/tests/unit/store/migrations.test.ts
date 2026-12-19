@@ -4074,5 +4074,40 @@ describe('82 → 83: Smart ownership facet and threshold', () => {
     expect(out.schemaVersion).toBe(CURRENT_SCHEMA_VERSION);
     expect(out.session.ui.ownershipScope).toBe('smart');
     expect(out.session.ui.ownershipDeltaThreshold).toBe(0.1);
+    expect(out.session.ui.conservativeDelta).toBe(false);
+  });
+});
+
+describe('83 → 84: Conservative delta setting', () => {
+  function blobWithUi(conservativeDelta?: unknown): any {
+    const ui: Record<string, unknown> = { activeTab: 'cards' };
+    if (conservativeDelta !== undefined) ui.conservativeDelta = conservativeDelta;
+    return { session: { ui } };
+  }
+
+  it('defaults legacy sessions to unrestricted delta rendering', () => {
+    expect(step(83)(blobWithUi()).session.ui.conservativeDelta).toBe(false);
+  });
+
+  it.each([true, false])('preserves the valid setting %s', conservativeDelta => {
+    expect(step(83)(blobWithUi(conservativeDelta)).session.ui.conservativeDelta).toBe(conservativeDelta);
+  });
+
+  it.each(['yes', 1, null])('repairs malformed values %s to false', conservativeDelta => {
+    expect(step(83)(blobWithUi(conservativeDelta)).session.ui.conservativeDelta).toBe(false);
+  });
+
+  it('is a no-op when the session.ui container is absent', () => {
+    const out = step(83)({ session: {} });
+    expect(out.session.ui).toBeUndefined();
+  });
+
+  it('walks end-to-end from v83 and reaches the current schema', () => {
+    const out = migrate({
+      schemaVersion: 83,
+      session: { ui: { activeTab: 'cards' } },
+    });
+    expect(out.schemaVersion).toBe(CURRENT_SCHEMA_VERSION);
+    expect(out.session.ui.conservativeDelta).toBe(false);
   });
 });

@@ -184,7 +184,7 @@ describe('KEYBINDINGS_REGISTRY (ship-time smoke)', () => {
     const partitioned = [...GENERIC_KEYBINDINGS, ...GAME_TREE_KEYBINDINGS, ...GO_KEYBINDINGS];
     const partitionedIds = partitioned.map(action => action.id);
     expect(new Set(partitionedIds).size).toBe(partitioned.length);
-    expect(partitioned.length).toBe(22);
+    expect(partitioned.length).toBe(23);
     expect(GENERIC_KEYBINDINGS.map(action => action.id)).toEqual([
       'review.nextCard', 'review.prevCard', 'card.mint',
     ]);
@@ -212,6 +212,7 @@ describe('KEYBINDINGS_REGISTRY (ship-time smoke)', () => {
       'display.toggleMoveNumbers',
       'display.toggleOwnershipContinuous',
       'display.toggleOwnershipDots',
+      'display.toggleConservativeDelta',
       'display.toggleOwnershipLiveness',
       'display.toggleOwnershipStencilCover',
       'display.cycleOwnershipScope',
@@ -223,9 +224,9 @@ describe('KEYBINDINGS_REGISTRY (ship-time smoke)', () => {
     ]);
   });
 
-  it('contains the 22 actions ACTIONS catalog declares', () => {
+  it('contains the 23 actions ACTIONS catalog declares', () => {
     expect(KEYBINDINGS_REGISTRY.length).toBe(Object.keys(ACTIONS).length);
-    expect(KEYBINDINGS_REGISTRY.length).toBe(22);
+    expect(KEYBINDINGS_REGISTRY.length).toBe(23);
   });
 
   it('every action id is unique', () => {
@@ -252,6 +253,7 @@ describe('KEYBINDINGS_REGISTRY (ship-time smoke)', () => {
       'card.mint',
       'display.cycleOwnershipScope',
       'display.setOwnershipReference',
+      'display.toggleConservativeDelta',
       'display.toggleMoveNumbers',
       'display.toggleMoveSuggestions',
       'display.toggleOwnershipContinuous',
@@ -410,4 +412,20 @@ describe('ownership comparison keybindings', () => {
     });
     expect(store.session.ui.ownershipScope).toBe('none');
   });
+  it('toggles the canonical Conservative delta session setting through the v action', () => {
+    resetWorkspace();
+    const action = KEYBINDINGS_REGISTRY.find(
+      entry => entry.id === ACTIONS.displayToggleConservativeDelta,
+    );
+    if (!action) throw new Error('Missing Conservative delta keybinding.');
+    expect(action.defaultKey).toBe('v');
+    expect(store.session.ui.conservativeDelta).toBe(false);
+    action.handler();
+    expect(store.session.ui.conservativeDelta).toBe(true);
+    action.handler();
+    expect(store.session.ui.conservativeDelta).toBe(false);
+    // The existing confidence-dots binding remains assigned to d.
+    expect(KEYBINDINGS_REGISTRY.find(entry => entry.id === ACTIONS.displayToggleOwnershipDots)?.defaultKey).toBe('d');
+  });
+
 });

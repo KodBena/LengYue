@@ -863,6 +863,7 @@ export const defaultSessionUI: UISession = {
   // scopes explicitly replace it with a delta map.
   ownershipScope: 'none',
   ownershipDeltaThreshold: DEFAULT_OWNERSHIP_DELTA_THRESHOLD,
+  conservativeDelta: false,
   overlayLayers: {
     ownership: {
       continuous: false,

@@ -43,6 +43,11 @@ export interface OwnershipCell {
   readonly value: number;
 }
 
+/** A delta cell retains its paired current ownership for directional policies. */
+export interface OwnershipDeltaCell extends OwnershipCell {
+  readonly currentOwnership: number;
+}
+
 export type OwnershipProjectionUnavailableReason =
   | 'current-board-unavailable'
   | 'current-node-unavailable'
@@ -62,12 +67,52 @@ export type OwnershipProjectionUnavailableReason =
   | 'malformed-ownership-map'
   | 'invalid-ownership-delta-threshold';
 
-/** Exclusive renderer contract: absence, one absolute facet, or one delta facet. */
-export type OwnershipProjection =
+/**
+ * The current ownership map is an independent input to dots and stone-liveness
+ * markers. It is not replaced when the continuous facet selects a comparison.
+ */
+export type CurrentOwnershipProjection =
+  | { readonly kind: 'not-requested' }
+  | { readonly kind: 'available'; readonly cells: readonly OwnershipCell[] }
+  | { readonly kind: 'unavailable'; readonly reason: OwnershipProjectionUnavailableReason };
+
+/** The continuous-fill layer alone selects one exclusive ownership facet. */
+export type OwnershipContinuousFacet =
   | { readonly kind: 'hidden' }
   | { readonly kind: 'absolute'; readonly cells: readonly OwnershipCell[] }
-  | { readonly kind: 'delta'; readonly cells: readonly OwnershipCell[] }
+  | { readonly kind: 'delta'; readonly cells: readonly OwnershipDeltaCell[] }
   | { readonly kind: 'unavailable'; readonly reason: OwnershipProjectionUnavailableReason };
+
+/**
+ * Product of independent display channels. The current map remains available
+ * to marker layers even when comparison analysis is unavailable; only the
+ * continuous facet is exclusive.
+ *
+ * The union prevents a renderable continuous facet from existing without
+ * current ownership evidence, and prevents a not-requested projection from
+ * carrying either a marker map or a visible fill.
+ */
+export type OwnershipProjection =
+  | {
+      readonly currentOwnership: { readonly kind: 'not-requested' };
+      readonly continuousFacet: { readonly kind: 'hidden' };
+    }
+  | {
+      readonly currentOwnership: {
+        readonly kind: 'unavailable';
+        readonly reason: OwnershipProjectionUnavailableReason;
+      };
+      readonly continuousFacet:
+        | { readonly kind: 'hidden' }
+        | { readonly kind: 'unavailable'; readonly reason: OwnershipProjectionUnavailableReason };
+    }
+  | {
+      readonly currentOwnership: {
+        readonly kind: 'available';
+        readonly cells: readonly OwnershipCell[];
+      };
+      readonly continuousFacet: OwnershipContinuousFacet;
+    };
 
 type OwnershipMapRead =
   | { readonly kind: 'available'; readonly values: readonly number[] }
@@ -245,22 +290,30 @@ function ownershipUnavailableReason(
     : side === 'current' ? 'current-ownership-unavailable' : 'reference-ownership-unavailable';
 }
 
-function absoluteProjection(reading: OwnershipReading): OwnershipProjection {
-  if (reading.ownership.kind === 'unavailable') {
-    return { kind: 'unavailable', reason: ownershipUnavailableReason(reading.ownership, 'current') };
+function currentOwnershipProjection(reading: OwnershipRead): Exclude<
+  CurrentOwnershipProjection,
+  { readonly kind: 'not-requested' }
+> {
+  if (reading.kind === 'unavailable') {
+    return { kind: 'unavailable', reason: reading.reason };
+  }
+  if (reading.value.ownership.kind === 'unavailable') {
+    return {
+      kind: 'unavailable',
+      reason: ownershipUnavailableReason(reading.value.ownership, 'current'),
+    };
   }
   return {
-    kind: 'absolute',
-    cells: decodeBoardArray(reading.ownership.values, reading.boardSize),
+    kind: 'available',
+    cells: decodeBoardArray(reading.value.ownership.values, reading.value.boardSize),
   };
 }
 
 type DeltaRead =
   | {
       readonly kind: 'available';
-      readonly values: readonly number[];
+      readonly cells: readonly OwnershipDeltaCell[];
       readonly supremumNorm: number;
-      readonly boardSize: number;
     }
   | { readonly kind: 'unavailable'; readonly reason: OwnershipProjectionUnavailableReason };
 
@@ -285,11 +338,20 @@ function deltaProjection(current: OwnershipReading, reference: OwnershipReading)
       reason: delta.reason === 'board-size-mismatch' ? 'board-size-mismatch' : 'malformed-ownership-map',
     };
   }
+  const decoded = decodeBoardArray(delta.values, current.boardSize);
+  const cells: OwnershipDeltaCell[] = [];
+  for (let index = 0; index < decoded.length; index += 1) {
+    const cell = decoded[index];
+    const currentOwnership = current.ownership.values[index];
+    if (!cell || currentOwnership === undefined) {
+      return { kind: 'unavailable', reason: 'malformed-ownership-map' };
+    }
+    cells.push({ ...cell, currentOwnership });
+  }
   return {
     kind: 'available',
-    values: delta.values,
+    cells,
     supremumNorm: delta.supremumNorm,
-    boardSize: current.boardSize,
   };
 }
 
@@ -344,43 +406,84 @@ export function useOwnershipProjection(
     return readAnalysis(address, 'reference', expectedTurnNumber);
   };
 
+  // Share one reactive current-packet read between the independent marker
+  // channel and the paired comparison. The reference read is lazy: marker-only
+  // display does not require a comparison packet.
+  const currentAnalysis = computed(() => readCurrent());
   const pairedAnalysis = useAnalysisDeltaSubscriber<OwnershipReading, OwnershipProjectionUnavailableReason>(
-    readCurrent,
+    () => currentAnalysis.value,
     readReference,
   );
 
   return computed<OwnershipProjection>(() => {
+    const layers = store.session.ui.overlayLayers.ownership;
+    if (!layers.continuous && !layers.dots && !layers.liveness) {
+      return {
+        currentOwnership: { kind: 'not-requested' },
+        continuousFacet: { kind: 'hidden' },
+      };
+    }
+
+    // This channel is projected from the current packet alone. It survives
+    // missing/incompatible reference evidence and never follows the selected
+    // continuous facet.
+    const currentOwnership = currentOwnershipProjection(currentAnalysis.value);
+    if (currentOwnership.kind === 'unavailable') {
+      return {
+        currentOwnership,
+        continuousFacet: layers.continuous
+          ? { kind: 'unavailable', reason: currentOwnership.reason }
+          : { kind: 'hidden' },
+      };
+    }
+
+    if (!layers.continuous) {
+      return { currentOwnership, continuousFacet: { kind: 'hidden' } };
+    }
+
     const scope: OwnershipScope = store.session.ui.ownershipScope;
     if (scope === 'none') {
-      const layers = store.session.ui.overlayLayers.ownership;
-      if (!layers.continuous && !layers.dots && !layers.liveness) return { kind: 'hidden' };
-      const current = readCurrent();
-      return current.kind === 'available'
-        ? absoluteProjection(current.value)
-        : { kind: 'unavailable', reason: current.reason };
+      return {
+        currentOwnership,
+        continuousFacet: { kind: 'absolute', cells: currentOwnership.cells },
+      };
     }
 
     const pair = pairedAnalysis.value;
     if (pair.kind === 'unavailable') {
-      return { kind: 'unavailable', reason: pair.reason };
+      return {
+        currentOwnership,
+        continuousFacet: { kind: 'unavailable', reason: pair.reason },
+      };
     }
 
     if (scope === 'smart') {
       const transition = lastMoveTransition.value;
-      if (transition === null) return { kind: 'unavailable', reason: 'no-previous-move' };
+      if (transition === null) {
+        return {
+          currentOwnership,
+          continuousFacet: { kind: 'unavailable', reason: 'no-previous-move' },
+        };
+      }
       const pvEvidence: OwnershipPvEvidence = {
         turnNumber: pair.reference.turnNumber,
         currentPlayer: pair.reference.currentPlayer,
         principalVariation: pair.reference.principalVariation,
       };
       if (pvPredictsPlayedMove(pvEvidence, transition, pair.reference.boardSize)) {
-        return absoluteProjection(pair.current);
+        return {
+          currentOwnership,
+          continuousFacet: { kind: 'absolute', cells: currentOwnership.cells },
+        };
       }
     }
 
     const delta = deltaProjection(pair.current, pair.reference);
     if (delta.kind === 'unavailable') {
-      return { kind: 'unavailable', reason: delta.reason };
+      return {
+        currentOwnership,
+        continuousFacet: { kind: 'unavailable', reason: delta.reason },
+      };
     }
 
     if (scope === 'smart') {
@@ -389,14 +492,25 @@ export function useOwnershipProjection(
         store.session.ui.ownershipDeltaThreshold,
       );
       if (choice.kind === 'unavailable') {
-        return { kind: 'unavailable', reason: 'invalid-ownership-delta-threshold' };
+        return {
+          currentOwnership,
+          continuousFacet: {
+            kind: 'unavailable',
+            reason: 'invalid-ownership-delta-threshold',
+          },
+        };
       }
-      if (choice.kind === 'absolute') return absoluteProjection(pair.current);
+      if (choice.kind === 'absolute') {
+        return {
+          currentOwnership,
+          continuousFacet: { kind: 'absolute', cells: currentOwnership.cells },
+        };
+      }
     }
 
     return {
-      kind: 'delta',
-      cells: decodeBoardArray(delta.values, delta.boardSize),
+      currentOwnership,
+      continuousFacet: { kind: 'delta', cells: delta.cells },
     };
   });
 }

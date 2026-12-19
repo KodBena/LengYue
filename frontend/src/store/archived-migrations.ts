@@ -5,7 +5,7 @@
  * migrations as style anchors. See `migrations.ts`'s rolling-archive
  * discipline docstring for the per-PR cadence.
  *
- * Scope as of 2026-12-18: migrations 1 → 2 through 80 → 81.
+ * Scope as of 2026-12-18: migrations 1 → 2 through 81 → 82.
  * The allocation-family steps through 77 → 78 now live here; active
  * maintenance keeps only the two latest steps in migrations.ts. The first eight covered pre-v1.0.0 schema
  * evolution; the rest are the v1.0.x – v1.1.x active cycle, archived
@@ -3534,4 +3534,23 @@ export const archivedMigrations: Migration[] = [
     }
     return out;
   },
+
+  // 81 → 82: add an explicit ownership-map facet selector. Legacy sessions
+  // must retain the absolute ownership-map behaviour until the user chooses
+  // one of the reactive comparison scopes.
+  (blob: any) => {
+    const out = structuredClone(blob);
+    const ui = witnessedContainer(out, 'session.ui');
+    if (ui) {
+      // witnessedContainer has established the session.ui object; this structural view exposes only the leaf validated below.
+      const u = ui as { ownershipScope?: unknown };
+      if (u.ownershipScope !== 'none'
+        && u.ownershipScope !== 'last-move'
+        && u.ownershipScope !== 'reference') {
+        u.ownershipScope = 'none';
+      }
+    }
+    return out;
+  },
+
 ];

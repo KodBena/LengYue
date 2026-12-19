@@ -194,8 +194,9 @@ as a git submodule).
   they are not painted on top of it. Delta shading uses a
   fixed cyan (`#32cbe8`) for negative deltas and magenta
   (`#e65bc5`) for zero or positive deltas; hue is sign-selected
-  only, while magnitude is conveyed through the shared
-  opacity/dead-band policy. Those two colours are currently
+  only. Magnitude follows the shared nonlinear/dead-band transfer,
+  but delta uses a fixed opacity ceiling of 1.0 rather than the
+  configurable base-ownership ceiling. Those two colours are currently
   hard-coded in `ownershipDeltaRamp`, not user settings. The Smart
   cutoff is adjustable through the slider registry as
   **Smart ownership delta cutoff** (`display.ownership-delta-threshold`):
@@ -203,6 +204,14 @@ as a git submodule).
   units, before the delta map's normalization. The apostrophe
   key cycles the four scopes; **a** sets the current position
   as the reference.
+
+  **Conservative delta** (optional, off by default) is a Session (UI) setting
+  with the **v** shortcut. When enabled, a delta point keeps opacity only
+  if its signed change agrees with the sign of current absolute ownership
+  (`c * d > 0`). Counter-directional changes and either exact-zero case are
+  transparent. It applies to Last move, Reference, and Smart when Smart
+  displays a delta; it does not modify signed values or hues and does not
+  affect Absolute ownership or Smart's absolute branch.
 
 - **Sibling-variation rings.** The current node's siblings (the
   other moves that could be played from the parent position)

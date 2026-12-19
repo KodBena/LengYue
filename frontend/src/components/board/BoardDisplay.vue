@@ -17,7 +17,12 @@ import { computeGhostStone } from '../../composables/board/ghost-stone';
 import type { StoneColor, Move, Point, BoardAnalysisViewContext, BoardId, NodeId, GameNode } from '../../types';
 import { useOwnershipProjection } from '../../composables/board/useOwnershipProjection';
 import {
+  projectContinuousOwnershipFacet,
+  projectCurrentOwnershipMarkers,
+} from '../../composables/board/ownership-display-projection';
+import {
   ownershipAbsoluteStyle,
+  ownershipDeltaOpacityPolicy,
   ownershipDeltaStyle,
   ownershipLivenessStyle,
 } from '../../engine/ownership-delta';
@@ -90,6 +95,15 @@ const ownershipProjection = useOwnershipProjection(
   () => props.analysisViewContext,
 );
 
+// One visibility boundary for the continuous fill, after facet selection.
+// Dots and liveness deliberately keep reading ownershipProjection directly.
+const continuousOwnershipFacet = computed(() =>
+  projectContinuousOwnershipFacet(
+    ownershipProjection.value,
+    store.session.ui.overlayLayers.ownership.continuous,
+  ),
+);
+
 // Inner-board geometry from the shared SSOT (src/engine/board-geometry.ts).
 // `pad` is the inset within the playable area from the area edge to the
 // first grid line (one cell wide, by Go-board convention). LABEL_BAND sits
@@ -158,27 +172,24 @@ const ownershipOpacityPolicy = computed(() => ({
   deadband: store.profile.settings.appearance.ownershipDeadbandThreshold,
   ceiling: store.profile.settings.appearance.ownershipOpacityCeiling,
 }));
+const deltaOpacityPolicy = computed(() => ownershipDeltaOpacityPolicy(ownershipOpacityPolicy.value));
 
-const continuousOwnershipCells = computed(() => {
-  const projection = ownershipProjection.value;
-  if (projection.kind === 'delta') return projection.cells;
-  if (projection.kind === 'absolute' && store.session.ui.overlayLayers.ownership.continuous) {
-    return projection.cells;
-  }
-  return [];
-});
+// Marker layers consume the independent current-ownership channel, never the
+// selected continuous facet. In particular, Delta selection cannot remove
+// the absolute evidence used by confidence dots or stone-liveness markers.
+const currentOwnershipMarkerCells = computed(() =>
+  projectCurrentOwnershipMarkers(ownershipProjection.value),
+);
 
 const dotsOwnershipCells = computed(() => {
-  const projection = ownershipProjection.value;
-  if (projection.kind !== 'absolute' || !store.session.ui.overlayLayers.ownership.dots) return [];
-  return projection.cells.filter(({ x, y }) => !props.stones[x + ',' + y]);
+  if (!store.session.ui.overlayLayers.ownership.dots) return [];
+  return currentOwnershipMarkerCells.value.filter(({ x, y }) => !props.stones[x + ',' + y]);
 });
 
 const livenessOwnershipCells = computed(() => {
-  const projection = ownershipProjection.value;
-  if (projection.kind !== 'absolute' || !store.session.ui.overlayLayers.ownership.liveness) return [];
+  if (!store.session.ui.overlayLayers.ownership.liveness) return [];
   const threshold = store.profile.settings.appearance.livenessThreshold;
-  return projection.cells.filter(({ x, y, value }) => {
+  return currentOwnershipMarkerCells.value.filter(({ x, y, value }) => {
     const stone = props.stones[x + ',' + y];
     if (!stone) return false;
     return (stone === 'B' && value > threshold) || (stone === 'W' && value < -threshold);
@@ -186,13 +197,29 @@ const livenessOwnershipCells = computed(() => {
 });
 
 // Project each cell to its final SVG geometry/style once per ledger update.
-const renderedUnderlayCells = computed(() => continuousOwnershipCells.value.map(({ x, y, value }) => {
-  const point = toSVG(x, y);
-  const style = ownershipProjection.value.kind === 'delta'
-    ? ownershipDeltaStyle(value, ownershipOpacityPolicy.value)
-    : ownershipAbsoluteStyle(value, ownershipOpacityPolicy.value);
-  return { key: 'under-' + x + ',' + y, x: point.x, y: point.y, fill: style.fill, opacity: style.opacity };
-}));
+const renderedUnderlayCells = computed(() => {
+  const facet = continuousOwnershipFacet.value;
+  if (facet.kind === 'hidden') return [];
+  if (facet.kind === 'delta') {
+    const conservativeDelta = store.session.ui.conservativeDelta;
+    return facet.cells.map(({ x, y, value, currentOwnership }) => {
+      const point = toSVG(x, y);
+      const style = ownershipDeltaStyle(
+        value,
+        deltaOpacityPolicy.value,
+        conservativeDelta
+          ? { kind: 'same-direction-as-current', currentOwnership }
+          : { kind: 'unrestricted' },
+      );
+      return { key: 'under-' + x + ',' + y, x: point.x, y: point.y, fill: style.fill, opacity: style.opacity };
+    });
+  }
+  return facet.cells.map(({ x, y, value }) => {
+    const point = toSVG(x, y);
+    const style = ownershipAbsoluteStyle(value, ownershipOpacityPolicy.value);
+    return { key: 'under-' + x + ',' + y, x: point.x, y: point.y, fill: style.fill, opacity: style.opacity };
+  });
+});
 
 const renderedDots = computed(() => dotsOwnershipCells.value.map(({ x, y, value }) => {
   const point = toSVG(x, y);
@@ -492,8 +519,8 @@ const ghostStone = computed(() =>
           pointer-events="none"
         />
       </g>
-      <!-- The dots and liveness modes are absolute-map-only. Comparison scopes
-           select the continuous diverging facet instead, never both at once. -->
+      <!-- Confidence dots and stone-liveness markers use the independent
+           current-ownership channel; either may coexist with a delta fill. -->
       <g v-if="renderedDots.length">
         <circle
           v-for="marker in renderedDots"
