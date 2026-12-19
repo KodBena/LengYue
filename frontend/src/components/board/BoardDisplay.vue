@@ -16,7 +16,10 @@ import { boardGeometry, boardPointFromTopOrigin, gridLines } from '../../engine/
 import { computeGhostStone } from '../../composables/board/ghost-stone';
 import type { StoneColor, Move, Point, BoardAnalysisViewContext, BoardId, NodeId, GameNode } from '../../types';
 import { useOwnershipProjection } from '../../composables/board/useOwnershipProjection';
-import { projectContinuousOwnershipFacet } from '../../composables/board/ownership-continuous-facet';
+import {
+  projectContinuousOwnershipFacet,
+  projectCurrentOwnershipMarkers,
+} from '../../composables/board/ownership-display-projection';
 import {
   ownershipAbsoluteStyle,
   ownershipDeltaOpacityPolicy,
@@ -171,17 +174,22 @@ const ownershipOpacityPolicy = computed(() => ({
 }));
 const deltaOpacityPolicy = computed(() => ownershipDeltaOpacityPolicy(ownershipOpacityPolicy.value));
 
+// Marker layers consume the independent current-ownership channel, never the
+// selected continuous facet. In particular, Delta selection cannot remove
+// the absolute evidence used by confidence dots or stone-liveness markers.
+const currentOwnershipMarkerCells = computed(() =>
+  projectCurrentOwnershipMarkers(ownershipProjection.value),
+);
+
 const dotsOwnershipCells = computed(() => {
-  const projection = ownershipProjection.value;
-  if (projection.kind !== 'absolute' || !store.session.ui.overlayLayers.ownership.dots) return [];
-  return projection.cells.filter(({ x, y }) => !props.stones[x + ',' + y]);
+  if (!store.session.ui.overlayLayers.ownership.dots) return [];
+  return currentOwnershipMarkerCells.value.filter(({ x, y }) => !props.stones[x + ',' + y]);
 });
 
 const livenessOwnershipCells = computed(() => {
-  const projection = ownershipProjection.value;
-  if (projection.kind !== 'absolute' || !store.session.ui.overlayLayers.ownership.liveness) return [];
+  if (!store.session.ui.overlayLayers.ownership.liveness) return [];
   const threshold = store.profile.settings.appearance.livenessThreshold;
-  return projection.cells.filter(({ x, y, value }) => {
+  return currentOwnershipMarkerCells.value.filter(({ x, y, value }) => {
     const stone = props.stones[x + ',' + y];
     if (!stone) return false;
     return (stone === 'B' && value > threshold) || (stone === 'W' && value < -threshold);

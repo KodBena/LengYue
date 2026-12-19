@@ -285,7 +285,7 @@ frontend/src/
 │   │   ├── useBoardAnalysisViewContext.ts [B3] Board-scoped analysis descriptor: current review card's saved raw/enriched identity, otherwise the active profile context.
 │   │   ├── useMoveDeltaAnnotation.ts  [B3]  Wiki Wanted #7/#7.1: per-node delta+visits derivation for the board overlay, reused unmodified from the same `useEnrichedData`/`enriched-accumulator` authority MergedDeltaPanel charts against — no separate delta formula. Returns null (absence) when the ledger lacks the node's delta.
 │   │   ├── useStencilCoverAnnotation.ts [B3] Leaf-local raw-ledger subscription for the current node's proxy-computed signed stencil cover.
-│   │   ├── ownership-continuous-facet.ts [B3] Pure visibility projection from the selected ownership facet to the continuous-fill layer; absolute/delta selection passes through only while the canonical continuous toggle is enabled.
+│   │   ├── ownership-display-projection.ts [B3] Pure projections of the independent current-map marker channel and the visibility-gated continuous ownership facet.
 │   │   ├── useOwnershipProjection.ts  [B3] BoardDisplay leaf's reactive absolute/delta/smart ownership projection; delta cells retain paired current ownership for direction-gating, while predecessor PV evidence remains distinct from optional ownership maps.
 │   │   ├── use-move-suggestions.ts    [B3]  Refined intensity-mapping for KataGo move suggestions.
 │   │   ├── usePassSignal.ts           [B1]  Board-pass adapter over `lib/request-counter-signal.ts`; preserves the `requestPass()` / `passRequestCount` API for the `board.pass` keybinding and App.vue watcher.
