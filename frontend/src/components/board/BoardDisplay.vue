@@ -519,8 +519,8 @@ const ghostStone = computed(() =>
           pointer-events="none"
         />
       </g>
-      <!-- The dots and liveness modes are absolute-map-only. Comparison scopes
-           select the continuous diverging facet instead, never both at once. -->
+      <!-- Confidence dots and stone-liveness markers use the independent
+           current-ownership channel; either may coexist with a delta fill. -->
       <g v-if="renderedDots.length">
         <circle
           v-for="marker in renderedDots"
