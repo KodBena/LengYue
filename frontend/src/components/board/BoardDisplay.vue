@@ -16,6 +16,7 @@ import { boardGeometry, boardPointFromTopOrigin, gridLines } from '../../engine/
 import { computeGhostStone } from '../../composables/board/ghost-stone';
 import type { StoneColor, Move, Point, BoardAnalysisViewContext, BoardId, NodeId, GameNode } from '../../types';
 import { useOwnershipProjection } from '../../composables/board/useOwnershipProjection';
+import { projectContinuousOwnershipFacet } from '../../composables/board/ownership-continuous-facet';
 import {
   ownershipAbsoluteStyle,
   ownershipDeltaOpacityPolicy,
@@ -89,6 +90,15 @@ const ownershipProjection = useOwnershipProjection(
   () => props.currentNodeId,
   () => props.nodes,
   () => props.analysisViewContext,
+);
+
+// One visibility boundary for the continuous fill, after facet selection.
+// Dots and liveness deliberately keep reading ownershipProjection directly.
+const continuousOwnershipFacet = computed(() =>
+  projectContinuousOwnershipFacet(
+    ownershipProjection.value,
+    store.session.ui.overlayLayers.ownership.continuous,
+  ),
 );
 
 // Inner-board geometry from the shared SSOT (src/engine/board-geometry.ts).
@@ -180,10 +190,11 @@ const livenessOwnershipCells = computed(() => {
 
 // Project each cell to its final SVG geometry/style once per ledger update.
 const renderedUnderlayCells = computed(() => {
-  const projection = ownershipProjection.value;
-  if (projection.kind === 'delta') {
+  const facet = continuousOwnershipFacet.value;
+  if (facet.kind === 'hidden') return [];
+  if (facet.kind === 'delta') {
     const conservativeDelta = store.session.ui.conservativeDelta;
-    return projection.cells.map(({ x, y, value, currentOwnership }) => {
+    return facet.cells.map(({ x, y, value, currentOwnership }) => {
       const point = toSVG(x, y);
       const style = ownershipDeltaStyle(
         value,
@@ -195,8 +206,7 @@ const renderedUnderlayCells = computed(() => {
       return { key: 'under-' + x + ',' + y, x: point.x, y: point.y, fill: style.fill, opacity: style.opacity };
     });
   }
-  if (projection.kind !== 'absolute' || !store.session.ui.overlayLayers.ownership.continuous) return [];
-  return projection.cells.map(({ x, y, value }) => {
+  return facet.cells.map(({ x, y, value }) => {
     const point = toSVG(x, y);
     const style = ownershipAbsoluteStyle(value, ownershipOpacityPolicy.value);
     return { key: 'under-' + x + ',' + y, x: point.x, y: point.y, fill: style.fill, opacity: style.opacity };
