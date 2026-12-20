@@ -9,10 +9,10 @@
 - **PR:** [#627 — expose exact SPA build identity](https://github.com/KodBena/LengYue/pull/627), open, base `main`; issue [#606](https://github.com/KodBena/LengYue/issues/606) remains open until merge.
 - **Related, separate scope:** [#592](https://github.com/KodBena/LengYue/issues/592) proposes a replayable structured operational event log across frontend/backend lifecycles. This change only supplies build provenance so a running SPA can be mapped to source identity; it does not implement #592's event vocabulary, correlation model, sinks, retention, or replay.
 - **User-visible surface:** build identity is shown within the production-visible System Diagnostics panel, not the dev-only DebugMenu.
-- **Contract:** `BuildIdentity` is a discriminated union: attached branch, detached HEAD, or unavailable metadata. Attached/detached cases carry a validated branded full Git object ID and a `clean | dirty` frontend source-tree state. Unavailable has a reason and carries no guessed branch/hash.
-- **Capture boundary:** Vite configuration runs Git once at startup and injects the resulting value into the SPA bundle. It asks for `git status --porcelain=v2 --branch --untracked-files=normal -- frontend` from repository root; the status is deliberately scoped to the frontend source that contributes to this bundle. The browser does no Git lookup.
+- **Contract:** `BuildIdentity` is a discriminated union: attached branch, detached HEAD, or unavailable metadata. Attached/detached cases carry a validated branded full Git object ID and a `clean | dirty` frontend source-tree state. The parser also requires a separate `GitHeadObservation` (attached full symbolic ref, detached, or unavailable); porcelain marker text is not an attachment discriminant.
+- **Capture boundary:** Vite configuration captures `git status --porcelain=v2 --branch --untracked-files=normal -- frontend` and `git symbolic-ref --quiet HEAD` separately at startup, then injects the parsed result into the SPA bundle. The status is deliberately scoped to the frontend source that contributes to this bundle. A symbolic-ref exit status of 1 represents detached HEAD; spawn failures and other non-zero outcomes remain unavailable. The browser does no Git lookup.
 - **Changed source:** `frontend/vite.config.ts`, `frontend/src/types/build-identity.ts`, `frontend/src/config/build-identity.ts`, `frontend/src/types.ts`, `frontend/src/components/chrome/BuildIdentityReadout.vue`, `frontend/src/components/chrome/SystemLogPanel.vue`, `frontend/tests/unit/config/build-identity.test.ts`, four locale catalogs, `frontend/FILES.md`, and `FEATURES.md`.
-- **Current verification:** locale JSON syntax was parsed during authoring. The pure parser has unit tests for attached/clean, attached/dirty, detached, unavailable, malformed/incomplete metadata, and 40-/64-hex object IDs. Hosted frontend CI is pending on the final branch head; no local typecheck, lint, test, or production build is claimed.
+- **Current verification:** locale JSON syntax was parsed during authoring. The pure parser tests now combine porcelain-v2 fixtures with independent symbolic-HEAD observations, including valid `(detached)`, `(initial)`, and `(unknown)` branch names, unresolved/mismatched `(unknown)`, detached agreement, non-branch symbolic refs, malformed inputs, unavailable command results, and 40-/64-hex object IDs. Hosted frontend CI is pending on the final remediation head; no local typecheck, lint, test, or production build is claimed.
 - **Remaining:** inspect the exact final-head Actions result, address any CI failures by correcting the underlying contract, update PR verification text, and keep #606 open until PR #627 is merged. This worklog commit itself advances the branch head and must be included in the CI-verified head.
 - **Administrative limitation:** this GitHub-only tool surface does not expose a repository shell or `./autoharn led`; therefore no local execution or work-status ledger mutation is claimed.
 
@@ -62,10 +62,20 @@ Surveyed base `main` at `5aeb2eea108fd5d3d13a08712801fe0739008390`:
 
 ## Verification record
 
-- **Authored tests:** `frontend/tests/unit/config/build-identity.test.ts` uses representative porcelain-v2 status payloads. Tests do not invoke Git or depend on a working repository; they exercise the pure validating parser.
+- **Authored tests:** `frontend/tests/unit/config/build-identity.test.ts` uses representative porcelain-v2 payloads paired with typed symbolic-HEAD observations. Tests do not invoke Git or depend on a working repository; they exercise the pure validating parser and its requirement that independent observations agree.
 - **Locale validation:** all four modified locale files parsed successfully as JSON during authoring.
 - **Not run locally:** no repository checkout, package runtime, or shell is available in this execution. Do not claim a local `npm run test:run`, `npx vue-tsc -b`, `npx eslint .`, or `npm run build`.
 - **Hosted gate:** report the exact workflow URL and final head SHA after `frontend-static-ci` has completed. It runs both VM regressions, request-counter contract, full configured Vitest suite, typecheck, lint, and production build.
 - **Work-status ledger:** `./autoharn led` could not be invoked through the connected tool surface; no ledger update is claimed.
+
+## Review remediation — 2026-12-20
+
+PR review identified that porcelain `branch.head` marker strings are not a sound HEAD-state discriminator because legal branch names can equal them. The implementation now obtains `git symbolic-ref --quiet HEAD` independently and translates its result into the closed `GitHeadObservation` union: attached with the full symbolic ref, detached, or unavailable.
+
+The parser accepts an attached identity only when the symbolic ref is under `refs/heads/` and its branch suffix exactly matches porcelain's reported head. It accepts detached only when the independent observation is detached and porcelain reports `(detached)`. Every disagreement, malformed ref, non-branch symbolic target, or unresolved marker is unavailable; there is no porcelain-only compatibility parser.
+
+Regression cases prove that attached branches literally named `(detached)`, `(initial)`, and `(unknown)` remain identifiable from their symbolic refs, while `(unknown)` without corroborating identity remains unavailable.
+
+The full hosted frontend gate must pass on the final branch head; its exact run and head are recorded in PR #627. No local execution is claimed.
 
 License: Public Domain (The Unlicense).
