@@ -142,14 +142,6 @@ function onHoverLeave() {
   previewBoardId.value = null;
 }
 
-// ── Close guard (ADR-0019 audit S6 / C10) ───────────────────────────────
-// Board close used to go straight to the store's closeBoard — irreversible,
-// no confirm, no undo. BoardTab now emits 'request-close' (renamed from
-// 'close' so the wiring can't silently regress back to the direct call);
-// the policy (when to confirm, resolving the board's display name, calling
-// closeBoard) lives in useCloseBoardGuard.ts — same composable-owns-the-
-// decision shape as useDirtyBoardGuard, and independently unit-testable
-// without mounting this whole widget.
 const askBeforeCloseBoard = computed({
   get: () => store.profile.settings.navigation.askBeforeCloseBoard,
   set: (enabled: boolean) => {
@@ -158,6 +150,15 @@ const askBeforeCloseBoard = computed({
     });
   },
 });
+
+// ── Close guard (ADR-0019 audit S6 / C10) ───────────────────────────────
+// Board close used to go straight to the store's closeBoard — irreversible,
+// no confirm, no undo. BoardTab now emits 'request-close' (renamed from
+// 'close' so the wiring can't silently regress back to the direct call);
+// the policy (when to confirm, resolving the board's display name, calling
+// closeBoard) lives in useCloseBoardGuard.ts — same composable-owns-the-
+// decision shape as useDirtyBoardGuard, and independently unit-testable
+// without mounting this whole widget.
 
 const confirmCloseBoardModalRef = ref<InstanceType<typeof ConfirmCloseBoardModal> | null>(null);
 const { requestCloseBoard } = useCloseBoardGuard(confirmCloseBoardModalRef);
