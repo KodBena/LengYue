@@ -124,33 +124,3 @@ export function parseBuildIdentityFromGitObservation(
     }
   }
 }
-
-/**
- * Legacy porcelain-only parser retained temporarily while the Vite boundary
- * is migrated to parseBuildIdentityFromGitObservation. New callers must use
- * the independent HEAD observation; porcelain marker strings are ambiguous.
- */
-export function parseBuildIdentityFromGitStatus(output: string | null): BuildIdentity {
-  if (output === null) {
-    return { kind: 'unavailable', reason: 'git-command-unavailable' };
-  }
-
-  const lines = output.split(/\r?\n/).filter(line => line.length > 0);
-  const commit = parseGitCommitSha(uniqueHeaderValue(lines, 'branch.oid'));
-  const head = uniqueHeaderValue(lines, 'branch.head');
-  if (commit === undefined || head === undefined || head.length === 0) {
-    return { kind: 'unavailable', reason: 'git-metadata-incomplete' };
-  }
-
-  const workingTree: BuildWorkingTreeState =
-    lines.some(line => !line.startsWith('#')) ? 'dirty' : 'clean';
-
-  if (head === '(detached)' || head === 'HEAD') {
-    return { kind: 'detached', commit, workingTree };
-  }
-  if (head === '(initial)' || head.trim() !== head) {
-    return { kind: 'unavailable', reason: 'git-metadata-incomplete' };
-  }
-
-  return { kind: 'branch', branch: head, commit, workingTree };
-}
