@@ -240,17 +240,4 @@ export function expandContextIdMacros(
     gameSourceOrdinals: [...gameSourceOrdinals.values()],
     unknownGameSourceOrdinalTokens: [...unknownGameSourceOrdinalTokens],
   };
-
-/*
-  const cardIds = withoutMacros
-    .split(',')
-    .map(s => parseInt(s.trim(), 10))
-    .filter(n => !isNaN(n));
-
-  return {
-    cardIds,
-    gameSourceOrdinals: [...gameSourceOrdinals],
-    unknownGameSourceOrdinalTokens: [...unknownGameSourceOrdinalTokens],
-  };
-  */
 }
