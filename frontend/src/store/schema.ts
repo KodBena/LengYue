@@ -85,6 +85,11 @@ export interface MintingSettings {
 
 export interface NavigationSettings {
   actionOnDirtyBoard: 'ask' | 'new' | 'overwrite';
+  /**
+   * Whether closing a board with moves requires explicit confirmation.
+   * Opt-in so deliberate tab-close actions are not interrupted by default.
+   */
+  askBeforeCloseBoard: boolean;
 }
 
 /**

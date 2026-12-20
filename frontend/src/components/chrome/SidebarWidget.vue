@@ -5,6 +5,7 @@
 <script setup lang="ts">
 import { ref, computed, watch, onMounted, nextTick } from 'vue';
 import { store, setActiveBoard, createBoard } from '../../store';
+import { mutateProfile } from '../../store/profile-owner';
 import BoardTab from '../board/BoardTab.vue';
 import MiniBoard from '../board/MiniBoard.vue';
 import ConfirmCloseBoardModal from '../modals/ConfirmCloseBoardModal.vue';
@@ -149,6 +150,15 @@ function onHoverLeave() {
 // closeBoard) lives in useCloseBoardGuard.ts — same composable-owns-the-
 // decision shape as useDirtyBoardGuard, and independently unit-testable
 // without mounting this whole widget.
+const askBeforeCloseBoard = computed({
+  get: () => store.profile.settings.navigation.askBeforeCloseBoard,
+  set: (enabled: boolean) => {
+    mutateProfile(profile => {
+      profile.settings.navigation.askBeforeCloseBoard = enabled;
+    });
+  },
+});
+
 const confirmCloseBoardModalRef = ref<InstanceType<typeof ConfirmCloseBoardModal> | null>(null);
 const { requestCloseBoard } = useCloseBoardGuard(confirmCloseBoardModalRef);
 </script>
@@ -225,6 +235,11 @@ const { requestCloseBoard } = useCloseBoardGuard(confirmCloseBoardModalRef);
 
     <button class="tab-add-btn" :title="$t('sidebar.newBoard')" @click="handleAdd">+</button>
 
+    <label class="close-confirmation-setting">
+      <input type="checkbox" v-model="askBeforeCloseBoard" />
+      <span>{{ $t('sidebar.askBeforeCloseBoard') }}</span>
+    </label>
+
     <!-- Dev-only thumbnail-preview "jank test" — REMOVED from this
          surface, W4 item 5 (roadmap §7 resolution 4). Now lives in
          DebugMenu.vue (App.vue's corner chrome cluster), dev builds
@@ -295,7 +310,27 @@ const { requestCloseBoard } = useCloseBoardGuard(confirmCloseBoardModalRef);
   background: var(--surface-2); color: var(--text-0); font-size: var(--text-emphasis); cursor: pointer; margin-top: var(--space-tight);
 }
 
-/* Dev-only "jank test" toggle — REMOVED, W4 item 5 (now DebugMenu.vue). */
+/* The label itself is the pointer target (C21); the checkbox remains
+   a native control, and its v-model writes through the profile owner. */
+.close-confirmation-setting {
+  display: flex;
+  align-items: center;
+  gap: var(--space-tight);
+  width: 100%;
+  min-height: var(--control-height-min);
+  box-sizing: border-box;
+  padding: var(--space-tight);
+  color: var(--text-0);
+  font-size: var(--text-body);
+  text-align: left;
+  cursor: pointer;
+}
+.close-confirmation-setting input {
+  flex: 0 0 auto;
+  margin: 0;
+  accent-color: var(--accent-primary);
+}
+.close-confirmation-setting span { min-width: 0; }
 
 /* Docked hover-preview shelf. magic-literal: 150px box matches the app's
    established thumbnail size (the old FloatingThumbnail, the card thumbnails).

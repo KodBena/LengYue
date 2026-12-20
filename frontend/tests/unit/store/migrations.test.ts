@@ -4116,6 +4116,45 @@ describe('83 → 84: Conservative delta setting', () => {
   });
 });
 
+describe('85 → 86: opt-in board-close confirmation preference', () => {
+  function blobWithNavigation(askBeforeCloseBoard?: unknown): any {
+    const navigation: Record<string, unknown> = { actionOnDirtyBoard: 'ask' };
+    if (askBeforeCloseBoard !== undefined) {
+      navigation.askBeforeCloseBoard = askBeforeCloseBoard;
+    }
+    return { profile: { settings: { navigation } } };
+  }
+
+  it('defaults legacy profiles to no confirmation', () => {
+    expect(step(85)(blobWithNavigation()).profile.settings.navigation.askBeforeCloseBoard).toBe(false);
+  });
+
+  it.each([true, false])('preserves the valid preference %s', askBeforeCloseBoard => {
+    expect(step(85)(blobWithNavigation(askBeforeCloseBoard)).profile.settings.navigation.askBeforeCloseBoard)
+      .toBe(askBeforeCloseBoard);
+  });
+
+  it.each(['yes', 1, null])('repairs malformed values %s to false', askBeforeCloseBoard => {
+    expect(step(85)(blobWithNavigation(askBeforeCloseBoard)).profile.settings.navigation.askBeforeCloseBoard)
+      .toBe(false);
+  });
+
+  it('is a no-op when the navigation container is absent', () => {
+    const out = step(85)({ profile: { settings: {} } });
+    expect(out.profile.settings.navigation).toBeUndefined();
+  });
+
+  it('walks end-to-end from schema 85 and stamps schema 86', () => {
+    const out = migrate({
+      schemaVersion: 85,
+      profile: { settings: { navigation: { actionOnDirtyBoard: 'ask' } } },
+    });
+    expect(out.schemaVersion).toBe(CURRENT_SCHEMA_VERSION);
+    expect(out.schemaVersion).toBe(86);
+    expect(out.profile.settings.navigation.askBeforeCloseBoard).toBe(false);
+  });
+});
+
 // ── Per-migration: 84 → 85 ──────────────────────────────────────────
 
 describe('84 → 85: shared ownership opacity gain', () => {

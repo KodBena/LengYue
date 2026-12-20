@@ -211,6 +211,7 @@
   "match.failed":                         "エンジン対局が失敗しました: {error}",
 
   "sidebar.newBoard":                     "新規ボード",
+  "sidebar.askBeforeCloseBoard":          "ボードを閉じる前に確認",
 
   "toolbar.connect":                      "接続",
   "toolbar.disconnect":                   "切断",

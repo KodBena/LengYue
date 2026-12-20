@@ -377,6 +377,7 @@
   "keybindings.reservedKeys.body":                             "These keys are reserved by the SPA's modal-dismiss, focus-traversal, and form-submit behaviours and cannot be bound: {keys}.",
 
   "sidebar.newBoard":                     "New Board",
+  "sidebar.askBeforeCloseBoard":          "Ask before closing a board",
 
   "toolbar.connect":                      "Connect",
   "toolbar.disconnect":                   "Disconnect",

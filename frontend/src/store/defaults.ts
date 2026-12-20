@@ -496,6 +496,7 @@ export const defaultSettings = {
   },
   navigation: {
     actionOnDirtyBoard: 'ask', // 'ask', 'new', or 'overwrite'
+    askBeforeCloseBoard: false,
   },
   // Knob-registry substrate (knob-registry-plan Phases 1 + 3a). The
   // four motivating-scalar KnobDecls were promoted from inline
