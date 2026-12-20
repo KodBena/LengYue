@@ -116,6 +116,7 @@
   "knobRegistry.label.display.hue-offset":                  "Hue offset",
   "knobRegistry.label.engine.watchdog-animation-ms":        "Watchdog animation duration (ms)",
   "knobRegistry.label.display.ownership-deadband-threshold": "Ownership overlay dead-band",
+  "knobRegistry.label.display.ownership-signal-opacity-gain": "Ownership signal opacity gain",
   "knobRegistry.label.display.liveness-threshold":          "Liveness marker threshold",
   "knobRegistry.label.engine.watchdog-latency-threshold-ms": "Watchdog latency threshold (ms)",
   "knobRegistry.label.engine.report-during-search-every":    "Report cadence (s)",

@@ -79,6 +79,7 @@
   "knobRegistry.label.display.hue-offset":                  "색조 오프셋",
   "knobRegistry.label.engine.watchdog-animation-ms":        "워치독 애니메이션 지속 시간 (ms)",
   "knobRegistry.label.display.ownership-deadband-threshold": "영지 오버레이 데드밴드",
+  "knobRegistry.label.display.ownership-signal-opacity-gain": "영역 신호 불투명도 게인",
   "knobRegistry.label.display.liveness-threshold":          "사활 마커 임계값",
   "knobRegistry.label.engine.watchdog-latency-threshold-ms": "워치독 지연 임계값 (ms)",
   "knobRegistry.label.engine.report-during-search-every":    "보고 주기 (초)",

@@ -8,7 +8,9 @@ import { detectBrowserLocale } from '../i18n/locales';
 import { KATAGO_FIRST_REPORT_FLOOR_S } from '../lib/timing';
 import {
   DEFAULT_OWNERSHIP_DELTA_THRESHOLD,
+  DEFAULT_OWNERSHIP_SIGNAL_OPACITY_GAIN,
   OWNERSHIP_DELTA_THRESHOLD_RANGE,
+  OWNERSHIP_SIGNAL_OPACITY_GAIN_RANGE,
 } from '../types/analysis';
 // SFC-free panel-id SSOT (no Vue imports — keeps this module pure).
 import { PANEL_ID } from '../components/charts/panel-ids';
@@ -468,6 +470,10 @@ export const defaultSettings = {
     // literal during the Phase-6 sweep. Bound through the
     // `display.ownership-deadband-threshold` KnobDecl.
     ownershipDeadbandThreshold: 0.05,
+    // Gain for the shared tanh ownership-opacity transfer. The default
+    // preserves the former inline multiplier; the registry exposes the
+    // calibration without changing the dead-band or either facet's ceiling.
+    ownershipSignalOpacityGain: DEFAULT_OWNERSHIP_SIGNAL_OPACITY_GAIN,
     // Liveness-marker threshold for the dead-stone overlay.
     // Promoted from BoardWidget.vue's prior `LIVENESS_THRESHOLD =
     // 0.3` const during the Phase-6 sweep. Bound through the
@@ -533,6 +539,14 @@ export const defaultSettings = {
       inputs: [{ range: OWNERSHIP_DELTA_THRESHOLD_RANGE }],
       outputs: [{ path: 'session.ui.ownershipDeltaThreshold' }],
       priority: 25,
+    },
+    'display.ownership-signal-opacity-gain': {
+      id: 'display.ownership-signal-opacity-gain',
+      label: 'Ownership signal opacity gain',
+      domain: 'display',
+      inputs: [{ range: OWNERSHIP_SIGNAL_OPACITY_GAIN_RANGE }],
+      outputs: [{ path: 'profile.settings.appearance.ownershipSignalOpacityGain' }],
+      priority: 35,
     },
     'display.liveness-threshold': {
       id: 'display.liveness-threshold',

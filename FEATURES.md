@@ -191,13 +191,15 @@ as a git submodule).
     show the delta facet only when it exceeds that cutoff.
 
   Comparison facets replace the absolute continuous fill;
-  they are not painted on top of it. Delta shading uses a
-  fixed cyan (`#32cbe8`) for negative deltas and magenta
-  (`#e65bc5`) for zero or positive deltas; hue is sign-selected
+  they are not painted on top of it. Delta shading uses the named
+  `OWNERSHIP_DELTA_NEGATIVE_COLOR` and `OWNERSHIP_DELTA_POSITIVE_COLOR`
+  anchors exported by `ownership-delta.ts`; hue is sign-selected
   only. Magnitude follows the shared nonlinear/dead-band transfer,
-  but delta uses a fixed opacity ceiling of 1.0 rather than the
-  configurable base-ownership ceiling. Those two colours are currently
-  hard-coded in `ownershipDeltaRamp`, not user settings. The Smart
+  whose gain is adjustable through the
+  `display.ownership-signal-opacity-gain` registry setting for both
+  absolute and delta facets. The default gain is 5 (range [0, 10]).
+  Delta still uses a fixed opacity ceiling of 1.0 rather than the
+  configurable base-ownership ceiling. The Smart
   cutoff is adjustable through the slider registry as
   **Smart ownership delta cutoff** (`display.ownership-delta-threshold`):
   default `0.1`, range `[0, 2]` in raw ownership-difference

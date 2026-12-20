@@ -5,7 +5,7 @@
  * migrations as style anchors. See `migrations.ts`'s rolling-archive
  * discipline docstring for the per-PR cadence.
  *
- * Scope as of 2026-12-18: migrations 1 → 2 through 81 → 82.
+ * Scope as of 2026-12-20: migrations 1 → 2 through 82 → 83.
  * The allocation-family steps through 77 → 78 now live here; active
  * maintenance keeps only the two latest steps in migrations.ts. The first eight covered pre-v1.0.0 schema
  * evolution; the rest are the v1.0.x – v1.1.x active cycle, archived
@@ -44,6 +44,11 @@ import {
 // without forcing a migrations ↔ archived module cycle. See
 // `migration-witness.ts`'s header for the why.
 import { witnessedContainer } from './migration-witness';
+import {
+  DEFAULT_OWNERSHIP_DELTA_THRESHOLD,
+  OWNERSHIP_DELTA_THRESHOLD_RANGE,
+  OWNERSHIP_SCOPES,
+} from '../types/analysis';
 import type { SystemMessage } from '../types';
 
 export type Migration = (blob: any) => any;
@@ -3548,6 +3553,35 @@ export const archivedMigrations: Migration[] = [
         && u.ownershipScope !== 'last-move'
         && u.ownershipScope !== 'reference') {
         u.ownershipScope = 'none';
+      }
+    }
+    return out;
+  },
+
+
+  // 82 → 83: add Smart ownership scope and its bounded raw-delta cutoff.
+  // Existing sessions preserve their prior facet when it remains valid;
+  // missing/unknown facets return to the backwards-compatible absolute map.
+  // The scalar defaults to five percentage points in normalized ownership
+  // (0.1 raw difference), and malformed/out-of-range persisted values are
+  // reset to the same value. The knob declaration uses the identical range
+  // constant, so its slider and migration share one domain.
+  (blob: any) => {
+    const out = structuredClone(blob);
+    const ui = witnessedContainer(out, 'session.ui');
+    if (ui) {
+      const u = ui as { ownershipScope?: unknown; ownershipDeltaThreshold?: unknown };
+      if (!OWNERSHIP_SCOPES.some(scope => scope === u.ownershipScope)) {
+        u.ownershipScope = 'none';
+      }
+      const [minimum, maximum] = OWNERSHIP_DELTA_THRESHOLD_RANGE;
+      if (
+        typeof u.ownershipDeltaThreshold !== 'number'
+        || !Number.isFinite(u.ownershipDeltaThreshold)
+        || u.ownershipDeltaThreshold < minimum
+        || u.ownershipDeltaThreshold > maximum
+      ) {
+        u.ownershipDeltaThreshold = DEFAULT_OWNERSHIP_DELTA_THRESHOLD;
       }
     }
     return out;

@@ -23,17 +23,18 @@ export type OwnershipDeltaResult =
 export interface OwnershipOpacityPolicy {
   readonly deadband: number;
   readonly ceiling: number;
+  readonly gain: number;
 }
 
 /** Delta opacity has its own contract: its ceiling is always exactly one. */
 export type OwnershipDeltaOpacityPolicy =
   Omit<OwnershipOpacityPolicy, 'ceiling'> & { readonly ceiling: 1 };
 
-/** Preserve the configured dead-band while refusing the base-ownership ceiling. */
+/** Preserve the configured dead-band and gain, but not the base-ownership ceiling. */
 export function ownershipDeltaOpacityPolicy(
-  basePolicy: Pick<OwnershipOpacityPolicy, 'deadband'>,
+  basePolicy: Pick<OwnershipOpacityPolicy, 'deadband' | 'gain'>,
 ): OwnershipDeltaOpacityPolicy {
-  return { deadband: basePolicy.deadband, ceiling: 1 };
+  return { deadband: basePolicy.deadband, gain: basePolicy.gain, ceiling: 1 };
 }
 
 /** Directional eligibility is independent of opacity magnitude and the colour ramp. */
@@ -96,16 +97,17 @@ export function calculateOwnershipDelta(
 }
 
 /**
- * Shared nonlinear/dead-band opacity transfer. Each facet supplies its own
- * ceiling: absolute ownership uses the user-configured ceiling, while delta
- * uses the unit-ceiling policy built by ownershipDeltaOpacityPolicy().
+ * Shared nonlinear/dead-band opacity transfer. The configured gain controls
+ * how quickly signal magnitude saturates; each facet supplies its own ceiling:
+ * absolute ownership uses the user-configured ceiling, while delta uses the
+ * unit-ceiling policy built by ownershipDeltaOpacityPolicy().
  */
 export function ownershipSignalOpacity(
   value: number,
   policy: OwnershipOpacityPolicy,
 ): number {
   if (!Number.isFinite(value)) return 0;
-  const magnitude = Math.tanh(5 * Math.abs(value));
+  const magnitude = Math.tanh(policy.gain * Math.abs(value));
   if (magnitude < policy.deadband) return 0;
   return Math.min(policy.ceiling, magnitude * policy.ceiling);
 }
@@ -126,11 +128,19 @@ export function ownershipAbsoluteStyle(
  * (cyan); positive = more White ownership (magenta). Signal strength is carried
  * by the shared opacity transfer, not by the absolute map's black/white hues.
  *
- * The two anchors are intentionally named here rather than embedded in a
- * component so the visual decision is easy to inspect and replace.
+ * These named anchors are the single source for the ramp's closed colour
+ * vocabulary; the return type prevents callers from widening that contract.
  */
-export function ownershipDeltaRamp(normalizedDelta: number): string {
-  return normalizedDelta < 0 ? '#32cbe8' : '#e65bc5';
+export const OWNERSHIP_DELTA_NEGATIVE_COLOR = '#32cbe8';
+export const OWNERSHIP_DELTA_POSITIVE_COLOR = '#e65bc5';
+export type OwnershipDeltaColor =
+  | typeof OWNERSHIP_DELTA_NEGATIVE_COLOR
+  | typeof OWNERSHIP_DELTA_POSITIVE_COLOR;
+
+export function ownershipDeltaRamp(normalizedDelta: number): OwnershipDeltaColor {
+  return normalizedDelta < 0
+    ? OWNERSHIP_DELTA_NEGATIVE_COLOR
+    : OWNERSHIP_DELTA_POSITIVE_COLOR;
 }
 
 export function ownershipDeltaStyle(

@@ -53,6 +53,10 @@ import {
   FutureSchemaVersionError,
 } from '../../../src/store/migrations';
 import type { Migration } from '../../../src/store/archived-migrations';
+import {
+  DEFAULT_OWNERSHIP_SIGNAL_OPACITY_GAIN,
+  OWNERSHIP_SIGNAL_OPACITY_GAIN_RANGE,
+} from '../../../src/types/analysis';
 
 // ── Helpers ─────────────────────────────────────────────────────────
 
@@ -4109,5 +4113,57 @@ describe('83 → 84: Conservative delta setting', () => {
     });
     expect(out.schemaVersion).toBe(CURRENT_SCHEMA_VERSION);
     expect(out.session.ui.conservativeDelta).toBe(false);
+  });
+});
+
+ 
+// ── Per-migration: 84 → 85 ──────────────────────────────────────────
+
+describe('84 → 85: shared ownership opacity gain', () => {
+  const knobId = 'display.ownership-signal-opacity-gain';
+
+  function blobWithSettings(): any {
+    return {
+      profile: {
+        settings: {
+          appearance: {},
+          knobs: {},
+        },
+      },
+    };
+  }
+
+  it('seeds the default gain and its registry declaration', () => {
+    const out = step(84)(blobWithSettings());
+    expect(out.profile.settings.appearance.ownershipSignalOpacityGain)
+      .toBe(DEFAULT_OWNERSHIP_SIGNAL_OPACITY_GAIN);
+    expect(out.profile.settings.knobs[knobId]).toEqual({
+      id: knobId,
+      label: 'Ownership signal opacity gain',
+      domain: 'display',
+      inputs: [{ range: OWNERSHIP_SIGNAL_OPACITY_GAIN_RANGE }],
+      outputs: [{ path: 'profile.settings.appearance.ownershipSignalOpacityGain' }],
+      priority: 35,
+    });
+  });
+
+  it('preserves a valid user gain and an existing registry declaration', () => {
+    const blob = blobWithSettings();
+    const existingKnob = { id: knobId, label: 'User-owned registry entry' };
+    blob.profile.settings.appearance.ownershipSignalOpacityGain = 2.5;
+    blob.profile.settings.knobs[knobId] = existingKnob;
+    const out = step(84)(blob);
+    expect(out.profile.settings.appearance.ownershipSignalOpacityGain).toBe(2.5);
+    expect(out.profile.settings.knobs[knobId]).toEqual(existingKnob);
+  });
+
+  it('resets malformed, non-finite, and out-of-range gains to the canonical default', () => {
+    for (const invalid of ['5', Number.NaN, Number.POSITIVE_INFINITY, -0.1, 10.1]) {
+      const blob = blobWithSettings();
+      blob.profile.settings.appearance.ownershipSignalOpacityGain = invalid;
+      const out = step(84)(blob);
+      expect(out.profile.settings.appearance.ownershipSignalOpacityGain)
+        .toBe(DEFAULT_OWNERSHIP_SIGNAL_OPACITY_GAIN);
+    }
   });
 });
