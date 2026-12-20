@@ -116,8 +116,6 @@ export function parseBuildIdentityFromGitObservation(
         return { kind: 'unavailable', reason: 'git-metadata-incomplete' };
       }
       return { kind: 'detached', commit, workingTree };
-    case 'unavailable':
-      return { kind: 'unavailable', reason: 'git-command-unavailable' };
     default: {
       const exhaustive: never = headObservation;
       return exhaustive;
