@@ -62,6 +62,12 @@ const isTauri = !!process.env.TAURI_ENV_PLATFORM;
 
 export default defineConfig({
   plugins: [vue()],
+  // Vitest configuration. The `<reference types="vitest/config" />`
+  // directive at the top of this file widens the typings on
+  // `defineConfig` so the `test` field type-checks. Tests live under
+  // `tests/`; the tree mirrors `backend/tests/` (unit / integration /
+  // fakes) so contributors moving between subprojects find the same
+  // shape.
   // clearScreen: false — Tauri's own CLI output interleaves with Vite's
   // dev-server logs in the same terminal; Vite clearing the screen would
   // hide Tauri/Rust compiler output that arrived just before it.
