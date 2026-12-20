@@ -4117,6 +4117,8 @@ describe('83 → 84: Conservative delta setting', () => {
 });
 
 
+// ── Per-migration: 84 → 85 ──────────────────────────────────────────
+
 describe('84 → 85: shared ownership opacity gain', () => {
   const knobId = 'display.ownership-signal-opacity-gain';
 
@@ -4166,6 +4168,8 @@ describe('84 → 85: shared ownership opacity gain', () => {
   });
 });
 
+// ── Per-migration: 85 → 86 ──────────────────────────────────────────
+
 describe('85 → 86: opt-in board-close confirmation preference', () => {
   function blobWithNavigation(askBeforeCloseBoard?: unknown): any {
     const navigation: Record<string, unknown> = { actionOnDirtyBoard: 'ask' };
@@ -4204,5 +4208,3 @@ describe('85 → 86: opt-in board-close confirmation preference', () => {
     expect(out.profile.settings.navigation.askBeforeCloseBoard).toBe(false);
   });
 });
-
-// ── Per-migration: 84 → 85 ──────────────────────────────────────────
