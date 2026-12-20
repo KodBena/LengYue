@@ -250,7 +250,6 @@ export const migrations: Migration[] = [
     return out;
   },
 
-
   // 85 → 86: add the persisted opt-in board-close confirmation preference.
   // Existing profiles default to no prompt; valid explicit user choices survive.
   (blob: any) => {

@@ -58,7 +58,7 @@ function optIntoCloseConfirmation(): void {
   });
 }
 
-describe('useCloseBoardGuard — confirm-before-destroy policy', () => {
+describe('useCloseBoardGuard — opt-in confirm-before-destroy policy', () => {
   let modalWrapper: VueWrapper<InstanceType<typeof ConfirmCloseBoardModal>>;
 
   beforeEach(() => {
