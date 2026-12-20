@@ -427,9 +427,12 @@ documented in `backend/docs/tree-dsl.md`.
   and worked examples in `backend/docs/tag-dsl.md` (an interactive
   REPL ships at `backend/scripts/tag_dsl_repl.py`).
 
-- **Context-id macros.** Use `${N}` in the deck's context-ids
-  field to expand a game-source id to all of its root card
-  ids. Resolved client-side from the loaded forest stats.
+- **Context-id macros.** Use `${N}` for one game-source display
+  ordinal, `${start-end}` for the half-open interval
+  [start, end), `${start-}` for all known ordinals from start
+  onward, or `${*}` for all known ordinals. The SPA selects
+  from the loaded forest stats; the backend resolves the chosen
+  ordinals to roots within the caller's tenancy.
 
 - **Hyperparameter harness** `[experimental]`**.** Decks can
   declare *holes* — named handles bound at pipeline-run time.
@@ -514,7 +517,8 @@ A file-manager-style navigator alongside a card-tree chart.
   its root cards. Aggregate counts per game-source (total
   cards, total reviews, average recall). The "Game ID" badge
   on each game-source row is the stable identifier the user
-  references in the `${N}` context-id macro.
+  references in context-id macros (`${N}`, `${start-end}`,
+  `${start-}`, and `${*}`).
 
 - **Card-tree forest visualisation.** Selecting a game-source
   or root in the navigator renders the matching card tree as

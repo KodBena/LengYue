@@ -6,11 +6,14 @@
  * one of:
  *
  *   - a plain integer      `5`      → that one `game_source.display_ordinal`
- *   - an inclusive range    `1-5`   → every ordinal from 1 to 5 (order of
- *                                     the bounds doesn't matter: `5-1`
- *                                     behaves the same as `1-5`)
- *   - the wildcard          `*`     → every ordinal the caller currently
+ *   - a half-open range     `1-5`   → ordinals in [1, 5), i.e. 1 through 4
+ *   - an unbounded range     `613-`  → every known ordinal greater than or
+ *                                     equal to 613
+ *   - the wildcard           `*`     → every ordinal the caller currently
  *                                     knows about (`knownGameSourceOrdinals`)
+ *
+ * Finite range bounds may be supplied in either order; the lower value is
+ * inclusive and the higher value is exclusive.
  *
  * Any number of these can appear in one macro, or across several
  * macros in the same input (`${1-3}, ${7}, ${*}`) — they all union
@@ -34,14 +37,14 @@
  *
  * Example:
  *   "1, ${5}, 99"        →  { cardIds: [1, 99], gameSourceOrdinals: [5] }
- *   "${1-3, 7}"          →  { cardIds: [], gameSourceOrdinals: [1, 2, 3, 7] }
+ *   "${1-4, 7}"          →  { cardIds: [], gameSourceOrdinals: [1, 2, 3, 7] }
+ *   "${613-}"             →  every known ordinal >= 613
  *   "${*}"               →  gameSourceOrdinals === knownGameSourceOrdinals
  *   (assuming the relevant ordinals are present in the caller's
  *   `knownGameSourceOrdinals` — see below)
  *
- * Unknown game_source ordinal tokens (typo'd, an out-of-range member
- * of a range, or a number that doesn't correspond to any of the
- * caller's own game sources) are reported back in
+ * Unknown exact game_source ordinal tokens (a number that doesn't
+ * correspond to any of the caller's own game sources) are reported back in
  * `unknownGameSourceOrdinalTokens` rather than silently folded into
  * `gameSourceOrdinals` — this is still the ADR-0002 UI-input-
  * validation exception (case 1): the caller decides how loud to be
@@ -71,8 +74,28 @@ import type { GameDisplayOrdinal } from '../types/ids';
 
 const MACRO_RE = /(~?)\$\{([^}]*)\}/g;
 
-/** Matches an inclusive range token like `1-5` or `5 - 1`. */
-const RANGE_RE = /^(\d+)\s*-\s*(\d+)$/;
+/** Matches a half-open range (`1-5`) or an unbounded range (`613-`). */
+const RANGE_RE = /^(\d+)\s*-\s*(\d*)$/;
+
+/**
+ * An ordinal interval has an explicit upper-bound state. In particular,
+ * unbounded is not encoded by a large numeric sentinel.
+ */
+type OrdinalInterval =
+  | {
+      readonly kind: 'bounded';
+      readonly startInclusive: number;
+      readonly endExclusive: number;
+    }
+  | {
+      readonly kind: 'unbounded';
+      readonly startInclusive: number;
+    };
+
+type ParsedMacroToken =
+  | { readonly kind: 'wildcard' }
+  | { readonly kind: 'ordinal'; readonly value: number }
+  | { readonly kind: 'interval'; readonly interval: OrdinalInterval };
 
 export interface ExpandedContextIds {
   /** Literal card ids typed outside any `${...}` macro. */
@@ -83,38 +106,66 @@ export interface ExpandedContextIds {
    * Macro-derived ordinals that didn't match any of the caller's
    * known game_source ordinals — surfaced so the caller can warn,
    * rather than silently dropped and indistinguishable from "the
-   * user never typed that". Includes both mistyped bare tokens and
-   * out-of-range members of an explicit range.
+   * user never typed that". Only exact tokens can be unknown; interval
+   * selectors match known members and do not diagnose numeric gaps.
    */
   readonly unknownGameSourceOrdinalTokens: readonly number[];
 }
 
 /**
- * Expands one comma-split macro-body token into the ordinals it
- * denotes. Malformed tokens (non-numeric, incomplete range, etc.)
- * expand to nothing — same "silently drop" policy the single-int
- * parse already used for NaN.
+ * Parse one comma-split macro-body token into its semantic shape.
+ * The interval discriminant represents an absent upper bound directly;
+ * no finite sentinel or range-sized integer expansion is required.
  */
-function parseMacroToken(
-  token: string,
-  knownGameSourceOrdinals: readonly GameDisplayOrdinal[],
-): number[] {
+function parseMacroToken(token: string): ParsedMacroToken | null {
   const trimmed = token.trim();
-  if (trimmed === '') return [];
-  if (trimmed === '*') return [...knownGameSourceOrdinals];
+  if (trimmed === '') return null;
+  if (trimmed === '*') return { kind: 'wildcard' };
 
   const range = RANGE_RE.exec(trimmed);
   if (range) {
-    const a = parseInt(range[1], 10);
-    const b = parseInt(range[2], 10);
-    const [lo, hi] = a <= b ? [a, b] : [b, a];
-    const out: number[] = [];
-    for (let n = lo; n <= hi; n++) out.push(n);
-    return out;
+    const first = Number(range[1]);
+    if (!Number.isSafeInteger(first)) return null;
+
+    if (range[2] === '') {
+      return {
+        kind: 'interval',
+        interval: { kind: 'unbounded', startInclusive: first },
+      };
+    }
+
+    const second = Number(range[2]);
+    if (!Number.isSafeInteger(second)) return null;
+    const [startInclusive, endExclusive] =
+      first <= second ? [first, second] : [second, first];
+    return {
+      kind: 'interval',
+      interval: { kind: 'bounded', startInclusive, endExclusive },
+    };
   }
 
-  const n = parseInt(trimmed, 10);
-  return isNaN(n) ? [] : [n];
+  // Keep the existing parseInt acceptance for exact tokens; reject values
+  // outside JavaScript's exact integer domain before comparing identities.
+  const value = parseInt(trimmed, 10);
+  return Number.isSafeInteger(value) ? { kind: 'ordinal', value } : null;
+}
+
+/**
+ * Select trusted ordinals satisfying an interval. Numeric gaps are not
+ * errors: a range is a predicate over the caller's known ordinal set,
+ * not a claim that every integer in the interval identifies a game.
+ */
+function selectIntervalOrdinals(
+  interval: OrdinalInterval,
+  knownByValue: ReadonlyMap<number, GameDisplayOrdinal>,
+): GameDisplayOrdinal[] {
+  return [...knownByValue.entries()]
+    .filter(([value]) =>
+      value >= interval.startInclusive &&
+      (interval.kind === 'unbounded' || value < interval.endExclusive),
+    )
+    .sort(([left], [right]) => left - right)
+    .map(([, ordinal]) => ordinal);
 }
 
 /**
@@ -134,19 +185,31 @@ export function expandContextIdMacros(
 
   const withoutMacros = input.replace(MACRO_RE, (_match,tilde: string, body: string) => {
     const isExcluded = tilde === '~';
-    const tokens = body
-      .split(',')
-      .flatMap((t: string) => parseMacroToken(t, knownGameSourceOrdinals));
+    const tokens = body.split(',').map(parseMacroToken);
     for (const token of tokens) {
-      const knownOrdinal = knownByValue.get(token);
-      if (knownOrdinal !== undefined) {
-        if (isExcluded) {
-          excludedGameSourceOrdinals.add(token);
-        } else {
-          gameSourceOrdinals.set(token, knownOrdinal);
+      if (token === null) continue;
+
+      let ordinals: readonly GameDisplayOrdinal[];
+      if (token.kind === 'ordinal') {
+        const knownOrdinal = knownByValue.get(token.value);
+        if (knownOrdinal === undefined) {
+          unknownGameSourceOrdinalTokens.add(token.value);
+          continue;
         }
+        ordinals = [knownOrdinal];
+      } else if (token.kind === 'wildcard') {
+        ordinals = [...knownByValue.values()];
       } else {
-        unknownGameSourceOrdinalTokens.add(token);
+        ordinals = selectIntervalOrdinals(token.interval, knownByValue);
+      }
+
+      for (const ordinal of ordinals) {
+        const value: number = ordinal;
+        if (isExcluded) {
+          excludedGameSourceOrdinals.add(value);
+        } else {
+          gameSourceOrdinals.set(value, ordinal);
+        }
       }
     }
     // The macro body contributes nothing to the literal-id parse
