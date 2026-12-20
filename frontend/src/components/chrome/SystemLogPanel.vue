@@ -28,6 +28,7 @@
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { store, dismissSystemMessage, clearSystemMessages } from '../../store';
+import BuildIdentityReadout from './BuildIdentityReadout.vue';
 
 const hasMessages = computed(() => store.engine.messages.length > 0);
 
@@ -69,6 +70,8 @@ function nextActionLabel(token: string): string {
         @click="clearSystemMessages"
       >{{ $t('systemLog.clearAll') }}</button>
     </div>
+
+    <BuildIdentityReadout />
 
     <div v-if="hasMessages" class="messages-list">
       <div

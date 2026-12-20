@@ -816,7 +816,10 @@ the shape.
   it manually, and the choice persists across sessions. Error /
   warning arrivals also briefly auto-reveal it regardless of the
   manual setting, so the user notices even when the panel is
-  collapsed.
+  collapsed. Its build-identity readout shows the frontend branch
+  (or explicitly identifies detached/unavailable metadata), full
+  commit hash, and whether the frontend source tree was clean or
+  modified when Vite started.
 
 - **Theme substrate.** All chrome colours and typography route
   through CSS variables. A "Gradient Calibration" surface in
