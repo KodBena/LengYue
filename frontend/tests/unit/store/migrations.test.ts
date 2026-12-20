@@ -4116,7 +4116,6 @@ describe('83 → 84: Conservative delta setting', () => {
   });
 });
 
- 
 // ── Per-migration: 84 → 85 ──────────────────────────────────────────
 
 describe('84 → 85: shared ownership opacity gain', () => {
