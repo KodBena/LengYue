@@ -171,6 +171,7 @@ function toSVG(bx: number, by: number): { x: number; y: number } {
 const ownershipOpacityPolicy = computed(() => ({
   deadband: store.profile.settings.appearance.ownershipDeadbandThreshold,
   ceiling: store.profile.settings.appearance.ownershipOpacityCeiling,
+  gain: store.profile.settings.appearance.ownershipSignalOpacityGain,
 }));
 const deltaOpacityPolicy = computed(() => ownershipDeltaOpacityPolicy(ownershipOpacityPolicy.value));
 

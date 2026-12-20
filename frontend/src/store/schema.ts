@@ -538,6 +538,15 @@ export interface AppSettings {
      */
     ownershipDeadbandThreshold: number;
     /**
+     * Gain in the shared nonlinear ownership-opacity response:
+     * tanh(gain * |value|). Larger values make opacity saturate sooner;
+     * smaller values preserve more gradation across the signal.
+     * Default 5 preserves the former inline transfer; range [0, 10].
+     * Bound through display.ownership-signal-opacity-gain.
+     * Schema-version 84 → 85 backfills the field.
+     */
+    ownershipSignalOpacityGain: number;
+    /**
      * Liveness-marker threshold (knob-registry Phase 6 sweep).
      * Stones with engine-disagreement magnitude below this aren't
      * flagged as dead; below it the engine is genuinely undecided

@@ -132,9 +132,8 @@ import { archivedMigrations, type Migration } from './archived-migrations';
 // Re-exported below so existing importers keep `from './migrations'`.
 import { witnessedContainer } from './migration-witness';
 import {
-  DEFAULT_OWNERSHIP_DELTA_THRESHOLD,
-  OWNERSHIP_DELTA_THRESHOLD_RANGE,
-  OWNERSHIP_SCOPES,
+  DEFAULT_OWNERSHIP_SIGNAL_OPACITY_GAIN,
+  OWNERSHIP_SIGNAL_OPACITY_GAIN_RANGE,
 } from '../types/analysis';
 export { witnessedContainer };
 
@@ -186,13 +185,13 @@ export class FutureSchemaVersionError extends Error {
  * forward-migration. Pair every bump with a new entry in the
  * migrations array below.
  */
-export const CURRENT_SCHEMA_VERSION = 84;
+export const CURRENT_SCHEMA_VERSION = 85;
 
 /**
  * Append-only ordered list of migrations. `migrations[i]`
  * migrates from version `(i + 1)` to `(i + 2)`.
  *
- * The first `N` entries (currently 1 → 2 through 81 → 82) are
+ * The first `N` entries (currently 1 → 2 through 82 → 83) are
  * spread in from `archived-migrations.ts`; the two newest steps live below.
  *
  * ── Rolling-archive discipline (2026-05-14) ────────────────────
@@ -214,34 +213,6 @@ export const CURRENT_SCHEMA_VERSION = 84;
  */
 export const migrations: Migration[] = [
   ...archivedMigrations,
-  // 82 → 83: add Smart ownership scope and its bounded raw-delta cutoff.
-  // Existing sessions preserve their prior facet when it remains valid;
-  // missing/unknown facets return to the backwards-compatible absolute map.
-  // The scalar defaults to five percentage points in normalized ownership
-  // (0.1 raw difference), and malformed/out-of-range persisted values are
-  // reset to the same value. The knob declaration uses the identical range
-  // constant, so its slider and migration share one domain.
-  (blob: any) => {
-    const out = structuredClone(blob);
-    const ui = witnessedContainer(out, 'session.ui');
-    if (ui) {
-      const u = ui as { ownershipScope?: unknown; ownershipDeltaThreshold?: unknown };
-      if (!OWNERSHIP_SCOPES.some(scope => scope === u.ownershipScope)) {
-        u.ownershipScope = 'none';
-      }
-      const [minimum, maximum] = OWNERSHIP_DELTA_THRESHOLD_RANGE;
-      if (
-        typeof u.ownershipDeltaThreshold !== 'number'
-        || !Number.isFinite(u.ownershipDeltaThreshold)
-        || u.ownershipDeltaThreshold < minimum
-        || u.ownershipDeltaThreshold > maximum
-      ) {
-        u.ownershipDeltaThreshold = DEFAULT_OWNERSHIP_DELTA_THRESHOLD;
-      }
-    }
-    return out;
-  },
-
   // 83 → 84: add the opt-in Conservative delta direction gate.
   // Existing sessions preserve their historical unrestricted delta rendering.
   // Missing or malformed values backfill to false; valid user choices survive.
@@ -252,6 +223,43 @@ export const migrations: Migration[] = [
       const u = ui as { conservativeDelta?: unknown };
       if (typeof u.conservativeDelta !== 'boolean') {
         u.conservativeDelta = false;
+      }
+    }
+    return out;
+  },
+
+  // 84 → 85: promote the shared ownership-opacity response gain to a persisted,
+  // user-tunable display setting. The default preserves the previous transfer;
+  // valid existing values survive, while absent/malformed/out-of-range values
+  // receive the canonical default. The registry leaf is seeded for old profiles.
+  (blob: any) => {
+    const out = structuredClone(blob);
+    const appearance = witnessedContainer(out, 'profile.settings.appearance');
+    if (appearance) {
+      const a = appearance as { ownershipSignalOpacityGain?: unknown };
+      const [minimum, maximum] = OWNERSHIP_SIGNAL_OPACITY_GAIN_RANGE;
+      if (
+        typeof a.ownershipSignalOpacityGain !== 'number'
+        || !Number.isFinite(a.ownershipSignalOpacityGain)
+        || a.ownershipSignalOpacityGain < minimum
+        || a.ownershipSignalOpacityGain > maximum
+      ) {
+        a.ownershipSignalOpacityGain = DEFAULT_OWNERSHIP_SIGNAL_OPACITY_GAIN;
+      }
+    }
+    const knobs = witnessedContainer(out, 'profile.settings.knobs');
+    if (knobs && typeof knobs === 'object' && !Array.isArray(knobs)) {
+      const k = knobs as Record<string, unknown>;
+      const knobId = 'display.ownership-signal-opacity-gain';
+      if (!Object.prototype.hasOwnProperty.call(k, knobId)) {
+        k[knobId] = {
+          id: knobId,
+          label: 'Ownership signal opacity gain',
+          domain: 'display',
+          inputs: [{ range: OWNERSHIP_SIGNAL_OPACITY_GAIN_RANGE }],
+          outputs: [{ path: 'profile.settings.appearance.ownershipSignalOpacityGain' }],
+          priority: 35,
+        };
       }
     }
     return out;

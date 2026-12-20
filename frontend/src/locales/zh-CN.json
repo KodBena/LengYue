@@ -79,6 +79,7 @@
   "knobRegistry.label.display.hue-offset":                  "色调偏移",
   "knobRegistry.label.engine.watchdog-animation-ms":        "看门狗动画时长 (ms)",
   "knobRegistry.label.display.ownership-deadband-threshold": "领地覆盖死区",
+  "knobRegistry.label.display.ownership-signal-opacity-gain": "领地信号不透明度增益",
   "knobRegistry.label.display.liveness-threshold":          "死活标记阈值",
   "knobRegistry.label.engine.watchdog-latency-threshold-ms": "看门狗延迟阈值 (ms)",
   "knobRegistry.label.engine.report-during-search-every":    "报告间隔（秒）",

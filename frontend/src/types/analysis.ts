@@ -18,6 +18,12 @@ export const OWNERSHIP_DELTA_THRESHOLD_RANGE = [0, 2] as const;
 /** Five percentage points in normalized ownership, expressed before /2. */
 export const DEFAULT_OWNERSHIP_DELTA_THRESHOLD = 0.1;
 
+/** Supported calibration range for the shared ownership-opacity response gain. */
+export const OWNERSHIP_SIGNAL_OPACITY_GAIN_RANGE = [0, 10] as const;
+
+/** Preserves the existing tanh(5 × |value|) response until retuned. */
+export const DEFAULT_OWNERSHIP_SIGNAL_OPACITY_GAIN = 5;
+
 export type StabilityMetricUnavailableReason =
   | 'window-not-open'
   | 'no-anchor-value-at-v-term'

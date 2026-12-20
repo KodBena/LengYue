@@ -17,9 +17,16 @@ import {
   ownershipDeltaStyle,
   ownershipDeltaTransform,
   ownershipSignalOpacity,
+  OWNERSHIP_DELTA_NEGATIVE_COLOR,
+  OWNERSHIP_DELTA_POSITIVE_COLOR,
 } from '../../../src/engine/ownership-delta';
+import { DEFAULT_OWNERSHIP_SIGNAL_OPACITY_GAIN } from '../../../src/types/analysis';
 
-const policy = { deadband: 0.05, ceiling: 0.55 };
+const policy = {
+  deadband: 0.05,
+  ceiling: 0.55,
+  gain: DEFAULT_OWNERSHIP_SIGNAL_OPACITY_GAIN,
+};
 const deltaPolicy = ownershipDeltaOpacityPolicy(policy);
 
 describe('ownership delta algebra', () => {
@@ -94,11 +101,27 @@ describe('ownership visual transfer functions', () => {
     expect(suppressed.fill).toBe(ownershipDeltaRamp(-0.4));
   });
 
-  it('uses tanh(5 × |value|) as the nonlinear opacity response', () => {
+  it('uses the configured gain in the nonlinear opacity response', () => {
+    expect(DEFAULT_OWNERSHIP_SIGNAL_OPACITY_GAIN).toBe(5);
     for (const value of [-0.75, -0.2, 0.2, 0.75]) {
-      const expected = Math.min(policy.ceiling, Math.tanh(5 * Math.abs(value)) * policy.ceiling);
+      const expected = Math.min(
+        policy.ceiling,
+        Math.tanh(policy.gain * Math.abs(value)) * policy.ceiling,
+      );
       expect(ownershipSignalOpacity(value, policy)).toBeCloseTo(expected, 12);
     }
+  });
+
+  it('threads a retuned gain through both absolute and delta opacity policies', () => {
+    const tunedPolicy = { ...policy, gain: 2 };
+    const expectedAbsolute = Math.min(
+      tunedPolicy.ceiling,
+      Math.tanh(tunedPolicy.gain * 0.2) * tunedPolicy.ceiling,
+    );
+    const expectedDelta = Math.tanh(tunedPolicy.gain * 0.2);
+    expect(ownershipSignalOpacity(0.2, tunedPolicy)).toBeCloseTo(expectedAbsolute, 12);
+    expect(ownershipSignalOpacity(0.2, ownershipDeltaOpacityPolicy(tunedPolicy)))
+      .toBeCloseTo(expectedDelta, 12);
   });
   it('rejects non-finite inputs before tanh can map infinity to a finite magnitude', () => {
     for (const value of [Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY]) {
@@ -109,11 +132,12 @@ describe('ownership visual transfer functions', () => {
     const magnitude = 0.4;
     const baseExpected = Math.min(
       policy.ceiling,
-      Math.tanh(5 * magnitude) * policy.ceiling,
+      Math.tanh(policy.gain * magnitude) * policy.ceiling,
     );
-    const deltaExpected = Math.tanh(5 * magnitude);
+    const deltaExpected = Math.tanh(policy.gain * magnitude);
     expect(ownershipDeltaOpacityPolicy(policy)).toEqual({
       deadband: policy.deadband,
+      gain: policy.gain,
       ceiling: 1,
     });
     expect(ownershipAbsoluteStyle(magnitude, policy).opacity).toBeCloseTo(baseExpected, 12);
@@ -126,8 +150,8 @@ describe('ownership visual transfer functions', () => {
   it('has a neutral transparent dead-band and a distinct diverging ramp', () => {
     expect(ownershipDeltaStyle(0, deltaPolicy, { kind: 'unrestricted' }).opacity).toBe(0);
     expect(ownershipDeltaStyle(0.01, deltaPolicy, { kind: 'unrestricted' }).opacity).toBe(0);
-    expect(ownershipDeltaRamp(-0.5)).toBe('#32cbe8');
-    expect(ownershipDeltaRamp(0.5)).toBe('#e65bc5');
+    expect(ownershipDeltaRamp(-0.5)).toBe(OWNERSHIP_DELTA_NEGATIVE_COLOR);
+    expect(ownershipDeltaRamp(0.5)).toBe(OWNERSHIP_DELTA_POSITIVE_COLOR);
     expect(ownershipDeltaRamp(-0.5)).not.toBe(ownershipAbsoluteStyle(-0.5, policy).fill);
     expect(ownershipDeltaRamp(0.5)).not.toBe(ownershipAbsoluteStyle(0.5, policy).fill);
   });
