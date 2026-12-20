@@ -211,6 +211,7 @@
   "match.failed":                         "엔진 대국이 실패했습니다: {error}",
 
   "sidebar.newBoard":                     "새 보드",
+  "sidebar.askBeforeCloseBoard":          "보드를 닫기 전에 확인",
 
   "toolbar.connect":                      "연결",
   "toolbar.disconnect":                   "연결 해제",

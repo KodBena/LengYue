@@ -5,7 +5,7 @@
  * migrations as style anchors. See `migrations.ts`'s rolling-archive
  * discipline docstring for the per-PR cadence.
  *
- * Scope as of 2026-12-20: migrations 1 → 2 through 82 → 83.
+ * Scope as of 2026-12-20: migrations 1 → 2 through 83 → 84.
  * The allocation-family steps through 77 → 78 now live here; active
  * maintenance keeps only the two latest steps in migrations.ts. The first eight covered pre-v1.0.0 schema
  * evolution; the rest are the v1.0.x – v1.1.x active cycle, archived
@@ -3586,4 +3586,18 @@ export const archivedMigrations: Migration[] = [
     return out;
   },
 
+  // 83 → 84: add the opt-in Conservative delta direction gate.
+  // Existing sessions preserve their historical unrestricted delta rendering.
+  // Missing or malformed values backfill to false; valid user choices survive.
+  (blob: any) => {
+    const out = structuredClone(blob);
+    const ui = witnessedContainer(out, 'session.ui');
+    if (ui) {
+      const u = ui as { conservativeDelta?: unknown };
+      if (typeof u.conservativeDelta !== 'boolean') {
+        u.conservativeDelta = false;
+      }
+    }
+    return out;
+  },
 ];

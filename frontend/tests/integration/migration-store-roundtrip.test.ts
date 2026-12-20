@@ -407,6 +407,9 @@ describe('migration corpus ∘ updateFromRemote ∘ buildPersistencePayload', ()
     updateFromRemote(legacyV1Blob());
     const payload = buildPersistencePayload();
 
+    expect(clean.profile.settings.navigation.askBeforeCloseBoard).toBe(false);
+    expect(payload.profile.settings.navigation.askBeforeCloseBoard).toBe(false);
+
     const cleanPaths = new Set(keyPaths(clean));
     const payloadPaths = new Set(keyPaths(payload));
 

@@ -86,7 +86,9 @@ patterns supported, others render without hoshi).
   it. Off by default; reachable via the corner presence menu's
   "Board Rail" checkbox (bottom-right of the workspace), which
   also offers a choice between docking the rail in the layout
-  or opening it as a popover from a corner-adjacent button.
+  or opening it as a popover from a corner-adjacent button. A
+  rail checkbox controls whether closing a board with moves asks for
+  confirmation; it is off by default and the preference persists.
 
 - **Position preview panel.** `[experimental]` A small square
   board mounted in the lower-right of the workspace, off the

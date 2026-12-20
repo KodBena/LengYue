@@ -12,17 +12,13 @@
  * been violated by a missing template mount; we throw rather than
  * silently swallow (per ADR-0002).
  *
- * Guard policy: confirm only when the board holds more than its root
- * node — the same cheap "has moves" signal `useDirtyBoardGuard`'s
- * `resolveTargetBoard` already uses to decide whether a board is worth
- * protecting from an overwrite. A freshly-created blank board (root node
- * only, nothing a user could lose) closes immediately with no prompt;
- * anything with actual tree content is confirmed. This mirrors the app's
- * one existing destructive-vs-trivial distinction rather than inventing
- * a new one, and avoids the "confirm always" alternative's cost: closing
- * the ambient blank boards a workspace accumulates (the audit's own
- * 92-board rail) would otherwise mean dozens of pointless confirms for
- * boards with nothing on them.
+ * Guard policy: confirmation is an explicit, persisted opt-in at
+ * `profile.settings.navigation.askBeforeCloseBoard`. When enabled, only a
+ * board with more than its root node is confirmed — a freshly-created blank
+ * board contains nothing a user could lose and always closes immediately.
+ * When confirmation is disabled, a non-empty board also closes immediately.
+ * Both paths delegate to the same `closeBoard` mutation, so this preference
+ * changes only whether the prompt is shown, never the cleanup or lifecycle.
  *
  * License: Public Domain (The Unlicense).
  */
@@ -43,7 +39,7 @@ export function useCloseBoardGuard(
     if (!board) return; // already gone — nothing to confirm or close
 
     const nodeCount = Object.keys(board.nodes).length;
-    if (nodeCount > 1) {
+    if (nodeCount > 1 && store.profile.settings.navigation.askBeforeCloseBoard) {
       // Contract: ConfirmCloseBoardModal must be mounted via
       // confirmCloseBoardModalRef before this handler can be invoked.
       // Fail loud if the contract is broken (per ADR-0002), rather than

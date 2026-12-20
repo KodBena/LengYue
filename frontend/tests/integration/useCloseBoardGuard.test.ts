@@ -1,11 +1,10 @@
 /**
  * tests/integration/useCloseBoardGuard.test.ts
  *
- * Pins the close-board guard policy (ADR-0019 audit S6 / C10) added
- * alongside BoardTab's real-<button> keyboard fix: closing a board with
- * moves on it must go through ConfirmCloseBoardModal and only call the
- * store's closeBoard on an explicit confirm; a blank (root-only) board
- * closes with no prompt.
+ * Pins the persisted opt-in close-board confirmation policy (ADR-0019
+ * audit S6 / C10): the default skips the prompt, the opt-in asks before
+ * closing a board with moves, and blank boards always close immediately.
+ * Either approved path delegates to the same store closeBoard mutation.
  *
  * `closeBoard` itself (the resource-ownership teardown chain) is already
  * pinned end to end in `store-mutators.test.ts` — this suite mocks it to
@@ -26,6 +25,7 @@ vi.mock('../../src/store', async () => {
 });
 
 import { store, addBoard, closeBoard, resetWorkspace } from '../../src/store';
+import { mutateProfile } from '../../src/store/profile-owner';
 import { createInitialBoard } from '../../src/store/board-factory';
 import { loadSgf } from '../../src/engine/sgf-loader';
 import { i18n } from '../../src/i18n';
@@ -52,7 +52,13 @@ function boardWithMoves(): BoardState {
   return store.boards[store.boards.length - 1];
 }
 
-describe('useCloseBoardGuard — confirm-before-destroy policy', () => {
+function optIntoCloseConfirmation(): void {
+  mutateProfile(profile => {
+    profile.settings.navigation.askBeforeCloseBoard = true;
+  });
+}
+
+describe('useCloseBoardGuard — opt-in confirm-before-destroy policy', () => {
   let modalWrapper: VueWrapper<InstanceType<typeof ConfirmCloseBoardModal>>;
 
   beforeEach(() => {
@@ -83,7 +89,22 @@ describe('useCloseBoardGuard — confirm-before-destroy policy', () => {
     expect(getBackdrop() !== null).toBe(false);
   });
 
+  it('closes a board with moves immediately when the confirmation preference is off', async () => {
+    const board = boardWithMoves();
+    expect(store.profile.settings.navigation.askBeforeCloseBoard).toBe(false);
+    const { requestCloseBoard } = useCloseBoardGuard(
+      { value: modalWrapper.vm } as { value: InstanceType<typeof ConfirmCloseBoardModal> },
+    );
+
+    await requestCloseBoard(board.id as BoardId);
+    await flushPromises();
+
+    expect(closeBoard).toHaveBeenCalledWith(board.id);
+    expect(getBackdrop() !== null).toBe(false);
+  });
+
   it('opens the confirm modal for a board with moves, and does NOT close on cancel', async () => {
+    optIntoCloseConfirmation();
     const board = boardWithMoves();
     const { requestCloseBoard } = useCloseBoardGuard(
       { value: modalWrapper.vm } as { value: InstanceType<typeof ConfirmCloseBoardModal> },
@@ -111,6 +132,7 @@ describe('useCloseBoardGuard — confirm-before-destroy policy', () => {
   });
 
   it('closes only after an explicit confirm for a board with moves', async () => {
+    optIntoCloseConfirmation();
     const board = boardWithMoves();
     const { requestCloseBoard } = useCloseBoardGuard(
       { value: modalWrapper.vm } as { value: InstanceType<typeof ConfirmCloseBoardModal> },
@@ -154,7 +176,8 @@ describe('useCloseBoardGuard — confirm-before-destroy policy', () => {
     expect(getBackdrop() !== null).toBe(false);
   });
 
-  it('fails loudly if the modal ref is unmounted when a confirm-worthy close is requested (ADR-0002)', async () => {
+  it('fails loudly if the modal ref is unmounted when confirmation is enabled (ADR-0002)', async () => {
+    optIntoCloseConfirmation();
     const board = boardWithMoves();
     const { requestCloseBoard } = useCloseBoardGuard(
       { value: null } as { value: InstanceType<typeof ConfirmCloseBoardModal> | null },

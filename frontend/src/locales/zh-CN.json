@@ -211,6 +211,7 @@
   "match.failed":                         "引擎对局失败:{error}",
 
   "sidebar.newBoard":                     "新棋盘",
+  "sidebar.askBeforeCloseBoard":          "关闭棋盘前确认",
 
   "toolbar.connect":                      "连接",
   "toolbar.disconnect":                   "断开",

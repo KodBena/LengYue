@@ -185,13 +185,13 @@ export class FutureSchemaVersionError extends Error {
  * forward-migration. Pair every bump with a new entry in the
  * migrations array below.
  */
-export const CURRENT_SCHEMA_VERSION = 85;
+export const CURRENT_SCHEMA_VERSION = 86;
 
 /**
  * Append-only ordered list of migrations. `migrations[i]`
  * migrates from version `(i + 1)` to `(i + 2)`.
  *
- * The first `N` entries (currently 1 → 2 through 82 → 83) are
+ * The first `N` entries (currently 1 → 2 through 83 → 84) are
  * spread in from `archived-migrations.ts`; the two newest steps live below.
  *
  * ── Rolling-archive discipline (2026-05-14) ────────────────────
@@ -213,21 +213,6 @@ export const CURRENT_SCHEMA_VERSION = 85;
  */
 export const migrations: Migration[] = [
   ...archivedMigrations,
-  // 83 → 84: add the opt-in Conservative delta direction gate.
-  // Existing sessions preserve their historical unrestricted delta rendering.
-  // Missing or malformed values backfill to false; valid user choices survive.
-  (blob: any) => {
-    const out = structuredClone(blob);
-    const ui = witnessedContainer(out, 'session.ui');
-    if (ui) {
-      const u = ui as { conservativeDelta?: unknown };
-      if (typeof u.conservativeDelta !== 'boolean') {
-        u.conservativeDelta = false;
-      }
-    }
-    return out;
-  },
-
   // 84 → 85: promote the shared ownership-opacity response gain to a persisted,
   // user-tunable display setting. The default preserves the previous transfer;
   // valid existing values survive, while absent/malformed/out-of-range values
@@ -265,6 +250,19 @@ export const migrations: Migration[] = [
     return out;
   },
 
+  // 85 → 86: add the persisted opt-in board-close confirmation preference.
+  // Existing profiles default to no prompt; valid explicit user choices survive.
+  (blob: any) => {
+    const out = structuredClone(blob);
+    const navigation = witnessedContainer(out, 'profile.settings.navigation');
+    if (navigation) {
+      const n = navigation as { askBeforeCloseBoard?: unknown };
+      if (typeof n.askBeforeCloseBoard !== 'boolean') {
+        n.askBeforeCloseBoard = false;
+      }
+    }
+    return out;
+  },
 ];
 
 /**
