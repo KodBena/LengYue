@@ -155,6 +155,14 @@ export type {
   EngineInfo,
 } from './types/engine';
 
+// ── Build artifact identity ──────────────────────────────────────────────────
+export type {
+  BuildIdentity,
+  BuildIdentityUnavailableReason,
+  BuildWorkingTreeState,
+  GitCommitSha,
+} from './types/build-identity';
+
 // ── Analysis-palette / analysis-environment vocabulary ────────────────────────
 export type {
   AnalysisPalette,

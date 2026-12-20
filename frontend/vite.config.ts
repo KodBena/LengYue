@@ -1,7 +1,28 @@
 /// <reference types="vitest/config" />
+import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vite';
+import { parseBuildIdentityFromGitStatus } from './src/types/build-identity';
 import vue from '@vitejs/plugin-vue';
 import { VITEST_PROJECT_NAMES } from './scripts/vitest-project-names.ts';
+
+// Capture the exact source identity once, when Vite starts building the SPA.
+// A detached checkout remains detached; a source archive without Git metadata
+// becomes explicitly unavailable. Dirty state is scoped to frontend/ because
+// only that subtree contributes to this bundle.
+const repositoryRoot = fileURLToPath(new URL('../', import.meta.url));
+function readFrontendGitStatus(): string | null {
+  try {
+    return execFileSync(
+      'git',
+      ['status', '--porcelain=v2', '--branch', '--untracked-files=normal', '--', 'frontend'],
+      { cwd: repositoryRoot, encoding: 'utf8' },
+    );
+  } catch {
+    return null;
+  }
+}
+const buildIdentity = parseBuildIdentityFromGitStatus(readFrontendGitStatus());
 
 // Tauri sets this env var when it invokes `beforeDevCommand` /
 // `beforeBuildCommand` (see `src-tauri/tauri.conf.json`). Used below to
@@ -36,6 +57,8 @@ export default defineConfig({
     }
   },
   define: {
+    // Build provenance is captured at Vite startup, never inferred at runtime.
+    __LENGYUE_BUILD_IDENTITY__: JSON.stringify(buildIdentity),
     // Provide a global window reference for Sabaki
     global: 'globalThis',
   },
