@@ -57,6 +57,47 @@ describe('expandContextIdMacros', () => {
     expect(result.gameSourceOrdinals.slice().sort()).toEqual([5, 7]);
   });
 
+  it('treats finite ranges as half-open and selects only known ordinals', () => {
+    const result = expandContextIdMacros('${1-5}', knownOrdinals(5, 4, 2, 1, 3, 8));
+    expect(result.gameSourceOrdinals).toEqual([1, 2, 3, 4]);
+    expect(result.unknownGameSourceOrdinalTokens).toEqual([]);
+  });
+
+  it('allows adjacent ranges without overlap or gaps at their shared boundary', () => {
+    const result = expandContextIdMacros('${1-5}, ${5-9}', knownOrdinals(9, 1, 5, 2, 8, 4, 6, 3, 7));
+    expect(result.gameSourceOrdinals).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
+    expect(result.unknownGameSourceOrdinalTokens).toEqual([]);
+  });
+
+  it('normalizes reversed finite range bounds while keeping the upper bound exclusive', () => {
+    const result = expandContextIdMacros('${5-1}', knownOrdinals(5, 4, 3, 2, 1));
+    expect(result.gameSourceOrdinals).toEqual([1, 2, 3, 4]);
+  });
+
+  it('selects every known ordinal at or above an unbounded range start', () => {
+    const known = knownOrdinals(7999, 612, 613, 10000, 9999, 700);
+    const result = expandContextIdMacros('${613-}', known);
+    expect(result.gameSourceOrdinals).toEqual([613, 700, 7999, 9999, 10000]);
+    expect(result.unknownGameSourceOrdinalTokens).toEqual([]);
+  });
+
+  it('treats gaps inside an interval as absent values, not unknown exact tokens', () => {
+    const result = expandContextIdMacros('${613-617}', knownOrdinals(617, 613, 615));
+    expect(result.gameSourceOrdinals).toEqual([613, 615]);
+    expect(result.unknownGameSourceOrdinalTokens).toEqual([]);
+  });
+
+  it('treats a zero-width interval as empty', () => {
+    const result = expandContextIdMacros('${5-5}', knownOrdinals(5));
+    expect(result.gameSourceOrdinals).toEqual([]);
+    expect(result.unknownGameSourceOrdinalTokens).toEqual([]);
+  });
+
+  it('applies excluded intervals after positive interval selection', () => {
+    const result = expandContextIdMacros('${613-}, ~${615-}', knownOrdinals(616, 613, 615, 614));
+    expect(result.gameSourceOrdinals).toEqual([613, 614]);
+  });
+
   it('expands the wildcard to exactly the caller-provided trusted display ordinals', () => {
     const known = knownOrdinals(5, 7, 9);
     const result = expandContextIdMacros('${*}', known);
