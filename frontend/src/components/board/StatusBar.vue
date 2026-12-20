@@ -616,16 +616,6 @@ const moveNumber = computed((): number => {
 }
 
 .move-badge {
-  /* wC-contrast (F9 named site — the "MOVE 95" chip): --surface-0 text
-     on an --accent-primary fill measured 2.08:1 in the default cluster
-     theme (surface-0 and accent-primary are the same two colors the
-     CLEAR ALL defect measures, just swapped fill/text). --text-on-accent
-     is the token minted for exactly this "text directly on an accent
-     fill" role (theme.css, ledger rows 1018/1144; ~7.7:1 here) — the
-     same token LibraryTable.vue's .library-row.selected and
-     LibraryPreviewPane.vue's .preview-btn.primary already use. */
-  background: var(--accent-primary);
-  color: var(--text-on-accent);
   padding: 1px 6px;
   font-weight: bold;
   /* border-radius: var(--radius-default); */
