@@ -129,7 +129,7 @@ export function ownershipAbsoluteStyle(
  * by the shared opacity transfer, not by the absolute map's black/white hues.
  *
  * These named anchors are the single source for the ramp's closed colour
- * vocabulary; the return type prevents callers from widening that contract.
+ * vocabulary; its return type restricts the result to those two literals.
  */
 export const OWNERSHIP_DELTA_NEGATIVE_COLOR = '#32cbe8';
 export const OWNERSHIP_DELTA_POSITIVE_COLOR = '#e65bc5';

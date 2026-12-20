@@ -228,7 +228,6 @@ export const migrations: Migration[] = [
     return out;
   },
 
-
   // 84 → 85: promote the shared ownership-opacity response gain to a persisted,
   // user-tunable display setting. The default preserves the previous transfer;
   // valid existing values survive, while absent/malformed/out-of-range values

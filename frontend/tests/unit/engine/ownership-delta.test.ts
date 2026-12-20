@@ -132,9 +132,9 @@ describe('ownership visual transfer functions', () => {
     const magnitude = 0.4;
     const baseExpected = Math.min(
       policy.ceiling,
-      Math.tanh(5 * magnitude) * policy.ceiling,
+      Math.tanh(policy.gain * magnitude) * policy.ceiling,
     );
-    const deltaExpected = Math.tanh(5 * magnitude);
+    const deltaExpected = Math.tanh(policy.gain * magnitude);
     expect(ownershipDeltaOpacityPolicy(policy)).toEqual({
       deadband: policy.deadband,
       gain: policy.gain,

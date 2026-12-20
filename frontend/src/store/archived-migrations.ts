@@ -3558,7 +3558,6 @@ export const archivedMigrations: Migration[] = [
     return out;
   },
 
-
   // 82 → 83: add Smart ownership scope and its bounded raw-delta cutoff.
   // Existing sessions preserve their prior facet when it remains valid;
   // missing/unknown facets return to the backwards-compatible absolute map.
