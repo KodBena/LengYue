@@ -2,7 +2,7 @@
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vite';
-import { parseBuildIdentityFromGitObservation } from './src/types/build-identity';
+import { parseBuildIdentityFromGitObservation } from './src/types/build-identity.ts';
 import type { GitHeadObservation } from './src/types/build-identity';
 import vue from '@vitejs/plugin-vue';
 import { VITEST_PROJECT_NAMES } from './scripts/vitest-project-names.ts';
