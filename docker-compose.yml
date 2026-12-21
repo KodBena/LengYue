@@ -24,6 +24,15 @@ services:
   backend:
     build:
       context: ./backend
+      args:
+        # The backend build context intentionally omits .git and frontend/.
+        # scripts/docker-compose-with-build-identity.sh resolves these
+        # values from the complete source checkout before invoking Compose.
+        LENGYUE_BUILD_KIND: ${LENGYUE_BUILD_KIND:-unknown}
+        LENGYUE_BUILD_COMMIT: ${LENGYUE_BUILD_COMMIT:-}
+        LENGYUE_BUILD_BRANCH: ${LENGYUE_BUILD_BRANCH:-}
+        LENGYUE_BUILD_DIRTY: ${LENGYUE_BUILD_DIRTY:-unknown}
+        LENGYUE_WORKSPACE_SCHEMA_VERSION: ${LENGYUE_WORKSPACE_SCHEMA_VERSION:-}
     restart: unless-stopped
     environment:
       # Both already-supported Settings fields (backend/core/config.py) —
@@ -32,6 +41,7 @@ services:
       # `docker compose down` (and only disappear on `down -v`).
       DATABASE_URI: sqlite+aiosqlite:////app/data/cards.db
       SECRET_KEY_FILE: /app/data/.jwt_secret
+      LENGYUE_BACKUP_DIRECTORY: /app/data/backups
       # Wildcard is the app's own out-of-the-box default (main.py's CORS
       # middleware runs allow_credentials=False, so a wildcard origin is
       # spec-compliant, not a hardening gap). Override for a locked-down
