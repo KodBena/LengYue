@@ -26,6 +26,7 @@ export type GameNodeMap = Readonly<Record<NodeId, GameNode>>;
 export function treeBranchKey(parentId: NodeId, childId: NodeId): BranchKey {
   const encoded = String(parentId.length) + ':' + parentId +
     String(childId.length) + ':' + childId;
+  // Justified brand mint: both typed endpoints are encoded injectively; this is the sole BranchKey constructor.
   return encoded as BranchKey;
 }
 
