@@ -32,7 +32,7 @@ class BranchBuildIdentity(ArchiveModel):
     @model_validator(mode="after")
     def valid_branch_name(self) -> "BranchBuildIdentity":
         if self.branch.strip() != self.branch or any(
-            character in self.branch for character in "\\r\\n"
+            character in self.branch for character in "\r\n"
         ):
             raise ValueError("branch must be a non-empty, unpadded single line")
         return self
