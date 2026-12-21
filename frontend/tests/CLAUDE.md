@@ -240,6 +240,10 @@ root Vite feature-flag definitions are part of the witness contract, not
 optional test setup. Removing either inlining or compile-time definition must
 make the focused witness fail.
 
+The hosted `frontend-static-ci` workflow runs this focused project in its own
+step before the full configured suite, giving the teardown contract a distinct
+CI result.
+
 ## Common gotchas
 
 **Resetting the store between tests.** `resetWorkspace()` from
