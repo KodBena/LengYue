@@ -41,3 +41,24 @@ The authoring environment can edit repository files and inspect diffs, but does 
 ## Resume here
 
 Implement the Vite compile-time flags and test dependency transformation, add the deterministic two-file witness under a dedicated VM integration project with enforced file order and one worker, update the project-name/benchmark/docs SSOT, then create a reviewable PR against main. Do not modify the hash-fill lifetime or detached-promise implementation here; those belong to #658/#659/#660.
+
+
+## 2026-12-21 implementation authored
+
+### Runtime/build contract
+
+- `frontend/vite.config.ts` now owns the Vue I18n / Intlify feature flags as boolean literals: full install enabled, legacy API disabled to match `src/i18n/index.ts`, message compiler retained, production devtools disabled.
+- The existing `integration` project and new `integration-vm-teardown` project inline `vue-i18n` and `@intlify/core-base` through Vitest's `server.deps.inline`. This is the boundary that ensures those dependency modules reach Vite's transforms instead of being executed as native externalized dependencies.
+- The dedicated project uses `vmThreads`, a root custom sequencer that changes only the relative order of the two named witness files, and `fileParallelism: false`.
+
+### Deterministic witness
+
+- `01-arm-deferred-translation.test.ts` creates a pending rejected-request promise. Its rejection continuation records whether a sentinel added to that file's VM global has been stripped, then translates through a real `vue-i18n` Composer with a string message.
+- `02-reject-after-vm-teardown.test.ts` starts a host-realm Node timer in the subsequent file and rejects the first file's pending promise. The test expects the old continuation to observe the stripped sentinel and still produce the translated message.
+- The witness uses no random delay or backend request. The teardown boundary is established by the runner's file order and the actual per-file VM teardown; the host timer merely triggers the already-pending continuation from the next file.
+
+### Scope and current verification state
+
+- No changes were made to `useNodePositionHashes.ts`, workspace-reset invalidation, or detached async failure handling. Those are the separately tracked #658/#659/#660 classes, not prerequisites for proving the #645 dependency-binding correction.
+- Updated the canonical Vitest project vocabulary, benchmark selection contract/test, frontend contributor docs, and test-authoring guidance so the special project is discoverable and its ordering requirements are explicit.
+- Authoring-time review only. The repository checkout and test runtime are not available in this execution environment; the maintainer must run the commands listed in the PR before the change can be considered verified.
