@@ -18,6 +18,7 @@ import zipfile
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import cast
+from uuid import UUID
 
 BACKEND_ROOT = Path(__file__).resolve().parents[1]
 if str(BACKEND_ROOT) not in sys.path:
@@ -33,9 +34,11 @@ from domain.backup_archive import (
     AnalysisBundleSnapshot,
     ArchiveEntry,
     BackupManifest,
+    CardSnapshot,
     CardsUnitMetadata,
     ExcludedUnit,
     IncludedUnit,
+    LibrarySnapshot,
     LibraryUnitMetadata,
     UnitName,
     UnitState,
@@ -65,11 +68,19 @@ from scripts.backup_archive_io import (
     write_jsonl,
     write_json_record,
 )
-from domain.backup_archive import CardSnapshot, LibrarySnapshot
+
 
 
 ALL_UNITS: tuple[UnitName, ...] = ("cards", "library", "workspace", "analysis")
 REPOSITORY_ROOT = Path(__file__).resolve().parents[2]
+LoadedUnits = tuple[
+    list[CardSnapshot],
+    CardsUnitMetadata | None,
+    list[LibrarySnapshot],
+    LibraryUnitMetadata | None,
+    list[WorkspaceDocumentSnapshot],
+    list[AnalysisBundleSnapshot],
+]
 
 
 def _selected_units(values: list[str] | None) -> set[UnitName]:
@@ -140,9 +151,9 @@ async def export_archive(
                     REPOSITORY_ROOT
                 )
 
-                cards = []
-                library = []
-                workspace = []
+                cards: list[CardSnapshot] = []
+                library: list[LibrarySnapshot] = []
+                workspace: list[WorkspaceDocumentSnapshot] = []
                 card_metadata = CardsUnitMetadata(next_card_ordinal=0)
                 library_metadata = LibraryUnitMetadata(next_game_ordinal=0)
                 if "cards" in selected:
@@ -208,8 +219,8 @@ async def export_archive(
                             )
 
                         if "analysis" in selected:
-                            analysis_snapshots = []
-                            payload_entries = []
+                            analysis_snapshots: list[AnalysisBundleSnapshot] = []
+                            payload_entries: list[ArchiveEntry] = []
                             async for snapshot, payload in stream_analysis(
                                 session, user_id
                             ):
@@ -289,13 +300,13 @@ def _load_selected_units(
     archive: zipfile.ZipFile,
     manifest: BackupManifest,
     selected: set[UnitName],
-):
-    cards = []
-    library = []
-    workspace = []
-    analysis = []
-    card_metadata = None
-    library_metadata = None
+) -> LoadedUnits:
+    cards: list[CardSnapshot] = []
+    library: list[LibrarySnapshot] = []
+    workspace: list[WorkspaceDocumentSnapshot] = []
+    analysis: list[AnalysisBundleSnapshot] = []
+    card_metadata: CardsUnitMetadata | None = None
+    library_metadata: LibraryUnitMetadata | None = None
 
     for name in selected:
         state = manifest.units[name]
@@ -354,24 +365,25 @@ async def restore_archive(
             raise ValueError(f"archive omits requested units: {sorted(missing)}")
         _verify_build_pair(manifest, allow_unverified=allow_unverified_code)
         current_schema_version = current_workspace_schema_version(REPOSITORY_ROOT)
-        if current_schema_version != manifest.workspace_code_schema_version:
-            raise ValueError(
-                "workspace code schema mismatch: archive was produced by "
-                f"schema {manifest.workspace_code_schema_version}, current checkout "
-                f"uses {current_schema_version}"
-            )
         (
             cards, card_metadata, library, library_metadata,
             workspace, analysis,
         ) = _load_selected_units(archive, manifest, selected)
 
         if "workspace" in selected:
+            if current_schema_version != manifest.workspace_code_schema_version:
+                raise ValueError(
+                    "workspace code schema mismatch: archive was produced by "
+                    f"schema {manifest.workspace_code_schema_version}, current checkout "
+                    f"uses {current_schema_version}"
+                )
             versions = _workspace_versions(workspace)
             if versions != manifest.workspace_schema_versions:
                 raise ValueError("workspace schema metadata differs from its document payloads")
             mismatched = {
                 key: value for key, value in versions.items()
-                if value != manifest.workspace_code_schema_version
+                if key == "user_workspace_01"
+                and value != manifest.workspace_code_schema_version
             }
             if mismatched:
                 raise ValueError(
@@ -400,8 +412,8 @@ async def restore_archive(
                             "prepared by the matching checkout; this command never migrates."
                         )
 
-                    card_ids = {}
-                    game_ids = {}
+                    card_ids: dict[UUID, int] = {}
+                    game_ids: dict[UUID, int] = {}
                     if "cards" in selected:
                         assert card_metadata is not None
                         card_ids = await restore_cards(
