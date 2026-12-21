@@ -47,6 +47,7 @@ from domain.analysis_bundle import (
 )
 from domain.auth import UserId
 from domain.card import Card
+from domain.card_source import CardSourceLink
 from domain.game_library import (
     GameLibraryImportRequest,
     GameListFilter,
@@ -271,8 +272,7 @@ class CardWriteRepositoryPort(Protocol):
         self,
         *,
         card_id: int,
-        parent_card_id: Optional[int],
-        game_source_id: Optional[int],
+        source: CardSourceLink,
     ) -> None:
         ...
 
