@@ -13,11 +13,13 @@
 import { afterAll, describe, it, expect, beforeEach, vi } from 'vitest';
 import { computed, ref } from 'vue';
 
-const nncacheInfoMessages: string[] = [];
+type NncacheInfoEvent = readonly unknown[];
+
+const nncacheInfoEvents: NncacheInfoEvent[] = [];
 const originalConsoleInfo = console.info.bind(console);
 const nncacheInfoSpy = vi.spyOn(console, 'info').mockImplementation((...args) => {
   if (typeof args[0] === 'string' && args[0].startsWith('[nncache-session]')) {
-    nncacheInfoMessages.push(args[0]);
+    nncacheInfoEvents.push(args);
     return;
   }
   originalConsoleInfo(...args);
@@ -25,12 +27,31 @@ const nncacheInfoSpy = vi.spyOn(console, 'info').mockImplementation((...args) =>
 
 afterAll(() => {
   nncacheInfoSpy.mockRestore();
-  const expected = [
-    ...Array.from({ length: 14 }, () => '[nncache-session] attached'),
-    '[nncache-session] detached (discarded undumped work)',
-    ...Array.from({ length: 3 }, () => '[nncache-session] dumped + detached (discarded post-dump admission-refused entries)'),
+  const attached = (context: string): NncacheInfoEvent => [
+    '[nncache-session] attached',
+    context,
+    { id: 'x', action: 'cache_attach' },
   ];
-  expect([...nncacheInfoMessages].sort()).toEqual(expected.sort());
+  const expected: NncacheInfoEvent[] = [
+    ...Array.from({ length: 11 }, () => attached('alice.card-5')),
+    ...Array.from({ length: 2 }, () => attached('alice.card-6')),
+    attached('alice.card-7'),
+    [
+      '[nncache-session] detached (discarded undumped work)',
+      'alice.card-5',
+      'discardedUndumpedEntries=',
+      3,
+    ],
+    ...[0, 1, 0].map((discarded): NncacheInfoEvent => [
+      '[nncache-session] dumped + detached (discarded post-dump admission-refused entries)',
+      'alice.card-5',
+      'discardedUndumpedEntries=',
+      discarded,
+    ]),
+  ];
+  const serialise = (events: readonly NncacheInfoEvent[]): string[] =>
+    events.map(event => JSON.stringify(event)).sort();
+  expect(serialise(nncacheInfoEvents)).toEqual(serialise(expected));
 });
 
 // ── Fakes (hoisted per Vitest's vi.mock contract; see tests/CLAUDE.md) ───────
