@@ -5,8 +5,8 @@
 - **Repository:** `KodBena/LengYue`
 - **Branch:** `fix/611-pv-hover-identity-and-owner-lifecycle`
 - **Base branch / starting revision:** `main` at `aeffb51524415603fcaa9bb445b82effc2b26a8b` (the exact revision inspected by the investigators).
-- **Branch head at draft PR creation:** `aab2a67e7c810f61c9a60f47a2bc87deb084301f`.
-- **Last code-change commit:** `aab2a67e7c810f61c9a60f47a2bc87deb084301f` (the final change in this checkpoint was a clarification of the preview-panel consumer contract).
+- **Branch head at review-ready checkpoint:** `635711555ada4eec5d3c27fd0961a5d79d710b0e` (the commit after the last source/test change is documentation-only).
+- **Last code-change commit:** `aab2a67e7c810f61c9a60f47a2bc87deb084301f` (preview-panel consumer contract clarification).
 - **Issue:** [#611 — PV preview remains visible after its activation region is left](https://github.com/KodBena/LengYue/issues/611).
 - **Investigation records:** [first concordance](https://github.com/KodBena/LengYue/issues/611#issuecomment-7893899750); [post-concordance addendum](https://github.com/KodBena/LengYue/issues/611#issuecomment-7900345911).
 - **Scope:** implement the investigators' settled contract in the frontend only. The defect-class investigation and its ADR-0000 disposition are accepted as discharged; this work does not repeat or revise them.
@@ -14,8 +14,8 @@
 - **Preserve:** instant-mode PV refresh when the same target remains present; packet-local indices must not escape the resolver; do not add generation tokens absent falsifying evidence; retain pointer-event gating; don't change proxy/backend.
 - **Required regression witnesses:** normal leave; removal without a leave event; reorder without target aliasing; a post-leave packet after animation-frame delivery cannot resurrect the preview; manual Shift-preview exit leaves no resumed scheduled action; entering a different suggestion after teardown works; child unmount clears the parent mirror.
 - **Verification constraints:** GitHub connector is the only repository write/read path available in this execution. The container has no working network route to GitHub. Frontend package engine requires Node `^26.0.0`, while the available Node is `v22.16.0`; no local frontend dependency installation or local build/test is claimed. The repository's hosted `.github/workflows/frontend-static-ci.yml` is the authoritative verification path (per `frontend/tests/CLAUDE.md`).
-- **PR:** [#643 — Fix PV hover identity and lifecycle teardown](https://github.com/KodBena/LengYue/pull/643), draft, targeting `main`.
-- **Hosted CI:** [frontend-static-ci run #477](https://github.com/KodBena/LengYue/actions/runs/50722180644), run ID `50722180644`; job `frontend-static-checks` is in progress. Dependency installation, VM User Timing (vmThreads and vmForks), and request-counter contract steps passed; full Vitest is running and typecheck/lint/build are pending.
+- **PR:** [#643 — Fix PV hover identity and lifecycle teardown](https://github.com/KodBena/LengYue/pull/643), ready for review, targeting `main`; GitHub reports it mergeable.
+- **Hosted CI:** [frontend-static-ci run #477](https://github.com/KodBena/LengYue/actions/runs/50722180644), run ID `50722180644`, completed successfully on code-bearing head `aab2a67e7c810f61c9a60f47a2bc87deb084301f`. The current head above adds only this worklog checkpoint.
 
 ## Chronological
 
@@ -33,8 +33,9 @@
 - [x] Implement the typed target resolver and migrate every `useMoveSuggestions` caller.
 - [x] Add targeted SFC integration regressions for identity, removal, leave/rAF, manual-preview scheduling, recovery, and owner teardown.
 - [x] Inspect the full PR diff and open draft PR #643 against the exact investigator base.
-- [ ] Obtain a completed hosted frontend static CI result; currently run #477 is in progress.
-- [ ] Address any CI failures and reviewer findings before marking the PR ready.
+- [x] Hosted frontend static CI run #477 completed successfully: 348 test files passed / 3 skipped; 4,247 tests passed / 8 skipped; new PV-hover suite 6/6 passed; both VM User Timing pool checks, request-counter contract, typecheck, lint, and production build passed.
+- [x] Mark PR #643 ready for review after the successful hosted checks; GitHub reports it mergeable.
+- [ ] Address any subsequent reviewer findings before merge.
 
 ### 2026-12-21 — implementation and regression coverage
 
@@ -51,3 +52,11 @@
   - `eb30ea1033935d127d66435576229721efe25fc6` — primary SFC regression suite.
   - `fea13639802423d3758bf5fe6da547fc97061f80` — node/context invalidation witness and lifecycle/ownership comment updates.
   - `aab2a67e7c810f61c9a60f47a2bc87deb084301f` — preview-panel contract comment and checkpoint worklog; draft PR #643 opened from this head.
+
+### 2026-12-21 — hosted verification and review handoff
+
+- Hosted workflow run `50722180644` (`.github/workflows/frontend-static-ci.yml`) completed with conclusion `success` on code-bearing commit `aab2a67e7c810f61c9a60f47a2bc87deb084301f`.
+- Full configured Vitest: **348 files passed, 3 skipped; 4,247 tests passed, 8 skipped**. The new `MoveSuggestions-pv-hover-strand.test.ts` passed all 6 tests; the existing `useMoveDeltaAnnotation.test.ts` passed all 11.
+- VM User Timing checks (`vmThreads` and `vmForks`), request-counter signal contract, `vue-tsc -b`, `eslint .`, and `npm run build` all passed. Production build emitted the configured large-chunk advisory (>500 kB); it did not fail the build.
+- The PR head advanced from `aab2a67e7c810f61c9a60f47a2bc87deb084301f` to `635711555ada4eec5d3c27fd0961a5d79d710b0e` with a documentation-only worklog checkpoint. No production or test source changed after the SHA tested by run #477.
+- PR #643 was marked ready for review; GitHub reports `mergeable: true`. It remains unmerged pending review.
