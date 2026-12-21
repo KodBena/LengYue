@@ -25,16 +25,25 @@ function vmTeardownWitnessRank(specification: TestSpecification): number | undef
 class VmTeardownWitnessSequencer extends BaseSequencer {
   override async sort(files: TestSpecification[]): Promise<TestSpecification[]> {
     const sorted = await super.sort(files);
-    const orderedWitnessFiles = sorted
-      .filter(specification => vmTeardownWitnessRank(specification) !== undefined)
-      .sort((left, right) => {
-        const leftRank = vmTeardownWitnessRank(left);
-        const rightRank = vmTeardownWitnessRank(right);
-        if (leftRank === undefined || rightRank === undefined) {
-          throw new Error('VM teardown witness rank disappeared during sorting.');
-        }
-        return leftRank - rightRank;
-      });
+    const selectedWitnessFiles = sorted.filter(
+      specification => vmTeardownWitnessRank(specification) !== undefined,
+    );
+    if (selectedWitnessFiles.length === 0) return sorted;
+    if (selectedWitnessFiles.length !== vmTeardownWitnessRanks.size) {
+      throw new Error(
+        `Expected ${vmTeardownWitnessRanks.size} VM teardown witness files, ` +
+          `but Vitest selected ${selectedWitnessFiles.length}. Run the complete project.`,
+      );
+    }
+
+    const orderedWitnessFiles = selectedWitnessFiles.sort((left, right) => {
+      const leftRank = vmTeardownWitnessRank(left);
+      const rightRank = vmTeardownWitnessRank(right);
+      if (leftRank === undefined || rightRank === undefined) {
+        throw new Error('VM teardown witness rank disappeared during sorting.');
+      }
+      return leftRank - rightRank;
+    });
 
     let witnessIndex = 0;
     return sorted.map(specification => {
@@ -193,7 +202,10 @@ export default defineConfig({
       {
         test: {
           name: VITEST_PROJECT_NAMES.vmTeardown,
-          include: ['tests/vm-teardown-witness/**/*.test.ts'],
+          include: [
+            'tests/vm-teardown-witness/01-arm-deferred-translation.test.ts',
+            'tests/vm-teardown-witness/02-reject-after-vm-teardown.test.ts',
+          ],
           environment: 'jsdom',
           pool: 'vmThreads',
           // This pair must stay in one worker: file one leaves a continuation
