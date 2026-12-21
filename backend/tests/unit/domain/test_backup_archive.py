@@ -9,7 +9,7 @@ import pytest
 from pydantic import TypeAdapter, ValidationError
 
 from domain.backup_archive import (
-    AlembicSchemaIdentity,
+    AnalysisBundleSnapshot,
     ArchiveEntry,
     BackupManifest,
     BranchBuildIdentity,
@@ -95,8 +95,6 @@ def test_analysis_payload_path_is_derived_from_stable_board_identity():
         "uncompressed_byte_size": None,
         "updated_at": datetime.now(timezone.utc),
     }
-
-    from domain.backup_archive import AnalysisBundleSnapshot
 
     assert AnalysisBundleSnapshot(**valid).payload_path == valid["payload_path"]
     with pytest.raises(ValidationError, match="payload path"):
