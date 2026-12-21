@@ -136,6 +136,21 @@ export interface GameMetadata {
   readonly gameName?: string;
 }
 
+/**
+ * Optional descriptive fields projected from a board's canonical root SGF
+ * properties for the board-tab hover summary. This is presentation data,
+ * not another owner of game metadata.
+ */
+export interface GameTabMetadata {
+  readonly blackPlayer?: string;
+  readonly whitePlayer?: string;
+  readonly event?: string;
+  readonly date?: string;
+  readonly result?: string;
+  readonly komi?: string;
+  readonly rules?: string;
+}
+
 export interface NodeDelta {
   readonly captures: string[];
   readonly setupOverwritten: Record<string, StoneColor | null>;

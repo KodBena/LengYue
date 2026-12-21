@@ -6,7 +6,7 @@
  * moved to `lib/utils.ts` 2026-06-10 — this module is [B3].)
  * License: Public Domain (The Unlicense)
  */
-import type { Move, StoneColor, BoardState, NodeId, GameNode, RootToLeafPath } from '../types';
+import type { Move, StoneColor, BoardState, NodeId, GameNode, RootToLeafPath, GameTabMetadata } from '../types';
 import { normalizeRuleset, type RulesetResolution } from './rulesets';
 import { boardPointFromTopOrigin } from './board-geometry';
 
@@ -489,4 +489,45 @@ export function resolveGameName(board: BoardState, now: Date = new Date()): stri
   }
 
   return `Free play (${formatDateStamp(now)})`;
+}
+
+/**
+ * Projects identifying metadata from the canonical root SGF node for the
+ * board-tab hover summary. It deliberately does not own or cache metadata:
+ * every field is read from the same root properties used by the loader and
+ * the existing game-name resolver.
+ */
+export function resolveGameTabMetadata(board: BoardState): GameTabMetadata {
+  const root = board.nodes[board.rootNodeId];
+  const properties = root?.properties;
+  if (!properties) return {};
+
+  const property = (key: string): string | undefined => {
+    const value = properties[key]?.[0]?.trim();
+    return value || undefined;
+  };
+  const player = (nameKey: string, rankKey: string): string | undefined => {
+    const name = property(nameKey);
+    if (!name) return undefined;
+    const rank = property(rankKey);
+    return rank ? `${name} (${rank})` : name;
+  };
+
+  const blackPlayer = player('PB', 'BR');
+  const whitePlayer = player('PW', 'WR');
+  const event = property('EV');
+  const date = property('DT');
+  const result = property('RE');
+  const komi = property('KM');
+  const rules = property('RU');
+
+  return {
+    ...(blackPlayer ? { blackPlayer } : {}),
+    ...(whitePlayer ? { whitePlayer } : {}),
+    ...(event ? { event } : {}),
+    ...(date ? { date } : {}),
+    ...(result ? { result } : {}),
+    ...(komi ? { komi } : {}),
+    ...(rules ? { rules } : {}),
+  };
 }

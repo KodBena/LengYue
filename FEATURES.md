@@ -78,12 +78,15 @@ patterns supported, others render without hoshi).
   across 9-line, 13-line, and 19-line boards.
 
 - **Multiple boards in tabs.** A board rail hosts each open
-  board as a tab — name, close button, an inline analysis-meter
-  rugplot showing recent visit pressure, and an activity dot
-  ("geiger counter") indicating real-time engine work. Hover a
-  tab to preview that board's current position in a docked
-  preview shelf at the foot of the rail — without switching to
-  it. Off by default; reachable via the corner presence menu's
+  board as a tab — a game name derived from its root SGF
+  metadata, a close button, an inline analysis-meter rugplot
+  showing recent visit pressure, and an activity dot ("geiger
+  counter") indicating real-time engine work. Hover a tab for a
+  summary of its players, ranks, event, date, result, komi and
+  rules when present, and preview that board's current position
+  in a docked shelf without switching to it. The active board
+  carries a distinct persistent marker. Off by default; reachable
+  via the corner presence menu's
   "Board Rail" checkbox (bottom-right of the workspace), which
   also offers a choice between docking the rail in the layout
   or opening it as a popover from a corner-adjacent button. A

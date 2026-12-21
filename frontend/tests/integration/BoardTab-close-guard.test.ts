@@ -38,7 +38,7 @@ import BoardTab from '../../src/components/board/BoardTab.vue';
 import { installRenderEnvStubs, removeRenderEnvStubs } from './render-count/jsdom-stubs';
 import type { BoardState } from '../../src/types';
 
-const NAMED_GAME_SGF = '(;FF[4]GM[1]SZ[19]GN[Kobayashi vs Cho];B[pd])';
+const NAMED_GAME_SGF = '(;FF[4]GM[1]SZ[19]GN[Kobayashi vs Cho]PB[Kobayashi]BR[9p]PW[Cho]WR[9p]EV[Kisei]DT[2006-07-14]RE[B+R]KM[6.5]RU[Japanese];B[pd])';
 const BLANK_SGF = '(;FF[4]GM[1]SZ[19])';
 
 // process.cwd() is the `frontend/` package root under Vitest's default
@@ -93,7 +93,7 @@ describe('BoardTab — keyboard-operable selection + accessible naming (ADR-0019
 
     await wrapper.find('.tab-thumb').trigger('click');
 
-    expect(wrapper.emitted('activate')).toBeTruthy();
+    expect(wrapper.emitted('activate')).toHaveLength(1);
     expect(wrapper.emitted('activate')![0]).toEqual([board.id]);
   });
 
@@ -150,6 +150,61 @@ describe('BoardTab — keyboard-operable selection + accessible naming (ADR-0019
     expect(ariaLabel).toMatch(/Free play/);
   });
 
+  it('exposes identifying root-SGF metadata in the hover and accessible descriptions', async () => {
+    const board = loadBoardIntoStore(NAMED_GAME_SGF);
+    wrapper = mount(BoardTab, {
+      props: { state: board, isActive: false },
+      global: { plugins: [i18n] },
+    });
+    await nextTick();
+
+    const tab = wrapper.find('.tab-thumb');
+    const summary = tab.attributes('title');
+    expect(summary).toContain('Kobayashi vs Cho');
+    expect(summary).toContain('Black: Kobayashi (9p)');
+    expect(summary).toContain('White: Cho (9p)');
+    expect(summary).toContain('Event: Kisei');
+    expect(summary).toContain('Date: 2006-07-14');
+    expect(summary).toContain('Result: B+R');
+    expect(summary).toContain('Komi: 6.5');
+    expect(summary).toContain('Rules: Japanese');
+    expect(tab.attributes('aria-description')).toBe(summary);
+  });
+
+  it('marks the active board semantically and exposes a distinct active visual marker', async () => {
+    const board = loadBoardIntoStore(BLANK_SGF);
+    wrapper = mount(BoardTab, {
+      props: { state: board, isActive: true },
+      global: { plugins: [i18n] },
+    });
+    await nextTick();
+
+    expect(wrapper.find('.tab-thumb').attributes('aria-current')).toBe('true');
+    const activeMarker = BOARD_TAB_SOURCE.match(/\.tab-thumb-wrap\.active::before\s*\{[^}]*\}/);
+    expect(activeMarker).not.toBeNull();
+    expect(activeMarker![0]).toMatch(/background:\s*var\(--accent-primary\)/);
+    await wrapper.setProps({ isActive: false });
+    expect(wrapper.find('.tab-thumb').attributes('aria-current')).toBeUndefined();
+  });
+
+  it('releases this tab instance\'s hover lease before unmount, even without mouseleave', async () => {
+    const board = loadBoardIntoStore(BLANK_SGF);
+    wrapper = mount(BoardTab, {
+      props: { state: board, isActive: false },
+      global: { plugins: [i18n] },
+    });
+    await wrapper.find('.thumb-container').trigger('mouseenter');
+
+    const entered = wrapper.emitted('hover-enter')?.[0];
+    expect(entered?.[0]).toBe(board.id);
+    expect(typeof entered?.[1]).toBe('symbol');
+
+    const mounted = wrapper;
+    mounted.unmount();
+    expect(mounted.emitted('hover-leave')).toEqual([entered]);
+    wrapper = null;
+  });
+
   it('gives the close button an aria-label naming which board it closes', async () => {
     const board = loadBoardIntoStore(NAMED_GAME_SGF);
     wrapper = mount(BoardTab, {
@@ -163,6 +218,18 @@ describe('BoardTab — keyboard-operable selection + accessible naming (ADR-0019
 });
 
 describe('BoardTab — close-button hit-area and focus-visibility (source-pinned; jsdom cannot lay these out)', () => {
+  it('reserves enough real top padding to keep the negatively-offset close target inside the scroll clip', () => {
+    const rowRule = BOARD_TAB_SOURCE.match(/\.thumb-container\s*\{([^}]*)\}/);
+    const closeRule = BOARD_TAB_SOURCE.match(/\.close-board-btn\s*\{([^}]*)\}/);
+    expect(rowRule).not.toBeNull();
+    expect(closeRule).not.toBeNull();
+    const padding = rowRule![1].match(/^\s*padding-top:\s*(-?\d+)px;/m);
+    const top = closeRule![1].match(/top:\s*(-?\d+)px/);
+    expect(padding).not.toBeNull();
+    expect(top).not.toBeNull();
+    expect(Number(padding![1])).toBeGreaterThanOrEqual(Math.abs(Number(top![1])));
+  });
+
   it('close-board-btn\'s hit area is 24x24 (C21 floor), independent of the smaller visible icon', () => {
     const rule = BOARD_TAB_SOURCE.match(/\.close-board-btn\s*\{[^}]*\}/);
     expect(rule).not.toBeNull();

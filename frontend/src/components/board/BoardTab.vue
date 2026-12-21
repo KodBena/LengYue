@@ -2,12 +2,13 @@
   src/components/board/BoardTab.vue
   Tab item in the board-list rail. Carries the board's label, close
   button, and the analysis-meter rugplot.
-  The hover-thumbnail is a separate component (FloatingThumbnail.vue)
-  triggered by the hover-enter / hover-leave events emitted from here.
+  The board-tab hover events lease the docked preview to this tab instance.
+  A tab releases that lease on pointer leave or before unmount.
   License: Public Domain (The Unlicense)
 -->
 <script setup lang="ts">
-import { computed, ref, watch, onMounted, onUnmounted } from 'vue';
+import { computed, ref, watch, onMounted, onUnmounted, onBeforeUnmount } from 'vue';
+import { useI18n } from 'vue-i18n';
 import { requireSingleTargetResizeObserver, type SingleTargetResizeObserverOwner } from '../../lib/resize-observer-owner';
 import { getIntensityColorLinear } from '../../engine/suggestion-colors';
 import { store } from '../../store';
@@ -17,7 +18,7 @@ import { useVariationPathFor } from '../../composables/board/useVariationPath';
 import { useBoardAnalysisViewContext } from '../../composables/board/useBoardAnalysisViewContext';
 import { useThrottledSnapshot } from '../../composables/useThrottledSnapshot';
 import { BOARD_TAB_RUGPLOT_REDRAW_THROTTLE_MS } from '../../lib/timing';
-import { resolveGameName } from '../../engine/util';
+import { resolveGameName, resolveGameTabMetadata } from '../../engine/util';
 
 const props = defineProps<{
   state: BoardState;
@@ -45,8 +46,8 @@ const emit = defineEmits<{
   // parent may gate behind a confirm modal first (C10 — irreversible
   // actions guarded). The event name says so.
   (e: 'request-close', id: BoardId): void;
-  (e: 'hover-enter', id: BoardId): void;
-  (e: 'hover-leave'): void;
+  (e: 'hover-enter', id: BoardId, ownerToken: symbol): void;
+  (e: 'hover-leave', id: BoardId, ownerToken: symbol): void;
 }>();
 
 // ── Accessible tab name (ADR-0019 audit S11) ──────────────────────────────
@@ -70,6 +71,47 @@ const emit = defineEmits<{
 // not on the ~4 Hz colour-update cadence the canvas escape above exists to
 // dodge.
 const displayName = computed<string>(() => resolveGameName(props.state));
+const tabMetadata = computed(() => resolveGameTabMetadata(props.state));
+const { t } = useI18n({ useScope: 'global' });
+
+const hoverSummary = computed(() => {
+  const metadata = tabMetadata.value;
+  return [
+    displayName.value,
+    metadata.blackPlayer ? t('boardTab.metadata.black', { name: metadata.blackPlayer }) : undefined,
+    metadata.whitePlayer ? t('boardTab.metadata.white', { name: metadata.whitePlayer }) : undefined,
+    metadata.event && metadata.event !== displayName.value
+      ? t('boardTab.metadata.event', { value: metadata.event })
+      : undefined,
+    metadata.date ? t('boardTab.metadata.date', { value: metadata.date }) : undefined,
+    metadata.result ? t('boardTab.metadata.result', { value: metadata.result }) : undefined,
+    metadata.komi ? t('boardTab.metadata.komi', { value: metadata.komi }) : undefined,
+    metadata.rules ? t('boardTab.metadata.rules', { value: metadata.rules }) : undefined,
+  ].filter((line): line is string => line !== undefined).join(String.fromCharCode(10));
+});
+
+// A hover preview is a session owned by this BoardTab instance, not by the
+// BoardId alone. The parent compares this token on release, so a delayed leave
+// from an old virtualized tab cannot clear a newer tab's preview.
+const hoverOwnerToken = Symbol('BoardTabHoverOwner');
+let pointerWithin = false;
+
+function onHoverEnter(): void {
+  if (pointerWithin) return;
+  pointerWithin = true;
+  emit('hover-enter', props.state.id, hoverOwnerToken);
+}
+
+function releaseHoverOwner(): void {
+  if (!pointerWithin) return;
+  pointerWithin = false;
+  emit('hover-leave', props.state.id, hoverOwnerToken);
+}
+
+// A virtualized tab may leave the DOM without delivering mouseleave. Release
+// while the parent listener still exists; onUnmounted is too late to make the
+// event channel a reliable teardown obligation.
+onBeforeUnmount(releaseHoverOwner);
 
 // Path from the OWN board object (props.state), NOT the id wrapper: the wrapper
 // resolves through `boardsById`, which invalidates on every board-set change
@@ -232,8 +274,8 @@ onUnmounted(() => {
   <div
     class="thumb-container"
     @click="emit('activate', state.id)"
-    @mouseenter="emit('hover-enter', state.id)"
-    @mouseleave="emit('hover-leave')"
+    @mouseenter="onHoverEnter"
+    @mouseleave="releaseHoverOwner"
   >
     <!-- `.tab-thumb-wrap` carries the active/review visual state (border,
          background, glow) that used to live directly on `.tab-thumb`; it now
@@ -257,8 +299,9 @@ onUnmounted(() => {
         type="button"
         class="tab-thumb"
         :aria-label="displayName"
-        :title="displayName"
-        @click="emit('activate', state.id)"
+        :aria-description="hoverSummary"
+        :aria-current="isActive ? 'true' : undefined"
+        :title="hoverSummary"
       >
         <!-- "Board N": the localized word comes from i18n (relabels on a language
              switch — the parent's v-memo carries `locale`), the number is a CSS
@@ -339,7 +382,7 @@ onUnmounted(() => {
 	flex-direction: column;
 	align-items: center;
 	width: var(--tab-width);
-	/*padding-top: 10px;*/
+	padding-top: 10px;
 	counter-increment: boardtab;
 }
 
@@ -407,6 +450,21 @@ onUnmounted(() => {
 .tab-thumb-wrap:hover .tab-label { color: var(--text-0); }
 
 .tab-thumb-wrap.active { background: var(--surface-2); }
+
+/* Independent active-board annotation: review status keeps its own border
+   colours, while the active board always has one high-contrast, persistent
+   marker. The marker is decorative; aria-current carries the semantic state. */
+.tab-thumb-wrap.active::before {
+  content: "";
+  position: absolute;
+  top: 3px;
+  bottom: 3px;
+  left: 0;
+  width: 3px;
+  border-radius: var(--radius-default);
+  background: var(--accent-primary);
+  pointer-events: none;
+}
 /* wC-contrast (F9): readable text is --text-0, not accent-primary — 2.08:1 in the default cluster theme. */
 .tab-thumb-wrap.active .tab-label { color: var(--text-0); }
 

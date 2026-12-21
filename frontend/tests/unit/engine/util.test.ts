@@ -26,6 +26,7 @@ import {
   getKomi,
   getInitialStones,
   resolveGameName,
+  resolveGameTabMetadata,
   getRulesetResolution,
   pathHasMidTreeSetup,
 } from '../../../src/engine/util';
@@ -307,6 +308,44 @@ describe('resolveGameName', () => {
   it('skips a whitespace-only GN and falls through to EV', () => {
     const board = withRootProps({ GN: ['   '], EV: ['Tournament 2026'] });
     expect(resolveGameName(board, FROZEN)).toBe('Tournament 2026');
+  });
+});
+
+describe('resolveGameTabMetadata', () => {
+  it('projects player identity and identifying fields from root SGF properties', () => {
+    const board = createInitialBoard();
+    Object.assign(board.nodes[board.rootNodeId].properties, {
+      PB: [' Kobayashi '],
+      BR: ['9p'],
+      PW: ['Cho'],
+      WR: ['9p'],
+      EV: ['Kisei'],
+      DT: ['2006-07-14'],
+      RE: ['B+R'],
+      KM: ['6.5'],
+      RU: ['Japanese'],
+    });
+
+    expect(resolveGameTabMetadata(board)).toEqual({
+      blackPlayer: 'Kobayashi (9p)',
+      whitePlayer: 'Cho (9p)',
+      event: 'Kisei',
+      date: '2006-07-14',
+      result: 'B+R',
+      komi: '6.5',
+      rules: 'Japanese',
+    });
+  });
+
+  it('omits absent and whitespace-only metadata rather than manufacturing labels', () => {
+    const board = createInitialBoard();
+    Object.assign(board.nodes[board.rootNodeId].properties, {
+      PB: ['   '],
+      PW: ['Cho'],
+      EV: [''],
+    });
+
+    expect(resolveGameTabMetadata(board)).toEqual({ whitePlayer: 'Cho' });
   });
 });
 

@@ -845,6 +845,13 @@
   "boardTab.label":                       "Board {n}",
   "boardTab.close":                       "Close board",
   "boardTab.closeAria":                   "Close {name}",
+  "boardTab.metadata.black"                   : "Black: {name}",
+  "boardTab.metadata.white"                   : "White: {name}",
+  "boardTab.metadata.event"                   : "Event: {value}",
+  "boardTab.metadata.date"                    : "Date: {value}",
+  "boardTab.metadata.result"                  : "Result: {value}",
+  "boardTab.metadata.komi"                    : "Komi: {value}",
+  "boardTab.metadata.rules"                   : "Rules: {value}",
 
   "systemLog.title":                      "System Diagnostics",
   "systemLog.buildIdentity.title":          "Build identity",
