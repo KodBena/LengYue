@@ -119,63 +119,76 @@ export function removeRenderEnvStubs(): void {
 
 
 /**
- * CodeMirror reads Range geometry while mounting its editor. jsdom has no
- * layout engine and omits these Range methods; provide the narrow "no
- * rendered rectangles" capability only in suites that mount CodeMirror.
- * This is not a layout simulator: all reported geometry is empty/zero.
+ * CodeMirror reads geometry from the Range returned by the owning
+ * Document.createRange() call. jsdom has no layout engine and does not
+ * supply the Range geometry methods CodeMirror expects.
+ *
+ * Adapt the factory rather than guessing which ambient Range constructor
+ * owns the returned instances: every Range handed to CodeMirror receives
+ * the narrow "no rendered rectangles" capability. This is not a layout
+ * simulator; it reports empty/zero geometry only. Install in editor-mounting
+ * suites and restore the exact Document.createRange descriptor afterwards.
  */
 export function installCodeMirrorJSDOMRangeGeometry(): () => void {
-  if (
-    typeof Range.prototype.getClientRects === 'function' &&
-    typeof Range.prototype.getBoundingClientRect === 'function'
-  ) {
-    return () => {};
-  }
+  const createRangeDescriptor = Object.getOwnPropertyDescriptor(document, 'createRange');
+  const createRange = document.createRange.bind(document);
 
-  const clientRectsDescriptor = Object.getOwnPropertyDescriptor(Range.prototype, 'getClientRects');
-  const boundingRectDescriptor = Object.getOwnPropertyDescriptor(Range.prototype, 'getBoundingClientRect');
+  const getClientRects = (): DOMRectList => {
+    const rects: DOMRect[] = [];
+    return Object.assign(rects, {
+      item: (index: number): DOMRect | null => rects[index] ?? null,
+    }) as DOMRectList;
+  };
 
-  Object.defineProperties(Range.prototype, {
-    getClientRects: {
-      configurable: true,
-      enumerable: false,
-      writable: true,
-      value(): DOMRectList {
-        const rects: DOMRect[] = [];
-        return Object.assign(rects, {
-          item: (index: number): DOMRect | null => rects[index] ?? null,
-        }) as DOMRectList;
-      },
-    },
-    getBoundingClientRect: {
-      configurable: true,
-      enumerable: false,
-      writable: true,
-      value(): DOMRect {
-        return new DOMRect(0, 0, 0, 0);
-      },
+  Object.defineProperty(document, 'createRange', {
+    configurable: true,
+    enumerable: createRangeDescriptor?.enumerable ?? false,
+    writable: true,
+    value: (): Range => {
+      const range = createRange();
+      Object.defineProperties(range, {
+        getClientRects: {
+          configurable: true,
+          enumerable: false,
+          writable: true,
+          value: getClientRects,
+        },
+        getBoundingClientRect: {
+          configurable: true,
+          enumerable: false,
+          writable: true,
+          value: (): DOMRect => new DOMRect(0, 0, 0, 0),
+        },
+      });
+
+      if (
+        typeof range.getClientRects !== 'function' ||
+        typeof range.getBoundingClientRect !== 'function'
+      ) {
+        throw new Error('CodeMirror Range geometry adapter failed to provide its typed host capability.');
+      }
+      return range;
     },
   });
+
+  // Exercise the same factory that CodeMirror uses. A mismatch fails at
+  // installation time rather than producing asynchronous editor errors.
+  const probe = document.createRange();
+  if (probe.getClientRects().length !== 0 || probe.getBoundingClientRect().width !== 0) {
+    throw new Error('CodeMirror Range geometry adapter must report empty/zero geometry.');
+  }
 
   let restored = false;
   return () => {
     if (restored) return;
     restored = true;
 
-    if (clientRectsDescriptor === undefined) {
-      if (!Reflect.deleteProperty(Range.prototype, 'getClientRects')) {
-        throw new Error('Could not restore the absent Range.prototype.getClientRects');
+    if (createRangeDescriptor === undefined) {
+      if (!Reflect.deleteProperty(document, 'createRange')) {
+        throw new Error('Could not restore the inherited Document.createRange method.');
       }
     } else {
-      Object.defineProperty(Range.prototype, 'getClientRects', clientRectsDescriptor);
-    }
-
-    if (boundingRectDescriptor === undefined) {
-      if (!Reflect.deleteProperty(Range.prototype, 'getBoundingClientRect')) {
-        throw new Error('Could not restore the absent Range.prototype.getBoundingClientRect');
-      }
-    } else {
-      Object.defineProperty(Range.prototype, 'getBoundingClientRect', boundingRectDescriptor);
+      Object.defineProperty(document, 'createRange', createRangeDescriptor);
     }
   };
 }
