@@ -35,7 +35,7 @@
  *
  * License: Public Domain (The Unlicense)
  */
-import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, beforeAll, afterAll, vi } from 'vitest';
 import { mount, flushPromises, type VueWrapper } from '@vue/test-utils';
 
 // ── Effectful-service fakes (verbatim preamble from App-boot.test.ts —
@@ -133,6 +133,20 @@ let restoreCodeMirrorGeometry: (() => void) | undefined;
 let unexpectedFetchCalls = 0;
 let restoreFetch: typeof globalThis.fetch;
 
+beforeAll(() => {
+  restoreCodeMirrorGeometry = installCodeMirrorJSDOMRangeGeometry();
+});
+
+afterAll(async () => {
+  // CodeMirror's module-level scratchRange is reused across component
+  // instances. Keep the host capability installed until all App wrappers
+  // have unmounted and queued editor measurements have drained.
+  await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
+  await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
+  restoreCodeMirrorGeometry?.();
+  restoreCodeMirrorGeometry = undefined;
+});
+
 beforeEach(() => {
   resetWorkspace();
   resetAppBackendService();
@@ -140,7 +154,6 @@ beforeEach(() => {
   clearSystemMessages();
   appBackendService.getTags.mockResolvedValue([]);
   installRenderEnvStubs();
-  restoreCodeMirrorGeometry = installCodeMirrorJSDOMRangeGeometry();
   (globalThis as { ResizeObserver?: unknown }).ResizeObserver = NoopResizeObserver;
   restoreGBCR = Element.prototype.getBoundingClientRect;
   restoreFetch = globalThis.fetch;
@@ -164,8 +177,6 @@ beforeEach(() => {
 
 afterEach(() => {
   const unexpectedFetchCallCount = unexpectedFetchCalls;
-  restoreCodeMirrorGeometry?.();
-  restoreCodeMirrorGeometry = undefined;
   vi.restoreAllMocks();
   Element.prototype.getBoundingClientRect = restoreGBCR;
   globalThis.fetch = restoreFetch;
