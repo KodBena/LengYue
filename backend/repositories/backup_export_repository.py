@@ -58,10 +58,19 @@ async def schema_identity(session: AsyncSession) -> BackendSchemaIdentity:
     )
     if not exists:
         return UnversionedSchemaIdentity(reason="alembic_version table is absent")
-    revision = await session.scalar(text("SELECT version_num FROM alembic_version"))
-    if not revision:
+    revisions = (
+        await session.scalars(
+            text("SELECT version_num FROM alembic_version ORDER BY version_num")
+        )
+    ).all()
+    if not revisions:
         return UnversionedSchemaIdentity(reason="alembic_version has no current revision")
-    return AlembicSchemaIdentity(revision=str(revision))
+    if len(revisions) != 1:
+        raise ValueError(
+            "backup currently requires one Alembic head; "
+            f"database reports {len(revisions)} active revisions"
+        )
+    return AlembicSchemaIdentity(revision=str(revisions[0]))
 
 
 async def export_cards(
