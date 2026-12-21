@@ -70,7 +70,7 @@ lives, how to back it up, how ports are chosen — is explained below.
 ## Quick start
 
 ```bash
-docker compose up --build
+bash scripts/docker-compose-with-build-identity.sh up --build
 ```
 
 First run builds all three images (several minutes — Python deps for
@@ -111,7 +111,8 @@ instance, which defaults to `:41949` — on your machine. Override
 them if you like:
 
 ```bash
-FRONTEND_PORT=8080 BACKEND_PORT=8081 KATAPROXY_PORT=8082 docker compose up --build
+FRONTEND_PORT=8080 BACKEND_PORT=8081 KATAPROXY_PORT=8082 \
+  bash scripts/docker-compose-with-build-identity.sh up --build
 ```
 
 (If you change `BACKEND_PORT` or `KATAPROXY_PORT`, the frontend image
@@ -150,18 +151,63 @@ shipped resource out too, and the `/app/data` volume mount would have
 shadowed it even if it had been copied — see
 `backend/resources_data/README.md` for the fix.
 
-**To back up**, copy the file straight out of the volume:
+**Do not copy `cards.db` while the application is running.** SQLite is
+configured for WAL mode, so a live database may have committed state in
+its WAL sidecar rather than the main file. A file copy also omits the
+workspace documents and analysis bundles' versioned recovery contract.
+Use the logical backup archive instead; it reads all selected units
+from one database snapshot and verifies their contents on restore.
+
+The backend image deliberately excludes `.git` and the frontend source
+tree. Build it through the repository wrapper so the image receives the
+exact Git commit, dirty-state marker, and frontend workspace schema
+version:
 
 ```bash
-docker compose cp backend:/app/data/cards.db ./cards-backup-$(date +%F).db
+bash scripts/docker-compose-with-build-identity.sh up --build -d
 ```
 
-**To restore** a backup into a fresh install:
+Create a full backup (all four units are included by default):
 
 ```bash
-docker compose cp ./cards-backup-2026-08-07.db backend:/app/data/cards.db
-docker compose restart backend
+docker compose exec backend python scripts/backup_restore.py export
 ```
+
+The archive is stored inside the persistent volume at
+`/app/data/backups/`. Copy the exact filename printed by the command
+out to the host:
+
+```bash
+docker compose cp \
+  backend:/app/data/backups/lengyue-backup-YYYYMMDDTHHMMSSZ.zip \
+  ./lengyue-backup.zip
+```
+
+To restore, first inspect the archive and check out the producer commit
+shown in its manifest:
+
+```bash
+docker compose exec backend python scripts/backup_restore.py inspect \
+  /app/data/backups/lengyue-backup-YYYYMMDDTHHMMSSZ.zip
+git checkout <producer-commit>
+bash scripts/docker-compose-with-build-identity.sh up --build -d
+docker compose cp ./lengyue-backup.zip \
+  backend:/app/data/backups/lengyue-backup.zip
+docker compose exec backend python scripts/backup_restore.py restore \
+  /app/data/backups/lengyue-backup.zip
+```
+
+The restore command refuses a mismatched producer commit, backend
+Alembic revision, or (when Workspace is selected) frontend workspace
+schema version. It never runs migrations. Start the matching checkout
+normally first so the application's existing startup migration path
+has brought the target database to that checkout's Alembic revision.
+The archive is tenant-scoped: it does not contain login credentials or
+the JWT signing key. Authenticate/create the target tenant before
+restoring when necessary.
+
+The complete contract, native-install commands, optional unit
+selection, and failure cases are in [Versioned backup and restore](backup-restore.md).
 
 **To inspect the volume's location on disk** (rarely needed):
 `docker volume inspect <project>_cards_data`.
