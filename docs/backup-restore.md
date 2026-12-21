@@ -118,18 +118,20 @@ Every archive manifest records:
 - source Git commit, branch/detached state, and whether the source
   working tree was dirty (or an explicit unknown reason);
 - the live backend Alembic revision;
-- the frontend workspace schema version compiled into the producing
-  checkout;
-- the schema-version marker found in each archived workspace document;
 - explicit included/excluded state for all four persistence units;
 - each archive entry's unit, path, record count where applicable,
   uncompressed byte size, and SHA-256 digest.
 
-Before opening a database transaction, restore verifies archive
+When Workspace is included, the manifest also records the frontend
+workspace schema version compiled into the producing checkout and the
+schema-version marker found in each archived workspace document.
+When Workspace is excluded, the code-schema field is null and no
+frontend schema source is required.
+Before any selected-unit replacement begins, restore verifies archive
 integrity, unit completeness, stable identities, card-graph structure,
-workspace version metadata, and the source code identity. It then
-requires the target database's Alembic revision to exactly match the
-archive. When Workspace is selected, the producing checkout's workspace
+workspace version metadata (when Workspace is selected), and the source
+code identity. It then reads the target database's Alembic revision and
+requires an exact match before executing any replacement writes. When Workspace is selected, the producing checkout's workspace
 schema version must also match the active workspace document's marker.
 The restore command **never runs Alembic or frontend hydration
 migrations**.
@@ -145,10 +147,12 @@ The intended recovery sequence is therefore:
 
 A dirty or unknown producer identity is recorded honestly and is not
 silently treated as a reproducible build. The advanced
-`--allow-unverified-code` flag bypasses only the Git-identity/clean-tree
-gate; it does not bypass backend schema or workspace schema checks.
-Use it only when the exact producer source is unavailable and the
-consequences are understood.
+`--allow-unverified-code` flag permits restore when either side has an
+unknown identity or is marked dirty. It does **not** permit a known
+commit mismatch: a different known commit still requires checking out
+the archived commit. The flag never bypasses backend or workspace
+schema checks. Use it only when exact producer provenance cannot be
+verified and the consequences are understood.
 
 ## Docker
 
