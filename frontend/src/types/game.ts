@@ -4,7 +4,7 @@
  * The game domain module: Go value objects (Point / Move /
  * GameMetadata / NodeDelta), the game-tree state containers
  * (GameNode / BoardState and the play-vs-engine session types), and
- * the game-coupled brands (`NodeId`, `StoneColor`, `ColorMoveIndex`,
+ * the game-coupled brands (`NodeId`, `BranchKey`, `StoneColor`, `ColorMoveIndex`,
  * `PlyIndex`). Deliberately one module per ADR-0003's fork sizing: a
  * domain fork replaces this module wholesale while `types/ids.ts`
  * (the agnostic identity brands) survives. Carved from the
