@@ -63,9 +63,40 @@ The initial issue table's 293 Vitest captured stdout/stderr records are stream w
 - The NN-cache `no-parent` disposition is non-emitting; remaining attach/detach/dump event tuples are asserted in their owner test.
 - `expected-console-diagnostics.ts` provides test-file-scoped typed capture for the deliberately exercised API, Sync, KataGo, minting, proxy, and analysis-service diagnostics. Only declared signatures are captured; all other console errors/warnings continue to the original console, and the complete expected multiset is compared after the test file. There is no global console suppression, reporter filter, or broad allowlist.
 
-## Maintainer verification
+## Final GitHub Actions verification
 
-No test suite, typecheck, lint, or production build was run by the authoring environment. Please pull the branch and run from `frontend/`:
+The latest-head [frontend-static-ci run #531](https://github.com/KodBena/LengYue/actions/runs/50780526679), job `156705470491`, completed successfully on 2026-12-21.
+
+- **Full configured Vitest:** 350 passed / 3 skipped files; 4,255 passed / 8 skipped tests; 16.61 seconds.
+- **Typecheck:** passed.
+- **Lint:** passed.
+- **Production build:** passed.
+
+The completed Vitest job log was **104,231 bytes / 800 lines**, compared with the issue baseline of approximately **858 KB / 6,861 lines** — about an 88% reduction in both bytes and lines.
+
+The final log was re-parsed by stream and diagnostic signature:
+
+| Final signature | Count | Disposition |
+|---|---:|---|
+| Vue I18n missing-key warnings | 0 | Required warnings remain enabled; raw/optional lookup paths no longer make false required lookups. |
+| Vue lifecycle warnings | 0 | Composable tests now own and dispose their setup scope. |
+| Vue readonly-ref mutation warnings | 0 printed | The intentional witness captures and asserts the exact warning locally. |
+| CodeMirror Range geometry errors | 0 | Range prototype adapter remains installed through file-owned editor teardown and queued measurement frames. |
+| Node experimental localStorage warnings | 0 | The Node test host installs its own ephemeral storage property without evaluating the experimental accessor. |
+| NN-cache `no-parent` skips | 0 | Ordinary disposition is non-emitting; attach/detach/dump transitions are asserted in their owner test. |
+| App unexpected raw fetches / auth bootstrap noise | 0 | Auth/resource dependencies are faked; the raw fetch boundary remains fail-fast. |
+| RootErrorBoundary exceptions | 0 | App test host provides the chart colour tokens required by the mounted Analysis route. |
+| Unowned API / Sync / KataGo / minting / proxy failure output | 0 printed | Expected negative paths are captured and compared to their owning test manifests; unexpected console errors/warnings remain forwarded. |
+| SGF normalization events | 4 | Retained as useful import-normalization evidence. |
+| Geometry evidence output blocks | 3 | Retained as deliberate layout acceptance reports. |
+
+There were **7** remaining Vitest captured-output records, all intentional `stdout`: the three geometry-census reports and four SGF-normalization events. No stderr diagnostic blocks remained. This is the intended distinction: evidence-bearing output is preserved, while accidental test-harness noise and test-owned negative-path diagnostics do not flood the shared log.
+
+The authoring environment did not execute local tests/typecheck/lint/build; the results above are from the repository's authoritative GitHub Actions workflow.
+
+## Maintainer commands
+
+For local reproduction from `frontend/`:
 
 ```sh
 npm run test:run
@@ -74,4 +105,4 @@ npx eslint .
 npm run build
 ```
 
-The acceptance condition is not merely a green test summary. Re-audit the resulting full CI log: expected diagnostics must match their owner manifests; SGF normalization and geometry evidence remain visible; every unowned warning/error remains conspicuous and must be investigated rather than allowlisted.
+The acceptance condition is the same full-log re-audit: expected diagnostic manifests must match; SGF normalization and geometry evidence remain visible; every unowned warning/error remains conspicuous for investigation rather than being allowlisted.
