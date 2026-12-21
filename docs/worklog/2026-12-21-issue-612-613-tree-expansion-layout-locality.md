@@ -38,6 +38,7 @@ The analysis correctly located both root causes and the one-PR composition. Its 
 | `useCardTreeData` / `useCardTreeProjection` / `CardTreeWidget` | Disconfirmed | Expansion keys identify an individual card stub or cold-leaf bucket. The projection is active/context/stub/bucket summarisation; ECharts owns chart layout. No parent-keyed Go-branch reveal or DFS track allocator. |
 | `BoardVariationsOverlay` | Disconfirmed | Stateless sibling markers on the board; no tree pruning or layout. |
 | `useVariationPath` | Disconfirmed | Derives the active root-to-leaf path; it does not own visibility state. |
+| `deriveBranchRangeKey` / `useAnalysisTimeline` | Adjacent; no current defect demonstrated | Separate persistent analysis-range cache, not TreeWidget visibility. Current production NodeId mint sites use `root-`/`node-` prefixes plus short base-36 strings, excluding `:` and `|`; however `NodeId` is only a string brand and `asNodeId` accepts arbitrary strings, so delimiter safety is not guaranteed by the type. This candidate is not changed here; it merits a separate decision if arbitrary NodeId payloads are supported. |
 | `MoveSuggestions` / `PreviewBoardPanel` | Disconfirmed | PV hover is an imperative board overlay, not an addressable game-tree expansion state. |
 | `HorizontalTimelineVisualizer` | Disconfirmed | Timeline data-track canvas and slider; no tree branches. |
 | `state/feasible-layout.ts` | Disconfirmed | Pixel-region feasibility and sovereignty solver, not node/depth/track placement. |
@@ -77,4 +78,17 @@ The existing interaction where a user collapses the fork containing the current 
 
 ### Commit / verification status
 
-The authoring branch was constructed as 23 fast-forward commits from the recorded `main` base; no history was rewritten. The branch diff contains the 12 files listed by GitHub compare. No local test, typecheck, lint, or build command was run in this session. Hosted `frontend-static-ci` is the verification gate and its result will be recorded after observation.
+The authoring branch was constructed as a sequence of append-only fast-forward commits from the recorded `main` base; no history was rewritten. The branch diff contains the 12 files listed by GitHub compare. No local test, typecheck, lint, or build command was run in this session. Hosted `frontend-static-ci` is the verification gate and its result will be recorded after observation.
+
+
+## First hosted verification and implementation-defect correction
+
+The first PR-head `frontend-static-checks` run completed the full configured Vitest suite successfully (352 files; 4,262 passed, 8 skipped) and then failed in `vue-tsc -b` with three diagnostics:
+
+1. `BranchKey` had been declared in `types/game.ts` but was omitted from the public `src/types.ts` game-domain re-export. The intended type boundary is the central domain barrel, so it is now exported there rather than bypassing the barrel with a leaf import.
+2. The local cursor in `profilesOverlap` was inferred as non-null from its initial value, although the loop advances to a nullable linked-profile tail. Its declared type is now `TrackProfile | null`.
+3. The conditional subtree offset needed an explicit `number` annotation to prevent TypeScript's recursive initializer inference from producing implicit `any`.
+
+**ADR-0000 reflex for these implementation defects.** (a) The public type surface is made explicit at its canonical re-export boundary; the linked-list traversal cursor explicitly represents its nullable tail; and track coordinates have a declared numeric contract. No unsound value cast was added. (b) The authoring pass inspected the leaf declaration but not the complete public type barrel, and no local `vue-tsc` run was possible; hosted typecheck exposed both omissions before lint/build. The type-export omission, nullable transition, and recursive inference failure are corrected on this branch. The first run's lint and production-build steps were skipped because the job stops on typecheck failure; they remain to be verified on the corrected head.
+
+The adjacent `BranchRangeKey` analysis is recorded in the outward survey: its current production producers do exclude the delimiter characters, so this investigation found no demonstrated production collision. The branded `NodeId` type itself does not encode that restriction, and `asNodeId` is permissive; that contract limitation is acknowledged rather than silently calling the key format universally safe.

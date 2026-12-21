@@ -67,7 +67,7 @@ export function useTreeLayout(
 
     // Read branch-edge visibility to register it as a reactive dependency.
     // `void` signals intent: we care about the tracking side-effect, not the value.
-      void expansion?.expandedBranches.value;
+    void expansion?.expandedBranches.value;
 
     const rootId = Object.values(nodes).find(n => n.parent === null)?.id;
     if (!rootId) {

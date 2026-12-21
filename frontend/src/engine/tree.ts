@@ -86,7 +86,7 @@ function profilesOverlap(
   occupied: TrackProfile | null,
   offset: number,
 ): boolean {
-  let childLevel = child;
+  let childLevel: TrackProfile | null = child;
   let occupiedLevel = occupied;
   while (childLevel && occupiedLevel) {
     for (const track of childLevel.tracks) {
@@ -148,7 +148,7 @@ function buildRelativeLayout(
     // The mainline child continues in its parent's track and can share its
     // whole profile. Each variation starts to the right, but may reuse a
     // track that is free at every depth its subtree actually occupies.
-    const trackOffset = index === 0
+    const trackOffset: number = index === 0
       ? 0
       : firstAvailableOffset(childLayout.occupancy, childrenOccupancy);
     children.push({ layout: childLayout, trackOffset });
