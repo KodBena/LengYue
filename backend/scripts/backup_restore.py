@@ -34,6 +34,7 @@ from domain.backup_archive import (
     ArchiveEntry,
     BackupManifest,
     CardsUnitMetadata,
+    ExcludedUnit,
     IncludedUnit,
     LibraryUnitMetadata,
     UnitName,
