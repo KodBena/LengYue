@@ -218,6 +218,28 @@ describe('BoardTab — keyboard-operable selection + accessible naming (ADR-0019
 });
 
 describe('BoardTab — close-button hit-area and focus-visibility (source-pinned; jsdom cannot lay these out)', () => {
+  it('reserves an inline-start gutter for the active marker and keeps it square', () => {
+    const activeRule = BOARD_TAB_SOURCE.match(/\.tab-thumb-wrap\.active\s*\{([^}]*)\}/);
+    const markerRule = BOARD_TAB_SOURCE.match(/\.tab-thumb-wrap\.active::before\s*\{([^}]*)\}/);
+    expect(activeRule).not.toBeNull();
+    expect(markerRule).not.toBeNull();
+
+    // The local geometry is named once and justified at its declaration;
+    // marker thickness/inset and the text-free gutter all consume that home.
+    expect(BOARD_TAB_SOURCE).toMatch(
+      /\/\* magic-literal:[\s\S]*?\*\/\s*--board-tab-active-marker-edge:\s*3px;/,
+    );
+    expect(activeRule![1]).toMatch(
+      /padding-inline-start:\s*var\(--board-tab-active-marker-edge\)/,
+    );
+    expect(markerRule![1]).toMatch(
+      /inset-inline-start:\s*0;[\s\S]*width:\s*var\(--board-tab-active-marker-edge\)/,
+    );
+    expect(markerRule![1]).toMatch(/top:\s*var\(--board-tab-active-marker-edge\)/);
+    expect(markerRule![1]).toMatch(/bottom:\s*var\(--board-tab-active-marker-edge\)/);
+    expect(markerRule![1]).not.toMatch(/border-radius/);
+  });
+
   it('reserves enough real top padding to keep the negatively-offset close target inside the scroll clip', () => {
     const rowRule = BOARD_TAB_SOURCE.match(/\.thumb-container\s*\{([^}]*)\}/);
     const closeRule = BOARD_TAB_SOURCE.match(/\.close-board-btn\s*\{([^}]*)\}/);

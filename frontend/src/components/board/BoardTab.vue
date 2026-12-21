@@ -449,19 +449,29 @@ onUnmounted(() => {
 .tab-label-num::before { content: counter(boardtab); }
 .tab-thumb-wrap:hover .tab-label { color: var(--text-0); }
 
-.tab-thumb-wrap.active { background: var(--surface-2); }
+.tab-thumb-wrap.active {
+  background: var(--surface-2);
+  /* magic-literal: 3px active-edge geometry. The same edge dimension is
+     the accent stroke width, its vertical inset, and the text-free inline
+     gutter that keeps the marker out of the centered "Board N" label.
+     This is a one-off tab affordance below the 4px spacing tier; it has no
+     second consumer that would justify promoting it into the substrate. */
+  --board-tab-active-marker-edge: 3px;
+  padding-inline-start: var(--board-tab-active-marker-edge);
+}
 
 /* Independent active-board annotation: review status keeps its own border
    colours, while the active board always has one high-contrast, persistent
-   marker. The marker is decorative; aria-current carries the semantic state. */
+   marker. The marker is decorative; aria-current carries the semantic state.
+   The inline-start gutter above is part of the layout contract: the absolute
+   marker occupies that reserved padding, never the button's text box. */
 .tab-thumb-wrap.active::before {
   content: "";
   position: absolute;
-  top: 3px;
-  bottom: 3px;
-  left: 0;
-  width: 3px;
-  border-radius: var(--radius-default);
+  top: var(--board-tab-active-marker-edge);
+  bottom: var(--board-tab-active-marker-edge);
+  inset-inline-start: 0;
+  width: var(--board-tab-active-marker-edge);
   background: var(--accent-primary);
   pointer-events: none;
 }
