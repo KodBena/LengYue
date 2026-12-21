@@ -13,9 +13,7 @@
  * License: Public Domain (The Unlicense)
  */
 import { ref, type Ref } from 'vue';
-import type { BranchKey, GameNode, NodeId } from '../../types';
-
-export type GameNodeMap = Readonly<Record<NodeId, GameNode>>;
+import type { BranchKey, GameNodeMap, NodeId } from '../../types';
 
 /**
  * Sole BranchKey constructor. Length prefixes make the pair encoding
@@ -73,7 +71,9 @@ export function useTreeExpansion(): TreeExpansionState {
       if (collapse) next.delete(key);
       else next.add(key);
     }
-    if (next.size !== expandedBranches.value.size) expandedBranches.value = next;
+    // A non-empty fork always changes at least one edge: collapse removes
+    // all present variation keys; expansion adds at least one missing key.
+    expandedBranches.value = next;
   };
 
   const collapseAll = (): void => {
