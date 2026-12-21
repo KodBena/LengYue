@@ -131,6 +131,9 @@ It holds:
 - `.jwt_secret` — the auto-generated signing key for login tokens.
   If this file is lost, every existing session/token is invalidated
   on next restart (same behavior as the non-Docker install).
+- `backups/` — logical `lengyue.study-backup` ZIP archives created
+  by `backend/scripts/backup_restore.py`. Keep a copy outside this
+  volume for disaster recovery; see [Versioned backup and restore](backup-restore.md).
 
 A named volume is Docker's mechanism for data that should outlive a
 container: `docker compose down` removes the *containers* but the
