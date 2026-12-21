@@ -1,6 +1,6 @@
 # Issue #646 — frontend test diagnostic ownership
 
-- **Status:** implementation committed; awaiting maintainer verification and CI.
+- **Status:** implementation committed; CI verification passed on 2026-12-21, with the final shared-fixture simplification pending one confirming run.
 - **Branch:** `fix/646-diagnostic-ownership`
 - **Base:** `main` at `d72b3965a7433ea791fd7f3c9760c7c3f226bc80`.
 - **Issue:** [#646 — Audit and clean up noisy frontend test output without suppressing diagnostics](https://github.com/KodBena/LengYue/issues/646).
@@ -34,7 +34,8 @@ The source census uses the successful [frontend-static-ci run #483](https://gith
 | Optional KnobSlider catalogue entries | `knobRegistry.label.display.ownership-delta-threshold` (27 occurrences in the downloaded log), plus other optional runtime knob keys | Use `te` before `t`; fall back to the declaration's label/id or an empty tooltip. |
 | Vue lifecycle warning | 6 `onUnmounted`-without-active-component warnings, all in `useContainerAspectOrientation.test.ts` | Run each composable construction through `withSetup`; its host component is unmounted through `onTestFinished`. |
 | Vue readonly-ref warning | 1 deliberate mutation witness | Capture the exact Vue warning locally and assert the ref remains unchanged; do not treat the Proxy set trap's boolean as mutation success. |
-| CodeMirror Range geometry | Issue regex census: 51; downloaded job-log payloads: 50 `getClientRects` failures, in four editor-mounting suites | Install and restore the narrow Range geometry adapter in those suites only. |
+| CodeMirror Range geometry | Issue regex census: 51; downloaded job-log payloads: 50 `getClientRects` failures, in four editor-mounting suites | Install on the owning jsdom Window's Range prototype; keep the capability through editor unmount and queued CodeMirror measurements, then restore it after the suite. |
+| App theme-color resolution | A remediation-run RootErrorBoundary event showed `--player-black` missing from the CSS-disabled jsdom host | Supply `--player-black` and `--player-white` in the shared reversible theme-token fixture, using the default theme values; production `themeColor` remains fail-loud. |
 | Vue missing-template warning | 1, from the recursive RegistryEditor mount in `settings-registry-geometry.test.ts` | Remove the unnecessary recursive fixture branch; the test concerns the root measure cap, not recursive rendering. |
 | Node experimental localStorage warning | 20 warnings plus 20 trace-hint lines | Install the Node-only in-memory storage descriptor without evaluating the experimental getter. |
 | NN-cache session messages | 63 reached the shared CI log: 47 ordinary `no-parent` skips, 13 visible attaches, 1 discard-detach, 2 visible dump-detaches. The original test-local `console.info` spy also swallowed one attach and one dump-detach event, so the complete event multiset is 65. | Make ordinary `no-parent` non-emitting; remove the local blind spy and assert all 14 attaches, 1 discard-detach, and 3 dump-detaches with their full arguments in `nncache-session.test.ts`. |
@@ -55,7 +56,8 @@ The initial issue table's 293 Vitest captured stdout/stderr records are stream w
 - `registry-labels.ts` now models catalogued and raw-fallback labels as a discriminated union; `RegistryEditor` translates only catalogued paths.
 - `KnobSlider` uses optional translation existence checks for runtime labels and tooltips.
 - Lifecycle tests use `withSetup`; the readonly write witness owns its warning assertion.
-- The CodeMirror test adapter supplies empty `Range` rectangles only in the relevant suites and restores the original descriptors.
+- The CodeMirror test adapter patches the owning jsdom Window's `Range` prototype (which also repairs CodeMirror's module-level cached `scratchRange`) and remains installed until the suites have unmounted all editor wrappers and drained queued measurement frames; it then restores the original descriptors. The latest full-suite log contains no CodeMirror Range errors.
+- The shared jsdom theme fixture supplies the two chart player-role colors used by `MergedDeltaPanel`; the App-library suite no longer carries a second local copy of those test tokens.
 - The Node-only test host installs an ephemeral `Storage` property without reading Node's experimental getter.
 - The registry geometry test no longer creates an irrelevant recursive child that exercised an incomplete stub.
 - App boot/layout tests provide deterministic auth/resource dependencies and assert the raw fetch boundary remains unused. The thumbnail-cache test doubles now implement the actual composable port.
