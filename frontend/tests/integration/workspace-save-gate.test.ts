@@ -24,9 +24,9 @@
  */
 
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { captureExpectedApiDiagnostics } from './expected-api-diagnostics';
+import { captureExpectedDiagnostics } from './expected-console-diagnostics';
 
-captureExpectedApiDiagnostics(
+captureExpectedDiagnostics(
   [
     'PUT /documents/user_workspace_01 500',
     'PUT /documents/user_workspace_01 500',
