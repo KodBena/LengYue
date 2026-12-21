@@ -15,6 +15,7 @@ function defineProjectName<const Name extends string>(name: Name): Name {
 export const VITEST_PROJECT_NAMES = {
   unit: defineProjectName('unit-node'),
   integration: defineProjectName('integration'),
+  vmTeardown: defineProjectName('integration-vm-teardown'),
   e2e: defineProjectName('e2e-node'),
 };
 
