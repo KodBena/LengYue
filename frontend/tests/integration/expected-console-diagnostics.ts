@@ -20,16 +20,32 @@ export type ExpectedOwnedDiagnostic =
 
 export type ExpectedSyncDiagnostic = 'Hydration failed' | 'Failed to save document';
 
+type ExpectedApiMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
+export type ExpectedApiDiagnostic = `${ExpectedApiMethod} ${string} ${number}`;
+
 function sortDiagnostics<T>(values: readonly T[]): string[] {
-  return values.map(value => JSON.stringify(value)).sort();
+  return values.map(value => JSON.stringify(value) ?? '').sort();
+}
+
+function expectedApiMethod(value: string): ExpectedApiMethod | undefined {
+  switch (value) {
+    case 'GET':
+    case 'POST':
+    case 'PUT':
+    case 'PATCH':
+    case 'DELETE':
+      return value;
+    default:
+      return undefined;
+  }
 }
 
 export function captureExpectedDiagnostics(
-  expectedApi: readonly string[],
+  expectedApi: readonly ExpectedApiDiagnostic[],
   expectedSync: readonly ExpectedSyncDiagnostic[] = [],
   expectedOwned: readonly ExpectedOwnedDiagnostic[] = [],
 ): void {
-  const actualApi: string[] = [];
+  const actualApi: ExpectedApiDiagnostic[] = [];
   const actualSync: ExpectedSyncDiagnostic[] = [];
   const actualOwned: ExpectedOwnedDiagnostic[] = [];
   const originalError = console.error.bind(console);
@@ -37,19 +53,21 @@ export function captureExpectedDiagnostics(
 
   const errorSpy = vi.spyOn(console, 'error').mockImplementation((...args) => {
     if (args[0] === '[API]' && typeof args[1] === 'string') {
-      const match = /^API ([A-Z]+) (\S+) → (\d+):/.exec(args[1]);
-      if (match) {
-        actualApi.push(`${match[1]} ${match[2]} ${match[3]}`);
+      const match = /^API ([A-Z]+) (\\S+) → (\\d+):/.exec(args[1]);
+      const method = match === null ? undefined : expectedApiMethod(match[1]);
+      if (match !== null && method !== undefined) {
+        actualApi.push(`${method} ${match[2]} ${Number(match[3])}`);
         return;
       }
     }
 
-    if (typeof args[0] === 'string') {
-      const syncMatch = /^\[Sync\] (Hydration failed|Failed to save document):$/.exec(args[0]);
-      if (syncMatch) {
-        actualSync.push(syncMatch[1] as ExpectedSyncDiagnostic);
-        return;
-      }
+    if (args[0] === '[Sync] Hydration failed:') {
+      actualSync.push('Hydration failed');
+      return;
+    }
+    if (args[0] === '[Sync] Failed to save document:') {
+      actualSync.push('Failed to save document');
+      return;
     }
 
     if (args[0] === '[katago-client] Received Error Packet:' && typeof args[1] === 'string') {
