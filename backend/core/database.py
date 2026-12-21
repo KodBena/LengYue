@@ -115,6 +115,10 @@ class Database:
         connect_args = {}
         if is_sqlite:
             connect_args["timeout"] = SQLITE_BUSY_TIMEOUT_SECONDS
+            # Disable sqlite3's legacy transaction control. The "begin"
+            # event below emits an actual BEGIN for SELECT as well as DML,
+            # giving multi-query backup reads one stable WAL snapshot.
+            connect_args["isolation_level"] = None
 
         engine = create_async_engine(uri, echo=echo, connect_args=connect_args)
 
@@ -126,6 +130,10 @@ class Database:
                 cursor.execute("PRAGMA journal_mode=WAL")
                 cursor.execute("PRAGMA synchronous=NORMAL")
                 cursor.close()
+
+            @event.listens_for(engine.sync_engine, "begin")
+            def _begin_sqlite_transaction(connection):
+                connection.exec_driver_sql("BEGIN")
 
         session_factory = async_sessionmaker(engine, expire_on_commit=False)
         return cls(engine=engine, session_factory=session_factory)
