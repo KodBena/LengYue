@@ -163,8 +163,10 @@ async def export_archive(
                 user_id = await _user_id(session, username)
                 backend_schema = await schema_identity(session)
                 code_identity = source_build_identity(REPOSITORY_ROOT)
-                workspace_schema_version = current_workspace_schema_version(
-                    REPOSITORY_ROOT
+                workspace_schema_version = (
+                    current_workspace_schema_version(REPOSITORY_ROOT)
+                    if "workspace" in selected
+                    else None
                 )
 
                 cards: list[CardSnapshot] = []
@@ -454,7 +456,11 @@ async def restore_archive(
         if missing:
             raise ValueError(f"archive omits requested units: {sorted(missing)}")
         _verify_build_pair(manifest, allow_unverified=allow_unverified_code)
-        current_schema_version = current_workspace_schema_version(REPOSITORY_ROOT)
+        current_schema_version = (
+            current_workspace_schema_version(REPOSITORY_ROOT)
+            if "workspace" in selected
+            else None
+        )
         (
             cards, card_metadata, library, library_metadata,
             workspace, analysis,
@@ -465,6 +471,10 @@ async def restore_archive(
         )
 
         if "workspace" in selected:
+            if manifest.workspace_code_schema_version is None:
+                raise ValueError(
+                    "archive does not identify the workspace code schema version"
+                )
             if current_schema_version != manifest.workspace_code_schema_version:
                 raise ValueError(
                     "workspace code schema mismatch: archive was produced by "
