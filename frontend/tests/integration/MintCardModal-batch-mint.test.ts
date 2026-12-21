@@ -23,9 +23,6 @@
 import { describe, it, expect, beforeEach, onTestFinished, vi } from 'vitest';
 import { captureExpectedDiagnostics } from './expected-console-diagnostics';
 
-captureExpectedDiagnostics([], [], [
-  { kind: 'minting-error', message: "batch failed: index 1 invalid" },
-]);
 import { mount, flushPromises } from '@vue/test-utils';
 
 vi.mock('../../src/services/backend-service', async () => {
@@ -46,6 +43,11 @@ import { currentDialogRequest, settleConfirm } from '../../src/composables/useAp
 import { fakeBackendService, resetFakeBackendService } from '../fakes/backend-service';
 import { purgeKnownPositions } from '../../src/state/known-positions';
 import type { BoardId, CardId, ContentHash, GameNode } from '../../src/types';
+
+captureExpectedDiagnostics([], [], [
+  { kind: 'minting-error', message: "batch failed: index 1 invalid" },
+]);
+
 
 function boardWithTwoChildren() {
   const board = createInitialBoard();
