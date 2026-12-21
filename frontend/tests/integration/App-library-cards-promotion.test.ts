@@ -75,12 +75,9 @@ vi.mock('../../src/composables/cards/board-card-trees', () => ({
 // toolbar's Library entry, which mounts LibraryTab for real —
 // `onMounted` there fires `useLibraryQuery`/`useLibraryPlayerSuggest`,
 // both going through `library-service.ts`'s own `listGames`/
-// `listPlayers`. The blanket network-disabled `fetch` stub
-// (`beforeEach` below) would leave those as unhandled rejections
-// (fire-and-forget reads, same class as App-boot.test.ts's own
-// documented boot-time reads) — faked here at the service boundary
-// instead, same "fakes at the service boundary" shape every other
-// integration test in this tree uses, so the promise resolves cleanly.
+// `listPlayers`. This service-boundary fake keeps the Library tab's
+// unrelated query inputs deterministic; App.vue's raw API boundary
+// remains fail-fast and is asserted unused by this layout-focused suite.
 vi.mock('../../src/services/library-service', () => ({
   libraryService: {
     listGames: vi.fn(async () => ({ rows: [], totalCount: 0 })),
