@@ -11,7 +11,7 @@
 # why the default host ports below are 19080/19081/19082 rather than the
 # app's usual dev ports.
 #
-# Quick start: `docker compose up --build`, then open
+# Quick start: `bash scripts/docker-compose-with-build-identity.sh up --build`, then open
 # http://localhost:19080 in a browser. ENGINE_WS_URL defaults to the
 # host-side KataGo WS shim's own default (backend/scripts/katago_ws_shim.py,
 # port 1242) — run the shim with its defaults on the Docker host and board
@@ -127,7 +127,8 @@ services:
       - "host.docker.internal:host-gateway"
 
 volumes:
-  # Named volume for cards.db + the persisted JWT secret. `docker compose
-  # down` leaves it intact; `docker compose down -v` deletes it — see
-  # docs/docker.md "Backup" for how to snapshot it before that.
+  # Named volume for cards.db, the persisted JWT secret, and logical
+  # backup archives. `docker compose down` leaves it intact;
+  # `docker compose down -v` deletes it — copy archives outside this
+  # volume for disaster recovery (docs/backup-restore.md).
   cards_data:
