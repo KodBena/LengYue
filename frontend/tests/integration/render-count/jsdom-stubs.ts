@@ -132,54 +132,9 @@ export function removeRenderEnvStubs(): void {
 export function installCodeMirrorJSDOMRangeGeometry(): () => void {
   const createRangeDescriptor = Object.getOwnPropertyDescriptor(document, 'createRange');
   const createRange = document.createRange.bind(document);
-
-  const getClientRects = (): DOMRectList => {
-    const rects: DOMRect[] = [];
-    return Object.assign(rects, {
-      item: (index: number): DOMRect | null => rects[index] ?? null,
-    }) as DOMRectList;
-  };
-
-  Object.defineProperty(document, 'createRange', {
-    configurable: true,
-    enumerable: createRangeDescriptor?.enumerable ?? false,
-    writable: true,
-    value: (): Range => {
-      const range = createRange();
-      Object.defineProperties(range, {
-        getClientRects: {
-          configurable: true,
-          enumerable: false,
-          writable: true,
-          value: getClientRects,
-        },
-        getBoundingClientRect: {
-          configurable: true,
-          enumerable: false,
-          writable: true,
-          value: (): DOMRect => new DOMRect(0, 0, 0, 0),
-        },
-      });
-
-      if (
-        typeof range.getClientRects !== 'function' ||
-        typeof range.getBoundingClientRect !== 'function'
-      ) {
-        throw new Error('CodeMirror Range geometry adapter failed to provide its typed host capability.');
-      }
-      return range;
-    },
-  });
-
-  // Exercise the same factory that CodeMirror uses. A mismatch fails at
-  // installation time rather than producing asynchronous editor errors.
-  const probe = document.createRange();
-  if (probe.getClientRects().length !== 0 || probe.getBoundingClientRect().width !== 0) {
-    throw new Error('CodeMirror Range geometry adapter must report empty/zero geometry.');
-  }
-
   let restored = false;
-  return () => {
+
+  const restore = (): void => {
     if (restored) return;
     restored = true;
 
@@ -191,4 +146,56 @@ export function installCodeMirrorJSDOMRangeGeometry(): () => void {
       Object.defineProperty(document, 'createRange', createRangeDescriptor);
     }
   };
+
+  const getClientRects = (): DOMRectList => {
+    const rects: DOMRect[] = [];
+    return Object.assign(rects, {
+      item: (index: number): DOMRect | null => rects[index] ?? null,
+    }) as DOMRectList;
+  };
+
+  try {
+    Object.defineProperty(document, 'createRange', {
+      configurable: true,
+      enumerable: createRangeDescriptor?.enumerable ?? false,
+      writable: true,
+      value: (): Range => {
+        const range = createRange();
+        Object.defineProperties(range, {
+          getClientRects: {
+            configurable: true,
+            enumerable: false,
+            writable: true,
+            value: getClientRects,
+          },
+          getBoundingClientRect: {
+            configurable: true,
+            enumerable: false,
+            writable: true,
+            value: (): DOMRect => new DOMRect(0, 0, 0, 0),
+          },
+        });
+
+        if (
+          typeof range.getClientRects !== 'function' ||
+          typeof range.getBoundingClientRect !== 'function'
+        ) {
+          throw new Error('CodeMirror Range geometry adapter failed to provide its typed host capability.');
+        }
+        return range;
+      },
+    });
+
+    // Exercise the same factory that CodeMirror uses. A mismatch fails at
+    // installation time rather than producing asynchronous editor errors.
+    const probe = document.createRange();
+    if (probe.getClientRects().length !== 0 || probe.getBoundingClientRect().width !== 0) {
+      throw new Error('CodeMirror Range geometry adapter must report empty/zero geometry.');
+    }
+  } catch (error) {
+    restore();
+    throw error;
+  }
+
+  return restore;
 }
