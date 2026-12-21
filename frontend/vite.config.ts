@@ -18,7 +18,7 @@ const intlifyFeatureFlags = {
   __INTLIFY_PROD_DEVTOOLS__: false,
 } as const satisfies Record<string, boolean>;
 
-const intlifyEsbuildDefines = Object.fromEntries(
+const intlifyTransformDefines = Object.fromEntries(
   Object.entries(intlifyFeatureFlags).map(([name, value]) => [name, String(value)]),
 );
 
@@ -38,7 +38,7 @@ const intlifyFeatureFlagPlugin: Plugin = {
     // cannot safely read them. Replace the flags in dependency source itself
     // with boolean literals; retain Vite's normal define for production builds.
     const transformed = await transformWithOxc(code, id, {
-      define: intlifyEsbuildDefines,
+      define: intlifyTransformDefines,
     });
     return { code: transformed.code, map: transformed.map };
   },
@@ -241,6 +241,9 @@ export default defineConfig({
           // This pair must stay in one worker: file one leaves a continuation
           // pending, and file two rejects it only after file one's VM teardown.
           fileParallelism: false,
+          // A single-worker project forms a separate scheduling group from
+          // integration, whose worker count is intentionally left unconstrained.
+          sequence: { groupOrder: 1 },
           server: {
             deps: { inline: intlifyVmDependencies },
           },
