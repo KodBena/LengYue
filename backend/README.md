@@ -159,6 +159,24 @@ passed). The sample is a single-user, anonymized snapshot — see
 `backend/scripts/make_sample_db.py` for how to regenerate it from
 a personal workspace.
 
+## Versioned backup and restore
+
+The supported backup boundary is the tenant-scoped, code/schema-matched
+archive described in [docs/backup-restore.md](../docs/backup-restore.md).
+Run the CLI from this directory so the backend's normal `.env` and
+database-path configuration are used:
+
+```bash
+python scripts/backup_restore.py export
+python scripts/backup_restore.py inspect /path/to/backup.zip
+python scripts/backup_restore.py restore /path/to/backup.zip
+```
+
+No unit flags means a full backup; restore defaults to every included
+unit. Selected units are replaced transactionally, and restore never
+runs migrations. Read the guide before restoring an archive over an
+existing tenant.
+
 ## Adopting for another domain
 
 The codebase is structured so that a Chess, Shogi, or arbitrary-other-
