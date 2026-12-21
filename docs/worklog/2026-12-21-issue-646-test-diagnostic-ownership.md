@@ -67,14 +67,14 @@ The initial issue table's 293 Vitest captured stdout/stderr records are stream w
 
 ## Final GitHub Actions verification
 
-The latest-head [frontend-static-ci run #535](https://github.com/KodBena/LengYue/actions/runs/50781116416), job `156707460248`, completed successfully on 2026-12-21 at branch head `f5d3d014dc1b5a083b44baae484186fcfc1ec3fb`.
+The latest-head [frontend-static-ci run #536](https://github.com/KodBena/LengYue/actions/runs/50781557536), job `156708961124`, completed successfully on 2026-12-21 at branch head `d6645486120671e590cc13f6eb8d59c42d0c814f`.
 
-- **Full configured Vitest:** 350 passed / 3 skipped files; 4,255 passed / 8 skipped tests; 26.02 seconds.
+- **Full configured Vitest:** 350 passed / 3 skipped files; 4,255 passed / 8 skipped tests; 20.59 seconds.
 - **Typecheck:** passed.
 - **Lint:** passed.
 - **Production build:** passed.
 
-The completed Vitest job log was **105,888 bytes / 810 lines**, compared with the issue baseline of approximately **858 KB / 6,861 lines** — about an 88% reduction in both bytes and lines.
+The completed Vitest job log was **104,171 bytes / 799 lines**, compared with the issue baseline of approximately **858 KB / 6,861 lines** — about an 88% reduction in both bytes and lines.
 
 The final log was re-parsed by stream and diagnostic signature:
 
