@@ -11,8 +11,9 @@ from pathlib import PurePosixPath
 from typing import Annotated, Literal, Union
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
 from datetime import datetime
+
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 
 UnitName = Literal["cards", "library", "workspace", "analysis"]
@@ -24,14 +25,22 @@ class ArchiveModel(BaseModel):
 
 class BranchBuildIdentity(ArchiveModel):
     kind: Literal["branch"]
-    branch: str
-    commit: str
+    branch: str = Field(min_length=1)
+    commit: str = Field(pattern=r"^(?:[0-9a-f]{40}|[0-9a-f]{64})$")
     dirty: bool
+
+    @model_validator(mode="after")
+    def valid_branch_name(self) -> "BranchBuildIdentity":
+        if self.branch.strip() != self.branch or any(
+            character in self.branch for character in "\\r\\n"
+        ):
+            raise ValueError("branch must be a non-empty, unpadded single line")
+        return self
 
 
 class DetachedBuildIdentity(ArchiveModel):
     kind: Literal["detached"]
-    commit: str
+    commit: str = Field(pattern=r"^(?:[0-9a-f]{40}|[0-9a-f]{64})$")
     dirty: bool
 
 
@@ -210,13 +219,23 @@ class WorkspaceDocumentSnapshot(ArchiveModel):
 
 class AnalysisBundleSnapshot(ArchiveModel):
     board_id: UUID
-    scheme: str
+    scheme: str = Field(min_length=1)
     payload_path: str
-    record_count: int
-    byte_size: int
+    record_count: int = Field(ge=0)
+    byte_size: int = Field(ge=0)
     format_descriptor: dict | None
-    uncompressed_byte_size: int | None
+    uncompressed_byte_size: int | None = Field(default=None, ge=0)
     updated_at: datetime
+
+    @model_validator(mode="after")
+    def payload_path_identifies_board(self) -> "AnalysisBundleSnapshot":
+        expected = f"units/analysis/{self.board_id}.bin"
+        if self.payload_path != expected:
+            raise ValueError(
+                f"analysis payload path must be {expected!r}, "
+                f"not {self.payload_path!r}"
+            )
+        return self
 
 
 class CardsUnitMetadata(ArchiveModel):
