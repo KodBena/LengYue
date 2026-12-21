@@ -110,7 +110,7 @@ class BackupManifest(ArchiveModel):
     created_at: datetime
     source_code: BuildIdentity
     backend_schema: BackendSchemaIdentity
-    workspace_code_schema_version: int = Field(ge=1)
+    workspace_code_schema_version: int | None = Field(default=None, ge=1)
     workspace_schema_versions: dict[str, int | None]
     units: dict[UnitName, UnitState]
 
