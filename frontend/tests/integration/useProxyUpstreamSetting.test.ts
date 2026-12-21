@@ -26,6 +26,11 @@
  */
 
 import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { captureExpectedDiagnostics } from './expected-console-diagnostics';
+
+captureExpectedDiagnostics([], [], [
+  { kind: 'proxy-upstream-error', message: "command not registered" },
+]);
 
 // `vi.hoisted` because the `vi.mock` factory below is hoisted above
 // this file's own top-level bindings — a plain `const` here would be a
