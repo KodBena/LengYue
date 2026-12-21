@@ -3,13 +3,15 @@ import { spawnSync } from 'node:child_process';
 import { basename } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vite';
-import { BaseSequencer, type TestSpecification } from 'vitest/node';
+import { BaseSequencer } from 'vitest/node';
 import { parseBuildIdentityFromGitObservation } from './src/types/build-identity.ts';
 import type { GitHeadObservation } from './src/types/build-identity';
 import vue from '@vitejs/plugin-vue';
 import { VITEST_PROJECT_NAMES } from './scripts/vitest-project-names.ts';
 
 const intlifyVmDependencies = ['vue-i18n', '@intlify/core-base'];
+
+type TestSpecification = Parameters<BaseSequencer['sort']>[0][number];
 
 const vmTeardownWitnessRanks = new Map<string, number>([
   ['01-arm-deferred-translation.test.ts', 0],
