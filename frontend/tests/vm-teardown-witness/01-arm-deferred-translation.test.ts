@@ -42,15 +42,22 @@ describe('Issue #645: cross-file VM teardown witness', () => {
     expect(Reflect.set(globalThis, VM_SENTINEL_KEY, true)).toBe(true);
 
     let rejectHashRequest: ((reason: Error) => void) | undefined;
-    const hashRequest = new Promise<never>((_resolve, reject) => {
+    const hashRequest = new Promise<void>((_resolve, reject) => {
       rejectHashRequest = reject;
     });
-    const translatedFailure = hashRequest.catch(() => ({
-      // This callback runs in this file's VM, even though file 2 triggers it.
-      // Vitest must already have removed the per-file global sentinel.
-      vmTeardownObserved: !Reflect.has(globalThis, VM_SENTINEL_KEY),
-      translated: i18n.global.t('vmTeardownWitness'),
-    }));
+    const translatedFailure = (async (): Promise<TranslationAfterTeardown> => {
+      try {
+        await hashRequest;
+      } catch {
+        // This continuation runs in this file's VM, even though file 2
+        // triggers it. Vitest must already have removed the global sentinel.
+        return {
+          vmTeardownObserved: !Reflect.has(globalThis, VM_SENTINEL_KEY),
+          translated: i18n.global.t('vmTeardownWitness'),
+        };
+      }
+      throw new Error('The simulated hash request unexpectedly succeeded.');
+    })();
 
     if (rejectHashRequest === undefined) {
       throw new Error('Deferred hash rejection was not initialized.');
