@@ -125,6 +125,28 @@ class BackupManifest(ArchiveModel):
                 f"unknown={sorted(actual - expected)}"
             )
         seen_paths: set[str] = set()
+        workspace_state = self.units["workspace"]
+        if isinstance(workspace_state, IncludedUnit):
+            if self.workspace_code_schema_version is None:
+                raise ValueError(
+                    "included Workspace requires workspace_code_schema_version"
+                )
+        else:
+            if self.workspace_code_schema_version is not None:
+                raise ValueError(
+                    "excluded Workspace must not claim a workspace code schema version"
+                )
+            if self.workspace_schema_versions:
+                raise ValueError(
+                    "excluded Workspace must not declare document schema versions"
+                )
+
+        if any(
+            version is not None and version < 1
+            for version in self.workspace_schema_versions.values()
+        ):
+            raise ValueError("workspace document schema versions must be positive")
+
         for name, state in self.units.items():
             if isinstance(state, IncludedUnit):
                 for entry in state.entries:
