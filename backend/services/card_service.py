@@ -52,6 +52,7 @@ from typing import List, Optional
 from core.config import config
 from domain.auth import UserId
 from domain.card import Card
+from domain.card_source import BranchCardSourceLink, LibraryCardSourceLink
 from domain.errors import (
     BatchIndexReferenceError,
     CardBatchTooLargeError,
@@ -266,15 +267,24 @@ class CardService:
                     raw_content=raw_content,
                 )
 
-        # 5. Link the card into its lineage. The caller has already
-        # ensured exactly one of parent_card_id / game_source_id is
-        # set; the schema's CheckConstraint is the database-level
-        # belt-and-braces. Step 0 ensured the parent belongs to the
-        # tenant.
+        # 5. Translate the validated API fields into the closed
+        # repository source union. The Port cannot express both/neither
+        # states, and the parent ownership check above applies to branches.
+        if parent_card_id is not None and game_source_id is None:
+            source = BranchCardSourceLink(
+                kind="branch", parent_card_id=parent_card_id,
+            )
+        elif parent_card_id is None and game_source_id is not None:
+            source = LibraryCardSourceLink(
+                kind="library_root", game_source_id=game_source_id,
+            )
+        else:
+            raise InvalidInputError(
+                "A card source must be exactly one branch parent or library root"
+            )
         await self.repository.link_source(
             card_id=new_card_id,
-            parent_card_id=parent_card_id,
-            game_source_id=game_source_id,
+            source=source,
         )
 
         # 6. Attach tags (no-op if empty). The batched 4-round-trip
