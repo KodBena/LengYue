@@ -20,12 +20,10 @@
  * Extending coverage to the Advanced Registry tab is a natural future
  * pass, not folded in here (minimal-touch, ADR-0004).
  *
- * An unmapped path's fallback is the raw key itself, fed straight to
- * `$t(...)` at the call site (`RegistryEditor.vue`'s `labelKey`) — the
- * app's own `i18n/index.ts` already turns an unresolvable `$t` key into
- * exactly the "show the raw text AND log it" loud fallback ADR-0002
- * asks for (`missingWarn: true`), so no second dedup/warn mechanism is
- * minted here.
+ * An unmapped path is not a missing translation: it is the intentional
+ * raw registry-key fallback. RegistryEditor invokes i18n only for mapped
+ * catalogue keys, so a genuinely missing mapped message still reaches
+ * vue-i18n's required-translation warning path.
  *
  * License: Public Domain (The Unlicense)
  */
@@ -33,7 +31,9 @@
 /** Dot-joined path (relative to the RegistryEditor's mount root) → i18n
  *  key. Values live in `src/locales/en.json` (and siblings) under the
  *  `registry.label.*` namespace. */
-export const PATH_LABELS: Readonly<Record<string, string>> = {
+export type RegistryLabelKey = `registry.label.${string}`;
+
+export const PATH_LABELS: Readonly<Record<string, RegistryLabelKey>> = {
   activeTab:                              'registry.label.activeTab',
   lytPresence:                            'registry.label.lytPresence',
   'lytPresence.boardRail':                'registry.label.boardRail',

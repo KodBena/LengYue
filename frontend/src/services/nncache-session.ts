@@ -515,7 +515,9 @@ async function prewarmFromParent(parent: ParentSource): Promise<PrewarmOutcome> 
 function logPrewarm(outcome: PrewarmOutcome): void {
   switch (outcome.kind) {
     case 'skipped':
-      console.info('[nncache-session] parent prewarm skipped:', outcome.reason);
+      if (outcome.reason !== 'no-parent') {
+        console.info('[nncache-session] parent prewarm skipped:', outcome.reason);
+      }
       return;
     case 'failed':
       console.warn('[nncache-session] parent prewarm failed (child attaches normally):', outcome.message);
