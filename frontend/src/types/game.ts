@@ -4,7 +4,7 @@
  * The game domain module: Go value objects (Point / Move /
  * GameMetadata / NodeDelta), the game-tree state containers
  * (GameNode / BoardState and the play-vs-engine session types), and
- * the game-coupled brands (`NodeId`, `BranchKey`, `StoneColor`, `ColorMoveIndex`,
+ * the game-coupled brands (`NodeId`, `StoneColor`, `ColorMoveIndex`,
  * `PlyIndex`). Deliberately one module per ADR-0003's fork sizing: a
  * domain fork replaces this module wholesale while `types/ids.ts`
  * (the agnostic identity brands) survives. Carved from the
@@ -25,14 +25,6 @@ import type { BranchRangeKey } from '../composables/analysis/branch-range-key';
 // ── Game-coupled brands ───────────────────────────────────────────────────────
 
 export type NodeId = Brand<string, 'NodeId'>;
-/**
- * Identity of one directed game-tree branch (parent → child), not of a
- * branch point. The two endpoints are the complete dependency set: visibility
- * depends on which child edge is revealed, not merely on its parent fork.
- * Sole runtime construction site: treeBranchKey in
- * composables/forest/useTreeExpansion.ts.
- */
-export type BranchKey = Brand<string, 'BranchKey'>;
 
 // Stone-sprite cache key — the canvas thumbnail renderer's shared sprite
 // store (`composables/cards/thumbnail-render-resources.ts`; sole factory
