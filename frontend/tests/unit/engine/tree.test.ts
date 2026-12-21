@@ -27,7 +27,7 @@ function makeNode(id: string, parent: string | null, children: readonly string[]
 }
 
 function makeGraph(
-  entries: readonly (readonly [string, string | null, readonly string[]?])[],
+  entries: readonly (readonly [string, string | null, children?: readonly string[]])[],
 ): Record<NodeId, GameNode> {
   const nodes: Record<NodeId, GameNode> = {};
   for (const [id, parent, children = []] of entries) {
