@@ -448,6 +448,8 @@ async def restore_archive(
         manifest = verify_archive(archive)
         available = included_units(manifest)
         selected = _selected_units(selected_values) if selected_values else available
+        if not selected:
+            raise ValueError("archive contains no included persistence units")
         missing = selected - available
         if missing:
             raise ValueError(f"archive omits requested units: {sorted(missing)}")
