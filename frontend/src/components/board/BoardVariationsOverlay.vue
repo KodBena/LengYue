@@ -102,6 +102,7 @@ const props = defineProps<{
 // fallback can't fire, so the steady-state cost is zero outside
 // the (letters-mode AND suggestions-on) case.
 const { suggestions } = useMoveSuggestions(
+  () => props.state.id,
   () => props.state.currentNodeId,
   () => props.analysisViewContext,
 );

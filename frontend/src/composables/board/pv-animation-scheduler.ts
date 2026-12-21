@@ -23,6 +23,8 @@ export interface PvAnimationScheduler {
   clear(): void;
   pause(): PausedPvAction[];
   resume(paused: readonly PausedPvAction[]): void;
+  /** Permanently closes this scheduler and invalidates every pending action. */
+  dispose(): void;
 }
 
 export interface PvWindowSchedule {
@@ -40,16 +42,19 @@ interface PendingPvAction {
 
 export function createPvAnimationScheduler(): PvAnimationScheduler {
   const pending = new Set<PendingPvAction>();
+  let disposed = false;
 
   function schedule(
     action: () => void,
     delayMs: number,
     phase: PvAnimationPhase = 'timeline',
   ): void {
+    if (disposed) return;
     const dueAt = performance.now() + delayMs;
     let task!: PendingPvAction;
     const handle = setTimeout(() => {
       pending.delete(task);
+      if (disposed) return;
       action();
     }, delayMs);
     task = { handle, dueAt, phase, action };
@@ -62,6 +67,7 @@ export function createPvAnimationScheduler(): PvAnimationScheduler {
   }
 
   function pause(): PausedPvAction[] {
+    if (disposed) return [];
     const now = performance.now();
     const paused = [...pending].map(task => ({
       remainingMs: Math.max(0, task.dueAt - now),
@@ -73,10 +79,17 @@ export function createPvAnimationScheduler(): PvAnimationScheduler {
   }
 
   function resume(paused: readonly PausedPvAction[]): void {
+    if (disposed) return;
     paused.forEach(({ remainingMs, phase, action }) => schedule(action, remainingMs, phase));
   }
 
-  return { schedule, clear, pause, resume };
+  function dispose(): void {
+    if (disposed) return;
+    disposed = true;
+    clear();
+  }
+
+  return { schedule, clear, pause, resume, dispose };
 }
 
 export function schedulePvWindow(

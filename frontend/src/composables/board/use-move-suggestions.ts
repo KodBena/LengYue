@@ -7,11 +7,17 @@ import { computed } from 'vue';
 import { ledger } from '../../state/analysis-ledger';
 import { store } from '../../store';
 import type { RawAnalysis } from '../../engine/katago/types';
-import type { BoardAnalysisViewContext, StoneColor, NodeId } from '../../types';
-import { 
-  BEST_MOVE_COLOR, 
-  getIntensityColor, 
-  CLUSTER_PALETTES 
+import type {
+  BoardAnalysisViewContext,
+  BoardId,
+  NodeId,
+  ReadyBoardAnalysisViewContext,
+  StoneColor,
+} from '../../types';
+import {
+  BEST_MOVE_COLOR,
+  getIntensityColor,
+  CLUSTER_PALETTES,
 } from '../../engine/suggestion-colors';
 import { groupMovesByCluster } from '../../engine/analysis/clustering';
 import type { PvMove } from './use-pv-animation';
@@ -39,6 +45,7 @@ const _visitsCompactFormatter = new Intl.NumberFormat('en', {
 // Exported: `BoardDeltaAnnotation.vue` (the delta+visits board overlay,
 // wiki Wanted #7) reuses this for its own visit-count label rather than
 // duplicating the Intl.NumberFormat setup.
+
 export function formatVisitsCompact(visits: number): string {
   return _visitsCompactFormatter.format(visits);
 }
@@ -48,11 +55,12 @@ export function gtpToBoard(gtp: string): { x: number; y: number } | null {
   const letter = gtp[0].toUpperCase();
   const col = GTP_ALPHABET.indexOf(letter);
   if (col === -1) return null;
-  const row = parseInt(gtp.slice(1), 10) - 1; 
+  const row = parseInt(gtp.slice(1), 10) - 1;
   if (isNaN(row) || row < 0) return null;
   return { x: col, y: row };
 }
 
+/** A rendered move suggestion. Packet positions are deliberately not exposed. */
 export interface SuggestionDisk {
   x: number;
   y: number;
@@ -60,31 +68,52 @@ export interface SuggestionDisk {
   isBest: boolean;
   winrateLabel: string;
   scoreLabel: string;
-  moveIndex: number;
   clusterColor?: string;
   clusterId?: string | number;
 }
 
 /**
- * `getNodeId` is typed as `() => NodeId | null` — `NodeId` because every
- * call site with a real position produces NodeIds (they come from
- * `currentNodeId` on the active board, or from the variation path), the
- * loose `string` return type this replaced was a signature lie; `| null`
- * because `PreviewBoardPanel.vue` (mandate addendum item 2) is a
- * genuinely optional caller — `activeBoard` can itself be null (no board
- * open), and there is no honest NodeId to hand back in that case. `null`
- * short-circuits `packet` to "no analysis" below rather than forcing a
- * synthetic placeholder NodeId into the ledger lookup.
+ * Stable identity of one hovered suggestion. The exact ready view-context
+ * object, board, and node fence this target to the analysis source from which
+ * it was selected. Coordinates identify the move across packet reordering.
+ */
+export interface SuggestionTarget {
+  readonly context: ReadyBoardAnalysisViewContext;
+  readonly nodeId: NodeId;
+  readonly x: number;
+  readonly y: number;
+}
+
+interface IndexedSuggestion {
+  readonly suggestion: SuggestionDisk;
+  /** Private to this resolver; never crosses the composable boundary. */
+  readonly packetIndex: number;
+}
+
+/**
+ * Projects raw analysis into move suggestions and owns the only translation
+ * from stable suggestion identity to the current packet's transient position.
+ * A target is valid only for the same board, analysis-view object, and node
+ * that minted it, and only while its coordinate is still rendered.
  */
 export function useMoveSuggestions(
+  getBoardId: () => BoardId | null,
   getNodeId: () => NodeId | null,
   getBoardAnalysisViewContext: () => BoardAnalysisViewContext,
 ) {
+  const readyContext = computed<ReadyBoardAnalysisViewContext | null>(() => {
+    const boardId = getBoardId();
+    const context = getBoardAnalysisViewContext();
+    return boardId !== null && context.kind === 'ready' && context.boardId === boardId
+      ? context
+      : null;
+  });
+
   const packet = computed<RawAnalysis | null>(() => {
     const nodeId = getNodeId();
-    if (nodeId === null) return null;
-    const context = getBoardAnalysisViewContext();
-    return context.kind === 'ready' ? ledger.getRaw(context.rawKey, nodeId) : null;
+    const context = readyContext.value;
+    if (nodeId === null || context === null) return null;
+    return ledger.getRaw(context.rawKey, nodeId);
   });
 
   const compiledFilter = computed(() => {
@@ -94,89 +123,143 @@ export function useMoveSuggestions(
       return new Function('move', 'root', 'ui', `return ${exprString};`);
     } catch (err) {
       console.error('[MoveFilter] Failed to compile expression:', err);
-      return () => true; 
+      return () => true;
     }
   });
 
-  const suggestions = computed<SuggestionDisk[]>(() => {
-    const p = packet.value;
-    // The wire-type declares `moveInfos` as required, but the proxy can
-    // deliver packets where the field is absent (early/intermediate
-    // packets, enrichment-only updates that the ledger merges in).
-    // Guard defensively here — tightening the wire type to mark
-    // `moveInfos?:` and propagating the optional through all consumers
-    // is the type-honest fix and is post-release work.
-    if (!p || !p.moveInfos || p.moveInfos.length === 0) return [];
+  const indexedSuggestions = computed<IndexedSuggestion[]>(() => {
+    const currentPacket = packet.value;
+    // The wire-type declares moveInfos as required, but the proxy can deliver
+    // packets where the field is absent (early/intermediate packets,
+    // enrichment-only updates that the ledger merges in).
+    if (!currentPacket?.moveInfos?.length) return [];
 
     const filterFn = compiledFilter.value;
     const uiContext = { threshold: store.session.ui.moveFilterThreshold };
+    const visibleMoves = currentPacket.moveInfos
+      .map((info, packetIndex) => ({ info, packetIndex }))
+      .filter(({ info }) => {
+        try {
+          return filterFn(info, currentPacket.rootInfo, uiContext);
+        } catch {
+          return false;
+        }
+      });
 
-    // 1. First Pass: Filter visible moves
-    const visibleMoves = p.moveInfos.map((info, moveIndex) => ({ info, moveIndex })).filter(({ info }) => {
-      try { return filterFn(info, p.rootInfo, uiContext); } catch { return false; }
-    });
-
-    // 2. Identify Multi-Tenant Clusters (Transpositions)
-    const clusters = groupMovesByCluster(visibleMoves.map(m => m.info));
-    const multiTenantIds = Array.from(clusters.entries()).filter(([_, moves]) => moves.length > 1).map(([id]) => id);
+    const clusters = groupMovesByCluster(visibleMoves.map(move => move.info));
+    const multiTenantIds = Array.from(clusters.entries())
+      .filter(([, moves]) => moves.length > 1)
+      .map(([id]) => id);
 
     const clusterColorMap = new Map<string, string>();
     const numClusters = multiTenantIds.length;
     if (numClusters > 0) {
       const paletteKey = numClusters === 1 ? 2 : Math.min(numClusters, 16);
       const palette = CLUSTER_PALETTES[paletteKey];
-      multiTenantIds.forEach((cid, index) => {
-        clusterColorMap.set(cid, palette[index % palette.length]);
+      multiTenantIds.forEach((clusterId, index) => {
+        clusterColorMap.set(clusterId, palette[index % palette.length]);
       });
     }
 
-    // ─── 3. NEW: Normalized Intensity Calculation ───────────────────────────
-    // We find the max visits among moves that are NOT the best move (order != 0).
-    // This allows the color gradient to use its full range on the "runners up".
-    const nonBestMoves = visibleMoves.filter(m => m.info.order !== 0);
-    const maxNonBestVisits = nonBestMoves.length > 0 
-      ? Math.max(...nonBestMoves.map(m => m.info.visits))
+    const nonBestMoves = visibleMoves.filter(move => move.info.order !== 0);
+    const maxNonBestVisits = nonBestMoves.length > 0
+      ? Math.max(...nonBestMoves.map(move => move.info.visits))
       : 0;
-    // ───────────────────────────────────────────────────────────────────────
 
-    // 4. Final Pass: Map to UI Disks
-    return visibleMoves.flatMap(({ info, moveIndex }) => {
+    return visibleMoves.flatMap(({ info, packetIndex }) => {
       const coords = gtpToBoard(info.move);
       if (!coords) return [];
 
       const isBest = info.order === 0;
-      
-      // Calculate 'z' (normalized visit ratio)
       let z = 0;
       if (!isBest && maxNonBestVisits > 0) {
         z = info.visits / maxNonBestVisits;
       }
 
       const color = isBest ? BEST_MOVE_COLOR : getIntensityColor.value(z);
-
       const winrateLabel = formatVisitsCompact(info.visits);
       const scoreLabel = (info.scoreLead >= 0 ? '+' : '') + info.scoreLead.toFixed(1);
-      const clusterColor = info.clusterId !== undefined ? clusterColorMap.get(String(info.clusterId)) : undefined;
+      const clusterColor = info.clusterId !== undefined
+        ? clusterColorMap.get(String(info.clusterId))
+        : undefined;
 
-      return [{ ...coords, color, isBest, winrateLabel, scoreLabel, moveIndex, clusterColor, clusterId: info.clusterId }];
+      return [{
+        suggestion: {
+          ...coords,
+          color,
+          isBest,
+          winrateLabel,
+          scoreLabel,
+          clusterColor,
+          clusterId: info.clusterId,
+        },
+        packetIndex,
+      }];
     });
   });
 
-  function buildPvMoves(moveIndex: number): PvMove[] {
-    const p = packet.value;
-    if (!p || !p.moveInfos || !p.rootInfo) return [];
-    const info = p.moveInfos[moveIndex];
+  const suggestions = computed<SuggestionDisk[]>(() =>
+    indexedSuggestions.value.map(({ suggestion }) => suggestion),
+  );
+
+  function resolveIndexedSuggestion(target: SuggestionTarget): IndexedSuggestion | null {
+    const context = readyContext.value;
+    const nodeId = getNodeId();
+    if (context === null || context !== target.context || nodeId !== target.nodeId) return null;
+
+    // Identity and current packet position are resolved together from the same
+    // current projection; no consumer can retain an index across packet swaps.
+    return indexedSuggestions.value.find(({ suggestion }) =>
+      suggestion.x === target.x && suggestion.y === target.y,
+    ) ?? null;
+  }
+
+  function createSuggestionTarget(
+    suggestion: Pick<SuggestionDisk, 'x' | 'y'>,
+  ): SuggestionTarget | null {
+    const context = readyContext.value;
+    const nodeId = getNodeId();
+    if (context === null || nodeId === null) return null;
+
+    const target: SuggestionTarget = {
+      context,
+      nodeId,
+      x: suggestion.x,
+      y: suggestion.y,
+    };
+    return resolveIndexedSuggestion(target) === null ? null : target;
+  }
+
+  function resolveSuggestion(target: SuggestionTarget): SuggestionDisk | null {
+    return resolveIndexedSuggestion(target)?.suggestion ?? null;
+  }
+
+  function buildPvMoves(target: SuggestionTarget): PvMove[] {
+    const resolved = resolveIndexedSuggestion(target);
+    const currentPacket = packet.value;
+    if (resolved === null || !currentPacket?.rootInfo) return [];
+
+    const info = currentPacket.moveInfos?.[resolved.packetIndex];
     if (!info?.pv?.length) return [];
-    const firstPlayer = p.rootInfo.currentPlayer;
+
+    const firstPlayer = currentPacket.rootInfo.currentPlayer;
     const moves: PvMove[] = [];
     for (let i = 0; i < info.pv.length; i++) {
       const coords = gtpToBoard(info.pv[i]);
-      if (!coords) continue; 
-      const color: StoneColor = i % 2 === 0 ? firstPlayer : (firstPlayer === 'B' ? 'W' : 'B');
+      if (!coords) continue;
+      const color: StoneColor = i % 2 === 0
+        ? firstPlayer
+        : (firstPlayer === 'B' ? 'W' : 'B');
       moves.push({ ...coords, color, moveNumber: i + 1 });
     }
     return moves;
   }
 
-  return { suggestions, packet, buildPvMoves };
+  return {
+    suggestions,
+    packet,
+    createSuggestionTarget,
+    resolveSuggestion,
+    buildPvMoves,
+  };
 }

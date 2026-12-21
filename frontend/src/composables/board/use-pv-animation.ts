@@ -142,6 +142,7 @@ export function usePvAnimation(getConfig: () => PvConfig | undefined = () => und
   // ── Helpers ──────────────────────────────────────────────────────────────────
 
   function setVisible(moveNumber: number, value: boolean): void {
+    if (playbackState.value.kind === 'disposed') return;
     const next = new Set(visible.value);
     if (value) next.add(moveNumber); else next.delete(moveNumber);
     visible.value = next;
@@ -157,6 +158,7 @@ export function usePvAnimation(getConfig: () => PvConfig | undefined = () => und
   // ── Public API ─────────────────────────────────────────────────────────────
 
   function startPv(moves: PvMove[]): void {
+    if (playbackState.value.kind === 'disposed') return;
     const priorManual = playbackState.value.kind === 'manual'
       ? playbackState.value
       : null;
@@ -231,6 +233,7 @@ export function usePvAnimation(getConfig: () => PvConfig | undefined = () => und
   }
 
   function beginManualPreview(): void {
+    if (playbackState.value.kind === 'disposed') return;
     if (pvMoves.value.length === 0 || playbackState.value.kind === 'manual') return;
 
     // Instant mode has already shown the entire line, so Shift-entry itself
@@ -259,11 +262,25 @@ export function usePvAnimation(getConfig: () => PvConfig | undefined = () => und
   }
 
   function stopPv(): void {
+    if (playbackState.value.kind === 'disposed') return;
     scheduler.clear();
     playbackState.value = { kind: 'following' };
     // Opacity swap to 0 is instant (no CSS transition to wait for), so
     // both the visibility clear and the DOM release happen in the same
     // tick — nothing left to stage across.
+    visible.value = new Set();
+    pvMoves.value = [];
+  }
+
+  /**
+   * Terminal owner-disposal transition. Unlike stopPv, this cannot be followed
+   * by a manual-preview unmount hook resuming paused deadlines: the playback
+   * state and scheduler both become permanently disposed.
+   */
+  function dispose(): void {
+    if (playbackState.value.kind === 'disposed') return;
+    playbackState.value = { kind: 'disposed' };
+    scheduler.dispose();
     visible.value = new Set();
     pvMoves.value = [];
   }
@@ -287,7 +304,7 @@ export function usePvAnimation(getConfig: () => PvConfig | undefined = () => und
     });
   });
 
-  onUnmounted(scheduler.clear);
+  onUnmounted(dispose);
 
   return {
     startPv,
@@ -298,5 +315,6 @@ export function usePvAnimation(getConfig: () => PvConfig | undefined = () => und
     beginManualPreview,
     stepManualPreview,
     endManualPreview,
+    dispose,
   };
 }

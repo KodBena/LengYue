@@ -44,6 +44,8 @@ export interface PvStoneDisplay extends PvMove {
 export interface PvAnimationController extends PvManualPreviewPort {
   readonly startPv: (moves: PvMove[]) => void;
   readonly stopPv: () => void;
+  /** Terminally dispose this playback owner; later commands cannot restart it. */
+  readonly dispose: () => void;
   readonly displayStones: ComputedRef<PvStoneDisplay[]>;
   readonly cfg: Readonly<PvAnimationSettings>;
 }

@@ -79,20 +79,14 @@ const currentMoveNumber = computed(() => {
 // root's AB/AW properties have no `move` event and aren't included.
 // Returned undefined (not empty object) when the toggle is off so
 // BoardDisplay's v-if cleanly skips the render branch.
-// Tracks whether MoveSuggestions is currently previewing a PV
-// (the user is hovering a suggestion). Used to suppress two
-// overlays that describe the *real* game-tree state while a
-// hypothetical PV preview is up, since both would conflict with
-// the PV's own mental frame: the move-number annotation on actual
-// played stones (`moveNumbersByCoord`, below) and
-// `BoardVariationsOverlay`'s dashed visited-move/next-move rings
-// (`:suppressed="pvHoverActive"` in the template — consumed at the
-// top of that component's `markers` computed so it stays mounted
-// across the hover transition rather than flickering via
-// unmount/remount). The signal is a derived boolean from
-// MoveSuggestions' `hoveredIndex !== null`, fired on the has-hover
-// ↔ no-hover transition; see that component's `pv-preview-active`
-// emit.
+// Parent-owned mirror of MoveSuggestions' active preview target. Used to
+// suppress two overlays that describe the *real* game-tree state while a
+// hypothetical PV preview is up: move-number annotations on played stones
+// (`moveNumbersByCoord`, below) and `BoardVariationsOverlay`'s dashed
+// visited-move/next-move rings. The child publishes target acquisition/loss
+// and explicitly clears this mirror from its before-unmount lifecycle hook;
+// the parent remains the owner of the suppression state consumed here and
+// by the sibling overlay.
 const pvHoverActive = ref(false);
 
 const moveNumbersByCoord = computed((): Record<string, number> | undefined => {
