@@ -37,7 +37,7 @@ export function captureExpectedDiagnostics(
 
   const errorSpy = vi.spyOn(console, 'error').mockImplementation((...args) => {
     if (args[0] === '[API]' && typeof args[1] === 'string') {
-      const match = /^API ([A-Z]+) (\\S+) → (\\d+):/.exec(args[1]);
+      const match = /^API ([A-Z]+) (\S+) → (\d+):/.exec(args[1]);
       if (match) {
         actualApi.push(`${match[1]} ${match[2]} ${match[3]}`);
         return;
@@ -45,7 +45,7 @@ export function captureExpectedDiagnostics(
     }
 
     if (typeof args[0] === 'string') {
-      const syncMatch = /^\\[Sync\\] (Hydration failed|Failed to save document):$/.exec(args[0]);
+      const syncMatch = /^\[Sync\] (Hydration failed|Failed to save document):$/.exec(args[0]);
       if (syncMatch) {
         actualSync.push(syncMatch[1] as ExpectedSyncDiagnostic);
         return;
