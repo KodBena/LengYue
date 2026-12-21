@@ -26,13 +26,22 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { captureExpectedApiDiagnostics } from './expected-api-diagnostics';
 
-captureExpectedApiDiagnostics([
-  'PUT /documents/user_workspace_01 500',
-  'PUT /documents/user_workspace_01 500',
-  'PUT /documents/user_workspace_01 500',
-  'GET /documents/user_workspace_01 500',
-  'PUT /documents/user_workspace_01 500',
-]);
+captureExpectedApiDiagnostics(
+  [
+    'PUT /documents/user_workspace_01 500',
+    'PUT /documents/user_workspace_01 500',
+    'PUT /documents/user_workspace_01 500',
+    'GET /documents/user_workspace_01 500',
+    'PUT /documents/user_workspace_01 500',
+  ],
+  [
+    'Failed to save document',
+    'Failed to save document',
+    'Failed to save document',
+    'Failed to save document',
+    'Hydration failed',
+  ],
+);
 
 import { flushPromises } from '@vue/test-utils';
 
