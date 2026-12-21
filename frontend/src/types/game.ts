@@ -25,6 +25,14 @@ import type { BranchRangeKey } from '../composables/analysis/branch-range-key';
 // ── Game-coupled brands ───────────────────────────────────────────────────────
 
 export type NodeId = Brand<string, 'NodeId'>;
+/**
+ * Identity of one directed game-tree branch (parent → child), not of a
+ * branch point. The two endpoints are the complete dependency set: visibility
+ * depends on which child edge is revealed, not merely on its parent fork.
+ * Sole runtime construction site: treeBranchKey in
+ * composables/forest/useTreeExpansion.ts.
+ */
+export type BranchKey = Brand<string, 'BranchKey'>;
 
 // Stone-sprite cache key — the canvas thumbnail renderer's shared sprite
 // store (`composables/cards/thumbnail-render-resources.ts`; sole factory
