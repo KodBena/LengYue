@@ -193,6 +193,14 @@ class CardSnapshot(ArchiveModel):
     source: CardSourceSnapshot
     tags: tuple[str, ...]
 
+    @model_validator(mode="after")
+    def unique_nonempty_tags(self) -> "CardSnapshot":
+        if len(set(self.tags)) != len(self.tags):
+            raise ValueError("card tags must be unique")
+        if any(not name.strip() for name in self.tags):
+            raise ValueError("card tags must be non-empty")
+        return self
+
 
 class LibrarySnapshot(ArchiveModel):
     client_game_id: UUID
@@ -211,7 +219,7 @@ class LibrarySnapshot(ArchiveModel):
 
 
 class WorkspaceDocumentSnapshot(ArchiveModel):
-    key: str
+    key: str = Field(min_length=1)
     data: dict[str, Any]
     updated_at: datetime | None
 
