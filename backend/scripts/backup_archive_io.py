@@ -89,7 +89,7 @@ def current_workspace_schema_version(repository_root: Path) -> int:
     if path.is_file():
         content = path.read_text(encoding="utf-8")
         match = re.search(
-            r"CURRENT_SCHEMA_VERSION\\s*(?::\\s*[A-Za-z0-9_<>, ]+)?\\s*=\\s*(\\d+)",
+            r"CURRENT_SCHEMA_VERSION\s*(?::\s*[A-Za-z0-9_<>, ]+)?\s*=\s*(\d+)",
             content,
         )
         if match is None:
