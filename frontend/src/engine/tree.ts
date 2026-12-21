@@ -29,16 +29,13 @@ export interface LayoutResult {
 }
 
 /**
- * Produces a filtered view of the node graph.
- * 
- * NEW SEMANTICS:
- * 1. The first child (index 0) is the "mainline" and is ALWAYS visible.
- * 2. Subsequent children (index 1..N) are "variations" and are only visible 
- *    if `isExpanded(nodeId)` is true.
+ * Produces the visible node graph. The first child (index 0) is the
+ * always-visible mainline; every later child is an independently visible
+ * variation edge keyed by both its parent and child identities.
  */
 export function filterToExpandedSubtree(
   nodes: Record<NodeId, GameNode>,
-  isExpanded: (nodeId: NodeId) => boolean,
+  isBranchRevealed: (parentId: NodeId, childId: NodeId) => boolean,
   rootId: NodeId,
 ): Record<NodeId, GameNode> {
   const result: Record<NodeId, GameNode> = {};
@@ -47,29 +44,19 @@ export function filterToExpandedSubtree(
     const node = nodes[nodeId];
     if (!node) return;
 
-    if (node.children.length <= 1) {
-      // No siblings to hide, just pass through
-      result[nodeId] = node;
-    } else {
-      const showVariations = isExpanded(nodeId);
-      if (showVariations) {
-        result[nodeId] = node;
-      } else {
-        // Prune everything except the mainline child
-        result[nodeId] = { ...node, children: [node.children[0]] };
-      }
-    }
+    const visibleChildren = node.children.filter(
+      (childId, index) => index === 0 || isBranchRevealed(nodeId, childId),
+    );
+    result[nodeId] = visibleChildren.length === node.children.length
+      ? node
+      : { ...node, children: visibleChildren };
 
-    // Recursively visit only the children that survived the filter
-    for (const childId of result[nodeId].children) {
-      visit(childId);
-    }
+    for (const childId of visibleChildren) visit(childId);
   }
 
   visit(rootId);
   return result;
 }
-
 /**
  * Standard grid layout algorithm.
  * gy = depth from root (primary axis)
