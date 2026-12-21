@@ -259,12 +259,12 @@ describe('TreeWidget — default-allocation content-demand budget (no false-posi
     // (isBranching is structural, not expansion-state-gated — see the
     // template). At default (collapsed) allocation `B[pp]`'s own
     // variation (`W[kk]`) is pruned out of the laid-out node set
-    // entirely (`filterToExpandedSubtree`), so DFS `assign()` order over
+    // entirely (`filterToExpandedSubtree`), so relative-layout materialisation order over
     // what's ACTUALLY visible is: root, pd, W[dp], B[pp], W[jj] (mainline
     // only), W[dd], B[fc], W[cf], W[nc] — putting B[pp]'s own toggle (on
     // W[jj], its mainline child) second in document order. Index 0
     // (pd's toggle) and index 2 (B[fc]'s toggle) are both already
-    // expanded (ensureVisible's ancestor reveal); clicking either would
+    // fully expanded (ensureVisible revealed the edge); clicking either would
     // COLLAPSE and shrink cols, the opposite of what this test
     // exercises.
     const toggleGroups = wrapper.findAll('.toggle-group');
