@@ -30,7 +30,7 @@
 /** Dot-joined path (relative to the RegistryEditor's mount root) → i18n
  *  key. Values live in `src/locales/en.json` (and siblings) under the
  *  `registry.label.*` namespace. */
-export const PATH_LABELS = {
+const PATH_LABELS_SOURCE = {
   activeTab:                              'registry.label.activeTab',
   lytPresence:                            'registry.label.lytPresence',
   'lytPresence.boardRail':                'registry.label.boardRail',
@@ -76,7 +76,8 @@ export const PATH_LABELS = {
   showGhostStone:                         'registry.label.showGhostStone',
 } as const satisfies Readonly<Record<string, `registry.label.${string}`>>;
 
-export type RegistryLabelKey = (typeof PATH_LABELS)[keyof typeof PATH_LABELS];
+export type RegistryLabelKey = (typeof PATH_LABELS_SOURCE)[keyof typeof PATH_LABELS_SOURCE];
+export const PATH_LABELS: Readonly<Record<string, RegistryLabelKey>> = PATH_LABELS_SOURCE;
 
 export type RegistryLabelResolution =
   | { readonly kind: 'catalogued'; readonly translationKey: RegistryLabelKey }
