@@ -359,7 +359,7 @@ frontend/src/
 │   │   ├── useForestBrowsePolicy.ts   [B2]  Forest-Directory selection → fetch-behaviour dispatcher.
 │   │   ├── useForestStats.ts          [B2]  Effectful boundary for the Browse forest's data source (getForestStats); ForestDirectory reads its roots through this rather than the backend singleton.
 │   │   ├── useForestNavigation.ts     [B2]  Tree-shaping for the file-manager-style navigator (games → roots).
-│   │   ├── useTreeExpansion.ts        [B2]  Variation-hiding expansion state; enforces "current-always-visible" invariant.
+│   │   ├── useTreeExpansion.ts        [B2]  Per-edge variation visibility; cursor reveal is path-local and explicit fork toggles remain aggregate.
 │   │   ├── useTreeLayout.ts           [B2]  Pluggable tree-layout composable (watchEffect-driven).
 │   │   └── tree-review-marker.ts      [B2]  Pure `isReviewStartNode` derivation for TreeWidget's review-start marker ring (sourced from `useReviewSession.startingNodeId`, zero I/O).
 │   │
@@ -413,7 +413,7 @@ frontend/src/
 │   ├── sgf-loader.ts                  [B3]  SGF parser → GameNode forest. Root turn seeded from getInitialPlayer (PL[W] override for a handicap board; defaults 'B').
 │   ├── sgf-writer.ts                  [B3]  GameNode forest → SGF serialisation.
 │   ├── suggestion-colors.ts           [B3]  Pure colour utilities for move-suggestion overlays.
-│   ├── tree.ts                        [B2]  Generic grid-based tree layout + tree-graph transforms.
+│   ├── tree.ts                        [B2]  Go-tree visibility filter keyed by directed branch edges + compact occupied-track layout.
 │   ├── util.ts                        [B3]  Board / SGF coord helpers (toGtp + its inverse fromGtp — the GTP/KataGo-coordinate parser the setup-wizard demo loader replays moves through, throws loudly on an unrecognized/out-of-range coordinate); active-variation traversal; game-name resolution ladder; getRulesetResolution (RU-property accessor, parallel to getKomi/getBoardSize); getInitialPlayer (PL-property accessor — root player-to-move, handicap-aware); collectSubtreeIds (BFS subtree walk — the setup toolkit's thumbnail-invalidation obligation). (Domain-free generateUUID / updateRegistry re-homed to lib/utils.ts 2026-06-10.)
 │   │
 │   ├── analysis/
