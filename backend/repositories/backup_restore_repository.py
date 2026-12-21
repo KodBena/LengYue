@@ -256,17 +256,24 @@ async def restore_library(
         session, user_id, cards=False, library=True,
     )
 
-    existing_links: list[tuple[int, UUID]] = []
+    existing_links: list[tuple[int, UUID, bool]] = []
     if not cards_are_being_restored:
         rows = (await session.execute(
-            select(card_source.c.card_id, game_source.c.client_game_id)
+            select(
+                card_source.c.card_id,
+                game_source.c.client_game_id,
+                card_source.c.is_primary_source,
+            )
             .select_from(
                 card_source.join(card, card_source.c.card_id == card.c.id)
                 .join(game_source, card_source.c.game_source_id == game_source.c.id)
             )
             .where(card.c.user_id == user_id)
         )).all()
-        existing_links = [(int(row.card_id), row.client_game_id) for row in rows]
+        existing_links = [
+            (int(row.card_id), row.client_game_id, row.is_primary_source)
+            for row in rows
+        ]
 
     # FK enforcement applies ON DELETE SET NULL to current root links.
     await session.execute(delete(game_source).where(game_source.c.user_id == user_id))
@@ -288,14 +295,14 @@ async def restore_library(
         game_ids[item.client_game_id] = int(result.scalar_one())
 
     if not cards_are_being_restored:
-        for card_id, client_game_id in existing_links:
+        for card_id, client_game_id, is_primary_source in existing_links:
             new_game_id = game_ids.get(client_game_id)
             if new_game_id is not None:
                 await session.execute(
                     update(card_source).where(card_source.c.card_id == card_id)
                     .values(
                         card_source_id=None, game_source_id=new_game_id,
-                        is_primary_source=True,
+                        is_primary_source=is_primary_source,
                     )
                 )
 
