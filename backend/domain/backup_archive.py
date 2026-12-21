@@ -6,12 +6,11 @@ translate database-local identifiers into stable archive references.
 """
 from __future__ import annotations
 
+from datetime import datetime
 import hashlib
 from pathlib import PurePosixPath
-from typing import Annotated, Literal, Union
+from typing import Any, Annotated, Literal, Union
 from uuid import UUID
-
-from datetime import datetime
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
@@ -46,7 +45,7 @@ class DetachedBuildIdentity(ArchiveModel):
 
 class UnknownBuildIdentity(ArchiveModel):
     kind: Literal["unknown"]
-    reason: str
+    reason: str = Field(min_length=1)
 
 
 BuildIdentity = Annotated[
@@ -57,12 +56,12 @@ BuildIdentity = Annotated[
 
 class AlembicSchemaIdentity(ArchiveModel):
     kind: Literal["alembic"]
-    revision: str
+    revision: str = Field(min_length=1)
 
 
 class UnversionedSchemaIdentity(ArchiveModel):
     kind: Literal["unversioned"]
-    reason: str
+    reason: str = Field(min_length=1)
 
 
 BackendSchemaIdentity = Annotated[
@@ -188,7 +187,7 @@ class CardSnapshot(ArchiveModel):
     num_reviews: int | None
     suspended: bool | None
     creation_date: datetime | None
-    grading_parameter: dict | None
+    grading_parameter: dict[str, Any] | None
     position: PositionSnapshot | None
     display_ordinal: int
     source: CardSourceSnapshot
@@ -207,13 +206,13 @@ class LibrarySnapshot(ArchiveModel):
     result: str | None
     ruleset: str | None
     board_size: int | None
-    metadata_extra: dict | None
+    metadata_extra: dict[str, Any] | None
     display_ordinal: int
 
 
 class WorkspaceDocumentSnapshot(ArchiveModel):
     key: str
-    data: dict
+    data: dict[str, Any]
     updated_at: datetime | None
 
 
@@ -223,7 +222,7 @@ class AnalysisBundleSnapshot(ArchiveModel):
     payload_path: str
     record_count: int = Field(ge=0)
     byte_size: int = Field(ge=0)
-    format_descriptor: dict | None
+    format_descriptor: dict[str, Any] | None
     uncompressed_byte_size: int | None = Field(default=None, ge=0)
     updated_at: datetime
 
