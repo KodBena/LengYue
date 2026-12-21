@@ -77,7 +77,7 @@ const PATH_LABELS_SOURCE = {
 } as const satisfies Readonly<Record<string, `registry.label.${string}`>>;
 
 export type RegistryLabelKey = (typeof PATH_LABELS_SOURCE)[keyof typeof PATH_LABELS_SOURCE];
-export const PATH_LABELS: Readonly<Record<string, RegistryLabelKey>> = PATH_LABELS_SOURCE;
+export const PATH_LABELS: Readonly<Partial<Record<string, RegistryLabelKey>>> = PATH_LABELS_SOURCE;
 
 export type RegistryLabelResolution =
   | { readonly kind: 'catalogued'; readonly translationKey: RegistryLabelKey }
