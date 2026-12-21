@@ -5,7 +5,7 @@
 - **Repository:** `KodBena/LengYue`
 - **Branch:** `fix/611-pv-hover-identity-and-owner-lifecycle`
 - **Base branch / starting revision:** `main` at `aeffb51524415603fcaa9bb445b82effc2b26a8b` (the exact revision inspected by the investigators).
-- **Current implementation revision:** `aeffb51524415603fcaa9bb445b82effc2b26a8b` (no implementation changes yet; the branch currently points at the base).
+- **Current implementation revision:** `fea13639802423d3758bf5fe6da547fc97061f80`.
 - **Issue:** [#611 — PV preview remains visible after its activation region is left](https://github.com/KodBena/LengYue/issues/611).
 - **Investigation records:** [first concordance](https://github.com/KodBena/LengYue/issues/611#issuecomment-7893899750); [post-concordance addendum](https://github.com/KodBena/LengYue/issues/611#issuecomment-7900345911).
 - **Scope:** implement the investigators' settled contract in the frontend only. The defect-class investigation and its ADR-0000 disposition are accepted as discharged; this work does not repeat or revise them.
@@ -13,7 +13,7 @@
 - **Preserve:** instant-mode PV refresh when the same target remains present; packet-local indices must not escape the resolver; do not add generation tokens absent falsifying evidence; retain pointer-event gating; don't change proxy/backend.
 - **Required regression witnesses:** normal leave; removal without a leave event; reorder without target aliasing; a post-leave packet after animation-frame delivery cannot resurrect the preview; manual Shift-preview exit leaves no resumed scheduled action; entering a different suggestion after teardown works; child unmount clears the parent mirror.
 - **Verification constraints:** GitHub connector is the only repository write/read path available in this execution. The container has no working network route to GitHub. Frontend package engine requires Node `^26.0.0`, while the available Node is `v22.16.0`; no local frontend dependency installation or local build/test is claimed. The repository's hosted `.github/workflows/frontend-static-ci.yml` is the authoritative verification path (per `frontend/tests/CLAUDE.md`).
-- **PR:** not opened yet.
+- **PR:** draft PR opening after this worklog update; hosted verification pending.
 
 ## Chronological
 
@@ -32,3 +32,18 @@
 3. Make target disappearance trigger the existing full leave path synchronously and emit `pv-preview-active: false` on component unmount.
 4. Add targeted integration regressions for the obligations above, then inspect the full diff and update this worklog.
 5. Push by fast-forward ref update only, open a PR, and report hosted CI status without claiming unrun local checks.
+
+### 2026-12-21 — implementation and regression coverage
+
+- Added `SuggestionTarget`, carrying the exact `ReadyBoardAnalysisViewContext` object, branded `NodeId`, and board coordinates. The board identity is checked against the context at the composable boundary; unavailable or mismatched contexts refuse to produce suggestions.
+- Reworked `useMoveSuggestions` so its indexed projection is private. The single resolver returns the target's current suggestion and private current-packet position together. Public PV construction now accepts only `SuggestionTarget`; no consumer receives or retains `moveIndex`.
+- Migrated all call sites: `MoveSuggestions.vue`, `BoardVariationsOverlay.vue`, `PreviewBoardPanel.vue`, and the board-context integration test. The preview panel now mints a validated target before building the best-move PV.
+- `MoveSuggestions.vue` stores the target in a `shallowRef` so the exact context reference is preserved. Its synchronous resolution watcher tears down on target loss or node/context change. Teardown exits manual mode before `stopPv` clears the resumed scheduler. The child emits `pv-preview-active: false` from `onBeforeUnmount`, discharging the parent-mirror lifecycle.
+- Added SFC integration regressions for packet reorder without aliasing, node/context invalidation, removal without `mouseleave`, normal leave followed by a later packet, manual-preview exit plus timer cancellation and fresh-target recovery, and parent mirror cleanup on child unmount.
+- Updated the BoardWidget and preview-panel comments to reflect the new target identity and owner-lifecycle contract.
+- **No local executable checks are claimed.** The environment lacks a local repository checkout/dependency install, and the available Node v22.16.0 does not satisfy the frontend's declared Node `^26.0.0` engine. The draft PR's hosted frontend static CI is the verification gate; report its exact result before treating the work as validated.
+- Commit sequence on this branch:
+  - `2d407489463302e29399ca4ae3bc42d520b40325` — initial worklog / branch start.
+  - `b5ddd73a6a0c9001895b4a6e54f0cfbe6d8fe4dd` — typed target resolver and all production/test caller migrations.
+  - `eb30ea1033935d127d66435576229721efe25fc6` — primary SFC regression suite.
+  - `fea13639802423d3758bf5fe6da547fc97061f80` — node/context invalidation witness and lifecycle/ownership comment updates.

@@ -43,10 +43,10 @@
  * field at all and flagged the omission for ratification rather than
  * silently building over it — the commissioner has now filed it as a
  * defect. `boardSnapshot.pv` below reads the SAME analysis source the
- * main board's PV overlay reads: `useMoveSuggestions(getNodeId)`'s
- * `suggestions`/`buildPvMoves`, exactly what `MoveSuggestions.vue` (the
- * main board's own PV renderer) calls — no new engine demand, no new
- * plumbing, a second reader of state that already exists. The BEST
+ * main board's PV overlay reads the same board-scoped suggestion projection
+ * and validated `SuggestionTarget`/`buildPvMoves` boundary that
+ * `MoveSuggestions.vue` uses — no new engine demand or plumbing, just
+ * another reader of state that already exists. The BEST
  * move's PV (`suggestions.find(s => s.isBest)`, `order === 0` in the
  * KataGo wire shape) is the one shown, unconditionally — this panel has
  * no hover surface of its own to select a different suggestion, and
