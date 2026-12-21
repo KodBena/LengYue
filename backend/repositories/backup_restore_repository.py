@@ -83,7 +83,7 @@ async def _set_display_counters(
             next_game_ordinal=next_game_ordinal or 0,
         ))
         return
-    values = {}
+    values: dict[str, int] = {}
     if next_card_ordinal is not None:
         values["next_card_ordinal"] = next_card_ordinal
     if next_game_ordinal is not None:
@@ -99,7 +99,7 @@ async def _set_display_counters(
 async def _reject_cross_tenant_card_dependants(
     session: AsyncSession, user_id: int, *, cards: bool, library: bool,
 ) -> None:
-    clauses = []
+    clauses: list[str] = []
     if cards:
         clauses.append("""
             cs.card_source_id IN (SELECT id FROM card WHERE user_id = :user_id)
@@ -173,6 +173,19 @@ async def restore_cards(
     await _reject_cross_tenant_card_dependants(
         session, user_id, cards=True, library=False,
     )
+    foreign_public_ids = (
+        await session.scalars(
+            select(card.c.public_id).where(
+                card.c.public_id.in_(public_ids),
+                card.c.user_id != user_id,
+            )
+        )
+    ).all()
+    if foreign_public_ids:
+        raise ValueError(
+            "Cards unit contains public_id values already owned by another tenant; "
+            f"sample IDs: {foreign_public_ids[:5]}"
+        )
     await session.execute(delete(card).where(card.c.user_id == user_id))
 
     library_ids = await _library_id_map(session, user_id)
@@ -338,6 +351,9 @@ async def restore_workspace(
     user_id: int,
     snapshots: list[WorkspaceDocumentSnapshot],
 ) -> None:
+    keys = {item.key for item in snapshots}
+    if len(keys) != len(snapshots):
+        raise ValueError("Workspace unit contains duplicate document keys")
     await session.execute(delete(documents).where(documents.c.user_id == user_id))
     for item in snapshots:
         await session.execute(insert(documents).values(
@@ -351,6 +367,9 @@ async def restore_analysis(
     snapshots: list[AnalysisBundleSnapshot],
     read_payload: Callable[[str], bytes],
 ) -> None:
+    board_ids = {item.board_id for item in snapshots}
+    if len(board_ids) != len(snapshots):
+        raise ValueError("Analysis unit contains duplicate board IDs")
     await session.execute(
         delete(analysis_bundles).where(analysis_bundles.c.user_id == user_id)
     )
