@@ -45,15 +45,20 @@ vi.mock('../../src/services/analysis-persistence-service', async () => {
   return { analysisPersistenceService: fakeAnalysisPersistenceService };
 });
 vi.mock('../../src/services/backend-service', async () => {
-  const { fakeBackendService } = await import('../fakes/backend-service');
-  return { backendService: fakeBackendService };
+  const { appBackendService } = await import('../fakes/app-backend-service');
+  return { backendService: appBackendService };
 });
 vi.mock('../../src/composables/cards/useCardThumbnail', () => ({
   clearCardThumbnailCache: vi.fn(),
   getCardThumbnailSync: vi.fn(() => ''),
 }));
 vi.mock('../../src/composables/cards/useThumbnailCache', () => ({
-  useThumbnailCache: () => ({ warmPath: vi.fn() }),
+  useThumbnailCache: () => ({
+    getSnapshot: vi.fn(async () => null),
+    getSnapshotSync: vi.fn(() => null),
+    variationMarkerLabels: vi.fn(() => ({})),
+    warmPath: vi.fn(async () => undefined),
+  }),
 }));
 vi.mock('../../src/composables/cards/thumbnail-render-resources', () => ({
   purgeBoardThumbnails: vi.fn(),
@@ -66,10 +71,23 @@ vi.mock('../../src/composables/cards/board-card-trees', () => ({
   getBoardCardTree: vi.fn(() => null),
 }));
 
+vi.mock('../../src/services/resource-service', () => ({
+  getResource: vi.fn(async (name: string) => {
+    if (name !== 'visit-distribution') {
+      throw new Error(`Unexpected resource request in App integration test: ${name}`);
+    }
+    return { quantiles: [0, 1] };
+  }),
+}));
+
 import App from '../../src/App.vue';
+import { api } from '../../src/services/api-client';
+import { useAuth } from '../../src/composables/auth-app/useAuth';
+import { qeuboService } from '../../src/services/qeubo-service';
+import { QeuboError } from '../../src/types/qeubo';
 import { i18n } from '../../src/i18n';
 import { store, resetWorkspace, clearSystemMessages } from '../../src/store';
-import { fakeBackendService, resetFakeBackendService } from '../fakes/backend-service';
+import { appBackendService, resetAppBackendService } from '../fakes/app-backend-service';
 import { LYT_LANDSCAPE } from '../../src/state/lyt-layout.gen';
 import { LYT_PORTRAIT } from '../../src/state/lyt-layout-portrait.gen';
 import type { LytNodeData, LytProgram } from '../../src/state/lyt-layout-types';
@@ -122,37 +140,50 @@ function stubSplitWorkspaceRect(widthPx: number, heightPx: number): void {
 }
 
 let restoreGBCR: typeof Element.prototype.getBoundingClientRect;
+let unexpectedFetchCalls = 0;
 let restoreFetch: typeof globalThis.fetch;
 
 beforeEach(() => {
   observedResizeTargets.length = 0;
   resetWorkspace();
-  resetFakeBackendService();
-  // Non-network fallback services App.vue's cold-start reads
-  // unconditionally (`useAppBootstrap`'s tag-dictionary fetch) — not
-  // network-refused like the raw `fetch` stub below, since this one
-  // goes through the mocked SERVICE singleton, not `api-client.ts`.
-  fakeBackendService.getTags.mockResolvedValue([]);
+  resetAppBackendService();
+  useAuth().logout();
+  clearSystemMessages();
+  // The backend-service fake owns the tag-dictionary startup read; the
+  // API boundary remains fail-fast for any unexpected raw request.
+  appBackendService.getTags.mockResolvedValue([]);
   installRenderEnvStubs();
   (globalThis as { ResizeObserver?: unknown }).ResizeObserver = NoopResizeObserver;
   restoreGBCR = Element.prototype.getBoundingClientRect;
   restoreFetch = globalThis.fetch;
-  // Boot-time fire-and-forget reads (suggestion-color calibration,
-  // qEUBO reconcile, auth auto-login) go through `api-client.ts`'s own
-  // `fetch` wrapper, which none of the fakes above substitute (they
-  // cover the effectful SERVICE singletons App.vue reads through
-  // composables, not the raw HTTP boundary). A network-refused stub
-  // keeps every such call an ordinary rejected promise — each site's
-  // own catch/fire-and-forget handling is what production relies on
-  // when offline anyway, so this is a realistic boot condition, not an
-  // artificial one.
-  globalThis.fetch = vi.fn(() => Promise.reject(new Error('network disabled in App-boot test'))) as typeof fetch;
+  // Authentication and visit-distribution startup are outside this
+  // layout test's subject; their boundaries are faked above. The raw
+  // fetch spy below is fail-fast and its call count is asserted at teardown.
+  unexpectedFetchCalls = 0;
+  // Keep the App in its no-identity boot posture. These suites verify
+  // layout/rendering, not authenticated workspace hydration or PBO state;
+  // SyncService therefore marks the default workspace loaded without
+  // initiating /documents/{key}, and useQeubo does not probe /status.
+  vi.spyOn(api, 'ensureAuthenticated').mockResolvedValue();
+  vi.spyOn(api, 'cachedUsername').mockReturnValue(null);
+  // A fresh user has no active experiment (the service's normal 404
+  // disposition); this layout suite must not exercise network bootstrap.
+  vi.spyOn(qeuboService, 'getStatus').mockRejectedValue(
+    new QeuboError('no-experiment', 404, 'No PBO experiment exists for the current user.'),
+  );
+  globalThis.fetch = vi.fn(() => {
+    unexpectedFetchCalls += 1;
+    return Promise.reject(new Error('Unexpected raw fetch in App integration test'));
+  }) as typeof fetch;
 });
 
 afterEach(() => {
+  const unexpectedFetchCallCount = unexpectedFetchCalls;
+  vi.restoreAllMocks();
   Element.prototype.getBoundingClientRect = restoreGBCR;
   globalThis.fetch = restoreFetch;
   removeRenderEnvStubs();
+  expect(unexpectedFetchCallCount).toBe(0);
 });
 
 describe('App.vue boot — every compiled-program widget id resolves to a rendered slot (M2 stage B2b restoration)', () => {
@@ -435,11 +466,11 @@ describe('App.vue bootstrap cleanup', () => {
     const pendingTags = new Promise<TagStat[]>(resolve => {
       resolveTags = resolve;
     });
-    fakeBackendService.getTags.mockReturnValue(pendingTags);
+    appBackendService.getTags.mockReturnValue(pendingTags);
 
     wrapper = mount(App, { attachTo: document.body, global: { plugins: [i18n] } });
     await vi.waitFor(() => {
-      expect(fakeBackendService.getTags).toHaveBeenCalledTimes(1);
+      expect(appBackendService.getTags).toHaveBeenCalledTimes(1);
     });
 
     store.knownTags = ['still-current'];

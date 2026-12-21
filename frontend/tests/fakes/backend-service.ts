@@ -36,6 +36,7 @@ import type {
   CardMetadataPatch,
   CardPublicId,
   ContentHash,
+  ForestStat,
   ResolveRootsResult,
   ReviewCard,
   ReviewFeedback,
@@ -74,6 +75,7 @@ export const fakeBackendService = {
   // useKnownPositions.hydrateKnownPositions.
   fetchKnownPositionHashes:
     vi.fn<() => Promise<Array<{ contentHash: ContentHash; cardId: CardId }>>>(),
+  getForestStats: vi.fn<() => Promise<ForestStat[]>>(),
   // App-boot mechanism test (`tests/integration/App-boot.test.ts`,
   // `.claude/dispatch-reports/lyt-boot-restoration.md`): useAppBootstrap's
   // cold-start sequence fetches the tag dictionary unconditionally
@@ -111,6 +113,7 @@ export function resetFakeBackendService(): void {
   fakeBackendService.fetchCard.mockReset();
   fakeBackendService.hashPosition.mockReset();
   fakeBackendService.hashPositionsBatch.mockReset();
-  fakeBackendService.fetchKnownPositionHashes.mockReset();
+  fakeBackendService.fetchKnownPositionHashes.mockReset().mockResolvedValue([]);
+  fakeBackendService.getForestStats.mockReset().mockResolvedValue([]);
   fakeBackendService.getTags.mockReset();
 }

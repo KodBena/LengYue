@@ -36,7 +36,7 @@ import {
 import type { ConsumerClaim, KnobId } from '../../types';
 import { PANEL_CONTENT_READING_MEASURE_CH } from '../../state/layout-model';
 
-const { t } = useI18n();
+const { t, te } = useI18n();
 
 const props = withDefaults(defineProps<{
   /** Registry key of the KnobDecl this slider drives. */
@@ -253,11 +253,14 @@ const atFloor = computed(() => {
   return value.value <= effectiveMin.value;
 });
 
+// te() intentionally checks the active locale only; it does not traverse
+// fallbackLocale. An absent optional tooltip is empty, while an absent
+// label below falls back to the declaration's label/id. Keep the shipped
+// locale catalogues complete for these runtime-generated keys.
 const floorTooltip = computed<string>(() => {
   if (!atFloor.value || !decl.value) return '';
   const key = `knobRegistry.floorTooltip.${decl.value.id}`;
-  const translated = t(key);
-  return translated !== key ? translated : '';
+  return te(key) ? t(key) : '';
 });
 
 /**
@@ -279,9 +282,7 @@ const floorTooltip = computed<string>(() => {
 const displayLabel = computed<string>(() => {
   if (!decl.value) return '';
   const key = `knobRegistry.label.${decl.value.id}`;
-  const translated = t(key);
-  if (translated !== key) return translated;
-  return decl.value.label ?? decl.value.id;
+  return te(key) ? t(key) : (decl.value.label ?? decl.value.id);
 });
 
 // ── Claim-state reactivity ───────────────────────────────────────

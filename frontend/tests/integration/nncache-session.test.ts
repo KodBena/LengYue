@@ -10,8 +10,49 @@
  * License: Public Domain (The Unlicense)
  */
 
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { afterAll, describe, it, expect, beforeEach, vi } from 'vitest';
 import { computed, ref } from 'vue';
+
+type NncacheInfoEvent = readonly unknown[];
+
+const nncacheInfoEvents: NncacheInfoEvent[] = [];
+const originalConsoleInfo = console.info.bind(console);
+const nncacheInfoSpy = vi.spyOn(console, 'info').mockImplementation((...args) => {
+  if (typeof args[0] === 'string' && args[0].startsWith('[nncache-session]')) {
+    nncacheInfoEvents.push(args);
+    return;
+  }
+  originalConsoleInfo(...args);
+});
+
+afterAll(() => {
+  nncacheInfoSpy.mockRestore();
+  const attached = (context: string): NncacheInfoEvent => [
+    '[nncache-session] attached',
+    context,
+    { id: 'x', action: 'cache_attach' },
+  ];
+  const expected: NncacheInfoEvent[] = [
+    ...Array.from({ length: 11 }, () => attached('alice.card-5')),
+    ...Array.from({ length: 2 }, () => attached('alice.card-6')),
+    attached('alice.card-7'),
+    [
+      '[nncache-session] detached (discarded undumped work)',
+      'alice.card-5',
+      'discardedUndumpedEntries=',
+      3,
+    ],
+    ...[0, 0, 1].map((discarded): NncacheInfoEvent => [
+      '[nncache-session] dumped + detached (discarded post-dump admission-refused entries)',
+      'alice.card-5',
+      'discardedUndumpedEntries=',
+      discarded,
+    ]),
+  ];
+  const serialise = (events: readonly NncacheInfoEvent[]): string[] =>
+    events.map(event => JSON.stringify(event)).sort();
+  expect(serialise(nncacheInfoEvents)).toEqual(serialise(expected));
+});
 
 // ── Fakes (hoisted per Vitest's vi.mock contract; see tests/CLAUDE.md) ───────
 
@@ -215,8 +256,6 @@ describe('nncache-session: transition', () => {
       .mockResolvedValueOnce(okActionResponse({ discardedUndumpedEntries: 1 })) // detach ok (discard)
       .mockResolvedValueOnce(okActionResponse()); // attach ok
 
-    const infoSpy = vi.spyOn(console, 'info').mockImplementation(() => {});
-
     await transition('card-6');
 
     const detachQuery = fakeAnalysisService.sendActionCommand.mock.calls[1]?.[0] as Record<string, unknown>;
@@ -225,11 +264,8 @@ describe('nncache-session: transition', () => {
     expect(activeAttachedContext.value).toBe('alice.card-6');
     expect(nncacheEnabled.value).toBe(true);
     expect(nncacheStatus.value).toBe('attached');
-    expect(infoSpy.mock.calls.some(
-      call => typeof call[0] === 'string' && call[0].includes('discarded post-dump admission-refused entries'),
-    )).toBe(true);
-
-    infoSpy.mockRestore();
+    // The test-file diagnostic manifest asserts the corresponding success
+    // telemetry (including the dump/detach event) without printing it.
   });
 
   it('a refused dump aborts the transition, surfaces the refusal, and leaves the OLD context attached (no attach attempted, never left half-tracked)', async () => {

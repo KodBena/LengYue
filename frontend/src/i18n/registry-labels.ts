@@ -13,19 +13,16 @@
  * Coverage: every key under `store.session.ui` (`defaults.ts`'s
  * `defaultSessionUI`) — the "Session (UI)" registry tab the finding
  * named. The "Advanced Registry" tab (`store.profile.settings`) is
- * NOT covered here — that tab wasn't part of the S9 finding, and per
- * ADR-0002 an unmapped key is not silently prettied up with a guessed
- * label; it falls through to `resolveLabel`'s loud fallback in
- * `RegistryEditor.vue` (raw key shown, once-per-path `console.warn`).
- * Extending coverage to the Advanced Registry tab is a natural future
- * pass, not folded in here (minimal-touch, ADR-0004).
+ * intentionally not covered: its unmapped identifiers remain visible
+ * as raw keys rather than being assigned guessed labels. Those keys
+ * are not translation lookups and therefore are not catalogue-drift
+ * warnings. A mapped key always resolves through vue-i18n, so a
+ * genuinely missing catalogue message continues to warn with
+ * `missingWarn: true` / `fallbackWarn: true`.
  *
- * An unmapped path's fallback is the raw key itself, fed straight to
- * `$t(...)` at the call site (`RegistryEditor.vue`'s `labelKey`) — the
- * app's own `i18n/index.ts` already turns an unresolvable `$t` key into
- * exactly the "show the raw text AND log it" loud fallback ADR-0002
- * asks for (`missingWarn: true`), so no second dedup/warn mechanism is
- * minted here.
+ * The resolver below makes this distinction explicit: catalogue-backed
+ * labels and raw-key fallbacks are separate variants, not two strings
+ * that happen to be returned by the same lookup.
  *
  * License: Public Domain (The Unlicense)
  */
@@ -33,7 +30,7 @@
 /** Dot-joined path (relative to the RegistryEditor's mount root) → i18n
  *  key. Values live in `src/locales/en.json` (and siblings) under the
  *  `registry.label.*` namespace. */
-export const PATH_LABELS: Readonly<Record<string, string>> = {
+const PATH_LABELS_SOURCE = {
   activeTab:                              'registry.label.activeTab',
   lytPresence:                            'registry.label.lytPresence',
   'lytPresence.boardRail':                'registry.label.boardRail',
@@ -77,4 +74,23 @@ export const PATH_LABELS: Readonly<Record<string, string>> = {
   moveDeltaAnnotation:                    'registry.label.moveDeltaAnnotation',
   settingsTabsOrientation:                'registry.label.settingsTabsOrientation',
   showGhostStone:                         'registry.label.showGhostStone',
-};
+} as const satisfies Readonly<Record<string, `registry.label.${string}`>>;
+
+export type RegistryLabelKey = (typeof PATH_LABELS_SOURCE)[keyof typeof PATH_LABELS_SOURCE];
+export const PATH_LABELS: Readonly<Partial<Record<string, RegistryLabelKey>>> = PATH_LABELS_SOURCE;
+
+export type RegistryLabelResolution =
+  | { readonly kind: 'catalogued'; readonly translationKey: RegistryLabelKey }
+  | { readonly kind: 'raw-fallback'; readonly label: string };
+
+/**
+ * Resolve the label ownership boundary. Only explicitly catalogued paths
+ * enter vue-i18n; every other path keeps its raw storage key as the visible
+ * label, without inventing a translation lookup.
+ */
+export function resolveRegistryLabel(path: string, rawLabel: string): RegistryLabelResolution {
+  const translationKey = PATH_LABELS[path];
+  return translationKey === undefined
+    ? { kind: 'raw-fallback', label: rawLabel }
+    : { kind: 'catalogued', translationKey };
+}

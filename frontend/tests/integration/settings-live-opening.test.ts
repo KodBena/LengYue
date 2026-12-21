@@ -44,13 +44,22 @@
  *
  * License: Public Domain (The Unlicense)
  */
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, onTestFinished } from 'vitest';
 import { mount } from '@vue/test-utils';
 import { i18n } from '../../src/i18n';
 import { store, resetWorkspace } from '../../src/store';
 import SettingsSubstrip from '../../src/components/chrome/SettingsSubstrip.vue';
 import SettingsPane from '../../src/components/chrome/SettingsPane.vue';
+import { installCodeMirrorJSDOMRangeGeometryForSuite } from './render-count/jsdom-stubs';
 import { useSettingsSubTab } from '../../src/composables/chrome/useSettingsSubTab';
+
+installCodeMirrorJSDOMRangeGeometryForSuite();
+
+function mountOwned(component: typeof SettingsSubstrip | typeof SettingsPane) {
+  const wrapper = mount(component, { global: { plugins: [i18n] } });
+  onTestFinished(() => wrapper.unmount());
+  return wrapper;
+}
 
 function resetSharedSubTab() {
   useSettingsSubTab().activeSettingsSubTab.value = 'session';
@@ -63,7 +72,7 @@ beforeEach(() => {
 
 describe('SettingsSubstrip.vue — the flow-wrap-capable strip', () => {
   it('renders a role="tablist" with all six sub-tab labels, wrap-capable, no body', () => {
-    const wrapper = mount(SettingsSubstrip, { global: { plugins: [i18n] } });
+    const wrapper = mountOwned(SettingsSubstrip);
     const tablist = wrapper.find('[role="tablist"]');
     expect(tablist.exists()).toBe(true);
     expect(tablist.classes()).toContain('tab-header--wrap');
@@ -82,7 +91,7 @@ describe('SettingsSubstrip.vue — the flow-wrap-capable strip', () => {
 
 describe('SettingsPane.vue — the six sub-tab bodies', () => {
   it('renders a .tab-body with the default (session) pane visible, no role="tablist" of its own', () => {
-    const wrapper = mount(SettingsPane, { global: { plugins: [i18n] } });
+    const wrapper = mountOwned(SettingsPane);
     expect(wrapper.find('.tab-body').exists()).toBe(true);
     expect(wrapper.find('[role="tablist"]').exists()).toBe(false);
     expect(wrapper.find('#session-theme-select').exists()).toBe(true);
@@ -105,6 +114,10 @@ describe('Active sub-tab is shared between the two separately-mounted instances'
     const pane = mount(SettingsPane, {
       attachTo: document.body,
       global: { plugins: [i18n] },
+    });
+    onTestFinished(() => {
+      strip.unmount();
+      pane.unmount();
     });
 
     try {

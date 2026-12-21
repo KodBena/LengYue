@@ -32,6 +32,7 @@
  */
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { captureExpectedDiagnostics } from './expected-console-diagnostics';
 
 // Store-cleanup boundaries, mocked exactly as in store-mutators.test.ts
 // so resetWorkspace's registry drain records on spies instead of touching
@@ -148,6 +149,22 @@ import { purgeAllThumbnails } from '../../src/composables/cards/thumbnail-render
 import { clearAllBoardCardTrees } from '../../src/composables/cards/board-card-trees';
 import { withSetupAndDispose } from './with-setup';
 import type { MockInstance } from 'vitest';
+
+captureExpectedDiagnostics([
+  'POST /auth/token 401',
+  'GET /cards/probe 401',
+  'POST /auth/token 401',
+  'GET /cards/a 401',
+  'GET /cards/b 401',
+  'POST /auth/token 401',
+  'POST /auth/token 401',
+  'POST /auth/token 401',
+  'POST /auth/token 401',
+  'GET /cards/probe 401',
+  'GET /cards/probe2 401',
+  'GET /auth/me 401',
+]);
+
 
 const auth = useAuth();
 

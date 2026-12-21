@@ -24,6 +24,8 @@
  */
 
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { captureExpectedDiagnostics } from './expected-console-diagnostics';
+
 import { flushPromises } from '@vue/test-utils';
 
 import { store, resetWorkspace, CURRENT_SCHEMA_VERSION } from '../../src/store';
@@ -31,6 +33,24 @@ import { useAuth } from '../../src/composables/auth-app/useAuth';
 import { SyncService } from '../../src/services/sync-service';
 import { i18n } from '../../src/i18n';
 import { withSetupAndDispose } from './with-setup';
+
+captureExpectedDiagnostics(
+  [
+    'PUT /documents/user_workspace_01 500',
+    'PUT /documents/user_workspace_01 500',
+    'PUT /documents/user_workspace_01 500',
+    'GET /documents/user_workspace_01 500',
+    'PUT /documents/user_workspace_01 500',
+  ],
+  [
+    'Failed to save document',
+    'Failed to save document',
+    'Failed to save document',
+    'Failed to save document',
+    'Hydration failed',
+  ],
+);
+
 
 const auth = useAuth();
 

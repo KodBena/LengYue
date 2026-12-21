@@ -30,6 +30,8 @@
  */
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { captureExpectedDiagnostics } from './expected-console-diagnostics';
+
 // @ts-ignore — @sabaki/sgf has no published types declaration.
 import sgf from '@sabaki/sgf';
 
@@ -54,6 +56,19 @@ import { getActiveVariationPath } from '../../src/engine/util';
 import { resetFakeAnalysisPersistenceService } from '../fakes/analysis-persistence-service';
 import { useQueryTelemetry, __resetQueryTelemetryForTests } from '../../src/composables/useQueryTelemetry';
 import type { BoardId, BoardState, QueryId, RootedPath } from '../../src/types';
+
+captureExpectedDiagnostics([], [], [
+  { kind: 'katago-client-error', message: "palette compile failed: NameError x" },
+  { kind: 'analysis-service-error', message: "palette compile failed: NameError x" },
+  { kind: 'katago-client-error', message: "upstream LEAF down" },
+  { kind: 'analysis-service-error', message: "upstream LEAF down" },
+  { kind: 'katago-client-error', message: "model \"strong\" unknown to SELECTOR" },
+  { kind: 'analysis-service-error', message: "model \"strong\" unknown to SELECTOR" },
+  { kind: 'katago-client-error', message: "proxy-side abort" },
+  { kind: 'analysis-service-error', message: "proxy-side abort" },
+  { kind: 'katago-client-error', message: "second packet after release" },
+]);
+
 
 const { inFlight } = useQueryTelemetry();
 
@@ -187,7 +202,6 @@ function injectAnalysisPacket(
     rootInfo: { currentPlayer: 'B', visits, winrate: 0.5, scoreLead: 0 },
   });
 }
-
 
 // A 3-move game: root + B[pd] + W[dp] + B[pp] → 4 path entries
 // (turns 0..3). Enough turns for a multi-turn range query. RU[Chinese]

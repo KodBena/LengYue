@@ -44,15 +44,20 @@ vi.mock('../../src/services/analysis-persistence-service', async () => {
   return { analysisPersistenceService: fakeAnalysisPersistenceService };
 });
 vi.mock('../../src/services/backend-service', async () => {
-  const { fakeBackendService } = await import('../fakes/backend-service');
-  return { backendService: fakeBackendService };
+  const { appBackendService } = await import('../fakes/app-backend-service');
+  return { backendService: appBackendService };
 });
 vi.mock('../../src/composables/cards/useCardThumbnail', () => ({
   clearCardThumbnailCache: vi.fn(),
   getCardThumbnailSync: vi.fn(() => ''),
 }));
 vi.mock('../../src/composables/cards/useThumbnailCache', () => ({
-  useThumbnailCache: () => ({ warmPath: vi.fn() }),
+  useThumbnailCache: () => ({
+    getSnapshot: vi.fn(async () => null),
+    getSnapshotSync: vi.fn(() => null),
+    variationMarkerLabels: vi.fn(() => ({})),
+    warmPath: vi.fn(async () => undefined),
+  }),
 }));
 vi.mock('../../src/composables/cards/thumbnail-render-resources', () => ({
   purgeBoardThumbnails: vi.fn(),
@@ -65,10 +70,23 @@ vi.mock('../../src/composables/cards/board-card-trees', () => ({
   getBoardCardTree: vi.fn(() => null),
 }));
 
+vi.mock('../../src/services/resource-service', () => ({
+  getResource: vi.fn(async (name: string) => {
+    if (name !== 'visit-distribution') {
+      throw new Error(`Unexpected resource request in App integration test: ${name}`);
+    }
+    return { quantiles: [0, 1] };
+  }),
+}));
+
 import App from '../../src/App.vue';
+import { api } from '../../src/services/api-client';
+import { useAuth } from '../../src/composables/auth-app/useAuth';
+import { qeuboService } from '../../src/services/qeubo-service';
+import { QeuboError } from '../../src/types/qeubo';
 import { i18n } from '../../src/i18n';
-import { store, resetWorkspace } from '../../src/store';
-import { fakeBackendService, resetFakeBackendService } from '../fakes/backend-service';
+import { store, resetWorkspace, clearSystemMessages } from '../../src/store';
+import { appBackendService, resetAppBackendService } from '../fakes/app-backend-service';
 import { installRenderEnvStubs, removeRenderEnvStubs } from './render-count/jsdom-stubs';
 import { withSetup } from './with-setup';
 import { useResizablePanel, RESIZER_WIDTH_PX } from '../../src/composables/chrome/useResizablePanel';
@@ -114,23 +132,44 @@ function stubElementRect(id: string, widthPx: number, heightPx: number): void {
 }
 
 let restoreGBCR: typeof Element.prototype.getBoundingClientRect;
+let unexpectedFetchCalls = 0;
 let restoreFetch: typeof globalThis.fetch;
 
 beforeEach(() => {
   resetWorkspace();
-  resetFakeBackendService();
-  fakeBackendService.getTags.mockResolvedValue([]);
+  resetAppBackendService();
+  useAuth().logout();
+  clearSystemMessages();
+  appBackendService.getTags.mockResolvedValue([]);
   installRenderEnvStubs();
   (globalThis as { ResizeObserver?: unknown }).ResizeObserver = NoopResizeObserver;
   restoreGBCR = Element.prototype.getBoundingClientRect;
   restoreFetch = globalThis.fetch;
-  globalThis.fetch = vi.fn(() => Promise.reject(new Error('network disabled in lyt-root-split-live test'))) as typeof fetch;
+  unexpectedFetchCalls = 0;
+  // Keep the App in its no-identity boot posture. These suites verify
+  // layout/rendering, not authenticated workspace hydration or PBO state;
+  // SyncService therefore marks the default workspace loaded without
+  // initiating /documents/{key}, and useQeubo does not probe /status.
+  vi.spyOn(api, 'ensureAuthenticated').mockResolvedValue();
+  vi.spyOn(api, 'cachedUsername').mockReturnValue(null);
+  // A fresh user has no active experiment (the service's normal 404
+  // disposition); this layout suite must not exercise network bootstrap.
+  vi.spyOn(qeuboService, 'getStatus').mockRejectedValue(
+    new QeuboError('no-experiment', 404, 'No PBO experiment exists for the current user.'),
+  );
+  globalThis.fetch = vi.fn(() => {
+    unexpectedFetchCalls += 1;
+    return Promise.reject(new Error('Unexpected raw fetch in App integration test'));
+  }) as typeof fetch;
 });
 
 afterEach(() => {
+  const unexpectedFetchCallCount = unexpectedFetchCalls;
+  vi.restoreAllMocks();
   Element.prototype.getBoundingClientRect = restoreGBCR;
   globalThis.fetch = restoreFetch;
   removeRenderEnvStubs();
+  expect(unexpectedFetchCallCount).toBe(0);
 });
 
 describe('App.vue — root-split live track (GAP A: rootSplitLayout reaches the rendered grid-template-columns)', () => {

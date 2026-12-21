@@ -12,12 +12,15 @@
  *
  * License: Public Domain (The Unlicense)
  */
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, onTestFinished } from 'vitest';
 import { mount } from '@vue/test-utils';
 import { nextTick } from 'vue';
 import { i18n } from '../../src/i18n';
 import PaletteEditor from '../../src/components/editors/PaletteEditor.vue';
+import { installCodeMirrorJSDOMRangeGeometryForSuite } from './render-count/jsdom-stubs';
 import type { AnalysisEnvironment } from '../../src/types/analysis-env';
+
+installCodeMirrorJSDOMRangeGeometryForSuite();
 
 function makeEnv(overrides: Partial<AnalysisEnvironment> = {}): AnalysisEnvironment {
   return {
@@ -30,10 +33,12 @@ function makeEnv(overrides: Partial<AnalysisEnvironment> = {}): AnalysisEnvironm
 }
 
 function mountEditor(env: AnalysisEnvironment) {
-  return mount(PaletteEditor, {
+  const wrapper = mount(PaletteEditor, {
     props: { env },
     global: { plugins: [i18n] },
   });
+  onTestFinished(() => wrapper.unmount());
+  return wrapper;
 }
 
 describe('PaletteEditor.vue — first symbol auto-selected on arrival (M24)', () => {

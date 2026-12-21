@@ -25,8 +25,15 @@
  */
 
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { captureExpectedDiagnostics } from './expected-console-diagnostics';
+
 import { KataGoClient } from '../../src/engine/katago/katago-client';
 import type { KataGoResponse } from '../../src/engine/katago/types';
+
+captureExpectedDiagnostics([], [], [
+  { kind: 'katago-client-error', message: "cache backend unavailable" },
+]);
+
 
 // Minimal stand-in for the browser WebSocket the real KataGoClient
 // constructs. `readyState` starts OPEN so `sendRaw`'s guard passes

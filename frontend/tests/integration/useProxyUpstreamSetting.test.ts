@@ -26,6 +26,7 @@
  */
 
 import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { captureExpectedDiagnostics } from './expected-console-diagnostics';
 
 // `vi.hoisted` because the `vi.mock` factory below is hoisted above
 // this file's own top-level bindings — a plain `const` here would be a
@@ -74,6 +75,11 @@ vi.mock('../../src/config/env', () => ({
 }));
 
 import { useProxyUpstreamSetting } from '../../src/composables/useProxyUpstreamSetting';
+
+captureExpectedDiagnostics([], [], [
+  { kind: 'proxy-upstream-error', message: "command not registered" },
+]);
+
 
 beforeEach(() => {
   fakeStored = null;

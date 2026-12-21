@@ -48,6 +48,7 @@ import type { BoardId, BoardState } from '../../src/types';
 // `KataGoClient.connect`'s `new WebSocket(url)` construction.
 class MockWebSocket {
   static readonly OPEN = 1;
+  static readonly CLOSED = 3;
   readyState = MockWebSocket.OPEN;
   onopen: (() => void) | null = null;
   onmessage: ((ev: { data: string }) => void) | null = null;
@@ -58,7 +59,10 @@ class MockWebSocket {
   send(data: string): void {
     this.sent.push(JSON.parse(data));
   }
-  close(): void {}
+  close(): void {
+    this.readyState = MockWebSocket.CLOSED;
+    this.onclose?.({ code: 1000, reason: 'mock-close' });
+  }
 }
 
 const MID_TREE_SETUP_PREFIX = 'This game tree has a setup stone placed after the first move';
