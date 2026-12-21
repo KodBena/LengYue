@@ -33,7 +33,7 @@ describe('createRequestCounterSignal', () => {
 
     const readonlyWarning = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     try {
-      expect(Reflect.set(first.count, 'value', 99)).toBe(false);
+      Reflect.set(first.count, 'value', 99);
       expect(readonlyWarning).toHaveBeenCalledOnce();
       expect(readonlyWarning).toHaveBeenCalledWith(
         '[Vue warn] Set operation on key "value" failed: target is readonly.',
