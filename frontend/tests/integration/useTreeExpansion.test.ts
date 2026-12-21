@@ -9,7 +9,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import type { GameNode, NodeId } from '../../src/types';
-import { treeBranchKey, useTreeExpansion } from '../../src/composables/forest/useTreeExpansion';
+import { useTreeExpansion } from '../../src/composables/forest/useTreeExpansion';
 
 function nodeId(value: string): NodeId {
   return value as NodeId; // Fixture factory stands in for engine-minted NodeId values.
@@ -61,9 +61,11 @@ describe('useTreeExpansion', () => {
     expect(expansion.isBranchExpanded(nodes, nodeId('root'))).toBe(false);
     expect(expansion.isBranchExpanded(nodes, nodeId('branch-a'))).toBe(false);
 
-    const beforeRepeatedEnsure = expansion.expandedBranches.value;
+    const beforeRepeatedRootEdges = expansion.expandedBranches.value.get(nodeId('root'));
+    const beforeRepeatedForkEdges = expansion.expandedBranches.value.get(nodeId('branch-a'));
     expansion.ensureVisible(nodes, nodeId('path-leaf'));
-    expect(expansion.expandedBranches.value).toBe(beforeRepeatedEnsure);
+    expect(expansion.expandedBranches.value.get(nodeId('root'))).toBe(beforeRepeatedRootEdges);
+    expect(expansion.expandedBranches.value.get(nodeId('branch-a'))).toBe(beforeRepeatedForkEdges);
   });
 
   it('keeps cursor reveal edge-local while the explicit toggle remains branch-point-wide', () => {
@@ -88,9 +90,29 @@ describe('useTreeExpansion', () => {
     expect(expansion.isBranchRevealed(nodeId('branch-a'), nodeId('branch-other'))).toBe(false);
   });
 
-  it('uses an injective key for arbitrary NodeId string contents', () => {
-    const left = treeBranchKey(nodeId('a:b'), nodeId('c'));
-    const right = treeBranchKey(nodeId('a'), nodeId('b:c'));
-    expect(left).not.toBe(right);
+  it('keeps delimiter-bearing parent and child identities structurally separate', () => {
+    const nodes: Record<NodeId, GameNode> = {};
+    const all = [
+      makeNode('root', null, ['main', 'a:b', 'a']),
+      makeNode('main', 'root'),
+      makeNode('a:b', 'root', ['a:b-main', 'c']),
+      makeNode('a:b-main', 'a:b'),
+      makeNode('c', 'a:b'),
+      makeNode('a', 'root', ['a-main', 'b:c']),
+      makeNode('a-main', 'a'),
+      makeNode('b:c', 'a'),
+    ];
+    for (const item of all) nodes[item.id] = item;
+
+    const expansion = useTreeExpansion();
+    expansion.toggle(nodes, nodeId('a:b'));
+
+    expect(expansion.isBranchRevealed(nodeId('a:b'), nodeId('c'))).toBe(true);
+    expect(expansion.isBranchRevealed(nodeId('a'), nodeId('b:c'))).toBe(false);
+    expect(expansion.isBranchExpanded(nodes, nodeId('a:b'))).toBe(true);
+    expect(expansion.isBranchExpanded(nodes, nodeId('a'))).toBe(false);
+
+    expansion.toggle(nodes, nodeId('a'));
+    expect(expansion.isBranchRevealed(nodeId('a'), nodeId('b:c'))).toBe(true);
   });
 });
