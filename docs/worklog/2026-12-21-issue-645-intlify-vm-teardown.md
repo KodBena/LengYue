@@ -38,6 +38,23 @@ The outward-survey boundary follows the named candidate table in #657. This work
 
 The authoring environment can edit repository files and inspect diffs, but does not have a local checkout or a runnable frontend dependency installation. The maintainer will run the branch's focused witness, complete configured Vitest suite, typecheck, lint, and production build. No test result will be represented as passed until the maintainer supplies it.
 
+## Maintainer verification commands
+
+From `frontend/` after installing the locked dependencies:
+
+```sh
+npm run test:run -- --project integration-vm-teardown
+npm run test:run
+npx vue-tsc -b
+npx eslint .
+npm run build
+```
+
+The focused command is the direct reproducer; the full suite includes the
+project as well. The production build repeats the TypeScript build step; the
+separate `vue-tsc -b` command matches the standalone CI check. These commands
+have not been run by the authoring environment.
+
 ## Resume here
 
 Implement the Vite compile-time flags and test dependency transformation, add the deterministic two-file witness under a dedicated VM integration project with enforced file order and one worker, update the project-name/benchmark/docs SSOT, then create a reviewable PR against main. Do not modify the hash-fill lifetime or detached-promise implementation here; those belong to #658/#659/#660.
