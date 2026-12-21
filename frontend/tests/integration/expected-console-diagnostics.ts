@@ -53,7 +53,7 @@ export function captureExpectedDiagnostics(
 
   const errorSpy = vi.spyOn(console, 'error').mockImplementation((...args) => {
     if (args[0] === '[API]' && typeof args[1] === 'string') {
-      const match = /^API ([A-Z]+) (\\S+) → (\\d+):/.exec(args[1]);
+      const match = /^API ([A-Z]+) (\S+) → (\d+):/.exec(args[1]);
       const method = match === null ? undefined : expectedApiMethod(match[1]);
       if (match !== null && method !== undefined) {
         actualApi.push(`${method} ${match[2]} ${Number(match[3])}`);
