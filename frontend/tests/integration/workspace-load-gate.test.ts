@@ -40,9 +40,9 @@
  */
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { captureExpectedApiDiagnostics } from './expected-api-diagnostics';
+import { captureExpectedDiagnostics } from './expected-console-diagnostics';
 
-captureExpectedApiDiagnostics(
+captureExpectedDiagnostics(
   ['GET /documents/user_workspace_01 500'],
   ['Hydration failed'],
 );
