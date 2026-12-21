@@ -99,12 +99,10 @@ export function useTreeExpansion(): TreeExpansionState {
     let childId = nodeId;
     let parentId = nodes[childId]?.parent ?? null;
 
-    // Annotated exemption (local/hand-rolled-path-walk): walks the strict
-    // ancestor chain while retaining each parent→child relation. Routing
-    // through getPath and deriving its edge sequence is sound but behaviour-
-    // adjacent to the ADR-0010 nav-cost guard; keep the path-consolidation
-    // debt visible rather than change traversal cost in this defect fix.
-    // eslint-disable-next-line local/hand-rolled-path-walk -- ensureVisible nav-cost guard; path-consolidation arc owns replacing this parent-chain walk
+    // Walk the strict ancestor chain while retaining each parent→child
+    // relation. Routing through getPath and deriving its edge sequence is
+    // sound but behaviour-adjacent to the ADR-0010 nav-cost guard; keep the
+    // path-consolidation debt visible rather than change traversal cost here.
     while (parentId) {
       const parent = nodes[parentId];
       if (!parent) break;
