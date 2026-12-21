@@ -5,10 +5,10 @@
   License: Public Domain (The Unlicense)
 -->
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, shallowRef, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { BOARD_PX, LABEL_BAND, TOTAL_PX, STONE_RADIUS_RATIO } from '../../engine/constants';
-import { useMoveSuggestions } from '../../composables/board/use-move-suggestions';
+import { useMoveSuggestions, type SuggestionDisk, type SuggestionTarget } from '../../composables/board/use-move-suggestions';
 import { usePvAnimation, type PvConfig, type PvMove } from '../../composables/board/use-pv-animation';
 import { usePvManualNavigation } from '../../composables/board/use-pv-manual-navigation';
 import { useTransientHint } from '../../composables/useTransientHint';
@@ -45,10 +45,7 @@ const props = defineProps<{
   moveSuggestionsFadeMs?: number;
 }>();
 
-const hoveredClusterId = computed(() => {
-  if (hoveredIndex.value === null) return undefined;
-  return suggestions.value.find(s => s.moveIndex === hoveredIndex.value)?.clusterId;
-});
+
 
 const emit = defineEmits<{
   (e: 'move', x: number, y: number): void;
@@ -77,7 +74,8 @@ const { setHint, clearHint } = useTransientHint();
 
 // ── Composables ───────────────────────────────────────────────────────────────
 
-const { suggestions, packet, buildPvMoves } = useMoveSuggestions(
+const { suggestions, packet, createSuggestionTarget, resolveSuggestion, buildPvMoves } = useMoveSuggestions(
+  () => props.boardId,
   () => props.currentNodeId,
   () => props.analysisViewContext,
 );
@@ -95,32 +93,61 @@ const {
   endManualPreview,
 } = usePvAnimation(() => props.pvConfig);
 
-const hoveredIndex = ref<number | null>(null);
+const hoveredTarget = shallowRef<SuggestionTarget | null>(null);
+type HoverResolution =
+  | { readonly kind: 'idle' }
+  | { readonly kind: 'missing'; readonly target: SuggestionTarget }
+  | { readonly kind: 'resolved'; readonly target: SuggestionTarget; readonly suggestion: SuggestionDisk };
+
+const hoverResolution = computed<HoverResolution>(() => {
+  const target = hoveredTarget.value;
+  if (target === null) return { kind: 'idle' };
+  const suggestion = resolveSuggestion(target);
+  return suggestion === null
+    ? { kind: 'missing', target }
+    : { kind: 'resolved', target, suggestion };
+});
+const hoveredClusterId = computed(() =>
+  hoverResolution.value.kind === 'resolved'
+    ? hoverResolution.value.suggestion.clusterId
+    : undefined,
+);
+const isPreviewing = computed(() => hoverResolution.value.kind === 'resolved');
+
 const manualNavigation = usePvManualNavigation(
-  computed(() => hoveredIndex.value !== null),
+  isPreviewing,
   { manualCursor, beginManualPreview, stepManualPreview, endManualPreview },
 );
 
-// Surface "PV preview is up" to the parent so sibling overlays
-// (specifically `BoardWidget`'s game-tree move-number annotation)
-// can suppress themselves while the user is reading a hypothetical
-// variation. The derived boolean fires only on the
-// has-hover ↔ no-hover transition, not on every hover-target
-// change within the cluster, so the parent's reactive gate
-// toggles once per preview session rather than once per
-// suggestion-mouseover.
-watch(
-  () => hoveredIndex.value !== null,
-  (active) => emit('pv-preview-active', active),
-);
+// Publish the parent's suppression state from the same resolved target
+// that owns PV playback. A disappearing target tears down the whole session,
+// even when Vue removes its SVG group without dispatching mouseleave.
+let previewActive = false;
+function publishPreviewActive(active: boolean): void {
+  if (previewActive === active) return;
+  previewActive = active;
+  emit('pv-preview-active', active);
+}
+
+watch(hoverResolution, resolution => {
+  if (resolution.kind === 'missing') {
+    onLeave();
+    return;
+  }
+  publishPreviewActive(resolution.kind === 'resolved');
+}, { flush: 'sync' });
+
+// The parent owns a mirror of this state. Unmount is a lifecycle exit even
+// when no DOM leave event can be delivered.
+onBeforeUnmount(() => emit('pv-preview-active', false));
 
 // ── Logic ─────────────────────────────────────────────────────────────────────
 
 /**
  * Transforms raw PV moves into UI-ready moves with correct move numbering.
  */
-function getAnnotatedPv(moveIndex: number): PvMove[] {
-  let pv = buildPvMoves(moveIndex);
+function getAnnotatedPv(target: SuggestionTarget): PvMove[] {
+  let pv = buildPvMoves(target);
   const ann = pvCfg.annotation; 
   
   if (ann === 'fromCurrent' && props.currentMoveNumber !== undefined) {
@@ -135,12 +162,17 @@ function getAnnotatedPv(moveIndex: number): PvMove[] {
 /**
  * Handles the initial hover event.
  */
-function onDiskEnter(moveIndex: number, event: MouseEvent) {
+function onDiskEnter(suggestion: SuggestionDisk, event: MouseEvent) {
+  const target = createSuggestionTarget(suggestion);
+  if (target === null) {
+    onLeave();
+    return;
+  }
   // A suggestion hand-off is a new preview session: discard the prior
   // cursor/frame before installing the new line.
   manualNavigation.onHoverEnd();
-  hoveredIndex.value = moveIndex;
-  const pv = getAnnotatedPv(moveIndex);
+  hoveredTarget.value = target;
+  const pv = getAnnotatedPv(target);
   // Seed the fingerprint so the packet watcher's first post-hover
   // fire short-circuits when the arriving packet's PV is identical
   // to the one we just rendered (the common case for the same node
@@ -168,25 +200,20 @@ function pvFingerprint(pv: PvMove[]): string {
   return pv.map(m => `${m.x}.${m.y}.${m.color}.${m.moveNumber}`).join('|');
 }
 watch(packet, () => {
-  if (hoveredIndex.value === null || pvCfg.mode !== 'instant') return;
-  const pv = getAnnotatedPv(hoveredIndex.value);
+  const resolution = hoverResolution.value;
+  if (resolution.kind !== 'resolved' || pvCfg.mode !== 'instant') return;
+  const pv = getAnnotatedPv(resolution.target);
   const fp = pvFingerprint(pv);
   if (fp === prevPvFingerprint) return;
   prevPvFingerprint = fp;
   startPv(pv);
 });
 
-/**
- * Navigation Guard:
- * Kill the PV if the board state changes beneath the mouse.
- */
-watch(() => props.currentNodeId, () => {
-  onLeave();
-});
-
 function onLeave(): void {
+  // Resume/release manual navigation before stopPv clears the animation
+  // scheduler and retained source line.
   manualNavigation.onHoverEnd();
-  hoveredIndex.value = null;
+  hoveredTarget.value = null;
   stopPv();
   clearHint();
   // Reset the PV-change guard so a fresh hover (even on the same
@@ -205,11 +232,16 @@ function onLeave(): void {
  * `click` events are unreliable for the middle button across
  * browsers — see `utils/modifier-key.ts`.
  */
-function onSuggestionClick(event: MouseEvent, x: number, y: number, moveIndex: number) {
+function onSuggestionClick(event: MouseEvent, suggestion: SuggestionDisk) {
+  const target = createSuggestionTarget(suggestion);
+  if (target === null) {
+    onLeave();
+    return;
+  }
   if (isPasteClick(event)) {
-    emit('paste-pv', getAnnotatedPv(moveIndex));
+    emit('paste-pv', getAnnotatedPv(target));
   } else {
-    emit('move', x, y);
+    emit('move', suggestion.x, suggestion.y);
   }
   onLeave();
 }
@@ -221,11 +253,19 @@ function onSuggestionClick(event: MouseEvent, x: number, y: number, moveIndex: n
  * `preventDefault()` suppresses the platform default (auto-scroll
  * cursor on Win/Linux).
  */
-function onSuggestionMousedown(event: MouseEvent, moveIndex: number) {
+function onSuggestionMousedown(event: MouseEvent, suggestion: SuggestionDisk) {
   if (!isMiddleButtonMousedown(event)) return;
   event.preventDefault();
-  emit('paste-pv', getAnnotatedPv(moveIndex));
+  const target = createSuggestionTarget(suggestion);
+  if (target !== null) emit('paste-pv', getAnnotatedPv(target));
   onLeave();
+}
+
+function isHoveredSuggestion(suggestion: SuggestionDisk): boolean {
+  const resolution = hoverResolution.value;
+  return resolution.kind === 'resolved'
+    && resolution.suggestion.x === suggestion.x
+    && resolution.suggestion.y === suggestion.y;
 }
 
 // ── SVG Geometry ──────────────────────────────────────────────────────────────
@@ -280,11 +320,11 @@ function toSvg(x: number, y: number): { x: number; y: number } {
       v-for="s in suggestions"
       :key="`sugg-${s.x}-${s.y}`"
       class="suggestion-group"
-      @mouseenter="(e) => onDiskEnter(s.moveIndex, e)"
+      @mouseenter="(e) => onDiskEnter(s, e)"
       @mouseleave="onLeave"
-      @click="(e) => onSuggestionClick(e, s.x, s.y, s.moveIndex)"
-      @mousedown="(e) => onSuggestionMousedown(e, s.moveIndex)"
-      :style="{ pointerEvents: (hoveredIndex !== null && s.moveIndex !== hoveredIndex) ? 'none' : 'all' }"
+      @click="(e) => onSuggestionClick(e, s)"
+      @mousedown="(e) => onSuggestionMousedown(e, s)"
+      :style="{ pointerEvents: (isPreviewing && !isHoveredSuggestion(s)) ? 'none' : 'all' }"
     >
       <!-- Suggestion-ring/disk opacity swap is instant (CSS transition
            banned, ledger row 1506) — no fade, snaps to the target
@@ -298,7 +338,7 @@ function toSvg(x: number, y: number): { x: number; y: number } {
         :stroke="s.clusterColor"
         stroke-width="2.5"
         :style="{
-          opacity: (hoveredIndex === null || s.moveIndex === hoveredIndex || (s.clusterId !== undefined && s.clusterId === hoveredClusterId)) ? 0.8 : 0,
+          opacity: (!isPreviewing || isHoveredSuggestion(s) || (s.clusterId !== undefined && s.clusterId === hoveredClusterId)) ? 0.8 : 0,
         }"
       />
 
@@ -309,7 +349,7 @@ function toSvg(x: number, y: number): { x: number; y: number } {
         :fill="s.color"
         class="suggestion-disk"
         :style="{
-          opacity: hoveredIndex !== null ? 0 : 1,
+          opacity: isPreviewing ? 0 : 1,
         }"
       />
       <!--
@@ -320,7 +360,7 @@ function toSvg(x: number, y: number): { x: number; y: number } {
         the read.
       -->
       <text
-        v-if="hoveredIndex === null"
+        v-if="!isPreviewing"
         :x="toSvg(s.x, s.y).x"
         :y="toSvg(s.x, s.y).y + 1"
         class="suggestion-label"
@@ -329,7 +369,7 @@ function toSvg(x: number, y: number): { x: number; y: number } {
         :fill="s.isBest ? '#003040' : '#000'"
       >{{ s.winrateLabel }}</text>
       <text
-        v-if="s.isBest && hoveredIndex === null"
+        v-if="s.isBest && !isPreviewing"
         :x="toSvg(s.x, s.y).x"
         :y="toSvg(s.x, s.y).y + stoneR * 0.62"
         class="suggestion-label"

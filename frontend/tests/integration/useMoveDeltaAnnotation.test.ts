@@ -326,6 +326,7 @@ describe('board-scoped analysis view context', () => {
       () => boardContext.value,
     ));
     const suggestions = withSetup(() => useMoveSuggestions(
+      () => boardId,
       () => childId,
       () => boardContext.value,
     ));

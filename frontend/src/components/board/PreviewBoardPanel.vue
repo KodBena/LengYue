@@ -75,7 +75,8 @@ import type { NodeId } from '../../types';
 // exists for, rather than a synthetic placeholder NodeId.
 const currentNodeId = (): NodeId | null => activeBoard.value?.currentNodeId ?? null;
 const analysisViewContext = useBoardAnalysisViewContext(() => activeBoard.value?.id ?? null);
-const { suggestions, buildPvMoves } = useMoveSuggestions(
+const { suggestions, createSuggestionTarget, buildPvMoves } = useMoveSuggestions(
+  () => activeBoard.value?.id ?? null,
   currentNodeId,
   () => analysisViewContext.value,
 );
@@ -85,7 +86,8 @@ const boardSnapshot = computed((): BoardSnapshot | null => {
   if (!board) return null;
   const currentNode = board.nodes[board.currentNodeId];
   const best = suggestions.value.find((s) => s.isBest);
-  const pv = best ? buildPvMoves(best.moveIndex) : [];
+  const target = best ? createSuggestionTarget(best) : null;
+  const pv = target ? buildPvMoves(target) : [];
   return {
     size: getBoardSize(board),
     stones: board.stones,
