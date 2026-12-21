@@ -454,15 +454,14 @@ class CardRepository(CardRepositoryPort, CardWriteRepositoryPort):
         game_source_id: Optional[int],
     ) -> None:
         """
-        Insert a card_source row linking a card to either its parent
-        (branch) or its game_source (root).
+        Insert a card_source row linking a card to its parent
+        (branch), its game_source (library root), or neither
+        (detached root after source deletion / Cards-only restore).
 
-        The CheckConstraint `check_one_source` on the card_source
-        table enforces XOR at the database level; a caller that
-        violates this invariant (e.g., passes both or neither) will
-        get an IntegrityError. The CardCreate validator and
-        CardService.create_card both already ensure the invariant
-        holds — the DB-level check is belt-and-braces.
+        The `check_at_most_one_source` database constraint rejects
+        the impossible state where both parent references are set.
+        The typed card-source/archive boundary distinguishes the three
+        semantic states; a both-null row is a valid detached root.
         """
         stmt = insert(card_source).values(
             card_id=card_id,
