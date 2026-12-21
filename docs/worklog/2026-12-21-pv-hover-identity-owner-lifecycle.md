@@ -77,3 +77,14 @@
 - The inline review finding was answered and its GitHub review thread resolved. PR #643 remains open, ready for review, mergeable, and unmerged.
 - The #639 three-way packet/leave/scheduler interleaving obligation remains parked at #639; this PR does not claim to discharge it.
 - Restored the existing compact-visit formatter rationale in `use-move-suggestions.ts`; the formatter implementation and behaviour are unchanged.
+
+
+### 2026-12-21 — current-head verification and reviewer disposition
+
+- Hosted [frontend-static-ci run #481](https://github.com/KodBena/LengYue/actions/runs/50730511617) completed successfully against source/comment head `e343f47b868e3d10a8c0702e2fddee340f4ae1d6`.
+- Full configured Vitest: **348 files passed, 3 skipped; 4,250 tests passed, 8 skipped**. The PV-hover SFC suite passed **8/8**; the manual-animation suite passed **6/6**.
+- Both VM User Timing pool checks, request-counter contract, typecheck, ESLint, and production build passed on run #481.
+- The compact-visit formatter rationale was restored without changing executable behaviour. The current-head CI run #481 validates this final source tree, including the comment restoration.
+- Both reviewer verdicts have been answered. The inline lifecycle finding (review comment `4996875109`) received a detailed reply and its review thread is resolved. The comprehensive review's top-level verdict also received a follow-up with the implementation, tests, and current-head CI evidence.
+- PR #643 remains open, ready for review, mergeable, and unmerged. The branch is append-only; no force update or history rewrite was used.
+- Outstanding scope boundary: the #639 interleaving witness remains parked on #639, as instructed by the concordance. This PR does not claim to discharge it.
