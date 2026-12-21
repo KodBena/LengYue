@@ -88,8 +88,10 @@ const DEFAULT_BUDGET_PX = DEFAULT_BUDGET_COLS * CELL + PAD * 2 + JSDOM_GUTTER_BU
  *    - pd -> {W[dp] mainline, W[dd] and W[ee] variations}, and W[dd] -> B[fc] ->
  *      {W[cf] mainline, W[nc] variation} — nested, both ancestors of
  *      the chosen off-mainline leaf (W[nc]), so `ensureVisible` alone
- *      (no manual toggle) auto-reveals both and reaches cols === 3,
- *      the documented "1-2 side variations" default-budget ceiling.
+ *      (no manual toggle) reveals only W[dd] and W[nc] and reaches
+ *      cols === 3, the documented "1-2 side variations" default-budget
+ *      ceiling. The sibling W[ee] (with continuation B[ef]) is not on
+ *      that cursor path and must remain hidden.
  *    - W[dp] -> B[pp] -> {W[jj] mainline, W[kk] variation ; B[ll]} —
  *      NOT an ancestor of W[nc], so it stays genuinely collapsed at
  *      default allocation. The second test below toggles it open by
