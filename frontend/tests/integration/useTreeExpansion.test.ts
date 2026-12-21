@@ -90,6 +90,29 @@ describe('useTreeExpansion', () => {
     expect(expansion.isBranchRevealed(nodeId('branch-a'), nodeId('branch-other'))).toBe(false);
   });
 
+  it('rebuilds only the toggled fork set from its current graph children', () => {
+    const nodes = makeNodes();
+    const expansion = useTreeExpansion();
+    expansion.toggle(nodes, nodeId('branch-a'));
+
+    const replacementNode = makeNode('branch-new', 'branch-a');
+    const changedNodes: Record<NodeId, GameNode> = {
+      ...nodes,
+      [nodeId('branch-a')]: {
+        ...nodes[nodeId('branch-a')],
+        children: [nodeId('branch-main'), nodeId('branch-path'), nodeId('branch-new')],
+      },
+      [replacementNode.id]: replacementNode,
+    };
+
+    // The old branch-other edge is no longer in the graph. The aggregate
+    // expand action must retain current children and discard that stale id.
+    expansion.toggle(changedNodes, nodeId('branch-a'));
+    expect(expansion.isBranchRevealed(nodeId('branch-a'), nodeId('branch-path'))).toBe(true);
+    expect(expansion.isBranchRevealed(nodeId('branch-a'), nodeId('branch-new'))).toBe(true);
+    expect(expansion.isBranchRevealed(nodeId('branch-a'), nodeId('branch-other'))).toBe(false);
+  });
+
   it('keeps delimiter-bearing parent and child identities structurally separate', () => {
     const nodes: Record<NodeId, GameNode> = {};
     const all = [
