@@ -174,11 +174,16 @@ class CardService:
                 or the caller's invariants fail. Route maps to 422
                 (item 11).
         """
+        # Validate the external nullable fields before any persistence
+        # side effect, then translate them to the closed source union at
+        # the repository boundary below.
+        if (parent_card_id is None) == (game_metadata is None):
+            raise InvalidInputError(
+                "A card source must be exactly one branch parent or library root"
+            )
+
         # 0. Parent-ownership precheck (item 14). Only relevant for
         # branch creates — root creates use game_metadata instead.
-        # Callers (CardCreate's @model_validator, BatchCardItem's
-        # equivalent) already enforce "exactly one of parent /
-        # game_metadata", so the two cases are mutually exclusive.
         if parent_card_id is not None:
             parent = await self.read_repository.get_card_by_id(
                 parent_card_id, user_id=user_id
