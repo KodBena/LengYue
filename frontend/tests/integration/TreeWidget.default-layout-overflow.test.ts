@@ -43,12 +43,10 @@
  * `svgWidth` PLUS the gutter-reservation term above) stays at the small,
  * documented default ceiling (cols <= 3: a mainline plus the "1-2 side
  * variations" `ensureVisible` auto-reveals with NO user toggle) unless
- * the user genuinely expands further. A drift in that ceiling —
- * A change to CELL/PAD or an ensureVisible reveal outside the cursor path
- * is exactly the kind of silent regression that reintroduces this class
- * this class of bug upstream of the CSS fix, so pinning it here is real
- * regression coverage even though it cannot exercise `scrollbar-gutter`
- * itself.
+ * the user genuinely expands further. A regression in that ceiling — from
+ * CELL/PAD tuning or ensureVisible revealing a sibling outside the cursor
+ * path — must stay CI-visible. This is coverage of TreeWidget's content
+ * demand contract; jsdom still cannot exercise `scrollbar-gutter` itself.
  *
  * License: Public Domain (The Unlicense)
  */

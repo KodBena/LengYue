@@ -1,6 +1,6 @@
 # Issues #612 + #613 — game-tree expansion and layout locality
 
-- **Status:** implementation committed to the branch; draft PR and hosted verification pending.
+- **Status:** draft PR [#668](https://github.com/KodBena/LengYue/pull/668) is open; hosted verification pending.
 - **Branch:** `fix/issue-612-613-tree-locality`
 - **Base:** `main` at `3abf8a77ba8522923a7432417caa21902f6a2e1e`.
 - **Issues:** [#612 — Keep variation-tree expansion local to the explicitly opened path](https://github.com/KodBena/LengYue/issues/612); [#613 — Lay out independent game-tree branches compactly and locally](https://github.com/KodBena/LengYue/issues/613); parent [#666](https://github.com/KodBena/LengYue/issues/666).
@@ -77,4 +77,4 @@ The existing interaction where a user collapses the fork containing the current 
 
 ### Commit / verification status
 
-The authoring branch was constructed as 22 fast-forward commits from the recorded `main` base; no history was rewritten. The branch diff contains the 12 files listed by GitHub compare. No local test, typecheck, lint, or build command was run in this session. Hosted `frontend-static-ci` is the verification gate and its result will be recorded after observation.
+The authoring branch was constructed as 23 fast-forward commits from the recorded `main` base; no history was rewritten. The branch diff contains the 12 files listed by GitHub compare. No local test, typecheck, lint, or build command was run in this session. Hosted `frontend-static-ci` is the verification gate and its result will be recorded after observation.
