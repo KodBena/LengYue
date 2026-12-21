@@ -130,6 +130,7 @@ function stubSplitWorkspaceRect(widthPx: number, heightPx: number): void {
 
 let restoreGBCR: typeof Element.prototype.getBoundingClientRect;
 let restoreCodeMirrorGeometry: (() => void) | undefined;
+let restorePlayerColorTokens: (() => void) | undefined;
 let unexpectedFetchCalls = 0;
 let restoreFetch: typeof globalThis.fetch;
 
@@ -148,6 +149,25 @@ afterAll(async () => {
 });
 
 beforeEach(() => {
+  const rootStyle = document.documentElement.style;
+  const priorTokens = (['--player-black', '--player-white'] as const).map(name => ({
+    name,
+    value: rootStyle.getPropertyValue(name),
+    priority: rootStyle.getPropertyPriority(name),
+  }));
+  rootStyle.setProperty('--player-black', '#4aaef0');
+  rootStyle.setProperty('--player-white', '#f04a4a');
+  restorePlayerColorTokens = () => {
+    for (const token of priorTokens) {
+      if (token.value === '') {
+        rootStyle.removeProperty(token.name);
+      } else {
+        rootStyle.setProperty(token.name, token.value, token.priority);
+      }
+    }
+    restorePlayerColorTokens = undefined;
+  };
+
   resetWorkspace();
   resetAppBackendService();
   useAuth().logout();
@@ -181,6 +201,7 @@ afterEach(() => {
   Element.prototype.getBoundingClientRect = restoreGBCR;
   globalThis.fetch = restoreFetch;
   removeRenderEnvStubs();
+  restorePlayerColorTokens?.();
   expect(unexpectedFetchCallCount).toBe(0);
 });
 
