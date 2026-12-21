@@ -57,6 +57,7 @@ export function filterToExpandedSubtree(
   visit(rootId);
   return result;
 }
+
 /**
  * A persistent per-depth occupancy profile. Each level contains the exact
  * occupied tracks at that depth; the linked tail lets a single-child
@@ -177,12 +178,12 @@ export function computeLayout(
   if (!relative) return { positions: new Map(), cols: 1, rows: 1 };
 
   const positions = new Map<NodeId, NodePosition>();
-  let maxTrack = 0;
+  let highestOccupiedTrack = 0;
   let maxDepth = 0;
 
   function materialize(layout: RelativeSubtreeLayout, track: number, depth: number): void {
     positions.set(layout.nodeId, { gx: track, gy: depth });
-    if (track > maxTrack) maxTrack = track;
+    if (track > highestOccupiedTrack) highestOccupiedTrack = track;
     if (depth > maxDepth) maxDepth = depth;
     for (const child of layout.children) {
       materialize(child.layout, track + child.trackOffset, depth + 1);
@@ -190,5 +191,5 @@ export function computeLayout(
   }
 
   materialize(relative, 0, 0);
-  return { positions, cols: maxTrack + 1, rows: maxDepth + 1 };
+  return { positions, cols: highestOccupiedTrack + 1, rows: maxDepth + 1 };
 }
