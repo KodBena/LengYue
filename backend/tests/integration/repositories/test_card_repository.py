@@ -51,6 +51,11 @@ from db.schema import (
     users,
 )
 from domain.auth import UserId
+from domain.card_source import (
+    BranchCardSourceLink,
+    DetachedCardSourceLink,
+    LibraryCardSourceLink,
+)
 from repositories.card_repository import CardRepository
 
 pytestmark = pytest.mark.integration
@@ -427,7 +432,8 @@ async def test_link_source_branch_creates_card_source_row_with_parent(
 
     repo = CardRepository(session)
     await repo.link_source(
-        card_id=branch_id, parent_card_id=parent_id, game_source_id=None,
+        card_id=branch_id,
+        source=BranchCardSourceLink(kind="branch", parent_card_id=parent_id),
     )
 
     row = (await session.execute(
@@ -454,7 +460,8 @@ async def test_link_source_root_creates_card_source_row_with_game_source(
     cid = await _seed_card(session, user_id=ALICE, position_id=pos_id)
 
     await repo.link_source(
-        card_id=cid, parent_card_id=None, game_source_id=gs_id,
+        card_id=cid,
+        source=LibraryCardSourceLink(kind="library_root", game_source_id=gs_id),
     )
 
     row = (await session.execute(
@@ -474,7 +481,10 @@ async def test_link_source_allows_detached_root(async_session):
     cid = await _seed_card(session, user_id=ALICE, position_id=pos_id)
 
     await CardRepository(session).link_source(
-        card_id=cid, parent_card_id=None, game_source_id=None,
+        card_id=cid,
+        source=DetachedCardSourceLink(
+            kind="detached_root", is_primary_source=False,
+        ),
     )
 
     row = (await session.execute(
@@ -499,7 +509,8 @@ async def test_delete_library_source_executes_set_null(async_session):
     )
     cid = await _seed_card(session, user_id=ALICE, position_id=pos_id)
     await repo.link_source(
-        card_id=cid, parent_card_id=None, game_source_id=source_id,
+        card_id=cid,
+        source=LibraryCardSourceLink(kind="library_root", game_source_id=source_id),
     )
 
     await session.execute(
@@ -532,13 +543,16 @@ async def test_link_source_violating_xor_raises_integrity_error(async_session):
         description=None, raw_content="",
     )
 
+    # The closed repository union cannot construct the invalid two-parent
+    # state. Pin the database CHECK independently as an adapter guard.
     from sqlalchemy.exc import IntegrityError
     with pytest.raises(IntegrityError):
-        await repo.link_source(
+        await session.execute(insert(card_source).values(
             card_id=cid,
-            parent_card_id=parent_id,
-            game_source_id=gs_id,  # Both set: violates at-most-one.
-        )
+            card_source_id=parent_id,
+            game_source_id=gs_id,
+            is_primary_source=True,
+        ))
 
 
 # ─── attach_tags (write; idempotent + batched) ───────────────────────────────
