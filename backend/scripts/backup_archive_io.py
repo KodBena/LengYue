@@ -97,7 +97,7 @@ def current_workspace_schema_version(repository_root: Path) -> int:
         source_version = int(match.group(1))
 
     embedded = os.environ.get("LENGYUE_WORKSPACE_SCHEMA_VERSION")
-    if embedded is not None:
+    if embedded:
         try:
             embedded_version = int(embedded)
         except ValueError as error:
