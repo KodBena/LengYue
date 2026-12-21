@@ -58,10 +58,15 @@ export function filterToExpandedSubtree(
   return result;
 }
 /**
- * A subtree positioned relative to its own root. Occupancy is exact rather
- * than a max-depth contour: a depth may have holes, and those holes are
- * available to an unrelated sibling subtree.
+ * A persistent per-depth occupancy profile. Each level contains the exact
+ * occupied tracks at that depth; the linked tail lets a single-child
+ * mainline share its unchanged deeper profile instead of copying it.
  */
+interface TrackProfile {
+  readonly tracks: ReadonlySet<number>;
+  readonly next: TrackProfile | null;
+}
+
 interface RelativeChildLayout {
   readonly layout: RelativeSubtreeLayout;
   readonly trackOffset: number;
@@ -70,7 +75,26 @@ interface RelativeChildLayout {
 interface RelativeSubtreeLayout {
   readonly nodeId: NodeId;
   readonly children: RelativeChildLayout[];
-  readonly occupiedTracksByDepth: Map<number, Set<number>>;
+  /** Occupied tracks by depth relative to this subtree's root. */
+  readonly occupancy: TrackProfile;
+}
+
+/** Returns true when the translated child profile intersects occupied cells. */
+function profilesOverlap(
+  child: TrackProfile | null,
+  occupied: TrackProfile | null,
+  offset: number,
+): boolean {
+  let childLevel = child;
+  let occupiedLevel = occupied;
+  while (childLevel && occupiedLevel) {
+    for (const track of childLevel.tracks) {
+      if (occupiedLevel.tracks.has(track + offset)) return true;
+    }
+    childLevel = childLevel.next;
+    occupiedLevel = occupiedLevel.next;
+  }
+  return false;
 }
 
 /**
@@ -78,24 +102,32 @@ interface RelativeSubtreeLayout {
  * cells do not intersect any track already allocated at the same depth.
  */
 function firstAvailableOffset(
-  child: RelativeSubtreeLayout,
-  occupiedTracksByDepth: ReadonlyMap<number, ReadonlySet<number>>,
+  child: TrackProfile,
+  occupied: TrackProfile | null,
 ): number {
   for (let offset = 1; ; offset++) {
-    let collides = false;
-    for (const [depth, childTracks] of child.occupiedTracksByDepth) {
-      const occupied = occupiedTracksByDepth.get(depth + 1);
-      if (!occupied) continue;
-      for (const track of childTracks) {
-        if (occupied.has(track + offset)) {
-          collides = true;
-          break;
-        }
-      }
-      if (collides) break;
-    }
-    if (!collides) return offset;
+    if (!profilesOverlap(child, occupied, offset)) return offset;
   }
+}
+
+/**
+ * Union an incoming profile, translated by offset, with an existing one.
+ * The recursion stops as soon as the incoming subtree has no deeper cells;
+ * the untouched existing tail is shared by reference.
+ */
+function mergeProfiles(
+  existing: TrackProfile | null,
+  incoming: TrackProfile | null,
+  offset: number,
+): TrackProfile | null {
+  if (!incoming) return existing;
+
+  const tracks = new Set(existing?.tracks ?? []);
+  for (const track of incoming.tracks) tracks.add(track + offset);
+  return {
+    tracks,
+    next: mergeProfiles(existing?.next ?? null, incoming.next, offset),
+  };
 }
 
 function buildRelativeLayout(
@@ -105,37 +137,31 @@ function buildRelativeLayout(
   const node = nodes[nodeId];
   if (!node) return null;
 
-  const occupiedTracksByDepth = new Map<number, Set<number>>([
-    [0, new Set([0])],
-  ]);
+  let childrenOccupancy: TrackProfile | null = null;
   const children: RelativeChildLayout[] = [];
 
   for (let index = 0; index < node.children.length; index++) {
     const childLayout = buildRelativeLayout(nodes, node.children[index]);
     if (!childLayout) continue;
 
-    // The mainline child continues in its parent's track. Each variation
-    // starts to the right, but may reuse a track that is free at every depth
-    // its subtree actually occupies.
+    // The mainline child continues in its parent's track and can share its
+    // whole profile. Each variation starts to the right, but may reuse a
+    // track that is free at every depth its subtree actually occupies.
     const trackOffset = index === 0
       ? 0
-      : firstAvailableOffset(childLayout, occupiedTracksByDepth);
+      : firstAvailableOffset(childLayout.occupancy, childrenOccupancy);
     children.push({ layout: childLayout, trackOffset });
-
-    for (const [depth, childTracks] of childLayout.occupiedTracksByDepth) {
-      const parentDepth = depth + 1;
-      let occupied = occupiedTracksByDepth.get(parentDepth);
-      if (!occupied) {
-        occupied = new Set<number>();
-        occupiedTracksByDepth.set(parentDepth, occupied);
-      }
-      for (const track of childTracks) occupied.add(track + trackOffset);
-    }
+    childrenOccupancy = index === 0 && childrenOccupancy === null
+      ? childLayout.occupancy
+      : mergeProfiles(childrenOccupancy, childLayout.occupancy, trackOffset);
   }
 
-  return { nodeId, children, occupiedTracksByDepth };
+  return {
+    nodeId,
+    children,
+    occupancy: { tracks: new Set([0]), next: childrenOccupancy },
+  };
 }
-
 /**
  * Standard grid layout. Each variation subtree receives the first track
  * offset that is collision-free against its siblings at every shared depth.
