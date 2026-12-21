@@ -106,3 +106,8 @@ The next `frontend-static-checks` run after the type fixes completed the full co
 The corrected PR head `1511a7802651c6c4e5ca8ae3087406e9ae62583d` passed the complete `frontend-static-ci` workflow in run [50879596361](https://github.com/KodBena/LengYue/actions/runs/50879596361), dated 2026-12-21. All workflow stages passed: dependency installation; both VM User Timing pool regressions; request-counter and Intlify teardown witnesses; full configured Vitest (352 files, 4,262 passed, 8 skipped); `vue-tsc -b`; `npx eslint .`; and production build.
 
 This is hosted CI evidence only. No local commands were executed by this authoring session. The PR remains unmerged; the child and composite issues remain open pending merge. The repository's `./autoharn led` work-status ledger was not updated because its executable/connector was unavailable here; this worklog, PR, and issue comments carry the available append-only record.
+
+
+## Authoring-history limitation
+
+The final branch currently contains 27 fast-forward commits from `main`. These were created as successive file/tree updates through the GitHub repository interface, not as a locally curated sequence of independently verified, bisectable implementation commits. The intermediate authoring commits are therefore not claimed as individually buildable checkpoints; the final implementation tree is the one verified by hosted run [#50879596361](https://github.com/KodBena/LengYue/actions/runs/50879596361). No force update, rebase, or history rewrite was used. This limitation is made explicit rather than presenting the commit sequence as more rigorously bisectable than it is.
