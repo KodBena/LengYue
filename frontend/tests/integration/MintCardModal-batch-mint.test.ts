@@ -21,6 +21,11 @@
  * License: Public Domain (The Unlicense)
  */
 import { describe, it, expect, beforeEach, onTestFinished, vi } from 'vitest';
+import { captureExpectedDiagnostics } from './expected-console-diagnostics';
+
+captureExpectedDiagnostics([], [], [
+  { kind: 'minting-error', message: "batch failed: index 1 invalid" },
+]);
 import { mount, flushPromises } from '@vue/test-utils';
 
 vi.mock('../../src/services/backend-service', async () => {
