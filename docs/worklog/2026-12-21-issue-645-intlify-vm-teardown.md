@@ -97,7 +97,7 @@ contract in Vitest.
 
 The branch now adds a pre-transform Vite plugin for the `vue-i18n` and
 `@intlify/core-base` modules. It uses Vite's exported
-`transformWithEsbuild` with the feature-flag values rendered as boolean
+`transformWithOxc` with the feature-flag values rendered as boolean
 expressions, so matching identifiers are replaced in the dependency source
 before it enters the VM module runner. The normal Vite `define` values remain
 the production-build contract. The two packages remain explicitly inlined so
