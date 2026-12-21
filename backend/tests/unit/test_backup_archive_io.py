@@ -2,11 +2,11 @@
 from __future__ import annotations
 
 import hashlib
-import json
 from datetime import datetime, timezone
 from zipfile import ZipFile
 
 import pytest
+from pydantic import ValidationError
 
 from domain.backup_archive import (
     AlembicSchemaIdentity,
