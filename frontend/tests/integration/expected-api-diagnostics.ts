@@ -11,8 +11,14 @@
  */
 import { afterAll, expect, vi } from 'vitest';
 
-export function captureExpectedApiDiagnostics(expected: readonly string[]): void {
+type ExpectedSyncDiagnostic = 'Hydration failed' | 'Failed to save document';
+
+export function captureExpectedApiDiagnostics(
+  expected: readonly string[],
+  expectedSync: readonly ExpectedSyncDiagnostic[] = [],
+): void {
   const actual: string[] = [];
+  const actualSync: ExpectedSyncDiagnostic[] = [];
   const originalError = console.error.bind(console);
 
   const spy = vi.spyOn(console, 'error').mockImplementation((...args) => {
@@ -30,5 +36,6 @@ export function captureExpectedApiDiagnostics(expected: readonly string[]): void
   afterAll(() => {
     spy.mockRestore();
     expect([...actual].sort()).toEqual([...expected].sort());
+    expect([...actualSync].sort()).toEqual([...expectedSync].sort());
   });
 }
