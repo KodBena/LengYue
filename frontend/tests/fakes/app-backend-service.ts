@@ -20,11 +20,11 @@ export interface AppBackendServicePort {
   getTags: () => Promise<TagStat[]>;
 }
 
-export const appBackendService: AppBackendServicePort = {
+export const appBackendService = {
   fetchKnownPositionHashes: vi.fn< AppBackendServicePort['fetchKnownPositionHashes'] >().mockResolvedValue([]),
   getForestStats: vi.fn< AppBackendServicePort['getForestStats'] >().mockResolvedValue([]),
   getTags: vi.fn< AppBackendServicePort['getTags'] >().mockResolvedValue([]),
-};
+} satisfies AppBackendServicePort;
 
 export function resetAppBackendService(): void {
   appBackendService.fetchKnownPositionHashes.mockReset().mockResolvedValue([]);
