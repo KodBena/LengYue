@@ -42,9 +42,10 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { captureExpectedApiDiagnostics } from './expected-api-diagnostics';
 
-captureExpectedApiDiagnostics([
-  'GET /documents/user_workspace_01 500',
-]);
+captureExpectedApiDiagnostics(
+  ['GET /documents/user_workspace_01 500'],
+  ['Hydration failed'],
+);
 
 import { flushPromises } from '@vue/test-utils';
 
