@@ -9,7 +9,7 @@
  * during layout computation are automatically tracked as dependencies. This
  * covers two sources:
  *   1. `nodesRef.value`                 — the node graph (structural changes)
- *   2. `expansion.expandedNodes.value`  — the expansion set (UI state changes)
+ *   2. `expansion.expandedBranches.value`  — the expansion set (UI state changes)
  *
  * License: Public Domain (The Unlicense)
  */
@@ -67,8 +67,8 @@ export function useTreeLayout(
 
     // Read the expansion set to register it as a reactive dependency.
     // `void` signals intent: we care about the tracking side-effect, not the value.
-    // FIX: Updated from collapsedNodes to expandedNodes to match the new semantics.
-    void expansion?.expandedNodes.value;
+    // FIX: Updated from collapsedNodes to expandedBranches to match the new semantics.
+    void expansion?.expandedBranches.value;
 
     const rootId = Object.values(nodes).find(n => n.parent === null)?.id;
     if (!rootId) {
@@ -77,7 +77,7 @@ export function useTreeLayout(
     }
 
     const nodesToLayout = expansion
-      ? filterToExpandedSubtree(nodes, expansion.isExpanded, rootId)
+      ? filterToExpandedSubtree(nodes, expansion.isBranchRevealed, rootId)
       : nodes;
 
     layout.value = markRaw(algorithm(nodesToLayout, rootId));
