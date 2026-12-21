@@ -85,7 +85,7 @@ const JSDOM_GUTTER_BUFFER_PX = 2;
 const DEFAULT_BUDGET_PX = DEFAULT_BUDGET_COLS * CELL + PAD * 2 + JSDOM_GUTTER_BUFFER_PX;
 
 /** A branching SGF with two INDEPENDENT branch points:
- *    - pd -> {W[dp] mainline, W[dd] variation}, and W[dd] -> B[fc] ->
+ *    - pd -> {W[dp] mainline, W[dd] and W[ee] variations}, and W[dd] -> B[fc] ->
  *      {W[cf] mainline, W[nc] variation} — nested, both ancestors of
  *      the chosen off-mainline leaf (W[nc]), so `ensureVisible` alone
  *      (no manual toggle) auto-reveals both and reaches cols === 3,
@@ -104,7 +104,7 @@ const DEFAULT_BUDGET_PX = DEFAULT_BUDGET_COLS * CELL + PAD * 2 + JSDOM_GUTTER_BU
  *      it collapsed, inverting the second test's toggle-click intent). */
 const BRANCHING_SGF =
   '(;FF[4]GM[1]SZ[19]' +
-  ';B[pd](;W[dp];B[pp](;W[jj])(;W[kk];B[ll]))(;W[dd];B[fc](;W[cf])(;W[nc])))';
+  ';B[pd](;W[dp];B[pp](;W[jj])(;W[kk];B[ll]))(;W[dd];B[fc](;W[cf])(;W[nc]))(;W[ee];B[ef]))';
 
 function loadBoardIntoStore(source: string): BoardState {
   const board = loadSgf(sgf.parse(source));
@@ -219,6 +219,28 @@ describe('TreeWidget — default-allocation content-demand budget (no false-posi
     expect(contentDemandPx).toBe(DEFAULT_BUDGET_PX + measuredGutterPx);
 
 
+  });
+
+  it('does not reveal a second sibling at a branchpoint merely because the cursor follows the first variation', async () => {
+    const board = loadBoardIntoStore(BRANCHING_SGF);
+    board.currentNodeId = findOffMainlineLeaf(board);
+
+    const wrapper = mountTreeWidget(board);
+    await nextTick();
+    await nextTick();
+
+    // W[dd] is on the current path and is therefore visible. W[ee] and its
+    // continuation B[ef] are independent siblings at the same fork and
+    // must remain hidden until the explicit pd branch toggle is used.
+    const before = wrapper.findAll('.node-circle').length;
+    expect(before).toBe(9);
+    const toggleGroups = wrapper.findAll('.toggle-group');
+    expect(toggleGroups.length).toBe(3);
+    await toggleGroups[0].trigger('click'); // pd's aggregate variation toggle
+    await nextTick();
+    await nextTick();
+
+    expect(wrapper.findAll('.node-circle')).toHaveLength(before + 2);
   });
 
   it('lets contentDemandPx genuinely exceed the default budget once the user expands further', async () => {
