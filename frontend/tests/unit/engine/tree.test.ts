@@ -79,6 +79,17 @@ describe('filterToExpandedSubtree', () => {
 });
 
 describe('computeLayout', () => {
+  it('rejects a missing mainline child instead of allocating a false empty track', () => {
+    const nodes = makeGraph([
+      ['root', null, ['missing-mainline', 'variation']],
+      ['variation', 'root', ['variation-child']],
+      ['variation-child', 'variation'],
+    ]);
+
+    expect(() => computeLayout(nodes, nodeId('root'))).toThrow(
+      'Game tree node root references missing child missing-mainline',
+    );
+  });
   it('reuses tracks across disjoint depths and keeps an independent branch local', () => {
     const nodes = makeGraph([
       ['root', null, ['deep', 'independent']],
