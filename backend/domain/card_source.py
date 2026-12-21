@@ -17,12 +17,12 @@ class CardSourceLinkModel(BaseModel):
 
 class BranchCardSourceLink(CardSourceLinkModel):
     kind: Literal["branch"]
-    parent_card_id: int = Field(gt=0)
+    parent_card_id: int = Field(gt=0, strict=True)
 
 
 class LibraryCardSourceLink(CardSourceLinkModel):
     kind: Literal["library_root"]
-    game_source_id: int = Field(gt=0)
+    game_source_id: int = Field(gt=0, strict=True)
 
 
 class DetachedCardSourceLink(CardSourceLinkModel):
