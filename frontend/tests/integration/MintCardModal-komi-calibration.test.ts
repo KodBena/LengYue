@@ -24,10 +24,6 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { captureExpectedDiagnostics } from './expected-console-diagnostics';
 
-captureExpectedDiagnostics([], [], [
-  { kind: 'minting-error', message: "engine disconnected" },
-  { kind: 'minting-error', message: "timeout on second card" },
-]);
 import { mount, flushPromises } from '@vue/test-utils';
 import { h } from 'vue';
 
@@ -50,6 +46,12 @@ import { addToSelection, removeSelectionSlot } from '../../src/composables/cards
 import { fakeBackendService, resetFakeBackendService } from '../fakes/backend-service';
 import { purgeKnownPositions } from '../../src/state/known-positions';
 import type { BoardId, GameNode } from '../../src/types';
+
+captureExpectedDiagnostics([], [], [
+  { kind: 'minting-error', message: "engine disconnected" },
+  { kind: 'minting-error', message: "timeout on second card" },
+]);
+
 
 function boardWithChild() {
   const board = createInitialBoard();
