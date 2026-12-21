@@ -14,13 +14,10 @@
  * therefore re-run the render function ZERO times.
  *
  * The one subtlety the test controls for: `watch(currentNodeId, …)` calls
- * `expansion.ensureVisible`, which unions a newly-reached node's
- * ancestors into the expanded set the *first* time they are visited.
- * That is a legitimate structure-visibility change and re-renders by
- * design (the expansion-set guard in useTreeExpansion already makes it
- * no-op once an ancestor is present). To isolate cursor-coupling from
- * expansion growth, the test first walks to the leaf (warming the whole
- * mainline into the expanded set), resets the counter, and only then
+ * `expansion.ensureVisible`, which adds only non-mainline parent→child
+ * edges on the cursor path. This fixture is a pure mainline, so navigation
+ * has no visibility edge to reveal and must not reassign the expansion set.
+ * The test first walks to the leaf, resets the render counter, and only then
  * navigates back and forth — so any re-render observed would be a true
  * cursor read in the render path, which is the bug.
  *
@@ -126,10 +123,9 @@ describe('TreeWidget — render-count regression guard', () => {
     });
     await nextTick();
 
-    // Warm the expansion set: walk to the leaf so every mainline ancestor
-    // is already in `expandedNodes`. After this, ensureVisible no-ops on
-    // further mainline nav (see useTreeExpansion's guard), so any
-    // subsequent re-render is cursor-coupling, not expansion growth.
+    // Walk the pure mainline to its leaf. Mainline edges are implicitly
+    // visible, so ensureVisible does not add a BranchKey or invalidate layout.
+    // The test then isolates cursor reads from any structural visibility change.
     while (board.nodes[board.currentNodeId]?.children.length) {
       mutateBoard(board.id, draft => navigateNext(draft));
       await nextTick();

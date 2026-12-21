@@ -3,9 +3,10 @@
   SVG-based Game Tree viewer.
   Enforces the "current-node-is-always-visible" UX invariant via
   `expansion.ensureVisible` on mount and on every currentNodeId
-  change. Covers PV paste (Vue batches the multi-step navigation
-  into a single watcher firing on the new leaf), SPA reload (the
-  immediate-flag fires the watcher on mount with the hydrated
+  change. It reveals only non-mainline parent→child edges along the
+  cursor path; other siblings at those forks remain hidden. Covers PV
+  paste (Vue batches multi-step navigation into one watcher firing on
+  the new leaf), SPA reload (the immediate watcher sees the hydrated
   currentNodeId), and lateral navigation to hidden variations.
   License: Public Domain (The Unlicense)
 -->
@@ -399,11 +400,10 @@ onMounted(() => updateActiveRing(activeRingPos.value)); // seed (the ref is null
 //
 // `immediate: true` so the invariant fires on mount (the SPA-reload
 // case, where currentNodeId is hydrated to a mid-variation node and
-// no change event ever happens). `ensureVisible` walks up from the
-// new node and unions every ancestor into the expansion set — this
-// is the load-bearing piece of the "current-node-is-always-visible"
-// invariant the composable's header documents. Covers all three
-// trigger cases (mount, lateral nav, multi-step PV paste) uniformly.
+// no change event ever happens). `ensureVisible` walks the parent chain
+// and adds only non-mainline parent→child edges on the cursor path. Sibling
+// variations at those same forks stay hidden unless explicitly toggled.
+// Covers mount, lateral navigation, and multi-step PV paste uniformly.
 
 watch(currentNodeId, async (newId, _oldId) => {
   if (!newId) return;
@@ -460,7 +460,7 @@ const nodeList = computed(() => {
       if (parentNode && parentNode.children.length > 1 && parentNode.children[0] === id) {
         hasSiblings = true;
         parentIdForToggle = node.parent;
-        isParentExpanded = expansion.isExpanded(node.parent);
+        isParentExpanded = expansion.isBranchExpanded(props.nodes, node.parent);
       }
     }
 
@@ -673,7 +673,7 @@ defineExpose({ contentDemandPx });
                No `item.move?.type === 'pass'` branch here by design. -->
           <circle :cx="item.px" :cy="item.py" :r="NODE_R" :fill="nodeFill(item)" :stroke="nodeStroke(item)" stroke-width="1" class="node-circle" @click="onNodeClick($event, item.id)" />
 
-          <g v-if="item.isBranching" class="toggle-group" @click.stop="expansion.toggle(item.parentIdForToggle as NodeId /* layout item's parent id is a NodeId */)" @mouseenter="e => onToggleEnter(e, item.parentIdForToggle as NodeId /* layout item's parent id is a NodeId */)" @mouseleave="onToggleLeave">
+          <g v-if="item.isBranching" class="toggle-group" @click.stop="expansion.toggle(props.nodes, item.parentIdForToggle as NodeId /* layout item's parent id is a NodeId */)" @mouseenter="e => onToggleEnter(e, item.parentIdForToggle as NodeId /* layout item's parent id is a NodeId */)" @mouseleave="onToggleLeave">
             <line :x1="item.px" :y1="item.py" :x2="item.ix" :y2="item.iy" class="toggle-leader" stroke-width="1" stroke-dasharray="2,1" />
             <rect :x="item.ix - BOX_SIZE/2" :y="item.iy - BOX_SIZE/2" :width="BOX_SIZE" :height="BOX_SIZE" class="toggle-box" stroke-width="1" rx="1" />
             <line :x1="item.ix - 2.5" :y1="item.iy" :x2="item.ix + 2.5" :y2="item.iy" class="toggle-mark" stroke-width="1" />

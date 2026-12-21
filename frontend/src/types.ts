@@ -140,6 +140,7 @@ export type {
   GameMetadata,
   NodeDelta,
   GameNode,
+  GameNodeMap,
   BoardState,
   EnginePlayGameSession,
   EnginePlayGameConfig,

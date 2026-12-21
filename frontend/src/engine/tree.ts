@@ -29,16 +29,13 @@ export interface LayoutResult {
 }
 
 /**
- * Produces a filtered view of the node graph.
- * 
- * NEW SEMANTICS:
- * 1. The first child (index 0) is the "mainline" and is ALWAYS visible.
- * 2. Subsequent children (index 1..N) are "variations" and are only visible 
- *    if `isExpanded(nodeId)` is true.
+ * Produces the visible node graph. The first child (index 0) is the
+ * always-visible mainline; every later child is an independently visible
+ * variation edge keyed by both its parent and child identities.
  */
 export function filterToExpandedSubtree(
   nodes: Record<NodeId, GameNode>,
-  isExpanded: (nodeId: NodeId) => boolean,
+  isBranchRevealed: (parentId: NodeId, childId: NodeId) => boolean,
   rootId: NodeId,
 ): Record<NodeId, GameNode> {
   const result: Record<NodeId, GameNode> = {};
@@ -47,64 +44,200 @@ export function filterToExpandedSubtree(
     const node = nodes[nodeId];
     if (!node) return;
 
-    if (node.children.length <= 1) {
-      // No siblings to hide, just pass through
+    const children = node.children;
+    // Mainline-only nodes need no predicate checks or child-array allocation.
+    if (children.length <= 1) {
       result[nodeId] = node;
-    } else {
-      const showVariations = isExpanded(nodeId);
-      if (showVariations) {
-        result[nodeId] = node;
-      } else {
-        // Prune everything except the mainline child
-        result[nodeId] = { ...node, children: [node.children[0]] };
+      for (const childId of children) visit(childId);
+      return;
+    }
+
+    // Preserve the original child array when every variation edge is visible.
+    // Allocate a pruned array only when the first hidden edge is encountered;
+    // this avoids one filter result per node on long mainline paths.
+    let visibleChildren: NodeId[] | null = null;
+    for (let index = 1; index < children.length; index++) {
+      const childId = children[index];
+      if (isBranchRevealed(nodeId, childId)) {
+        visibleChildren?.push(childId);
+      } else if (visibleChildren === null) {
+        visibleChildren = children.slice(0, index);
       }
     }
 
-    // Recursively visit only the children that survived the filter
-    for (const childId of result[nodeId].children) {
-      visit(childId);
-    }
+    const childrenToVisit = visibleChildren ?? children;
+    result[nodeId] = visibleChildren === null
+      ? node
+      : { ...node, children: visibleChildren };
+
+    for (const childId of childrenToVisit) visit(childId);
   }
 
   visit(rootId);
   return result;
 }
+/**
+ * A persistent per-depth occupancy profile. Each level contains the exact
+ * occupied tracks at that depth; the linked tail lets a single-child
+ * mainline share its unchanged deeper profile instead of copying it.
+ */
+interface TrackProfile {
+  readonly tracks: ReadonlySet<number>;
+  readonly next: TrackProfile | null;
+}
+
+interface RelativeChildLayout {
+  readonly layout: RelativeSubtreeLayout;
+  readonly trackOffset: number;
+}
+
+interface RelativeSubtreeLayout {
+  readonly nodeId: NodeId;
+  readonly children: readonly RelativeChildLayout[];
+  /** Occupied tracks by depth relative to this subtree's root. */
+  readonly occupancy: TrackProfile;
+}
 
 /**
- * Standard grid layout algorithm.
- * gy = depth from root (primary axis)
- * gx = branch track (secondary axis)
+ * The single-node profile is immutable and shared across all leaves. Parent
+ * profiles never mutate a child's track sets; merges always allocate their
+ * own destination set.
+ */
+const SINGLE_TRACK_SET: ReadonlySet<number> = new Set([0]);
+const SINGLE_NODE_PROFILE: TrackProfile = {
+  tracks: SINGLE_TRACK_SET,
+  next: null,
+};
+const EMPTY_RELATIVE_CHILDREN: readonly RelativeChildLayout[] = [];
+
+/** Returns true when the translated child profile intersects occupied cells. */
+function profilesOverlap(
+  child: TrackProfile,
+  occupied: TrackProfile | null,
+  offset: number,
+): boolean {
+  let childLevel: TrackProfile | null = child;
+  let occupiedLevel = occupied;
+  while (childLevel && occupiedLevel) {
+    for (const track of childLevel.tracks) {
+      if (occupiedLevel.tracks.has(track + offset)) return true;
+    }
+    childLevel = childLevel.next;
+    occupiedLevel = occupiedLevel.next;
+  }
+  return false;
+}
+
+/**
+ * Returns the first positive horizontal offset whose translated occupied
+ * cells do not intersect any track already allocated at the same depth.
+ */
+function firstAvailableOffset(
+  child: TrackProfile,
+  occupied: TrackProfile | null,
+): number {
+  for (let offset = 1; ; offset++) {
+    if (!profilesOverlap(child, occupied, offset)) return offset;
+  }
+}
+
+/**
+ * Union an incoming profile, translated by offset, with an existing one.
+ * The recursion stops as soon as the incoming subtree has no deeper cells;
+ * the untouched existing tail is shared by reference.
+ */
+function mergeProfiles(
+  existing: TrackProfile | null,
+  incoming: TrackProfile | null,
+  offset: number,
+): TrackProfile | null {
+  if (!incoming) return existing;
+
+  const tracks = new Set(existing?.tracks ?? []);
+  for (const track of incoming.tracks) tracks.add(track + offset);
+  return {
+    tracks,
+    next: mergeProfiles(existing?.next ?? null, incoming.next, offset),
+  };
+}
+
+function buildRelativeLayout(
+  nodes: Record<NodeId, GameNode>,
+  nodeId: NodeId,
+): RelativeSubtreeLayout | null {
+  const node = nodes[nodeId];
+  if (!node) return null;
+
+  if (node.children.length === 0) {
+    return {
+      nodeId,
+      children: EMPTY_RELATIVE_CHILDREN,
+      occupancy: SINGLE_NODE_PROFILE,
+    };
+  }
+
+  let childrenOccupancy: TrackProfile | null = null;
+  const children: RelativeChildLayout[] = [];
+
+  for (let index = 0; index < node.children.length; index++) {
+    const childId = node.children[index];
+    const childLayout = buildRelativeLayout(nodes, childId);
+    if (!childLayout) {
+      // A child id in the graph is a reference, not an optional suggestion.
+      // Silently skipping a missing mainline child would allocate later
+      // variations at a positive offset and fabricate an empty mainline
+      // track. Any dangling child reference is an invalid graph boundary.
+      throw new Error(
+        'Game tree node ' + nodeId + ' references missing child ' + childId,
+      );
+    }
+
+    // The mainline child continues in its parent's track and can share its
+    // whole profile. Each variation starts to the right, but may reuse a
+    // track that is free at every depth its subtree actually occupies.
+    const trackOffset: number = index === 0
+      ? 0
+      : firstAvailableOffset(childLayout.occupancy, childrenOccupancy);
+    children.push({ layout: childLayout, trackOffset });
+    childrenOccupancy = index === 0 && childrenOccupancy === null
+      ? childLayout.occupancy
+      : mergeProfiles(childrenOccupancy, childLayout.occupancy, trackOffset);
+  }
+
+  return {
+    nodeId,
+    children,
+    occupancy: { tracks: SINGLE_TRACK_SET, next: childrenOccupancy },
+  };
+}
+
+/**
+ * Standard grid layout. Each variation subtree receives the first track
+ * offset that is collision-free against its siblings at every shared depth.
+ * The relative allocation tree is built bottom-up, then materialised once
+ * top-down; no DFS-global counter can strand tracks or move an unrelated
+ * branch merely because another subtree has more variation edges.
  */
 export function computeLayout(
   nodes: Record<NodeId, GameNode>,
   rootId: NodeId,
 ): LayoutResult {
+  const relative = buildRelativeLayout(nodes, rootId);
+  if (!relative) return { positions: new Map(), cols: 1, rows: 1 };
+
   const positions = new Map<NodeId, NodePosition>();
-  let maxTrack = 0;
+  let highestOccupiedTrack = 0;
   let maxDepth = 0;
 
-  function assign(nodeId: NodeId, track: number, depth: number): void {
-    const node = nodes[nodeId];
-    if (!node) return;
-
-    positions.set(nodeId, { gx: track, gy: depth });
+  function materialize(layout: RelativeSubtreeLayout, track: number, depth: number): void {
+    positions.set(layout.nodeId, { gx: track, gy: depth });
+    if (track > highestOccupiedTrack) highestOccupiedTrack = track;
     if (depth > maxDepth) maxDepth = depth;
-
-    for (let i = 0; i < node.children.length; i++) {
-      if (i === 0) {
-        assign(node.children[i], track, depth + 1);
-      } else {
-        maxTrack++;
-        assign(node.children[i], maxTrack, depth + 1);
-      }
+    for (const child of layout.children) {
+      materialize(child.layout, track + child.trackOffset, depth + 1);
     }
   }
 
-  assign(rootId, 0, 0);
-
-  return {
-    positions,
-    cols: maxTrack + 1,
-    rows: maxDepth + 1,
-  };
+  materialize(relative, 0, 0);
+  return { positions, cols: highestOccupiedTrack + 1, rows: maxDepth + 1 };
 }

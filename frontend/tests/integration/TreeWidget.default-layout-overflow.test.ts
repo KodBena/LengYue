@@ -43,12 +43,10 @@
  * `svgWidth` PLUS the gutter-reservation term above) stays at the small,
  * documented default ceiling (cols <= 3: a mainline plus the "1-2 side
  * variations" `ensureVisible` auto-reveals with NO user toggle) unless
- * the user genuinely expands further. A drift in that ceiling —
- * CELL/PAD tuning, or `ensureVisible` starting to auto-reveal more than
- * ancestors — is exactly the kind of silent regression that reintroduces
- * this class of bug upstream of the CSS fix, so pinning it here is real
- * regression coverage even though it cannot exercise `scrollbar-gutter`
- * itself.
+ * the user genuinely expands further. A regression in that ceiling — from
+ * CELL/PAD tuning or ensureVisible revealing a sibling outside the cursor
+ * path — must stay CI-visible. This is coverage of TreeWidget's content
+ * demand contract; jsdom still cannot exercise `scrollbar-gutter` itself.
  *
  * License: Public Domain (The Unlicense)
  */
@@ -85,11 +83,13 @@ const JSDOM_GUTTER_BUFFER_PX = 2;
 const DEFAULT_BUDGET_PX = DEFAULT_BUDGET_COLS * CELL + PAD * 2 + JSDOM_GUTTER_BUFFER_PX;
 
 /** A branching SGF with two INDEPENDENT branch points:
- *    - pd -> {W[dp] mainline, W[dd] variation}, and W[dd] -> B[fc] ->
+ *    - pd -> {W[dp] mainline, W[dd] and W[ee] variations}, and W[dd] -> B[fc] ->
  *      {W[cf] mainline, W[nc] variation} — nested, both ancestors of
  *      the chosen off-mainline leaf (W[nc]), so `ensureVisible` alone
- *      (no manual toggle) auto-reveals both and reaches cols === 3,
- *      the documented "1-2 side variations" default-budget ceiling.
+ *      (no manual toggle) reveals only W[dd] and W[nc] and reaches
+ *      cols === 3, the documented "1-2 side variations" default-budget
+ *      ceiling. The sibling W[ee] (with continuation B[ef]) is not on
+ *      that cursor path and must remain hidden.
  *    - W[dp] -> B[pp] -> {W[jj] mainline, W[kk] variation ; B[ll]} —
  *      NOT an ancestor of W[nc], so it stays genuinely collapsed at
  *      default allocation. The second test below toggles it open by
@@ -104,7 +104,7 @@ const DEFAULT_BUDGET_PX = DEFAULT_BUDGET_COLS * CELL + PAD * 2 + JSDOM_GUTTER_BU
  *      it collapsed, inverting the second test's toggle-click intent). */
 const BRANCHING_SGF =
   '(;FF[4]GM[1]SZ[19]' +
-  ';B[pd](;W[dp];B[pp](;W[jj])(;W[kk];B[ll]))(;W[dd];B[fc](;W[cf])(;W[nc])))';
+  ';B[pd](;W[dp];B[pp](;W[jj])(;W[kk];B[ll]))(;W[dd];B[fc](;W[cf])(;W[nc]))(;W[ee];B[ef]))';
 
 function loadBoardIntoStore(source: string): BoardState {
   const board = loadSgf(sgf.parse(source));
@@ -167,7 +167,7 @@ describe('TreeWidget — default-allocation content-demand budget (no false-posi
     const board = loadBoardIntoStore(BRANCHING_SGF);
     // Land the cursor on an off-mainline leaf BEFORE mount — the SPA-reload
     // case ensureVisible's `immediate: true` watch handles — so the
-    // ancestor-reveal is the automatic, non-zoom kind this test targets.
+    // path-reveal is the automatic, non-zoom kind this test targets.
     board.currentNodeId = findOffMainlineLeaf(board);
 
     const wrapper = mountTreeWidget(board);
@@ -221,6 +221,28 @@ describe('TreeWidget — default-allocation content-demand budget (no false-posi
 
   });
 
+  it('does not reveal a second sibling at a branchpoint merely because the cursor follows the first variation', async () => {
+    const board = loadBoardIntoStore(BRANCHING_SGF);
+    board.currentNodeId = findOffMainlineLeaf(board);
+
+    const wrapper = mountTreeWidget(board);
+    await nextTick();
+    await nextTick();
+
+    // W[dd] is on the current path and is therefore visible. W[ee] and its
+    // continuation B[ef] are independent siblings at the same fork and
+    // must remain hidden until the explicit pd branch toggle is used.
+    const before = wrapper.findAll('.node-circle').length;
+    expect(before).toBe(9);
+    const toggleGroups = wrapper.findAll('.toggle-group');
+    expect(toggleGroups.length).toBe(3);
+    await toggleGroups[0].trigger('click'); // pd's aggregate variation toggle
+    await nextTick();
+    await nextTick();
+
+    expect(wrapper.findAll('.node-circle')).toHaveLength(before + 2);
+  });
+
   it('lets contentDemandPx genuinely exceed the default budget once the user expands further', async () => {
     const board = loadBoardIntoStore(BRANCHING_SGF);
     board.currentNodeId = findOffMainlineLeaf(board);
@@ -235,12 +257,12 @@ describe('TreeWidget — default-allocation content-demand budget (no false-posi
     // (isBranching is structural, not expansion-state-gated — see the
     // template). At default (collapsed) allocation `B[pp]`'s own
     // variation (`W[kk]`) is pruned out of the laid-out node set
-    // entirely (`filterToExpandedSubtree`), so DFS `assign()` order over
+    // entirely (`filterToExpandedSubtree`), so relative-layout materialisation order over
     // what's ACTUALLY visible is: root, pd, W[dp], B[pp], W[jj] (mainline
     // only), W[dd], B[fc], W[cf], W[nc] — putting B[pp]'s own toggle (on
     // W[jj], its mainline child) second in document order. Index 0
     // (pd's toggle) and index 2 (B[fc]'s toggle) are both already
-    // expanded (ensureVisible's ancestor reveal); clicking either would
+    // fully expanded (ensureVisible revealed the edge); clicking either would
     // COLLAPSE and shrink cols, the opposite of what this test
     // exercises.
     const toggleGroups = wrapper.findAll('.toggle-group');

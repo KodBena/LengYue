@@ -1,108 +1,140 @@
 /**
  * src/composables/forest/useTreeExpansion.ts
  *
- * Expansion state logic: Default = Variations Hidden.
+ * Per-edge visibility state for the Go game tree. The first child of each
+ * node is the always-visible mainline; each later parent→child edge is an
+ * independently revealed variation edge.
  *
- * UX invariant the composable enforces (via `ensureVisible`): the
- * board's current node is always visible in the tree. Callers (today
- * just `TreeWidget`) invoke `ensureVisible` on mount and on every
- * `currentNodeId` change; the walk-up adds every ancestor to the
- * expansion set so no collapsed-variation toggle can hide the
- * currently-displayed node. This composes the SPA-reload case
- * (initial mount with a mid-variation currentNodeId) and the
- * multi-step navigation case (PV paste, where Vue's reactive batching
- * means only the leaf of the new branch fires the watcher) under the
- * same primitive.
+ * ensureVisible is cursor-driven: it reveals only the non-mainline edges on
+ * the path to the current node. toggle is the explicit user operation: it
+ * opens every variation edge from one branch point when any is hidden, and
+ * collapses all of them when all are open.
  *
- * Union semantics, not replacement: `ensureVisible` adds ancestors to
- * the existing expanded set rather than replacing it. Variations the
- * user had previously revealed stay revealed.
+ * The nested parent→children map keeps endpoint identity structural: no
+ * composite string is minted on reads, and each mutation touches only the
+ * affected fork's child set. A shallow ref publishes one invalidation after
+ * each logical operation rather than copying the whole visibility structure.
  *
  * License: Public Domain (The Unlicense)
  */
-import { ref, type Ref } from 'vue';
-import type { GameNode, NodeId } from '../../types';
+import { shallowRef, triggerRef, type ShallowRef } from 'vue';
+import type { GameNodeMap, NodeId } from '../../types';
 
 export interface TreeExpansionState {
-  readonly expandedNodes: Ref<ReadonlySet<NodeId>>;
-  readonly isExpanded: (nodeId: NodeId) => boolean;
-  readonly toggle: (nodeId: NodeId) => void;
-  readonly expandMany: (nodeIds: readonly NodeId[]) => void;
-  readonly collapseAll: () => void;
+  /** Variation child identities grouped under their parent node identity. */
+  readonly expandedBranches: Readonly<ShallowRef<ReadonlyMap<NodeId, ReadonlySet<NodeId>>>>;
+  /** Whether this exact variation edge is visible. Mainline edges are implicit. */
+  readonly isBranchRevealed: (parentId: NodeId, childId: NodeId) => boolean;
+  /** True only when the parent has variation children and every one is revealed. */
+  readonly isBranchExpanded: (nodes: GameNodeMap, parentId: NodeId) => boolean;
   /**
-   * Ensure `nodeId` is reachable from the root by expanding every
-   * ancestor along the parent chain. Union semantics: existing
-   * expansion entries are preserved. Called from TreeWidget on mount
-   * and on every currentNodeId change to enforce the
-   * "current-node-is-always-visible" invariant.
+   * Toggle all variation edges at a branch point as one explicit user action.
+   * The graph is an input because the operation must enumerate the fork's
+   * children; no second child registry is maintained.
    */
-  readonly ensureVisible: (
-    nodes: Record<NodeId, GameNode>,
-    nodeId: NodeId,
-  ) => void;
+  readonly toggle: (nodes: GameNodeMap, parentId: NodeId) => void;
+  readonly collapseAll: () => void;
+  /** Reveal only the non-mainline edges along the path to nodeId. */
+  readonly ensureVisible: (nodes: GameNodeMap, nodeId: NodeId) => void;
 }
 
 export function useTreeExpansion(): TreeExpansionState {
-  // Tracks nodes whose variations ARE showing. Default empty =
-  // all variations collapsed.
-  const expandedNodes = ref<ReadonlySet<NodeId>>(new Set<NodeId>());
+  const mutableExpandedBranches = new Map<NodeId, Set<NodeId>>();
+  const expandedBranches = shallowRef<ReadonlyMap<NodeId, ReadonlySet<NodeId>>>(mutableExpandedBranches);
 
-  const isExpanded = (nodeId: NodeId): boolean =>
-    expandedNodes.value.has(nodeId);
+  const isBranchRevealed = (parentId: NodeId, childId: NodeId): boolean =>
+    expandedBranches.value.get(parentId)?.has(childId) ?? false;
 
-  const toggle = (nodeId: NodeId): void => {
-    const next = new Set(expandedNodes.value);
-    if (next.has(nodeId)) {
-      next.delete(nodeId);
-    } else {
-      next.add(nodeId);
+  const isBranchExpanded = (nodes: GameNodeMap, parentId: NodeId): boolean => {
+    const children = nodes[parentId]?.children;
+    if (!children || children.length <= 1) return false;
+
+    const expandedChildren = expandedBranches.value.get(parentId);
+    if (!expandedChildren) return false;
+
+    for (let index = 1; index < children.length; index++) {
+      if (!expandedChildren.has(children[index])) return false;
     }
-    expandedNodes.value = next;
+    return true;
   };
 
-  const expandMany = (nodeIds: readonly NodeId[]): void => {
-    const next = new Set(expandedNodes.value);
-    for (const id of nodeIds) next.add(id);
-    expandedNodes.value = next;
+  const toggle = (nodes: GameNodeMap, parentId: NodeId): void => {
+    const children = nodes[parentId]?.children;
+    if (!children || children.length <= 1) return;
+
+    const expandedChildren = mutableExpandedBranches.get(parentId);
+    let collapse = true;
+    for (let index = 1; index < children.length; index++) {
+      if (!expandedChildren?.has(children[index])) {
+        collapse = false;
+        break;
+      }
+    }
+
+    if (collapse) {
+      // Removing the parent entry also discards any stale child ids left by
+      // a deleted variation under this same fork.
+      mutableExpandedBranches.delete(parentId);
+    } else {
+      // This operation is an explicit user action, so rebuilding only this
+      // fork's set is cheap and also prunes deleted/replaced child ids.
+      const next = new Set<NodeId>();
+      for (let index = 1; index < children.length; index++) {
+        next.add(children[index]);
+      }
+      mutableExpandedBranches.set(parentId, next);
+    }
+
+    triggerRef(expandedBranches);
   };
 
   const collapseAll = (): void => {
-    expandedNodes.value = new Set<NodeId>();
+    if (mutableExpandedBranches.size === 0) return;
+    mutableExpandedBranches.clear();
+    triggerRef(expandedBranches);
   };
 
-  const ensureVisible = (
-    nodes: Record<NodeId, GameNode>,
-    nodeId: NodeId,
-  ): void => {
-    const ancestors: NodeId[] = [];
-    let cur = nodes[nodeId]?.parent ?? null;
-    // Annotated exemption (local/hand-rolled-path-walk): collects the strict
-    // ancestor list (parent→root, excluding nodeId itself) as a bare
-    // `NodeId[]`. getPath gives the inclusive root→target path; deriving the
-    // strict-ancestor slice from it is sound but a behaviour-adjacent change
-    // to this perf-load-bearing `ensureVisible` guard (the ADR-0010 nav-cost
-    // fix), so it is named-as-debt for the path-consolidation arc.
-    // eslint-disable-next-line local/hand-rolled-path-walk -- ensureVisible perf guard; derive the ancestor slice from getPath in the path-consolidation arc
-    while (cur) {
-      ancestors.push(cur);
-      cur = nodes[cur]?.parent ?? null;
+  const ensureVisible = (nodes: GameNodeMap, nodeId: NodeId): void => {
+    let changed = false;
+    let childId = nodeId;
+    let parentId = nodes[childId]?.parent ?? null;
+
+    // Walk the strict ancestor chain while retaining each parent→child
+    // relation. Routing through getPath and deriving its edge sequence is
+    // sound but behaviour-adjacent to the ADR-0010 nav-cost guard; keep the
+    // path-consolidation debt visible rather than change traversal cost here.
+    while (parentId) {
+      const parent = nodes[parentId];
+      if (!parent) break;
+      const childIndex = parent.children[0] === childId
+        ? 0
+        : parent.children.indexOf(childId);
+
+      if (childIndex > 0) {
+        let expandedChildren = mutableExpandedBranches.get(parentId);
+        if (!expandedChildren) {
+          expandedChildren = new Set<NodeId>();
+          mutableExpandedBranches.set(parentId, expandedChildren);
+        }
+        if (!expandedChildren.has(childId)) {
+          expandedChildren.add(childId);
+          changed = true;
+        }
+      }
+
+      childId = parentId;
+      parentId = parent.parent;
     }
-    if (ancestors.length === 0) return;
-    // Only reassign when an ancestor is actually missing. The previous
-    // unconditional `new Set` reassignment fired the `expandedNodes` dep on
-    // every call — including linear navigation (mainline descent), where
-    // every ancestor is already expanded — which recomputed the entire tree
-    // layout via useTreeLayout's watchEffect on each nav step, and defeated
-    // TreeWidget's edge/node memos (the recomputed layout handed them fresh
-    // array refs). On the common path this now returns without touching the
-    // ref, so the layout stays stable and the memos skip. Lateral nav into a
-    // collapsed variation still expands (an ancestor is genuinely absent).
-    const current = expandedNodes.value;
-    if (ancestors.every(id => current.has(id))) return;
-    const next = new Set(current);
-    for (const id of ancestors) next.add(id);
-    expandedNodes.value = next;
+
+    if (changed) triggerRef(expandedBranches);
   };
 
-  return { expandedNodes, isExpanded, toggle, expandMany, collapseAll, ensureVisible };
+  return {
+    expandedBranches,
+    isBranchRevealed,
+    isBranchExpanded,
+    toggle,
+    collapseAll,
+    ensureVisible,
+  };
 }
