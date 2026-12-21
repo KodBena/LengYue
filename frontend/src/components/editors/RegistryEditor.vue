@@ -11,7 +11,7 @@ import { WINRATE_FRAMINGS } from '../../engine/katago/types';
 import { BUNDLE_COMPRESSION_SCHEMES } from '../../types';
 import { isRegistryGroupDefaultCollapsed } from '../../lib/utils';
 import { PANEL_CONTENT_READING_MEASURE_CH } from '../../state/layout-model';
-import { PATH_LABELS, type RegistryLabelKey } from '../../i18n/registry-labels';
+import { resolveRegistryLabel } from '../../i18n/registry-labels';
 
 const props = defineProps<{
   registry: any;
@@ -200,16 +200,14 @@ function tooltipText(key: string): string | undefined {
   return PATH_TOOLTIPS[[...(props.path ?? []), key].join('.')];
 }
 
-// RegistryLabelKey is the translation domain; an unmapped storage key
-// is a valid raw-label fallback, not an attempted translation.
-function labelKey(key: string): RegistryLabelKey | undefined {
-  const path = [...(props.path ?? []), key].join('.');
-  return PATH_LABELS[path];
-}
-
 function displayLabel(key: string): string {
-  const translationKey = labelKey(key);
-  return translationKey === undefined ? key : t(translationKey);
+  const resolution = resolveRegistryLabel([...getPath(key)].join('.'), key);
+  switch (resolution.kind) {
+    case 'catalogued':
+      return t(resolution.translationKey);
+    case 'raw-fallback':
+      return resolution.label;
+  }
 }
 
 function getFieldType(key: string, value: any) {
