@@ -139,10 +139,8 @@ beforeEach(() => {
   observedResizeTargets.length = 0;
   resetWorkspace();
   resetFakeBackendService();
-  // Non-network fallback services App.vue's cold-start reads
-  // unconditionally (`useAppBootstrap`'s tag-dictionary fetch) — not
-  // network-refused like the raw `fetch` stub below, since this one
-  // goes through the mocked SERVICE singleton, not `api-client.ts`.
+  // The backend-service fake owns the tag-dictionary startup read; the
+  // API boundary remains fail-fast for any unexpected raw request.
   fakeBackendService.getTags.mockResolvedValue([]);
   installRenderEnvStubs();
   (globalThis as { ResizeObserver?: unknown }).ResizeObserver = NoopResizeObserver;
