@@ -73,7 +73,7 @@ async def export_cards(
             card.c.id, card.c.public_id, card.c.num_moves, card.c.alpha,
             card.c.beta, card.c.t, card.c.last_reviewed_at, card.c.num_reviews,
             card.c.suspended, card.c.creation_date, card.c.grading_parameter,
-            card.c.display_ordinal,
+            card.c.normalized_position_id, card.c.display_ordinal,
             position.c.content_hash, position.c.canonical_content,
         )
         .select_from(card.outerjoin(position, card.c.normalized_position_id == position.c.id))
