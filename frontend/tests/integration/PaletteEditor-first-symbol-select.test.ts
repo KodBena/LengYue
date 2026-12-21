@@ -12,12 +12,24 @@
  *
  * License: Public Domain (The Unlicense)
  */
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { mount } from '@vue/test-utils';
 import { nextTick } from 'vue';
 import { i18n } from '../../src/i18n';
 import PaletteEditor from '../../src/components/editors/PaletteEditor.vue';
+import { installCodeMirrorJSDOMRangeGeometry } from './render-count/jsdom-stubs';
 import type { AnalysisEnvironment } from '../../src/types/analysis-env';
+
+let restoreCodeMirrorGeometry: (() => void) | undefined;
+
+beforeEach(() => {
+  restoreCodeMirrorGeometry = installCodeMirrorJSDOMRangeGeometry();
+});
+
+afterEach(() => {
+  restoreCodeMirrorGeometry?.();
+  restoreCodeMirrorGeometry = undefined;
+});
 
 function makeEnv(overrides: Partial<AnalysisEnvironment> = {}): AnalysisEnvironment {
   return {

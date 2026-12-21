@@ -11,13 +11,25 @@
  *
  * License: Public Domain (The Unlicense)
  */
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { mount } from '@vue/test-utils';
 import { i18n } from '../../src/i18n';
 import CardSetEditor from '../../src/components/editors/CardSetEditor.vue';
+import { installCodeMirrorJSDOMRangeGeometry } from './render-count/jsdom-stubs';
 import type { CardSet } from '../../src/types/cards';
+
+let restoreCodeMirrorGeometry: (() => void) | undefined;
+
+beforeEach(() => {
+  restoreCodeMirrorGeometry = installCodeMirrorJSDOMRangeGeometry();
+});
+
+afterEach(() => {
+  restoreCodeMirrorGeometry?.();
+  restoreCodeMirrorGeometry = undefined;
+});
 
 function makeCardSet(overrides: Partial<CardSet> = {}): CardSet {
   return {

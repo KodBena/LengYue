@@ -44,13 +44,16 @@
  *
  * License: Public Domain (The Unlicense)
  */
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { mount } from '@vue/test-utils';
 import { i18n } from '../../src/i18n';
 import { store, resetWorkspace } from '../../src/store';
 import SettingsSubstrip from '../../src/components/chrome/SettingsSubstrip.vue';
 import SettingsPane from '../../src/components/chrome/SettingsPane.vue';
+import { installCodeMirrorJSDOMRangeGeometry } from './render-count/jsdom-stubs';
 import { useSettingsSubTab } from '../../src/composables/chrome/useSettingsSubTab';
+
+let restoreCodeMirrorGeometry: (() => void) | undefined;
 
 function resetSharedSubTab() {
   useSettingsSubTab().activeSettingsSubTab.value = 'session';
@@ -59,6 +62,12 @@ function resetSharedSubTab() {
 beforeEach(() => {
   resetWorkspace();
   resetSharedSubTab();
+  restoreCodeMirrorGeometry = installCodeMirrorJSDOMRangeGeometry();
+});
+
+afterEach(() => {
+  restoreCodeMirrorGeometry?.();
+  restoreCodeMirrorGeometry = undefined;
 });
 
 describe('SettingsSubstrip.vue — the flow-wrap-capable strip', () => {

@@ -66,7 +66,17 @@ vi.mock('../../src/composables/cards/board-card-trees', () => ({
   getBoardCardTree: vi.fn(() => null),
 }));
 
+vi.mock('../../src/services/resource-service', () => ({
+  getResource: vi.fn(async (name: string) => {
+    if (name !== 'visit-distribution') {
+      throw new Error(`Unexpected resource request in App integration test: ${name}`);
+    }
+    return { quantiles: [0, 1] };
+  }),
+}));
+
 import App from '../../src/App.vue';
+import { api } from '../../src/services/api-client';
 import { i18n } from '../../src/i18n';
 import { store, resetWorkspace, clearSystemMessages } from '../../src/store';
 import { fakeBackendService, resetFakeBackendService } from '../fakes/backend-service';
@@ -122,6 +132,7 @@ function stubSplitWorkspaceRect(widthPx: number, heightPx: number): void {
 }
 
 let restoreGBCR: typeof Element.prototype.getBoundingClientRect;
+let unexpectedFetchCalls = 0;
 let restoreFetch: typeof globalThis.fetch;
 
 beforeEach(() => {
@@ -137,19 +148,22 @@ beforeEach(() => {
   (globalThis as { ResizeObserver?: unknown }).ResizeObserver = NoopResizeObserver;
   restoreGBCR = Element.prototype.getBoundingClientRect;
   restoreFetch = globalThis.fetch;
-  // Boot-time fire-and-forget reads (suggestion-color calibration,
-  // qEUBO reconcile, auth auto-login) go through `api-client.ts`'s own
-  // `fetch` wrapper, which none of the fakes above substitute (they
-  // cover the effectful SERVICE singletons App.vue reads through
-  // composables, not the raw HTTP boundary). A network-refused stub
-  // keeps every such call an ordinary rejected promise — each site's
-  // own catch/fire-and-forget handling is what production relies on
-  // when offline anyway, so this is a realistic boot condition, not an
-  // artificial one.
-  globalThis.fetch = vi.fn(() => Promise.reject(new Error('network disabled in App-boot test'))) as typeof fetch;
+  // Authentication and visit-distribution startup are outside this
+  // layout test's subject; their boundaries are faked above. The raw
+  // fetch spy below is fail-fast and its call count is asserted at teardown.
+  unexpectedFetchCalls = 0;
+  vi.spyOn(api, 'ensureAuthenticated').mockResolvedValue();
+  vi.spyOn(api, 'cachedUsername').mockReturnValue('local_user');
+  vi.spyOn(api, 'getMe').mockResolvedValue({ username: 'local_user', id: 1 });
+  globalThis.fetch = vi.fn(() => {
+    unexpectedFetchCalls += 1;
+    return Promise.reject(new Error('Unexpected raw fetch in App integration test'));
+  }) as typeof fetch;
 });
 
 afterEach(() => {
+  expect(unexpectedFetchCalls).toBe(0);
+  vi.restoreAllMocks();
   Element.prototype.getBoundingClientRect = restoreGBCR;
   globalThis.fetch = restoreFetch;
   removeRenderEnvStubs();

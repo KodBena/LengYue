@@ -65,7 +65,17 @@ vi.mock('../../src/composables/cards/board-card-trees', () => ({
   getBoardCardTree: vi.fn(() => null),
 }));
 
+vi.mock('../../src/services/resource-service', () => ({
+  getResource: vi.fn(async (name: string) => {
+    if (name !== 'visit-distribution') {
+      throw new Error(`Unexpected resource request in App integration test: ${name}`);
+    }
+    return { quantiles: [0, 1] };
+  }),
+}));
+
 import App from '../../src/App.vue';
+import { api } from '../../src/services/api-client';
 import { i18n } from '../../src/i18n';
 import { store, resetWorkspace } from '../../src/store';
 import { fakeBackendService, resetFakeBackendService } from '../fakes/backend-service';
@@ -114,6 +124,7 @@ function stubElementRect(id: string, widthPx: number, heightPx: number): void {
 }
 
 let restoreGBCR: typeof Element.prototype.getBoundingClientRect;
+let unexpectedFetchCalls = 0;
 let restoreFetch: typeof globalThis.fetch;
 
 beforeEach(() => {
@@ -124,10 +135,19 @@ beforeEach(() => {
   (globalThis as { ResizeObserver?: unknown }).ResizeObserver = NoopResizeObserver;
   restoreGBCR = Element.prototype.getBoundingClientRect;
   restoreFetch = globalThis.fetch;
-  globalThis.fetch = vi.fn(() => Promise.reject(new Error('network disabled in lyt-root-split-live test'))) as typeof fetch;
+  unexpectedFetchCalls = 0;
+  vi.spyOn(api, 'ensureAuthenticated').mockResolvedValue();
+  vi.spyOn(api, 'cachedUsername').mockReturnValue('local_user');
+  vi.spyOn(api, 'getMe').mockResolvedValue({ username: 'local_user', id: 1 });
+  globalThis.fetch = vi.fn(() => {
+    unexpectedFetchCalls += 1;
+    return Promise.reject(new Error('Unexpected raw fetch in App integration test'));
+  }) as typeof fetch;
 });
 
 afterEach(() => {
+  expect(unexpectedFetchCalls).toBe(0);
+  vi.restoreAllMocks();
   Element.prototype.getBoundingClientRect = restoreGBCR;
   globalThis.fetch = restoreFetch;
   removeRenderEnvStubs();

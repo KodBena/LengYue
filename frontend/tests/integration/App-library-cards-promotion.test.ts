@@ -88,11 +88,21 @@ vi.mock('../../src/services/library-service', () => ({
   },
 }));
 
+vi.mock('../../src/services/resource-service', () => ({
+  getResource: vi.fn(async (name: string) => {
+    if (name !== 'visit-distribution') {
+      throw new Error(`Unexpected resource request in App integration test: ${name}`);
+    }
+    return { quantiles: [0, 1] };
+  }),
+}));
+
 import App from '../../src/App.vue';
+import { api } from '../../src/services/api-client';
 import { i18n } from '../../src/i18n';
 import { store, resetWorkspace } from '../../src/store';
 import { fakeBackendService, resetFakeBackendService } from '../fakes/backend-service';
-import { installRenderEnvStubs, removeRenderEnvStubs } from './render-count/jsdom-stubs';
+import { installRenderEnvStubs, removeRenderEnvStubs, installCodeMirrorJSDOMRangeGeometry } from './render-count/jsdom-stubs';
 
 class NoopResizeObserver {
   observe(): void {}
@@ -114,6 +124,8 @@ function stubSplitWorkspaceRect(widthPx: number, heightPx: number): void {
 }
 
 let restoreGBCR: typeof Element.prototype.getBoundingClientRect;
+let restoreCodeMirrorGeometry: (() => void) | undefined;
+let unexpectedFetchCalls = 0;
 let restoreFetch: typeof globalThis.fetch;
 
 beforeEach(() => {
@@ -121,13 +133,25 @@ beforeEach(() => {
   resetFakeBackendService();
   fakeBackendService.getTags.mockResolvedValue([]);
   installRenderEnvStubs();
+  restoreCodeMirrorGeometry = installCodeMirrorJSDOMRangeGeometry();
   (globalThis as { ResizeObserver?: unknown }).ResizeObserver = NoopResizeObserver;
   restoreGBCR = Element.prototype.getBoundingClientRect;
   restoreFetch = globalThis.fetch;
-  globalThis.fetch = vi.fn(() => Promise.reject(new Error('network disabled in App-library-cards-promotion test'))) as typeof fetch;
+  unexpectedFetchCalls = 0;
+  vi.spyOn(api, 'ensureAuthenticated').mockResolvedValue();
+  vi.spyOn(api, 'cachedUsername').mockReturnValue('local_user');
+  vi.spyOn(api, 'getMe').mockResolvedValue({ username: 'local_user', id: 1 });
+  globalThis.fetch = vi.fn(() => {
+    unexpectedFetchCalls += 1;
+    return Promise.reject(new Error('Unexpected raw fetch in App integration test'));
+  }) as typeof fetch;
 });
 
 afterEach(() => {
+  expect(unexpectedFetchCalls).toBe(0);
+  restoreCodeMirrorGeometry?.();
+  restoreCodeMirrorGeometry = undefined;
+  vi.restoreAllMocks();
   Element.prototype.getBoundingClientRect = restoreGBCR;
   globalThis.fetch = restoreFetch;
   removeRenderEnvStubs();
