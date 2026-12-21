@@ -104,3 +104,19 @@ the production-build contract. The two packages remain explicitly inlined so
 the transform is not bypassed by native externalization.
 
 The corrected branch has not yet been verified by a subsequent CI run.
+
+
+## 2026-12-21 full-suite scheduling constraint
+
+After the Oxc change, the focused witness passed under CI: both files ran in the
+required order, the second file observed the first VM's sentinel had been
+stripped, and translation completed without the Intlify ReferenceError.
+
+The full configured suite then found a project-level Vitest scheduling
+constraint before running tests: projects with different resolved
+`maxWorkers` cannot share the same `sequence.groupOrder`. The dedicated
+witness has `fileParallelism: false` (therefore one worker), while the ordinary
+integration project retains its existing concurrency. The witness now has
+`sequence.groupOrder: 1`, separating its single-worker scheduling group
+without changing the existing integration pool or worker policy. A subsequent
+full-suite run is required to verify this correction.
