@@ -50,8 +50,8 @@ vi.mock('../../src/services/analysis-persistence-service', async () => {
   return { analysisPersistenceService: fakeAnalysisPersistenceService };
 });
 vi.mock('../../src/services/backend-service', async () => {
-  const { fakeBackendService } = await import('../fakes/backend-service');
-  return { backendService: fakeBackendService };
+  const { appBackendService } = await import('../fakes/app-backend-service');
+  return { backendService: appBackendService };
 });
 vi.mock('../../src/composables/cards/useCardThumbnail', () => ({
   clearCardThumbnailCache: vi.fn(),
@@ -101,9 +101,12 @@ vi.mock('../../src/services/resource-service', () => ({
 
 import App from '../../src/App.vue';
 import { api } from '../../src/services/api-client';
+import { useAuth } from '../../src/composables/auth-app/useAuth';
+import { qeuboService } from '../../src/services/qeubo-service';
+import { QeuboError } from '../../src/types/qeubo';
 import { i18n } from '../../src/i18n';
-import { store, resetWorkspace } from '../../src/store';
-import { fakeBackendService, resetFakeBackendService } from '../fakes/backend-service';
+import { store, resetWorkspace, clearSystemMessages } from '../../src/store';
+import { appBackendService, resetAppBackendService } from '../fakes/app-backend-service';
 import { installRenderEnvStubs, removeRenderEnvStubs, installCodeMirrorJSDOMRangeGeometry } from './render-count/jsdom-stubs';
 
 class NoopResizeObserver {
@@ -132,8 +135,10 @@ let restoreFetch: typeof globalThis.fetch;
 
 beforeEach(() => {
   resetWorkspace();
-  resetFakeBackendService();
-  fakeBackendService.getTags.mockResolvedValue([]);
+  resetAppBackendService();
+  useAuth().logout();
+  clearSystemMessages();
+  appBackendService.getTags.mockResolvedValue([]);
   installRenderEnvStubs();
   restoreCodeMirrorGeometry = installCodeMirrorJSDOMRangeGeometry();
   (globalThis as { ResizeObserver?: unknown }).ResizeObserver = NoopResizeObserver;
@@ -146,6 +151,11 @@ beforeEach(() => {
   // initiating /documents/{key}, and useQeubo does not probe /status.
   vi.spyOn(api, 'ensureAuthenticated').mockResolvedValue();
   vi.spyOn(api, 'cachedUsername').mockReturnValue(null);
+  // A fresh user has no active experiment (the service's normal 404
+  // disposition); this layout suite must not exercise network bootstrap.
+  vi.spyOn(qeuboService, 'getStatus').mockRejectedValue(
+    new QeuboError('no-experiment', 404, 'No PBO experiment exists for the current user.'),
+  );
   globalThis.fetch = vi.fn(() => {
     unexpectedFetchCalls += 1;
     return Promise.reject(new Error('Unexpected raw fetch in App integration test'));
