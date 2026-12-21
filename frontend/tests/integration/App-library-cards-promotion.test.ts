@@ -140,9 +140,12 @@ beforeEach(() => {
   restoreGBCR = Element.prototype.getBoundingClientRect;
   restoreFetch = globalThis.fetch;
   unexpectedFetchCalls = 0;
+  // Keep the App in its no-identity boot posture. These suites verify
+  // layout/rendering, not authenticated workspace hydration or PBO state;
+  // SyncService therefore marks the default workspace loaded without
+  // initiating /documents/{key}, and useQeubo does not probe /status.
   vi.spyOn(api, 'ensureAuthenticated').mockResolvedValue();
-  vi.spyOn(api, 'cachedUsername').mockReturnValue('local_user');
-  vi.spyOn(api, 'getMe').mockResolvedValue({ username: 'local_user', id: 1 });
+  vi.spyOn(api, 'cachedUsername').mockReturnValue(null);
   globalThis.fetch = vi.fn(() => {
     unexpectedFetchCalls += 1;
     return Promise.reject(new Error('Unexpected raw fetch in App integration test'));
