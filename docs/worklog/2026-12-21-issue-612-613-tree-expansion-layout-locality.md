@@ -126,3 +126,25 @@ Three independent correctness reviews (Agents 1–3) were delivered. They found 
 The cursor-collapse residual was not changed in this correctness pass. Agent 1 suggested re-running `ensureVisible` when expansion state changes; Agent 3 instead recommends moving the cursor to the collapsed fork. Those are different UX contracts, and blindly re-revealing the collapsed edge would defeat the user's explicit collapse. The ambiguity is retained for a separate decision rather than choosing an unreviewed behavior.
 
 The implementation and tests for these correctness changes are on the PR branch. Hosted CI will be rerun after the subsequent performance pass so the final PR head, not an earlier intermediate head, is validated.
+
+
+## Performance-review adjudication and certain improvements applied
+
+Agent 4's review identified several direct costs in the changed hot paths. The following transformations have been applied on this branch because they remove work/allocation without changing the #612/#613 contracts:
+
+1. **Structural visibility storage.** Replaced the flat `Set<BranchKey>` (and its per-read length-prefixed key construction) with a nested `Map<NodeId, Set<NodeId>>`. Endpoint identity is now structural; `isBranchRevealed` is a direct map/set lookup. The private map is held behind a Vue `shallowRef`; mutations occur in place and `triggerRef` publishes exactly one invalidation per logical toggle or path reveal. `ensureVisible` no longer builds a temporary list or copies the complete visibility set. Its cursor-path additions affect only the relevant parent sets.
+2. **Per-fork mutation.** An explicit fork expansion reconstructs only that parent's child set from the current graph children. This avoids copying the full visibility structure and removes stale child identities from that fork when its children have changed. Cursor reveal does not perform a full graph sweep; stale parent entries after deletion remain a measurement question for #670.
+3. **Filter fast paths.** `filterToExpandedSubtree` now passes through nodes with at most one child without predicate calls or child-array allocations. For forks, it preserves the original node and array when every variation edge is visible and allocates a pruned child array only after the first hidden variation. This restores the mainline fast path and avoids transient `filter` arrays across the whole tree.
+4. **No `slice(1)`.** `isBranchExpanded` and `toggle` enumerate variation children by index, avoiding temporary child arrays.
+5. **Mainline cursor walk.** `ensureVisible` checks `parent.children[0] === childId` before calling `indexOf`, eliminating the scan for the common mainline edge.
+6. **Shared singleton layout profiles.** Layout leaves now share a single immutable one-track `TrackProfile` and empty child-layout array; all non-leaf nodes reuse the immutable `{0}` track set. Profile merges allocate their destination sets and do not mutate this shared set.
+
+The performance review's more extensive suggestions are **not** assumed correct without measurement. A benchmark comparing `filterToExpandedSubtree` + `computeLayout` and end-to-end cursor scrolling, allocator redesign/bitsets, and retained stale-map growth are tracked in [#670](https://github.com/KodBena/LengYue/issues/670). That issue is explicitly blocked by [#607](https://github.com/KodBena/LengYue/issues/607), and its validity is conditional on [PR #668](https://github.com/KodBena/LengYue/pull/668) merging. The issue's blocked-by relationship is recorded in its body and in a backlink comment on #607; this session's GitHub connection does not expose a mutation for creating a formal issue-dependency edge.
+
+## Cursor-collapse review adjudication
+
+The remaining collapse-vs-cursor behavior now has its own decision issue: [#671](https://github.com/KodBena/LengYue/issues/671). Agent 1's suggestion to re-run `ensureVisible` on expansion changes and Agent 3's suggestion to relocate the cursor to the collapsed fork are incompatible UX contracts. Automatically re-revealing the edge may defeat the explicit collapse command. No behavior has been chosen in this implementation pass; #671 asks for an explicit contract and a TreeWidget regression test after #668 merges.
+
+## Verification status after review remediation
+
+The earlier green run [#50879596361](https://github.com/KodBena/LengYue/actions/runs/50879596361) predates the review-remediation code changes and is **not** evidence for the current branch head. The full hosted `frontend-static-ci` workflow must pass again on the current PR head. No local test, typecheck, lint, or build command was run in this session.
