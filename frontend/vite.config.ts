@@ -2,7 +2,7 @@
 import { spawnSync } from 'node:child_process';
 import { basename } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { defineConfig } from 'vite';
+import { defineConfig, transformWithEsbuild, type Plugin } from 'vite';
 import { BaseSequencer } from 'vitest/node';
 import { parseBuildIdentityFromGitObservation } from './src/types/build-identity.ts';
 import type { GitHeadObservation } from './src/types/build-identity';
@@ -10,6 +10,41 @@ import vue from '@vitejs/plugin-vue';
 import { VITEST_PROJECT_NAMES } from './scripts/vitest-project-names.ts';
 
 const intlifyVmDependencies = ['vue-i18n', '@intlify/core-base'];
+
+const intlifyFeatureFlags = {
+  __VUE_I18N_FULL_INSTALL__: true,
+  __VUE_I18N_LEGACY_API__: false,
+  __INTLIFY_DROP_MESSAGE_COMPILER__: false,
+  __INTLIFY_PROD_DEVTOOLS__: false,
+} as const satisfies Record<string, boolean>;
+
+const intlifyEsbuildDefines = Object.fromEntries(
+  Object.entries(intlifyFeatureFlags).map(([name, value]) => [name, String(value)]),
+);
+
+const intlifyFeatureFlagPlugin: Plugin = {
+  name: 'lengyue:intlify-feature-flags',
+  enforce: 'pre',
+  async transform(code, id) {
+    const normalizedId = id.replaceAll('\\', '/');
+    const isIntlifyDependency =
+      normalizedId.includes('/node_modules/vue-i18n/') ||
+      normalizedId.includes('/node_modules/@intlify/core-base/');
+
+    if (!isIntlifyDependency) return null;
+
+    // Vitest turns top-level Vite define values into globals assigned per VM
+    // file. Those globals are stripped at teardown, so deferred continuations
+    // cannot safely read them. Replace the flags in dependency source itself
+    // with boolean literals; retain Vite's normal define for production builds.
+    const transformed = await transformWithEsbuild(code, id, {
+      loader: 'js',
+      target: 'esnext',
+      define: intlifyEsbuildDefines,
+    });
+    return { code: transformed.code, map: transformed.map };
+  },
+};
 
 type TestSpecification = Parameters<BaseSequencer['sort']>[0][number];
 
@@ -112,7 +147,7 @@ const buildIdentity = parseBuildIdentityFromGitObservation(
 const isTauri = !!process.env.TAURI_ENV_PLATFORM;
 
 export default defineConfig({
-  plugins: [vue()],
+  plugins: [vue(), intlifyFeatureFlagPlugin],
   // clearScreen: false — Tauri's own CLI output interleaves with Vite's
   // dev-server logs in the same terminal; Vite clearing the screen would
   // hide Tauri/Rust compiler output that arrived just before it.
@@ -141,10 +176,7 @@ export default defineConfig({
     // feature-flag contract as compile-time boolean literals so it survives
     // Vitest's per-file VM-global cleanup. Keep the message compiler enabled:
     // this application ships string catalogs and compiles them at runtime.
-    __VUE_I18N_FULL_INSTALL__: true,
-    __VUE_I18N_LEGACY_API__: false,
-    __INTLIFY_DROP_MESSAGE_COMPILER__: false,
-    __INTLIFY_PROD_DEVTOOLS__: false,
+    ...intlifyFeatureFlags,
     // Build provenance is captured at Vite startup, never inferred at runtime.
     __LENGYUE_BUILD_IDENTITY__: JSON.stringify(buildIdentity),
     // Provide a global window reference for Sabaki
