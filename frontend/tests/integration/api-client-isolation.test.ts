@@ -25,9 +25,9 @@
  */
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { captureExpectedApiDiagnostics } from './expected-api-diagnostics';
+import { captureExpectedDiagnostics } from './expected-console-diagnostics';
 
-captureExpectedApiDiagnostics([
+captureExpectedDiagnostics([
   'POST /auth/token 401',
   'GET /cards/1 401',
   'GET /cards/1 401',
