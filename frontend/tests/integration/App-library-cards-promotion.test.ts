@@ -58,7 +58,12 @@ vi.mock('../../src/composables/cards/useCardThumbnail', () => ({
   getCardThumbnailSync: vi.fn(() => ''),
 }));
 vi.mock('../../src/composables/cards/useThumbnailCache', () => ({
-  useThumbnailCache: () => ({ warmPath: vi.fn() }),
+  useThumbnailCache: () => ({
+    getSnapshot: vi.fn(async () => null),
+    getSnapshotSync: vi.fn(() => null),
+    variationMarkerLabels: vi.fn(() => ({})),
+    warmPath: vi.fn(async () => undefined),
+  }),
 }));
 vi.mock('../../src/composables/cards/thumbnail-render-resources', () => ({
   purgeBoardThumbnails: vi.fn(),
@@ -145,13 +150,14 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  expect(unexpectedFetchCalls).toBe(0);
+  const unexpectedFetchCallCount = unexpectedFetchCalls;
   restoreCodeMirrorGeometry?.();
   restoreCodeMirrorGeometry = undefined;
   vi.restoreAllMocks();
   Element.prototype.getBoundingClientRect = restoreGBCR;
   globalThis.fetch = restoreFetch;
   removeRenderEnvStubs();
+  expect(unexpectedFetchCallCount).toBe(0);
 });
 
 // Find a toolbar button by its exact rendered label text among the
