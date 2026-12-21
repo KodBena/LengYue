@@ -24,6 +24,16 @@
  */
 
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { captureExpectedApiDiagnostics } from './expected-api-diagnostics';
+
+captureExpectedApiDiagnostics([
+  'PUT /documents/user_workspace_01 500',
+  'PUT /documents/user_workspace_01 500',
+  'PUT /documents/user_workspace_01 500',
+  'GET /documents/user_workspace_01 500',
+  'PUT /documents/user_workspace_01 500',
+]);
+
 import { flushPromises } from '@vue/test-utils';
 
 import { store, resetWorkspace, CURRENT_SCHEMA_VERSION } from '../../src/store';

@@ -40,6 +40,12 @@
  */
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { captureExpectedApiDiagnostics } from './expected-api-diagnostics';
+
+captureExpectedApiDiagnostics([
+  'GET /documents/user_workspace_01 500',
+]);
+
 import { flushPromises } from '@vue/test-utils';
 
 import { store, resetWorkspace, CURRENT_SCHEMA_VERSION } from '../../src/store';

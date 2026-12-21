@@ -25,6 +25,18 @@
  */
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { captureExpectedApiDiagnostics } from './expected-api-diagnostics';
+
+captureExpectedApiDiagnostics([
+  'POST /auth/token 401',
+  'GET /cards/1 401',
+  'GET /cards/1 401',
+  'GET /auth/me 401',
+  'GET /b 401',
+  'POST /auth/token 401',
+  'GET /a 401',
+]);
+
 import { isReadonly } from 'vue';
 // The store registers the SystemMessageSink at module init; api-client's 401
 // report path pushes through that sink. api-client no longer imports the store

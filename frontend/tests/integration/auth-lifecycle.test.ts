@@ -32,6 +32,23 @@
  */
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { captureExpectedApiDiagnostics } from './expected-api-diagnostics';
+
+captureExpectedApiDiagnostics([
+  'POST /auth/token 401',
+  'GET /cards/probe 401',
+  'POST /auth/token 401',
+  'GET /cards/a 401',
+  'GET /cards/b 401',
+  'POST /auth/token 401',
+  'POST /auth/token 401',
+  'POST /auth/token 401',
+  'POST /auth/token 401',
+  'GET /cards/probe 401',
+  'GET /cards/probe2 401',
+  'GET /auth/me 401',
+]);
+
 
 // Store-cleanup boundaries, mocked exactly as in store-mutators.test.ts
 // so resetWorkspace's registry drain records on spies instead of touching
