@@ -111,3 +111,18 @@ This is hosted CI evidence only. No local commands were executed by this authori
 ## Authoring-history limitation
 
 The branch was built as a multi-commit fast-forward sequence from `main`, with successive file/tree updates through the GitHub repository interface rather than a locally curated sequence of independently verified, bisectable implementation commits. The intermediate authoring commits are therefore not claimed as individually buildable checkpoints; the final implementation tree is the one verified by hosted run [#50879596361](https://github.com/KodBena/LengYue/actions/runs/50879596361). No force update, rebase, or history rewrite was used. This limitation is made explicit rather than presenting the commit sequence as more rigorously bisectable than it is.
+
+## Correctness-review remediation
+
+Three independent correctness reviews (Agents 1–3) were delivered. They found no defect in the directed-edge visibility model, its length-prefixed key encoding, or the occupied-track allocator's depth algebra / collision argument. Their actionable findings have been adjudicated as follows:
+
+- **Dead toggle guard (Agents 1 and 3):** removed the `next.size !== current.size` guard. For a valid fork with at least one variation child, the operation necessarily mutates the set: collapse removes every current variation key, while expansion adds at least one missing key. The replacement documents this invariant and always publishes the new set.
+- **Missing child reference (Agent 1):** `buildRelativeLayout` now refuses any child reference absent from the node table rather than silently skipping it. In particular, skipping a missing mainline child and allocating a later variation at a positive offset would fabricate an empty mainline track. A regression test pins the failure.
+- **Public graph type placement (Agent 3):** moved `GameNodeMap` from the composable module into `types/game.ts` and re-exported it from the canonical `src/types.ts` game-domain barrel. The composable consumes the public domain type rather than owning a second declaration.
+- **Trailing newline (Agent 3):** `useTreeExpansion.ts` now ends with a newline.
+- **API consumer audit (Agents 2 and 3):** repository search confirms `useTreeExpansion` is instantiated only by `TreeWidget.vue`; the layout contract is consumed by `useTreeLayout.ts`. No additional production callers of the removed parent-keyed API were found.
+- **First-fit complexity (Agent 1):** the allocator's worst case is now explicitly recorded. At a fork with `k` variation siblings, up to `t` candidate offsets, per-profile depth `d`, and up to `s` occupied tracks examined per depth, repeated first-fit checks can approach `O(k * t * d * s)`. Since `t` and `s` can themselves grow with `k`, a quadratic-in-fork-width upper bound is possible. Linked profiles reduce copying on mainline chains, but do not bound this sibling first-fit worst case.
+
+The cursor-collapse residual was not changed in this correctness pass. Agent 1 suggested re-running `ensureVisible` when expansion state changes; Agent 3 instead recommends moving the cursor to the collapsed fork. Those are different UX contracts, and blindly re-revealing the collapsed edge would defeat the user's explicit collapse. The ambiguity is retained for a separate decision rather than choosing an unreviewed behavior.
+
+The implementation and tests for these correctness changes are on the PR branch. Hosted CI will be rerun after the subsequent performance pass so the final PR head, not an earlier intermediate head, is validated.
