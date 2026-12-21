@@ -12,29 +12,15 @@
  *
  * License: Public Domain (The Unlicense)
  */
-import { describe, it, expect, beforeAll, afterAll, onTestFinished } from 'vitest';
+import { describe, it, expect, onTestFinished } from 'vitest';
 import { mount } from '@vue/test-utils';
 import { nextTick } from 'vue';
 import { i18n } from '../../src/i18n';
 import PaletteEditor from '../../src/components/editors/PaletteEditor.vue';
-import { installCodeMirrorJSDOMRangeGeometry } from './render-count/jsdom-stubs';
+import { installCodeMirrorJSDOMRangeGeometryForSuite } from './render-count/jsdom-stubs';
 import type { AnalysisEnvironment } from '../../src/types/analysis-env';
 
-let restoreCodeMirrorGeometry: (() => void) | undefined;
-
-beforeAll(() => {
-  restoreCodeMirrorGeometry = installCodeMirrorJSDOMRangeGeometry();
-});
-
-afterAll(async () => {
-  // CodeMirror's module-level scratchRange is shared across mounts. Keep
-  // its owning Range prototype patched until every editor has unmounted
-  // and already-scheduled measurement frames have drained.
-  await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
-  await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
-  restoreCodeMirrorGeometry?.();
-  restoreCodeMirrorGeometry = undefined;
-});
+installCodeMirrorJSDOMRangeGeometryForSuite();
 
 function makeEnv(overrides: Partial<AnalysisEnvironment> = {}): AnalysisEnvironment {
   return {

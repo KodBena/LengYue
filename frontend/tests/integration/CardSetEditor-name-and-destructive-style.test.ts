@@ -11,27 +11,16 @@
  *
  * License: Public Domain (The Unlicense)
  */
-import { describe, it, expect, beforeAll, afterAll, onTestFinished } from 'vitest';
+import { describe, it, expect, onTestFinished } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { mount } from '@vue/test-utils';
 import { i18n } from '../../src/i18n';
 import CardSetEditor from '../../src/components/editors/CardSetEditor.vue';
-import { installCodeMirrorJSDOMRangeGeometry } from './render-count/jsdom-stubs';
+import { installCodeMirrorJSDOMRangeGeometryForSuite } from './render-count/jsdom-stubs';
 import type { CardSet } from '../../src/types/cards';
 
-let restoreCodeMirrorGeometry: (() => void) | undefined;
-
-beforeAll(() => {
-  restoreCodeMirrorGeometry = installCodeMirrorJSDOMRangeGeometry();
-});
-
-afterAll(async () => {
-  await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
-  await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
-  restoreCodeMirrorGeometry?.();
-  restoreCodeMirrorGeometry = undefined;
-});
+installCodeMirrorJSDOMRangeGeometryForSuite();
 
 function mountEditor(props: { cardSets: Record<string, CardSet>; activeCardSetId: string }) {
   const wrapper = mount(CardSetEditor, {

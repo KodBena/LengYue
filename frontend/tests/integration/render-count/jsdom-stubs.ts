@@ -1,3 +1,5 @@
+import { afterAll, beforeAll } from 'vitest';
+
 /**
  * tests/integration/render-count/jsdom-stubs.ts
  *
@@ -208,4 +210,28 @@ export function installCodeMirrorJSDOMRangeGeometry(): () => void {
   }
 
   return restore;
+}
+
+
+/**
+ * Register the suite-scoped CodeMirror geometry capability and own its
+ * teardown. The two-frame drain is a CodeMirror/jsdom lifecycle heuristic;
+ * keeping it here prevents editor suites from silently diverging.
+ *
+ * The owning suite must unmount its editor wrappers before afterAll. The
+ * helper then drains already-queued measurements before restoring Range.
+ */
+export function installCodeMirrorJSDOMRangeGeometryForSuite(): void {
+  let restore: (() => void) | undefined;
+
+  beforeAll(() => {
+    restore = installCodeMirrorJSDOMRangeGeometry();
+  });
+
+  afterAll(async () => {
+    await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
+    await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
+    restore?.();
+    restore = undefined;
+  });
 }

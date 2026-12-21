@@ -35,7 +35,7 @@
  *
  * License: Public Domain (The Unlicense)
  */
-import { describe, it, expect, beforeEach, afterEach, beforeAll, afterAll, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { mount, flushPromises, type VueWrapper } from '@vue/test-utils';
 
 // ── Effectful-service fakes (verbatim preamble from App-boot.test.ts —
@@ -107,7 +107,9 @@ import { QeuboError } from '../../src/types/qeubo';
 import { i18n } from '../../src/i18n';
 import { store, resetWorkspace, clearSystemMessages } from '../../src/store';
 import { appBackendService, resetAppBackendService } from '../fakes/app-backend-service';
-import { installRenderEnvStubs, removeRenderEnvStubs, installCodeMirrorJSDOMRangeGeometry } from './render-count/jsdom-stubs';
+import { installRenderEnvStubs, removeRenderEnvStubs, installCodeMirrorJSDOMRangeGeometryForSuite } from './render-count/jsdom-stubs';
+
+installCodeMirrorJSDOMRangeGeometryForSuite();
 
 class NoopResizeObserver {
   observe(): void {}
@@ -129,23 +131,8 @@ function stubSplitWorkspaceRect(widthPx: number, heightPx: number): void {
 }
 
 let restoreGBCR: typeof Element.prototype.getBoundingClientRect;
-let restoreCodeMirrorGeometry: (() => void) | undefined;
 let unexpectedFetchCalls = 0;
 let restoreFetch: typeof globalThis.fetch;
-
-beforeAll(() => {
-  restoreCodeMirrorGeometry = installCodeMirrorJSDOMRangeGeometry();
-});
-
-afterAll(async () => {
-  // CodeMirror's module-level scratchRange is reused across component
-  // instances. Keep the host capability installed until all App wrappers
-  // have unmounted and queued editor measurements have drained.
-  await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
-  await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
-  restoreCodeMirrorGeometry?.();
-  restoreCodeMirrorGeometry = undefined;
-});
 
 beforeEach(() => {
   resetWorkspace();

@@ -44,16 +44,16 @@
  *
  * License: Public Domain (The Unlicense)
  */
-import { describe, it, expect, beforeAll, afterAll, beforeEach, onTestFinished } from 'vitest';
+import { describe, it, expect, beforeEach, onTestFinished } from 'vitest';
 import { mount } from '@vue/test-utils';
 import { i18n } from '../../src/i18n';
 import { store, resetWorkspace } from '../../src/store';
 import SettingsSubstrip from '../../src/components/chrome/SettingsSubstrip.vue';
 import SettingsPane from '../../src/components/chrome/SettingsPane.vue';
-import { installCodeMirrorJSDOMRangeGeometry } from './render-count/jsdom-stubs';
+import { installCodeMirrorJSDOMRangeGeometryForSuite } from './render-count/jsdom-stubs';
 import { useSettingsSubTab } from '../../src/composables/chrome/useSettingsSubTab';
 
-let restoreCodeMirrorGeometry: (() => void) | undefined;
+installCodeMirrorJSDOMRangeGeometryForSuite();
 
 function mountOwned(component: typeof SettingsSubstrip | typeof SettingsPane) {
   const wrapper = mount(component, { global: { plugins: [i18n] } });
@@ -64,20 +64,6 @@ function mountOwned(component: typeof SettingsSubstrip | typeof SettingsPane) {
 function resetSharedSubTab() {
   useSettingsSubTab().activeSettingsSubTab.value = 'session';
 }
-
-beforeAll(() => {
-  restoreCodeMirrorGeometry = installCodeMirrorJSDOMRangeGeometry();
-});
-
-afterAll(async () => {
-  // CodeMirror schedules DOM measurements through animation frames. Keep
-  // the Range capability alive until all test-owned wrappers have unmounted
-  // and those already-queued measurement callbacks have drained.
-  await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
-  await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
-  restoreCodeMirrorGeometry?.();
-  restoreCodeMirrorGeometry = undefined;
-});
 
 beforeEach(() => {
   resetWorkspace();

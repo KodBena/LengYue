@@ -253,6 +253,10 @@ const atFloor = computed(() => {
   return value.value <= effectiveMin.value;
 });
 
+// te() intentionally checks the active locale only; it does not traverse
+// fallbackLocale. An absent optional tooltip is empty, while an absent
+// label below falls back to the declaration's label/id. Keep the shipped
+// locale catalogues complete for these runtime-generated keys.
 const floorTooltip = computed<string>(() => {
   if (!atFloor.value || !decl.value) return '';
   const key = `knobRegistry.floorTooltip.${decl.value.id}`;

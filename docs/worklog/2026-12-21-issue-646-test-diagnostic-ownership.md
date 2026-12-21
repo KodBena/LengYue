@@ -56,25 +56,39 @@ The initial issue table's 293 Vitest captured stdout/stderr records are stream w
 - `registry-labels.ts` now models catalogued and raw-fallback labels as a discriminated union; `RegistryEditor` translates only catalogued paths.
 - `KnobSlider` uses optional translation existence checks for runtime labels and tooltips.
 - Lifecycle tests use `withSetup`; the readonly write witness owns its warning assertion.
-- The CodeMirror test adapter patches the owning jsdom Window's `Range` prototype (which also repairs CodeMirror's module-level cached `scratchRange`) and remains installed until the suites have unmounted all editor wrappers and drained queued measurement frames; it then restores the original descriptors. The latest full-suite log contains no CodeMirror Range errors.
+- The CodeMirror test adapter patches the owning jsdom Window's `Range` prototype (which also repairs CodeMirror's module-level cached `scratchRange`) and restores the original descriptors after queued measurements drain. `installCodeMirrorJSDOMRangeGeometryForSuite()` now owns the common beforeAll install, two-frame drain, and afterAll restoration protocol for all four editor suites; the timing heuristic has one home.
 - The shared jsdom theme fixture supplies the two chart player-role colors used by `MergedDeltaPanel`; the App-library suite no longer carries a second local copy of those test tokens.
 - The Node-only test host installs an ephemeral `Storage` property without reading Node's experimental getter.
 - The registry geometry test no longer creates an irrelevant recursive child that exercised an incomplete stub.
 - App boot/layout tests provide deterministic auth/resource dependencies and assert the raw fetch boundary remains unused. The thumbnail-cache test doubles now implement the actual composable port.
 - The mid-tree setup WebSocket mock now implements close state and callback delivery.
-- The NN-cache `no-parent` disposition is non-emitting; remaining attach/detach/dump event tuples are asserted in their owner test.
+- The NN-cache `no-parent` disposition is deliberately non-emitting. This removes one frontend `console.info` line from an expected normal path, not the typed `PrewarmOutcome` or its returned `skipped/no-parent` state. The remaining attach/detach/dump transitions and non-normal skip/failure diagnostics remain owned and asserted.
+
+  **Explicit telemetry disposition:** we accept the loss of this per-request console line because `no-parent` is a normal absence of an upstream cache and the console entry had no structured consumer contract. A future need to measure its frequency should use a defined structured signal with an owner, rather than treating ordinary control flow as an operator-facing console diagnostic.
 - `expected-console-diagnostics.ts` provides test-file-scoped typed capture for the deliberately exercised API, Sync, KataGo, minting, proxy, and analysis-service diagnostics. Only declared signatures are captured; all other console errors/warnings continue to the original console, and the complete expected multiset is compared after the test file. There is no global console suppression, reporter filter, or broad allowlist.
+
+## Review follow-up
+
+- Consolidated the CodeMirror editor-suite setup/drain/restore sequence after review comment 5; the two-frame timing policy now has one owner.
+- Documented that diagnostic capture is file-scoped and count-based, unknown diagnostics remain visible but are not automatically test failures, and the API signature parser follows the localized `api.errorResponse` formatter.
+- Clarified that optional KnobSlider lookups intentionally do not traverse `fallbackLocale`.
+- Explicitly recorded the maintainer disposition for making normal NN-cache `skipped/no-parent` console output non-emitting while retaining the typed outcome.
+
+### Review comments not adopted
+
+- **Comment 1:** per-test attribution is a stronger contract than issue #646 requires. The current manifest deliberately owns the complete file-level multiset; the limitation is now explicit, and per-test collection remains the appropriate follow-up if an event needs test-level ownership.
+- **Comment 7:** commit count is not a reason to rewrite history. No squash, rebase, or force update is performed; cosmetic blank-line cleanup is not worth unrelated churn.
 
 ## Final GitHub Actions verification
 
-The latest-head [frontend-static-ci run #536](https://github.com/KodBena/LengYue/actions/runs/50781557536), job `156708961124`, completed successfully on 2026-12-21 at branch head `d6645486120671e590cc13f6eb8d59c42d0c814f`.
+The latest pre-review-follow-up [frontend-static-ci run #537](https://github.com/KodBena/LengYue/actions/runs/50781870819), job `156710004066`, completed successfully on 2026-12-21 at branch head `22f95551ff6a7be6ea4462da8f886373fa645e4a`.
 
-- **Full configured Vitest:** 350 passed / 3 skipped files; 4,255 passed / 8 skipped tests; 20.59 seconds.
+- **Full configured Vitest:** 350 passed / 3 skipped files; 4,255 passed / 8 skipped tests; 22.70 seconds.
 - **Typecheck:** passed.
 - **Lint:** passed.
 - **Production build:** passed.
 
-The completed Vitest job log was **104,171 bytes / 799 lines**, compared with the issue baseline of approximately **858 KB / 6,861 lines** — about an 88% reduction in both bytes and lines.
+The completed Vitest job log was **104,992 bytes / 804 lines**, compared with the issue baseline of approximately **858 KB / 6,861 lines** — about an 88% reduction in both bytes and lines.
 
 The final log was re-parsed by stream and diagnostic signature:
 
