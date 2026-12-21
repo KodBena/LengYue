@@ -18,11 +18,9 @@ Isolation contract
 import pytest
 import pytest_asyncio
 
-from sqlalchemy.ext.asyncio import (
-    create_async_engine,
-    AsyncSession,
-    async_sessionmaker,
-)
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from core.database import Database
 from db.schema import metadata
 from tests.helpers import TreeBuilder
 
@@ -35,22 +33,15 @@ async def async_session() -> AsyncSession:
     Schema is created on entry, dropped implicitly when the engine is disposed
     (the database vanishes with the connection).
     """
-    engine = create_async_engine(
-        "sqlite+aiosqlite:///:memory:",
-        echo=False,
-        # SQLite requires this to honour foreign key constraints.
-        connect_args={"check_same_thread": False},
-    )
+    database = Database.from_uri("sqlite+aiosqlite:///:memory:")
 
-    async with engine.begin() as conn:
+    async with database.engine.begin() as conn:
         await conn.run_sync(metadata.create_all)
 
-    session_factory = async_sessionmaker(engine, expire_on_commit=False)
-
-    async with session_factory() as session:
+    async with database.session() as session:
         yield session
 
-    await engine.dispose()
+    await database.dispose()
 
 
 @pytest_asyncio.fixture
