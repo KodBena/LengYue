@@ -1,6 +1,6 @@
 # Issue #646 — frontend test diagnostic ownership
 
-- **Status:** implementation committed; CI verification passed on 2026-12-21, with the final shared-fixture simplification pending one confirming run.
+- **Status:** implementation and final shared-fixture simplification verified by GitHub Actions on 2026-12-21.
 - **Branch:** `fix/646-diagnostic-ownership`
 - **Base:** `main` at `d72b3965a7433ea791fd7f3c9760c7c3f226bc80`.
 - **Issue:** [#646 — Audit and clean up noisy frontend test output without suppressing diagnostics](https://github.com/KodBena/LengYue/issues/646).
@@ -67,14 +67,14 @@ The initial issue table's 293 Vitest captured stdout/stderr records are stream w
 
 ## Final GitHub Actions verification
 
-The latest-head [frontend-static-ci run #531](https://github.com/KodBena/LengYue/actions/runs/50780526679), job `156705470491`, completed successfully on 2026-12-21.
+The latest-head [frontend-static-ci run #535](https://github.com/KodBena/LengYue/actions/runs/50781116416), job `156707460248`, completed successfully on 2026-12-21 at branch head `f5d3d014dc1b5a083b44baae484186fcfc1ec3fb`.
 
-- **Full configured Vitest:** 350 passed / 3 skipped files; 4,255 passed / 8 skipped tests; 16.61 seconds.
+- **Full configured Vitest:** 350 passed / 3 skipped files; 4,255 passed / 8 skipped tests; 26.02 seconds.
 - **Typecheck:** passed.
 - **Lint:** passed.
 - **Production build:** passed.
 
-The completed Vitest job log was **104,231 bytes / 800 lines**, compared with the issue baseline of approximately **858 KB / 6,861 lines** — about an 88% reduction in both bytes and lines.
+The completed Vitest job log was **105,888 bytes / 810 lines**, compared with the issue baseline of approximately **858 KB / 6,861 lines** — about an 88% reduction in both bytes and lines.
 
 The final log was re-parsed by stream and diagnostic signature:
 
@@ -83,16 +83,16 @@ The final log was re-parsed by stream and diagnostic signature:
 | Vue I18n missing-key warnings | 0 | Required warnings remain enabled; raw/optional lookup paths no longer make false required lookups. |
 | Vue lifecycle warnings | 0 | Composable tests now own and dispose their setup scope. |
 | Vue readonly-ref mutation warnings | 0 printed | The intentional witness captures and asserts the exact warning locally. |
-| CodeMirror Range geometry errors | 0 | Range prototype adapter remains installed through file-owned editor teardown and queued measurement frames. |
+| CodeMirror Range geometry errors | 0 | The owning jsdom Window's Range prototype remains adapted through editor teardown and queued measurement frames, including CodeMirror's module-level cached `scratchRange`. |
 | Node experimental localStorage warnings | 0 | The Node test host installs its own ephemeral storage property without evaluating the experimental accessor. |
-| NN-cache `no-parent` skips | 0 | Ordinary disposition is non-emitting; attach/detach/dump transitions are asserted in their owner test. |
+| NN-cache `no-parent` skips | 0 | Ordinary disposition is non-emitting; all 18 attach/detach/dump transitions are asserted in their owner test. |
 | App unexpected raw fetches / auth bootstrap noise | 0 | Auth/resource dependencies are faked; the raw fetch boundary remains fail-fast. |
-| RootErrorBoundary exceptions | 0 | App test host provides the chart colour tokens required by the mounted Analysis route. |
+| RootErrorBoundary exceptions | 0 | The shared jsdom host fixture supplies the two theme role tokens required by the mounted Analysis route. |
 | Unowned API / Sync / KataGo / minting / proxy failure output | 0 printed | Expected negative paths are captured and compared to their owning test manifests; unexpected console errors/warnings remain forwarded. |
-| SGF normalization events | 4 | Retained as useful import-normalization evidence. |
+| SGF normalization messages | 6 | Retained as useful import-normalization evidence. |
 | Geometry evidence output blocks | 3 | Retained as deliberate layout acceptance reports. |
 
-There were **7** remaining Vitest captured-output records, all intentional `stdout`: the three geometry-census reports and four SGF-normalization events. No stderr diagnostic blocks remained. This is the intended distinction: evidence-bearing output is preserved, while accidental test-harness noise and test-owned negative-path diagnostics do not flood the shared log.
+There were **7** remaining Vitest captured-output records, all intentional `stdout`: three geometry-census reports and four SGF-normalization records (six normalization messages). **No stderr diagnostic blocks remained.** The expected API/Sync/KataGo/minting/proxy diagnostics were not printed because their owners captured and asserted them; they were not globally suppressed.
 
 The authoring environment did not execute local tests/typecheck/lint/build; the results above are from the repository's authoritative GitHub Actions workflow.
 
