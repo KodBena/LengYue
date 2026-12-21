@@ -10,6 +10,7 @@ describe('benchmark project selection', () => {
     expect(BENCHMARK_PROJECT_NAMES).toEqual([
       'unit-node',
       'integration',
+      'integration-vm-teardown',
       'e2e-node',
     ]);
   });
