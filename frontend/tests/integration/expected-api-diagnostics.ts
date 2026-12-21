@@ -13,11 +13,11 @@ import { afterAll, expect, vi } from 'vitest';
 
 export function captureExpectedApiDiagnostics(expected: readonly string[]): void {
   const actual: string[] = [];
-  const originalError = console.error;
+  const originalError = console.error.bind(console);
 
   const spy = vi.spyOn(console, 'error').mockImplementation((...args) => {
     if (args[0] === '[API]' && typeof args[1] === 'string') {
-      const match = /^API ([A-Z]+) (\\S+) → (\\d+):/.exec(args[1]);
+      const match = /^API ([A-Z]+) (\S+) → (\d+):/.exec(args[1]);
       if (match) {
         actual.push(`${match[1]} ${match[2]} ${match[3]}`);
         return;
