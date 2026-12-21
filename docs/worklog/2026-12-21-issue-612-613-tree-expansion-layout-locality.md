@@ -148,3 +148,15 @@ The remaining collapse-vs-cursor behavior now has its own decision issue: [#671]
 ## Verification status after review remediation
 
 The earlier green run [#50879596361](https://github.com/KodBena/LengYue/actions/runs/50879596361) predates the review-remediation code changes and is **not** evidence for the current branch head. The full hosted `frontend-static-ci` workflow must pass again on the current PR head. No local test, typecheck, lint, or build command was run in this session.
+
+
+## Final review-remediation verification
+
+The final review-remediation implementation passed hosted [`frontend-static-ci` run #50889151732](https://github.com/KodBena/LengYue/actions/runs/50889151732) on head `99ad39a878fccedabff0a7cf9048ebf577f9adea`, dated 2026-12-21.
+
+- Full configured Vitest: **4,265 passed, 8 skipped**; 352 test files passed, 3 skipped (355 total).
+- `vue-tsc -b`: passed.
+- `npx eslint .`: passed with no reported warnings after removing the now-unused path-walk suppression.
+- Production build: passed.
+
+This run includes the correctness changes, nested-map visibility representation, filter/layout allocation fast paths, and the lint-suppression cleanup. No local test, typecheck, lint, or build command was run in this session. The branch/PR discussion and review follow-ups #670/#671 carry the remaining conditional performance and UX decisions.
