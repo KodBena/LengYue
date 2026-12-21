@@ -75,14 +75,14 @@ interface RelativeChildLayout {
 
 interface RelativeSubtreeLayout {
   readonly nodeId: NodeId;
-  readonly children: RelativeChildLayout[];
+  readonly children: readonly RelativeChildLayout[];
   /** Occupied tracks by depth relative to this subtree's root. */
   readonly occupancy: TrackProfile;
 }
 
 /** Returns true when the translated child profile intersects occupied cells. */
 function profilesOverlap(
-  child: TrackProfile | null,
+  child: TrackProfile,
   occupied: TrackProfile | null,
   offset: number,
 ): boolean {
@@ -163,6 +163,7 @@ function buildRelativeLayout(
     occupancy: { tracks: new Set([0]), next: childrenOccupancy },
   };
 }
+
 /**
  * Standard grid layout. Each variation subtree receives the first track
  * offset that is collision-free against its siblings at every shared depth.

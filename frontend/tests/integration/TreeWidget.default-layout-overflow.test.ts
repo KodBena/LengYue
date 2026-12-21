@@ -44,8 +44,8 @@
  * documented default ceiling (cols <= 3: a mainline plus the "1-2 side
  * variations" `ensureVisible` auto-reveals with NO user toggle) unless
  * the user genuinely expands further. A drift in that ceiling —
- * CELL/PAD tuning, or `ensureVisible` starting to auto-reveal more than
- * ancestors — is exactly the kind of silent regression that reintroduces
+ * A change to CELL/PAD or an ensureVisible reveal outside the cursor path
+ * is exactly the kind of silent regression that reintroduces this class
  * this class of bug upstream of the CSS fix, so pinning it here is real
  * regression coverage even though it cannot exercise `scrollbar-gutter`
  * itself.
@@ -169,7 +169,7 @@ describe('TreeWidget — default-allocation content-demand budget (no false-posi
     const board = loadBoardIntoStore(BRANCHING_SGF);
     // Land the cursor on an off-mainline leaf BEFORE mount — the SPA-reload
     // case ensureVisible's `immediate: true` watch handles — so the
-    // ancestor-reveal is the automatic, non-zoom kind this test targets.
+    // path-reveal is the automatic, non-zoom kind this test targets.
     board.currentNodeId = findOffMainlineLeaf(board);
 
     const wrapper = mountTreeWidget(board);

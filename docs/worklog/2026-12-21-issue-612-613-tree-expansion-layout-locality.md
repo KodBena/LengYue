@@ -1,6 +1,6 @@
 # Issues #612 + #613 — game-tree expansion and layout locality
 
-- **Status:** implementation in progress; investigation and design corrections recorded before source changes.
+- **Status:** implementation committed to the branch; draft PR and hosted verification pending.
 - **Branch:** `fix/issue-612-613-tree-locality`
 - **Base:** `main` at `3abf8a77ba8522923a7432417caa21902f6a2e1e`.
 - **Issues:** [#612 — Keep variation-tree expansion local to the explicitly opened path](https://github.com/KodBena/LengYue/issues/612); [#613 — Lay out independent game-tree branches compactly and locally](https://github.com/KodBena/LengYue/issues/613); parent [#666](https://github.com/KodBena/LengYue/issues/666).
@@ -54,3 +54,27 @@ One branch and one PR for #612 and #613. Preserve the current-node-is-visible in
 Authoring is through GitHub's repository API in this session; no local checkout or command runner is available. Tests, typecheck, lint, and build have **not** been run locally. The authoritative hosted `frontend-static-ci` workflow will be checked on the PR; no green result will be claimed before it is observed.
 
 The repository work-status ledger is operated by `./autoharn led` per `AGENTS.md`. No such executable/connector is available in this session, so that separate ledger mutation is not claimed. This committed worklog and the canonical issue/PR comments preserve the implementation evidence available here.
+
+
+## Implementation delivered
+
+The branch replaces the parent-wide visibility set with `ReadonlySet<BranchKey>`, where `BranchKey` denotes one directed `parent NodeId → child NodeId` edge. The key is minted by the sole `treeBranchKey` factory using length-prefix encoding, which is injective for arbitrary branded-string contents. Cursor-driven reveal adds only off-mainline edges on the path from the root to the current node. The explicit branch-point control remains an aggregate open/close operation over all variation children at that fork; its contract receives the graph rather than maintaining a second child registry.
+
+`filterToExpandedSubtree` applies the edge predicate at every parent. `TreeWidget` still mounts and scrolls the current node through the existing immediate watcher; per-item render memoisation and the no-op-on-already-visible cursor guard remain in place. The render-count guard's rationale now reflects that a mainline contains no variation edges to reveal.
+
+The layout implementation builds a bottom-up relative subtree plan. Every subtree carries an exact, persistent linked depth profile of occupied tracks. For each variation child, first-fit chooses the smallest positive track offset whose translated occupied cells do not intersect previously allocated sibling cells at any shared depth. The mainline child remains at its parent's track. A separate top-down pass materialises absolute positions. The linked profile preserves sharing down single-child mainline chains rather than copying all deeper occupancy at every ancestor. This is a structural complexity choice, not a measured performance claim; no before/after performance claim is made.
+
+### Regression coverage added
+
+- Pure engine tests cover branch-edge filtering, collision-free same-depth sibling placement, track reuse by a shallow independent subtree where depths are disjoint, and the invariant that deleting a deep variation does not move that independent subtree.
+- Composable integration tests cover path-only reveal, aggregate fork toggling, repeated ensureVisible reference stability, and injectivity for delimiter-containing NodeIds.
+- The TreeWidget SGF integration fixture now includes an unvisited sibling at the same fork as the cursor's selected variation. The test asserts that only the traversed branch is initially rendered and the explicit fork toggle reveals the second sibling and its continuation.
+- The existing render-count test is retained and its mainline-only rationale is updated.
+
+### Explicit residual
+
+The existing interaction where a user collapses the fork containing the current cursor can temporarily hide that cursor until navigation changes and the `ensureVisible` watcher runs again. The commissioned work order explicitly excluded the collapse-vs-cursor interaction; this delivery does not claim to resolve it. It remains recorded against canonical issue #612 for a separately scoped decision.
+
+### Commit / verification status
+
+The authoring branch was constructed as 22 fast-forward commits from the recorded `main` base; no history was rewritten. The branch diff contains the 12 files listed by GitHub compare. No local test, typecheck, lint, or build command was run in this session. Hosted `frontend-static-ci` is the verification gate and its result will be recorded after observation.
