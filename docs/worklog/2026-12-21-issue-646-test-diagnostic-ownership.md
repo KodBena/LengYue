@@ -62,7 +62,7 @@ The initial issue table's 293 Vitest captured stdout/stderr records are stream w
 - The registry geometry test no longer creates an irrelevant recursive child that exercised an incomplete stub.
 - App boot/layout tests provide deterministic auth/resource dependencies and assert the raw fetch boundary remains unused. The thumbnail-cache test doubles now implement the actual composable port.
 - The mid-tree setup WebSocket mock now implements close state and callback delivery.
-- The NN-cache `no-parent` disposition is deliberately non-emitting. This removes one frontend `console.info` line from an expected normal path, not the typed `PrewarmOutcome` or its returned `skipped/no-parent` state. The remaining attach/detach/dump transitions and non-normal skip/failure diagnostics remain owned and asserted.
+- The NN-cache `no-parent` disposition is deliberately non-emitting. This removes one frontend `console.info` line from an expected normal path, not the typed `PrewarmOutcome` or its returned `skipped/no-parent` state. The remaining attach/detach/dump transitions are asserted in their owner test; other skip/failure reasons retain their existing typed outcomes and diagnostic emissions.
 
   **Explicit telemetry disposition:** we accept the loss of this per-request console line because `no-parent` is a normal absence of an upstream cache and the console entry had no structured consumer contract. A future need to measure its frequency should use a defined structured signal with an owner, rather than treating ordinary control flow as an operator-facing console diagnostic.
 - `expected-console-diagnostics.ts` provides test-file-scoped typed capture for the deliberately exercised API, Sync, KataGo, minting, proxy, and analysis-service diagnostics. Only declared signatures are captured; all other console errors/warnings continue to the original console, and the complete expected multiset is compared after the test file. There is no global console suppression, reporter filter, or broad allowlist.
@@ -79,7 +79,7 @@ The initial issue table's 293 Vitest captured stdout/stderr records are stream w
 - **Comment 1:** per-test attribution is a stronger contract than issue #646 requires. The current manifest deliberately owns the complete file-level multiset; the limitation is now explicit, and per-test collection remains the appropriate follow-up if an event needs test-level ownership.
 - **Comment 7:** commit count is not a reason to rewrite history. No squash, rebase, or force update is performed; cosmetic blank-line cleanup is not worth unrelated churn.
 
-## Final GitHub Actions verification
+## Pre-review follow-up GitHub Actions verification
 
 The latest pre-review-follow-up [frontend-static-ci run #537](https://github.com/KodBena/LengYue/actions/runs/50781870819), job `156710004066`, completed successfully on 2026-12-21 at branch head `22f95551ff6a7be6ea4462da8f886373fa645e4a`.
 
@@ -109,6 +109,17 @@ The final log was re-parsed by stream and diagnostic signature:
 There were **7** remaining Vitest captured-output records, all intentional `stdout`: three geometry-census reports and four SGF-normalization records (six normalization messages). **No stderr diagnostic blocks remained.** The expected API/Sync/KataGo/minting/proxy diagnostics were not printed because their owners captured and asserted them; they were not globally suppressed.
 
 The authoring environment did not execute local tests/typecheck/lint/build; the results above are from the repository's authoritative GitHub Actions workflow.
+
+## Review follow-up GitHub Actions verification
+
+The shared CodeMirror suite-lifecycle helper and review clarifications were verified by [frontend-static-ci run #538](https://github.com/KodBena/LengYue/actions/runs/50786385835), job `156725427795`, on commit `9c0b3911b601b6b4897c83db81d71ba06b4c0f35`.
+
+- **Full configured Vitest:** 350 passed / 3 skipped files; 4,255 passed / 8 skipped tests; 26.05 seconds.
+- **Typecheck:** passed.
+- **Lint:** passed.
+- **Production build:** passed.
+
+The completed Vitest job log was **106,071 bytes / 811 lines**. The post-change signature audit found zero Intlify missing-key warnings, Vue lifecycle/readonly warnings, CodeMirror Range errors, Node localStorage warnings, NN-cache `no-parent` lines, unexpected App raw-fetch calls, or unowned TypeErrors. The 7 remaining output records were all stdout (3 geometry evidence reports and 4 SGF normalization records); stderr records: **0**.
 
 ## Maintainer commands
 
