@@ -37,6 +37,9 @@ const STUBBED_VARS: Record<string, string> = {
   '--border-2': '#666666',
   '--border-3': '#888888',
   '--accent-primary': '#4aaef0',
+  // theme.css role aliases (CSS is intentionally disabled in Vitest).
+  '--player-black': '#4aaef0',
+  '--player-white': '#f04a4a',
   '--surface-0': '#101010',
   '--surface-1': '#181818',
   '--surface-3': '#303030',
