@@ -65,7 +65,9 @@ export function useTreeLayout(
   watchEffect(() => {
     const nodes = nodesRef.value;
 
-    // Read the shallow visibility-map ref to register the dependency. The
+    // Read the shallow visibility-map ref to register the dependency.
+    // The composable mutates only affected parent sets, then triggerRef
+    // publishes one invalidation per logical toggle/path-reveal operation.
     void expansion?.expandedBranches.value;
 
     const rootId = Object.values(nodes).find(n => n.parent === null)?.id;
