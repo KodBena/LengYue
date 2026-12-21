@@ -12,7 +12,7 @@
  *
  * License: Public Domain (The Unlicense)
  */
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll, onTestFinished } from 'vitest';
 import { mount } from '@vue/test-utils';
 import { nextTick } from 'vue';
 import { i18n } from '../../src/i18n';
@@ -22,11 +22,16 @@ import type { AnalysisEnvironment } from '../../src/types/analysis-env';
 
 let restoreCodeMirrorGeometry: (() => void) | undefined;
 
-beforeEach(() => {
+beforeAll(() => {
   restoreCodeMirrorGeometry = installCodeMirrorJSDOMRangeGeometry();
 });
 
-afterEach(() => {
+afterAll(async () => {
+  // CodeMirror's module-level scratchRange is shared across mounts. Keep
+  // its owning Range prototype patched until every editor has unmounted
+  // and already-scheduled measurement frames have drained.
+  await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
+  await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
   restoreCodeMirrorGeometry?.();
   restoreCodeMirrorGeometry = undefined;
 });
@@ -42,10 +47,12 @@ function makeEnv(overrides: Partial<AnalysisEnvironment> = {}): AnalysisEnvironm
 }
 
 function mountEditor(env: AnalysisEnvironment) {
-  return mount(PaletteEditor, {
+  const wrapper = mount(PaletteEditor, {
     props: { env },
     global: { plugins: [i18n] },
   });
+  onTestFinished(() => wrapper.unmount());
+  return wrapper;
 }
 
 describe('PaletteEditor.vue — first symbol auto-selected on arrival (M24)', () => {
