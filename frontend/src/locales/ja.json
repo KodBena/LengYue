@@ -560,6 +560,13 @@
 
   "boardTab.label":                       "ボード {n}",
   "boardTab.close":                       "ボードを閉じる",
+  "boardTab.metadata.black"                   : "黒: {name}",
+  "boardTab.metadata.white"                   : "白: {name}",
+  "boardTab.metadata.event"                   : "大会: {value}",
+  "boardTab.metadata.date"                    : "日付: {value}",
+  "boardTab.metadata.result"                  : "結果: {value}",
+  "boardTab.metadata.komi"                    : "コミ: {value}",
+  "boardTab.metadata.rules"                   : "ルール: {value}",
 
   "systemLog.title":                      "システム診断",
   "systemLog.buildIdentity.title":          "ビルド識別情報",

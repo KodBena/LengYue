@@ -138,6 +138,7 @@ export type {
   Move,
   SgfProperties,
   GameMetadata,
+  GameTabMetadata,
   NodeDelta,
   GameNode,
   GameNodeMap,

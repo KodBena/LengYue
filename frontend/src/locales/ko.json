@@ -560,6 +560,13 @@
 
   "boardTab.label":                       "보드 {n}",
   "boardTab.close":                       "보드 닫기",
+  "boardTab.metadata.black"                   : "흑: {name}",
+  "boardTab.metadata.white"                   : "백: {name}",
+  "boardTab.metadata.event"                   : "대회: {value}",
+  "boardTab.metadata.date"                    : "날짜: {value}",
+  "boardTab.metadata.result"                  : "결과: {value}",
+  "boardTab.metadata.komi"                    : "덤: {value}",
+  "boardTab.metadata.rules"                   : "규칙: {value}",
 
   "systemLog.title":                      "시스템 진단",
   "systemLog.buildIdentity.title":          "빌드 식별 정보",

@@ -560,6 +560,13 @@
 
   "boardTab.label":                       "棋盘 {n}",
   "boardTab.close":                       "关闭棋盘",
+  "boardTab.metadata.black"                   : "黑方: {name}",
+  "boardTab.metadata.white"                   : "白方: {name}",
+  "boardTab.metadata.event"                   : "赛事: {value}",
+  "boardTab.metadata.date"                    : "日期: {value}",
+  "boardTab.metadata.result"                  : "结果: {value}",
+  "boardTab.metadata.komi"                    : "贴目: {value}",
+  "boardTab.metadata.rules"                   : "规则: {value}",
 
   "systemLog.title":                      "系统诊断",
   "systemLog.buildIdentity.title":          "构建标识",

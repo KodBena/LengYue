@@ -12,6 +12,10 @@ import ConfirmCloseBoardModal from '../modals/ConfirmCloseBoardModal.vue';
 import { useVirtualList } from '../../composables/chrome/useVirtualList';
 import { useThumbnailCache } from '../../composables/cards/useThumbnailCache';
 import { useCloseBoardGuard } from '../../composables/board/useCloseBoardGuard';
+import {
+  ownsBoardTabHoverLease,
+  type BoardTabHoverLease,
+} from '../../composables/chrome/board-tab-hover-lease';
 import type { BoardId } from '../../types';
 import type { BoardSnapshot } from '../../engine/board-geometry';
 
@@ -90,7 +94,8 @@ watch(() => store.activeBoardIndex, (i) => scrollToIndex(i));
 // We store the board *id*, not the BoardState object: `updateBoardState`
 // replaces the object on navigation, so re-finding off the live store keeps the
 // preview reading the board's current node.
-const previewBoardId = ref<BoardId | null>(null);
+const previewLease = ref<BoardTabHoverLease | null>(null);
+const previewBoardId = computed(() => previewLease.value?.boardId ?? null);
 
 const previewSnapshot = computed<BoardSnapshot | null>(() => {
   const id = previewBoardId.value;
@@ -128,8 +133,8 @@ function getReviewState(boardId: BoardId) {
   return null;
 }
 
-function onHoverEnter(id: BoardId) {
-  previewBoardId.value = id;
+function onHoverEnter(id: BoardId, ownerToken: symbol) {
+  previewLease.value = { boardId: id, ownerToken };
   // Fire-and-forget warm of the shared cache for that board's current node.
   // The reactive `previewSnapshot` picks the result up; we deliberately do NOT
   // assign the awaited value to any visible state — that async write-back is
@@ -138,8 +143,11 @@ function onHoverEnter(id: BoardId) {
   if (board) void getSnapshot(board.currentNodeId, id);
 }
 
-function onHoverLeave() {
-  previewBoardId.value = null;
+function onHoverLeave(id: BoardId, ownerToken: symbol) {
+  const releasingLease = { boardId: id, ownerToken };
+  if (ownsBoardTabHoverLease(previewLease.value, releasingLease)) {
+    previewLease.value = null;
+  }
 }
 
 const askBeforeCloseBoard = computed({
