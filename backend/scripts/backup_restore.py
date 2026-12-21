@@ -38,6 +38,7 @@ from domain.backup_archive import (
     AnalysisBundleSnapshot,
     ArchiveEntry,
     BackupManifest,
+    BranchSource,
     CardSnapshot,
     CardsUnitMetadata,
     ExcludedUnit,
@@ -355,12 +356,84 @@ def _load_selected_units(
             if len(analysis) != state.record_count:
                 raise ValueError("Analysis manifest count differs from its index")
             listed_paths = set(entries)
-            for bundle in analysis:
-                if bundle.payload_path not in listed_paths:
-                    raise ValueError(
-                        f"analysis payload missing from manifest: {bundle.payload_path}"
-                    )
+            payload_paths = {bundle.payload_path for bundle in analysis}
+            if len(payload_paths) != len(analysis):
+                raise ValueError("Analysis unit contains duplicate board IDs or payload paths")
+            binary_paths = listed_paths - {"units/analysis/index.jsonl"}
+            if payload_paths != binary_paths:
+                raise ValueError(
+                    "Analysis index and manifest payload entries differ; "
+                    f"unreferenced={sorted(binary_paths - payload_paths)}, "
+                    f"missing={sorted(payload_paths - binary_paths)}"
+                )
     return cards, card_metadata, library, library_metadata, workspace, analysis
+
+
+def _validate_loaded_units(
+    selected: set[UnitName],
+    cards: list[CardSnapshot],
+    card_metadata: CardsUnitMetadata | None,
+    library: list[LibrarySnapshot],
+    library_metadata: LibraryUnitMetadata | None,
+    workspace: list[WorkspaceDocumentSnapshot],
+    analysis: list[AnalysisBundleSnapshot],
+) -> None:
+    """Validate cross-record invariants before opening a database transaction."""
+    if "cards" in selected:
+        if card_metadata is None:
+            raise ValueError("Cards unit has no counter metadata")
+        public_ids = {item.public_id for item in cards}
+        ordinals = {item.display_ordinal for item in cards}
+        if len(public_ids) != len(cards):
+            raise ValueError("Cards unit contains duplicate public_id values")
+        if len(ordinals) != len(cards):
+            raise ValueError("Cards unit contains duplicate display ordinals")
+        if card_metadata.next_card_ordinal < max(ordinals, default=0):
+            raise ValueError("Cards counter is lower than a card display_ordinal")
+
+        parents: dict[UUID, UUID] = {}
+        for item in cards:
+            if isinstance(item.source, BranchSource):
+                parent_id = item.source.parent_public_id
+                if parent_id not in public_ids:
+                    raise ValueError(
+                        f"branch parent {parent_id} is absent from Cards unit"
+                    )
+                parents[item.public_id] = parent_id
+
+        resolved: set[UUID] = set()
+        for start_id in parents:
+            path: set[UUID] = set()
+            current_id = start_id
+            while current_id in parents and current_id not in resolved:
+                if current_id in path:
+                    raise ValueError("Cards unit contains a source cycle")
+                path.add(current_id)
+                current_id = parents[current_id]
+            resolved.update(path)
+
+    if "library" in selected:
+        if library_metadata is None:
+            raise ValueError("Library unit has no counter metadata")
+        game_ids = {item.client_game_id for item in library}
+        ordinals = {item.display_ordinal for item in library}
+        if len(game_ids) != len(library):
+            raise ValueError("Library unit contains duplicate client_game_id values")
+        if len(ordinals) != len(library):
+            raise ValueError("Library unit contains duplicate display ordinals")
+        if library_metadata.next_game_ordinal < max(ordinals, default=0):
+            raise ValueError("Library counter is lower than a game display_ordinal")
+
+    if "workspace" in selected:
+        keys = {item.key for item in workspace}
+        if len(keys) != len(workspace):
+            raise ValueError("Workspace unit contains duplicate document keys")
+
+    if "analysis" in selected:
+        board_ids = {item.board_id for item in analysis}
+        payload_paths = {item.payload_path for item in analysis}
+        if len(board_ids) != len(analysis) or len(payload_paths) != len(analysis):
+            raise ValueError("Analysis unit contains duplicate board IDs or payload paths")
 
 
 async def restore_archive(
@@ -384,6 +457,10 @@ async def restore_archive(
             cards, card_metadata, library, library_metadata,
             workspace, analysis,
         ) = _load_selected_units(archive, manifest, selected)
+        _validate_loaded_units(
+            selected, cards, card_metadata, library, library_metadata,
+            workspace, analysis,
+        )
 
         if "workspace" in selected:
             if current_schema_version != manifest.workspace_code_schema_version:
