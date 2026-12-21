@@ -1,6 +1,6 @@
 # Issues #612 + #613 — game-tree expansion and layout locality
 
-- **Status:** draft PR [#668](https://github.com/KodBena/LengYue/pull/668) is open; hosted verification pending.
+- **Status:** PR [#668](https://github.com/KodBena/LengYue/pull/668) is open; current implementation and hosted verification are complete, awaiting review.
 - **Branch:** `fix/issue-612-613-tree-locality`
 - **Base:** `main` at `3abf8a77ba8522923a7432417caa21902f6a2e1e`.
 - **Issues:** [#612 — Keep variation-tree expansion local to the explicitly opened path](https://github.com/KodBena/LengYue/issues/612); [#613 — Lay out independent game-tree branches compactly and locally](https://github.com/KodBena/LengYue/issues/613); parent [#666](https://github.com/KodBena/LengYue/issues/666).
@@ -78,7 +78,7 @@ The existing interaction where a user collapses the fork containing the current 
 
 ### Commit / verification status
 
-The authoring branch was constructed as a sequence of append-only fast-forward commits from the recorded `main` base; no history was rewritten. The branch diff contains the 12 files listed by GitHub compare. No local test, typecheck, lint, or build command was run in this session. Hosted `frontend-static-ci` is the verification gate and its result will be recorded after observation.
+The authoring branch was constructed as a sequence of append-only fast-forward commits from the recorded `main` base; no history was rewritten. The branch diff contains 13 files listed by GitHub compare. No local test, typecheck, lint, or build command was run in this session. Hosted `frontend-static-ci` is the verification gate and its result will be recorded after observation.
 
 
 ## First hosted verification and implementation-defect correction
@@ -98,4 +98,11 @@ The adjacent `BranchRangeKey` analysis is recorded in the outward survey: its cu
 
 The next `frontend-static-checks` run after the type fixes completed the full configured Vitest suite successfully (4,262 passed, 8 skipped across 352 files) and passed `vue-tsc -b`. Lint then reported exactly one `local/justification-adjacency` error: the sole `encoded as BranchKey` mint in `treeBranchKey` had no adjacent explanation. The production build was skipped because lint failed.
 
-**ADR-0000 reflex for this implementation lapse.** (a) The constructor's type contract is already `(parentId: NodeId, childId: NodeId) => BranchKey`; the sole brand mint is justified by the injective length-prefixed encoding of both already-typed endpoints. The cast remains confined to that one named constructor; no caller-side casts or alternate mint sites are introduced. (b) The implementation pass failed to apply the repository's required adjacent-cast-justification convention before opening CI, and no local lint run was available. The immediately adjacent justification has now been added. The next hosted run must verify lint and production build on the resulting head.
+**ADR-0000 reflex for this implementation lapse.** (a) The constructor's type contract is already `(parentId: NodeId, childId: NodeId) => BranchKey`; the sole brand mint is justified by the injective length-prefixed encoding of both already-typed endpoints. The cast remains confined to that one named constructor; no caller-side casts or alternate mint sites are introduced. (b) The implementation pass failed to apply the repository's required adjacent-cast-justification convention before opening CI, and no local lint run was available. The immediately adjacent justification has now been added. The subsequent full hosted workflow passed lint and production build on the resulting head.
+
+
+## Final hosted verification
+
+The corrected PR head `1511a7802651c6c4e5ca8ae3087406e9ae62583d` passed the complete `frontend-static-ci` workflow in run [50879596361](https://github.com/KodBena/LengYue/actions/runs/50879596361), dated 2026-12-21. All workflow stages passed: dependency installation; both VM User Timing pool regressions; request-counter and Intlify teardown witnesses; full configured Vitest (352 files, 4,262 passed, 8 skipped); `vue-tsc -b`; `npx eslint .`; and production build.
+
+This is hosted CI evidence only. No local commands were executed by this authoring session. The PR remains unmerged; the child and composite issues remain open pending merge. The repository's `./autoharn led` work-status ledger was not updated because its executable/connector was unavailable here; this worklog, PR, and issue comments carry the available append-only record.
