@@ -1,58 +1,71 @@
 # Issue #646 — frontend test diagnostic ownership
 
-- **Status:** investigation and implementation in progress; local execution delegated to the maintainer.
-- **Branch:** fix/646-diagnostic-ownership
-- **Base:** main at d72b3965a7433ea791fd7f3c9760c7c3f226bc80 (2026-12-21; includes #663 / #645).
-- **Canonical trigger:** [#646](https://github.com/KodBena/LengYue/issues/646).
+- **Status:** implementation committed; awaiting maintainer verification and CI.
+- **Branch:** `fix/646-diagnostic-ownership`
+- **Base:** `main` at `d72b3965a7433ea791fd7f3c9760c7c3f226bc80`.
+- **Issue:** [#646 — Audit and clean up noisy frontend test output without suppressing diagnostics](https://github.com/KodBena/LengYue/issues/646).
 
-## Disposition before implementation
+## ADR-0000 classification
 
-This is not a request to reduce output by globally weakening diagnostics. The goal is to make the owner of each expected test diagnostic explicit and asserted, while unexpected warnings and errors remain visible.
+### Rule 2(a): type / contract
 
-### ADR-0000 Rule 2(a): type / contract
+The output contained several semantically different states that must not share one console policy:
 
-The observed output contains several different semantic states that must not share one undifferentiated console path:
+- A **catalogued registry label** is a closed key mapped to a `registry.label.*` message. A **raw registry label** is an intentional storage-key fallback and is not a translation lookup. `RegistryLabelResolution` is a discriminated union between those states.
+- A **runtime-generated knob label or tooltip** has an optional catalogue entry. Its contract is lookup-if-present, then the declared label / empty-tooltip fallback; it is not a required translation.
+- A **normal no-parent prewarm disposition** is already represented by `PrewarmOutcome` as `skipped/no-parent`; it is not an operational anomaly.
+- An **expected negative-path diagnostic** is owned by a named test and asserted as an exact event (including multiplicity), rather than being hidden by a shared reporter filter.
+- A **browser geometry capability** absent from jsdom is supplied by a narrow, reversible host adapter in suites that mount CodeMirror. It returns empty geometry and does not claim to emulate browser layout.
+- A **lifecycle-bound composable** is constructed inside a temporary Vue component scope; its unmount hook is thereby registered and disposed.
+- A **Node storage capability** is an explicitly installed ephemeral `Storage` instance, not a read of Node's experimental global accessor.
 
-- A **required catalogue translation** is a key the source maps to a known registry.label.* entry. If the catalogue lacks it, Vue I18n must continue to warn.
-- An **intentional raw registry label** is not a translation lookup at all. The current RegistryEditor fallback sends the raw key through $t, falsely representing an expected raw label as a required translation.
-- A **runtime-generated knob label or tooltip** may or may not have an optional catalogue entry. Its contract is optional lookup followed by the declared label / empty-tooltip fallback, not a required translation lookup.
-- A **normal no-parent prewarm disposition** is already explicitly represented by PrewarmOutcome (skipped/no-parent); it is not an operational anomaly and does not warrant an INFO log on every root-card transition.
-- A **negative-path runtime diagnostic** is an outcome the owning test must capture and assert, not output left unowned in a successful test.
-- A **browser geometry capability** absent from jsdom must be represented by a narrow test-host capability in suites that mount CodeMirror, not by swallowing CodeMirror errors.
-- A **component-lifecycle composable** must be constructed in a Vue component scope so its lifecycle ownership and cleanup are real, not a bare call that emits a warning and leaks watchers.
-- A **Node host storage shim** must inspect/replace the host property descriptor without evaluating Node's experimental localStorage getter.
+### Rule 2(b): operational lapse
 
-### ADR-0000 Rule 2(b): operational lapse
+The operational gaps were the raw/optional lookup paths calling required translation APIs; lifecycle-bound composables constructed outside component setup; a deliberate readonly-proxy write without owning its warning; editor mounts missing jsdom Range geometry; a no-op WebSocket mock that never delivered its close event; an incomplete thumbnail-cache fake; App layout tests simulating offline auth/resource failures unrelated to their subject; test setup probing `globalThis.localStorage`; and expected negative-path logs lacking assertions.
 
-The operational gaps visible so far are: the RegistryEditor and KnobSlider translation boundaries do not distinguish required keys from intentional optional/raw fallbacks; several tests directly construct lifecycle-bound composables outside withSetup; one readonly-proxy regression intentionally writes through Reflect.set without owning the warning assertion; CodeMirror-mounting tests do not install the narrow Range geometry capability they require; a Node test setup guard reads an experimental global getter; and App startup fixtures intentionally reject fetches without asserting the resulting API/suggestion-calibration diagnostics. The registry geometry test also mounts a recursive branch it does not need for its measure-cap assertion, causing Vue to instantiate an incomplete recursive stub.
+## Baseline evidence
 
-## CI evidence
+The source census uses the successful [frontend-static-ci run #483](https://github.com/KodBena/LengYue/actions/runs/50737869994), job `156566102645`, from 2026-12-21. Its full configured Vitest run reported 348 passed / 3 skipped files and 4,250 passed / 8 skipped tests in 19.80 seconds. The downloaded job log was approximately 858 KB / 6,861 lines.
 
-The issue identifies successful frontend-static-ci run [#483](https://github.com/KodBena/LengYue/actions/runs/50737869994), originally on 8298ff935e2b0aef6acde110bcb206c7e33a64a8. Its Full configured Vitest suite step reported 348 passed / 3 skipped files and 4,250 passed / 8 skipped tests in 19.80 seconds. The downloaded job log confirms:
+| Baseline signature | CI evidence | Disposition |
+|---|---:|---|
+| Vue I18n missing-key lookups | 3,540 lines; 111 distinct keys | Remove the false lookups at the owner boundaries; keep `missingWarn` and `fallbackWarn` enabled. |
+| Registry raw-field keys | Dominant keys `id`, `label`, `domain`, `inputs`, `outputs`, `priority`; the two largest test owners were `settings-live-opening.test.ts` (2,391) and `App-library-cards-promotion.test.ts` (1,098) | Resolve mapped keys through i18n and render unmapped identifiers as raw labels. |
+| Optional KnobSlider catalogue entries | `knobRegistry.label.display.ownership-delta-threshold` (27 occurrences in the downloaded log), plus other optional runtime knob keys | Use `te` before `t`; fall back to the declaration's label/id or an empty tooltip. |
+| Vue lifecycle warning | 6 `onUnmounted`-without-active-component warnings, all in `useContainerAspectOrientation.test.ts` | Run each composable construction through `withSetup`; its host component is unmounted through `onTestFinished`. |
+| Vue readonly-ref warning | 1 deliberate mutation witness | Assert `Reflect.set` returns false and capture the exact Vue warning locally in the owning test. |
+| CodeMirror Range geometry | Issue regex census: 51; downloaded job-log payloads: 50 `getClientRects` failures, in four editor-mounting suites | Install and restore the narrow Range geometry adapter in those suites only. |
+| Vue missing-template warning | 1, from the recursive RegistryEditor mount in `settings-registry-geometry.test.ts` | Remove the unnecessary recursive fixture branch; the test concerns the root measure cap, not recursive rendering. |
+| Node experimental localStorage warning | 20 warnings plus 20 trace-hint lines | Install the Node-only in-memory storage descriptor without evaluating the experimental getter. |
+| NN-cache session messages | 63 total: 47 ordinary `no-parent` skips, 13 attaches, 1 discard-detach, 2 dump-detaches | Make ordinary `no-parent` non-emitting; assert every remaining lifecycle event and its arguments in `nncache-session.test.ts`. |
+| App startup network failures | Synthetic auth / visit-distribution failures in three App-mounting suites, with repeated API and suggestion-calibration output | Fake the unrelated typed service boundaries; keep raw fetch fail-fast and assert zero calls. |
+| API / Sync negative paths | 25 API status diagnostics (401/500) and 6 Sync diagnostics (2 hydration failures, 4 save failures) | Capture exact method/path/status and Sync event multisets in the four owning tests. |
+| KataGo error-packet paths | 5 client error-packet events and 4 analysis-service query-routing warnings | Capture exact error messages in the two owning integration suites. |
+| Minting negative paths | 3 deliberately exercised failures | Capture the exact batch/calibration failure messages in their owning tests. |
+| Proxy discovery failure | 1 deliberately exercised failure | Capture the exact discovery error in `useProxyUpstreamSetting.test.ts`. |
+| App root error boundary | 1 `getSnapshot is not a function` error due to an incomplete `useThumbnailCache` test double | Complete the fake to implement the composable's returned port. |
+| KataGo not-connected warning | 10 `Cannot send. WebSocket is waiting to connect.` warnings in the mid-tree-setup harness | Make mock `close()` set CLOSED and invoke `onclose`, matching the transport lifecycle between tests. |
+| SGF normalization | 6 normalization INFO events | Retain: these communicate actual normalization of imported SGF data. |
+| Geometry evidence reports | Explicit census / allotment output from `feasible-layout-geometry-sweep.test.ts` | Retain: this is deliberate acceptance evidence, not incidental debug output. |
 
-- 3,540 Vue I18n missing-key warnings across 111 distinct keys. The two dominant owners are settings-live-opening.test.ts (2,391) and App-library-cards-promotion.test.ts (1,098); these include intentionally unmapped registry fields. Smaller clusters come from optional KnobSlider translation keys and the arbitrary sample labels in settings-registry-geometry.test.ts.
-- Six onUnmounted-without-active-component warnings, all from useContainerAspectOrientation.test.ts.
-- Two readonly-ref mutation warnings from request-counter-signal.test.ts, where runtime readonly behavior is deliberately exercised.
-- Fifty CodeMirror textRange(...).getClientRects is not a function errors from four suites mounting editor components under jsdom: App-library-cards-promotion.test.ts, settings-live-opening.test.ts, PaletteEditor-first-symbol-select.test.ts, and CardSetEditor-name-and-destructive-style.test.ts.
-- One missing-template/render-function warning from the nested recursive RegistryEditor mount in settings-registry-geometry.test.ts.
-- Twenty Node experimental localStorage warnings (plus their twenty trace-hint lines), caused by reading globalThis.localStorage in tests/setup.ts.
-- Sixty-three [nncache-session] parent prewarm skipped: no-parent INFO messages. The no-parent case is an explicit ordinary disposition.
-- Network-refusal / suggestion-calibration output from App-mounting tests that replace fetch with a rejected promise. This requires owner-level handling; it must not be hidden globally.
+The initial issue table's 293 Vitest captured stdout/stderr records are stream wrappers, not 293 separate defects. The table above attributes the substantive payloads. Empty captured stream headers have no diagnostic payload. SGF normalization and geometry-report output remain intentionally visible.
 
-The run's test summary is evidence that the suite passed, not evidence that these emissions are harmless.
+## Implementation
 
-## Scope constraints
+- `registry-labels.ts` now models catalogued and raw-fallback labels as a discriminated union; `RegistryEditor` translates only catalogued paths.
+- `KnobSlider` uses optional translation existence checks for runtime labels and tooltips.
+- Lifecycle tests use `withSetup`; the readonly write witness owns its warning assertion.
+- The CodeMirror test adapter supplies empty `Range` rectangles only in the relevant suites and restores the original descriptors.
+- The Node-only test host installs an ephemeral `Storage` property without reading Node's experimental getter.
+- The registry geometry test no longer creates an irrelevant recursive child that exercised an incomplete stub.
+- App boot/layout tests provide deterministic auth/resource dependencies and assert the raw fetch boundary remains unused. The thumbnail-cache test doubles now implement the actual composable port.
+- The mid-tree setup WebSocket mock now implements close state and callback delivery.
+- The NN-cache `no-parent` disposition is non-emitting; remaining attach/detach/dump event tuples are asserted in their owner test.
+- `expected-console-diagnostics.ts` provides test-file-scoped typed capture for the deliberately exercised API, Sync, KataGo, minting, proxy, and analysis-service diagnostics. Only declared signatures are captured; all other console errors/warnings continue to the original console, and the complete expected multiset is compared after the test file. There is no global console suppression, reporter filter, or broad allowlist.
 
-- Keep Vue I18n missingWarn and fallbackWarn enabled. Do not blanket-mute console methods, use global reporter filters, or add regex allowlists.
-- Preserve real API/network error surfacing in production. Test fixtures should either provide successful typed dependencies when testing unrelated boot/layout behavior or explicitly capture and assert a negative-path diagnostic when testing offline behavior.
-- Keep the existing runtime-readonly proxy witness; capture its exact warning and assert the rejected write.
-- Install jsdom geometry support only in the suites that mount CodeMirror. Do not claim or fabricate real browser layout measurements.
-- Retain all useful cache lifecycle diagnostics; remove only the ordinary no-parent INFO event (or otherwise make that normal disposition non-emitting while preserving other skip/failure outcomes).
-- No tests, typecheck, lint, or production build have been run by the authoring environment. The maintainer will run the commands below after pulling the branch.
+## Maintainer verification
 
-## Maintainer verification commands
-
-From frontend/:
+No test suite, typecheck, lint, or production build was run by the authoring environment. Please pull the branch and run from `frontend/`:
 
 ```sh
 npm run test:run
@@ -61,14 +74,4 @@ npx eslint .
 npm run build
 ```
 
-The complete configured Vitest suite is the direct acceptance oracle for output ownership. Compare the resulting successful run's diagnostics against the baseline classifications above; unexpected output is still a failure to investigate, not an allowlist candidate.
-
-## Resume here
-
-Complete source attribution for the remaining application/network output and the entire configured Vitest project graph, implement each semantic distinction at its owning boundary, inspect the full diff, then open a PR against main. Do not claim clean output until the full suite's captured logs have been re-audited.
-
-## 2026-12-21 investigation opened
-
-- Created this branch from the then-current main head d72b3965a7433ea791fd7f3c9760c7c3f226bc80; no history was rewritten.
-- Fetched and inspected issue #646, its CI run #483, the full frontend-static-checks job log, tests/CLAUDE.md, tests/setup.ts, the affected test owners, and the RegistryEditor / KnobSlider / API / NN-cache source boundaries.
-- Confirmed the source-level distinctions documented above. Further implementation and outward attribution are appended below as they are discharged.
+The acceptance condition is not merely a green test summary. Re-audit the resulting full CI log: expected diagnostics must match their owner manifests; SGF normalization and geometry evidence remain visible; every unowned warning/error remains conspicuous and must be investigated rather than allowlisted.
