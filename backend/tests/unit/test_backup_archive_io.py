@@ -53,7 +53,7 @@ def _write_cards_archive(path, *, corrupt_digest: bool = False, omit_metadata: b
             backend_schema=AlembicSchemaIdentity(
                 kind="alembic", revision="0006_detached_card_roots",
             ),
-            workspace_code_schema_version=86,
+            workspace_code_schema_version=None,
             workspace_schema_versions={},
             units={
                 "cards": IncludedUnit(
