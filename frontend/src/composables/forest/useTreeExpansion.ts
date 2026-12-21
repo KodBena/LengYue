@@ -20,11 +20,9 @@
 import { shallowRef, triggerRef, type ShallowRef } from 'vue';
 import type { GameNodeMap, NodeId } from '../../types';
 
-type ExpandedBranches = ReadonlyMap<NodeId, ReadonlySet<NodeId>>;
-
 export interface TreeExpansionState {
   /** Variation child identities grouped under their parent node identity. */
-  readonly expandedBranches: Readonly<ShallowRef<ExpandedBranches>>;
+  readonly expandedBranches: Readonly<ShallowRef<ReadonlyMap<NodeId, ReadonlySet<NodeId>>>>;
   /** Whether this exact variation edge is visible. Mainline edges are implicit. */
   readonly isBranchRevealed: (parentId: NodeId, childId: NodeId) => boolean;
   /** True only when the parent has variation children and every one is revealed. */
@@ -42,7 +40,7 @@ export interface TreeExpansionState {
 
 export function useTreeExpansion(): TreeExpansionState {
   const mutableExpandedBranches = new Map<NodeId, Set<NodeId>>();
-  const expandedBranches = shallowRef<ExpandedBranches>(mutableExpandedBranches);
+  const expandedBranches = shallowRef<ReadonlyMap<NodeId, ReadonlySet<NodeId>>>(mutableExpandedBranches);
 
   const isBranchRevealed = (parentId: NodeId, childId: NodeId): boolean =>
     expandedBranches.value.get(parentId)?.has(childId) ?? false;
