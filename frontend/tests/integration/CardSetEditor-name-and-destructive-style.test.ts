@@ -11,7 +11,7 @@
  *
  * License: Public Domain (The Unlicense)
  */
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll, onTestFinished } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { mount } from '@vue/test-utils';
@@ -22,14 +22,25 @@ import type { CardSet } from '../../src/types/cards';
 
 let restoreCodeMirrorGeometry: (() => void) | undefined;
 
-beforeEach(() => {
+beforeAll(() => {
   restoreCodeMirrorGeometry = installCodeMirrorJSDOMRangeGeometry();
 });
 
-afterEach(() => {
+afterAll(async () => {
+  await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
+  await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
   restoreCodeMirrorGeometry?.();
   restoreCodeMirrorGeometry = undefined;
 });
+
+function mountEditor(props: { cardSets: Record<string, CardSet>; activeCardSetId: string }) {
+  const wrapper = mount(CardSetEditor, {
+    props,
+    global: { plugins: [i18n] },
+  });
+  onTestFinished(() => wrapper.unmount());
+  return wrapper;
+}
 
 function makeCardSet(overrides: Partial<CardSet> = {}): CardSet {
   return {
@@ -45,10 +56,7 @@ function makeCardSet(overrides: Partial<CardSet> = {}): CardSet {
 describe('CardSetEditor.vue — detail heading shows the Name, not the id (M25)', () => {
   it('renders "Standard" (the name), never the raw id "default"', () => {
     const cardSets = { default: makeCardSet() };
-    const wrapper = mount(CardSetEditor, {
-      props: { cardSets, activeCardSetId: 'default' },
-      global: { plugins: [i18n] },
-    });
+    const wrapper = mountEditor({ cardSets, activeCardSetId: 'default' });
     const heading = wrapper.find('.detail-header h3');
     expect(heading.text()).toBe('Standard');
     expect(heading.text()).not.toBe('default');
@@ -56,10 +64,7 @@ describe('CardSetEditor.vue — detail heading shows the Name, not the id (M25)'
 
   it('falls back to the id only if the name is genuinely empty (never renders blank)', () => {
     const cardSets = { blank_id: makeCardSet({ id: 'blank_id', name: '' }) };
-    const wrapper = mount(CardSetEditor, {
-      props: { cardSets, activeCardSetId: 'blank_id' },
-      global: { plugins: [i18n] },
-    });
+    const wrapper = mountEditor({ cardSets, activeCardSetId: 'blank_id' });
     expect(wrapper.find('.detail-header h3').text()).toBe('blank_id');
   });
 });
