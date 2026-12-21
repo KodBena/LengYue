@@ -1,9 +1,11 @@
 /**
  * tests/integration/render-count/jsdom-stubs.ts
  *
- * Environment stubs the render-count subjects need to mount under jsdom:
- * theme CSS custom properties, and a no-op `ResizeObserver`. Kept in one
- * place so each render-count test calls a single install/remove pair.
+ * Environment capabilities for render-count and full-App integration
+ * subjects that mount under jsdom: theme CSS custom properties, a no-op
+ * `ResizeObserver`, scroll support, and narrow CodeMirror Range geometry.
+ * Kept in one place so each owning suite uses an explicit install/remove
+ * boundary rather than a global setup mutation.
  *
  * jsdom does not load `src/assets/css/theme.css`, so `themeColor(…)`
  * (which reads CSS custom properties off `document.documentElement` and
@@ -12,18 +14,19 @@
  * harness needs the render to *run* (that is the quantity under test),
  * so the colours must resolve to a non-empty value.
  *
- * This stub sets the custom properties the render-count subjects read,
- * as inline properties on the document root (jsdom's `getComputedStyle`
- * surfaces inline custom properties). Values are arbitrary non-empty
- * placeholders — render-count tests assert on render *frequency*, not on
- * resolved colour, so the exact value is immaterial; only non-emptiness
- * matters.
+ * This stub sets the custom properties the mounted subjects read as
+ * inline properties on the document root (jsdom's `getComputedStyle`
+ * surfaces inline custom properties). Most values are non-empty test
+ * placeholders; player-role colors mirror the default theme.css values
+ * because chart adapters consume them as actual color strings. These
+ * suites assert component behavior, not browser CSS cascade or layout.
  *
  * License: Public Domain (The Unlicense)
  */
 
 /**
- * Chrome anchors read by the render-count subjects (extend as needed).
+ * Chrome anchors read by suites using this jsdom host fixture (extend as
+ * needed).
  * Rows 1478/1479/1481/1497 retired `--text-1`/`--text-2` as text-
  * emphasis tiers (theme.css's "Text tier retirement" docstring) —
  * `--text-1` had no direct successor (its former consumers now read
