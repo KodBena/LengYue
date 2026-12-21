@@ -58,40 +58,111 @@ export function filterToExpandedSubtree(
   return result;
 }
 /**
- * Standard grid layout algorithm.
- * gy = depth from root (primary axis)
- * gx = branch track (secondary axis)
+ * A subtree positioned relative to its own root. Occupancy is exact rather
+ * than a max-depth contour: a depth may have holes, and those holes are
+ * available to an unrelated sibling subtree.
+ */
+interface RelativeChildLayout {
+  readonly layout: RelativeSubtreeLayout;
+  readonly trackOffset: number;
+}
+
+interface RelativeSubtreeLayout {
+  readonly nodeId: NodeId;
+  readonly children: RelativeChildLayout[];
+  readonly occupiedTracksByDepth: Map<number, Set<number>>;
+}
+
+/**
+ * Returns the first positive horizontal offset whose translated occupied
+ * cells do not intersect any track already allocated at the same depth.
+ */
+function firstAvailableOffset(
+  child: RelativeSubtreeLayout,
+  occupiedTracksByDepth: ReadonlyMap<number, ReadonlySet<number>>,
+): number {
+  for (let offset = 1; ; offset++) {
+    let collides = false;
+    for (const [depth, childTracks] of child.occupiedTracksByDepth) {
+      const occupied = occupiedTracksByDepth.get(depth + 1);
+      if (!occupied) continue;
+      for (const track of childTracks) {
+        if (occupied.has(track + offset)) {
+          collides = true;
+          break;
+        }
+      }
+      if (collides) break;
+    }
+    if (!collides) return offset;
+  }
+}
+
+function buildRelativeLayout(
+  nodes: Record<NodeId, GameNode>,
+  nodeId: NodeId,
+): RelativeSubtreeLayout | null {
+  const node = nodes[nodeId];
+  if (!node) return null;
+
+  const occupiedTracksByDepth = new Map<number, Set<number>>([
+    [0, new Set([0])],
+  ]);
+  const children: RelativeChildLayout[] = [];
+
+  for (let index = 0; index < node.children.length; index++) {
+    const childLayout = buildRelativeLayout(nodes, node.children[index]);
+    if (!childLayout) continue;
+
+    // The mainline child continues in its parent's track. Each variation
+    // starts to the right, but may reuse a track that is free at every depth
+    // its subtree actually occupies.
+    const trackOffset = index === 0
+      ? 0
+      : firstAvailableOffset(childLayout, occupiedTracksByDepth);
+    children.push({ layout: childLayout, trackOffset });
+
+    for (const [depth, childTracks] of childLayout.occupiedTracksByDepth) {
+      const parentDepth = depth + 1;
+      let occupied = occupiedTracksByDepth.get(parentDepth);
+      if (!occupied) {
+        occupied = new Set<number>();
+        occupiedTracksByDepth.set(parentDepth, occupied);
+      }
+      for (const track of childTracks) occupied.add(track + trackOffset);
+    }
+  }
+
+  return { nodeId, children, occupiedTracksByDepth };
+}
+
+/**
+ * Standard grid layout. Each variation subtree receives the first track
+ * offset that is collision-free against its siblings at every shared depth.
+ * The relative allocation tree is built bottom-up, then materialised once
+ * top-down; no DFS-global counter can strand tracks or move an unrelated
+ * branch merely because another subtree has more variation edges.
  */
 export function computeLayout(
   nodes: Record<NodeId, GameNode>,
   rootId: NodeId,
 ): LayoutResult {
+  const relative = buildRelativeLayout(nodes, rootId);
+  if (!relative) return { positions: new Map(), cols: 1, rows: 1 };
+
   const positions = new Map<NodeId, NodePosition>();
   let maxTrack = 0;
   let maxDepth = 0;
 
-  function assign(nodeId: NodeId, track: number, depth: number): void {
-    const node = nodes[nodeId];
-    if (!node) return;
-
-    positions.set(nodeId, { gx: track, gy: depth });
+  function materialize(layout: RelativeSubtreeLayout, track: number, depth: number): void {
+    positions.set(layout.nodeId, { gx: track, gy: depth });
+    if (track > maxTrack) maxTrack = track;
     if (depth > maxDepth) maxDepth = depth;
-
-    for (let i = 0; i < node.children.length; i++) {
-      if (i === 0) {
-        assign(node.children[i], track, depth + 1);
-      } else {
-        maxTrack++;
-        assign(node.children[i], maxTrack, depth + 1);
-      }
+    for (const child of layout.children) {
+      materialize(child.layout, track + child.trackOffset, depth + 1);
     }
   }
 
-  assign(rootId, 0, 0);
-
-  return {
-    positions,
-    cols: maxTrack + 1,
-    rows: maxDepth + 1,
-  };
+  materialize(relative, 0, 0);
+  return { positions, cols: maxTrack + 1, rows: maxDepth + 1 };
 }
