@@ -13,11 +13,15 @@ from __future__ import annotations
 import argparse
 import asyncio
 import os
-import tempfile
+import sys
 import zipfile
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import cast
+
+BACKEND_ROOT = Path(__file__).resolve().parents[1]
+if str(BACKEND_ROOT) not in sys.path:
+    sys.path.insert(0, str(BACKEND_ROOT))
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -27,12 +31,13 @@ from core.database import Database
 from db.schema import users
 from domain.backup_archive import (
     AnalysisBundleSnapshot,
+    ArchiveEntry,
     BackupManifest,
     CardsUnitMetadata,
-    ExcludedUnit,
     IncludedUnit,
     LibraryUnitMetadata,
     UnitName,
+    UnitState,
     WorkspaceDocumentSnapshot,
 )
 from repositories.backup_export_repository import (
@@ -102,8 +107,8 @@ def _workspace_versions(
 def _write_analysis_unit(
     archive: zipfile.ZipFile,
     snapshots: list[AnalysisBundleSnapshot],
-    payload_entries,
-) -> list:
+    payload_entries: list[ArchiveEntry],
+) -> list[ArchiveEntry]:
     index = write_jsonl(archive, "analysis", "units/analysis/index.jsonl", snapshots)
     return [index, *payload_entries]
 
@@ -146,7 +151,7 @@ async def export_archive(
                 if "workspace" in selected:
                     workspace = await export_workspace(session, user_id)
 
-                unit_states = {}
+                unit_states: dict[UnitName, UnitState] = {}
                 try:
                     with zipfile.ZipFile(
                         temporary, mode="w", compression=zipfile.ZIP_DEFLATED,
@@ -231,6 +236,7 @@ async def export_archive(
                             created_at=datetime.now(timezone.utc),
                             source_code=code_identity,
                             backend_schema=backend_schema,
+                            workspace_code_schema_version=workspace_schema_version,
                             workspace_schema_versions=_workspace_versions(workspace),
                             units=unit_states,
                         )
@@ -347,6 +353,12 @@ async def restore_archive(
             raise ValueError(f"archive omits requested units: {sorted(missing)}")
         _verify_build_pair(manifest, allow_unverified=allow_unverified_code)
         current_schema_version = current_workspace_schema_version(REPOSITORY_ROOT)
+        if current_schema_version != manifest.workspace_code_schema_version:
+            raise ValueError(
+                "workspace code schema mismatch: archive was produced by "
+                f"schema {manifest.workspace_code_schema_version}, current checkout "
+                f"uses {current_schema_version}"
+            )
         (
             cards, card_metadata, library, library_metadata,
             workspace, analysis,
@@ -358,7 +370,7 @@ async def restore_archive(
                 raise ValueError("workspace schema metadata differs from its document payloads")
             mismatched = {
                 key: value for key, value in versions.items()
-                if value != current_schema_version
+                if value != manifest.workspace_code_schema_version
             }
             if mismatched:
                 raise ValueError(
