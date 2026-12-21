@@ -201,7 +201,7 @@ function tooltipText(key: string): string | undefined {
 }
 
 function displayLabel(key: string): string {
-  const resolution = resolveRegistryLabel([...getPath(key)].join('.'), key);
+  const resolution = resolveRegistryLabel(getPath(key).join('.'), key);
   switch (resolution.kind) {
     case 'catalogued':
       return t(resolution.translationKey);
