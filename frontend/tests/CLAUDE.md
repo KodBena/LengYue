@@ -235,9 +235,13 @@ npm run test:run -- --project integration-vm-teardown
 ```
 
 The normal full-suite command also includes this project. The project keeps
-`vue-i18n` and `@intlify/core-base` in the transformed dependency graph; the
-root Vite feature-flag definitions are part of the witness contract, not
-optional test setup. Removing either inlining or compile-time definition must
+`vue-i18n` and `@intlify/core-base` in the transformed dependency graph. The
+root Vite `define` values alone are insufficient in Vitest 5.1.2: Vitest
+consumes them as per-file runtime globals, which are stripped at teardown.
+The root `lengyue:intlify-feature-flags` pre-transform therefore uses Vite's
+`transformWithEsbuild` to replace the feature identifiers with boolean
+literals inside the dependency modules before they enter the VM module runner.
+Removing either dependency inlining or this compile-time transformation must
 make the focused witness fail.
 
 The hosted `frontend-static-ci` workflow runs this focused project in its own
