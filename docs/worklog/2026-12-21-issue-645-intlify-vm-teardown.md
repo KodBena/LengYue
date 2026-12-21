@@ -79,3 +79,28 @@ Implement the Vite compile-time flags and test dependency transformation, add th
 - No changes were made to `useNodePositionHashes.ts`, workspace-reset invalidation, or detached async failure handling. Those are the separately tracked #658/#659/#660 classes, not prerequisites for proving the #645 dependency-binding correction.
 - Updated the canonical Vitest project vocabulary, benchmark selection contract/test, frontend contributor docs, and test-authoring guidance so the special project is discoverable and its ordering requirements are explicit.
 - Authoring-time review only. The repository checkout and test runtime are not available in this execution environment; the maintainer must run the commands listed in the PR before the change can be considered verified.
+
+
+## 2026-12-21 CI finding and correction
+
+The first hosted run executed the two-file witness in the intended order. File 1 passed; file 2 resumed its continuation after teardown and reproduced the original
+`ReferenceError: __INTLIFY_DROP_MESSAGE_COMPILER__ is not defined`. The existing
+VM-pool controls earlier in the workflow passed.
+
+The failure identified a mistaken assumption in the first implementation:
+Vitest 5.1.2's `deleteDefineConfig` consumes simple Vite `define` entries as
+per-file runtime globals, assigning them to `globalThis` rather than leaving
+them as compile-time substitutions. Its VM teardown then removes those
+properties. That is the same lifetime hazard as the original runtime-installed
+Intlify global, so a Vite `define` map alone cannot prove the required
+contract in Vitest.
+
+The branch now adds a pre-transform Vite plugin for the `vue-i18n` and
+`@intlify/core-base` modules. It uses Vite's exported
+`transformWithEsbuild` with the feature-flag values rendered as boolean
+expressions, so matching identifiers are replaced in the dependency source
+before it enters the VM module runner. The normal Vite `define` values remain
+the production-build contract. The two packages remain explicitly inlined so
+the transform is not bypassed by native externalization.
+
+The corrected branch has not yet been verified by a subsequent CI run.
