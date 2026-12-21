@@ -1,0 +1,91 @@
+/**
+ * tests/integration/expected-console-diagnostics.ts
+ *
+ * Test-file-scoped ownership for deliberate application diagnostics.
+ * Only recognized, explicitly declared signatures are captured. Every
+ * unrelated console.error / console.warn call is forwarded unchanged.
+ * The owner supplies the complete expected multiset; missing and newly
+ * introduced diagnostics therefore fail that test file rather than being
+ * hidden by a global reporter filter.
+ *
+ * License: Public Domain (The Unlicense)
+ */
+import { afterAll, expect, vi } from 'vitest';
+
+export type ExpectedOwnedDiagnostic =
+  | { readonly kind: 'katago-client-error'; readonly message: string }
+  | { readonly kind: 'analysis-service-error'; readonly message: string }
+  | { readonly kind: 'minting-error'; readonly message: string }
+  | { readonly kind: 'proxy-upstream-error'; readonly message: string };
+
+export type ExpectedSyncDiagnostic = 'Hydration failed' | 'Failed to save document';
+
+function sortDiagnostics<T>(values: readonly T[]): string[] {
+  return values.map(value => JSON.stringify(value)).sort();
+}
+
+export function captureExpectedDiagnostics(
+  expectedApi: readonly string[],
+  expectedSync: readonly ExpectedSyncDiagnostic[] = [],
+  expectedOwned: readonly ExpectedOwnedDiagnostic[] = [],
+): void {
+  const actualApi: string[] = [];
+  const actualSync: ExpectedSyncDiagnostic[] = [];
+  const actualOwned: ExpectedOwnedDiagnostic[] = [];
+  const originalError = console.error.bind(console);
+  const originalWarn = console.warn.bind(console);
+
+  const errorSpy = vi.spyOn(console, 'error').mockImplementation((...args) => {
+    if (args[0] === '[API]' && typeof args[1] === 'string') {
+      const match = /^API ([A-Z]+) (\\S+) → (\\d+):/.exec(args[1]);
+      if (match) {
+        actualApi.push(`${match[1]} ${match[2]} ${match[3]}`);
+        return;
+      }
+    }
+
+    if (typeof args[0] === 'string') {
+      const syncMatch = /^\\[Sync\\] (Hydration failed|Failed to save document):$/.exec(args[0]);
+      if (syncMatch) {
+        actualSync.push(syncMatch[1] as ExpectedSyncDiagnostic);
+        return;
+      }
+    }
+
+    if (args[0] === '[katago-client] Received Error Packet:' && typeof args[1] === 'string') {
+      actualOwned.push({ kind: 'katago-client-error', message: args[1] });
+      return;
+    }
+    if (args[0] === '[Minting] Failed to create card(s):' && args[1] instanceof Error) {
+      actualOwned.push({ kind: 'minting-error', message: args[1].message });
+      return;
+    }
+    if (args[0] === '[proxyUpstream] discovery failed:' && args[1] instanceof Error) {
+      actualOwned.push({ kind: 'proxy-upstream-error', message: args[1].message });
+      return;
+    }
+
+    originalError(...args);
+  });
+
+  const warnSpy = vi.spyOn(console, 'warn').mockImplementation((...args) => {
+    if (
+      typeof args[0] === 'string' &&
+      args[0].startsWith('[analysis-service] error packet routed onto analysis query ') &&
+      typeof args[1] === 'string'
+    ) {
+      actualOwned.push({ kind: 'analysis-service-error', message: args[1] });
+      return;
+    }
+
+    originalWarn(...args);
+  });
+
+  afterAll(() => {
+    errorSpy.mockRestore();
+    warnSpy.mockRestore();
+    expect([...actualApi].sort()).toEqual([...expectedApi].sort());
+    expect([...actualSync].sort()).toEqual([...expectedSync].sort());
+    expect(sortDiagnostics(actualOwned)).toEqual(sortDiagnostics(expectedOwned));
+  });
+}
