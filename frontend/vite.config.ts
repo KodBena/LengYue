@@ -1,11 +1,51 @@
 /// <reference types="vitest/config" />
 import { spawnSync } from 'node:child_process';
+import { basename } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vite';
+import { BaseSequencer, type TestSpecification } from 'vitest/node';
 import { parseBuildIdentityFromGitObservation } from './src/types/build-identity.ts';
 import type { GitHeadObservation } from './src/types/build-identity';
 import vue from '@vitejs/plugin-vue';
 import { VITEST_PROJECT_NAMES } from './scripts/vitest-project-names.ts';
+
+const intlifyVmDependencies = ['vue-i18n', '@intlify/core-base'];
+
+const vmTeardownWitnessRanks = new Map<string, number>([
+  ['01-arm-deferred-translation.test.ts', 0],
+  ['02-reject-after-vm-teardown.test.ts', 1],
+]);
+
+function vmTeardownWitnessRank(specification: TestSpecification): number | undefined {
+  return vmTeardownWitnessRanks.get(basename(specification.moduleId));
+}
+
+class VmTeardownWitnessSequencer extends BaseSequencer {
+  override async sort(files: TestSpecification[]): Promise<TestSpecification[]> {
+    const sorted = await super.sort(files);
+    const orderedWitnessFiles = sorted
+      .filter(specification => vmTeardownWitnessRank(specification) !== undefined)
+      .sort((left, right) => {
+        const leftRank = vmTeardownWitnessRank(left);
+        const rightRank = vmTeardownWitnessRank(right);
+        if (leftRank === undefined || rightRank === undefined) {
+          throw new Error('VM teardown witness rank disappeared during sorting.');
+        }
+        return leftRank - rightRank;
+      });
+
+    let witnessIndex = 0;
+    return sorted.map(specification => {
+      if (vmTeardownWitnessRank(specification) === undefined) return specification;
+      const ordered = orderedWitnessFiles[witnessIndex];
+      if (ordered === undefined) {
+        throw new Error('VM teardown witness ordering produced an incomplete file set.');
+      }
+      witnessIndex += 1;
+      return ordered;
+    });
+  }
+}
 
 // Capture the exact source identity once, when Vite starts building the SPA.
 // A detached checkout remains detached; a source archive without Git metadata
@@ -86,6 +126,14 @@ export default defineConfig({
     }
   },
   define: {
+    // Intlify's runtime modules read these names as bare identifiers. Own the
+    // feature-flag contract as compile-time boolean literals so it survives
+    // Vitest's per-file VM-global cleanup. Keep the message compiler enabled:
+    // this application ships string catalogs and compiles them at runtime.
+    __VUE_I18N_FULL_INSTALL__: true,
+    __VUE_I18N_LEGACY_API__: false,
+    __INTLIFY_DROP_MESSAGE_COMPILER__: false,
+    __INTLIFY_PROD_DEVTOOLS__: false,
     // Build provenance is captured at Vite startup, never inferred at runtime.
     __LENGYUE_BUILD_IDENTITY__: JSON.stringify(buildIdentity),
     // Provide a global window reference for Sabaki
@@ -101,8 +149,12 @@ export default defineConfig({
   // are separate axes. Unit tests default to Node; only DOM-dependent unit
   // contracts opt back into jsdom with a file directive. Integration tests
   // retain jsdom. Project include patterns are disjoint and exhaustive over
-  // tests/**/*.test.ts.
+  // tests/**/*.test.ts. The VM teardown witness is a separate project because
+  // its cross-file order and single-worker execution are part of the proof.
   test: {
+    sequence: {
+      sequencer: VmTeardownWitnessSequencer,
+    },
     // Pool choice changes worker mechanics, not the test isolation contract.
     pool: 'threads',
     isolate: true,
@@ -131,6 +183,23 @@ export default defineConfig({
           // The focused DebugMenu reproducer is clean under both VM pools.
           // vmThreads supplies a fresh VM context per file; keep isolate=true.
           pool: 'vmThreads',
+          server: {
+            deps: { inline: intlifyVmDependencies },
+          },
+        },
+      },
+      {
+        test: {
+          name: VITEST_PROJECT_NAMES.vmTeardown,
+          include: ['tests/vm-teardown-witness/**/*.test.ts'],
+          environment: 'jsdom',
+          pool: 'vmThreads',
+          // This pair must stay in one worker: file one leaves a continuation
+          // pending, and file two rejects it only after file one's VM teardown.
+          fileParallelism: false,
+          server: {
+            deps: { inline: intlifyVmDependencies },
+          },
         },
       },
       {
