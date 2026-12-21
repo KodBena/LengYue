@@ -7,7 +7,6 @@ from __future__ import annotations
 
 from collections import defaultdict
 from typing import AsyncIterator
-from uuid import UUID
 
 from sqlalchemy import inspect, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -26,7 +25,9 @@ from db.schema import (
 from domain.backup_archive import (
     AnalysisBundleSnapshot,
     AlembicSchemaIdentity,
+    BackendSchemaIdentity,
     BranchSource,
+    CardSourceSnapshot,
     CardSnapshot,
     CardsUnitMetadata,
     DetachedRootSource,
@@ -39,7 +40,9 @@ from domain.backup_archive import (
 )
 
 
-def _position(content_hash: bytes | None, canonical: str | None) -> PositionSnapshot | None:
+def _position(
+    content_hash: bytes | None, canonical: str | None,
+) -> PositionSnapshot | None:
     if content_hash is None or canonical is None:
         return None
     return PositionSnapshot(
@@ -48,7 +51,7 @@ def _position(content_hash: bytes | None, canonical: str | None) -> PositionSnap
     )
 
 
-async def schema_identity(session: AsyncSession):
+async def schema_identity(session: AsyncSession) -> BackendSchemaIdentity:
     connection = await session.connection()
     exists = await connection.run_sync(
         lambda sync: inspect(sync).has_table("alembic_version")
@@ -99,7 +102,7 @@ async def export_cards(
         .where(card.c.user_id == user_id)
     )).mappings().all()
 
-    sources = {}
+    sources: dict[int, CardSourceSnapshot] = {}
     for row in source_rows:
         if row["card_source_id"] is not None:
             if row["parent_public_id"] is None:
@@ -138,8 +141,15 @@ async def export_cards(
     for card_id, name in tag_rows:
         tags_by_card[card_id].append(name)
 
-    snapshots = []
+    snapshots: list[CardSnapshot] = []
     for row in rows:
+        if (
+            row["normalized_position_id"] is not None
+            and row["content_hash"] is None
+        ):
+            raise ValueError(
+                f"card {row['id']} references a missing normalized position"
+            )
         source = sources.get(row["id"])
         if source is None:
             raise ValueError(f"card {row['id']} has no card_source row")
@@ -159,7 +169,21 @@ async def export_cards(
         select(user_display_counters.c.next_card_ordinal)
         .where(user_display_counters.c.user_id == user_id)
     )
-    return snapshots, CardsUnitMetadata(next_card_ordinal=next_ordinal or 0)
+    highest_ordinal = max(
+        (row["display_ordinal"] for row in rows), default=0,
+    )
+    if next_ordinal is None:
+        if rows:
+            raise ValueError(
+                "Cards exist without their user_display_counters row; "
+                "refusing to create an incomplete backup"
+            )
+        next_ordinal = 0
+    if next_ordinal < highest_ordinal:
+        raise ValueError(
+            "Cards user_display_counters is behind the highest display_ordinal"
+        )
+    return snapshots, CardsUnitMetadata(next_card_ordinal=next_ordinal)
 
 
 async def export_library(
@@ -173,7 +197,7 @@ async def export_library(
             game_source.c.description, game_source.c.created_at,
             game_source.c.date, game_source.c.result, game_source.c.ruleset,
             game_source.c.board_size, game_source.c.metadata_extra,
-            game_source.c.display_ordinal,
+            game_source.c.display_ordinal, game_source.c.position_id,
             position.c.content_hash, position.c.canonical_content,
         )
         .select_from(game_source.outerjoin(
@@ -182,8 +206,13 @@ async def export_library(
         .where(game_source.c.user_id == user_id)
         .order_by(game_source.c.display_ordinal, game_source.c.id)
     )).mappings().all()
-    snapshots = [
-        LibrarySnapshot(
+    snapshots: list[LibrarySnapshot] = []
+    for row in rows:
+        if row["position_id"] is not None and row["content_hash"] is None:
+            raise ValueError(
+                f"library game {row['client_game_id']} references a missing normalized position"
+            )
+        snapshots.append(LibrarySnapshot(
             client_game_id=row["client_game_id"],
             position=_position(row["content_hash"], row["canonical_content"]),
             player_white=row["player_white"], player_black=row["player_black"],
@@ -192,14 +221,26 @@ async def export_library(
             ruleset=row["ruleset"], board_size=row["board_size"],
             metadata_extra=row["metadata_extra"],
             display_ordinal=row["display_ordinal"],
-        )
-        for row in rows
-    ]
+        ))
     next_ordinal = await session.scalar(
         select(user_display_counters.c.next_game_ordinal)
         .where(user_display_counters.c.user_id == user_id)
     )
-    return snapshots, LibraryUnitMetadata(next_game_ordinal=next_ordinal or 0)
+    highest_ordinal = max(
+        (row["display_ordinal"] for row in rows), default=0,
+    )
+    if next_ordinal is None:
+        if rows:
+            raise ValueError(
+                "Library games exist without their user_display_counters row; "
+                "refusing to create an incomplete backup"
+            )
+        next_ordinal = 0
+    if next_ordinal < highest_ordinal:
+        raise ValueError(
+            "Library user_display_counters is behind the highest display_ordinal"
+        )
+    return snapshots, LibraryUnitMetadata(next_game_ordinal=next_ordinal)
 
 
 async def export_workspace(
