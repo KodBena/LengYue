@@ -47,6 +47,17 @@ describe('benchmark project selection', () => {
     });
   });
 
+  it('selects the dedicated VM teardown witness project', () => {
+    expect(parseBenchmarkSelectionArgs(['--project', 'integration-vm-teardown'])).toEqual({
+      kind: 'accepted',
+      selection: {
+        kind: 'single-project',
+        project: 'integration-vm-teardown',
+        selectedProjects: ['integration-vm-teardown'],
+      },
+    });
+  });
+
   it('rejects project names outside the configured closed vocabulary', () => {
     const result = parseBenchmarkSelectionArgs(['--project', 'unit']);
 
