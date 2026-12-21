@@ -325,6 +325,35 @@ async def test_bootstrap_on_shipped_sample_db_reaches_head(temp_db_engine):
             assert cards > 0
             assert game_sources > 0
 
+            # The shipped database predates the detached-root contract and
+            # carries check_one_source. Revision 0006 must replace that
+            # exact-one constraint so the documented ON DELETE SET NULL
+            # result is a representable persisted state.
+            root = await conn.execute(text(
+                "SELECT card_id FROM card_source "
+                "WHERE card_source_id IS NULL AND game_source_id IS NOT NULL "
+                "LIMIT 1"
+            ))
+            root_card_id = root.scalar_one_or_none()
+            assert root_card_id is not None
+            await conn.execute(
+                text(
+                    "UPDATE card_source SET game_source_id = NULL "
+                    "WHERE card_id = :card_id"
+                ),
+                {"card_id": root_card_id},
+            )
+            detached = await conn.execute(
+                text(
+                    "SELECT card_source_id, game_source_id FROM card_source "
+                    "WHERE card_id = :card_id"
+                ),
+                {"card_id": root_card_id},
+            )
+            detached_row = detached.one()
+            assert detached_row.card_source_id is None
+            assert detached_row.game_source_id is None
+
         # The chain reached baseline and the upgrade continued to head.
         assert await _alembic_version(new_engine) == _alembic_head()
         # Library columns landed via the upgrade post-baseline.
