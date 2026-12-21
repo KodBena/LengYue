@@ -100,10 +100,13 @@ def _selected_units(values: list[str] | None) -> set[UnitName]:
 
 def _default_archive_path() -> Path:
     stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
-    return (
-        Path.home() / ".local" / "share" / "lengyue" / "backups"
-        / f"lengyue-backup-{stamp}.zip"
+    configured_directory = os.environ.get("LENGYUE_BACKUP_DIRECTORY")
+    directory = (
+        Path(configured_directory)
+        if configured_directory
+        else Path.home() / ".local" / "share" / "lengyue" / "backups"
     )
+    return directory / f"lengyue-backup-{stamp}.zip"
 
 
 async def _user_id(session: AsyncSession, username: str) -> int:
