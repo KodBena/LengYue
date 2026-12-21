@@ -5,7 +5,8 @@
 - **Repository:** `KodBena/LengYue`
 - **Branch:** `fix/611-pv-hover-identity-and-owner-lifecycle`
 - **Base branch / starting revision:** `main` at `aeffb51524415603fcaa9bb445b82effc2b26a8b` (the exact revision inspected by the investigators).
-- **Current implementation revision:** `fea13639802423d3758bf5fe6da547fc97061f80`.
+- **Branch head at draft PR creation:** `aab2a67e7c810f61c9a60f47a2bc87deb084301f`.
+- **Last code-change commit:** `aab2a67e7c810f61c9a60f47a2bc87deb084301f` (the final change in this checkpoint was a clarification of the preview-panel consumer contract).
 - **Issue:** [#611 — PV preview remains visible after its activation region is left](https://github.com/KodBena/LengYue/issues/611).
 - **Investigation records:** [first concordance](https://github.com/KodBena/LengYue/issues/611#issuecomment-7893899750); [post-concordance addendum](https://github.com/KodBena/LengYue/issues/611#issuecomment-7900345911).
 - **Scope:** implement the investigators' settled contract in the frontend only. The defect-class investigation and its ADR-0000 disposition are accepted as discharged; this work does not repeat or revise them.
@@ -13,7 +14,8 @@
 - **Preserve:** instant-mode PV refresh when the same target remains present; packet-local indices must not escape the resolver; do not add generation tokens absent falsifying evidence; retain pointer-event gating; don't change proxy/backend.
 - **Required regression witnesses:** normal leave; removal without a leave event; reorder without target aliasing; a post-leave packet after animation-frame delivery cannot resurrect the preview; manual Shift-preview exit leaves no resumed scheduled action; entering a different suggestion after teardown works; child unmount clears the parent mirror.
 - **Verification constraints:** GitHub connector is the only repository write/read path available in this execution. The container has no working network route to GitHub. Frontend package engine requires Node `^26.0.0`, while the available Node is `v22.16.0`; no local frontend dependency installation or local build/test is claimed. The repository's hosted `.github/workflows/frontend-static-ci.yml` is the authoritative verification path (per `frontend/tests/CLAUDE.md`).
-- **PR:** draft PR opening after this worklog update; hosted verification pending.
+- **PR:** [#643 — Fix PV hover identity and lifecycle teardown](https://github.com/KodBena/LengYue/pull/643), draft, targeting `main`.
+- **Hosted CI:** [frontend-static-ci run #477](https://github.com/KodBena/LengYue/actions/runs/50722180644), run ID `50722180644`; job `frontend-static-checks` is in progress. Dependency installation, VM User Timing (vmThreads and vmForks), and request-counter contract steps passed; full Vitest is running and typecheck/lint/build are pending.
 
 ## Chronological
 
@@ -25,13 +27,14 @@
 - Type-level direction: reuse the existing `ReadyBoardAnalysisViewContext` as the complete analysis-view identity rather than inventing a parallel hand-maintained key. The target will carry that exact context object, `NodeId`, and coordinates; resolution will require the current context object and node to match before resolving the target against current suggestions.
 - No implementation or tests have been authored at this checkpoint.
 
-## Next steps
+## Current status / next steps
 
-1. Re-read the complete current `MoveSuggestions.vue`, `use-move-suggestions.ts`, `BoardWidget.vue`, and their directly relevant composables.
-2. Implement the typed target and single current-packet resolver; migrate all PV and presentation consumers away from packet-local `moveIndex`.
-3. Make target disappearance trigger the existing full leave path synchronously and emit `pv-preview-active: false` on component unmount.
-4. Add targeted integration regressions for the obligations above, then inspect the full diff and update this worklog.
-5. Push by fast-forward ref update only, open a PR, and report hosted CI status without claiming unrun local checks.
+- [x] Read the investigation concordances and applicable ADRs; defect-class analysis remains accepted as discharged.
+- [x] Implement the typed target resolver and migrate every `useMoveSuggestions` caller.
+- [x] Add targeted SFC integration regressions for identity, removal, leave/rAF, manual-preview scheduling, recovery, and owner teardown.
+- [x] Inspect the full PR diff and open draft PR #643 against the exact investigator base.
+- [ ] Obtain a completed hosted frontend static CI result; currently run #477 is in progress.
+- [ ] Address any CI failures and reviewer findings before marking the PR ready.
 
 ### 2026-12-21 — implementation and regression coverage
 
@@ -47,3 +50,4 @@
   - `b5ddd73a6a0c9001895b4a6e54f0cfbe6d8fe4dd` — typed target resolver and all production/test caller migrations.
   - `eb30ea1033935d127d66435576229721efe25fc6` — primary SFC regression suite.
   - `fea13639802423d3758bf5fe6da547fc97061f80` — node/context invalidation witness and lifecycle/ownership comment updates.
+  - `aab2a67e7c810f61c9a60f47a2bc87deb084301f` — preview-panel contract comment and checkpoint worklog; draft PR #643 opened from this head.
