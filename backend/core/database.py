@@ -54,32 +54,29 @@ from sqlalchemy.ext.asyncio import (
 # row-1367 upgrade-failure shape no longer applies) plus a deliberate
 # 30s busy timeout and synchronous=NORMAL.
 #
-# The fix has two independent parts, both declared here (the single home
-# where every SQLite connection this application opens is constructed):
+# The SQLite connection policy has three independent parts, all declared
+# here (the single production home where application SQLite connections
+# are constructed):
 #
 #   1. `connect_args={"timeout": SQLITE_BUSY_TIMEOUT_SECONDS}` — aiosqlite
-#      passes `timeout` straight through to `sqlite3.connect()`, which
-#      maps to `sqlite3_busy_timeout()`: a connection that finds the
-#      database locked retries for up to this many seconds before
-#      raising, instead of raising instantly. This is the backstop for
-#      genuine write/write contention under any journal mode.
-#   2. `PRAGMA journal_mode=WAL` (+ `PRAGMA synchronous=NORMAL`), set on
-#      every new DBAPI connection via a pool "connect" event — WAL lets
-#      readers and writers proceed concurrently (only writer/writer
-#      contention remains, which part 1's timeout now absorbs instead of
-#      surfacing as SQLITE_BUSY). `synchronous=NORMAL` is the documented
-#      WAL pairing: WAL already guarantees consistency after a crash via
-#      its own commit record, so the extra fsync `FULL` demands on every
-#      transaction is unneeded overhead under WAL specifically. Without
-#      this pragma pair, a burst of concurrent writers still serializes
-#      one-at-a-time (SQLite has one writer at a time regardless of
-#      journal mode) but does so by raising instead of waiting, which is
-#      exactly the reproduction in rows 1341-1343. WAL mode, once set, is
-#      persisted in the database file itself (not a per-connection
-#      setting) — the "connect" event still re-issues the PRAGMA on every
-#      new connection because it's a cheap no-op once already WAL and
-#      makes the declaration self-contained for any db file this
-#      application opens, including a fresh one on first boot.
+#      passes `timeout` through to `sqlite3.connect()`, which maps to
+#      `sqlite3_busy_timeout()`. A connection that finds the database
+#      locked retries for up to this many seconds before raising.
+#   2. `PRAGMA journal_mode=WAL` and `PRAGMA synchronous=NORMAL` — WAL
+#      lets readers and writers proceed concurrently; NORMAL is the
+#      documented WAL pairing. This is the concurrency contract recorded
+#      in ledger rows 1341-1343.
+#   3. `PRAGMA foreign_keys=ON` — SQLite disables FK enforcement by
+#      default per connection. Without this pragma the schema's declared
+#      foreign keys and ON DELETE actions are inert, so a SQLite database
+#      accepts orphan references and behaves differently from PostgreSQL.
+#      Set it on every new DBAPI connection before application statements
+#      run. The same Database factory is used by the integration fixture
+#      so adapter tests exercise the production referential contract.
+#
+# WAL is persisted in the database file; foreign_keys is connection-local.
+# Re-issuing the pragmas on each new connection makes the runtime policy
+# explicit for both existing and newly-created database files.
 #
 # Guarded to sqlite URLs only: `create_async_engine` also serves Postgres
 # in this codebase (config.DATABASE_URI is operator-overridable), and
@@ -109,9 +106,9 @@ class Database:
         echo: passes through to create_async_engine; keep False in
             production (controlled via config.SQL_ECHO at the call site).
 
-        For sqlite URIs, applies the concurrency contract documented in
-        the module-level comment above (busy timeout + WAL journal mode)
-        — see ledger rows 1341-1343. No-op for non-sqlite URIs.
+        For sqlite URIs, applies the complete connection policy documented
+        above: busy timeout, WAL/NORMAL, and foreign-key enforcement. No-op
+        for non-sqlite URIs.
         """
         is_sqlite = make_url(uri).get_backend_name() == "sqlite"
 
@@ -125,6 +122,7 @@ class Database:
             @event.listens_for(engine.sync_engine, "connect")
             def _set_sqlite_pragmas(dbapi_connection, connection_record):
                 cursor = dbapi_connection.cursor()
+                cursor.execute("PRAGMA foreign_keys=ON")
                 cursor.execute("PRAGMA journal_mode=WAL")
                 cursor.execute("PRAGMA synchronous=NORMAL")
                 cursor.close()
