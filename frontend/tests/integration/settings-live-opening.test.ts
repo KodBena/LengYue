@@ -55,8 +55,8 @@ import { useSettingsSubTab } from '../../src/composables/chrome/useSettingsSubTa
 
 let restoreCodeMirrorGeometry: (() => void) | undefined;
 
-function mountOwned<T extends ReturnType<typeof mount>>(component: Parameters<typeof mount>[0]): T {
-  const wrapper = mount(component, { global: { plugins: [i18n] } }) as T;
+function mountOwned(component: typeof SettingsSubstrip | typeof SettingsPane) {
+  const wrapper = mount(component, { global: { plugins: [i18n] } });
   onTestFinished(() => wrapper.unmount());
   return wrapper;
 }
