@@ -126,7 +126,7 @@ def _manifest(units: dict) -> dict:
             "kind": "alembic",
             "revision": "0006_detached_card_roots",
         },
-        "workspace_code_schema_version": 86,
+        "workspace_code_schema_version": None,
         "workspace_schema_versions": {},
         "units": units,
     }
