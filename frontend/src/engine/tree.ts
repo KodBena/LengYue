@@ -98,6 +98,18 @@ interface RelativeSubtreeLayout {
   readonly occupancy: TrackProfile;
 }
 
+/**
+ * The single-node profile is immutable and shared across all leaves. Parent
+ * profiles never mutate a child's track sets; merges always allocate their
+ * own destination set.
+ */
+const SINGLE_TRACK_SET: ReadonlySet<number> = new Set([0]);
+const SINGLE_NODE_PROFILE: TrackProfile = {
+  tracks: SINGLE_TRACK_SET,
+  next: null,
+};
+const EMPTY_RELATIVE_CHILDREN: readonly RelativeChildLayout[] = [];
+
 /** Returns true when the translated child profile intersects occupied cells. */
 function profilesOverlap(
   child: TrackProfile,
@@ -156,6 +168,14 @@ function buildRelativeLayout(
   const node = nodes[nodeId];
   if (!node) return null;
 
+  if (node.children.length === 0) {
+    return {
+      nodeId,
+      children: EMPTY_RELATIVE_CHILDREN,
+      occupancy: SINGLE_NODE_PROFILE,
+    };
+  }
+
   let childrenOccupancy: TrackProfile | null = null;
   const children: RelativeChildLayout[] = [];
 
@@ -187,7 +207,7 @@ function buildRelativeLayout(
   return {
     nodeId,
     children,
-    occupancy: { tracks: new Set([0]), next: childrenOccupancy },
+    occupancy: { tracks: SINGLE_TRACK_SET, next: childrenOccupancy },
   };
 }
 
