@@ -142,8 +142,17 @@ function buildRelativeLayout(
   const children: RelativeChildLayout[] = [];
 
   for (let index = 0; index < node.children.length; index++) {
-    const childLayout = buildRelativeLayout(nodes, node.children[index]);
-    if (!childLayout) continue;
+    const childId = node.children[index];
+    const childLayout = buildRelativeLayout(nodes, childId);
+    if (!childLayout) {
+      // A child id in the graph is a reference, not an optional suggestion.
+      // Silently skipping a missing mainline child would allocate later
+      // variations at a positive offset and fabricate an empty mainline
+      // track. Any dangling child reference is an invalid graph boundary.
+      throw new Error(
+        'Game tree node ' + nodeId + ' references missing child ' + childId,
+      );
+    }
 
     // The mainline child continues in its parent's track and can share its
     // whole profile. Each variation starts to the right, but may reuse a
