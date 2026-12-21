@@ -11,10 +11,10 @@ adapter generates honours the same contract:
 
   - Tenancy: the WHERE-clause-fusion pattern collapses
     "doesn't exist" and "not yours" into 404-not-403.
-  - Schema invariants: the ``check_one_source`` CheckConstraint
-    enforces XOR between parent_card_id and game_source_id at the
-    database level — the adapter never produces a row that would
-    violate it.
+  - Schema invariants: the ``check_at_most_one_source`` CheckConstraint
+    rejects two simultaneous parent references while permitting an
+    explicitly detached root; SQLite foreign-key actions are active
+    in the shared production-configured test engine.
   - Dedup: ``get_or_create_position`` is content-hash-keyed;
     ``get_or_create_game_source_by_client_id`` is
     ``(user_id, client_game_id)``-keyed with first-mint-wins.
@@ -34,7 +34,7 @@ from itertools import count
 from uuid import uuid4
 
 import pytest
-from sqlalchemy import insert, select
+from sqlalchemy import delete, insert, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 # Per-user-id-enumeration design: see test_stats_repository.py's
@@ -466,12 +466,59 @@ async def test_link_source_root_creates_card_source_row_with_game_source(
     assert row.is_primary_source is True  # Root is primary.
 
 
+async def test_link_source_allows_detached_root(async_session):
+    """Both-null source references are the explicit detached-root state."""
+    session = async_session
+    await _seed_user(session, user_id=ALICE)
+    pos_id = await _seed_position(session, content="(;FF[4]C[detached])")
+    cid = await _seed_card(session, user_id=ALICE, position_id=pos_id)
+
+    await CardRepository(session).link_source(
+        card_id=cid, parent_card_id=None, game_source_id=None,
+    )
+
+    row = (await session.execute(
+        select(card_source).where(card_source.c.card_id == cid)
+    )).fetchone()
+    assert row is not None
+    assert row.card_source_id is None
+    assert row.game_source_id is None
+    assert row.is_primary_source is False
+
+
+async def test_delete_library_source_executes_set_null(async_session):
+    """The shared SQLite engine must enforce the declared ON DELETE action."""
+    session = async_session
+    await _seed_user(session, user_id=ALICE)
+    pos_id = await _seed_position(session, content="(;FF[4]C[library-root])")
+    repo = CardRepository(session)
+    source_id = await repo.insert_game_source(
+        position_id=pos_id, user_id=ALICE,
+        player_white=None, player_black=None,
+        description=None, raw_content="",
+    )
+    cid = await _seed_card(session, user_id=ALICE, position_id=pos_id)
+    await repo.link_source(
+        card_id=cid, parent_card_id=None, game_source_id=source_id,
+    )
+
+    await session.execute(
+        delete(game_source).where(game_source.c.id == source_id)
+    )
+
+    row = (await session.execute(
+        select(card_source).where(card_source.c.card_id == cid)
+    )).fetchone()
+    assert row is not None
+    assert row.card_source_id is None
+    assert row.game_source_id is None
+
+
 async def test_link_source_violating_xor_raises_integrity_error(async_session):
     """
-    Schema CheckConstraint ``check_one_source`` enforces XOR
-    between parent_card_id and game_source_id. The adapter doesn't
-    pre-validate — the production CardService validator does — but
-    a direct caller passing both gets an IntegrityError.
+    Schema CheckConstraint ``check_at_most_one_source`` rejects
+    two simultaneous parent references. Detached roots (neither
+    reference set) are valid; setting both remains impossible.
     """
     session = async_session
     await _seed_user(session, user_id=ALICE)
@@ -490,7 +537,7 @@ async def test_link_source_violating_xor_raises_integrity_error(async_session):
         await repo.link_source(
             card_id=cid,
             parent_card_id=parent_id,
-            game_source_id=gs_id,  # Both set: violates check_one_source.
+            game_source_id=gs_id,  # Both set: violates at-most-one.
         )
 
 
