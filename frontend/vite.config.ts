@@ -2,7 +2,7 @@
 import { spawnSync } from 'node:child_process';
 import { basename } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { defineConfig, transformWithEsbuild, type Plugin } from 'vite';
+import { defineConfig, transformWithOxc, type Plugin } from 'vite';
 import { BaseSequencer } from 'vitest/node';
 import { parseBuildIdentityFromGitObservation } from './src/types/build-identity.ts';
 import type { GitHeadObservation } from './src/types/build-identity';
@@ -37,9 +37,7 @@ const intlifyFeatureFlagPlugin: Plugin = {
     // file. Those globals are stripped at teardown, so deferred continuations
     // cannot safely read them. Replace the flags in dependency source itself
     // with boolean literals; retain Vite's normal define for production builds.
-    const transformed = await transformWithEsbuild(code, id, {
-      loader: 'js',
-      target: 'esnext',
+    const transformed = await transformWithOxc(code, id, {
       define: intlifyEsbuildDefines,
     });
     return { code: transformed.code, map: transformed.map };
