@@ -37,6 +37,12 @@ from db.schema import (
 )
 from domain.auth import UserId
 from domain.card import Card
+from domain.card_source import (
+    BranchCardSourceLink,
+    CardSourceLink,
+    DetachedCardSourceLink,
+    LibraryCardSourceLink,
+)
 from repositories.display_counters import (
     next_card_display_ordinal,
     next_game_display_ordinal,
@@ -450,27 +456,33 @@ class CardRepository(CardRepositoryPort, CardWriteRepositoryPort):
         self,
         *,
         card_id: int,
-        parent_card_id: Optional[int],
-        game_source_id: Optional[int],
+        source: CardSourceLink,
     ) -> None:
-        """
-        Insert a card_source row linking a card to either its parent
-        (branch) or its game_source (root).
-
-        The CheckConstraint `check_one_source` on the card_source
-        table enforces XOR at the database level; a caller that
-        violates this invariant (e.g., passes both or neither) will
-        get an IntegrityError. The CardCreate validator and
-        CardService.create_card both already ensure the invariant
-        holds — the DB-level check is belt-and-braces.
-        """
-        stmt = insert(card_source).values(
-            card_id=card_id,
-            card_source_id=parent_card_id,
-            game_source_id=game_source_id,
-            is_primary_source=(game_source_id is not None),
-        )
-        await self.session.execute(stmt)
+        """Persist one member of the closed three-way source-link union."""
+        if isinstance(source, BranchCardSourceLink):
+            values = {
+                "card_id": card_id,
+                "card_source_id": source.parent_card_id,
+                "game_source_id": None,
+                "is_primary_source": False,
+            }
+        elif isinstance(source, LibraryCardSourceLink):
+            values = {
+                "card_id": card_id,
+                "card_source_id": None,
+                "game_source_id": source.game_source_id,
+                "is_primary_source": True,
+            }
+        elif isinstance(source, DetachedCardSourceLink):
+            values = {
+                "card_id": card_id,
+                "card_source_id": None,
+                "game_source_id": None,
+                "is_primary_source": source.is_primary_source,
+            }
+        else:
+            raise TypeError(f"unhandled card source link: {type(source).__name__}")
+        await self.session.execute(insert(card_source).values(**values))
 
     async def attach_tags(
         self,

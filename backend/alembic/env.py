@@ -25,9 +25,7 @@ import os
 import sys
 from logging.config import fileConfig
 
-from sqlalchemy import pool
 from sqlalchemy.engine import Connection
-from sqlalchemy.ext.asyncio import async_engine_from_config
 
 from alembic import context
 
@@ -36,6 +34,7 @@ from alembic import context
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from core.config import config as app_config  # noqa: E402
+from core.database import Database  # noqa: E402
 from db.schema import metadata as target_metadata  # noqa: E402
 
 # Alembic Config object — values from alembic.ini, overridable via
@@ -84,16 +83,16 @@ async def run_async_migrations() -> None:
     Alembic itself is sync; the async engine + ``run_sync`` bridge
     is the documented pattern for async setups.
     """
-    connectable = async_engine_from_config(
-        config.get_section(config.config_ini_section, {}),
-        prefix="sqlalchemy.",
-        poolclass=pool.NullPool,
-    )
-
-    async with connectable.connect() as connection:
-        await connection.run_sync(do_run_migrations)
-
-    await connectable.dispose()
+    # Migrations must obey the same SQLite connection policy as
+    # request-serving connections and integration tests. Construct the
+    # engine through the shared factory so foreign_keys=ON, WAL/NORMAL,
+    # busy timeout, and the explicit transaction boundary cannot drift.
+    database = Database.from_uri(app_config.DATABASE_URI)
+    try:
+        async with database.engine.connect() as connection:
+            await connection.run_sync(do_run_migrations)
+    finally:
+        await database.dispose()
 
 
 def run_migrations_online() -> None:

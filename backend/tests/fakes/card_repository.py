@@ -38,6 +38,12 @@ from uuid import UUID, uuid4
 from core.config import config
 from domain.auth import UserId
 from domain.card import Card
+from domain.card_source import (
+    BranchCardSourceLink,
+    CardSourceLink,
+    DetachedCardSourceLink,
+    LibraryCardSourceLink,
+)
 from schemas.card import CardPatch
 
 
@@ -289,20 +295,17 @@ class FakeCardRepository:
         self,
         *,
         card_id: int,
-        parent_card_id: Optional[int],
-        game_source_id: Optional[int],
+        source: CardSourceLink,
     ) -> None:
-        # Mirror the schema's CheckConstraint: exactly one of parent /
-        # game_source is set.
-        if (parent_card_id is None) == (game_source_id is None):
-            raise ValueError(
-                "link_source: exactly one of parent_card_id / "
-                "game_source_id must be set"
-            )
+        if isinstance(source, BranchCardSourceLink):
+            parent_card_id, game_source_id = source.parent_card_id, None
+        elif isinstance(source, LibraryCardSourceLink):
+            parent_card_id, game_source_id = None, source.game_source_id
+        elif isinstance(source, DetachedCardSourceLink):
+            parent_card_id, game_source_id = None, None
+        else:
+            raise TypeError(f"unhandled card source link: {type(source).__name__}")
         self.card_sources[card_id] = (parent_card_id, game_source_id)
-        # Update Card.card_source_id projection so subsequent read-Port
-        # access reflects the new lineage pointer (the production
-        # adapter's GET joins card_source).
         if parent_card_id is not None:
             existing = self.cards[card_id]
             self.cards[card_id] = existing.model_copy(
