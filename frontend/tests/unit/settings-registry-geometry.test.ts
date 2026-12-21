@@ -144,13 +144,9 @@ describe('RegistryEditor.vue — bounded reading measure, root only (M6)', () =>
 describe('RegistryEditor.vue — mount: root instance carries registry-root, nested branch does not (M6)', () => {
   it('a root-mounted editor (no path prop) gets the registry-root class', () => {
     const wrapper = mount(RegistryEditor, {
-      props: { registry: { leafA: 1, branch: { leafB: 2 } } },
-      // S9 (component-shoddiness audit, 2026-08-21): leaf/branch labels
-      // now resolve through `$t(labelKey(key))` (RegistryEditor.vue) —
-      // real i18n plugin needed for the mount to render at all, same
-      // `global: { plugins: [i18n] }` shape other component mounts in
-      // this tree already use (e.g. CardSetEditor-name-and-destructive-
-      // style.test.ts).
+      props: { registry: { leafA: 1 } },
+      // Mapped labels exercise the real catalogue through the i18n plugin;
+      // the raw-key fallback does not become an artificial missing-key lookup.
       global: { plugins: [i18n], stubs: { RegistryEditor: false } },
     });
     const root = wrapper.find('.registry-editor');

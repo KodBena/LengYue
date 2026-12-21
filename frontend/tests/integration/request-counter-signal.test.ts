@@ -8,7 +8,7 @@
  * License: Public Domain (The Unlicense)
  */
 
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { isReadonly, nextTick, watch } from 'vue';
 import {
   mintDialogRequestCount,
@@ -31,7 +31,17 @@ describe('createRequestCounterSignal', () => {
     expect(isReadonly(first.count)).toBe(true);
     expect(isReadonly(second.count)).toBe(true);
 
-    Reflect.set(first.count, 'value', 99);
+    const readonlyWarning = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    try {
+      expect(Reflect.set(first.count, 'value', 99)).toBe(false);
+      expect(readonlyWarning).toHaveBeenCalledOnce();
+      expect(readonlyWarning).toHaveBeenCalledWith(
+        '[Vue warn] Set operation on key "value" failed: target is readonly.',
+        expect.any(Object),
+      );
+    } finally {
+      readonlyWarning.mockRestore();
+    }
     expect(first.count.value).toBe(0);
     expect(second.count.value).toBe(0);
 

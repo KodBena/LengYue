@@ -12,24 +12,27 @@
  */
 
 if (typeof globalThis.window === 'undefined') {
-  // Production code uses `window.setTimeout` / `window.setInterval`
-  // which work identically to bare `setTimeout` in node. Aliasing
-  // `window` to `globalThis` makes those calls resolve against
-  // node's globals without patching production code for a test
-  // environment concern.
+  // Node's experimental global localStorage accessor emits an
+  // ExperimentalWarning when read without --localstorage-file. These
+  // tests require an ephemeral per-worker store, not Node persistence,
+  // so install the intended host capability without evaluating the getter.
   (globalThis as { window?: unknown }).window = globalThis;
-}
 
-if (typeof globalThis.localStorage === 'undefined') {
-  const _store: Record<string, string> = {};
-  (globalThis as { localStorage?: unknown }).localStorage = {
-    getItem: (k: string) => _store[k] ?? null,
-    setItem: (k: string, v: string) => { _store[k] = v; },
-    removeItem: (k: string) => { delete _store[k]; },
-    clear: () => { for (const k of Object.keys(_store)) delete _store[k]; },
-    get length() { return Object.keys(_store).length; },
-    key: (i: number) => Object.keys(_store)[i] ?? null,
+  const _store = new Map<string, string>();
+  const storage: Storage = {
+    getItem: (key) => _store.get(key) ?? null,
+    setItem: (key, value) => { _store.set(key, value); },
+    removeItem: (key) => { _store.delete(key); },
+    clear: () => { _store.clear(); },
+    get length() { return _store.size; },
+    key: (index) => [..._store.keys()][index] ?? null,
   };
+  Object.defineProperty(globalThis, 'localStorage', {
+    configurable: true,
+    enumerable: true,
+    writable: true,
+    value: storage,
+  });
 }
 
 if (typeof globalThis.requestAnimationFrame === 'undefined') {

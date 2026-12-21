@@ -13,6 +13,7 @@
  */
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { useContainerAspectOrientation } from '../../src/composables/chrome/useContainerAspectOrientation';
+import { withSetup } from './with-setup';
 
 class FakeResizeObserver {
   static instances: FakeResizeObserver[] = [];
@@ -73,7 +74,7 @@ function lastObserver(): FakeResizeObserver {
 
 describe('useContainerAspectOrientation', () => {
   it('derives "horizontal" for a wide container, synchronously at observe() time', () => {
-    const { derivedOrientation, widthPx, heightPx, observe } = useContainerAspectOrientation();
+    const { derivedOrientation, widthPx, heightPx, observe } = withSetup(() => useContainerAspectOrientation());
     observe(elWithRect(600, 300));
     expect(widthPx.value).toBe(600);
     expect(heightPx.value).toBe(300);
@@ -81,19 +82,19 @@ describe('useContainerAspectOrientation', () => {
   });
 
   it('derives "vertical" for a tall container', () => {
-    const { derivedOrientation, observe } = useContainerAspectOrientation();
+    const { derivedOrientation, observe } = withSetup(() => useContainerAspectOrientation());
     observe(elWithRect(200, 500));
     expect(derivedOrientation.value).toBe('vertical');
   });
 
   it('ties (square) resolve to "horizontal"', () => {
-    const { derivedOrientation, observe } = useContainerAspectOrientation();
+    const { derivedOrientation, observe } = withSetup(() => useContainerAspectOrientation());
     observe(elWithRect(400, 400));
     expect(derivedOrientation.value).toBe('horizontal');
   });
 
   it('re-derives on a live ResizeObserver callback (wide -> tall)', () => {
-    const { derivedOrientation, observe } = useContainerAspectOrientation();
+    const { derivedOrientation, observe } = withSetup(() => useContainerAspectOrientation());
     observe(elWithRect(600, 300));
     expect(derivedOrientation.value).toBe('horizontal');
 
@@ -102,7 +103,7 @@ describe('useContainerAspectOrientation', () => {
   });
 
   it('ignores a 0x0 unmeasured/collapsed callback rather than treating it as evidence', () => {
-    const { derivedOrientation, widthPx, heightPx, observe } = useContainerAspectOrientation();
+    const { derivedOrientation, widthPx, heightPx, observe } = withSetup(() => useContainerAspectOrientation());
     observe(elWithRect(600, 300));
     lastObserver().fire(0, 0);
     expect(widthPx.value).toBe(600);
@@ -111,7 +112,7 @@ describe('useContainerAspectOrientation', () => {
   });
 
   it('stop() disconnects the observer; re-observing disconnects the prior one', () => {
-    const { observe, stop } = useContainerAspectOrientation();
+    const { observe, stop } = withSetup(() => useContainerAspectOrientation());
     observe(elWithRect(600, 300));
     const first = lastObserver();
     observe(elWithRect(200, 500));

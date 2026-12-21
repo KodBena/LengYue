@@ -116,3 +116,66 @@ export function removeRenderEnvStubs(): void {
     scrollToStubInstalled = false;
   }
 }
+
+
+/**
+ * CodeMirror reads Range geometry while mounting its editor. jsdom has no
+ * layout engine and omits these Range methods; provide the narrow "no
+ * rendered rectangles" capability only in suites that mount CodeMirror.
+ * This is not a layout simulator: all reported geometry is empty/zero.
+ */
+export function installCodeMirrorJSDOMRangeGeometry(): () => void {
+  if (
+    typeof Range.prototype.getClientRects === 'function' &&
+    typeof Range.prototype.getBoundingClientRect === 'function'
+  ) {
+    return () => {};
+  }
+
+  const clientRectsDescriptor = Object.getOwnPropertyDescriptor(Range.prototype, 'getClientRects');
+  const boundingRectDescriptor = Object.getOwnPropertyDescriptor(Range.prototype, 'getBoundingClientRect');
+
+  Object.defineProperties(Range.prototype, {
+    getClientRects: {
+      configurable: true,
+      enumerable: false,
+      writable: true,
+      value(): DOMRectList {
+        const rects: DOMRect[] = [];
+        return Object.assign(rects, {
+          item: (index: number): DOMRect | null => rects[index] ?? null,
+        }) as DOMRectList;
+      },
+    },
+    getBoundingClientRect: {
+      configurable: true,
+      enumerable: false,
+      writable: true,
+      value(): DOMRect {
+        return new DOMRect(0, 0, 0, 0);
+      },
+    },
+  });
+
+  let restored = false;
+  return () => {
+    if (restored) return;
+    restored = true;
+
+    if (clientRectsDescriptor === undefined) {
+      if (!Reflect.deleteProperty(Range.prototype, 'getClientRects')) {
+        throw new Error('Could not restore the absent Range.prototype.getClientRects');
+      }
+    } else {
+      Object.defineProperty(Range.prototype, 'getClientRects', clientRectsDescriptor);
+    }
+
+    if (boundingRectDescriptor === undefined) {
+      if (!Reflect.deleteProperty(Range.prototype, 'getBoundingClientRect')) {
+        throw new Error('Could not restore the absent Range.prototype.getBoundingClientRect');
+      }
+    } else {
+      Object.defineProperty(Range.prototype, 'getBoundingClientRect', boundingRectDescriptor);
+    }
+  };
+}
