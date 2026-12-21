@@ -34,7 +34,7 @@ afterAll(() => {
   ];
   const expected: NncacheInfoEvent[] = [
     ...Array.from({ length: 11 }, () => attached('alice.card-5')),
-    attached('alice.card-6'),
+    ...Array.from({ length: 2 }, () => attached('alice.card-6')),
     attached('alice.card-7'),
     [
       '[nncache-session] detached (discarded undumped work)',
@@ -42,7 +42,7 @@ afterAll(() => {
       'discardedUndumpedEntries=',
       3,
     ],
-    ...[0, 0].map((discarded): NncacheInfoEvent => [
+    ...[0, 0, 1].map((discarded): NncacheInfoEvent => [
       '[nncache-session] dumped + detached (discarded post-dump admission-refused entries)',
       'alice.card-5',
       'discardedUndumpedEntries=',
