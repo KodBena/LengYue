@@ -47,6 +47,22 @@ function expectNoCellCollisions(positions: ReadonlyMap<NodeId, { gx: number; gy:
 }
 
 describe('filterToExpandedSubtree', () => {
+  it('preserves node and child-array identity when no variation edge is pruned', () => {
+    const nodes = makeGraph([
+      ['root', null, ['main', 'variation']],
+      ['main', 'root', ['main-leaf']],
+      ['main-leaf', 'main'],
+      ['variation', 'root'],
+    ]);
+
+    const visible = filterToExpandedSubtree(nodes, () => true, nodeId('root'));
+
+    expect(visible[nodeId('root')]).toBe(nodes[nodeId('root')]);
+    expect(visible[nodeId('root')].children).toBe(nodes[nodeId('root')].children);
+    expect(visible[nodeId('main')]).toBe(nodes[nodeId('main')]);
+    expect(visible[nodeId('main-leaf')]).toBe(nodes[nodeId('main-leaf')]);
+  });
+
   it('reveals only selected parent→child edges while preserving each mainline', () => {
     const nodes = makeGraph([
       ['root', null, ['main', 'branch-a', 'branch-b']],
