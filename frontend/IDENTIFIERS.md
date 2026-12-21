@@ -171,8 +171,7 @@ consult (`docs/notes/consult/opus-consult-2026-06-08-ledger-keying-typeful-defen
 
 ### Ephemeral & discriminated string brands (analysis + card-tree + game-tree + render-resource) (`Brand<string, …>`)
 
-`BranchKey` is an ephemeral directed game-tree edge identity; `QueryId` is an ephemeral SPA-minted correlation id; `CardTreeExpandKey` is a
-discriminated per-card key (`String(cardId)` vs `bucket:<cardId>`);
+`BranchKey` is an ephemeral directed game-tree edge identity; `QueryId` is an ephemeral SPA-minted correlation id; `CardTreeExpandKey` is a discriminated per-card key (`String(cardId)` vs `bucket:<cardId>`);
 `SpriteKey` is a composite render-resource cache key. All branded so a bare
 string can't slip into the maps / signatures they key.
 
