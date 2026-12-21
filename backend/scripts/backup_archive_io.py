@@ -186,11 +186,16 @@ def write_bytes(
 
 def verify_archive(archive: zipfile.ZipFile) -> BackupManifest:
     infos = archive.infolist()
+    if len(infos) > 100_000:
+        raise ValueError("archive contains more than 100,000 ZIP entries")
     names = [item.filename for item in infos]
     if len(names) != len(set(names)):
         raise ValueError("archive contains duplicate ZIP entry names")
     if "manifest.json" not in names:
         raise ValueError("archive has no manifest.json")
+    manifest_info = archive.getinfo("manifest.json")
+    if manifest_info.file_size > 8 * 1024 * 1024:
+        raise ValueError("manifest.json exceeds the 8 MiB safety limit")
     manifest = BackupManifest.model_validate_json(archive.read("manifest.json"))
 
     expected = {"manifest.json"}
@@ -200,6 +205,43 @@ def verify_archive(archive: zipfile.ZipFile) -> BackupManifest:
             continue
         if not isinstance(state, IncludedUnit):
             raise TypeError(f"unknown unit state: {type(state).__name__}")
+        paths = {entry.path for entry in state.entries}
+        required = {
+            "cards": {"units/cards.jsonl", "units/cards-metadata.json"},
+            "library": {"units/library.jsonl", "units/library-metadata.json"},
+            "workspace": {"units/workspace.jsonl"},
+            "analysis": {"units/analysis/index.jsonl"},
+        }[unit_name]
+        if not required.issubset(paths):
+            raise ValueError(
+                f"included {unit_name} unit is missing required entries: "
+                f"{sorted(required - paths)}"
+            )
+
+        entry_by_path = {entry.path: entry for entry in state.entries}
+        jsonl_path = {
+            "cards": "units/cards.jsonl",
+            "library": "units/library.jsonl",
+            "workspace": "units/workspace.jsonl",
+            "analysis": "units/analysis/index.jsonl",
+        }[unit_name]
+        if entry_by_path[jsonl_path].record_count != state.record_count:
+            raise ValueError(
+                f"{unit_name} record_count does not agree with its JSONL index"
+            )
+        metadata_path = {
+            "cards": "units/cards-metadata.json",
+            "library": "units/library-metadata.json",
+        }.get(unit_name)
+        if metadata_path is not None and entry_by_path[metadata_path].record_count != 1:
+            raise ValueError(f"{metadata_path} must declare exactly one metadata record")
+        if unit_name == "analysis":
+            for entry in state.entries:
+                if entry.path != jsonl_path and entry.record_count is not None:
+                    raise ValueError(
+                        f"{entry.path} is a binary payload and cannot declare record_count"
+                    )
+
         for entry in state.entries:
             _validate_unit_path(unit_name, entry.path)
             expected.add(entry.path)
