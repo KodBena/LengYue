@@ -30,6 +30,19 @@
  */
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { captureExpectedDiagnostics } from './expected-console-diagnostics';
+
+captureExpectedDiagnostics([], [], [
+  { kind: 'katago-client-error', message: "palette compile failed: NameError x" },
+  { kind: 'analysis-service-error', message: "palette compile failed: NameError x" },
+  { kind: 'katago-client-error', message: "upstream LEAF down" },
+  { kind: 'analysis-service-error', message: "upstream LEAF down" },
+  { kind: 'katago-client-error', message: "model \"strong\" unknown to SELECTOR" },
+  { kind: 'analysis-service-error', message: "model \"strong\" unknown to SELECTOR" },
+  { kind: 'katago-client-error', message: "proxy-side abort" },
+  { kind: 'analysis-service-error', message: "proxy-side abort" },
+  { kind: 'katago-client-error', message: "second packet after release" },
+]);
 // @ts-ignore — @sabaki/sgf has no published types declaration.
 import sgf from '@sabaki/sgf';
 
