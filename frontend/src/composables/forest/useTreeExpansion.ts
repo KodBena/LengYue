@@ -78,11 +78,13 @@ export function useTreeExpansion(): TreeExpansionState {
       // a deleted variation under this same fork.
       mutableExpandedBranches.delete(parentId);
     } else {
-      const next = expandedChildren ?? new Set<NodeId>();
+      // This operation is an explicit user action, so rebuilding only this
+      // fork's set is cheap and also prunes deleted/replaced child ids.
+      const next = new Set<NodeId>();
       for (let index = 1; index < children.length; index++) {
         next.add(children[index]);
       }
-      if (!expandedChildren) mutableExpandedBranches.set(parentId, next);
+      mutableExpandedBranches.set(parentId, next);
     }
 
     triggerRef(expandedBranches);
