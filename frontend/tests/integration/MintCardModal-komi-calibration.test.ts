@@ -22,6 +22,12 @@
  * License: Public Domain (The Unlicense)
  */
 import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { captureExpectedDiagnostics } from './expected-console-diagnostics';
+
+captureExpectedDiagnostics([], [], [
+  { kind: 'minting-error', message: "engine disconnected" },
+  { kind: 'minting-error', message: "timeout on second card" },
+]);
 import { mount, flushPromises } from '@vue/test-utils';
 import { h } from 'vue';
 
