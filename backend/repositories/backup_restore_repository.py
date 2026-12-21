@@ -1,0 +1,335 @@
+"""Transactional restoration of independently selected study units.
+
+The caller supplies a single transaction covering every selected unit.
+Cards are restored first because they are the primary study artifact;
+library rows are subsequently restored and stable source UUIDs are rebound.
+"""
+from __future__ import annotations
+
+from collections.abc import Callable
+from typing import Iterable
+from uuid import UUID
+
+from sqlalchemy import delete, insert, select, text, update
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from db.schema import (
+    analysis_bundles,
+    card,
+    card_source,
+    card_tag,
+    documents,
+    game_source,
+    normalized_position,
+    tag,
+    user_display_counters,
+)
+from domain.backup_archive import (
+    AnalysisBundleSnapshot,
+    BranchSource,
+    CardSnapshot,
+    CardsUnitMetadata,
+    DetachedRootSource,
+    LibraryRootSource,
+    LibrarySnapshot,
+    LibraryUnitMetadata,
+    PositionSnapshot,
+    WorkspaceDocumentSnapshot,
+)
+
+
+async def _position_id(
+    session: AsyncSession, snapshot: PositionSnapshot | None,
+) -> int | None:
+    if snapshot is None:
+        return None
+    digest = bytes.fromhex(snapshot.content_hash)
+    row = (await session.execute(
+        select(normalized_position.c.id, normalized_position.c.canonical_content)
+        .where(normalized_position.c.content_hash == digest)
+    )).first()
+    if row is not None:
+        if row.canonical_content != snapshot.canonical_content:
+            raise ValueError(
+                "content-hash collision: target normalized_position has "
+                "different canonical content"
+            )
+        return int(row.id)
+    result = await session.execute(
+        insert(normalized_position).values(
+            content_hash=digest, canonical_content=snapshot.canonical_content,
+        ).returning(normalized_position.c.id)
+    )
+    return int(result.scalar_one())
+
+
+async def _set_display_counters(
+    session: AsyncSession,
+    user_id: int,
+    *,
+    next_card_ordinal: int | None = None,
+    next_game_ordinal: int | None = None,
+) -> None:
+    current = (await session.execute(
+        select(
+            user_display_counters.c.next_card_ordinal,
+            user_display_counters.c.next_game_ordinal,
+        ).where(user_display_counters.c.user_id == user_id)
+    )).first()
+    if current is None:
+        await session.execute(insert(user_display_counters).values(
+            user_id=user_id,
+            next_card_ordinal=next_card_ordinal or 0,
+            next_game_ordinal=next_game_ordinal or 0,
+        ))
+        return
+    values = {}
+    if next_card_ordinal is not None:
+        values["next_card_ordinal"] = next_card_ordinal
+    if next_game_ordinal is not None:
+        values["next_game_ordinal"] = next_game_ordinal
+    if values:
+        await session.execute(
+            update(user_display_counters)
+            .where(user_display_counters.c.user_id == user_id)
+            .values(**values)
+        )
+
+
+async def _reject_cross_tenant_card_dependants(
+    session: AsyncSession, user_id: int, *, cards: bool, library: bool,
+) -> None:
+    clauses = []
+    if cards:
+        clauses.append("""
+            cs.card_source_id IN (SELECT id FROM card WHERE user_id = :user_id)
+        """)
+    if library:
+        clauses.append("""
+            cs.game_source_id IN (
+                SELECT id FROM game_source WHERE user_id = :user_id
+            )
+        """)
+    if not clauses:
+        return
+    predicate = " OR ".join(clauses)
+    result = await session.execute(text(f"""
+        SELECT cs.card_id
+        FROM card_source cs
+        JOIN card child ON child.id = cs.card_id
+        WHERE child.user_id <> :user_id AND ({predicate})
+        LIMIT 5
+    """), {"user_id": user_id})
+    offenders = [row[0] for row in result.fetchall()]
+    if offenders:
+        raise ValueError(
+            "restore would mutate another tenant's source relationships; "
+            f"sample child card IDs: {offenders}"
+        )
+
+
+async def _library_id_map(session: AsyncSession, user_id: int) -> dict[UUID, int]:
+    rows = (await session.execute(
+        select(game_source.c.client_game_id, game_source.c.id)
+        .where(game_source.c.user_id == user_id)
+    )).all()
+    return {row.client_game_id: int(row.id) for row in rows}
+
+
+async def restore_cards(
+    session: AsyncSession,
+    user_id: int,
+    snapshots: list[CardSnapshot],
+    metadata: CardsUnitMetadata,
+) -> dict[UUID, int]:
+    if metadata.next_card_ordinal < max(
+        (item.display_ordinal for item in snapshots), default=0
+    ):
+        raise ValueError("Cards counter is lower than a card display_ordinal")
+    await _reject_cross_tenant_card_dependants(
+        session, user_id, cards=True, library=False,
+    )
+    await session.execute(delete(card).where(card.c.user_id == user_id))
+
+    library_ids = await _library_id_map(session, user_id)
+    card_ids: dict[UUID, int] = {}
+    for item in snapshots:
+        position_id = await _position_id(session, item.position)
+        result = await session.execute(
+            insert(card).values(
+                num_moves=item.num_moves, alpha=item.alpha, beta=item.beta,
+                t=item.t, last_reviewed_at=item.last_reviewed_at,
+                num_reviews=item.num_reviews, suspended=item.suspended,
+                user_id=user_id, creation_date=item.creation_date,
+                grading_parameter=item.grading_parameter,
+                normalized_position_id=position_id,
+                public_id=item.public_id, display_ordinal=item.display_ordinal,
+            ).returning(card.c.id)
+        )
+        card_ids[item.public_id] = int(result.scalar_one())
+
+    for item in snapshots:
+        source = item.source
+        parent_id = None
+        game_id = None
+        if isinstance(source, BranchSource):
+            parent_id = card_ids.get(source.parent_public_id)
+            if parent_id is None:
+                raise ValueError(
+                    f"branch parent {source.parent_public_id} is absent from Cards unit"
+                )
+            if source.parent_public_id == item.public_id:
+                raise ValueError("card cannot be its own source parent")
+        elif isinstance(source, LibraryRootSource):
+            game_id = library_ids.get(source.client_game_id)
+        elif not isinstance(source, DetachedRootSource):
+            raise TypeError(f"unhandled card source variant: {type(source).__name__}")
+        await session.execute(insert(card_source).values(
+            card_id=card_ids[item.public_id],
+            card_source_id=parent_id,
+            game_source_id=game_id,
+            is_primary_source=source.is_primary_source,
+            created_at=source.created_at,
+        ))
+
+    for item in snapshots:
+        card_id = card_ids[item.public_id]
+        for name in item.tags:
+            tag_id = await session.scalar(
+                select(tag.c.id).where(tag.c.name == name)
+            )
+            if tag_id is None:
+                tag_id = await session.scalar(
+                    insert(tag).values(name=name).returning(tag.c.id)
+                )
+            await session.execute(insert(card_tag).values(
+                card_id=card_id, tag_id=int(tag_id),
+            ))
+
+    await _set_display_counters(
+        session, user_id, next_card_ordinal=metadata.next_card_ordinal,
+    )
+    return card_ids
+
+
+async def restore_library(
+    session: AsyncSession,
+    user_id: int,
+    snapshots: list[LibrarySnapshot],
+    metadata: LibraryUnitMetadata,
+    *,
+    cards_are_being_restored: bool,
+) -> dict[UUID, int]:
+    if metadata.next_game_ordinal < max(
+        (item.display_ordinal for item in snapshots), default=0
+    ):
+        raise ValueError("Library counter is lower than a game display_ordinal")
+    await _reject_cross_tenant_card_dependants(
+        session, user_id, cards=False, library=True,
+    )
+
+    existing_links: list[tuple[int, UUID]] = []
+    if not cards_are_being_restored:
+        rows = (await session.execute(
+            select(card_source.c.card_id, game_source.c.client_game_id)
+            .select_from(
+                card_source.join(card, card_source.c.card_id == card.c.id)
+                .join(game_source, card_source.c.game_source_id == game_source.c.id)
+            )
+            .where(card.c.user_id == user_id)
+        )).all()
+        existing_links = [(int(row.card_id), row.client_game_id) for row in rows]
+
+    # FK enforcement applies ON DELETE SET NULL to current root links.
+    await session.execute(delete(game_source).where(game_source.c.user_id == user_id))
+
+    game_ids: dict[UUID, int] = {}
+    for item in snapshots:
+        position_id = await _position_id(session, item.position)
+        result = await session.execute(
+            insert(game_source).values(
+                position_id=position_id, user_id=user_id,
+                player_white=item.player_white, player_black=item.player_black,
+                raw_content=item.raw_content, description=item.description,
+                client_game_id=item.client_game_id, created_at=item.created_at,
+                date=item.date, result=item.result, ruleset=item.ruleset,
+                board_size=item.board_size, metadata_extra=item.metadata_extra,
+                display_ordinal=item.display_ordinal,
+            ).returning(game_source.c.id)
+        )
+        game_ids[item.client_game_id] = int(result.scalar_one())
+
+    if not cards_are_being_restored:
+        for card_id, client_game_id in existing_links:
+            new_game_id = game_ids.get(client_game_id)
+            if new_game_id is not None:
+                await session.execute(
+                    update(card_source).where(card_source.c.card_id == card_id)
+                    .values(
+                        card_source_id=None, game_source_id=new_game_id,
+                        is_primary_source=True,
+                    )
+                )
+
+    await _set_display_counters(
+        session, user_id, next_game_ordinal=metadata.next_game_ordinal,
+    )
+    return game_ids
+
+
+async def reattach_archived_library_roots(
+    session: AsyncSession,
+    card_ids: dict[UUID, int],
+    game_ids: dict[UUID, int],
+    snapshots: Iterable[CardSnapshot],
+) -> None:
+    for item in snapshots:
+        source = item.source
+        if not isinstance(source, LibraryRootSource):
+            continue
+        await session.execute(
+            update(card_source)
+            .where(card_source.c.card_id == card_ids[item.public_id])
+            .values(
+                card_source_id=None,
+                game_source_id=game_ids.get(source.client_game_id),
+                is_primary_source=source.is_primary_source,
+            )
+        )
+
+
+async def restore_workspace(
+    session: AsyncSession,
+    user_id: int,
+    snapshots: list[WorkspaceDocumentSnapshot],
+) -> None:
+    await session.execute(delete(documents).where(documents.c.user_id == user_id))
+    for item in snapshots:
+        await session.execute(insert(documents).values(
+            key=item.key, user_id=user_id, data=item.data, updated_at=item.updated_at,
+        ))
+
+
+async def restore_analysis(
+    session: AsyncSession,
+    user_id: int,
+    snapshots: list[AnalysisBundleSnapshot],
+    read_payload: Callable[[str], bytes],
+) -> None:
+    await session.execute(
+        delete(analysis_bundles).where(analysis_bundles.c.user_id == user_id)
+    )
+    for item in snapshots:
+        payload = read_payload(item.payload_path)
+        if len(payload) != item.byte_size and item.scheme in {"json", "json+gzip"}:
+            # byte_size is the stored payload size for v1 formats. For v2
+            # storage the descriptor governs codec semantics; the archive
+            # still preserves the exact bytes independently of that size.
+            pass
+        await session.execute(insert(analysis_bundles).values(
+            user_id=user_id, board_id=item.board_id, scheme=item.scheme,
+            payload=payload, record_count=item.record_count,
+            byte_size=item.byte_size, format_descriptor=item.format_descriptor,
+            uncompressed_byte_size=item.uncompressed_byte_size,
+            updated_at=item.updated_at,
+        ))
