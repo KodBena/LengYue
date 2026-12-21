@@ -1,7 +1,7 @@
 /**
  * src/composables/forest/useTreeExpansion.ts
  *
- * Per-branch visibility state for the Go game tree. The first child of each
+ * Per-edge visibility state for the Go game tree. The first child of each
  * node is the always-visible mainline; each later parent→child edge is an
  * independently revealed variation edge.
  *
@@ -10,27 +10,21 @@
  * opens every variation edge from one branch point when any is hidden, and
  * collapses all of them when all are open.
  *
+ * The nested parent→children map keeps endpoint identity structural: no
+ * composite string is minted on reads, and each mutation touches only the
+ * affected fork's child set. A shallow ref publishes one invalidation after
+ * each logical operation rather than copying the whole visibility structure.
+ *
  * License: Public Domain (The Unlicense)
  */
-import { ref, type Ref } from 'vue';
-import type { BranchKey, GameNodeMap, NodeId } from '../../types';
+import { shallowRef, triggerRef, type ShallowRef } from 'vue';
+import type { GameNodeMap, NodeId } from '../../types';
 
-/**
- * Sole BranchKey constructor. Length prefixes make the pair encoding
- * injective even when either NodeId contains punctuation (NodeId is only a
- * string brand; it is not constrained to UUID syntax or a delimiter-free
- * alphabet). The assertion mints the brand at its declared construction site.
- */
-export function treeBranchKey(parentId: NodeId, childId: NodeId): BranchKey {
-  const encoded = String(parentId.length) + ':' + parentId +
-    String(childId.length) + ':' + childId;
-  // Justified brand mint: both typed endpoints are encoded injectively; this is the sole BranchKey constructor.
-  return encoded as BranchKey;
-}
+type ExpandedBranches = ReadonlyMap<NodeId, ReadonlySet<NodeId>>;
 
 export interface TreeExpansionState {
-  /** Independently revealed directed parent→child variation edges. */
-  readonly expandedBranches: Ref<ReadonlySet<BranchKey>>;
+  /** Variation child identities grouped under their parent node identity. */
+  readonly expandedBranches: Readonly<ShallowRef<ExpandedBranches>>;
   /** Whether this exact variation edge is visible. Mainline edges are implicit. */
   readonly isBranchRevealed: (parentId: NodeId, childId: NodeId) => boolean;
   /** True only when the parent has variation children and every one is revealed. */
@@ -47,42 +41,61 @@ export interface TreeExpansionState {
 }
 
 export function useTreeExpansion(): TreeExpansionState {
-  const expandedBranches = ref<ReadonlySet<BranchKey>>(new Set<BranchKey>());
+  const mutableExpandedBranches = new Map<NodeId, Set<NodeId>>();
+  const expandedBranches = shallowRef<ExpandedBranches>(mutableExpandedBranches);
 
   const isBranchRevealed = (parentId: NodeId, childId: NodeId): boolean =>
-    expandedBranches.value.has(treeBranchKey(parentId, childId));
+    expandedBranches.value.get(parentId)?.has(childId) ?? false;
 
   const isBranchExpanded = (nodes: GameNodeMap, parentId: NodeId): boolean => {
-    const variationChildren = nodes[parentId]?.children.slice(1) ?? [];
-    return variationChildren.length > 0 &&
-      variationChildren.every(childId => isBranchRevealed(parentId, childId));
+    const children = nodes[parentId]?.children;
+    if (!children || children.length <= 1) return false;
+
+    const expandedChildren = expandedBranches.value.get(parentId);
+    if (!expandedChildren) return false;
+
+    for (let index = 1; index < children.length; index++) {
+      if (!expandedChildren.has(children[index])) return false;
+    }
+    return true;
   };
 
   const toggle = (nodes: GameNodeMap, parentId: NodeId): void => {
-    const variationChildren = nodes[parentId]?.children.slice(1);
-    if (!variationChildren || variationChildren.length === 0) return;
+    const children = nodes[parentId]?.children;
+    if (!children || children.length <= 1) return;
 
-    const collapse = variationChildren.every(childId =>
-      isBranchRevealed(parentId, childId),
-    );
-    const next = new Set(expandedBranches.value);
-    for (const childId of variationChildren) {
-      const key = treeBranchKey(parentId, childId);
-      if (collapse) next.delete(key);
-      else next.add(key);
+    const expandedChildren = mutableExpandedBranches.get(parentId);
+    let collapse = true;
+    for (let index = 1; index < children.length; index++) {
+      if (!expandedChildren?.has(children[index])) {
+        collapse = false;
+        break;
+      }
     }
-    // A non-empty fork always changes at least one edge: collapse removes
-    // all present variation keys; expansion adds at least one missing key.
-    expandedBranches.value = next;
+
+    if (collapse) {
+      // Removing the parent entry also discards any stale child ids left by
+      // a deleted variation under this same fork.
+      mutableExpandedBranches.delete(parentId);
+    } else {
+      const next = expandedChildren ?? new Set<NodeId>();
+      for (let index = 1; index < children.length; index++) {
+        next.add(children[index]);
+      }
+      if (!expandedChildren) mutableExpandedBranches.set(parentId, next);
+    }
+
+    triggerRef(expandedBranches);
   };
 
   const collapseAll = (): void => {
-    if (expandedBranches.value.size === 0) return;
-    expandedBranches.value = new Set<BranchKey>();
+    if (mutableExpandedBranches.size === 0) return;
+    mutableExpandedBranches.clear();
+    triggerRef(expandedBranches);
   };
 
   const ensureVisible = (nodes: GameNodeMap, nodeId: NodeId): void => {
-    const requiredBranches: BranchKey[] = [];
+    let changed = false;
     let childId = nodeId;
     let parentId = nodes[childId]?.parent ?? null;
 
@@ -95,19 +108,27 @@ export function useTreeExpansion(): TreeExpansionState {
     while (parentId) {
       const parent = nodes[parentId];
       if (!parent) break;
-      const childIndex = parent.children.indexOf(childId);
-      if (childIndex > 0) requiredBranches.push(treeBranchKey(parentId, childId));
+      const childIndex = parent.children[0] === childId
+        ? 0
+        : parent.children.indexOf(childId);
+
+      if (childIndex > 0) {
+        let expandedChildren = mutableExpandedBranches.get(parentId);
+        if (!expandedChildren) {
+          expandedChildren = new Set<NodeId>();
+          mutableExpandedBranches.set(parentId, expandedChildren);
+        }
+        if (!expandedChildren.has(childId)) {
+          expandedChildren.add(childId);
+          changed = true;
+        }
+      }
+
       childId = parentId;
       parentId = parent.parent;
     }
 
-    if (requiredBranches.length === 0) return;
-    const current = expandedBranches.value;
-    if (requiredBranches.every(key => current.has(key))) return;
-
-    const next = new Set(current);
-    for (const key of requiredBranches) next.add(key);
-    expandedBranches.value = next;
+    if (changed) triggerRef(expandedBranches);
   };
 
   return {
