@@ -206,6 +206,48 @@ This is the load-bearing pattern for `useReviewSession`'s
 `err instanceof AnalysisWaitError`, and the error-class import
 must be the real one for the check to pass.
 
+## Cross-file VM teardown witness
+
+`tests/vm-teardown-witness/` is a dedicated integration-tier regression
+witness for runtime dependencies that install realm globals and are later
+consumed by deferred work. It is intentionally a separate Vitest project
+(`integration-vm-teardown`), not part of the ordinary
+`tests/integration/` glob, because its execution contract is stronger than
+ordinary integration tests:
+
+- `01-arm-deferred-translation.test.ts` creates a pending rejected-request
+  continuation and publishes it through the worker's host `process` object.
+- Vitest then tears down that file's jsdom VM and strips globals added after
+  the VM's initial-key snapshot.
+- `02-reject-after-vm-teardown.test.ts` uses a host-realm Node timer to reject
+  the request. The first file's continuation must observe that its VM sentinel
+  has been stripped and still translate through the Vite-transformed Intlify
+  compiler.
+
+The root `VmTeardownWitnessSequencer` pins the two filenames in that order;
+the project sets `fileParallelism: false` so they execute in one VM worker.
+Do not rename either file without updating the rank map in `vite.config.ts`.
+Do not run only one file and call it a reproduction: the teardown boundary is
+the interval between the two files. The focused command is:
+
+```sh
+npm run test:run -- --project integration-vm-teardown
+```
+
+The normal full-suite command also includes this project. The project keeps
+`vue-i18n` and `@intlify/core-base` in the transformed dependency graph. The
+root Vite `define` values alone are insufficient in Vitest 5.1.2: Vitest
+consumes them as per-file runtime globals, which are stripped at teardown.
+The root `lengyue:intlify-feature-flags` pre-transform therefore uses Vite's
+`transformWithOxc` to replace the feature identifiers with boolean
+literals inside the dependency modules before they enter the VM module runner.
+Removing either dependency inlining or this compile-time transformation must
+make the focused witness fail.
+
+The hosted `frontend-static-ci` workflow runs this focused project in its own
+step before the full configured suite, giving the teardown contract a distinct
+CI result.
+
 ## Common gotchas
 
 **Resetting the store between tests.** `resetWorkspace()` from

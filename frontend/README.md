@@ -307,6 +307,7 @@ project selector:
 ```sh
 npm run perf:test-suite -- --project unit-node
 npm run perf:test-suite -- --project integration
+npm run perf:test-suite -- --project integration-vm-teardown
 npm run perf:test-suite -- --project e2e-node
 ```
 
@@ -346,6 +347,7 @@ Execution is overridden only where a project-scoped experiment supports it:
   trade-offs, so the complete configured suite remains the acceptance gate
   for this project-pool change.
 - `e2e-node` inherits the root `threads` pool and `isolate: true`.
+- `integration-vm-teardown` is a dedicated two-file `vmThreads` witness. Its custom sequencer fixes the arm/reject order, and `fileParallelism: false` keeps both files in one worker so the second file can trigger a continuation from the first file's already-torn-down VM. Run the pair together; selecting either witness file alone is not a valid test of the cross-file lifecycle contract.
 
 Do not generalize a project's Doctor result to another project, and do not
 replace per-file isolation with shared state on the integration project.

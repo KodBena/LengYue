@@ -41,7 +41,7 @@ export type BenchmarkSelectionParseResult =
     };
 
 const USAGE =
-  'Usage: npm run perf:test-suite [-- --project <unit-node|integration|e2e-node>]';
+  'Usage: npm run perf:test-suite [-- --project <unit-node|integration|integration-vm-teardown|e2e-node>]';
 
 function isBenchmarkProjectName(
   value: string | undefined,

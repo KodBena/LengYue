@@ -10,6 +10,7 @@ describe('benchmark project selection', () => {
     expect(BENCHMARK_PROJECT_NAMES).toEqual([
       'unit-node',
       'integration',
+      'integration-vm-teardown',
       'e2e-node',
     ]);
   });
@@ -42,6 +43,17 @@ describe('benchmark project selection', () => {
         kind: 'single-project',
         project: 'unit-node',
         selectedProjects: ['unit-node'],
+      },
+    });
+  });
+
+  it('selects the dedicated VM teardown witness project', () => {
+    expect(parseBenchmarkSelectionArgs(['--project', 'integration-vm-teardown'])).toEqual({
+      kind: 'accepted',
+      selection: {
+        kind: 'single-project',
+        project: 'integration-vm-teardown',
+        selectedProjects: ['integration-vm-teardown'],
       },
     });
   });
