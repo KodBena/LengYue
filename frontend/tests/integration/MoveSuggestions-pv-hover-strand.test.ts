@@ -9,13 +9,12 @@
  *
  * License: Public Domain (The Unlicense)
  */
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { mount, type VueWrapper } from '@vue/test-utils';
 import { defineComponent, h, nextTick, ref } from 'vue';
-import { onTestFinished } from 'vitest';
 import MoveSuggestions from '../../src/components/board/MoveSuggestions.vue';
 import { i18n } from '../../src/i18n';
-import { createInitialBoard } from '../../src/store/board-factory';
+import { asNodeId, createInitialBoard } from '../../src/store/board-factory';
 import { addBoard, resetWorkspace } from '../../src/store';
 import { deriveBoardAnalysisViewContext } from '../../src/state/analysis-config';
 import { ledger } from '../../src/state/analysis-ledger';
@@ -146,6 +145,38 @@ describe('MoveSuggestions PV hover lifecycle', () => {
 
     expectFirstPvMove(wrapper, 'C3');
     expect(wrapper.emitted('pv-preview-active')).toEqual([[true]]);
+  });
+
+  it('invalidates a target when its node or exact analysis-view identity changes', async () => {
+    const state = fixture();
+    publish(state, 1000, [moveInfo('Q16', ['D4'], 0, 1000)]);
+    const wrapper = mountSuggestions(state);
+
+    await wrapper.find('.suggestion-group').trigger('mouseenter');
+    expect(wrapper.findAll('.pv-stone-group')).toHaveLength(1);
+
+    // A different node is a different target domain even when the board and
+    // analysis context are otherwise unchanged.
+    await wrapper.setProps({ currentNodeId: asNodeId('other-node') });
+    await nextTick();
+    expect(wrapper.findAll('.pv-stone-group')).toHaveLength(0);
+
+    // Re-enter on the original node, then replace the exact ready context
+    // object. Equal ledger keys do not make a newly resolved view the same
+    // hover target.
+    await wrapper.setProps({ currentNodeId: state.board.currentNodeId });
+    await wrapper.find('.suggestion-group').trigger('mouseenter');
+    expect(wrapper.findAll('.pv-stone-group')).toHaveLength(1);
+
+    const replacementContext = deriveBoardAnalysisViewContext(state.board.id);
+    expect(replacementContext.kind).toBe('ready');
+    await wrapper.setProps({ analysisViewContext: replacementContext });
+    await nextTick();
+
+    expect(wrapper.findAll('.pv-stone-group')).toHaveLength(0);
+    expect(wrapper.emitted('pv-preview-active')).toEqual([
+      [true], [false], [true], [false],
+    ]);
   });
 
   it('tears down when the target is removed without receiving mouseleave', async () => {

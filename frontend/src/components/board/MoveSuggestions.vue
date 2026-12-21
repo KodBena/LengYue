@@ -8,7 +8,11 @@
 import { computed, onBeforeUnmount, shallowRef, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { BOARD_PX, LABEL_BAND, TOTAL_PX, STONE_RADIUS_RATIO } from '../../engine/constants';
-import { useMoveSuggestions, type SuggestionDisk, type SuggestionTarget } from '../../composables/board/use-move-suggestions';
+import {
+  useMoveSuggestions,
+  type SuggestionDisk,
+  type SuggestionTarget,
+} from '../../composables/board/use-move-suggestions';
 import { usePvAnimation, type PvConfig, type PvMove } from '../../composables/board/use-pv-animation';
 import { usePvManualNavigation } from '../../composables/board/use-pv-manual-navigation';
 import { useTransientHint } from '../../composables/useTransientHint';
@@ -44,8 +48,6 @@ const props = defineProps<{
   // that don't pass the prop.
   moveSuggestionsFadeMs?: number;
 }>();
-
-
 
 const emit = defineEmits<{
   (e: 'move', x: number, y: number): void;
