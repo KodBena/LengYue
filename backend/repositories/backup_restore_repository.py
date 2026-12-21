@@ -146,6 +146,30 @@ async def restore_cards(
         (item.display_ordinal for item in snapshots), default=0
     ):
         raise ValueError("Cards counter is lower than a card display_ordinal")
+    parents: dict[UUID, UUID] = {}
+    public_ids = {item.public_id for item in snapshots}
+    if len(public_ids) != len(snapshots):
+        raise ValueError("Cards unit contains duplicate public_id values")
+    for item in snapshots:
+        if isinstance(item.source, BranchSource):
+            parent_id = item.source.parent_public_id
+            if parent_id not in public_ids:
+                raise ValueError(
+                    f"branch parent {parent_id} is absent from Cards unit"
+                )
+            parents[item.public_id] = parent_id
+    resolved: set[UUID] = set()
+    for start_id in parents:
+        path: set[UUID] = set()
+        current_id = start_id
+        while current_id in parents and current_id not in resolved:
+            if current_id in path:
+                raise ValueError("Cards unit contains a source cycle")
+            path.add(current_id)
+            current_id = parents[current_id]
+        resolved.update(path)
+    if len({item.display_ordinal for item in snapshots}) != len(snapshots):
+        raise ValueError("Cards unit contains duplicate display ordinals")
     await _reject_cross_tenant_card_dependants(
         session, user_id, cards=True, library=False,
     )
@@ -224,6 +248,10 @@ async def restore_library(
         (item.display_ordinal for item in snapshots), default=0
     ):
         raise ValueError("Library counter is lower than a game display_ordinal")
+    if len({item.client_game_id for item in snapshots}) != len(snapshots):
+        raise ValueError("Library unit contains duplicate client_game_id values")
+    if len({item.display_ordinal for item in snapshots}) != len(snapshots):
+        raise ValueError("Library unit contains duplicate display ordinals")
     await _reject_cross_tenant_card_dependants(
         session, user_id, cards=False, library=True,
     )
@@ -321,11 +349,10 @@ async def restore_analysis(
     )
     for item in snapshots:
         payload = read_payload(item.payload_path)
-        if len(payload) != item.byte_size and item.scheme in {"json", "json+gzip"}:
-            # byte_size is the stored payload size for v1 formats. For v2
-            # storage the descriptor governs codec semantics; the archive
-            # still preserves the exact bytes independently of that size.
-            pass
+        if len(payload) != item.byte_size:
+            raise ValueError(
+                f"analysis bundle {item.board_id} payload size does not match byte_size"
+            )
         await session.execute(insert(analysis_bundles).values(
             user_id=user_id, board_id=item.board_id, scheme=item.scheme,
             payload=payload, record_count=item.record_count,
