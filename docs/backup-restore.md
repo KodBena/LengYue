@@ -127,14 +127,15 @@ workspace schema version compiled into the producing checkout and the
 schema-version marker found in each archived workspace document.
 When Workspace is excluded, the code-schema field is null and no
 frontend schema source is required.
+
 Before any selected-unit replacement begins, restore verifies archive
 integrity, unit completeness, stable identities, card-graph structure,
 workspace version metadata (when Workspace is selected), and the source
 code identity. It then reads the target database's Alembic revision and
-requires an exact match before executing any replacement writes. When Workspace is selected, the producing checkout's workspace
-schema version must also match the active workspace document's marker.
-The restore command **never runs Alembic or frontend hydration
-migrations**.
+requires an exact match before executing any replacement writes. When
+Workspace is selected, the producing checkout's workspace schema
+version must also match the active workspace document's marker. The
+restore command **never runs Alembic or frontend hydration migrations**.
 
 The intended recovery sequence is therefore:
 
