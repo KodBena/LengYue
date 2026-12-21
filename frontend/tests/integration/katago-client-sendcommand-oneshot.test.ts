@@ -25,6 +25,11 @@
  */
 
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { captureExpectedDiagnostics } from './expected-console-diagnostics';
+
+captureExpectedDiagnostics([], [], [
+  { kind: 'katago-client-error', message: "cache backend unavailable" },
+]);
 import { KataGoClient } from '../../src/engine/katago/katago-client';
 import type { KataGoResponse } from '../../src/engine/katago/types';
 
