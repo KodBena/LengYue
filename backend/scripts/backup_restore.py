@@ -1,8 +1,12 @@
 """Create, inspect, and restore version-matched study archives.
 
-Run from the repository root or backend directory:
-    python backend/scripts/backup_restore.py export
-    python backend/scripts/backup_restore.py restore <archive.zip>
+Run from backend/:
+    python scripts/backup_restore.py export
+    python scripts/backup_restore.py restore <archive.zip>
+
+For Docker, use the repository-level build-identity wrapper documented
+in docs/docker.md, then run:
+    docker compose exec backend python scripts/backup_restore.py export
 
 The normal path needs no unit flags and defaults to all persistence units.
 Multi-tenant installations may use --username; the local install defaults
@@ -72,7 +76,12 @@ from scripts.backup_archive_io import (
 
 
 ALL_UNITS: tuple[UnitName, ...] = ("cards", "library", "workspace", "analysis")
-REPOSITORY_ROOT = Path(__file__).resolve().parents[2]
+BACKEND_REPOSITORY_ROOT = BACKEND_ROOT.parent
+REPOSITORY_ROOT = (
+    BACKEND_REPOSITORY_ROOT
+    if (BACKEND_REPOSITORY_ROOT / "frontend" / "src" / "store" / "migrations.ts").is_file()
+    else BACKEND_ROOT
+)
 LoadedUnits = tuple[
     list[CardSnapshot],
     CardsUnitMetadata | None,
@@ -91,7 +100,10 @@ def _selected_units(values: list[str] | None) -> set[UnitName]:
 
 def _default_archive_path() -> Path:
     stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
-    return Path.cwd() / f"lengyue-backup-{stamp}.zip"
+    return (
+        Path.home() / ".local" / "share" / "lengyue" / "backups"
+        / f"lengyue-backup-{stamp}.zip"
+    )
 
 
 async def _user_id(session: AsyncSession, username: str) -> int:
