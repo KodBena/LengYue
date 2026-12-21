@@ -42,11 +42,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { captureExpectedDiagnostics } from './expected-console-diagnostics';
 
-captureExpectedDiagnostics(
-  ['GET /documents/user_workspace_01 500'],
-  ['Hydration failed'],
-);
-
 import { flushPromises } from '@vue/test-utils';
 
 import { store, resetWorkspace, CURRENT_SCHEMA_VERSION } from '../../src/store';
@@ -54,6 +49,12 @@ import { useAuth } from '../../src/composables/auth-app/useAuth';
 import { SyncService } from '../../src/services/sync-service';
 import { i18n } from '../../src/i18n';
 import { withSetupAndDispose } from './with-setup';
+
+captureExpectedDiagnostics(
+  ['GET /documents/user_workspace_01 500'],
+  ['Hydration failed'],
+);
+
 
 const auth = useAuth();
 
