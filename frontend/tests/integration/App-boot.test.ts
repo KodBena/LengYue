@@ -53,7 +53,12 @@ vi.mock('../../src/composables/cards/useCardThumbnail', () => ({
   getCardThumbnailSync: vi.fn(() => ''),
 }));
 vi.mock('../../src/composables/cards/useThumbnailCache', () => ({
-  useThumbnailCache: () => ({ warmPath: vi.fn() }),
+  useThumbnailCache: () => ({
+    getSnapshot: vi.fn(async () => null),
+    getSnapshotSync: vi.fn(() => null),
+    variationMarkerLabels: vi.fn(() => ({})),
+    warmPath: vi.fn(async () => undefined),
+  }),
 }));
 vi.mock('../../src/composables/cards/thumbnail-render-resources', () => ({
   purgeBoardThumbnails: vi.fn(),
@@ -160,11 +165,12 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  expect(unexpectedFetchCalls).toBe(0);
+  const unexpectedFetchCallCount = unexpectedFetchCalls;
   vi.restoreAllMocks();
   Element.prototype.getBoundingClientRect = restoreGBCR;
   globalThis.fetch = restoreFetch;
   removeRenderEnvStubs();
+  expect(unexpectedFetchCallCount).toBe(0);
 });
 
 describe('App.vue boot — every compiled-program widget id resolves to a rendered slot (M2 stage B2b restoration)', () => {
