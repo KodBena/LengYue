@@ -239,7 +239,7 @@ The normal full-suite command also includes this project. The project keeps
 root Vite `define` values alone are insufficient in Vitest 5.1.2: Vitest
 consumes them as per-file runtime globals, which are stripped at teardown.
 The root `lengyue:intlify-feature-flags` pre-transform therefore uses Vite's
-`transformWithEsbuild` to replace the feature identifiers with boolean
+`transformWithOxc` to replace the feature identifiers with boolean
 literals inside the dependency modules before they enter the VM module runner.
 Removing either dependency inlining or this compile-time transformation must
 make the focused witness fail.
