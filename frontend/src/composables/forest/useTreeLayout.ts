@@ -9,7 +9,7 @@
  * during layout computation are automatically tracked as dependencies. This
  * covers two sources:
  *   1. `nodesRef.value`                 — the node graph (structural changes)
- *   2. `expansion.expandedBranches.value`  — the expansion set (UI state changes)
+ *   2. `expansion.expandedBranches.value`  — the nested edge-visibility map (UI state changes)
  *
  * License: Public Domain (The Unlicense)
  */
@@ -65,8 +65,7 @@ export function useTreeLayout(
   watchEffect(() => {
     const nodes = nodesRef.value;
 
-    // Read branch-edge visibility to register it as a reactive dependency.
-    // `void` signals intent: we care about the tracking side-effect, not the value.
+    // Read the shallow visibility-map ref to register the dependency. The
     void expansion?.expandedBranches.value;
 
     const rootId = Object.values(nodes).find(n => n.parent === null)?.id;
