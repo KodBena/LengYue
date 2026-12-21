@@ -189,6 +189,12 @@ export interface GameNode {
   delta?: NodeDelta;
 }
 
+/**
+ * Complete node table used by game-tree navigation and layout. The graph
+ * boundary accepts a read-only table while each GameNode remains the
+ * application's mutable state container.
+ */
+export type GameNodeMap = Readonly<Record<NodeId, GameNode>>;
 export interface BoardState {
   id: BoardId;
   rootNodeId: NodeId;
