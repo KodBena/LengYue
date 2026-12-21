@@ -204,6 +204,30 @@ describe('MoveSuggestions PV hover lifecycle', () => {
     expect(wrapper.emitted('pv-preview-active')).toEqual([[true], [false]]);
   });
 
+  it('middle-click paste builds the PV through the current stable target', async () => {
+    const state = fixture();
+    publish(state, 1000, [moveInfo('Q16', ['D4', 'E4'], 0, 1000)]);
+    const wrapper = mountSuggestions(state);
+    const group = wrapper.find('.suggestion-group');
+    const event = new MouseEvent('mousedown', {
+      button: 1,
+      bubbles: true,
+      cancelable: true,
+    });
+
+    group.element.dispatchEvent(event);
+    await nextTick();
+
+    expect(event.defaultPrevented).toBe(true);
+    expect(wrapper.emitted('paste-pv')).toEqual([[
+      [
+        { x: 3, y: 3, color: 'B', moveNumber: 1 },
+        { x: 4, y: 3, color: 'W', moveNumber: 2 },
+      ],
+    ]]);
+    expect(wrapper.findAll('.pv-stone-group')).toHaveLength(0);
+  });
+
   it('does not resurrect a preview when a later packet arrives after a normal leave', async () => {
     const state = fixture();
     publish(state, 1000, [moveInfo('Q16', ['D4'], 0, 1000)]);
@@ -252,6 +276,52 @@ describe('MoveSuggestions PV hover lifecycle', () => {
     await nextTick();
     expect(wrapper.findAll('.pv-stone-group')).toHaveLength(2);
     expect((wrapper.find('.pv-stone-group circle').element as SVGCircleElement).style.opacity).toBe('1');
+  });
+
+  it('terminally disposes a cycling window preview when unmounted during Shift preview', async () => {
+    const state = fixture();
+    publish(state, 1000, [moveInfo('Q16', ['D4', 'E4', 'F4'], 0, 1000)]);
+    const showChild = ref(true);
+    const parentActive = ref(false);
+    const Host = defineComponent({
+      setup() {
+        return () => h('div', showChild.value
+          ? h(MoveSuggestions, {
+              boardId: state.board.id,
+              currentNodeId: state.board.currentNodeId,
+              boardSize: 19,
+              analysisViewContext: state.context,
+              pvConfig: {
+                mode: 'window',
+                stepDelayMs: 100,
+                windowDurationMs: 250,
+                cycle: true,
+              },
+              onPvPreviewActive: (active: boolean) => { parentActive.value = active; },
+            })
+          : null);
+      },
+    });
+    const wrapper = mount(Host, { global: { plugins: [i18n] } });
+    onTestFinished(() => wrapper.unmount());
+
+    await wrapper.find('.suggestion-group').trigger('mouseenter', { shiftKey: true });
+    expect(parentActive.value).toBe(true);
+
+    // Shift acquisition captures all remaining window deadlines in manual
+    // state, so the scheduler owns no live timers while the pointer is held.
+    expect(vi.getTimerCount()).toBe(0);
+
+    showChild.value = false;
+    await nextTick();
+
+    expect(parentActive.value).toBe(false);
+    // The later manual-navigation unmount hook must not resume the captured
+    // cycle callback after the playback owner has been disposed.
+    expect(vi.getTimerCount()).toBe(0);
+    await vi.advanceTimersByTimeAsync(5000);
+    await nextTick();
+    expect(vi.getTimerCount()).toBe(0);
   });
 
   it('clears the parent-owned activation mirror when the child is unmounted', async () => {

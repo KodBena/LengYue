@@ -140,6 +140,44 @@ describe('usePvAnimation — manual-preview state', () => {
     expect(visible(animation)).toEqual([true, true, false]);
   });
 
+  it('terminal disposal invalidates a paused cycling preview and rejects later playback commands', async () => {
+    vi.useFakeTimers();
+    const config = ref<PvConfig>({
+      mode: 'window',
+      stepDelayMs: 100,
+      windowDurationMs: 250,
+      cycle: true,
+    });
+    const animation = withSetup(() => usePvAnimation(() => config.value));
+
+    animation.startPv(PV);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(visible(animation)).toEqual([true, false, false]);
+
+    animation.beginManualPreview();
+    expect(animation.manualCursor.value).toBe(1);
+    expect(vi.getTimerCount()).toBe(0);
+
+    animation.dispose();
+    expect(animation.manualCursor.value).toBeNull();
+    expect(visible(animation)).toEqual([]);
+    expect(vi.getTimerCount()).toBe(0);
+
+    // A later manual-navigation unmount hook must be harmless: it cannot
+    // resume the snapshot captured before disposal or restart the owner.
+    animation.endManualPreview();
+    animation.startPv(PV);
+    animation.beginManualPreview();
+    expect(animation.manualCursor.value).toBeNull();
+    expect(animation.displayStones.value).toEqual([]);
+    expect(vi.getTimerCount()).toBe(0);
+
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(visible(animation)).toEqual([]);
+    expect(animation.displayStones.value).toEqual([]);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
   it('does not replace a non-prefix window frame when scrolling past the end', async () => {
     vi.useFakeTimers();
     const config = ref<PvConfig>({

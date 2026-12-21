@@ -42,7 +42,15 @@ export type PvManualPreviewEntryPolicy =
   | { readonly kind: 'preserve-current-frame' }
   | { readonly kind: 'rewind-to-start' };
 
-export type PvPlaybackState = FollowingPvAnimation | ManualPvPreview;
+/** Terminal state: this owner can no longer play or resume a PV. */
+export interface DisposedPvAnimation {
+  readonly kind: 'disposed';
+}
+
+export type PvPlaybackState =
+  | FollowingPvAnimation
+  | ManualPvPreview
+  | DisposedPvAnimation;
 
 /** Coordinate-independent input port for manual PV navigation. */
 export interface PvManualPreviewPort {

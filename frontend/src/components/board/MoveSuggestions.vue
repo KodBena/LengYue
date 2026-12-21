@@ -87,6 +87,7 @@ const { suggestions, packet, createSuggestionTarget, resolveSuggestion, buildPvM
 const {
   startPv,
   stopPv,
+  dispose: disposePv,
   displayStones,
   cfg: pvCfg,
   manualCursor,
@@ -131,6 +132,9 @@ function publishPreviewActive(active: boolean): void {
   emit('pv-preview-active', active);
 }
 
+// The computed creates a fresh tagged value on each dependency change, even
+// when the resolved target is equivalent. This latch makes the parent signal
+// transition-based rather than evaluation-based.
 watch(hoverResolution, resolution => {
   if (resolution.kind === 'missing') {
     onLeave();
@@ -139,9 +143,16 @@ watch(hoverResolution, resolution => {
   publishPreviewActive(resolution.kind === 'resolved');
 }, { flush: 'sync' });
 
-// The parent owns a mirror of this state. Unmount is a lifecycle exit even
-// when no DOM leave event can be delivered.
-onBeforeUnmount(() => emit('pv-preview-active', false));
+// Unmount is a terminal owner transition, not just a parent-visibility
+// update. Dispose before either composable's onUnmounted hooks can run:
+// manual-navigation's later endManualPreview must not resume paused actions.
+onBeforeUnmount(() => {
+  disposePv();
+  manualNavigation.onHoverEnd();
+  hoveredTarget.value = null;
+  clearHint();
+  publishPreviewActive(false);
+});
 
 // ── Logic ─────────────────────────────────────────────────────────────────────
 
