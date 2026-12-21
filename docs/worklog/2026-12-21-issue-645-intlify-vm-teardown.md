@@ -120,3 +120,26 @@ integration project retains its existing concurrency. The witness now has
 `sequence.groupOrder: 1`, separating its single-worker scheduling group
 without changing the existing integration pool or worker policy. A subsequent
 full-suite run is required to verify this correction.
+
+
+## 2026-12-21 hosted verification complete
+
+**GitHub Actions:** `frontend-static-ci`, run [#512](https://github.com/KodBena/LengYue/actions/runs/50770002546), head
+`af936b3cf9e3419cc8bf7fd5a75f5b3185c8af74`, completed successfully.
+
+All steps passed:
+
+- VM User Timing regression — vmThreads.
+- VM User Timing regression — vmForks.
+- Request-counter signal contract.
+- Focused Intlify VM teardown witness: 2 files, 2 tests passed.
+- Full configured Vitest suite.
+- Typecheck.
+- Lint.
+- Production build.
+
+The focused witness verifies both sides of the contract: the continuation resumes after Vitest has stripped the first file's VM sentinel, and the message compiler still translates successfully because the Intlify dependency source contains compile-time boolean literals rather than reads from teardown-sensitive globals.
+
+The full-suite run also verifies the dedicated project's distinct `sequence.groupOrder` is compatible with the existing multi-project worker configuration.
+
+**Maintainer-local verification remains outstanding by design.** The authoring environment did not execute a local checkout. The maintainer should pull the branch and run the commands above before merging; the hosted CI result is not being represented as a substitute for that local review.
