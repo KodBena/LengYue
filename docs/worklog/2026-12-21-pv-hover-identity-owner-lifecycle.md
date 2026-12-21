@@ -60,3 +60,20 @@
 - VM User Timing checks (`vmThreads` and `vmForks`), request-counter signal contract, `vue-tsc -b`, `eslint .`, and `npm run build` all passed. Production build emitted the configured large-chunk advisory (>500 kB); it did not fail the build.
 - The PR head advanced from `aab2a67e7c810f61c9a60f47a2bc87deb084301f` to `635711555ada4eec5d3c27fd0961a5d79d710b0e` with a documentation-only worklog checkpoint. No production or test source changed after the SHA tested by run #477.
 - PR #643 was marked ready for review; GitHub reports `mergeable: true`. It remains unmerged pending review.
+
+
+### 2026-12-21 — reviewer remediation verified
+
+- Reviewer verdicts converged on a concrete lifecycle defect: `MoveSuggestions` previously cleared only the parent activation mirror on unmount, while the composables' later `onUnmounted` hooks could clear the scheduler and then resume paused manual-preview deadlines. A cycling window action could perpetually reschedule after component destruction.
+- **Type-level contract:** added `DisposedPvAnimation` to `PvPlaybackState`, exposed terminal `dispose()` on `PvAnimationController`, and added terminal `dispose()` to `PvAnimationScheduler`. Once disposed, the playback state has no manual snapshot, the controller refuses later start/stop/manual commands, and the scheduler refuses schedule/resume.
+- **Operational lapse:** the initial unmount regression asserted the parent-owned boolean only. It did not destroy the component while manual preview held paused actions, so the hook-order failure was unobserved.
+- `MoveSuggestions.vue` now calls the terminal disposal from `onBeforeUnmount`, before composable `onUnmounted` hooks, detaches manual-navigation listeners, clears the retained hover target and hint, and publishes inactive.
+- Regression witnesses added:
+  - SFC unmount while Shift/manual preview is active in window mode with `cycle: true`, followed by 5 seconds of fake time; no timers remain or reappear.
+  - Controller disposal while cycling deadlines are paused; subsequent `endManualPreview`, `startPv`, and `beginManualPreview` cannot revive state or schedule callbacks.
+  - Dedicated middle-click PV paste coverage through the stable target.
+- Also documented why `hoverResolution`'s fresh discriminated-union values require the `previewActive` transition latch.
+- Hosted [frontend-static-ci run #480](https://github.com/KodBena/LengYue/actions/runs/50730255869) completed successfully on code-bearing commit `8658229746a00afda7628c636819cbf9cfc3344c`: **348 test files passed / 3 skipped; 4,250 tests passed / 8 skipped**. The PV-hover SFC suite passed 8/8; the manual-animation suite passed 6/6; VM User Timing (both pools), request-counter contract, typecheck, lint, and production build all passed.
+- The inline review finding was answered and its GitHub review thread resolved. PR #643 remains open, ready for review, mergeable, and unmerged.
+- The #639 three-way packet/leave/scheduler interleaving obligation remains parked at #639; this PR does not claim to discharge it.
+- Restored the existing compact-visit formatter rationale in `use-move-suggestions.ts`; the formatter implementation and behaviour are unchanged.

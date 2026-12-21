@@ -24,10 +24,27 @@ import type { PvMove } from './use-pv-animation';
 
 const GTP_ALPHABET = 'ABCDEFGHJKLMNOPQRSTUVWXYZ';
 
+// Power-of-thousand contraction for the per-suggestion visit count
+// label. Raw integers like `1234567` are unreadable in the small
+// stone-overlay typography and pushed long-running ponder against
+// the limit of the disc; `1.2M` is the conventional compaction.
+// Intl.NumberFormat('en', notation: 'compact') is the standardised
+// API (Unicode CLDR, K/M/B/T suffixes for the English locale).
+// `maximumFractionDigits: 1` matches the convention "show one
+// decimal below ten of a unit, no decimal above": 12K rather than
+// 12.0K, 1.2K rather than 1.234K. Locale 'en' is hardcoded because
+// the suffix vocabulary (K/M/B) is part of the substrate's
+// visual-design contract rather than user-locale-dependent prose;
+// other locales would use different suffixes (e.g., '万' in zh)
+// which would break the disc-label aesthetic the symbol-substrate
+// optimises for.
 const _visitsCompactFormatter = new Intl.NumberFormat('en', {
   notation: 'compact',
   maximumFractionDigits: 1,
 });
+// Exported: `BoardDeltaAnnotation.vue` (the delta+visits board overlay,
+// wiki Wanted #7) reuses this for its own visit-count label rather than
+// duplicating the Intl.NumberFormat setup.
 
 export function formatVisitsCompact(visits: number): string {
   return _visitsCompactFormatter.format(visits);
