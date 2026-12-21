@@ -44,20 +44,38 @@ export function filterToExpandedSubtree(
     const node = nodes[nodeId];
     if (!node) return;
 
-    const visibleChildren = node.children.filter(
-      (childId, index) => index === 0 || isBranchRevealed(nodeId, childId),
-    );
-    result[nodeId] = visibleChildren.length === node.children.length
+    const children = node.children;
+    // Mainline-only nodes need no predicate checks or child-array allocation.
+    if (children.length <= 1) {
+      result[nodeId] = node;
+      for (const childId of children) visit(childId);
+      return;
+    }
+
+    // Preserve the original child array when every variation edge is visible.
+    // Allocate a pruned array only when the first hidden edge is encountered;
+    // this avoids one filter result per node on long mainline paths.
+    let visibleChildren: NodeId[] | null = null;
+    for (let index = 1; index < children.length; index++) {
+      const childId = children[index];
+      if (isBranchRevealed(nodeId, childId)) {
+        visibleChildren?.push(childId);
+      } else if (visibleChildren === null) {
+        visibleChildren = children.slice(0, index);
+      }
+    }
+
+    const childrenToVisit = visibleChildren ?? children;
+    result[nodeId] = visibleChildren === null
       ? node
       : { ...node, children: visibleChildren };
 
-    for (const childId of visibleChildren) visit(childId);
+    for (const childId of childrenToVisit) visit(childId);
   }
 
   visit(rootId);
   return result;
 }
-
 /**
  * A persistent per-depth occupancy profile. Each level contains the exact
  * occupied tracks at that depth; the linked tail lets a single-child
