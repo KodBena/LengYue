@@ -10,8 +10,28 @@
  * License: Public Domain (The Unlicense)
  */
 
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { afterAll, describe, it, expect, beforeEach, vi } from 'vitest';
 import { computed, ref } from 'vue';
+
+const nncacheInfoMessages: string[] = [];
+const originalConsoleInfo = console.info.bind(console);
+const nncacheInfoSpy = vi.spyOn(console, 'info').mockImplementation((...args) => {
+  if (typeof args[0] === 'string' && args[0].startsWith('[nncache-session]')) {
+    nncacheInfoMessages.push(args[0]);
+    return;
+  }
+  originalConsoleInfo(...args);
+});
+
+afterAll(() => {
+  nncacheInfoSpy.mockRestore();
+  const expected = [
+    ...Array.from({ length: 14 }, () => '[nncache-session] attached'),
+    '[nncache-session] detached (discarded undumped work)',
+    ...Array.from({ length: 3 }, () => '[nncache-session] dumped + detached (discarded post-dump admission-refused entries)'),
+  ];
+  expect([...nncacheInfoMessages].sort()).toEqual(expected.sort());
+});
 
 // ── Fakes (hoisted per Vitest's vi.mock contract; see tests/CLAUDE.md) ───────
 
@@ -215,8 +235,6 @@ describe('nncache-session: transition', () => {
       .mockResolvedValueOnce(okActionResponse({ discardedUndumpedEntries: 1 })) // detach ok (discard)
       .mockResolvedValueOnce(okActionResponse()); // attach ok
 
-    const infoSpy = vi.spyOn(console, 'info').mockImplementation(() => {});
-
     await transition('card-6');
 
     const detachQuery = fakeAnalysisService.sendActionCommand.mock.calls[1]?.[0] as Record<string, unknown>;
@@ -225,11 +243,8 @@ describe('nncache-session: transition', () => {
     expect(activeAttachedContext.value).toBe('alice.card-6');
     expect(nncacheEnabled.value).toBe(true);
     expect(nncacheStatus.value).toBe('attached');
-    expect(infoSpy.mock.calls.some(
-      call => typeof call[0] === 'string' && call[0].includes('discarded post-dump admission-refused entries'),
-    )).toBe(true);
-
-    infoSpy.mockRestore();
+    // The test-file diagnostic manifest asserts the corresponding success
+    // telemetry (including the dump/detach event) without printing it.
   });
 
   it('a refused dump aborts the transition, surfaces the refusal, and leaves the OLD context attached (no attach attempted, never left half-tracked)', async () => {
