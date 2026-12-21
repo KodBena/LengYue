@@ -44,7 +44,7 @@
  *
  * License: Public Domain (The Unlicense)
  */
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll, beforeEach, onTestFinished } from 'vitest';
 import { mount } from '@vue/test-utils';
 import { i18n } from '../../src/i18n';
 import { store, resetWorkspace } from '../../src/store';
@@ -55,24 +55,38 @@ import { useSettingsSubTab } from '../../src/composables/chrome/useSettingsSubTa
 
 let restoreCodeMirrorGeometry: (() => void) | undefined;
 
+function mountOwned<T extends ReturnType<typeof mount>>(component: Parameters<typeof mount>[0]): T {
+  const wrapper = mount(component, { global: { plugins: [i18n] } }) as T;
+  onTestFinished(() => wrapper.unmount());
+  return wrapper;
+}
+
 function resetSharedSubTab() {
   useSettingsSubTab().activeSettingsSubTab.value = 'session';
 }
 
-beforeEach(() => {
-  resetWorkspace();
-  resetSharedSubTab();
+beforeAll(() => {
   restoreCodeMirrorGeometry = installCodeMirrorJSDOMRangeGeometry();
 });
 
-afterEach(() => {
+afterAll(async () => {
+  // CodeMirror schedules DOM measurements through animation frames. Keep
+  // the Range capability alive until all test-owned wrappers have unmounted
+  // and those already-queued measurement callbacks have drained.
+  await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
+  await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
   restoreCodeMirrorGeometry?.();
   restoreCodeMirrorGeometry = undefined;
 });
 
+beforeEach(() => {
+  resetWorkspace();
+  resetSharedSubTab();
+});
+
 describe('SettingsSubstrip.vue — the flow-wrap-capable strip', () => {
   it('renders a role="tablist" with all six sub-tab labels, wrap-capable, no body', () => {
-    const wrapper = mount(SettingsSubstrip, { global: { plugins: [i18n] } });
+    const wrapper = mountOwned(SettingsSubstrip);
     const tablist = wrapper.find('[role="tablist"]');
     expect(tablist.exists()).toBe(true);
     expect(tablist.classes()).toContain('tab-header--wrap');
@@ -91,7 +105,7 @@ describe('SettingsSubstrip.vue — the flow-wrap-capable strip', () => {
 
 describe('SettingsPane.vue — the six sub-tab bodies', () => {
   it('renders a .tab-body with the default (session) pane visible, no role="tablist" of its own', () => {
-    const wrapper = mount(SettingsPane, { global: { plugins: [i18n] } });
+    const wrapper = mountOwned(SettingsPane);
     expect(wrapper.find('.tab-body').exists()).toBe(true);
     expect(wrapper.find('[role="tablist"]').exists()).toBe(false);
     expect(wrapper.find('#session-theme-select').exists()).toBe(true);
@@ -114,6 +128,10 @@ describe('Active sub-tab is shared between the two separately-mounted instances'
     const pane = mount(SettingsPane, {
       attachTo: document.body,
       global: { plugins: [i18n] },
+    });
+    onTestFinished(() => {
+      strip.unmount();
+      pane.unmount();
     });
 
     try {
