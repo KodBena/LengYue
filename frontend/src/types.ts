@@ -127,7 +127,6 @@ export type {
 // ── Game domain (Go value objects, game-tree state, game-coupled brands) ──────
 export type {
   NodeId,
-  BranchKey,
   SpriteKey,
   ColorMoveIndex,
   PlyIndex,
