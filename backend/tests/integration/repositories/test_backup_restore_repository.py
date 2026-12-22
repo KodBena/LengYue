@@ -29,6 +29,16 @@ from domain.backup_archive import (
     WorkspaceDocumentSnapshot,
     WorkspaceUnitMetadata,
 )
+from domain.backup_restore import (
+    LoadedArchiveUnits,
+    LoadedCardsUnit,
+    LoadedLibraryUnit,
+    LoadedWorkspaceUnit,
+    ValidatedCardsUnit,
+    ValidatedLibraryUnit,
+    ValidatedWorkspaceUnit,
+    validate_archive_units,
+)
 from repositories.backup_restore_repository import (
     LibraryRootRestorePlan,
     LibraryRootRestorePolicy,
@@ -44,7 +54,10 @@ from repositories.backup_restore_repository import (
     restore_transaction,
     restore_workspace,
 )
-from repositories.workspace_document_contract_repository import active_workspace_document_key
+from repositories.workspace_document_contract_repository import (
+    active_workspace_document_key,
+    load_workspace_document_contract,
+)
 
 pytestmark = pytest.mark.integration
 
@@ -181,6 +194,44 @@ def _library_snapshot(
     )
 
 
+
+def _validated_cards(
+    snapshots: list[CardSnapshot], *, next_ordinal: int,
+) -> ValidatedCardsUnit:
+    result = validate_archive_units(
+        LoadedArchiveUnits(cards=LoadedCardsUnit(
+            tuple(snapshots), CardsUnitMetadata(next_card_ordinal=next_ordinal),
+        )),
+        workspace_contract=load_workspace_document_contract(),
+    )
+    return result.require_cards()
+
+
+def _validated_library(
+    snapshots: list[LibrarySnapshot], *, next_ordinal: int,
+) -> ValidatedLibraryUnit:
+    result = validate_archive_units(
+        LoadedArchiveUnits(library=LoadedLibraryUnit(
+            tuple(snapshots), LibraryUnitMetadata(next_game_ordinal=next_ordinal),
+        )),
+        workspace_contract=load_workspace_document_contract(),
+    )
+    return result.require_library()
+
+
+def _validated_workspace(
+    snapshots: list[WorkspaceDocumentSnapshot], *, card_public_ids: tuple[UUID, ...],
+) -> ValidatedWorkspaceUnit:
+    result = validate_archive_units(
+        LoadedArchiveUnits(workspace=LoadedWorkspaceUnit(
+            tuple(snapshots),
+            WorkspaceUnitMetadata(card_public_ids=card_public_ids),
+        )),
+        workspace_contract=load_workspace_document_contract(),
+    )
+    return result.require_workspace()
+
+
 async def _source_state(
     session: AsyncSession, public_id: UUID,
 ) -> tuple[int | None, int | None]:
@@ -228,6 +279,7 @@ async def test_cards_only_restore_refuses_missing_library_root_before_delete(
     incoming = [_card_snapshot(
         public_id=uuid4(), client_game_id=missing_game_id,
     )]
+    validated_incoming = _validated_cards(incoming, next_ordinal=1)
     await async_session.commit()
 
     async with restore_transaction(async_session) as restore_session:
@@ -235,7 +287,7 @@ async def test_cards_only_restore_refuses_missing_library_root_before_delete(
             await preflight_archived_library_roots(
                 restore_session,
                 user_id,
-                incoming,
+                validated_incoming,
                 policy=LibraryRootRestorePolicy.REQUIRE_MATCHING_LIBRARY,
             )
 
@@ -256,14 +308,13 @@ async def test_cards_only_restore_refuses_missing_library_root_before_delete(
         plan = await preflight_archived_library_roots(
             restore_session,
             user_id,
-            incoming,
+            validated_incoming,
             policy=LibraryRootRestorePolicy.ALLOW_DETACHMENT,
         )
         await restore_cards(
             restore_session,
             user_id,
-            incoming,
-            CardsUnitMetadata(next_card_ordinal=1),
+            validated_incoming,
             workspace_is_being_restored=True,
             library_root_plan=plan,
         )
@@ -309,6 +360,9 @@ async def test_library_only_restore_requires_override_and_detaches_only_missing_
         display_ordinal=2,
     )
     incoming_library = [_library_snapshot(client_game_id=retained_game_id)]
+    validated_incoming_library = _validated_library(
+        incoming_library, next_ordinal=1,
+    )
     await async_session.commit()
 
     async with restore_transaction(async_session) as restore_session:
@@ -316,7 +370,7 @@ async def test_library_only_restore_requires_override_and_detaches_only_missing_
             await preflight_existing_library_roots(
                 restore_session,
                 user_id,
-                incoming_library,
+                validated_incoming_library,
                 policy=LibraryRootRestorePolicy.REQUIRE_MATCHING_LIBRARY,
             )
 
@@ -333,14 +387,13 @@ async def test_library_only_restore_requires_override_and_detaches_only_missing_
         plan = await preflight_existing_library_roots(
             restore_session,
             user_id,
-            incoming_library,
+            validated_incoming_library,
             policy=LibraryRootRestorePolicy.ALLOW_DETACHMENT,
         )
         await restore_library(
             restore_session,
             user_id,
-            incoming_library,
-            LibraryUnitMetadata(next_game_ordinal=1),
+            validated_incoming_library,
             card_mode=PreserveExistingCards(plan),
         )
 
@@ -383,16 +436,22 @@ async def test_cards_and_library_restore_uses_replacement_library_identity_map(
         public_id=uuid4(), client_game_id=replacement_game_id,
     )]
     incoming_library = [_library_snapshot(client_game_id=replacement_game_id)]
+    validated_incoming_cards = _validated_cards(
+        incoming_cards, next_ordinal=1,
+    )
+    validated_incoming_library = _validated_library(
+        incoming_library, next_ordinal=1,
+    )
 
     with pytest.raises(ValueError, match="allow-detached-library-roots"):
         build_library_root_restore_plan(
-            archive_library_root_references(incoming_cards),
+            archive_library_root_references(validated_incoming_cards),
             (),
             policy=LibraryRootRestorePolicy.REQUIRE_MATCHING_LIBRARY,
         )
 
     plan = build_library_root_restore_plan(
-        archive_library_root_references(incoming_cards),
+        archive_library_root_references(validated_incoming_cards),
         (item.client_game_id for item in incoming_library),
         policy=LibraryRootRestorePolicy.REQUIRE_MATCHING_LIBRARY,
     )
@@ -404,15 +463,13 @@ async def test_cards_and_library_restore_uses_replacement_library_identity_map(
         await restore_library(
             restore_session,
             user_id,
-            incoming_library,
-            LibraryUnitMetadata(next_game_ordinal=1),
+            validated_incoming_library,
             card_mode=ReplaceCardsFromArchive(),
         )
         await restore_cards(
             restore_session,
             user_id,
-            incoming_cards,
-            CardsUnitMetadata(next_card_ordinal=1),
+            validated_incoming_cards,
             workspace_is_being_restored=True,
             library_root_plan=plan,
         )
@@ -435,10 +492,11 @@ async def test_explicit_archive_detached_root_is_not_a_missing_library_reference
 ) -> None:
     user_id = await _seed_user(async_session)
     incoming = [_detached_card_snapshot(public_id=uuid4())]
-    assert archive_library_root_references(incoming) == ()
+    validated_incoming = _validated_cards(incoming, next_ordinal=1)
+    assert archive_library_root_references(validated_incoming) == ()
 
     plan = build_library_root_restore_plan(
-        archive_library_root_references(incoming),
+        archive_library_root_references(validated_incoming),
         (),
         policy=LibraryRootRestorePolicy.REQUIRE_MATCHING_LIBRARY,
     )
@@ -448,8 +506,7 @@ async def test_explicit_archive_detached_root_is_not_a_missing_library_reference
         await restore_cards(
             restore_session,
             user_id,
-            incoming,
-            CardsUnitMetadata(next_card_ordinal=1),
+            validated_incoming,
             workspace_is_being_restored=True,
             library_root_plan=plan,
         )
@@ -504,6 +561,9 @@ async def test_workspace_only_restore_refuses_missing_target_card_before_deletin
         ),
     ]
     metadata = WorkspaceUnitMetadata(card_public_ids=(missing_public_id,))
+    validated_documents = _validated_workspace(
+        incoming_documents, card_public_ids=(missing_public_id,),
+    )
 
     # Workspace-only restore resolves stable UUIDs against the target tenant
     # before deleting any current document. The target has no matching Card.
@@ -512,8 +572,7 @@ async def test_workspace_only_restore_refuses_missing_target_card_before_deletin
             await restore_workspace(
                 restore_session,
                 user_id,
-                incoming_documents,
-                metadata,
+                validated_documents,
             )
 
     after = (
@@ -594,6 +653,7 @@ async def test_restore_snapshot_rejects_cross_tenant_dependant_created_after_pre
             create_cross_tenant_dependant_after_preflight,
         )
         incoming = [_detached_card_snapshot(public_id=replacement_public_id)]
+        validated_incoming = _validated_cards(incoming, next_ordinal=1)
         empty_library_plan = build_library_root_restore_plan(
             (),
             (),
@@ -609,8 +669,7 @@ async def test_restore_snapshot_rejects_cross_tenant_dependant_created_after_pre
                     await restore_cards(
                         snapshot_session,
                         target_user_id,
-                        incoming,
-                        CardsUnitMetadata(next_card_ordinal=1),
+                        validated_incoming,
                         workspace_is_being_restored=True,
                         library_root_plan=empty_library_plan,
                     )
