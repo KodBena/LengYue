@@ -123,3 +123,14 @@ then `pytest` for the full backend suite. Keep PR #676 draft and #678 open until
 - Cherry-picked 317424c8 (now 6a2ede13) and 8c6b88b0 (now 89354df8) onto the unsquashed history without conflicts, and restored the executable bit in f669ed50. The tree at f669ed50 is identical to 8c6b88b0.
 - A push of a backup tag for 8c6b88b0 was refused with HTTP 403. The force-push to -pr has not been done at the time of this entry.
 - No tests were run.
+
+
+### 2026-12-22 — Section A verification and branch-history restoration
+
+- The maintainer ran the focused Section A command from `backend/`:
+  `pytest tests/integration/repositories/test_backup_export_repository.py tests/integration/test_database_connection_policy.py tests/unit/domain/test_backup_archive.py`
+  Result: all tests passed.
+- The maintainer then ran the full backend suite with `pytest`. Result: all tests passed, with 1 xfail and 4 warnings. The xfail is not a failure. The warning details have not been supplied in this record, so their disposition remains unclassified rather than presumed benign.
+- The Section A verification gate is therefore satisfied by maintainer-run execution. The code and test witnesses for A1–A3 have passed both focused and full-suite execution.
+- **History correction:** the maintainer reports that the PR head had been made to point at a squashed history, contrary to the append-only history rule. The branch was corrected so the PR again points at the branch history with the Section A commits carried on it. The current PR head observed after this correction is `2dfc46e4a7c3503ee9835c0c2e2979b47b06417c` (112 commits). This is a history-integrity correction, not a content change to Section A.
+- PR #676 remains draft pending the remaining concordance subsections and review; #678 remains open as the permanent GDC tracker. Do not close the GDC when its concrete witness is merged.
