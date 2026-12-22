@@ -497,3 +497,9 @@ When Cards and Library are both selected, the adapter now restores Library first
 - The full configured Vitest suite failed on the same two known baseline tests: `tests/integration/BoardTab-close-guard.test.ts` at line 204 and `tests/unit/engine/util.test.ts` at line 348. Run output: **4,276 passed, 2 failed, 8 skipped**. Lint and production build were skipped after the full-suite failure.
 - **C2 compile-time parity gate: verified in CI. C2 overall: still pending maintainer verification.** The compile-time schema/path contract is now enforced and has passed. The full frontend CI workflow remains red on the two unrelated baseline tests, and C2's focused/full backend tests plus local lint/build have not yet been reported.
 - This addendum supersedes the earlier "typecheck verification pending" status only for the CI typecheck/path-parity gate; the remaining C2 gates stay open.
+
+### 2026-12-22 — C2 maintainer verification complete
+
+- The maintainer reports that all C2-focused and full test commands passed against the implementation at PR head `bf27fca62e8c939bc7aef322847a9187cec38e57`.
+- The previously established frontend and backend baseline conditions remain unchanged. The two known frontend Vitest failures remain classified as pre-existing baseline failures; the backend suite remains at **1 xfail and 4 warnings**. No baseline test, expected failure, or warning was altered or suppressed as part of C2.
+- This maintainer report completes C2's pending verification gate. C1 and C2 are complete; C3–C6 and D–G remain open.
