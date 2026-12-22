@@ -38,6 +38,8 @@ from domain.backup_archive import (
     WorkspaceDocumentSnapshot,
     WorkspaceUnitMetadata,
     remap_workspace_card_ids,
+    workspace_card_public_id_references,
+    restore_workspace_card_ids,
     workspace_card_id_references,
 )
 
@@ -176,10 +178,6 @@ async def restore_cards(
         resolved.update(path)
     if len({item.display_ordinal for item in snapshots}) != len(snapshots):
         raise ValueError("Cards unit contains duplicate display ordinals")
-    source_database_ids = {item.source_database_id for item in snapshots}
-    if len(source_database_ids) != len(snapshots):
-        raise ValueError("Cards unit contains duplicate source database IDs")
-
     # When Workspace is not selected, its live numeric CardIds still need
     # rebinding before replacement of Cards. Preflight every reference before
     # deleting anything, so missing cards cannot silently point elsewhere.
@@ -419,9 +417,6 @@ async def restore_workspace(
     if len(keys) != len(snapshots):
         raise ValueError("Workspace unit contains duplicate document keys")
 
-    source_id_to_public_id = {
-        item.source_database_id: item.public_id for item in metadata.card_identities
-    }
     target_rows = (await session.execute(
         select(card.c.id, card.c.public_id).where(card.c.user_id == user_id)
     )).all()
@@ -429,19 +424,32 @@ async def restore_workspace(
     if len(target_public_id_to_id) != len(target_rows):
         raise ValueError("target tenant contains duplicate stable card public IDs")
 
-    # Validate and remap every document before deleting any current row.
-    # Only the active GlobalStore document owns numeric CardIds; other
-    # documents remain opaque and are copied as-is.
+    # Validate and translate every document before deleting any current row.
+    # The archive's active GlobalStore uses stable UUID strings; only this
+    # restore boundary turns them back into the target tenant's CardIds.
+    expected_public_ids = set(metadata.card_public_ids)
     remapped: list[tuple[WorkspaceDocumentSnapshot, dict]] = []
     for item in snapshots:
         data = item.data
         if item.key == ACTIVE_WORKSPACE_DOCUMENT_KEY:
-            remapped_data = remap_workspace_card_ids(
-                data, source_id_to_public_id, target_public_id_to_id,
+            actual_public_ids = set(workspace_card_public_id_references(data))
+            if actual_public_ids != expected_public_ids:
+                raise ValueError(
+                    "Workspace metadata and active document card identities differ; "
+                    f"metadata-only={sorted(map(str, expected_public_ids - actual_public_ids))[:10]}, "
+                    f"document-only={sorted(map(str, actual_public_ids - expected_public_ids))[:10]}"
+                )
+            remapped_data = restore_workspace_card_ids(
+                data, target_public_id_to_id,
             )
         else:
             remapped_data = data
         remapped.append((item, remapped_data))
+
+    if not any(item.key == ACTIVE_WORKSPACE_DOCUMENT_KEY for item in snapshots) and expected_public_ids:
+        raise ValueError(
+            "Workspace metadata carries card identities but the active workspace document is absent"
+        )
 
     await session.execute(delete(documents).where(documents.c.user_id == user_id))
     for item, data in remapped:
