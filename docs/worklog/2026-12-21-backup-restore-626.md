@@ -520,3 +520,9 @@ When Cards and Library are both selected, the adapter now restores Library first
   pytest
   ```
   Report results against PR head `5e0f0270f0f59223551c17664c71e5658babbc40`. The focused archive/export/restore set and the full backend suite must pass before C3 is maintainer-verified. The previously established backend baseline remains 1 xfail and 4 warnings; the two existing frontend baseline failures are unchanged. No baseline is suppressed or modified by this subsection.
+
+### 2026-12-22 — C3 maintainer verification complete
+
+- The maintainer reports that the C3-focused archive/export/restore test set and the full backend suite passed against the C3 implementation on PR head `72c1171b3fd9f4224f71cddfa6c96e47ab647076`.
+- The result is the established backend baseline: **1 xfail and 4 warnings**, with no new failures. The existing xfail and warnings remain unchanged and unsuppressed.
+- C3/S3's verification gate is satisfied. C1–C3 are complete; C4–C6 and D–G remain open.
