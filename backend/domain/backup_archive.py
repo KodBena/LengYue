@@ -415,6 +415,33 @@ def remap_workspace_card_ids(
 
 
 
+class StaleWorkspaceCardReferenceError(ValueError):
+    """A persisted Workspace CardId does not identify a Card in this tenant.
+
+    Keep the integrity refusal typed and carry the precise document path so
+    the export boundary can explain the failure without guessing which
+    Workspace reference needs repair.
+    """
+
+    def __init__(self, card_id: int, location: str) -> None:
+        self.card_id = card_id
+        self.location = location
+        super().__init__(
+            f"workspace CardId {card_id} at {location} has no card identity "
+            "in this tenant; refusing to write an incomplete backup. "
+            "Repair the active Workspace document: remove this reference if "
+            "the Card was deleted intentionally, or restore/create the intended "
+            "Card in this tenant and update the reference to that Card's ID. "
+            "The affected reference fields are boards[*].sourceCardId and "
+            "session.reviews[*].queue / grindReviewedCardIds / "
+            "grindPendingCardIds. Save the Workspace and retry the export. "
+            "Do not substitute an unrelated numeric CardId. To back up the "
+            "other units while repairing Workspace, run from backend/: "
+            "python scripts/backup_restore.py export --unit cards --unit "
+            "library --unit analysis (this deliberately excludes Workspace)."
+        )
+
+
 def archive_workspace_card_ids(
     data: dict[str, Any],
     source_database_id_to_public_id: Mapping[int, UUID],
@@ -430,9 +457,7 @@ def archive_workspace_card_ids(
             )
         stable_id = source_database_id_to_public_id.get(value)
         if stable_id is None:
-            raise ValueError(
-                f"workspace CardId {value} at {location} has no card identity"
-            )
+            raise StaleWorkspaceCardReferenceError(value, location)
         referenced.append(stable_id)
         return str(stable_id)
 
