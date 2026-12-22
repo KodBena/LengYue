@@ -179,10 +179,11 @@ class Database:
         echo: passes through to create_async_engine; keep False in
             production (controlled via config.SQL_ECHO at the call site).
 
-        For SQLite URIs, always applies busy timeout and WAL/NORMAL.
-        Foreign-key enforcement is selected by a named policy at the
-        migration boundary; request-serving connections use
-        APPLICATION_SQLITE_POLICY. Non-SQLite URIs ignore this policy.
+        For SQLite URIs, always applies the busy timeout and WAL/NORMAL.
+        Application connections always enforce foreign keys. Alembic uses
+        a separate runner whose FK-off connection is not exposed and whose
+        complete migration sequence is checked before the transaction commits.
+        Non-SQLite URIs ignore the SQLite-specific settings.
         """
         engine, _ = _create_database_engine(
             uri,
