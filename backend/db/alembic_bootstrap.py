@@ -313,16 +313,17 @@ async def _run_alembic_sequence(
     migration_database = AlembicDatabase.from_uri(
         engine.url.render_as_string(hide_password=False)
     )
-    try:
-        def run_commands(connection: Connection) -> None:
-            cfg.attributes["connection"] = connection
-            try:
-                if stamp_revision is not None:
-                    command.stamp(cfg, stamp_revision)
-                command.upgrade(cfg, "head")
-            finally:
-                cfg.attributes.pop("connection", None)
 
+    def run_commands(connection: Connection) -> None:
+        cfg.attributes["connection"] = connection
+        try:
+            if stamp_revision is not None:
+                command.stamp(cfg, stamp_revision)
+            command.upgrade(cfg, "head")
+        finally:
+            cfg.attributes.pop("connection", None)
+
+    try:
         await migration_database.run_alembic(run_commands)
     finally:
         await migration_database.dispose()
