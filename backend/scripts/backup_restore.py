@@ -182,6 +182,8 @@ async def export_archive(
                 workspace_metadata: WorkspaceUnitMetadata | None = None
                 card_metadata = CardsUnitMetadata(next_card_ordinal=0)
                 library_metadata = LibraryUnitMetadata(next_game_ordinal=0)
+                analysis_snapshots: list[AnalysisBundleSnapshot] = []
+                payload_entries: list[ArchiveEntry] = []
                 if "cards" in selected:
                     cards, card_metadata = await export_cards(session, user_id)
                 if "library" in selected:
@@ -274,8 +276,6 @@ async def export_archive(
                             )
 
                         if "analysis" in selected:
-                            analysis_snapshots: list[AnalysisBundleSnapshot] = []
-                            payload_entries: list[ArchiveEntry] = []
                             async for snapshot, payload in stream_analysis(
                                 session, user_id
                             ):
@@ -297,6 +297,11 @@ async def export_archive(
                                 state="excluded", reason="not-selected",
                             )
 
+                        _validate_loaded_units(
+                            selected, cards, card_metadata, library,
+                            library_metadata, workspace, workspace_metadata,
+                            analysis_snapshots,
+                        )
                         manifest = BackupManifest(
                             archive_format="lengyue.study-backup",
                             archive_version=1,
