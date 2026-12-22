@@ -178,10 +178,10 @@ The intended recovery sequence is therefore:
    debounced Workspace PUT and overwrite the restored document.
 2. Inspect the archive and read its producer commit.
 3. Check out that commit in a clean working tree.
-3. Bring the target installation up using that checkout's normal
+4. Bring the target installation up using that checkout's normal
    startup/migration procedure.
-4. Restore the archive into the intended tenant.
-5. Resume study on that matching code/data pair.
+5. Restore the archive into the intended tenant.
+6. Resume study on that matching code/data pair.
 
 If the live database has already been migrated past the archive's backend
 revision, do not attempt a schema downgrade. Create a fresh database using
