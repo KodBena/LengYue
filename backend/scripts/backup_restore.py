@@ -50,7 +50,7 @@ from domain.backup_archive import (
     UnitState,
     WorkspaceDocumentSnapshot,
     WorkspaceUnitMetadata,
-    workspace_card_id_references,
+    workspace_card_public_id_references,
 )
 from repositories.backup_export_repository import (
     export_cards,
@@ -481,12 +481,6 @@ def _validate_loaded_units(
         keys = {item.key for item in workspace}
         if len(keys) != len(workspace):
             raise ValueError("Workspace unit contains duplicate document keys")
-        source_ids = {
-            item.source_database_id: item.public_id
-            for item in workspace_metadata.card_identities
-        }
-        if len(source_ids) != len(workspace_metadata.card_identities):
-            raise ValueError("Workspace metadata contains duplicate source database IDs")
         active_document = next(
             (
                 document for document in workspace
@@ -495,23 +489,24 @@ def _validate_loaded_units(
             None,
         )
         references = (
-            set(workspace_card_id_references(active_document.data))
+            set(workspace_card_public_id_references(active_document.data))
             if active_document is not None
             else set()
         )
-        missing_identities = references - source_ids.keys()
-        if missing_identities:
+        metadata_public_ids = set(workspace_metadata.card_public_ids)
+        if references != metadata_public_ids:
             raise ValueError(
-                "Workspace references CardIds absent from its identity metadata: "
-                f"{sorted(missing_identities)[:10]}"
+                "Workspace metadata and active document card identities differ; "
+                f"metadata-only={sorted(map(str, metadata_public_ids - references))[:10]}, "
+                f"document-only={sorted(map(str, references - metadata_public_ids))[:10]}"
             )
         if "cards" in selected:
-            card_identities = {
-                item.source_database_id: item.public_id for item in cards
-            }
-            if card_identities != source_ids:
+            card_public_ids = {item.public_id for item in cards}
+            missing_cards = references - card_public_ids
+            if missing_cards:
                 raise ValueError(
-                    "Cards and Workspace units disagree on their source card identities"
+                    "Workspace references cards absent from the included Cards unit: "
+                    f"{sorted(map(str, missing_cards))[:10]}"
                 )
 
     if "analysis" in selected:
