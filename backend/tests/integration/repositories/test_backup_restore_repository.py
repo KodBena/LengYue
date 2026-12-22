@@ -1,0 +1,412 @@
+"""Restore adapter integration tests for stable Library-root lineage."""
+
+from __future__ import annotations
+
+from uuid import UUID, uuid4
+
+import pytest
+from sqlalchemy import insert, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from db.schema import card, card_source, game_source, users
+from domain.backup_archive import (
+    CardSnapshot,
+    CardsUnitMetadata,
+    DetachedRootSource,
+    LibraryRootSource,
+    LibrarySnapshot,
+    LibraryUnitMetadata,
+)
+from repositories.backup_restore_repository import (
+    LibraryRootRestorePolicy,
+    archive_library_root_references,
+    build_library_root_restore_plan,
+    preflight_archived_library_roots,
+    preflight_existing_library_roots,
+    restore_cards,
+    restore_library,
+)
+
+pytestmark = pytest.mark.integration
+
+
+async def _seed_user(session: AsyncSession) -> int:
+    result = await session.execute(
+        insert(users)
+        .values(username=f"restore-{uuid4().hex}", has_password=False)
+        .returning(users.c.id)
+    )
+    return int(result.scalar_one())
+
+
+async def _seed_game(
+    session: AsyncSession,
+    *,
+    user_id: int,
+    client_game_id: UUID,
+    display_ordinal: int,
+) -> int:
+    result = await session.execute(
+        insert(game_source)
+        .values(
+            user_id=user_id,
+            client_game_id=client_game_id,
+            display_ordinal=display_ordinal,
+        )
+        .returning(game_source.c.id)
+    )
+    return int(result.scalar_one())
+
+
+async def _seed_card_with_library_root(
+    session: AsyncSession,
+    *,
+    user_id: int,
+    public_id: UUID,
+    game_source_id: int,
+    display_ordinal: int,
+) -> int:
+    result = await session.execute(
+        insert(card)
+        .values(
+            num_moves=5,
+            alpha=3.0,
+            beta=3.0,
+            t=1.0,
+            user_id=user_id,
+            public_id=public_id,
+            display_ordinal=display_ordinal,
+        )
+        .returning(card.c.id)
+    )
+    card_id = int(result.scalar_one())
+    await session.execute(
+        insert(card_source).values(
+            card_id=card_id,
+            game_source_id=game_source_id,
+            is_primary_source=True,
+        )
+    )
+    return card_id
+
+
+def _card_snapshot(
+    *,
+    public_id: UUID,
+    client_game_id: UUID,
+    display_ordinal: int = 1,
+) -> CardSnapshot:
+    return CardSnapshot(
+        public_id=public_id,
+        num_moves=5,
+        alpha=3.0,
+        beta=3.0,
+        t=1.0,
+        last_reviewed_at=None,
+        num_reviews=0,
+        suspended=False,
+        creation_date=None,
+        grading_parameter=None,
+        position=None,
+        display_ordinal=display_ordinal,
+        source=LibraryRootSource(
+            kind="library_root",
+            client_game_id=client_game_id,
+            is_primary_source=True,
+            created_at=None,
+        ),
+        tags=(),
+    )
+
+
+def _detached_card_snapshot(*, public_id: UUID) -> CardSnapshot:
+    return CardSnapshot(
+        public_id=public_id,
+        num_moves=5,
+        alpha=3.0,
+        beta=3.0,
+        t=1.0,
+        last_reviewed_at=None,
+        num_reviews=0,
+        suspended=False,
+        creation_date=None,
+        grading_parameter=None,
+        position=None,
+        display_ordinal=1,
+        source=DetachedRootSource(
+            kind="detached_root",
+            is_primary_source=True,
+            created_at=None,
+        ),
+        tags=(),
+    )
+
+
+def _library_snapshot(
+    *, client_game_id: UUID, display_ordinal: int = 1,
+) -> LibrarySnapshot:
+    return LibrarySnapshot(
+        client_game_id=client_game_id,
+        position=None,
+        player_white=None,
+        player_black=None,
+        raw_content=None,
+        description=None,
+        created_at=None,
+        date=None,
+        result=None,
+        ruleset=None,
+        board_size=None,
+        metadata_extra=None,
+        display_ordinal=display_ordinal,
+    )
+
+
+async def _source_state(
+    session: AsyncSession, public_id: UUID,
+) -> tuple[int | None, int | None]:
+    row = (await session.execute(
+        select(card_source.c.card_source_id, card_source.c.game_source_id)
+        .select_from(card_source.join(card, card_source.c.card_id == card.c.id))
+        .where(card.c.public_id == public_id)
+    )).one()
+    return row.card_source_id, row.game_source_id
+
+
+async def test_cards_only_restore_refuses_missing_library_root_before_delete(
+    async_session: AsyncSession,
+) -> None:
+    user_id = await _seed_user(async_session)
+    existing_game_id = uuid4()
+    existing_game_pk = await _seed_game(
+        async_session,
+        user_id=user_id,
+        client_game_id=existing_game_id,
+        display_ordinal=1,
+    )
+    existing_card_public_id = uuid4()
+    await _seed_card_with_library_root(
+        async_session,
+        user_id=user_id,
+        public_id=existing_card_public_id,
+        game_source_id=existing_game_pk,
+        display_ordinal=1,
+    )
+
+    missing_game_id = uuid4()
+    incoming = [_card_snapshot(
+        public_id=uuid4(), client_game_id=missing_game_id,
+    )]
+
+    with pytest.raises(ValueError, match="allow-detached-library-roots"):
+        await preflight_archived_library_roots(
+            async_session,
+            user_id,
+            incoming,
+            policy=LibraryRootRestorePolicy.REQUIRE_MATCHING_LIBRARY,
+        )
+
+    # The refusing preflight is read-only: the current card and game survive.
+    assert await async_session.scalar(
+        select(card.c.id).where(
+            card.c.user_id == user_id,
+            card.c.public_id == existing_card_public_id,
+        )
+    ) is not None
+    assert await async_session.scalar(
+        select(game_source.c.id).where(
+            game_source.c.user_id == user_id,
+            game_source.c.client_game_id == existing_game_id,
+        )
+    ) is not None
+
+    plan = await preflight_archived_library_roots(
+        async_session,
+        user_id,
+        incoming,
+        policy=LibraryRootRestorePolicy.ALLOW_DETACHMENT,
+    )
+    await restore_cards(
+        async_session,
+        user_id,
+        incoming,
+        CardsUnitMetadata(next_card_ordinal=1),
+        workspace_is_being_restored=True,
+        library_root_plan=plan,
+    )
+
+    _, restored_game_source_id = await _source_state(
+        async_session, incoming[0].public_id,
+    )
+    assert restored_game_source_id is None
+
+
+async def test_library_only_restore_requires_override_and_detaches_only_missing_roots(
+    async_session: AsyncSession,
+) -> None:
+    user_id = await _seed_user(async_session)
+    retained_game_id = uuid4()
+    removed_game_id = uuid4()
+    retained_game_pk = await _seed_game(
+        async_session,
+        user_id=user_id,
+        client_game_id=retained_game_id,
+        display_ordinal=1,
+    )
+    removed_game_pk = await _seed_game(
+        async_session,
+        user_id=user_id,
+        client_game_id=removed_game_id,
+        display_ordinal=2,
+    )
+    retained_card_public_id = uuid4()
+    removed_card_public_id = uuid4()
+    await _seed_card_with_library_root(
+        async_session,
+        user_id=user_id,
+        public_id=retained_card_public_id,
+        game_source_id=retained_game_pk,
+        display_ordinal=1,
+    )
+    await _seed_card_with_library_root(
+        async_session,
+        user_id=user_id,
+        public_id=removed_card_public_id,
+        game_source_id=removed_game_pk,
+        display_ordinal=2,
+    )
+    incoming_library = [_library_snapshot(client_game_id=retained_game_id)]
+
+    with pytest.raises(ValueError, match="allow-detached-library-roots"):
+        await preflight_existing_library_roots(
+            async_session,
+            user_id,
+            incoming_library,
+            policy=LibraryRootRestorePolicy.REQUIRE_MATCHING_LIBRARY,
+        )
+
+    # A rejected preflight must not replace the target Library.
+    assert await async_session.scalar(
+        select(game_source.c.id).where(
+            game_source.c.user_id == user_id,
+            game_source.c.client_game_id == removed_game_id,
+        )
+    ) is not None
+    assert (await _source_state(async_session, removed_card_public_id))[1] == removed_game_pk
+
+    plan = await preflight_existing_library_roots(
+        async_session,
+        user_id,
+        incoming_library,
+        policy=LibraryRootRestorePolicy.ALLOW_DETACHMENT,
+    )
+    await restore_library(
+        async_session,
+        user_id,
+        incoming_library,
+        LibraryUnitMetadata(next_game_ordinal=1),
+        existing_root_plan=plan,
+    )
+
+    retained_game_pk_after = await async_session.scalar(
+        select(game_source.c.id).where(
+            game_source.c.user_id == user_id,
+            game_source.c.client_game_id == retained_game_id,
+        )
+    )
+    assert retained_game_pk_after is not None
+    assert (await _source_state(async_session, retained_card_public_id))[1] == retained_game_pk_after
+    assert (await _source_state(async_session, removed_card_public_id)) == (None, None)
+
+
+async def test_cards_and_library_restore_uses_replacement_library_identity_map(
+    async_session: AsyncSession,
+) -> None:
+    user_id = await _seed_user(async_session)
+    old_game_id = uuid4()
+    old_game_pk = await _seed_game(
+        async_session,
+        user_id=user_id,
+        client_game_id=old_game_id,
+        display_ordinal=1,
+    )
+    await _seed_card_with_library_root(
+        async_session,
+        user_id=user_id,
+        public_id=uuid4(),
+        game_source_id=old_game_pk,
+        display_ordinal=1,
+    )
+
+    replacement_game_id = uuid4()
+    incoming_cards = [_card_snapshot(
+        public_id=uuid4(), client_game_id=replacement_game_id,
+    )]
+    incoming_library = [_library_snapshot(client_game_id=replacement_game_id)]
+
+    with pytest.raises(ValueError, match="allow-detached-library-roots"):
+        build_library_root_restore_plan(
+            archive_library_root_references(incoming_cards),
+            (),
+            policy=LibraryRootRestorePolicy.REQUIRE_MATCHING_LIBRARY,
+        )
+
+    plan = build_library_root_restore_plan(
+        archive_library_root_references(incoming_cards),
+        (item.client_game_id for item in incoming_library),
+        policy=LibraryRootRestorePolicy.REQUIRE_MATCHING_LIBRARY,
+    )
+
+    # Combined replacement is deliberately Library-first. The subsequent
+    # Cards insert binds directly to the newly inserted game_source row.
+    await restore_library(
+        async_session,
+        user_id,
+        incoming_library,
+        LibraryUnitMetadata(next_game_ordinal=1),
+        existing_root_plan=None,
+    )
+    await restore_cards(
+        async_session,
+        user_id,
+        incoming_cards,
+        CardsUnitMetadata(next_card_ordinal=1),
+        workspace_is_being_restored=True,
+        library_root_plan=plan,
+    )
+
+    restored_game_pk = await async_session.scalar(
+        select(game_source.c.id).where(
+            game_source.c.user_id == user_id,
+            game_source.c.client_game_id == replacement_game_id,
+        )
+    )
+    assert restored_game_pk is not None
+    assert (await _source_state(async_session, incoming_cards[0].public_id)) == (
+        None,
+        restored_game_pk,
+    )
+
+
+async def test_explicit_archive_detached_root_is_not_a_missing_library_reference(
+    async_session: AsyncSession,
+) -> None:
+    user_id = await _seed_user(async_session)
+    incoming = [_detached_card_snapshot(public_id=uuid4())]
+    assert archive_library_root_references(incoming) == ()
+
+    plan = build_library_root_restore_plan(
+        archive_library_root_references(incoming),
+        (),
+        policy=LibraryRootRestorePolicy.REQUIRE_MATCHING_LIBRARY,
+    )
+    await restore_cards(
+        async_session,
+        user_id,
+        incoming,
+        CardsUnitMetadata(next_card_ordinal=1),
+        workspace_is_being_restored=True,
+        library_root_plan=plan,
+    )
+
+    assert (await _source_state(async_session, incoming[0].public_id)) == (None, None)
