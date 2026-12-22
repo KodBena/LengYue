@@ -13,7 +13,7 @@ from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
 from enum import Enum
 from types import MappingProxyType
-from typing import AsyncIterator, Literal, NewType
+from typing import AsyncIterator, Literal, NewType, assert_never
 from uuid import UUID
 
 from sqlalchemy import delete, insert, select, text, update
@@ -33,23 +33,22 @@ from db.schema import (
     user_display_counters,
 )
 from domain.backup_archive import (
-    AnalysisBundleSnapshot,
     BranchSource,
-    CardSnapshot,
-    CardsUnitMetadata,
     DetachedRootSource,
     LibraryRootSource,
-    LibrarySnapshot,
-    LibraryUnitMetadata,
     PositionSnapshot,
     WorkspaceDocumentSnapshot,
-    WorkspaceUnitMetadata,
+)
+from domain.backup_restore import (
+    ValidatedAnalysisUnit,
+    ValidatedCardsUnit,
+    ValidatedLibraryUnit,
+    ValidatedWorkspaceUnit,
 )
 from domain.workspace_card_ids import (
     remap_workspace_card_ids,
     restore_workspace_card_ids,
     workspace_card_id_references,
-    workspace_card_public_id_references,
 )
 from repositories.workspace_document_contract_repository import (
     load_workspace_document_contract,
@@ -153,14 +152,13 @@ LibraryRestoreCardMode = ReplaceCardsFromArchive | PreserveExistingCards
 
 
 def archive_library_root_references(
-    snapshots: Iterable[CardSnapshot],
+    archive_unit: ValidatedCardsUnit,
 ) -> tuple[LibraryRootReference, ...]:
     return tuple(
         LibraryRootReference(item.public_id, item.source.client_game_id)
-        for item in snapshots
+        for item in archive_unit.snapshots
         if isinstance(item.source, LibraryRootSource)
     )
-
 
 def build_library_root_restore_plan(
     references: Iterable[LibraryRootReference],
@@ -282,22 +280,21 @@ async def _existing_library_root_rows(
 async def preflight_archived_library_roots(
     session: RestoreTransactionSession,
     user_id: int,
-    snapshots: list[CardSnapshot],
+    archive_unit: ValidatedCardsUnit,
     *,
     policy: LibraryRootRestorePolicy,
 ) -> LibraryRootRestorePlan:
     library_ids = await _library_id_map(session, user_id)
     return build_library_root_restore_plan(
-        archive_library_root_references(snapshots),
+        archive_library_root_references(archive_unit),
         library_ids.keys(),
         policy=policy,
     )
 
-
 async def preflight_existing_library_roots(
     session: RestoreTransactionSession,
     user_id: int,
-    snapshots: list[LibrarySnapshot],
+    archive_unit: ValidatedLibraryUnit,
     *,
     policy: LibraryRootRestorePolicy,
 ) -> LibraryRootRestorePlan:
@@ -308,10 +305,9 @@ async def preflight_existing_library_roots(
     )
     return build_library_root_restore_plan(
         references,
-        (item.client_game_id for item in snapshots),
+        (item.client_game_id for item in archive_unit.snapshots),
         policy=policy,
     )
-
 
 async def _position_id(
     session: RestoreTransactionSession, snapshot: PositionSnapshot | None,
@@ -414,41 +410,16 @@ async def _library_id_map(session: RestoreTransactionSession, user_id: int) -> d
 async def restore_cards(
     session: RestoreTransactionSession,
     user_id: int,
-    snapshots: list[CardSnapshot],
-    metadata: CardsUnitMetadata,
+    archive_unit: ValidatedCardsUnit,
     *,
     workspace_is_being_restored: bool,
     library_root_plan: LibraryRootRestorePlan,
 ) -> dict[UUID, int]:
     workspace_contract = load_workspace_document_contract()
-    if metadata.next_card_ordinal < max(
-        (item.display_ordinal for item in snapshots), default=0
-    ):
-        raise ValueError("Cards counter is lower than a card display_ordinal")
-    parents: dict[UUID, UUID] = {}
-    public_ids = {item.public_id for item in snapshots}
-    if len(public_ids) != len(snapshots):
-        raise ValueError("Cards unit contains duplicate public_id values")
-    for item in snapshots:
-        if isinstance(item.source, BranchSource):
-            parent_id = item.source.parent_public_id
-            if parent_id not in public_ids:
-                raise ValueError(
-                    f"branch parent {parent_id} is absent from Cards unit"
-                )
-            parents[item.public_id] = parent_id
-    resolved: set[UUID] = set()
-    for start_id in parents:
-        path: set[UUID] = set()
-        current_id = start_id
-        while current_id in parents and current_id not in resolved:
-            if current_id in path:
-                raise ValueError("Cards unit contains a source cycle")
-            path.add(current_id)
-            current_id = parents[current_id]
-        resolved.update(path)
-    if len({item.display_ordinal for item in snapshots}) != len(snapshots):
-        raise ValueError("Cards unit contains duplicate display ordinals")
+    snapshots = archive_unit.snapshots
+    metadata = archive_unit.metadata
+    public_ids = archive_unit.public_ids
+
     # When Workspace is not selected, its live numeric CardIds still need
     # rebinding before replacement of Cards. Preflight every reference before
     # deleting anything, so missing cards cannot silently point elsewhere.
@@ -477,10 +448,9 @@ async def restore_cards(
                     "current Workspace references cards absent from the target "
                     f"Cards table: {sorted(unknown_current_ids)[:10]}"
                 )
-            archive_public_ids = {item.public_id for item in snapshots}
             missing_archive_cards = {
                 current_id_to_public_id[source_id] for source_id in references
-            } - archive_public_ids
+            } - public_ids
             if missing_archive_cards:
                 raise ValueError(
                     "Cards-only restore would remove cards still referenced by "
@@ -507,7 +477,7 @@ async def restore_cards(
         )
     library_ids = await _library_id_map(session, user_id)
     _assert_library_root_plan_matches(
-        library_root_plan, archive_library_root_references(snapshots),
+        library_root_plan, archive_library_root_references(archive_unit),
     )
     _assert_library_root_plan_targets(library_root_plan, library_ids.keys())
 
@@ -550,13 +520,7 @@ async def restore_cards(
         parent_id = None
         game_id = None
         if isinstance(source, BranchSource):
-            parent_id = card_ids.get(source.parent_public_id)
-            if parent_id is None:
-                raise ValueError(
-                    f"branch parent {source.parent_public_id} is absent from Cards unit"
-                )
-            if source.parent_public_id == item.public_id:
-                raise ValueError("card cannot be its own source parent")
+            parent_id = card_ids[source.parent_public_id]
         elif isinstance(source, LibraryRootSource):
             disposition = library_root_plan.dispositions[item.public_id]
             if isinstance(disposition, MatchedLibraryRoot):
@@ -568,7 +532,7 @@ async def restore_cards(
                     f"unhandled Library-root disposition: {type(disposition).__name__}"
                 )
         elif not isinstance(source, DetachedRootSource):
-            raise TypeError(f"unhandled card source variant: {type(source).__name__}")
+            assert_never(source)
         await session.execute(insert(card_source).values(
             card_id=card_ids[item.public_id],
             card_source_id=parent_id,
@@ -596,23 +560,15 @@ async def restore_cards(
     )
     return card_ids
 
-
 async def restore_library(
     session: RestoreTransactionSession,
     user_id: int,
-    snapshots: list[LibrarySnapshot],
-    metadata: LibraryUnitMetadata,
+    archive_unit: ValidatedLibraryUnit,
     *,
     card_mode: LibraryRestoreCardMode,
 ) -> dict[UUID, int]:
-    if metadata.next_game_ordinal < max(
-        (item.display_ordinal for item in snapshots), default=0
-    ):
-        raise ValueError("Library counter is lower than a game display_ordinal")
-    if len({item.client_game_id for item in snapshots}) != len(snapshots):
-        raise ValueError("Library unit contains duplicate client_game_id values")
-    if len({item.display_ordinal for item in snapshots}) != len(snapshots):
-        raise ValueError("Library unit contains duplicate display ordinals")
+    snapshots = archive_unit.snapshots
+    metadata = archive_unit.metadata
     await _reject_cross_tenant_card_dependants(
         session, user_id, cards=False, library=True,
     )
@@ -630,7 +586,7 @@ async def restore_library(
         )
         _assert_library_root_plan_targets(
             existing_root_plan,
-            (item.client_game_id for item in snapshots),
+            archive_unit.client_game_ids,
         )
     elif not isinstance(card_mode, ReplaceCardsFromArchive):
         raise TypeError(
@@ -683,17 +639,14 @@ async def restore_library(
     )
     return game_ids
 
-
 async def restore_workspace(
     session: RestoreTransactionSession,
     user_id: int,
-    snapshots: list[WorkspaceDocumentSnapshot],
-    metadata: WorkspaceUnitMetadata,
+    archive_unit: ValidatedWorkspaceUnit,
 ) -> None:
     workspace_contract = load_workspace_document_contract()
-    keys = {item.key for item in snapshots}
-    if len(keys) != len(snapshots):
-        raise ValueError("Workspace unit contains duplicate document keys")
+    snapshots = archive_unit.snapshots
+    expected_public_ids = archive_unit.card_public_ids
 
     target_rows = (await session.execute(
         select(card.c.id, card.c.public_id).where(card.c.user_id == user_id)
@@ -702,37 +655,20 @@ async def restore_workspace(
     if len(target_public_id_to_id) != len(target_rows):
         raise ValueError("target tenant contains duplicate stable card public IDs")
 
-    # Validate and translate every document before deleting any current row.
     # The archive's active GlobalStore uses stable UUID strings; only this
     # restore boundary turns them back into the target tenant's CardIds.
-    expected_public_ids = set(metadata.card_public_ids)
+    # Archive-intrinsic key/reference agreement was proved by the domain
+    # validator before entering the database transaction.
     remapped: list[tuple[WorkspaceDocumentSnapshot, dict]] = []
     for item in snapshots:
         data = item.data
         if item.key == workspace_contract.active_workspace_document_key:
-            actual_public_ids = set(workspace_card_public_id_references(
-                data, contract=workspace_contract,
-            ))
-            if actual_public_ids != expected_public_ids:
-                raise ValueError(
-                    "Workspace metadata and active document card identities differ; "
-                    f"metadata-only={sorted(map(str, expected_public_ids - actual_public_ids))[:10]}, "
-                    f"document-only={sorted(map(str, actual_public_ids - expected_public_ids))[:10]}"
-                )
             remapped_data = restore_workspace_card_ids(
                 data, target_public_id_to_id, contract=workspace_contract,
             )
         else:
             remapped_data = data
         remapped.append((item, remapped_data))
-
-    if not any(
-        item.key == workspace_contract.active_workspace_document_key
-        for item in snapshots
-    ) and expected_public_ids:
-        raise ValueError(
-            "Workspace metadata carries card identities but the active workspace document is absent"
-        )
 
     await session.execute(delete(documents).where(documents.c.user_id == user_id))
     for item, data in remapped:
@@ -741,6 +677,28 @@ async def restore_workspace(
         ))
 
 async def restore_analysis(
+    session: RestoreTransactionSession,
+    user_id: int,
+    archive_unit: ValidatedAnalysisUnit,
+    read_payload: Callable[[str], bytes],
+) -> None:
+    await session.execute(
+        delete(analysis_bundles).where(analysis_bundles.c.user_id == user_id)
+    )
+    for item in archive_unit.snapshots:
+        payload = read_payload(item.payload_path)
+        if len(payload) != item.byte_size:
+            raise ValueError(
+                f"analysis bundle {item.board_id} payload size does not match byte_size"
+            )
+        await session.execute(insert(analysis_bundles).values(
+            user_id=user_id, board_id=item.board_id, scheme=item.scheme,
+            payload=payload, record_count=item.record_count,
+            byte_size=item.byte_size, format_descriptor=item.format_descriptor,
+            uncompressed_byte_size=item.uncompressed_byte_size,
+            updated_at=item.updated_at,
+        ))
+
     session: RestoreTransactionSession,
     user_id: int,
     snapshots: list[AnalysisBundleSnapshot],
