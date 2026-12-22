@@ -698,28 +698,3 @@ async def restore_analysis(
             uncompressed_byte_size=item.uncompressed_byte_size,
             updated_at=item.updated_at,
         ))
-
-    session: RestoreTransactionSession,
-    user_id: int,
-    snapshots: list[AnalysisBundleSnapshot],
-    read_payload: Callable[[str], bytes],
-) -> None:
-    board_ids = {item.board_id for item in snapshots}
-    if len(board_ids) != len(snapshots):
-        raise ValueError("Analysis unit contains duplicate board IDs")
-    await session.execute(
-        delete(analysis_bundles).where(analysis_bundles.c.user_id == user_id)
-    )
-    for item in snapshots:
-        payload = read_payload(item.payload_path)
-        if len(payload) != item.byte_size:
-            raise ValueError(
-                f"analysis bundle {item.board_id} payload size does not match byte_size"
-            )
-        await session.execute(insert(analysis_bundles).values(
-            user_id=user_id, board_id=item.board_id, scheme=item.scheme,
-            payload=payload, record_count=item.record_count,
-            byte_size=item.byte_size, format_descriptor=item.format_descriptor,
-            uncompressed_byte_size=item.uncompressed_byte_size,
-            updated_at=item.updated_at,
-        ))
