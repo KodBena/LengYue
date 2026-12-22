@@ -376,3 +376,7 @@ def test_validator_preserves_independent_unit_omission() -> None:
     assert validated.included_units == frozenset({"cards"})
     with pytest.raises(ValueError, match="does not include Library"):
         validated.require_library()
+
+    constructor: Callable[..., object] = ValidatedArchiveUnits
+    with pytest.raises(TypeError):
+        constructor(cards=validated.require_cards())
