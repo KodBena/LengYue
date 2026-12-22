@@ -1,4 +1,6 @@
-"""Create, inspect, and restore version-matched study archives.
+"""backend/scripts/backup_restore.py
+
+Create, inspect, and restore version-matched study archives.
 
 Run from backend/:
     python scripts/backup_restore.py export
@@ -11,6 +13,8 @@ in docs/docker.md, then run:
 The normal path needs no unit flags and defaults to all persistence units.
 Multi-tenant installations may use --username; the local install defaults
 to local_user. Restore never invokes Alembic or frontend migrations.
+
+License: Public Domain (The Unlicense)
 """
 from __future__ import annotations
 
