@@ -10,7 +10,6 @@ from pydantic import ValidationError
 
 from domain.backup_archive import (
     AlembicSchemaIdentity,
-    UnknownBuildIdentity,
     ArchiveEntry,
     BackupManifest,
     CardsUnitMetadata,
