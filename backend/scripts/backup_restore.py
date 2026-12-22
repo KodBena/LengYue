@@ -26,7 +26,7 @@ import zipfile
 from datetime import datetime, timezone
 from collections.abc import Iterable, Sequence
 from pathlib import Path
-from typing import cast
+from typing import Final, get_args
 
 BACKEND_ROOT = Path(__file__).resolve().parents[1]
 if str(BACKEND_ROOT) not in sys.path:
@@ -106,7 +106,7 @@ from scripts.backup_archive_io import (
 
 
 
-ALL_UNITS: tuple[UnitName, ...] = ("cards", "library", "workspace", "analysis")
+ALL_UNITS: Final[tuple[UnitName, ...]] = get_args(UnitName)
 BACKEND_REPOSITORY_ROOT = BACKEND_ROOT.parent
 REPOSITORY_ROOT = (
     BACKEND_REPOSITORY_ROOT
@@ -118,7 +118,17 @@ REPOSITORY_ROOT = (
 def _selected_units(values: list[str] | None) -> set[UnitName]:
     if not values:
         return set(ALL_UNITS)
-    return cast(set[UnitName], set(values))
+
+    selected = set(values)
+    unknown = selected.difference(ALL_UNITS)
+    if unknown:
+        raise ValueError(
+            "unknown backup unit(s): "
+            f"{', '.join(sorted(repr(value) for value in unknown))}; "
+            f"expected one or more of: {', '.join(ALL_UNITS)}"
+        )
+
+    return {unit for unit in ALL_UNITS if unit in selected}
 
 
 def _default_archive_path() -> Path:
