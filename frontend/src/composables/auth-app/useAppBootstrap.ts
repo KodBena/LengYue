@@ -70,7 +70,7 @@ export function useAppBootstrap(
   // registry's validation also uses.
   validateKeybindingsRegistry(KEYBINDINGS_REGISTRY);
 
-  const sync = new SyncService('user_workspace_01', auth);
+  const sync = new SyncService(auth);
   const autoSave = useAutoSaveAnalyses();
   const bootstrapLifecycle = createAppBootstrapLifecycle({
     authenticate: () => auth.tryAutoLogin(),
