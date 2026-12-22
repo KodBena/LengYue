@@ -423,6 +423,9 @@ class StaleWorkspaceCardReferenceError(ValueError):
     Workspace reference needs repair.
     """
 
+    card_id: int
+    location: str
+
     def __init__(self, card_id: int, location: str) -> None:
         self.card_id = card_id
         self.location = location
@@ -446,7 +449,11 @@ def archive_workspace_card_ids(
     data: dict[str, Any],
     source_database_id_to_public_id: Mapping[int, UUID],
 ) -> tuple[dict[str, Any], tuple[UUID, ...]]:
-    """Replace runtime numeric CardIds with stable UUID strings in an archive."""
+    """Replace runtime numeric CardIds with stable UUID strings in an archive.
+
+    Raises StaleWorkspaceCardReferenceError with the exact Workspace path and
+    operator repair guidance when a referenced Card is absent from this tenant.
+    """
     archived = deepcopy(data)
     referenced: list[UUID] = []
 
