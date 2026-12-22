@@ -9,9 +9,10 @@ License: Public Domain (The Unlicense)
 from __future__ import annotations
 
 from collections.abc import Callable, Iterable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from enum import Enum
 from types import MappingProxyType
+from typing import Literal
 from uuid import UUID
 
 from sqlalchemy import delete, insert, select, text, update
@@ -65,12 +66,16 @@ class LibraryRootReference:
 class MatchedLibraryRoot:
     card_public_id: UUID
     client_game_id: UUID
+    kind: Literal["matched"] = field(default="matched", init=False)
 
 
 @dataclass(frozen=True)
 class ExplicitlyDetachedLibraryRoot:
     card_public_id: UUID
     client_game_id: UUID
+    kind: Literal["explicitly_detached"] = field(
+        default="explicitly_detached", init=False,
+    )
 
 
 LibraryRootDisposition = MatchedLibraryRoot | ExplicitlyDetachedLibraryRoot
@@ -105,12 +110,19 @@ class LibraryRootRestorePlan:
 class ReplaceCardsFromArchive:
     """The selected restore will replace the target tenant's Cards unit."""
 
+    kind: Literal["replace_cards_from_archive"] = field(
+        default="replace_cards_from_archive", init=False,
+    )
+
 
 @dataclass(frozen=True)
 class PreserveExistingCards:
     """Cards stay in place; their Library roots must be reattached by this plan."""
 
     library_root_plan: LibraryRootRestorePlan
+    kind: Literal["preserve_existing_cards"] = field(
+        default="preserve_existing_cards", init=False,
+    )
 
 
 LibraryRestoreCardMode = ReplaceCardsFromArchive | PreserveExistingCards
@@ -133,6 +145,11 @@ def build_library_root_restore_plan(
     policy: LibraryRootRestorePolicy,
 ) -> LibraryRootRestorePlan:
     """Classify every root before replacement writes; no implicit detachment."""
+    if not isinstance(policy, LibraryRootRestorePolicy):
+        raise TypeError(
+            f"unhandled Library-root restore policy: {type(policy).__name__}"
+        )
+
     candidates = tuple(references)
     if len({item.card_public_id for item in candidates}) != len(candidates):
         raise ValueError("Library-root restore candidates contain duplicate card public IDs")
