@@ -74,11 +74,21 @@ class ExplicitlyDetachedLibraryRoot:
 LibraryRootDisposition = MatchedLibraryRoot | ExplicitlyDetachedLibraryRoot
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, init=False)
 class LibraryRootRestorePlan:
     """Closed classification of every Library root considered by one restore."""
 
     dispositions: Mapping[UUID, LibraryRootDisposition]
+
+    @classmethod
+    def _from_validated(
+        cls, dispositions: Mapping[UUID, LibraryRootDisposition],
+    ) -> LibraryRootRestorePlan:
+        plan = object.__new__(cls)
+        object.__setattr__(
+            plan, "dispositions", MappingProxyType(dict(dispositions)),
+        )
+        return plan
 
     @property
     def permitted_detachments(self) -> tuple[ExplicitlyDetachedLibraryRoot, ...]:
@@ -154,7 +164,7 @@ def build_library_root_restore_plan(
                 item.card_public_id, item.client_game_id,
             )
         dispositions[item.card_public_id] = disposition
-    return LibraryRootRestorePlan(MappingProxyType(dispositions))
+    return LibraryRootRestorePlan._from_validated(dispositions)
 
 
 def _assert_library_root_plan_matches(
