@@ -1,7 +1,6 @@
 """SQLite connection-policy tests for application and migration boundaries."""
 from __future__ import annotations
 
-import pytest
 from sqlalchemy import text
 
 from core.database import Database, MIGRATION_SQLITE_POLICY
