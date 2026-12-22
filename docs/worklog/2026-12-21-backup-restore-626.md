@@ -31,7 +31,7 @@ pytest
 
 Record the focused and full-suite results against the then-current PR head before treating B2 as verified. The B5 SQLite preflight/snapshot transaction question remains a separate concordance item and is not claimed resolved by B2.
 
-**B2 source/test/documentation checkpoint:** 0fe4a92fb6908e9e5f7a0e27080777d4e4042b8c (144 commits ahead of the main base cb0e115b63add2b56a3bc933eebe51db534d48e0); the worklog update itself is committed after that code checkpoint. PR #676 remains open and draft pending B2 maintainer verification and the other concordance subsections.
+**Latest B2 source/test/documentation checkpoint:** bae287bfb57d3ab7c6b354b843ca2312b1032b91 (147 commits ahead of the main base cb0e115b63add2b56a3bc933eebe51db534d48e0). The B2 worklog was committed at 97ee39efa3eba9f2d6ee3dc488584f4788b76355; two subsequent style-only commits are descendants of that worklog commit. PR #676 remains open and draft pending B2 maintainer verification and the other concordance subsections.
 
 ## Investigation record
 
@@ -233,3 +233,11 @@ Record the focused and full-suite results against the then-current PR head befor
 - Created permanent open GDC [#679](https://github.com/KodBena/LengYue/issues/679), with the class-level generalization, two-question reflex, confirmed/disconfirmed/unexamined survey, typed correction, and operational lapse. Added the cross-reference comment to #626 (comment ID 7939046390). #679 is canonical institutional memory and must remain open after the concrete B2 witness is merged.
 - **Append-only implementation history:** the B2 code, integration tests, and operator documentation were added in successive ordinary commits on feat/626-versioned-backup-restore-pr; no commit was amended, squashed, force-pushed, or otherwise rewritten. The source/test/documentation checkpoint before this worklog update is 0fe4a92fb6908e9e5f7a0e27080777d4e4042b8c.
 - **Verification remains pending:** no B2 test or typecheck command has been executed in this authoring environment. From backend/, run pytest tests/integration/repositories/test_backup_restore_repository.py -q, then pytest. Do not treat Section A or B1 results as evidence for B2. PR #676 remains draft until the maintainer's results have been observed.
+
+
+### 2026-12-22 — B2 post-worklog formatting checkpoint
+
+- After the B2 worklog entry at 97ee39efa3eba9f2d6ee3dc488584f4788b76355, two small follow-up commits wrapped the newly authored repository declarations / loop and the new integration-test assertions. Their commit IDs are 2b65120bf8c7aba17bc4b1d7c02e1abdc84fcf87 and bae287bfb57d3ab7c6b354b843ca2312b1032b91.
+- The commit graph confirms the worklog commit is the parent of the first formatting commit, and the second formatting commit is its child. The PR branch remains a fast-forward chain; no history rewrite or loss of the B2 worklog occurred.
+- The latest source/test/documentation checkpoint is bae287bfb57d3ab7c6b354b843ca2312b1032b91. These changes are formatting-only; B2 behaviour and test coverage are unchanged.
+- No tests or typechecks were run. The focused B2 adapter test and full backend suite remain to be run by the maintainer.
