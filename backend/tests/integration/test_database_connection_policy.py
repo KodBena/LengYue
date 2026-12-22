@@ -120,14 +120,16 @@ async def test_alembic_fk_exemption_is_audited_and_rolled_back_before_commit(tmp
         await application_database.dispose()
 
 
-async def test_backup_can_begin_an_explicit_snapshot_without_global_begin_hooks():
+async def test_application_sqlite_factory_leaves_explicit_begin_to_the_caller():
     database = Database.from_uri("sqlite+aiosqlite:///:memory:")
     try:
         async with database.session() as session:
             async with session.begin():
-                # This is deliberately issued at the backup boundary. The
-                # normal Database factory does not install a global begin
-                # listener or alter sqlite3's transaction-control mode.
+                # This is a connection-policy regression only: Database must
+                # not install a global begin hook or alter sqlite3's
+                # transaction-control mode. Snapshot isolation is exercised
+                # with a file-backed independent writer in
+                # test_backup_export_repository.py.
                 await session.execute(text("BEGIN"))
                 await session.execute(text("CREATE TABLE snapshot_probe (value INTEGER)"))
                 await session.execute(text("INSERT INTO snapshot_probe VALUES (7)"))

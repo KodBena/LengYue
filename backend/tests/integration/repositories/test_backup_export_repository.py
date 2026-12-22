@@ -9,18 +9,21 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
-from sqlalchemy import insert, select, text
+from sqlalchemy import delete, insert, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.database import Database
 from db.schema import (
-    card,
-    card_tag,
+    card_source,
+    game_source,
     metadata,
-    tag,
     user_display_counters,
 )
-from domain.backup_archive import AlembicSchemaIdentity, UnversionedSchemaIdentity
+from domain.backup_archive import (
+    AlembicSchemaIdentity,
+    LibraryRootSource,
+    UnversionedSchemaIdentity,
+)
 from repositories.backup_export_repository import (
     export_cards,
     export_read_snapshot,
@@ -87,10 +90,10 @@ async def test_schema_identity_returns_the_single_alembic_revision(
     )
 
 
-async def test_export_cards_keeps_one_wal_snapshot_across_independent_writer_commit(
+async def test_export_units_keep_library_roots_consistent_across_writer_commit(
     tmp_path: Path,
 ) -> None:
-    """A writer commit between export reads must not leak into the archive."""
+    """Cards and Library must reflect one side of a concurrent source deletion."""
     database_uri = f"sqlite+aiosqlite:///{tmp_path / 'export-snapshot.db'}"
     export_database = Database.from_uri(database_uri)
     writer_database = Database.from_uri(database_uri)
@@ -110,6 +113,12 @@ async def test_export_cards_keeps_one_wal_snapshot_across_independent_writer_com
                         next_game_ordinal=1,
                     )
                 )
+                game_source_id, original_game_id = (
+                    await seed.execute(
+                        select(game_source.c.id, game_source.c.client_game_id)
+                        .where(game_source.c.user_id == 1)
+                    )
+                ).one()
                 await seed.execute(
                     text(
                         "CREATE TABLE alembic_version "
@@ -136,44 +145,42 @@ async def test_export_cards_keeps_one_wal_snapshot_across_independent_writer_com
                     kind="alembic",
                     revision="0006_detached_card_roots",
                 )
+                exported_cards, _ = await export_cards(snapshot, user_id=1)
+                assert len(exported_cards) == 1
+                assert isinstance(exported_cards[0].source, LibraryRootSource)
+                assert exported_cards[0].source.client_game_id == original_game_id
 
-                # A physically independent connection commits after the
-                # export's schema-identity reads but before export_cards reads tags.
+                # Deleting a Library root is a declared SET NULL transition.
+                # It commits on a different engine after Cards has read the
+                # old identity but before the Library unit reads its rows.
                 async with writer_database.session() as writer:
                     async with writer.begin():
-                        tag_id = await writer.scalar(
-                            insert(tag)
-                            .values(name="committed-during-export")
-                            .returning(tag.c.id)
-                        )
-                        assert tag_id is not None
                         await writer.execute(
-                            insert(card_tag).values(
-                                card_id=card_ids["root"],
-                                tag_id=tag_id,
+                            delete(game_source).where(
+                                game_source.c.id == game_source_id
                             )
                         )
 
-                exported_cards, _ = await export_cards(snapshot, user_id=1)
+                exported_library, _ = await export_library(snapshot, user_id=1)
 
-        assert len(exported_cards) == 1
-        assert exported_cards[0].tags == ()
+        assert len(exported_library) == 1
+        assert exported_library[0].client_game_id == original_game_id
 
-        # The writer's commit is durable and visible after the export snapshot
-        # closes; the empty tag list above is isolation, not a missing write.
+        # The delete committed, and the FK action detached the live card, but
+        # neither post-commit state may leak into the earlier export snapshot.
         async with export_database.session() as observer:
-            observed_tags = (
+            remaining_library_ids = (
                 await observer.scalars(
-                    select(tag.c.name)
-                    .select_from(
-                        tag.join(card_tag, tag.c.id == card_tag.c.tag_id)
-                        .join(card, card_tag.c.card_id == card.c.id)
-                    )
-                    .where(card.c.user_id == 1)
-                    .order_by(tag.c.name)
+                    select(game_source.c.client_game_id)
+                    .where(game_source.c.user_id == 1)
                 )
             ).all()
-        assert observed_tags == ["committed-during-export"]
+            current_source_id = await observer.scalar(
+                select(card_source.c.game_source_id)
+                .where(card_source.c.card_id == card_ids["root"])
+            )
+        assert remaining_library_ids == []
+        assert current_source_id is None
     finally:
         await writer_database.dispose()
         await export_database.dispose()
