@@ -485,11 +485,20 @@ def _validate_loaded_units(
             item.source_database_id: item.public_id
             for item in workspace_metadata.card_identities
         }
-        references = {
-            card_id
-            for document in workspace
-            for card_id in workspace_card_id_references(document.data)
-        }
+        if len(source_ids) != len(workspace_metadata.card_identities):
+            raise ValueError("Workspace metadata contains duplicate source database IDs")
+        active_document = next(
+            (
+                document for document in workspace
+                if document.key == ACTIVE_WORKSPACE_DOCUMENT_KEY
+            ),
+            None,
+        )
+        references = (
+            set(workspace_card_id_references(active_document.data))
+            if active_document is not None
+            else set()
+        )
         missing_identities = references - source_ids.keys()
         if missing_identities:
             raise ValueError(
