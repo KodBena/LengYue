@@ -8,7 +8,7 @@
 
 ## Resume here
 
-PR #676 implements issue #626's tenant-scoped, versioned backup/restore contract over Cards, Library, Workspace documents, and Analysis bundles. Delivery remains subsection-by-subsection against the PR review concordance. **Sections A, B1, B2, B3, B4, B5, B6, B7, and C1–C5 are maintainer-verified. C6's shared atomic-writer implementation is committed in `42f7d663309122e021c8b2dec07f2d0268d71f84`; its focused and full-backend verification remain pending. D–G remain open.**
+PR #676 implements issue #626's tenant-scoped, versioned backup/restore contract over Cards, Library, Workspace documents, and Analysis bundles. Delivery remains subsection-by-subsection against the PR review concordance. **Sections A, B1, B2, B3, B4, B5, B6, B7, and C1–C6 are maintainer-verified. C6/S6 is verified at correction commit `02a8d7017fab2dc71b941a052f879c7751af9190`; the focused and full backend test runs returned to the established baseline of 1 xfail and 4 warnings, with no new failures. The next isolated concordance item is D/T1 (`_selected_units` must validate external names). D/T2–T7 and E–G remain open or pending their own explicit disposition.**
 
 **C5 implementation commit:** `1bb0e10aae557533960ab3f66ebeafa1fea54f64` (`fix(backup): centralize workspace schema version parsing`), a fast-forward child of `7aa0f26fc4c95c977ecae0892583448a6eb52bb1`.
 
@@ -656,3 +656,11 @@ When Cards and Library are both selected, the adapter now restores Library first
   2. **(b) Operational lapse:** the restore implementation added a SQLAlchemy `update` expression but omitted the import. The authoring pass did not execute the focused repository tests before committing. The current branch has no backend CI workflow or configured backend static-analysis/type-check gate; the existing focused tests do exercise this branch and exposed the omission.
 - **Correction:** import SQLAlchemy's `update` alongside the existing SQL expression constructors. No SQL statement shape, conflict policy, persistence owner, type contract, or test expectation is changed.
 - **Verification status:** the maintainer's reported 164-pass / 6-failure run is retained as the discovery result. No repository tests were executed in the authoring environment after the import correction. Rerun the C6 focused command and full backend `pytest` against the correction commit; C6 remains unverified until the maintainer reports that rerun. The established baseline remains **1 xfail and 4 warnings** and must not be suppressed or modified.
+
+
+### 2026-12-22 — C6/S6 maintainer verification complete
+
+- **Maintainer-reported verification:** after correction commit `02a8d7017fab2dc71b941a052f879c7751af9190`, the focused C6 command and full backend `pytest` both returned to the established baseline of **1 xfail and 4 warnings**, with no new failures.
+- This supersedes the pending state in the preceding correction addendum. The earlier **164 passed, 6 failed** discovery result remains in the historical record; all six failures were the same missing SQLAlchemy `update` import and were corrected without changing the SQL or typed persistence contracts.
+- The xfail and four warnings remain unchanged and unsuppressed.
+- **C6/S6 verification gate: satisfied.** C1–C6 are maintainer-verified; the permanent GDC [#682](https://github.com/KodBena/LengYue/issues/682) remains open as institutional memory and for the adjacent unresolved witnesses. Next isolated item: D/T1. D/T2–T7 and E–G remain open.
