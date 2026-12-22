@@ -61,6 +61,8 @@ from repositories.backup_export_repository import (
 )
 from repositories.backup_restore_repository import (
     LibraryRootRestorePolicy,
+    PreserveExistingCards,
+    ReplaceCardsFromArchive,
     archive_library_root_references,
     build_library_root_restore_plan,
     preflight_archived_library_roots,
@@ -624,20 +626,22 @@ async def restore_archive(
                             session, user_id, cards, policy=library_root_policy,
                         )
                     library_root_plan = None
-                    if "library" in selected and "cards" not in selected:
-                        library_root_plan = await preflight_existing_library_roots(
-                            session, user_id, library, policy=library_root_policy,
-                        )
-
                     # Replace Library first when Cards are also selected. Cards
                     # then bind directly to the new stable identity map; no
                     # intermediate NULL source relationship is persisted.
                     if "library" in selected:
                         if library_metadata is None:
                             raise ValueError("Library unit has no counter metadata")
+                        if "cards" in selected:
+                            card_mode = ReplaceCardsFromArchive()
+                        else:
+                            library_root_plan = await preflight_existing_library_roots(
+                                session, user_id, library, policy=library_root_policy,
+                            )
+                            card_mode = PreserveExistingCards(library_root_plan)
                         await restore_library(
                             session, user_id, library, library_metadata,
-                            existing_root_plan=library_root_plan,
+                            card_mode=card_mode,
                         )
                     if "cards" in selected:
                         if card_metadata is None:
