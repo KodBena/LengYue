@@ -705,7 +705,10 @@ def _parser() -> argparse.ArgumentParser:
     restore.add_argument(
         "--allow-detached-library-roots",
         action="store_true",
-        help="permit Library-root references with no matching restored or target game to become detached roots",
+        help=(
+            "permit Library-root references with no matching restored or target "
+            "game to become detached roots"
+        ),
     )
 
     inspect = commands.add_parser("inspect", help="verify and display an archive manifest")
