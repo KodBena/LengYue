@@ -29,7 +29,7 @@ import { join, relative, resolve } from 'node:path';
 
 const SRC_ROOT = resolve(process.cwd(), 'src');
 const GENERATED_BACKEND_TYPES = 'types/backend.ts';
-const DOCUMENT_ROUTE_PREFIX = /\/documents(?:\/|$)/g;
+const DOCUMENT_ROUTE_PREFIX = /\/documents\b/g;
 
 interface DocumentRouteReference {
   readonly file: string;
