@@ -20,6 +20,7 @@ After this refactor:
 """
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
+from enum import Enum
 from typing import AsyncIterator
 
 from sqlalchemy import event
@@ -87,6 +88,31 @@ from sqlalchemy.ext.asyncio import (
 SQLITE_BUSY_TIMEOUT_SECONDS = 30
 
 
+class SQLiteForeignKeyMode(str, Enum):
+    ENFORCED = "enforced"
+    MIGRATION_REPAIR = "migration-repair"
+
+
+@dataclass(frozen=True)
+class SQLiteConnectionPolicy:
+    """Named policy for the one SQLite setting that may differ by boundary."""
+
+    foreign_keys: SQLiteForeignKeyMode = SQLiteForeignKeyMode.ENFORCED
+
+
+APPLICATION_SQLITE_POLICY = SQLiteConnectionPolicy()
+# Alembic's SQLite batch table recreation copies legacy rows into a
+# temporary table. SQLite refuses that copy when FK enforcement is ON
+# and old rows contain dangling references; PRAGMA foreign_keys cannot
+# be toggled from inside Alembic's migration transaction. Only the
+# migration engine receives this narrowly-scoped exemption. Revision
+# 0006 reconciles the declared SET NULL/CASCADE relationships and runs
+# foreign_key_check before application connections resume enforcement.
+MIGRATION_SQLITE_POLICY = SQLiteConnectionPolicy(
+    foreign_keys=SQLiteForeignKeyMode.MIGRATION_REPAIR,
+)
+
+
 @dataclass(frozen=True)
 class Database:
     """
@@ -99,26 +125,29 @@ class Database:
     session_factory: async_sessionmaker[AsyncSession]
 
     @classmethod
-    def from_uri(cls, uri: str, *, echo: bool = False) -> "Database":
+    def from_uri(
+        cls,
+        uri: str,
+        *,
+        echo: bool = False,
+        sqlite_policy: SQLiteConnectionPolicy = APPLICATION_SQLITE_POLICY,
+    ) -> "Database":
         """
         Construct a Database against a SQLAlchemy URI.
 
         echo: passes through to create_async_engine; keep False in
             production (controlled via config.SQL_ECHO at the call site).
 
-        For sqlite URIs, applies the complete connection policy documented
-        above: busy timeout, WAL/NORMAL, and foreign-key enforcement. No-op
-        for non-sqlite URIs.
+        For SQLite URIs, always applies busy timeout and WAL/NORMAL.
+        Foreign-key enforcement is selected by a named policy at the
+        migration boundary; request-serving connections use
+        APPLICATION_SQLITE_POLICY. Non-SQLite URIs ignore this policy.
         """
         is_sqlite = make_url(uri).get_backend_name() == "sqlite"
 
         connect_args = {}
         if is_sqlite:
             connect_args["timeout"] = SQLITE_BUSY_TIMEOUT_SECONDS
-            # Disable sqlite3's legacy transaction control. The "begin"
-            # event below emits an actual BEGIN for SELECT as well as DML,
-            # giving multi-query backup reads one stable WAL snapshot.
-            connect_args["isolation_level"] = None
 
         engine = create_async_engine(uri, echo=echo, connect_args=connect_args)
 
@@ -126,14 +155,15 @@ class Database:
             @event.listens_for(engine.sync_engine, "connect")
             def _set_sqlite_pragmas(dbapi_connection, connection_record):
                 cursor = dbapi_connection.cursor()
-                cursor.execute("PRAGMA foreign_keys=ON")
+                foreign_keys = (
+                    "ON"
+                    if sqlite_policy.foreign_keys is SQLiteForeignKeyMode.ENFORCED
+                    else "OFF"
+                )
+                cursor.execute(f"PRAGMA foreign_keys={foreign_keys}")
                 cursor.execute("PRAGMA journal_mode=WAL")
                 cursor.execute("PRAGMA synchronous=NORMAL")
                 cursor.close()
-
-            @event.listens_for(engine.sync_engine, "begin")
-            def _begin_sqlite_transaction(connection):
-                connection.exec_driver_sql("BEGIN")
 
         session_factory = async_sessionmaker(engine, expire_on_commit=False)
         return cls(engine=engine, session_factory=session_factory)

@@ -109,6 +109,26 @@ async def test_create_card_root_with_canonical_post_34b_shape():
     }
 
 
+async def test_create_card_rejects_detached_source_before_persistence():
+    """The service boundary refuses the detached-root state used only by restore."""
+    svc, repo, _normalizer = _make_service()
+    invalid_request = CardCreate.model_construct(
+        raw_content="(;FF[4])",
+        num_moves=5,
+        grading_parameter=None,
+        tags=[],
+        parent_card_id=None,
+        game_metadata=None,
+    )
+
+    with pytest.raises(InvalidInputError, match="exactly one"):
+        await svc.create_card(invalid_request, user_id=ALICE)
+
+    assert repo.cards == {}
+    assert repo.positions == {}
+    assert repo.game_sources == {}
+
+
 # ─── Lineage: root mint ───────────────────────────────────────────────────────
 
 

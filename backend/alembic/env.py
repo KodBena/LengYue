@@ -34,7 +34,7 @@ from alembic import context
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from core.config import config as app_config  # noqa: E402
-from core.database import Database  # noqa: E402
+from core.database import Database, MIGRATION_SQLITE_POLICY  # noqa: E402
 from db.schema import metadata as target_metadata  # noqa: E402
 
 # Alembic Config object — values from alembic.ini, overridable via
@@ -83,11 +83,17 @@ async def run_async_migrations() -> None:
     Alembic itself is sync; the async engine + ``run_sync`` bridge
     is the documented pattern for async setups.
     """
-    # Migrations must obey the same SQLite connection policy as
-    # request-serving connections and integration tests. Construct the
-    # engine through the shared factory so foreign_keys=ON, WAL/NORMAL,
-    # busy timeout, and the explicit transaction boundary cannot drift.
-    database = Database.from_uri(app_config.DATABASE_URI)
+    # Alembic alone uses the migration-repair policy on SQLite. Batch
+    # table recreation must copy legacy rows before revision 0006 can
+    # reconcile dangling references, and SQLite forbids toggling
+    # PRAGMA foreign_keys inside Alembic's transaction. Application and
+    # integration-test connections retain enforcement. Revision 0006
+    # performs the reconciliation plus foreign_key_check before startup
+    # returns to the enforcing policy.
+    database = Database.from_uri(
+        app_config.DATABASE_URI,
+        sqlite_policy=MIGRATION_SQLITE_POLICY,
+    )
     try:
         async with database.engine.connect() as connection:
             await connection.run_sync(do_run_migrations)
