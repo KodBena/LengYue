@@ -32,7 +32,7 @@ BACKEND_ROOT = Path(__file__).resolve().parents[1]
 if str(BACKEND_ROOT) not in sys.path:
     sys.path.insert(0, str(BACKEND_ROOT))
 
-from sqlalchemy import select, text
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.config import config
@@ -285,7 +285,7 @@ async def export_archive(
                             ):
                                 analysis_snapshots.append(analysis_snapshot)
                                 payload_entries.append(write_bytes(
-                                    archive, "analysis", snapshot.payload_path,
+                                    archive, "analysis", analysis_snapshot.payload_path,
                                     payload,
                                 ))
                             entries = _write_analysis_unit(

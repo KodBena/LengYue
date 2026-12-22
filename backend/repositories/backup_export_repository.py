@@ -92,7 +92,7 @@ async def export_read_snapshot(
         yield ExportSnapshotSession(session)
 
 
-async def schema_identity(session: ExportSnapshotSession) -> BackendSchemaIdentity:
+async def schema_identity(session: AsyncSession) -> BackendSchemaIdentity:
     connection = await session.connection()
     exists = await connection.run_sync(
         lambda sync: inspect(sync).has_table("alembic_version")
