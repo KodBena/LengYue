@@ -2,16 +2,27 @@
 
 - **Status:** Active
 - **Date:** 2026-12-21
-- **Branch:** feat/626-versioned-backup-restore
+- **Branch:** feat/626-versioned-backup-restore-pr
 - **Base:** main at cb0e115b63add2b56a3bc933eebe51db534d48e0
 - **Issue:** [#626 — Versioned, composable backup/restore for persisted study state](https://github.com/KodBena/LengYue/issues/626)
 
 ## Resume here
 
-Implement one typed, versioned archive contract over the actual user-owned persistence units. The default export must include Cards, Library, Workspace documents, and Analysis bundles; restore must accept any included subset without mutating unselected units. The archive must identify its format, producer code identity, live backend schema revision, and workspace schema version(s). Restore must validate the archive and compatibility before opening a write transaction; it must not run or synthesize migrations.
+Implement one typed, versioned archive contract over the actual user-owned persistence units. The default export includes Cards, Library, Workspace documents, and Analysis bundles; restore accepts any included subset without mutating unselected units. The archive identifies its format, producer code identity, live backend schema revision, and workspace schema version(s). Restore validates archive structure and compatibility before opening a write transaction and never runs or synthesizes migrations.
 
-The archive is tenant-scoped. It must not include user credentials, other tenants' rows, global tag counters, unrelated shared data, or browser authentication material. Shared normalized positions and tag definitions are dependencies to resolve by content hash / tag name, not global tables to export wholesale.
+The archive is tenant-scoped. It excludes user credentials, other tenants' rows, global tag counters, unrelated shared data, and browser authentication material. Shared normalized positions and tag definitions are resolved by content hash / tag name, not exported wholesale.
 
+**Execution boundary for PR #676:** work is being delivered one concordance subsection at a time. Section A (A1–A3) is implemented in commit 317424c8287db45fb7faca8524d3124fd2f4d9f8 on feat/626-versioned-backup-restore-pr; do not fold B–G into this slice. A1's canonical generalized-defect tracker is [#678](https://github.com/KodBena/LengYue/issues/678), still open pending landed and verified evidence.
+
+**Section A contracts / witnesses:**
+- BackendSchemaIdentity remains a required discriminated union: kind='alembic' or kind='unversioned'; each of the three schema_identity() source states now constructs the matching variant explicitly.
+- Adapter integration tests cover absent alembic_version, an empty version table, and one active revision.
+- The SQLite policy integration test imports its pytest marker namespace.
+- The Workspace CardId reference test's expected ordered tuple includes the board source reference followed by queue / grind references in traversal order; implementation is unchanged.
+
+**Verification:** not run here. A local clone attempt failed because the execution environment could not resolve github.com; no backend CI workflow exists. On the maintainer's machine, run from backend/:
+`pytest tests/integration/repositories/test_backup_export_repository.py tests/integration/test_database_connection_policy.py tests/unit/domain/test_backup_archive.py`
+then `pytest` for the full backend suite. Keep PR #676 draft and #678 open until the relevant results are observed and recorded.
 ## Investigation record
 
 ### 2026-12-21 — issue and persistence-boundary survey
@@ -87,3 +98,20 @@ The archive is tenant-scoped. It must not include user credentials, other tenant
 - Export now refuses an active workspace document with missing/stale `schemaVersion`, verifies its own completed archive with `verify_archive` before atomic rename, and rejects duplicate source rows. Malformed embedded Docker Git identity now degrades to `UnknownBuildIdentity`; detached roots cannot be minted through the normal card service; control-flow asserts were replaced with explicit errors.
 - Deployment/operator guidance now covers the fresh Docker backup directory, closing clients to prevent autosave races, one-off-container restore, Library-first then Cards for separate invocations, and using a fresh database rather than attempting a downgrade when the live backend schema has moved beyond the archive. `FEATURES.md` is updated. The single-Alembic-head limitation is explicit.
 - **Verification remains outstanding.** Agent 3's 809/4 result is for the superseded reviewed PR head, not this corrected branch. The revised tests and full backend suite have not been executed in this environment; GitHub DNS prevented a local clone, and the repository has no backend CI workflow. PR #676 must remain draft until the focused suite, full backend suite, and pre-0006 migration regression pass locally.
+
+
+### 2026-12-22 — Section A (A1–A3) corrected
+
+- Re-read the PR #676 concordance and mapped the interactions with B1 (separate Alembic migration connection policy), S2 (separate Workspace CardId traversal structure), V2/V3 (broader test selection / CI), and T4 (the static typing gate). Kept all four outside this implementation slice.
+- Answered ADR-0000's two questions before correction:
+  1. **A1 type/contract:** preserve the required Pydantic discriminated union and construct each variant with its declared Literal discriminator; a Pydantic-aware static gate can catch omission of required fields. Runtime adapter tests witness every schema state.
+  2. **A1 operational lapse:** schema_identity() had no executed adapter test across its branches; the corrective cycle had not run backend collection/full tests, and the repository has no backend CI workflow.
+  3. **A2 type/contract:** the pytest marker namespace must be imported as a module dependency; this is a one-off test-module name-resolution issue, not a new domain class. **Operational lapse:** the test module was not collected after authoring.
+  4. **A3 type/contract:** no code/type change is warranted; the traversal returns ordered occurrences and the test oracle is wrong. **Operational lapse:** the manually enumerated expected tuple omitted one occurrence and was not checked against the actual traversal ordering.
+- Expanded A1 beyond the original managed-database symptom: absent version table, empty version table, and exactly one active revision all omitted the required union discriminator. Fixed all three constructors with explicit kind values.
+- Created [#678 — Discriminated-union variants must carry their declared discriminator](https://github.com/KodBena/LengYue/issues/678), labelled generalized-defect-class, backend, testing, and bug. The issue records vertical/horizontal generalizations, operational lapse, typed correction, and the named backend discriminated-union survey. It remains open until the correction lands and its witnesses are verified.
+- Surveyed the archive identity/source unions, their construction sites, the card-source union/service, and existing ImportOutcome and pipeline DSL unions. Only the three BackendSchemaIdentity constructor omissions were confirmed in that named universe; the other inspected variants were disconfirmed candidates. Other sub-projects and union implementations outside that universe remain unexamined.
+- Changed backend/repositories/backup_export_repository.py to pass kind='unversioned' on both unversioned paths and kind='alembic' on the single-revision path. Added adapter integration tests for all three states in backend/tests/integration/repositories/test_backup_export_repository.py.
+- Added the missing pytest import to backend/tests/integration/test_database_connection_policy.py; corrected only the expected ordered reference tuple in backend/tests/unit/domain/test_backup_archive.py from (17, 29, 29, 17) to (17, 17, 29, 29, 17). Retrofitted the required path/license source headers on the touched existing files.
+- Committed as 317424c8287db45fb7faca8524d3124fd2f4d9f8, parent cf24a1210a87333a6c16aedd2383d2cd37f6c17d; branch update was a normal fast-forward with an expected-head lease. Verified the PR now points to that commit and fetched the four changed files back from the committed ref.
+- **Tests not run.** The local clone still fails because DNS cannot resolve github.com; no assertion of green status is made. Focused command and full-suite command are listed in Resume here.
