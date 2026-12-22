@@ -86,25 +86,52 @@ command does not create user accounts or copy credentials.
 
 ## Composable unit relationships
 
-Cards and Library are independently restorable:
+Cards and Library are independently selectable, but their cross-link
+must be restored together when preserving the original relationship is
+important:
 
 - Cards archive lineage uses stable `card.public_id` references for
   parent cards and stable `game_source.client_game_id` references for
-  library roots. Database-local integer IDs are never serialized.
+  library roots. Database-local integer primary keys are not serialized.
 - A card source is one of three typed states: a branch, a Library root,
-  or a detached root. If Cards is restored without a matching Library
-  source in the target database, the card is restored as a detached
-  root. It does not acquire a dangling foreign key.
-- If Cards and Library are both selected, the restore binds their
-  stable references after both units have been recreated.
-- If only Library is restored, existing card roots are rebound to
-  restored games with the same stable `client_game_id`; references
-  without a matching restored game become detached roots.
+  or a detached root. If Cards is restored without the corresponding
+  Library unit (or without a matching Library source already present in
+  the target), that root becomes detached and no dangling foreign key is
+  created.
+- Select Cards and Library in the **same restore invocation** for the
+  simplest full-fidelity recovery.
+- If separate invocations are required, restore **Library first, then
+  Cards**. The later Cards restore can bind its archived root references
+  to the already-restored games. Restoring Cards first without Library
+  targets detaches those roots; a later Library-only restore cannot infer
+  which detached cards used to point to which game.
+- A Library-only restore rebinds existing card roots to restored games
+  with the same stable `client_game_id`; references without a matching
+  restored game become detached roots.
 - Referenced normalized positions are restored by content hash and
   canonical content. Existing matching positions are reused; a
   same-hash/different-content condition aborts the transaction.
 - Card tags are restored by name. Global tag statistics/counters are
   not copied.
+
+Workspace stores some card references as numeric CardIds. In the archive,
+the active workspace's `BoardState.sourceCardId`, review queue, and
+grind-tracking references are converted to stable `card.public_id`
+UUIDs. Restore converts them back to the target tenant's CardIds:
+
+- When Workspace and Cards are selected together, every reference is
+  checked against the Cards unit and rebound to the newly inserted IDs.
+- When Workspace is restored alone, every referenced public UUID must
+  already exist in the target tenant; otherwise restore aborts before
+  replacing any unit.
+- When Cards is restored without Workspace, the existing active
+  workspace is remapped through its current CardIds → public UUIDs →
+  new CardIds. If a referenced card is absent from the incoming Cards
+  unit, restore refuses rather than allowing an old integer to point
+  at an unrelated card after SQLite reuses it.
+
+Card-tree expansion keys already use public UUID identities and are
+preserved as-is.
 
 These rules preserve the relationship that can be represented in the
 selected units without fabricating a parent or exporting another
@@ -123,8 +150,11 @@ Every archive manifest records:
   uncompressed byte size, and SHA-256 digest.
 
 When Workspace is included, the manifest also records the frontend
-workspace schema version compiled into the producing checkout and the
-schema-version marker found in each archived workspace document.
+workspace schema version compiled into the producing checkout, the
+schema-version marker found in each archived workspace document, and
+the stable `card.public_id` UUIDs referenced by the active workspace.
+The archive rewrites its numeric CardIds to those UUIDs; it never
+serializes database-local card primary keys.
 When Workspace is excluded, the code-schema field is null and no
 frontend schema source is required.
 
@@ -134,17 +164,34 @@ workspace version metadata (when Workspace is selected), and the source
 code identity. It then reads the target database's Alembic revision and
 requires an exact match before executing any replacement writes. When
 Workspace is selected, the producing checkout's workspace schema
-version must also match the active workspace document's marker. The
-restore command **never runs Alembic or frontend hydration migrations**.
+version must also match the active workspace document's marker. Export
+also refuses to create a Workspace archive if that active document is
+missing its marker or is not at the exporting checkout's schema version.
+The restore command **never runs Alembic or frontend hydration migrations**.
+
+The backend schema identity currently requires exactly one Alembic head.
+Multi-head Alembic configurations are deliberately refused rather than
+serialized ambiguously; supporting them requires an explicit format
+revision and a canonical ordered head set.
 
 The intended recovery sequence is therefore:
 
-1. Inspect the archive and read its producer commit.
-2. Check out that commit in a clean working tree.
-3. Bring the target installation up using that checkout's normal
+1. Close every browser tab, desktop client, and other running SPA session
+   connected to the target tenant. An already-open client can still send a
+   debounced Workspace PUT and overwrite the restored document.
+2. Inspect the archive and read its producer commit.
+3. Check out that commit in a clean working tree.
+4. Bring the target installation up using that checkout's normal
    startup/migration procedure.
-4. Restore the archive into the intended tenant.
-5. Resume study on that matching code/data pair.
+5. Restore the archive into the intended tenant.
+6. Resume study on that matching code/data pair.
+
+If the live database has already been migrated past the archive's backend
+revision, do not attempt a schema downgrade. Create a fresh database using
+the archive's producer checkout, start that checkout so its normal startup
+path prepares the schema, and restore into that fresh database. Keep the
+newly restored database separate from the upgraded database until its
+contents have been verified.
 
 A dirty or unknown producer identity is recorded honestly and is not
 silently treated as a reproducible build. The advanced
@@ -182,15 +229,20 @@ Copy a finished archive to the host with its exact name:
 docker compose cp backend:/app/data/backups/<archive-name>.zip ./study-backup.zip
 ```
 
-For restore, check out the producer commit, rebuild through the wrapper,
-copy the archive into the volume, and invoke restore:
+For restore, first close all browser/desktop clients. Check out the
+producer commit and start that checkout normally once so its startup path
+can prepare the backend schema. Then stop the application services and
+run restore in a one-off container:
 
 ```bash
 git checkout <producer-commit>
 bash scripts/docker-compose-with-build-identity.sh up --build -d
 docker compose cp ./study-backup.zip backend:/app/data/backups/study-backup.zip
-docker compose exec backend python scripts/backup_restore.py restore \
+docker compose stop frontend backend
+docker compose run --rm --no-deps backend \
+  python scripts/backup_restore.py restore \
   /app/data/backups/study-backup.zip
+docker compose up -d
 ```
 
 If Docker images are built directly with `docker compose` rather than
@@ -222,17 +274,32 @@ every listed byte before restore begins.
 
 ## Operational notes
 
-- SQLite backup export uses a real read transaction under WAL, so the
-  four units share one consistent snapshot; the main `cards.db` file is
-  never copied while the application is live.
-- SQLite connections enable foreign-key enforcement centrally.
-  Integration tests use the same connection factory.
+- SQLite backup export explicitly issues `BEGIN` inside its own session
+  transaction under WAL, so all selected units share one consistent read
+  snapshot. No SQLAlchemy begin listener or non-default transaction mode
+  is installed globally; request-serving and integration-test connections
+  retain the driver's normal transaction policy. The main `cards.db` file
+  is never copied while the application is live.
+- Application and integration-test SQLite connections enable foreign-key
+  enforcement centrally. Alembic alone uses a narrowly scoped migration
+  policy with FK enforcement disabled while revision 0006 rebuilds the
+  legacy `card_source` table. SQLite does not allow this PRAGMA to be
+  changed inside the migration transaction. Revision 0006 then reconciles
+  only the orphan edges covered by the pre-existing CASCADE/SET NULL
+  declarations, logs affected row counts, and runs `foreign_key_check`
+  across the whole database. Any unrelated remaining violation aborts
+  the upgrade with its table/row identifiers.
 - Schema revision 0006 makes the source relationship constraint agree
   with the documented `ON DELETE SET NULL` lifecycle: a card may have
   at most one parent reference, and both references NULL represents a
-  detached root. The migration reconciles only the orphan references
-  covered by the pre-existing `SET NULL`/`CASCADE` declarations and
-  aborts on unclassified or cross-tenant references.
+  detached root. Before changing the CHECK, the migration logs the counts
+  of affected legacy rows. It removes only orphan `card_source` rows
+  whose card is absent and orphan `card_tag` rows whose card or tag is
+  absent; it does not delete cards, games, or tags. It nulls dangling
+  source references covered by the pre-existing `SET NULL` declarations.
+  Cross-tenant references and any unrelated remaining FK violation abort
+  the migration. Keep a database-level backup before upgrading a legacy
+  installation.
 - Keep a copy of the resulting ZIP outside the machine/volume being
   protected. A backup stored only in the same Docker volume is not a
   disaster-recovery copy.
