@@ -6,8 +6,10 @@ library rows are subsequently restored and stable source UUIDs are rebound.
 """
 from __future__ import annotations
 
-from collections.abc import Callable
-from typing import Iterable
+from collections.abc import Callable, Iterable, Mapping
+from dataclasses import dataclass
+from enum import Enum
+from types import MappingProxyType
 from uuid import UUID
 
 from sqlalchemy import delete, insert, select, text, update
@@ -42,6 +44,202 @@ from domain.backup_archive import (
     restore_workspace_card_ids,
     workspace_card_id_references,
 )
+
+
+class LibraryRootRestorePolicy(Enum):
+    """Policy for a Library-root reference whose game is absent from the restore target."""
+
+    REQUIRE_MATCHING_LIBRARY = "require-matching-library"
+    ALLOW_DETACHMENT = "allow-detachment"
+
+
+@dataclass(frozen=True)
+class LibraryRootReference:
+    card_public_id: UUID
+    client_game_id: UUID
+
+
+@dataclass(frozen=True)
+class MatchedLibraryRoot:
+    card_public_id: UUID
+    client_game_id: UUID
+
+
+@dataclass(frozen=True)
+class ExplicitlyDetachedLibraryRoot:
+    card_public_id: UUID
+    client_game_id: UUID
+
+
+LibraryRootDisposition = MatchedLibraryRoot | ExplicitlyDetachedLibraryRoot
+
+
+@dataclass(frozen=True)
+class LibraryRootRestorePlan:
+    """Closed classification of every Library root considered by one restore."""
+
+    dispositions: Mapping[UUID, LibraryRootDisposition]
+
+    @property
+    def permitted_detachments(self) -> tuple[ExplicitlyDetachedLibraryRoot, ...]:
+        return tuple(
+            disposition
+            for disposition in self.dispositions.values()
+            if isinstance(disposition, ExplicitlyDetachedLibraryRoot)
+        )
+
+
+def archive_library_root_references(
+    snapshots: Iterable[CardSnapshot],
+) -> tuple[LibraryRootReference, ...]:
+    return tuple(
+        LibraryRootReference(item.public_id, item.source.client_game_id)
+        for item in snapshots
+        if isinstance(item.source, LibraryRootSource)
+    )
+
+
+def build_library_root_restore_plan(
+    references: Iterable[LibraryRootReference],
+    available_client_game_ids: Iterable[UUID],
+    *,
+    policy: LibraryRootRestorePolicy,
+) -> LibraryRootRestorePlan:
+    """Classify every root before replacement writes; no implicit detachment."""
+    candidates = tuple(references)
+    if len({item.card_public_id for item in candidates}) != len(candidates):
+        raise ValueError("Library-root restore candidates contain duplicate card public IDs")
+
+    available = frozenset(available_client_game_ids)
+    missing = tuple(
+        item for item in candidates if item.client_game_id not in available
+    )
+    if missing and policy is LibraryRootRestorePolicy.REQUIRE_MATCHING_LIBRARY:
+        sample = [
+            f"card {item.card_public_id} -> game {item.client_game_id}"
+            for item in missing[:5]
+        ]
+        raise ValueError(
+            "restore would detach card Library roots because their game sources "
+            "are absent from the selected or target Library; sample references: "
+            f"{sample}. Re-run with --allow-detached-library-roots only when "
+            "that detachment is intentional."
+        )
+
+    dispositions: dict[UUID, LibraryRootDisposition] = {}
+    missing_card_ids = {item.card_public_id for item in missing}
+    for item in candidates:
+        disposition: LibraryRootDisposition
+        if item.card_public_id in missing_card_ids:
+            disposition = ExplicitlyDetachedLibraryRoot(
+                item.card_public_id, item.client_game_id,
+            )
+        else:
+            disposition = MatchedLibraryRoot(
+                item.card_public_id, item.client_game_id,
+            )
+        dispositions[item.card_public_id] = disposition
+    return LibraryRootRestorePlan(MappingProxyType(dispositions))
+
+
+def _assert_library_root_plan_matches(
+    plan: LibraryRootRestorePlan,
+    references: Iterable[LibraryRootReference],
+) -> None:
+    expected = tuple(references)
+    planned = tuple(
+        LibraryRootReference(item.card_public_id, item.client_game_id)
+        for item in plan.dispositions.values()
+    )
+    if (
+        len(expected) != len(planned)
+        or set(expected) != set(planned)
+        or len(plan.dispositions) != len(planned)
+    ):
+        raise ValueError(
+            "Library-root restore plan does not describe the exact roots "
+            "that are about to be replaced"
+        )
+
+
+def _assert_library_root_plan_targets(
+    plan: LibraryRootRestorePlan,
+    available_client_game_ids: Iterable[UUID],
+) -> None:
+    available = frozenset(available_client_game_ids)
+    mismatched: list[str] = []
+    for disposition in plan.dispositions.values():
+        is_available = disposition.client_game_id in available
+        is_matched = isinstance(disposition, MatchedLibraryRoot)
+        if is_available != is_matched:
+            mismatched.append(
+                f"card {disposition.card_public_id} -> game "
+                f"{disposition.client_game_id}"
+            )
+    if mismatched:
+        raise ValueError(
+            "Library-root restore preflight no longer matches the replacement "
+            f"Library identity set; sample references: {mismatched[:5]}"
+        )
+
+
+async def _existing_library_root_rows(
+    session: AsyncSession, user_id: int,
+) -> list[tuple[int, UUID, UUID, bool]]:
+    rows = (await session.execute(
+        select(
+            card_source.c.card_id,
+            card.c.public_id,
+            game_source.c.client_game_id,
+            card_source.c.is_primary_source,
+        )
+        .select_from(
+            card_source.join(card, card_source.c.card_id == card.c.id)
+            .join(game_source, card_source.c.game_source_id == game_source.c.id)
+        )
+        .where(card.c.user_id == user_id)
+    )).all()
+    return [
+        (
+            int(row.card_id), row.public_id, row.client_game_id,
+            row.is_primary_source,
+        )
+        for row in rows
+    ]
+
+
+async def preflight_archived_library_roots(
+    session: AsyncSession,
+    user_id: int,
+    snapshots: list[CardSnapshot],
+    *,
+    policy: LibraryRootRestorePolicy,
+) -> LibraryRootRestorePlan:
+    library_ids = await _library_id_map(session, user_id)
+    return build_library_root_restore_plan(
+        archive_library_root_references(snapshots),
+        library_ids.keys(),
+        policy=policy,
+    )
+
+
+async def preflight_existing_library_roots(
+    session: AsyncSession,
+    user_id: int,
+    snapshots: list[LibrarySnapshot],
+    *,
+    policy: LibraryRootRestorePolicy,
+) -> LibraryRootRestorePlan:
+    existing_links = await _existing_library_root_rows(session, user_id)
+    references = (
+        LibraryRootReference(card_public_id, client_game_id)
+        for _, card_public_id, client_game_id, _ in existing_links
+    )
+    return build_library_root_restore_plan(
+        references,
+        (item.client_game_id for item in snapshots),
+        policy=policy,
+    )
 
 
 async def _position_id(
@@ -149,6 +347,7 @@ async def restore_cards(
     metadata: CardsUnitMetadata,
     *,
     workspace_is_being_restored: bool,
+    library_root_plan: LibraryRootRestorePlan,
 ) -> dict[UUID, int]:
     if metadata.next_card_ordinal < max(
         (item.display_ordinal for item in snapshots), default=0
@@ -232,9 +431,14 @@ async def restore_cards(
             "Cards unit contains public_id values already owned by another tenant; "
             f"sample IDs: {foreign_public_ids[:5]}"
         )
+    library_ids = await _library_id_map(session, user_id)
+    _assert_library_root_plan_matches(
+        library_root_plan, archive_library_root_references(snapshots),
+    )
+    _assert_library_root_plan_targets(library_root_plan, library_ids.keys())
+
     await session.execute(delete(card).where(card.c.user_id == user_id))
 
-    library_ids = await _library_id_map(session, user_id)
     card_ids: dict[UUID, int] = {}
     for item in snapshots:
         position_id = await _position_id(session, item.position)
@@ -279,7 +483,15 @@ async def restore_cards(
             if source.parent_public_id == item.public_id:
                 raise ValueError("card cannot be its own source parent")
         elif isinstance(source, LibraryRootSource):
-            game_id = library_ids.get(source.client_game_id)
+            disposition = library_root_plan.dispositions[item.public_id]
+            if isinstance(disposition, MatchedLibraryRoot):
+                game_id = library_ids[disposition.client_game_id]
+            elif isinstance(disposition, ExplicitlyDetachedLibraryRoot):
+                game_id = None
+            else:
+                raise TypeError(
+                    f"unhandled Library-root disposition: {type(disposition).__name__}"
+                )
         elif not isinstance(source, DetachedRootSource):
             raise TypeError(f"unhandled card source variant: {type(source).__name__}")
         await session.execute(insert(card_source).values(
@@ -316,7 +528,7 @@ async def restore_library(
     snapshots: list[LibrarySnapshot],
     metadata: LibraryUnitMetadata,
     *,
-    cards_are_being_restored: bool,
+    existing_root_plan: LibraryRootRestorePlan | None,
 ) -> dict[UUID, int]:
     if metadata.next_game_ordinal < max(
         (item.display_ordinal for item in snapshots), default=0
@@ -330,24 +542,20 @@ async def restore_library(
         session, user_id, cards=False, library=True,
     )
 
-    existing_links: list[tuple[int, UUID, bool]] = []
-    if not cards_are_being_restored:
-        rows = (await session.execute(
-            select(
-                card_source.c.card_id,
-                game_source.c.client_game_id,
-                card_source.c.is_primary_source,
-            )
-            .select_from(
-                card_source.join(card, card_source.c.card_id == card.c.id)
-                .join(game_source, card_source.c.game_source_id == game_source.c.id)
-            )
-            .where(card.c.user_id == user_id)
-        )).all()
-        existing_links = [
-            (int(row.card_id), row.client_game_id, row.is_primary_source)
-            for row in rows
-        ]
+    existing_links: list[tuple[int, UUID, UUID, bool]] = []
+    if existing_root_plan is not None:
+        existing_links = await _existing_library_root_rows(session, user_id)
+        _assert_library_root_plan_matches(
+            existing_root_plan,
+            (
+                LibraryRootReference(card_public_id, client_game_id)
+                for _, card_public_id, client_game_id, _ in existing_links
+            ),
+        )
+        _assert_library_root_plan_targets(
+            existing_root_plan,
+            (item.client_game_id for item in snapshots),
+        )
 
     # FK enforcement applies ON DELETE SET NULL to current root links.
     await session.execute(delete(game_source).where(game_source.c.user_id == user_id))
@@ -368,43 +576,29 @@ async def restore_library(
         )
         game_ids[item.client_game_id] = int(result.scalar_one())
 
-    if not cards_are_being_restored:
-        for card_id, client_game_id, is_primary_source in existing_links:
-            new_game_id = game_ids.get(client_game_id)
-            if new_game_id is not None:
-                await session.execute(
-                    update(card_source).where(card_source.c.card_id == card_id)
-                    .values(
-                        card_source_id=None, game_source_id=new_game_id,
-                        is_primary_source=is_primary_source,
-                    )
+    if existing_root_plan is not None:
+        for card_id, card_public_id, client_game_id, is_primary_source in existing_links:
+            disposition = existing_root_plan.dispositions[card_public_id]
+            if isinstance(disposition, MatchedLibraryRoot):
+                new_game_id: int | None = game_ids[disposition.client_game_id]
+            elif isinstance(disposition, ExplicitlyDetachedLibraryRoot):
+                new_game_id = None
+            else:
+                raise TypeError(
+                    f"unhandled Library-root disposition: {type(disposition).__name__}"
                 )
+            await session.execute(
+                update(card_source).where(card_source.c.card_id == card_id)
+                .values(
+                    card_source_id=None, game_source_id=new_game_id,
+                    is_primary_source=is_primary_source,
+                )
+            )
 
     await _set_display_counters(
         session, user_id, next_game_ordinal=metadata.next_game_ordinal,
     )
     return game_ids
-
-
-async def reattach_archived_library_roots(
-    session: AsyncSession,
-    card_ids: dict[UUID, int],
-    game_ids: dict[UUID, int],
-    snapshots: Iterable[CardSnapshot],
-) -> None:
-    for item in snapshots:
-        source = item.source
-        if not isinstance(source, LibraryRootSource):
-            continue
-        await session.execute(
-            update(card_source)
-            .where(card_source.c.card_id == card_ids[item.public_id])
-            .values(
-                card_source_id=None,
-                game_source_id=game_ids.get(source.client_game_id),
-                is_primary_source=source.is_primary_source,
-            )
-        )
 
 
 async def restore_workspace(
