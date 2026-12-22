@@ -112,6 +112,7 @@ MIGRATION_SQLITE_POLICY = SQLiteConnectionPolicy(
     foreign_keys=SQLiteForeignKeyMode.MIGRATION_REPAIR,
 )
 
+
 @dataclass(frozen=True)
 class Database:
     """
@@ -163,8 +164,6 @@ class Database:
                 cursor.execute("PRAGMA journal_mode=WAL")
                 cursor.execute("PRAGMA synchronous=NORMAL")
                 cursor.close()
-
-
 
         session_factory = async_sessionmaker(engine, expire_on_commit=False)
         return cls(engine=engine, session_factory=session_factory)
