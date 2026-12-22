@@ -147,8 +147,11 @@ Every archive manifest records:
   uncompressed byte size, and SHA-256 digest.
 
 When Workspace is included, the manifest also records the frontend
-workspace schema version compiled into the producing checkout and the
-schema-version marker found in each archived workspace document.
+workspace schema version compiled into the producing checkout, the
+schema-version marker found in each archived workspace document, and
+the stable `card.public_id` UUIDs referenced by the active workspace.
+The archive rewrites its numeric CardIds to those UUIDs; it never
+serializes database-local card primary keys.
 When Workspace is excluded, the code-schema field is null and no
 frontend schema source is required.
 
@@ -174,7 +177,7 @@ The intended recovery sequence is therefore:
    connected to the target tenant. An already-open client can still send a
    debounced Workspace PUT and overwrite the restored document.
 2. Inspect the archive and read its producer commit.
-2. Check out that commit in a clean working tree.
+3. Check out that commit in a clean working tree.
 3. Bring the target installation up using that checkout's normal
    startup/migration procedure.
 4. Restore the archive into the intended tenant.
