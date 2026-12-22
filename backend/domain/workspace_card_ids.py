@@ -135,7 +135,9 @@ def _walk_path(
         raise ValueError(f"workspace CardId path {location} must be an array")
     for index, value in enumerate(node):
         item_location = f"{location}[{index}]"
-        if step.required and value is None:
+        if value is None:
+            if step.nullable:
+                continue
             raise ValueError(
                 f"workspace CardId reference at {item_location} must not be null"
             )

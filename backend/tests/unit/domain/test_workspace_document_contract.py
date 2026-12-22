@@ -53,6 +53,10 @@ def test_contract_decoder_accepts_document_identity_and_unique_path_table():
         },
         {
             **_contract(),
+            "card_id_reference_paths": ["session!.reviews!.*?.queue![]?"],
+        },
+        {
+            **_contract(),
             "card_id_reference_paths": ["session!.reviews!.*?.queue![]!"] * 2,
         },
         {

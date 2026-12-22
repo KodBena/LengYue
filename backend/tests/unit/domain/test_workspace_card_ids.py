@@ -168,9 +168,18 @@ def test_missing_identity_is_refused_with_the_declared_paths():
         )
 
     error = raised.value
+    message = str(error)
     assert error.card_id == 777
     assert error.location == "session.reviews['board-1'].loadFailure.cardId"
-    assert "session!.reviews!.*?.loadFailure~.cardId!" in str(error)
+    assert "session!.reviews!.*?.loadFailure~.cardId!" in message
+    assert "boards![]!.sourceCardId?" in message
+    assert "session!.reviews!.*?.queue![]!" in message
+    assert "session!.reviews!.*?.grindReviewedCardIds![]!" in message
+    assert "session!.reviews!.*?.grindPendingCardIds![]!" in message
+    assert "remove this reference if the Card was deleted intentionally" in message
+    assert "restore/create the intended Card in this tenant" in message
+    assert "export --unit cards --unit library --unit analysis" in message
+    assert "refusing to write an incomplete backup" in message
 
 
 def test_remapping_and_restore_refuse_missing_source_or_target_identity():

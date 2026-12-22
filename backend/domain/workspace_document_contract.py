@@ -31,7 +31,7 @@ class WorkspaceCardIdField:
 
 @dataclass(frozen=True, slots=True)
 class WorkspaceCardIdArrayItems:
-    required: bool
+    nullable: bool
 
 
 @dataclass(frozen=True, slots=True)
@@ -54,6 +54,18 @@ _PATH_SEGMENT = re.compile(
 )
 
 
+def _path_marker(value: str | None) -> WorkspaceCardIdPathMarker:
+    if value is None:
+        return None
+    if value == "?":
+        return "?"
+    if value == "~":
+        return "~"
+    if value == "!":
+        return "!"
+    raise ValueError(f"unknown Workspace CardId path marker: {value!r}")
+
+
 def parse_workspace_card_id_reference_path(
     path: str,
 ) -> tuple[WorkspaceCardIdPathStep, ...]:
@@ -71,19 +83,26 @@ def parse_workspace_card_id_reference_path(
         match = _PATH_SEGMENT.fullmatch(segment)
         if match is None:
             raise ValueError(f"invalid Workspace CardId reference path: {path!r}")
+        name = match.group("name")
+        if name is None:
+            raise ValueError(f"invalid Workspace CardId reference path: {path!r}")
         array = match.group("array") is not None
-        field_marker = match.group("field_marker")
+        field_marker = _path_marker(match.group("field_marker"))
         item_marker = match.group("item_marker")
         if not array and item_marker is not None:
             raise ValueError(
                 f"array-item marker without array in Workspace CardId path: {path!r}"
             )
+        if array and item_marker not in {"!", "~"}:
+            raise ValueError(
+                f"array items require an explicit non-null or nullable marker: {path!r}"
+            )
         steps.append(WorkspaceCardIdField(
-            name=match.group("name"),
+            name=name,
             marker=field_marker,
         ))
         if array:
-            steps.append(WorkspaceCardIdArrayItems(required=item_marker == "!"))
+            steps.append(WorkspaceCardIdArrayItems(nullable=item_marker == "~"))
     return tuple(steps)
 
 
