@@ -307,6 +307,7 @@ def test_workspace_archive_refuses_stale_card_ids_with_repair_guidance():
     error = raised.value
     assert error.card_id == 99
     assert error.location == "boards[0].sourceCardId"
+    assert "user_workspace_01" in str(error)
     assert "remove this reference if the Card was deleted intentionally" in str(error)
     assert "restore/create the intended Card in this tenant" in str(error)
     assert "session.reviews[*].queue" in str(error)
