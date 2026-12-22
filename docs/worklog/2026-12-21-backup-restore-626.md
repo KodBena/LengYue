@@ -755,3 +755,23 @@ The five failures were test-contract defects, not evidence of archive corruption
 The integration file passed unchanged and is not modified in this correction. The initial result and this corrective addendum are append-only; no prior worklog content or commit history is rewritten.
 
 **Verification pending:** rerun the focused unit selection, the unchanged Analysis export integration file, and the full backend suite against the correction commit.
+
+
+### 2026-12-23 — D/T3 maintainer verification complete
+
+- **Maintainer-reported verification:** the focused archive-I/O/resource-budget/CLI unit selection, the unchanged Analysis export-repository integration file, and the full backend `pytest` suite all passed against correction commit `988b4dc074f3299ff886e6db8ecb1e9951f92629`.
+- The exact test and warning counts were not supplied, so none are inferred. The earlier discovery result (31 passed, 5 failed in the focused unit selection; 6 passed in the integration file) remains preserved above.
+- The focused unit command was:
+  ```bash
+  pytest tests/unit/test_backup_archive_io.py tests/unit/domain/test_backup_resource_budget.py tests/unit/test_backup_restore_cli.py -q
+  ```
+- The integration command was:
+  ```bash
+  pytest tests/integration/repositories/test_backup_export_repository.py -q
+  ```
+- The full-suite command was:
+  ```bash
+  pytest
+  ```
+- **D/T3 verification gate: satisfied.** The typed `ArchiveResourceLimitExceeded` boundary and corrected orthogonal test fixtures are verified together with the original writer, verifier, ZIP preflight, CLI, and Analysis export budget witnesses. The earlier pending status is superseded by this addendum.
+- D/T4 (mypy strict gate), D/T5 (streaming versus an explicit single-payload bound), and D/T7 (module responsibility seams) remain separately open; this verification does not claim their completion. E–G remain open.
