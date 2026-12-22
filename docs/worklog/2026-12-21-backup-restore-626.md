@@ -570,3 +570,22 @@ When Cards and Library are both selected, the adapter now restores Library first
 - **Correction:** commit `c86fc36c1989c130b416255eae7fc87134a0c03f` changes the plan comparison to call `archive_library_root_references(archive_units)`. The helper retains its required `ValidatedArchiveUnits` input; all adapter signatures and validation semantics remain unchanged.
 - **Call-site re-audit:** current helper call sites are the B2 preflight (which already receives the aggregate) and `restore_cards` (now also passes the aggregate). The CLI and integration callers use the aggregate; no per-unit signature fallback was introduced.
 - **Verification remains pending:** the four failing integration tests must be rerun, followed by the same focused C4 command and full backend suite, against current PR head `c86fc36c1989c130b416255eae7fc87134a0c03f`. The reported 40-pass/4-failure result is preserved here and is not represented as a passing gate.
+
+
+### 2026-12-22 — C4 maintainer verification complete
+
+- **Maintainer-reported verification:** the focused Cards restore integration file, the complete focused C4 archive-validation / archive-I/O / restore / export set, and the full backend `pytest` suite all passed against PR head `13e25216446561db5534e850a4b59d159f2c8166`. The maintainer supplied the pass confirmation without test-count or warning-count details; none are inferred here.
+- The focused commands reported as passing were:
+  ```bash
+  pytest tests/integration/repositories/test_backup_restore_repository.py -q
+
+  pytest tests/unit/domain/test_backup_restore.py \
+    tests/unit/domain/test_backup_archive.py \
+    tests/unit/test_backup_archive_io.py \
+    tests/integration/repositories/test_backup_restore_repository.py \
+    tests/integration/repositories/test_backup_export_repository.py -q
+
+  pytest
+  ```
+- The initial 40-passed / 4-failed run remains recorded in the preceding addendum as the defect-discovery result. Its single call-site cause was corrected in `c86fc36c1989c130b416255eae7fc87134a0c03f`; the passing rerun verifies that correction without weakening the aggregate-only `ValidatedArchiveUnits` contract.
+- **C4/S4 verification gate: satisfied.** C1–C4 are complete and maintainer-verified. C5–C6 and D–G remain open. The next isolated subsection for a subsequent session is C5; no C5 investigation or implementation is included in this update.
