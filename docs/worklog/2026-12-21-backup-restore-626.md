@@ -8,7 +8,7 @@
 
 ## Resume here
 
-PR #676 implements issue #626's tenant-scoped, versioned backup/restore contract over Cards, Library, Workspace documents, and Analysis bundles. Delivery remains subsection-by-subsection against the PR review concordance. **Sections A, B1, B2, B3, B4, B5, and B6 are maintainer-verified. B7 is implemented and awaits backend verification; C–G remain open.**
+PR #676 implements issue #626's tenant-scoped, versioned backup/restore contract over Cards, Library, Workspace documents, and Analysis bundles. Delivery remains subsection-by-subsection against the PR review concordance. **Sections A, B1, B2, B3, B4, B5, B6, and B7 are maintainer-verified. C1 is the next isolated subsection; C2–G remain open.**
 
 The archive is tenant-scoped and excludes credentials, other tenants' rows, global tag counters, unrelated shared data, and browser authentication material. Shared normalized positions and tag definitions are resolved by content hash / tag name. Restore is transactional for all selected units, leaves unselected units untouched, and never invokes backend or frontend migrations.
 
@@ -374,3 +374,11 @@ When Cards and Library are both selected, the adapter now restores Library first
   pytest
   ```
   B7 remains pending until the focused domain test and full backend suite pass against this implementation head.
+
+
+### 2026-12-22 — B7 maintainer verification
+
+- The maintainer reports that `pytest tests/unit/domain/test_backup_archive.py -q` passed and the full backend `pytest` suite returned to the established baseline: **1 xfail and 4 warnings**, with no new failures, against the B7 implementation at head `06a79756920311dc3a64b4bc632dd8659c376f63`.
+- **B7 verification gate satisfied.** The stale-reference refusal remains fail-closed; the focused regression confirms the typed error carries the missing CardId, exact Workspace path, active document key, repair branches, and partial-export command. The four warnings and one xfail are the previously established baseline; no warning suppression or unrelated cleanup was folded into B7.
+- The implementation entry's pending-verification text records the state at authoring time. This dated addendum supersedes it without rewriting the point-in-time record.
+- **Next:** C1 — active Workspace document-key ownership across the frontend/backend language boundary. C2–G remain separate.
