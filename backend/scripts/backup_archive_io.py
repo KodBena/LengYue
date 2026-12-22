@@ -9,11 +9,10 @@ import subprocess
 import zipfile
 from pathlib import Path
 from typing import Iterable, TypeVar
-from uuid import UUID
-
 from pydantic import BaseModel
 
 from domain.backup_archive import (
+    ARCHIVE_LAYOUT,
     ArchiveEntry,
     BackupManifest,
     BuildIdentity,
@@ -197,14 +196,15 @@ def verify_archive(archive: zipfile.ZipFile) -> BackupManifest:
     names = [item.filename for item in infos]
     if len(names) != len(set(names)):
         raise ValueError("archive contains duplicate ZIP entry names")
-    if "manifest.json" not in names:
-        raise ValueError("archive has no manifest.json")
-    manifest_info = archive.getinfo("manifest.json")
+    manifest_path = ARCHIVE_LAYOUT.manifest_path
+    if manifest_path not in names:
+        raise ValueError(f"archive has no {manifest_path}")
+    manifest_info = archive.getinfo(manifest_path)
     if manifest_info.file_size > 8 * 1024 * 1024:
-        raise ValueError("manifest.json exceeds the 8 MiB safety limit")
-    manifest = BackupManifest.model_validate_json(archive.read("manifest.json"))
+        raise ValueError(f"{manifest_path} exceeds the 8 MiB safety limit")
+    manifest = BackupManifest.model_validate_json(archive.read(manifest_path))
 
-    expected = {"manifest.json"}
+    expected = {manifest_path}
     entries: list[ArchiveEntry] = []
     for unit_name, state in manifest.units.items():
         if isinstance(state, ExcludedUnit):
@@ -212,15 +212,7 @@ def verify_archive(archive: zipfile.ZipFile) -> BackupManifest:
         if not isinstance(state, IncludedUnit):
             raise TypeError(f"unknown unit state: {type(state).__name__}")
         paths = {entry.path for entry in state.entries}
-        required = {
-            "cards": {"units/cards.jsonl", "units/cards-metadata.json"},
-            "library": {"units/library.jsonl", "units/library-metadata.json"},
-            "workspace": {
-                "units/workspace.jsonl",
-                "units/workspace-metadata.json",
-            },
-            "analysis": {"units/analysis/index.jsonl"},
-        }[unit_name]
+        required = ARCHIVE_LAYOUT.required_paths(unit_name)
         if not required.issubset(paths):
             raise ValueError(
                 f"included {unit_name} unit is missing required entries: "
@@ -228,27 +220,14 @@ def verify_archive(archive: zipfile.ZipFile) -> BackupManifest:
             )
 
         entry_by_path = {entry.path: entry for entry in state.entries}
-        jsonl_path = {
-            "cards": "units/cards.jsonl",
-            "library": "units/library.jsonl",
-            "workspace": "units/workspace.jsonl",
-            "analysis": "units/analysis/index.jsonl",
-        }[unit_name]
+        jsonl_path = ARCHIVE_LAYOUT.index_path(unit_name)
         if entry_by_path[jsonl_path].record_count != state.record_count:
             raise ValueError(
                 f"{unit_name} record_count does not agree with its JSONL index"
             )
-        metadata_path = {
-            "cards": "units/cards-metadata.json",
-            "library": "units/library-metadata.json",
-        }.get(unit_name)
+        metadata_path = ARCHIVE_LAYOUT.metadata_path(unit_name)
         if metadata_path is not None and entry_by_path[metadata_path].record_count != 1:
             raise ValueError(f"{metadata_path} must declare exactly one metadata record")
-        if unit_name == "workspace":
-            if entry_by_path["units/workspace-metadata.json"].record_count != 1:
-                raise ValueError(
-                    "units/workspace-metadata.json must declare exactly one metadata record"
-                )
         if unit_name == "analysis":
             for entry in state.entries:
                 if entry.path != jsonl_path and entry.record_count is not None:
@@ -291,29 +270,7 @@ def verify_archive(archive: zipfile.ZipFile) -> BackupManifest:
 
 
 def _validate_unit_path(unit: UnitName, path: str) -> None:
-    fixed = {
-        "cards": {"units/cards.jsonl", "units/cards-metadata.json"},
-        "library": {"units/library.jsonl", "units/library-metadata.json"},
-        "workspace": {
-            "units/workspace.jsonl",
-            "units/workspace-metadata.json",
-        },
-    }
-    if unit in fixed:
-        if path not in fixed[unit]:
-            raise ValueError(f"unexpected {unit} archive path: {path}")
-        return
-    if path == "units/analysis/index.jsonl":
-        return
-    prefix = "units/analysis/"
-    if path.startswith(prefix) and path.endswith(".bin"):
-        candidate = path[len(prefix):-4]
-        try:
-            UUID(candidate)
-        except ValueError as error:
-            raise ValueError(f"invalid analysis payload path: {path}") from error
-        return
-    raise ValueError(f"unexpected analysis archive path: {path}")
+    ARCHIVE_LAYOUT.validate_entry_path(unit, path)
 
 
 def read_jsonl(

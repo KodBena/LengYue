@@ -14,6 +14,7 @@ import pytest
 from pydantic import TypeAdapter, ValidationError
 
 from domain.backup_archive import (
+    ARCHIVE_LAYOUT,
     AnalysisBundleSnapshot,
     ArchiveEntry,
     BackupManifest,
@@ -89,12 +90,44 @@ def test_position_snapshot_requires_content_to_match_its_digest():
         )
 
 
+def test_archive_layout_contract_pins_the_version_one_wire_format():
+    assert ARCHIVE_LAYOUT.manifest_path == "manifest.json"
+    assert ARCHIVE_LAYOUT.index_path("cards") == "units/cards.jsonl"
+    assert ARCHIVE_LAYOUT.metadata_path("cards") == "units/cards-metadata.json"
+    assert ARCHIVE_LAYOUT.index_path("library") == "units/library.jsonl"
+    assert ARCHIVE_LAYOUT.metadata_path("library") == "units/library-metadata.json"
+    assert ARCHIVE_LAYOUT.index_path("workspace") == "units/workspace.jsonl"
+    assert ARCHIVE_LAYOUT.metadata_path("workspace") == "units/workspace-metadata.json"
+    assert ARCHIVE_LAYOUT.index_path("analysis") == "units/analysis/index.jsonl"
+    assert ARCHIVE_LAYOUT.required_paths("cards") == frozenset({
+        "units/cards.jsonl", "units/cards-metadata.json",
+    })
+    assert ARCHIVE_LAYOUT.required_paths("library") == frozenset({
+        "units/library.jsonl", "units/library-metadata.json",
+    })
+    assert ARCHIVE_LAYOUT.required_paths("workspace") == frozenset({
+        "units/workspace.jsonl", "units/workspace-metadata.json",
+    })
+    assert ARCHIVE_LAYOUT.required_paths("analysis") == frozenset({
+        "units/analysis/index.jsonl",
+    })
+
+    board_id = uuid4()
+    payload_path = f"units/analysis/{board_id}.bin"
+    assert ARCHIVE_LAYOUT.analysis_payload_path(board_id) == payload_path
+    ARCHIVE_LAYOUT.validate_entry_path("analysis", payload_path)
+    with pytest.raises(ValueError, match="invalid analysis payload path"):
+        ARCHIVE_LAYOUT.validate_entry_path(
+            "analysis", "units/analysis/not-a-uuid.bin",
+        )
+
+
 def test_analysis_payload_path_is_derived_from_stable_board_identity():
     board_id = uuid4()
     valid = {
         "board_id": board_id,
         "scheme": "json+gzip",
-        "payload_path": f"units/analysis/{board_id}.bin",
+        "payload_path": ARCHIVE_LAYOUT.analysis_payload_path(board_id),
         "record_count": 1,
         "byte_size": 5,
         "format_descriptor": None,

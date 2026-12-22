@@ -39,6 +39,7 @@ from core.config import config
 from core.database import Database
 from db.schema import users
 from domain.backup_archive import (
+    ARCHIVE_LAYOUT,
     AnalysisBundleSnapshot,
     ArchiveEntry,
     BackupManifest,
@@ -157,7 +158,9 @@ def _write_analysis_unit(
     snapshots: list[AnalysisBundleSnapshot],
     payload_entries: list[ArchiveEntry],
 ) -> list[ArchiveEntry]:
-    index = write_jsonl(archive, "analysis", "units/analysis/index.jsonl", snapshots)
+    index = write_jsonl(
+        archive, "analysis", ARCHIVE_LAYOUT.index_path("analysis"), snapshots,
+    )
     return [index, *payload_entries]
 
 
@@ -232,9 +235,9 @@ async def export_archive(
                     ) as archive:
                         if "cards" in selected:
                             entries = [
-                                write_jsonl(archive, "cards", "units/cards.jsonl", cards),
+                                write_jsonl(archive, "cards", ARCHIVE_LAYOUT.index_path("cards"), cards),
                                 write_json_record(
-                                    archive, "cards", "units/cards-metadata.json",
+                                    archive, "cards", ARCHIVE_LAYOUT.metadata_path("cards"),
                                     card_metadata,
                                 ),
                             ]
@@ -250,10 +253,10 @@ async def export_archive(
                         if "library" in selected:
                             entries = [
                                 write_jsonl(
-                                    archive, "library", "units/library.jsonl", library
+                                    archive, "library", ARCHIVE_LAYOUT.index_path("library"), library
                                 ),
                                 write_json_record(
-                                    archive, "library", "units/library-metadata.json",
+                                    archive, "library", ARCHIVE_LAYOUT.metadata_path("library"),
                                     library_metadata,
                                 ),
                             ]
@@ -269,11 +272,11 @@ async def export_archive(
                         if "workspace" in selected:
                             entries = [
                                 write_jsonl(
-                                    archive, "workspace", "units/workspace.jsonl", workspace
+                                    archive, "workspace", ARCHIVE_LAYOUT.index_path("workspace"), workspace
                                 ),
                                 write_json_record(
                                     archive, "workspace",
-                                    "units/workspace-metadata.json", workspace_metadata,
+                                    ARCHIVE_LAYOUT.metadata_path("workspace"), workspace_metadata,
                                 ),
                             ]
                             unit_states["workspace"] = IncludedUnit(
@@ -323,7 +326,7 @@ async def export_archive(
                             workspace_schema_versions=_workspace_versions(workspace),
                             units=unit_states,
                         )
-                        archive.writestr("manifest.json", manifest.model_dump_json(
+                        archive.writestr(ARCHIVE_LAYOUT.manifest_path, manifest.model_dump_json(
                             indent=2
                         ))
                     # Export is not complete until it satisfies the same
@@ -390,31 +393,31 @@ def _load_selected_units(
             raise ValueError(f"archive does not include requested unit {name!r}")
         entries = {entry.path: entry for entry in state.entries}
         if name == "cards":
-            cards = read_jsonl(archive, "units/cards.jsonl", CardSnapshot)
+            cards = read_jsonl(archive, ARCHIVE_LAYOUT.index_path("cards"), CardSnapshot)
             card_metadata = CardsUnitMetadata.model_validate_json(
-                archive.read("units/cards-metadata.json")
+                archive.read(ARCHIVE_LAYOUT.metadata_path("cards"))
             )
             if len(cards) != state.record_count:
                 raise ValueError("Cards manifest count differs from cards.jsonl")
         elif name == "library":
-            library = read_jsonl(archive, "units/library.jsonl", LibrarySnapshot)
+            library = read_jsonl(archive, ARCHIVE_LAYOUT.index_path("library"), LibrarySnapshot)
             library_metadata = LibraryUnitMetadata.model_validate_json(
-                archive.read("units/library-metadata.json")
+                archive.read(ARCHIVE_LAYOUT.metadata_path("library"))
             )
             if len(library) != state.record_count:
                 raise ValueError("Library manifest count differs from library.jsonl")
         elif name == "workspace":
             workspace = read_jsonl(
-                archive, "units/workspace.jsonl", WorkspaceDocumentSnapshot
+                archive, ARCHIVE_LAYOUT.index_path("workspace"), WorkspaceDocumentSnapshot
             )
             workspace_metadata = WorkspaceUnitMetadata.model_validate_json(
-                archive.read("units/workspace-metadata.json")
+                archive.read(ARCHIVE_LAYOUT.metadata_path("workspace"))
             )
             if len(workspace) != state.record_count:
                 raise ValueError("Workspace manifest count differs from workspace.jsonl")
         elif name == "analysis":
             analysis = read_jsonl(
-                archive, "units/analysis/index.jsonl", AnalysisBundleSnapshot
+                archive, ARCHIVE_LAYOUT.index_path("analysis"), AnalysisBundleSnapshot
             )
             if len(analysis) != state.record_count:
                 raise ValueError("Analysis manifest count differs from its index")
@@ -422,7 +425,7 @@ def _load_selected_units(
             payload_paths = {bundle.payload_path for bundle in analysis}
             if len(payload_paths) != len(analysis):
                 raise ValueError("Analysis unit contains duplicate board IDs or payload paths")
-            binary_paths = listed_paths - {"units/analysis/index.jsonl"}
+            binary_paths = listed_paths - {ARCHIVE_LAYOUT.index_path("analysis")}
             if payload_paths != binary_paths:
                 raise ValueError(
                     "Analysis index and manifest payload entries differ; "

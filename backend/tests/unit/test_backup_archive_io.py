@@ -9,6 +9,7 @@ import pytest
 from pydantic import ValidationError
 
 from domain.backup_archive import (
+    ARCHIVE_LAYOUT,
     AlembicSchemaIdentity,
     ArchiveEntry,
     BackupManifest,
@@ -29,11 +30,13 @@ pytestmark = pytest.mark.unit
 
 def _write_cards_archive(path, *, corrupt_digest: bool = False, omit_metadata: bool = False):
     with ZipFile(path, "w") as archive:
-        cards_entry = write_jsonl(archive, "cards", "units/cards.jsonl", [])
+        cards_entry = write_jsonl(
+            archive, "cards", ARCHIVE_LAYOUT.index_path("cards"), [],
+        )
         metadata_entry = write_json_record(
             archive,
             "cards",
-            "units/cards-metadata.json",
+            ARCHIVE_LAYOUT.metadata_path("cards"),
             CardsUnitMetadata(next_card_ordinal=0),
         )
         entries = [cards_entry]
@@ -71,7 +74,7 @@ def _write_cards_archive(path, *, corrupt_digest: bool = False, omit_metadata: b
                 ),
             },
         )
-        archive.writestr("manifest.json", manifest.model_dump_json())
+        archive.writestr(ARCHIVE_LAYOUT.manifest_path, manifest.model_dump_json())
 
 
 def test_verify_archive_accepts_an_explicit_empty_cards_unit(tmp_path):

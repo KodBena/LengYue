@@ -29,6 +29,7 @@ from db.schema import (
     user_display_counters,
 )
 from domain.backup_archive import (
+    ARCHIVE_LAYOUT,
     AnalysisBundleSnapshot,
     AlembicSchemaIdentity,
     BackendSchemaIdentity,
@@ -346,7 +347,7 @@ async def stream_analysis(
         .order_by(analysis_bundles.c.board_id)
     )
     async for row in result.mappings():
-        payload_path = f"units/analysis/{row['board_id']}.bin"
+        payload_path = ARCHIVE_LAYOUT.analysis_payload_path(row["board_id"])
         yield AnalysisBundleSnapshot(
             board_id=row["board_id"], scheme=row["scheme"],
             payload_path=payload_path, record_count=row["record_count"],
