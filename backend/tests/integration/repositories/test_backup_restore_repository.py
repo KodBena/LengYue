@@ -44,7 +44,7 @@ from repositories.backup_restore_repository import (
     restore_transaction,
     restore_workspace,
 )
-from domain.workspace_document_contract import active_workspace_document_key
+from repositories.workspace_document_contract_repository import active_workspace_document_key
 
 pytestmark = pytest.mark.integration
 

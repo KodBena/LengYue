@@ -40,7 +40,7 @@ time by the orchestrator — see ledger row for the merge witness.)
 
 ## `workspace-document-contract.json`
 
-This file is the canonical cross-language contract for the active Workspace document key. The backend loads it through the strict typed boundary in `domain/workspace_document_contract.py`; the frontend constant in `src/generated/workspace-document-contract.ts` is generated from this file. Do not edit the generated TypeScript by hand. From `frontend/`, run `npm run contract:workspace-document:generate` after changing the JSON; `npm run contract:workspace-document:check` and `frontend-static-ci` verify that the checked-in generated module matches this authority.
+This file is the canonical cross-language contract for the active Workspace document key. The backend validates it with the pure contract in `domain/workspace_document_contract.py` and loads it through `repositories/workspace_document_contract_repository.py`; the frontend constant in `src/generated/workspace-document-contract.ts` is generated from this file. Do not edit the generated TypeScript by hand. From `frontend/`, run `npm run contract:workspace-document:generate` after changing the JSON; `npm run contract:workspace-document:check` and `frontend-static-ci` verify that the checked-in generated module matches this authority.
 
 ## Adding a new shipped resource
 

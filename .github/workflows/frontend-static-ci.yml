@@ -6,11 +6,17 @@ on:
   pull_request:
     paths:
       - 'frontend/**'
+      - 'backend/domain/workspace_document_contract.py'
+      - 'backend/repositories/workspace_document_contract_repository.py'
+      - 'backend/resources_data/workspace-document-contract.json'
       - '.github/workflows/frontend-static-ci.yml'
   push:
     branches: [main]
     paths:
       - 'frontend/**'
+      - 'backend/domain/workspace_document_contract.py'
+      - 'backend/repositories/workspace_document_contract_repository.py'
+      - 'backend/resources_data/workspace-document-contract.json'
       - '.github/workflows/frontend-static-ci.yml'
 
 permissions:
@@ -32,6 +38,8 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       - name: Install locked dependencies
         run: npm ci
+      - name: Verify generated Workspace document contract
+        run: npm run contract:workspace-document:check
       - name: VM User Timing regression — vmThreads
         run: >-
           npx vitest run --project integration --pool=vmThreads

@@ -33,7 +33,7 @@ from domain.backup_archive import (
     workspace_card_id_references,
     workspace_card_public_id_references,
 )
-from domain.workspace_document_contract import active_workspace_document_key
+from repositories.workspace_document_contract_repository import active_workspace_document_key
 
 pytestmark = pytest.mark.unit
 

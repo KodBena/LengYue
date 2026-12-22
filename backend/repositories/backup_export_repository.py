@@ -46,7 +46,7 @@ from domain.backup_archive import (
     WorkspaceUnitMetadata,
     archive_workspace_card_ids,
 )
-from domain.workspace_document_contract import active_workspace_document_key
+from repositories.workspace_document_contract_repository import active_workspace_document_key
 
 
 def _position(

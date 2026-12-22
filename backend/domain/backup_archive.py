@@ -421,6 +421,7 @@ class StaleWorkspaceCardReferenceError(ValueError):
 
     card_id: int
     location: str
+    workspace_document_key: WorkspaceDocumentKey
 
     def __init__(
         self,
@@ -434,7 +435,8 @@ class StaleWorkspaceCardReferenceError(ValueError):
         super().__init__(
             f"workspace CardId {card_id} at {location} has no card identity "
             "in this tenant; refusing to write an incomplete backup. "
-            f"Repair the active Workspace document ({workspace_document_key}): remove this reference if "
+            f"Repair the active Workspace document ({workspace_document_key}): "
+            "remove this reference if "
             "the Card was deleted intentionally, or restore/create the intended "
             "Card in this tenant and update the reference to that Card's ID. "
             "The affected reference fields are boards[*].sourceCardId and "
@@ -468,7 +470,9 @@ def archive_workspace_card_ids(
             )
         stable_id = source_database_id_to_public_id.get(value)
         if stable_id is None:
-            raise StaleWorkspaceCardReferenceError(value, location, workspace_document_key)
+            raise StaleWorkspaceCardReferenceError(
+                value, location, workspace_document_key,
+            )
         referenced.append(stable_id)
         return str(stable_id)
 
