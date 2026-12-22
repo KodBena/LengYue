@@ -294,7 +294,9 @@ export class SyncService {
     // just after it resolves.
     store.workspaceLoadState = { kind: 'loading' };
     try {
-      const doc = await api.request<any>('GET', `/documents/${CARD_ID_BEARING_WORKSPACE_DOCUMENT_KEY}`);
+      const doc = await api.request<any>(
+        'GET', `/documents/${CARD_ID_BEARING_WORKSPACE_DOCUMENT_KEY}`,
+      );
       if (gen !== this.hydrationGeneration) return;  // superseded
       if (doc && doc.data) updateFromRemote(doc.data);
       this.hydratedForUserId = userId;
@@ -641,7 +643,9 @@ export class SyncService {
     const payload = buildPersistencePayload();
 
     try {
-      await api.request('PUT', `/documents/${CARD_ID_BEARING_WORKSPACE_DOCUMENT_KEY}`, { data: payload });
+      await api.request(
+        'PUT', `/documents/${CARD_ID_BEARING_WORKSPACE_DOCUMENT_KEY}`, { data: payload },
+      );
       // Clears a prior 'error' banner (menus-ui audit M14): the fact
       // "the workspace has an unsaved/failed write" is retired exactly
       // when a write actually lands, not merely when a new one is
