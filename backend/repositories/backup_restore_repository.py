@@ -9,14 +9,17 @@ License: Public Domain (The Unlicense)
 from __future__ import annotations
 
 from collections.abc import Callable, Iterable, Mapping
+from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
 from enum import Enum
 from types import MappingProxyType
-from typing import Literal
+from typing import AsyncIterator, Literal, NewType
 from uuid import UUID
 
 from sqlalchemy import delete, insert, select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession
+
+from core.database import database_snapshot_transaction
 
 from db.schema import (
     analysis_bundles,
@@ -47,6 +50,23 @@ from domain.backup_archive import (
     restore_workspace_card_ids,
     workspace_card_id_references,
 )
+
+
+RestoreTransactionSession = NewType("RestoreTransactionSession", AsyncSession)
+
+
+@asynccontextmanager
+async def restore_transaction(
+    session: AsyncSession,
+) -> AsyncIterator[RestoreTransactionSession]:
+    """Own one stable target snapshot across restore preflights and writes.
+
+    A restore session can only be obtained after the shared database boundary
+    has established SQLite's physical read transaction or PostgreSQL's
+    REPEATABLE READ transaction.
+    """
+    async with database_snapshot_transaction(session) as snapshot:
+        yield RestoreTransactionSession(snapshot)
 
 
 class LibraryRootRestorePolicy(Enum):
@@ -231,7 +251,7 @@ def _assert_library_root_plan_targets(
 
 
 async def _existing_library_root_rows(
-    session: AsyncSession, user_id: int,
+    session: RestoreTransactionSession, user_id: int,
 ) -> list[tuple[int, UUID, UUID, bool]]:
     rows = (await session.execute(
         select(
@@ -256,7 +276,7 @@ async def _existing_library_root_rows(
 
 
 async def preflight_archived_library_roots(
-    session: AsyncSession,
+    session: RestoreTransactionSession,
     user_id: int,
     snapshots: list[CardSnapshot],
     *,
@@ -271,7 +291,7 @@ async def preflight_archived_library_roots(
 
 
 async def preflight_existing_library_roots(
-    session: AsyncSession,
+    session: RestoreTransactionSession,
     user_id: int,
     snapshots: list[LibrarySnapshot],
     *,
@@ -290,7 +310,7 @@ async def preflight_existing_library_roots(
 
 
 async def _position_id(
-    session: AsyncSession, snapshot: PositionSnapshot | None,
+    session: RestoreTransactionSession, snapshot: PositionSnapshot | None,
 ) -> int | None:
     if snapshot is None:
         return None
@@ -315,7 +335,7 @@ async def _position_id(
 
 
 async def _set_display_counters(
-    session: AsyncSession,
+    session: RestoreTransactionSession,
     user_id: int,
     *,
     next_card_ordinal: int | None = None,
@@ -348,7 +368,7 @@ async def _set_display_counters(
 
 
 async def _reject_cross_tenant_card_dependants(
-    session: AsyncSession, user_id: int, *, cards: bool, library: bool,
+    session: RestoreTransactionSession, user_id: int, *, cards: bool, library: bool,
 ) -> None:
     clauses: list[str] = []
     if cards:
@@ -379,7 +399,7 @@ async def _reject_cross_tenant_card_dependants(
         )
 
 
-async def _library_id_map(session: AsyncSession, user_id: int) -> dict[UUID, int]:
+async def _library_id_map(session: RestoreTransactionSession, user_id: int) -> dict[UUID, int]:
     rows = (await session.execute(
         select(game_source.c.client_game_id, game_source.c.id)
         .where(game_source.c.user_id == user_id)
@@ -388,7 +408,7 @@ async def _library_id_map(session: AsyncSession, user_id: int) -> dict[UUID, int
 
 
 async def restore_cards(
-    session: AsyncSession,
+    session: RestoreTransactionSession,
     user_id: int,
     snapshots: list[CardSnapshot],
     metadata: CardsUnitMetadata,
@@ -570,7 +590,7 @@ async def restore_cards(
 
 
 async def restore_library(
-    session: AsyncSession,
+    session: RestoreTransactionSession,
     user_id: int,
     snapshots: list[LibrarySnapshot],
     metadata: LibraryUnitMetadata,
@@ -657,7 +677,7 @@ async def restore_library(
 
 
 async def restore_workspace(
-    session: AsyncSession,
+    session: RestoreTransactionSession,
     user_id: int,
     snapshots: list[WorkspaceDocumentSnapshot],
     metadata: WorkspaceUnitMetadata,
@@ -707,7 +727,7 @@ async def restore_workspace(
         ))
 
 async def restore_analysis(
-    session: AsyncSession,
+    session: RestoreTransactionSession,
     user_id: int,
     snapshots: list[AnalysisBundleSnapshot],
     read_payload: Callable[[str], bytes],
