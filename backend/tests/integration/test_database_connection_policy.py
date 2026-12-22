@@ -31,6 +31,47 @@ async def test_application_sqlite_connections_enforce_foreign_keys():
         await database.dispose()
 
 
+async def test_alembic_fk_exemption_commits_a_valid_migration_sequence(tmp_path):
+    uri = f"sqlite+aiosqlite:///{tmp_path / 'migration-fk-valid.db'}"
+    migration_database = AlembicDatabase.from_uri(uri)
+
+    def migration_with_valid_reference(connection: Connection) -> None:
+        assert connection.exec_driver_sql(
+            "PRAGMA foreign_keys"
+        ).scalar_one() == 0
+        connection.exec_driver_sql(
+            "CREATE TABLE migration_fk_parent (id INTEGER PRIMARY KEY)"
+        )
+        connection.exec_driver_sql(
+            "CREATE TABLE migration_fk_child ("
+            "id INTEGER PRIMARY KEY, "
+            "parent_id INTEGER NOT NULL REFERENCES migration_fk_parent(id)"
+            ")"
+        )
+        connection.exec_driver_sql(
+            "INSERT INTO migration_fk_parent (id) VALUES (1)"
+        )
+        connection.exec_driver_sql(
+            "INSERT INTO migration_fk_child (id, parent_id) VALUES (1, 1)"
+        )
+
+    try:
+        await migration_database.run_alembic(migration_with_valid_reference)
+    finally:
+        await migration_database.dispose()
+
+    # A valid migration sequence passes the mandatory final audit and commits.
+    application_database = Database.from_uri(uri)
+    try:
+        async with application_database.engine.connect() as connection:
+            assert await connection.scalar(text("PRAGMA foreign_keys")) == 1
+            assert await connection.scalar(
+                text("SELECT COUNT(*) FROM migration_fk_child")
+            ) == 1
+    finally:
+        await application_database.dispose()
+
+
 async def test_alembic_fk_exemption_is_audited_and_rolled_back_before_commit(tmp_path):
     uri = f"sqlite+aiosqlite:///{tmp_path / 'migration-fk-audit.db'}"
     migration_database = AlembicDatabase.from_uri(uri)

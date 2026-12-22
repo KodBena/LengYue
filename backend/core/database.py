@@ -212,8 +212,8 @@ class Database:
 class AlembicDatabase:
     """Isolated Alembic runner whose SQLite FK exemption cannot skip its audit."""
 
-    __engine: AsyncEngine
-    __sqlite: bool
+    _engine: AsyncEngine
+    _sqlite: bool
 
     @classmethod
     def from_uri(
@@ -227,7 +227,7 @@ class AlembicDatabase:
             echo=echo,
             sqlite_profile=_SQLiteConnectionProfile.ALEMBIC,
         )
-        return cls(__engine=engine, __sqlite=is_sqlite)
+        return cls(_engine=engine, _sqlite=is_sqlite)
 
     async def run_alembic(
         self,
@@ -240,14 +240,14 @@ class AlembicDatabase:
         independently. On SQLite, the whole-database FK audit runs inside
         the same transaction after every revision has finished.
         """
-        async with self.__engine.connect() as connection:
+        async with self._engine.connect() as connection:
             async with connection.begin():
                 await connection.run_sync(migration)
-                if self.__sqlite:
+                if self._sqlite:
                     await connection.run_sync(
                         _assert_sqlite_foreign_key_integrity
                     )
 
     async def dispose(self) -> None:
         """Close the isolated migration engine."""
-        await self.__engine.dispose()
+        await self._engine.dispose()
