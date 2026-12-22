@@ -474,7 +474,7 @@ async def restore_cards(
         )
     library_ids = await _library_id_map(session, user_id)
     _assert_library_root_plan_matches(
-        library_root_plan, archive_library_root_references(archive_unit),
+        library_root_plan, archive_library_root_references(archive_units),
     )
     _assert_library_root_plan_targets(library_root_plan, library_ids.keys())
 
