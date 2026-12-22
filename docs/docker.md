@@ -186,28 +186,37 @@ docker compose cp \
   ./lengyue-backup.zip
 ```
 
-To restore, first inspect the archive and check out the producer commit
-shown in its manifest:
+To restore, inspect the archive and check out the producer commit
+shown in its manifest. Build that exact backend image, copy the ZIP into
+the persistent volume, then stop the normal frontend/backend services
+before running the restore in a one-off container:
 
 ```bash
 docker compose exec backend python scripts/backup_restore.py inspect \
   /app/data/backups/lengyue-backup-YYYYMMDDTHHMMSSZ.zip
 git checkout <producer-commit>
-bash scripts/docker-compose-with-build-identity.sh up --build -d
+bash scripts/docker-compose-with-build-identity.sh build backend
 docker compose cp ./lengyue-backup.zip \
   backend:/app/data/backups/lengyue-backup.zip
-docker compose exec backend python scripts/backup_restore.py restore \
+docker compose stop frontend backend
+docker compose run --rm --no-deps backend \
+  python scripts/backup_restore.py restore \
   /app/data/backups/lengyue-backup.zip
+docker compose up -d
 ```
+
+The one-off container uses the same `cards_data` volume but does not run
+the application server. This prevents a live API request or a delayed
+browser autosave from racing the replacement. Keep browser tabs and
+desktop clients closed until the restored stack is ready.
 
 The restore command refuses a mismatched producer commit, backend
 Alembic revision, or (when Workspace is selected) frontend workspace
-schema version. It never runs migrations. Start the matching checkout
-normally first so the application's existing startup migration path
-has brought the target database to that checkout's Alembic revision.
-The archive is tenant-scoped: it does not contain login credentials or
-the JWT signing key. Authenticate/create the target tenant before
-restoring when necessary.
+schema version. It never runs migrations. The target database must
+already have been prepared by the matching checkout's normal startup
+migration path. The archive is tenant-scoped: it does not contain login
+credentials or the JWT signing key. Authenticate/create the target
+tenant before restoring when necessary.
 
 The complete contract, native-install commands, optional unit
 selection, and failure cases are in [Versioned backup and restore](backup-restore.md).
