@@ -20,9 +20,8 @@ The archive is tenant-scoped. It excludes user credentials, other tenants' rows,
 - The SQLite policy integration test imports its pytest marker namespace.
 - The Workspace CardId reference test's expected ordered tuple includes the board source reference followed by queue / grind references in traversal order; implementation is unchanged.
 
-**Verification:** not run here. A local clone attempt failed because the execution environment could not resolve github.com; no backend CI workflow exists. On the maintainer's machine, run from backend/:
-`pytest tests/integration/repositories/test_backup_export_repository.py tests/integration/test_database_connection_policy.py tests/unit/domain/test_backup_archive.py`
-then `pytest` for the full backend suite. Keep PR #676 draft and #678 open until the relevant results are observed and recorded.
+**Verification:** maintainer-run results recorded 2026-12-22: the focused Section A command passed completely; the full backend `pytest` suite passed with 1 xfail and 4 warnings. The xfail is not a failure. The four warnings remain unclassified because their warning output was not supplied. No backend CI workflow exists.
+
 ## Investigation record
 
 ### 2026-12-21 — issue and persistence-boundary survey
@@ -134,3 +133,10 @@ then `pytest` for the full backend suite. Keep PR #676 draft and #678 open until
 - The Section A verification gate is therefore satisfied by maintainer-run execution. The code and test witnesses for A1–A3 have passed both focused and full-suite execution.
 - **History correction:** the maintainer reports that the PR head had been made to point at a squashed history, contrary to the append-only history rule. The branch was corrected so the PR again points at the branch history with the Section A commits carried on it. The current PR head observed after this correction is `2dfc46e4a7c3503ee9835c0c2e2979b47b06417c` (112 commits). This is a history-integrity correction, not a content change to Section A.
 - PR #676 remains draft pending the remaining concordance subsections and review; #678 remains open as the permanent GDC tracker. Do not close the GDC when its concrete witness is merged.
+
+
+### 2026-12-22 — verification-record follow-up
+
+- Corrected the Resume-here verification status to reflect the maintainer's completed runs; the earlier “not run here” status remains only in the chronological record of the state at that time.
+- The verification-record commit itself advanced the PR head to `d4374d46cd1dfbc0c696838527bc021c14bda98d` (113 commits). The Section A source/test tree is unchanged by this documentation-only commit.
+- The PR branch remains on the restored unsquashed branch history. This entry records the subsequent documentation commit without rewriting the earlier history observations.
