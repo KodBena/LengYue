@@ -32,7 +32,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.config import config
-from core.database import Database
+from core.database import BACKUP_SNAPSHOT_SQLITE_POLICY, Database
 from db.schema import users
 from domain.backup_archive import (
     AnalysisBundleSnapshot,
@@ -152,7 +152,10 @@ async def export_archive(
     if temporary.exists():
         raise FileExistsError(f"partial archive already exists: {temporary}")
 
-    database = Database.from_uri(config.DATABASE_URI)
+    database = Database.from_uri(
+        config.DATABASE_URI,
+        sqlite_policy=BACKUP_SNAPSHOT_SQLITE_POLICY,
+    )
     try:
         async with database.session() as session:
             async with session.begin():
