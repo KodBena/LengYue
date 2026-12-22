@@ -132,7 +132,7 @@ describe('workspaceLoadState — cold-load honest gate (ADR-0019 audit S1)', () 
     const router = installRouter({ alice: 1 });
     router.setDocResponder(neverResolves);
 
-    const sync = new SyncService('user_workspace_01', auth);
+    const sync = new SyncService(auth);
     withSetupAndDispose(() => sync.connect());
 
     await auth.login('alice', 'pw');
@@ -156,7 +156,7 @@ describe('workspaceLoadState — cold-load honest gate (ADR-0019 audit S1)', () 
     let resolveDoc!: (r: Response) => void;
     router.setDocResponder(() => new Promise<Response>((resolve) => { resolveDoc = resolve; }));
 
-    const sync = new SyncService('user_workspace_01', auth);
+    const sync = new SyncService(auth);
     withSetupAndDispose(() => sync.connect());
 
     await auth.login('alice', 'pw');
@@ -188,7 +188,7 @@ describe('workspaceLoadState — cold-load honest gate (ADR-0019 audit S1)', () 
     const router = installRouter({ alice: 1 });
     router.setDocResponder(() => Promise.resolve(jsonResponse(500, { detail: 'workspace store unavailable' })));
 
-    const sync = new SyncService('user_workspace_01', auth);
+    const sync = new SyncService(auth);
     withSetupAndDispose(() => sync.connect());
 
     await auth.login('alice', 'pw');
@@ -220,7 +220,7 @@ describe('workspaceLoadState — cold-load honest gate (ADR-0019 audit S1)', () 
     installRouter({ alice: 1 });
     store.workspaceLoadState = { kind: 'loading' }; // simulate the true module-init default
 
-    const sync = new SyncService('user_workspace_01', auth);
+    const sync = new SyncService(auth);
     withSetupAndDispose(() => sync.connect()); // auth.state is 'unauthenticated' (beforeEach's auth.logout())
     await flushPromises();
 
