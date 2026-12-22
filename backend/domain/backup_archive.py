@@ -16,14 +16,10 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from domain.workspace_document_contract import WorkspaceDocumentKey
+
 
 UnitName = Literal["cards", "library", "workspace", "analysis"]
-
-# This is the only document hydrated as the active GlobalStore by SyncService.
-# Other per-tenant documents are preserved verbatim but do not participate in
-# the frontend workspace schema gate.
-ACTIVE_WORKSPACE_DOCUMENT_KEY = "user_workspace_01"
-
 
 class ArchiveModel(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
@@ -426,13 +422,19 @@ class StaleWorkspaceCardReferenceError(ValueError):
     card_id: int
     location: str
 
-    def __init__(self, card_id: int, location: str) -> None:
+    def __init__(
+        self,
+        card_id: int,
+        location: str,
+        workspace_document_key: WorkspaceDocumentKey,
+    ) -> None:
         self.card_id = card_id
         self.location = location
+        self.workspace_document_key = workspace_document_key
         super().__init__(
             f"workspace CardId {card_id} at {location} has no card identity "
             "in this tenant; refusing to write an incomplete backup. "
-            "Repair the active Workspace document (user_workspace_01): remove this reference if "
+            f"Repair the active Workspace document ({workspace_document_key}): remove this reference if "
             "the Card was deleted intentionally, or restore/create the intended "
             "Card in this tenant and update the reference to that Card's ID. "
             "The affected reference fields are boards[*].sourceCardId and "
@@ -448,6 +450,8 @@ class StaleWorkspaceCardReferenceError(ValueError):
 def archive_workspace_card_ids(
     data: dict[str, Any],
     source_database_id_to_public_id: Mapping[int, UUID],
+    *,
+    workspace_document_key: WorkspaceDocumentKey,
 ) -> tuple[dict[str, Any], tuple[UUID, ...]]:
     """Replace runtime numeric CardIds with stable UUID strings in an archive.
 
@@ -464,7 +468,7 @@ def archive_workspace_card_ids(
             )
         stable_id = source_database_id_to_public_id.get(value)
         if stable_id is None:
-            raise StaleWorkspaceCardReferenceError(value, location)
+            raise StaleWorkspaceCardReferenceError(value, location, workspace_document_key)
         referenced.append(stable_id)
         return str(stable_id)
 

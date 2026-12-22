@@ -20,7 +20,6 @@ import repositories.backup_restore_repository as backup_restore_repository
 from core.database import Database
 from db.schema import card, card_source, documents, game_source, metadata, users
 from domain.backup_archive import (
-    ACTIVE_WORKSPACE_DOCUMENT_KEY,
     CardSnapshot,
     CardsUnitMetadata,
     DetachedRootSource,
@@ -45,6 +44,7 @@ from repositories.backup_restore_repository import (
     restore_transaction,
     restore_workspace,
 )
+from domain.workspace_document_contract import active_workspace_document_key
 
 pytestmark = pytest.mark.integration
 
@@ -465,7 +465,7 @@ async def test_workspace_only_restore_refuses_missing_target_card_before_deletin
     user_id = await _seed_user(async_session)
     existing_documents = (
         (
-            ACTIVE_WORKSPACE_DOCUMENT_KEY,
+            active_workspace_document_key(),
             {"boards": [], "session": {"reviews": {}}, "marker": "existing-active"},
         ),
         ("user_workspace_settings", {"marker": "existing-settings"}),
@@ -490,7 +490,7 @@ async def test_workspace_only_restore_refuses_missing_target_card_before_deletin
     missing_public_id = uuid4()
     incoming_documents = [
         WorkspaceDocumentSnapshot(
-            key=ACTIVE_WORKSPACE_DOCUMENT_KEY,
+            key=active_workspace_document_key(),
             data={
                 "boards": [{"sourceCardId": str(missing_public_id)}],
                 "session": {"reviews": {}},

@@ -44,9 +44,9 @@ from domain.backup_archive import (
     UnversionedSchemaIdentity,
     WorkspaceDocumentSnapshot,
     WorkspaceUnitMetadata,
-    ACTIVE_WORKSPACE_DOCUMENT_KEY,
     archive_workspace_card_ids,
 )
+from domain.workspace_document_contract import active_workspace_document_key
 
 
 def _position(
@@ -315,9 +315,11 @@ async def export_workspace(
     referenced_public_ids = ()
     for row in rows:
         data = row["data"]
-        if row["key"] == ACTIVE_WORKSPACE_DOCUMENT_KEY:
+        if row["key"] == active_workspace_document_key():
             data, referenced_public_ids = archive_workspace_card_ids(
-                data, source_id_to_public_id,
+                data,
+                source_id_to_public_id,
+                workspace_document_key=active_workspace_document_key(),
             )
         snapshots.append(WorkspaceDocumentSnapshot(
             key=row["key"], data=data, updated_at=row["updated_at"],

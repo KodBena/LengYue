@@ -33,6 +33,7 @@ from domain.backup_archive import (
     workspace_card_id_references,
     workspace_card_public_id_references,
 )
+from domain.workspace_document_contract import active_workspace_document_key
 
 pytestmark = pytest.mark.unit
 
@@ -270,7 +271,9 @@ def test_workspace_archive_uses_stable_public_ids_and_restores_target_card_ids()
     }
 
     archived, referenced_ids = archive_workspace_card_ids(
-        workspace, {17: first_public_id, 29: second_public_id},
+        workspace,
+        {17: first_public_id, 29: second_public_id},
+        workspace_document_key=active_workspace_document_key(),
     )
     metadata = WorkspaceUnitMetadata(card_public_ids=referenced_ids)
 
@@ -302,12 +305,13 @@ def test_workspace_archive_refuses_stale_card_ids_with_repair_guidance():
                 "session": {"reviews": {}},
             },
             {},
+            workspace_document_key=active_workspace_document_key(),
         )
 
     error = raised.value
     assert error.card_id == 99
     assert error.location == "boards[0].sourceCardId"
-    assert "user_workspace_01" in str(error)
+    assert active_workspace_document_key() in str(error)
     assert "remove this reference if the Card was deleted intentionally" in str(error)
     assert "restore/create the intended Card in this tenant" in str(error)
     assert "session.reviews[*].queue" in str(error)

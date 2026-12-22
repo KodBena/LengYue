@@ -38,6 +38,10 @@ checkout that had no copy of the file; a flagged synthetic placeholder
 shipped in the branch and was replaced with the real data at merge
 time by the orchestrator — see ledger row for the merge witness.)
 
+## `workspace-document-contract.json`
+
+This file is the canonical cross-language contract for the active Workspace document key. The backend loads it through the strict typed boundary in `domain/workspace_document_contract.py`; the frontend constant in `src/generated/workspace-document-contract.ts` is generated from this file. Do not edit the generated TypeScript by hand. From `frontend/`, run `npm run contract:workspace-document:generate` after changing the JSON; `npm run contract:workspace-document:check` and `frontend-static-ci` verify that the checked-in generated module matches this authority.
+
 ## Adding a new shipped resource
 
 1. Drop the file here (`backend/resources_data/`), not in

@@ -39,7 +39,6 @@ from core.config import config
 from core.database import Database
 from db.schema import users
 from domain.backup_archive import (
-    ACTIVE_WORKSPACE_DOCUMENT_KEY,
     AnalysisBundleSnapshot,
     ArchiveEntry,
     BackupManifest,
@@ -56,6 +55,7 @@ from domain.backup_archive import (
     WorkspaceUnitMetadata,
     workspace_card_public_id_references,
 )
+from domain.workspace_document_contract import active_workspace_document_key
 from repositories.backup_export_repository import (
     export_cards,
     export_library,
@@ -201,7 +201,7 @@ async def export_archive(
                     active_document = next(
                         (
                             item for item in workspace
-                            if item.key == ACTIVE_WORKSPACE_DOCUMENT_KEY
+                            if item.key == active_workspace_document_key()
                         ),
                         None,
                     )
@@ -495,7 +495,7 @@ def _validate_loaded_units(
         active_document = next(
             (
                 document for document in workspace
-                if document.key == ACTIVE_WORKSPACE_DOCUMENT_KEY
+                if document.key == active_workspace_document_key()
             ),
             None,
         )
@@ -588,7 +588,7 @@ async def restore_archive(
                 raise ValueError("workspace schema metadata differs from its document payloads")
             mismatched = {
                 key: value for key, value in versions.items()
-                if key == ACTIVE_WORKSPACE_DOCUMENT_KEY
+                if key == active_workspace_document_key()
                 and value != manifest.workspace_code_schema_version
             }
             if mismatched:

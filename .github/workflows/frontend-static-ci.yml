@@ -1,4 +1,4 @@
-# Frontend code validation only.
+# Frontend code validation and cross-language contract parity only.
 # No change-impact classifier or non-test audits are part of this workflow.
 name: frontend-static-ci
 

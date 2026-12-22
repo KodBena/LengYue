@@ -14,6 +14,7 @@
  * License: Public Domain (The Unlicense)
  */
 
+import { ACTIVE_WORKSPACE_DOCUMENT_KEY } from '../generated/workspace-document-contract';
 import { errorToMessage } from '../lib/error-message';
 import { watch, type WatchStopHandle } from 'vue';
 import {
@@ -78,18 +79,6 @@ type SyncConnectionState =
   | { readonly kind: 'connected'; readonly connection: SyncServiceConnection };
 
 type AuthApi = ReturnType<typeof useAuth>;
-
-/**
- * The one frontend document that owns the persisted GlobalStore, including
- * numeric CardId references. Backup/restore translates those references at
- * this boundary; a second document key is not safe until its CardId owners
- * join the same archive contract.
- *
- * SyncService deliberately accepts no document-key argument. The source
- * tripwire workspace-document-key-ownership.test.ts pins both /documents
- * request sites to this owner and fails if another frontend key appears.
- */
-const CARD_ID_BEARING_WORKSPACE_DOCUMENT_KEY = 'user_workspace_01';
 
 export class SyncService {
   private auth: AuthApi;
@@ -295,7 +284,7 @@ export class SyncService {
     store.workspaceLoadState = { kind: 'loading' };
     try {
       const doc = await api.request<any>(
-        'GET', `/documents/${CARD_ID_BEARING_WORKSPACE_DOCUMENT_KEY}`,
+        'GET', `/documents/${ACTIVE_WORKSPACE_DOCUMENT_KEY}`,
       );
       if (gen !== this.hydrationGeneration) return;  // superseded
       if (doc && doc.data) updateFromRemote(doc.data);
@@ -644,7 +633,7 @@ export class SyncService {
 
     try {
       await api.request(
-        'PUT', `/documents/${CARD_ID_BEARING_WORKSPACE_DOCUMENT_KEY}`, { data: payload },
+        'PUT', `/documents/${ACTIVE_WORKSPACE_DOCUMENT_KEY}`, { data: payload },
       );
       // Clears a prior 'error' banner (menus-ui audit M14): the fact
       // "the workspace has an unsaved/failed write" is retired exactly
