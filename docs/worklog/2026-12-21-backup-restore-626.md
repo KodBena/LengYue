@@ -8,7 +8,7 @@
 
 ## Resume here
 
-PR #676 implements issue #626's tenant-scoped, versioned backup/restore contract over Cards, Library, Workspace documents, and Analysis bundles. Delivery remains subsection-by-subsection against the PR review concordance. **Sections A, B1, B2, B3, B4, B5, B6, B7, and C1–C6 are maintainer-verified. C6/S6 is verified at correction commit `02a8d7017fab2dc71b941a052f879c7751af9190`; the focused and full backend test runs returned to the established baseline of 1 xfail and 4 warnings, with no new failures. The next isolated concordance item is D/T1 (`_selected_units` must validate external names). D/T2–T7 and E–G remain open or pending their own explicit disposition.**
+PR #676 implements issue #626's tenant-scoped, versioned backup/restore contract over Cards, Library, Workspace documents, and Analysis bundles. Delivery remains subsection-by-subsection against the PR review concordance. **Sections A, B1, B2, B3, B4, B5, B6, B7, and C1–C6 are maintainer-verified. C6/S6 is verified at correction commit `02a8d7017fab2dc71b941a052f879c7751af9190`; the focused and full backend test runs returned to the established baseline of 1 xfail and 4 warnings, with no new failures. D/T1 implementation is committed at `96b30714d349ba929a9a554d269652a1889512c2` and awaits focused/full backend verification. D/T2–T7 and E–G remain open.
 
 **C5 implementation commit:** `1bb0e10aae557533960ab3f66ebeafa1fea54f64` (`fix(backup): centralize workspace schema version parsing`), a fast-forward child of `7aa0f26fc4c95c977ecae0892583448a6eb52bb1`.
 
@@ -664,3 +664,19 @@ When Cards and Library are both selected, the adapter now restores Library first
 - This supersedes the pending state in the preceding correction addendum. The earlier **164 passed, 6 failed** discovery result remains in the historical record; all six failures were the same missing SQLAlchemy `update` import and were corrected without changing the SQL or typed persistence contracts.
 - The xfail and four warnings remain unchanged and unsuppressed.
 - **C6/S6 verification gate: satisfied.** C1–C6 are maintainer-verified; the permanent GDC [#682](https://github.com/KodBena/LengYue/issues/682) remains open as institutional memory and for the adjacent unresolved witnesses. Next isolated item: D/T1. D/T2–T7 and E–G remain open.
+
+
+### 2026-12-22 — D/T1 validate the closed archive-unit selector
+
+- **Defect question (a) — type/contract:** the general class is unchecked promotion of a raw string into a closed `Literal` domain type. `cast(set[UnitName], set(values))` made the return annotation claim that every string was a declared `UnitName`, but `cast` performs no runtime validation. The boundary must reject any unknown name before it returns a typed set. The canonical allowed-value tuple is derived from the `UnitName` declaration with `get_args(UnitName)`; the selected result is built from members of that typed tuple, so no cast is needed.
+- **Defect question (b) — operational lapse:** the helper relied on `argparse choices=ALL_UNITS` at its current CLI caller, then cast its raw `list[str]` into the closed type. The helper itself had no validation, and no direct negative test exercised it with an unknown value. Caller-side validation was incorrectly treated as the helper's own contract.
+- **Outward survey:** among the PR's changed backend production Python modules, `backend/scripts/backup_restore.py::_selected_units` was the only `cast(...)` use. The other inspected changed backend production modules contained no such cast. Repository code search on the indexed `main` branch returned no production Python `cast(...)` use; the other hits were project guidance and a frontend ESLint rule. This is a bounded survey, not a proof over all unchanged files, external consumers, or other subprojects; those remain unexamined. No second confirmed witness is claimed.
+- **Permanent GDC:** [#683 — Closed literal values must be validated at string boundaries](https://github.com/KodBena/LengYue/issues/683) records the generalized class, the two defect questions, and the outward survey. Keep it open as institutional memory.
+- **Implementation:** commit `96b30714d349ba929a9a554d269652a1889512c2` (`fix(backup): validate selected archive unit names`), a fast-forward child of the C6 verification checkpoint `8c410863fd9369d82f4ab0d4d8f9ebde63e4b2b9`. `ALL_UNITS` now derives from the `UnitName` Literal. `_selected_units` checks the entire supplied set, raises a descriptive `ValueError` for any unknown name, and constructs the result exclusively from canonical typed values. The CLI's `argparse choices` remains an additional early refusal, not the sole validation boundary.
+- **Regression witnesses added:** `backend/tests/unit/test_backup_restore_cli.py` pins the runtime value set to `get_args(UnitName)`, default-all behavior for absent/empty input, subset selection and duplicate elimination, and fail-closed rejection of an unknown value even when a known value is also present.
+- **Verification pending:** the implementation and test file have been committed, but no repository pytest command was executed in the authoring environment. From `backend/`, run:
+  ```bash
+  pytest tests/unit/test_backup_restore_cli.py -q
+  pytest
+  ```
+  Compare the full suite with the established baseline of **1 xfail and 4 warnings**. D/T1 remains unverified until the focused and full backend runs pass. D/T2–T7 and E–G are outside this isolated implementation.
