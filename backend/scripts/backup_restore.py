@@ -66,7 +66,6 @@ from repositories.backup_export_repository import (
     stream_analysis,
 )
 from repositories.backup_restore_repository import (
-    RestoreTransactionSession,
     restore_transaction,
     LibraryRootRestorePolicy,
     PreserveExistingCards,
