@@ -239,7 +239,7 @@ beforeEach(async () => {
   // `scheduleSync` is open (hydratedForUserId === userId). withSetup scopes
   // the watchers so they are reclaimed on test finish (pass or fail).
   await auth.login('bob', 'pw');
-  sync = new SyncService('user_workspace_01', auth);
+  sync = new SyncService(auth);
   connection = withSetupAndDispose(() => sync.connect());
   await flushPromises();
   // Hydration landed (the precondition for saves).
