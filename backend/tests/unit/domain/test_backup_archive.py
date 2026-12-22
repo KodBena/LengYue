@@ -20,8 +20,12 @@ from domain.backup_archive import (
     IncludedUnit,
     LibraryRootSource,
     PositionSnapshot,
-    workspace_card_id_references,
+    WorkspaceUnitMetadata,
+    archive_workspace_card_ids,
     remap_workspace_card_ids,
+    restore_workspace_card_ids,
+    workspace_card_id_references,
+    workspace_card_public_id_references,
 )
 
 pytestmark = pytest.mark.unit
@@ -237,3 +241,76 @@ def test_workspace_card_id_reference_scanner_rejects_malformed_numeric_ids():
             "boards": [{"sourceCardId": True}],
             "session": {"reviews": {}},
         })
+
+
+
+def test_workspace_archive_uses_stable_public_ids_and_restores_target_card_ids():
+    first_public_id = uuid4()
+    second_public_id = uuid4()
+    workspace = {
+        "boards": [
+            {"id": "board-1", "sourceCardId": 17},
+            {"id": "board-2", "sourceCardId": None},
+        ],
+        "session": {
+            "reviews": {
+                "board-1": {
+                    "queue": [17, 29],
+                    "grindReviewedCardIds": [29],
+                    "grindPendingCardIds": [17],
+                },
+            },
+        },
+    }
+
+    archived, referenced_ids = archive_workspace_card_ids(
+        workspace, {17: first_public_id, 29: second_public_id},
+    )
+    metadata = WorkspaceUnitMetadata(card_public_ids=referenced_ids)
+
+    assert archived["boards"][0]["sourceCardId"] == str(first_public_id)
+    assert archived["session"]["reviews"]["board-1"]["queue"] == [
+        str(first_public_id), str(second_public_id),
+    ]
+    assert set(workspace_card_public_id_references(archived)) == set(
+        metadata.card_public_ids
+    )
+    assert workspace["boards"][0]["sourceCardId"] == 17
+
+    restored = restore_workspace_card_ids(
+        archived, {first_public_id: 501, second_public_id: 902},
+    )
+    assert restored["boards"][0]["sourceCardId"] == 501
+    assert restored["boards"][1]["sourceCardId"] is None
+    review = restored["session"]["reviews"]["board-1"]
+    assert review["queue"] == [501, 902]
+    assert review["grindReviewedCardIds"] == [902]
+    assert review["grindPendingCardIds"] == [501]
+
+
+def test_workspace_archive_refuses_unmapped_card_ids():
+    with pytest.raises(ValueError, match="no card identity"):
+        archive_workspace_card_ids(
+            {
+                "boards": [{"sourceCardId": 99}],
+                "session": {"reviews": {}},
+            },
+            {},
+        )
+
+
+def test_workspace_restore_refuses_stable_ids_missing_from_target():
+    with pytest.raises(ValueError, match="absent from the target tenant"):
+        restore_workspace_card_ids(
+            {
+                "boards": [{"sourceCardId": str(uuid4())}],
+                "session": {"reviews": {}},
+            },
+            {},
+        )
+
+
+def test_workspace_metadata_rejects_duplicate_card_public_ids():
+    public_id = uuid4()
+    with pytest.raises(ValidationError, match="duplicate"):
+        WorkspaceUnitMetadata(card_public_ids=(public_id, public_id))
