@@ -19,6 +19,8 @@ from typing import Final, Iterable, TypeVar
 from pydantic import BaseModel
 
 from domain.backup_resource_budget import (
+    ArchiveResourceLimit,
+    ArchiveResourceLimitExceeded,
     BackupArchiveResourceBudget,
     MAX_ARCHIVE_ENTRY_PATH_BYTES,
 )
@@ -165,14 +167,24 @@ class ArchiveWriteBudget:
         if self._active_entry is not None:
             raise RuntimeError("an archive entry is already being written")
         if self.entries_written + 1 > self.resources.max_zip_entries:
-            raise ValueError(
-                "archive would exceed its ZIP entry budget of "
-                f"{self.resources.max_zip_entries}"
+            raise ArchiveResourceLimitExceeded(
+                limit=ArchiveResourceLimit.ZIP_ENTRY_COUNT,
+                allowed=self.resources.max_zip_entries,
+                actual=self.entries_written + 1,
+                message=(
+                    "archive would exceed its ZIP entry budget of "
+                    f"{self.resources.max_zip_entries}"
+                ),
             )
         if len(path.encode("utf-8")) > MAX_ARCHIVE_ENTRY_PATH_BYTES:
-            raise ValueError(
-                f"archive path exceeds {MAX_ARCHIVE_ENTRY_PATH_BYTES} UTF-8 bytes: "
-                f"{path!r}"
+            raise ArchiveResourceLimitExceeded(
+                limit=ArchiveResourceLimit.ZIP_ENTRY_PATH_BYTES,
+                allowed=MAX_ARCHIVE_ENTRY_PATH_BYTES,
+                actual=len(path.encode("utf-8")),
+                message=(
+                    f"archive path exceeds {MAX_ARCHIVE_ENTRY_PATH_BYTES} "
+                    f"UTF-8 bytes: {path!r}"
+                ),
             )
         self.entries_written += 1
         self._active_entry = (unit, path, 0)
@@ -190,28 +202,43 @@ class ArchiveWriteBudget:
             path == ARCHIVE_LAYOUT.manifest_path
             and next_entry_bytes > self.resources.max_manifest_bytes
         ):
-            raise ValueError(
-                "archive manifest exceeds its "
-                f"{self.resources.max_manifest_bytes}-byte resource budget"
+            raise ArchiveResourceLimitExceeded(
+                limit=ArchiveResourceLimit.MANIFEST_BYTES,
+                allowed=self.resources.max_manifest_bytes,
+                actual=next_entry_bytes,
+                message=(
+                    "archive manifest exceeds its "
+                    f"{self.resources.max_manifest_bytes}-byte resource budget"
+                ),
             )
         if (
             unit == "analysis"
             and path != ARCHIVE_LAYOUT.index_path("analysis")
             and next_entry_bytes > self.resources.max_single_analysis_payload_bytes
         ):
-            raise ValueError(
-                f"Analysis payload {path!r} exceeds its "
-                f"{self.resources.max_single_analysis_payload_bytes}-byte "
-                "resource budget"
+            raise ArchiveResourceLimitExceeded(
+                limit=ArchiveResourceLimit.ANALYSIS_PAYLOAD_BYTES,
+                allowed=self.resources.max_single_analysis_payload_bytes,
+                actual=next_entry_bytes,
+                message=(
+                    f"Analysis payload {path!r} exceeds its "
+                    f"{self.resources.max_single_analysis_payload_bytes}-byte "
+                    "resource budget"
+                ),
             )
         next_analysis_bytes = self.analysis_bytes_written
         next_non_analysis_bytes = self.non_analysis_bytes_written
         if unit == "analysis" and path != ARCHIVE_LAYOUT.index_path("analysis"):
             next_analysis_bytes += byte_count
             if next_analysis_bytes > self.resources.analysis_storage_limit_bytes:
-                raise ValueError(
-                    "Analysis payloads would exceed their tenant-storage budget of "
-                    f"{self.resources.analysis_storage_limit_bytes} bytes"
+                raise ArchiveResourceLimitExceeded(
+                    limit=ArchiveResourceLimit.ANALYSIS_STORAGE_BYTES,
+                    allowed=self.resources.analysis_storage_limit_bytes,
+                    actual=next_analysis_bytes,
+                    message=(
+                        "Analysis payloads would exceed their tenant-storage budget of "
+                        f"{self.resources.analysis_storage_limit_bytes} bytes"
+                    ),
                 )
         elif unit is not None and unit != "analysis":
             next_non_analysis_bytes += byte_count
@@ -219,15 +246,25 @@ class ArchiveWriteBudget:
                 next_non_analysis_bytes
                 > self.resources.non_analysis_storage_limit_bytes
             ):
-                raise ValueError(
-                    "Cards, Library, and Workspace would exceed their combined "
-                    "archive allowance of "
-                    f"{self.resources.non_analysis_storage_limit_bytes} bytes"
+                raise ArchiveResourceLimitExceeded(
+                    limit=ArchiveResourceLimit.NON_ANALYSIS_STORAGE_BYTES,
+                    allowed=self.resources.non_analysis_storage_limit_bytes,
+                    actual=next_non_analysis_bytes,
+                    message=(
+                        "Cards, Library, and Workspace would exceed their combined "
+                        "archive allowance of "
+                        f"{self.resources.non_analysis_storage_limit_bytes} bytes"
+                    ),
                 )
         if next_total_bytes > self.resources.max_expanded_archive_bytes:
-            raise ValueError(
-                "archive would exceed its expanded-byte budget of "
-                f"{self.resources.max_expanded_archive_bytes} bytes"
+            raise ArchiveResourceLimitExceeded(
+                limit=ArchiveResourceLimit.EXPANDED_ARCHIVE_BYTES,
+                allowed=self.resources.max_expanded_archive_bytes,
+                actual=next_total_bytes,
+                message=(
+                    "archive would exceed its expanded-byte budget of "
+                    f"{self.resources.max_expanded_archive_bytes} bytes"
+                ),
             )
 
         self._active_entry = (unit, path, next_entry_bytes)
@@ -378,15 +415,25 @@ def preflight_archive_directory(
                 ):
                     raise ValueError("multi-disk ZIP archives are not supported")
                 if entries_total > budget.max_zip_entries:
-                    raise ValueError(
-                        f"archive declares {entries_total} ZIP entries; "
-                        f"the resource budget permits {budget.max_zip_entries}"
+                    raise ArchiveResourceLimitExceeded(
+                        limit=ArchiveResourceLimit.ZIP_ENTRY_COUNT,
+                        allowed=budget.max_zip_entries,
+                        actual=entries_total,
+                        message=(
+                            f"archive declares {entries_total} ZIP entries; "
+                            f"the resource budget permits {budget.max_zip_entries}"
+                        ),
                     )
                 if directory_bytes > budget.max_zip_directory_bytes:
-                    raise ValueError(
-                        f"ZIP central directory is {directory_bytes} bytes; "
-                        f"the preflight budget is "
-                        f"{budget.max_zip_directory_bytes} bytes"
+                    raise ArchiveResourceLimitExceeded(
+                        limit=ArchiveResourceLimit.ZIP_CENTRAL_DIRECTORY_BYTES,
+                        allowed=budget.max_zip_directory_bytes,
+                        actual=directory_bytes,
+                        message=(
+                            f"ZIP central directory is {directory_bytes} bytes; "
+                            f"the preflight budget is "
+                            f"{budget.max_zip_directory_bytes} bytes"
+                        ),
                     )
                 return
         offset = tail.rfind(ZIP_END_SIGNATURE, 0, offset)
@@ -401,9 +448,14 @@ def verify_archive(
 ) -> BackupManifest:
     infos = archive.infolist()
     if len(infos) > budget.max_zip_entries:
-        raise ValueError(
-            f"archive contains {len(infos)} ZIP entries; "
-            f"the resource budget permits {budget.max_zip_entries}"
+        raise ArchiveResourceLimitExceeded(
+            limit=ArchiveResourceLimit.ZIP_ENTRY_COUNT,
+            allowed=budget.max_zip_entries,
+            actual=len(infos),
+            message=(
+                f"archive contains {len(infos)} ZIP entries; "
+                f"the resource budget permits {budget.max_zip_entries}"
+            ),
         )
     names = [item.filename for item in infos]
     if len(names) != len(set(names)):
@@ -413,9 +465,14 @@ def verify_archive(
         raise ValueError(f"archive has no {manifest_path}")
     manifest_info = archive.getinfo(manifest_path)
     if manifest_info.file_size > budget.max_manifest_bytes:
-        raise ValueError(
-            f"{manifest_path} is {manifest_info.file_size} bytes; "
-            f"the manifest resource budget is {budget.max_manifest_bytes} bytes"
+        raise ArchiveResourceLimitExceeded(
+            limit=ArchiveResourceLimit.MANIFEST_BYTES,
+            allowed=budget.max_manifest_bytes,
+            actual=manifest_info.file_size,
+            message=(
+                f"{manifest_path} is {manifest_info.file_size} bytes; "
+                f"the manifest resource budget is {budget.max_manifest_bytes} bytes"
+            ),
         )
     manifest = BackupManifest.model_validate_json(archive.read(manifest_path))
 
@@ -451,11 +508,16 @@ def verify_archive(
                             f"{entry.path} is a binary payload and cannot declare record_count"
                         )
                     if entry.byte_size > budget.max_single_analysis_payload_bytes:
-                        raise ValueError(
-                            f"Analysis payload {entry.path!r} is "
-                            f"{entry.byte_size} bytes; "
-                            f"the single-payload resource budget is "
-                            f"{budget.max_single_analysis_payload_bytes} bytes"
+                        raise ArchiveResourceLimitExceeded(
+                            limit=ArchiveResourceLimit.ANALYSIS_PAYLOAD_BYTES,
+                            allowed=budget.max_single_analysis_payload_bytes,
+                            actual=entry.byte_size,
+                            message=(
+                                f"Analysis payload {entry.path!r} is "
+                                f"{entry.byte_size} bytes; "
+                                f"the single-payload resource budget is "
+                                f"{budget.max_single_analysis_payload_bytes} bytes"
+                            ),
                         )
 
         for entry in state.entries:
@@ -481,10 +543,15 @@ def verify_archive(
             and entry.path != ARCHIVE_LAYOUT.index_path("analysis")
             and info.file_size > budget.max_single_analysis_payload_bytes
         ):
-            raise ValueError(
-                f"Analysis payload {entry.path!r} is {info.file_size} bytes; "
-                f"the single-payload resource budget is "
-                f"{budget.max_single_analysis_payload_bytes} bytes"
+            raise ArchiveResourceLimitExceeded(
+                limit=ArchiveResourceLimit.ANALYSIS_PAYLOAD_BYTES,
+                allowed=budget.max_single_analysis_payload_bytes,
+                actual=info.file_size,
+                message=(
+                    f"Analysis payload {entry.path!r} is {info.file_size} bytes; "
+                    f"the single-payload resource budget is "
+                    f"{budget.max_single_analysis_payload_bytes} bytes"
+                ),
             )
         actual_entry_bytes += info.file_size
 
@@ -501,21 +568,36 @@ def verify_archive(
         for entry in entries if entry.unit != "analysis"
     )
     if analysis_size > budget.analysis_storage_limit_bytes:
-        raise ValueError(
-            f"Analysis unit expands to {analysis_size} bytes, above its "
-            f"{budget.analysis_storage_limit_bytes}-byte tenant-storage budget"
+        raise ArchiveResourceLimitExceeded(
+            limit=ArchiveResourceLimit.ANALYSIS_STORAGE_BYTES,
+            allowed=budget.analysis_storage_limit_bytes,
+            actual=analysis_size,
+            message=(
+                f"Analysis unit expands to {analysis_size} bytes, above its "
+                f"{budget.analysis_storage_limit_bytes}-byte tenant-storage budget"
+            ),
         )
     if non_analysis_size > budget.non_analysis_storage_limit_bytes:
-        raise ValueError(
-            f"Cards, Library, and Workspace expand to {non_analysis_size} bytes, "
-            "above their "
-            f"{budget.non_analysis_storage_limit_bytes}-byte archive allowance"
+        raise ArchiveResourceLimitExceeded(
+            limit=ArchiveResourceLimit.NON_ANALYSIS_STORAGE_BYTES,
+            allowed=budget.non_analysis_storage_limit_bytes,
+            actual=non_analysis_size,
+            message=(
+                f"Cards, Library, and Workspace expand to {non_analysis_size} bytes, "
+                "above their "
+                f"{budget.non_analysis_storage_limit_bytes}-byte archive allowance"
+            ),
         )
     total_size = manifest_info.file_size + actual_entry_bytes
     if total_size > budget.max_expanded_archive_bytes:
-        raise ValueError(
-            f"archive expands to {total_size} bytes, above its "
-            f"{budget.max_expanded_archive_bytes}-byte resource budget"
+        raise ArchiveResourceLimitExceeded(
+            limit=ArchiveResourceLimit.EXPANDED_ARCHIVE_BYTES,
+            allowed=budget.max_expanded_archive_bytes,
+            actual=total_size,
+            message=(
+                f"archive expands to {total_size} bytes, above its "
+                f"{budget.max_expanded_archive_bytes}-byte resource budget"
+            ),
         )
 
     for entry in entries:

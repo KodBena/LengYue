@@ -730,3 +730,28 @@ pytest
 ```
 
 D/T4 (mypy strict gate), D/T5 (streaming versus explicit per-payload bound), and D/T7 (module responsibility seams) remain separately open; this implementation only supplies the explicit single-payload resource bound permitted for T5 and does not claim that the remaining D items are discharged.
+
+
+### 2026-12-23 — D/T3 first focused verification: typed resource-limit assertions
+
+The maintainer ran the D/T3 focused unit selection and Analysis export-repository integration file against the initial implementation commit:
+
+- Unit selection: 31 passed, 5 failed.
+- Analysis export repository integration: 6 passed.
+
+The five failures were test-contract defects, not evidence of archive corruption:
+
+- The composed-expanded-budget test had a derived ZIP entry ceiling of two but attempted a third member, so ZIP entry count fired before the expanded-byte assertion.
+- The manifest writer and verifier fixtures also derived a two-entry ceiling while their valid baseline archive contained three entries; entry count fired before the intended manifest-byte check.
+- Three resource tests asserted phrases that differed from the actual resource-limit messages.
+
+**Two-question reflex:**
+
+1. **Type/discipline:** a resource-limit failure must carry a stable `ArchiveResourceLimit` discriminator, with typed `allowed` and `actual` quantities. A test scenario must admit every orthogonal limit required by its setup and exceed only the target limit. Resource assertions compare the enum discriminator, never message prose.
+2. **Operational lapse:** the generated fixtures were not executed before the implementation commit; the derived entry-count values were not calculated against the number of entries each test needed; and test expectations were written from assumed wording rather than the actual boundary API.
+
+**Correction:** introduced `ArchiveResourceLimitExceeded(ValueError)` with explicit `limit`, `allowed`, and `actual` fields. The writer, verifier and ZIP preflight raise this subtype at each resource ceiling while retaining human-readable messages and compatibility with callers catching `ValueError`. Updated the focused tests to assert the discriminator. Enlarged only the manifest/composed-byte fixtures' entry-directory allowance so their entry count cannot pre-empt the intended byte boundary.
+
+The integration file passed unchanged and is not modified in this correction. The initial result and this corrective addendum are append-only; no prior worklog content or commit history is rewritten.
+
+**Verification pending:** rerun the focused unit selection, the unchanged Analysis export integration file, and the full backend suite against the correction commit.

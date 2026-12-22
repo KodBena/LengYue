@@ -15,7 +15,11 @@ from zipfile import ZipFile
 import pytest
 from pydantic import ValidationError
 
-from domain.backup_resource_budget import BackupArchiveResourceBudget
+from domain.backup_resource_budget import (
+    ArchiveResourceLimit,
+    ArchiveResourceLimitExceeded,
+    BackupArchiveResourceBudget,
+)
 from domain.backup_archive import (
     ARCHIVE_LAYOUT,
     AlembicSchemaIdentity,
@@ -249,11 +253,12 @@ def test_archive_writer_enforces_non_analysis_component_before_write(tmp_path):
     path = tmp_path / "over-budget.zip"
 
     with ZipFile(path, "w") as archive:
-        with pytest.raises(ValueError, match="combined archive allowance"):
+        with pytest.raises(ArchiveResourceLimitExceeded) as error:
             write_bytes(
                 archive, "cards", "units/cards/payload.bin", b"x" * 5,
                 write_budget=write_budget,
             )
+        assert error.value.limit is ArchiveResourceLimit.NON_ANALYSIS_STORAGE_BYTES
 
     with ZipFile(path) as archive:
         assert archive.namelist() == []
@@ -266,7 +271,7 @@ def test_archive_writer_enforces_composed_expanded_budget_including_manifest():
         max_single_analysis_payload_bytes=4,
         manifest_working_set_bytes=4096,
         manifest_expansion_factor=4,
-        zip_directory_working_set_bytes=8192,
+        zip_directory_working_set_bytes=3 * 4096,
         zip_info_bytes_per_entry=4096,
         manifest_fixed_metadata_bytes=0,
         manifest_entry_reservation_bytes=128,
@@ -285,8 +290,9 @@ def test_archive_writer_enforces_composed_expanded_budget_including_manifest():
     write_budget.begin_entry(
         unit=None, path=ARCHIVE_LAYOUT.manifest_path,
     )
-    with pytest.raises(ValueError, match="expanded-byte budget"):
+    with pytest.raises(ArchiveResourceLimitExceeded) as error:
         write_budget.account_write(1)
+    assert error.value.limit is ArchiveResourceLimit.EXPANDED_ARCHIVE_BYTES
     write_budget.end_entry()
 
 
@@ -312,11 +318,12 @@ def test_archive_writer_refuses_entry_before_open_when_count_budget_is_exhausted
             archive, "cards", ARCHIVE_LAYOUT.index_path("cards"), b"",
             write_budget=write_budget,
         )
-        with pytest.raises(ValueError, match="ZIP entry budget"):
+        with pytest.raises(ArchiveResourceLimitExceeded) as error:
             write_bytes(
                 archive, "cards", ARCHIVE_LAYOUT.metadata_path("cards"), b"x",
                 write_budget=write_budget,
             )
+        assert error.value.limit is ArchiveResourceLimit.ZIP_ENTRY_COUNT
 
     with ZipFile(path) as archive:
         assert archive.namelist() == [ARCHIVE_LAYOUT.index_path("cards")]
@@ -341,11 +348,14 @@ def test_archive_writer_applies_single_analysis_payload_limit_before_open(tmp_pa
     )
 
     with ZipFile(path, "w") as archive:
-        with pytest.raises(ValueError, match="single-payload resource budget"):
+        with pytest.raises(ArchiveResourceLimitExceeded) as error:
             write_bytes(
                 archive, "analysis", payload_path, b"x" * 5,
                 write_budget=write_budget,
             )
+        assert error.value.limit is ArchiveResourceLimit.ANALYSIS_PAYLOAD_BYTES
+        assert error.value.allowed == 4
+        assert error.value.actual == 5
 
     with ZipFile(path) as archive:
         assert archive.namelist() == []
@@ -365,16 +375,17 @@ def test_manifest_writer_refuses_oversized_manifest_before_writestr(tmp_path):
         max_single_analysis_payload_bytes=4,
         manifest_working_set_bytes=1024,
         manifest_expansion_factor=4,
-        zip_directory_working_set_bytes=8192,
+        zip_directory_working_set_bytes=16 * 4096,
         zip_info_bytes_per_entry=4096,
         manifest_fixed_metadata_bytes=0,
-        manifest_entry_reservation_bytes=128,
+        manifest_entry_reservation_bytes=64,
     )
     write_budget = ArchiveWriteBudget(budget)
     destination = tmp_path / "oversized-manifest-output.zip"
     with ZipFile(destination, "w") as archive:
-        with pytest.raises(ValueError, match="manifest resource budget"):
+        with pytest.raises(ArchiveResourceLimitExceeded) as error:
             write_manifest(archive, manifest, write_budget=write_budget)
+        assert error.value.limit is ArchiveResourceLimit.MANIFEST_BYTES
     with ZipFile(destination) as archive:
         assert archive.namelist() == []
 
@@ -388,14 +399,15 @@ def test_verify_archive_enforces_manifest_and_zip_directory_working_sets(tmp_pat
         max_single_analysis_payload_bytes=4,
         manifest_working_set_bytes=1024,
         manifest_expansion_factor=4,
-        zip_directory_working_set_bytes=8192,
+        zip_directory_working_set_bytes=16 * 4096,
         zip_info_bytes_per_entry=4096,
         manifest_fixed_metadata_bytes=0,
-        manifest_entry_reservation_bytes=128,
+        manifest_entry_reservation_bytes=64,
     )
     with ZipFile(path) as archive:
-        with pytest.raises(ValueError, match="manifest resource budget"):
+        with pytest.raises(ArchiveResourceLimitExceeded) as error:
             verify_archive(archive, budget=manifest_limited)
+        assert error.value.limit is ArchiveResourceLimit.MANIFEST_BYTES
 
     directory_limited = BackupArchiveResourceBudget(
         analysis_storage_limit_bytes=32,
@@ -409,8 +421,9 @@ def test_verify_archive_enforces_manifest_and_zip_directory_working_sets(tmp_pat
         manifest_entry_reservation_bytes=128,
     )
     with ZipFile(path) as archive:
-        with pytest.raises(ValueError, match="ZIP entries"):
+        with pytest.raises(ArchiveResourceLimitExceeded) as error:
             verify_archive(archive, budget=directory_limited)
+        assert error.value.limit is ArchiveResourceLimit.ZIP_ENTRY_COUNT
 
 
 def test_archive_entry_path_is_bounded_for_manifest_accounting():
@@ -483,8 +496,9 @@ def test_verify_archive_rejects_oversized_analysis_payload_before_checksum_read(
         max_single_analysis_payload_bytes=4,
     )
     with ZipFile(path) as archive:
-        with pytest.raises(ValueError, match="single-payload resource budget"):
+        with pytest.raises(ArchiveResourceLimitExceeded) as error:
             verify_archive(archive, budget=budget)
+        assert error.value.limit is ArchiveResourceLimit.ANALYSIS_PAYLOAD_BYTES
 
 
 
@@ -507,21 +521,23 @@ def test_archive_writer_enforces_analysis_and_non_analysis_budgets_separately(
             archive, "analysis", ARCHIVE_LAYOUT.index_path("analysis"), b"aaaa",
             write_budget=write_budget,
         )
-        with pytest.raises(ValueError, match="Analysis unit would exceed"):
+        with pytest.raises(ArchiveResourceLimitExceeded) as error:
             write_bytes(
                 archive, "analysis", payload_path, b"x" * 5,
                 write_budget=write_budget,
             )
+        assert error.value.limit is ArchiveResourceLimit.ANALYSIS_STORAGE_BYTES
 
         write_bytes(
             archive, "cards", ARCHIVE_LAYOUT.index_path("cards"), b"bbbb",
             write_budget=write_budget,
         )
-        with pytest.raises(ValueError, match="combined archive allowance"):
+        with pytest.raises(ArchiveResourceLimitExceeded) as error:
             write_bytes(
                 archive, "library", ARCHIVE_LAYOUT.index_path("library"), b"x",
                 write_budget=write_budget,
             )
+        assert error.value.limit is ArchiveResourceLimit.NON_ANALYSIS_STORAGE_BYTES
 
 
 def _write_zip_end_record(
@@ -549,8 +565,9 @@ def test_zip_directory_preflight_rejects_entry_count_before_zipfile_open(tmp_pat
         central_directory_bytes=0,
     )
 
-    with pytest.raises(ValueError, match="ZIP entries"):
+    with pytest.raises(ArchiveResourceLimitExceeded) as error:
         preflight_archive_directory(path, budget=budget)
+    assert error.value.limit is ArchiveResourceLimit.ZIP_ENTRY_COUNT
 
 
 def test_zip_directory_preflight_rejects_excess_central_directory_bytes(tmp_path):
@@ -565,8 +582,9 @@ def test_zip_directory_preflight_rejects_excess_central_directory_bytes(tmp_path
         central_directory_bytes=budget.max_zip_directory_bytes + 1,
     )
 
-    with pytest.raises(ValueError, match="central directory"):
+    with pytest.raises(ArchiveResourceLimitExceeded) as error:
         preflight_archive_directory(path, budget=budget)
+    assert error.value.limit is ArchiveResourceLimit.ZIP_CENTRAL_DIRECTORY_BYTES
 
 
 def test_zip_directory_preflight_accepts_a_normal_archive(tmp_path):

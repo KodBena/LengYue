@@ -11,7 +11,43 @@ License: Public Domain (The Unlicense)
 from __future__ import annotations
 
 from dataclasses import dataclass
+from enum import StrEnum
 from typing import Final
+
+
+class ArchiveResourceLimit(StrEnum):
+    """Stable identifiers for every archive resource ceiling."""
+
+    EXPANDED_ARCHIVE_BYTES = "expanded_archive_bytes"
+    ANALYSIS_PAYLOAD_BYTES = "analysis_payload_bytes"
+    ANALYSIS_STORAGE_BYTES = "analysis_storage_bytes"
+    NON_ANALYSIS_STORAGE_BYTES = "non_analysis_storage_bytes"
+    MANIFEST_BYTES = "manifest_bytes"
+    ZIP_ENTRY_COUNT = "zip_entry_count"
+    ZIP_ENTRY_PATH_BYTES = "zip_entry_path_bytes"
+    ZIP_CENTRAL_DIRECTORY_BYTES = "zip_central_directory_bytes"
+
+
+class ArchiveResourceLimitExceeded(ValueError):
+    """Machine-readable archive resource-limit refusal."""
+
+    limit: ArchiveResourceLimit
+    allowed: int
+    actual: int
+
+    def __init__(
+        self,
+        *,
+        limit: ArchiveResourceLimit,
+        allowed: int,
+        actual: int,
+        message: str,
+    ) -> None:
+        self.limit = limit
+        self.allowed = allowed
+        self.actual = actual
+        super().__init__(message)
+
 
 MIB: Final = 1024 * 1024
 
