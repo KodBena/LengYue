@@ -39,12 +39,7 @@ from domain.backup_archive import (
     PositionSnapshot,
     WorkspaceDocumentSnapshot,
 )
-from domain.backup_restore import (
-    ValidatedAnalysisUnit,
-    ValidatedCardsUnit,
-    ValidatedLibraryUnit,
-    ValidatedWorkspaceUnit,
-)
+from domain.backup_restore import ValidatedArchiveUnits
 from domain.workspace_card_ids import (
     remap_workspace_card_ids,
     restore_workspace_card_ids,
@@ -152,11 +147,11 @@ LibraryRestoreCardMode = ReplaceCardsFromArchive | PreserveExistingCards
 
 
 def archive_library_root_references(
-    archive_unit: ValidatedCardsUnit,
+    archive_units: ValidatedArchiveUnits,
 ) -> tuple[LibraryRootReference, ...]:
     return tuple(
         LibraryRootReference(item.public_id, item.source.client_game_id)
-        for item in archive_unit.snapshots
+        for item in archive_units.require_cards().snapshots
         if isinstance(item.source, LibraryRootSource)
     )
 
@@ -280,13 +275,13 @@ async def _existing_library_root_rows(
 async def preflight_archived_library_roots(
     session: RestoreTransactionSession,
     user_id: int,
-    archive_unit: ValidatedCardsUnit,
+    archive_units: ValidatedArchiveUnits,
     *,
     policy: LibraryRootRestorePolicy,
 ) -> LibraryRootRestorePlan:
     library_ids = await _library_id_map(session, user_id)
     return build_library_root_restore_plan(
-        archive_library_root_references(archive_unit),
+        archive_library_root_references(archive_units),
         library_ids.keys(),
         policy=policy,
     )
@@ -294,10 +289,11 @@ async def preflight_archived_library_roots(
 async def preflight_existing_library_roots(
     session: RestoreTransactionSession,
     user_id: int,
-    archive_unit: ValidatedLibraryUnit,
+    archive_units: ValidatedArchiveUnits,
     *,
     policy: LibraryRootRestorePolicy,
 ) -> LibraryRootRestorePlan:
+    archive_unit = archive_units.require_library()
     existing_links = await _existing_library_root_rows(session, user_id)
     references = (
         LibraryRootReference(card_public_id, client_game_id)
@@ -410,11 +406,12 @@ async def _library_id_map(session: RestoreTransactionSession, user_id: int) -> d
 async def restore_cards(
     session: RestoreTransactionSession,
     user_id: int,
-    archive_unit: ValidatedCardsUnit,
+    archive_units: ValidatedArchiveUnits,
     *,
-    workspace_is_being_restored: bool,
     library_root_plan: LibraryRootRestorePlan,
 ) -> dict[UUID, int]:
+    archive_unit = archive_units.require_cards()
+    workspace_is_being_restored = archive_units.workspace is not None
     workspace_contract = load_workspace_document_contract()
     snapshots = archive_unit.snapshots
     metadata = archive_unit.metadata
@@ -563,10 +560,11 @@ async def restore_cards(
 async def restore_library(
     session: RestoreTransactionSession,
     user_id: int,
-    archive_unit: ValidatedLibraryUnit,
+    archive_units: ValidatedArchiveUnits,
     *,
     card_mode: LibraryRestoreCardMode,
 ) -> dict[UUID, int]:
+    archive_unit = archive_units.require_library()
     snapshots = archive_unit.snapshots
     metadata = archive_unit.metadata
     await _reject_cross_tenant_card_dependants(
@@ -642,8 +640,9 @@ async def restore_library(
 async def restore_workspace(
     session: RestoreTransactionSession,
     user_id: int,
-    archive_unit: ValidatedWorkspaceUnit,
+    archive_units: ValidatedArchiveUnits,
 ) -> None:
+    archive_unit = archive_units.require_workspace()
     workspace_contract = load_workspace_document_contract()
     snapshots = archive_unit.snapshots
 
@@ -678,9 +677,10 @@ async def restore_workspace(
 async def restore_analysis(
     session: RestoreTransactionSession,
     user_id: int,
-    archive_unit: ValidatedAnalysisUnit,
+    archive_units: ValidatedArchiveUnits,
     read_payload: Callable[[str], bytes],
 ) -> None:
+    archive_unit = archive_units.require_analysis()
     await session.execute(
         delete(analysis_bundles).where(analysis_bundles.c.user_id == user_id)
     )

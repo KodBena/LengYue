@@ -536,7 +536,7 @@ async def restore_archive(
         card_root_plan = None
         if card_unit is not None and library_unit is not None:
             card_root_plan = build_library_root_restore_plan(
-                archive_library_root_references(card_unit),
+                archive_library_root_references(archive_units),
                 library_unit.client_game_ids,
                 policy=library_root_policy,
             )
@@ -589,7 +589,7 @@ async def restore_archive(
 
                     if card_unit is not None and card_root_plan is None:
                         card_root_plan = await preflight_archived_library_roots(
-                            restore_session, user_id, card_unit,
+                            restore_session, user_id, archive_units,
                             policy=library_root_policy,
                         )
                     library_root_plan = None
@@ -601,12 +601,12 @@ async def restore_archive(
                             card_mode = ReplaceCardsFromArchive()
                         else:
                             library_root_plan = await preflight_existing_library_roots(
-                                restore_session, user_id, library_unit,
+                                restore_session, user_id, archive_units,
                                 policy=library_root_policy,
                             )
                             card_mode = PreserveExistingCards(library_root_plan)
                         await restore_library(
-                            restore_session, user_id, library_unit,
+                            restore_session, user_id, archive_units,
                             card_mode=card_mode,
                         )
                     if card_unit is not None:
@@ -615,17 +615,16 @@ async def restore_archive(
                                 "Cards restore has no Library-root preflight plan"
                             )
                         await restore_cards(
-                            restore_session, user_id, card_unit,
-                            workspace_is_being_restored=(workspace_unit is not None),
+                            restore_session, user_id, archive_units,
                             library_root_plan=card_root_plan,
                         )
                     if workspace_unit is not None:
                         await restore_workspace(
-                            restore_session, user_id, workspace_unit,
+                            restore_session, user_id, archive_units,
                         )
                     if analysis_unit is not None:
                         await restore_analysis(
-                            restore_session, user_id, analysis_unit, archive.read,
+                            restore_session, user_id, archive_units, archive.read,
                         )
             print(
                 "Restored units transactionally: "
