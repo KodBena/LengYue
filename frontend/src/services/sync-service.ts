@@ -41,13 +41,12 @@ import type { AuthState } from '../types';
  * non-destructive BY DEFAULT" means suppression starts at detection,
  * before any background write a boot-time composable might otherwise
  * attempt while the blocking recovery gate is up) and checked FIRST,
- * at the top of `sendSync()` — the sole PUT call site for the workspace
- * document in the whole frontend tree (verified: `grep -rn
- * "documents/\${" src` finds exactly one `api.request('PUT', ...)`
- * call, in this file). A future write path would have to route
- * through `sendSync()` to reach the network at all, so gating there
- * closes the class for every caller this codebase can currently
- * construct — see the closure statement in
+ * at the top of `sendSync()`. Both document requests are owned by this
+ * service; the single-key invariant is pinned structurally by
+ * `workspace-document-key-ownership.test.ts`. A future write path
+ * would have to route through `sendSync()` to reach the network at all,
+ * so gating there closes the class for every caller this codebase can
+ * currently construct — see the closure statement in
  * `.claude/dispatch-reports/next-futureblob-recovery.md` for the full
  * quantification-universe accounting (debounced watcher vs
  * `forceSave()`/`retrySave()`, both of which already funnel through
@@ -80,8 +79,19 @@ type SyncConnectionState =
 
 type AuthApi = ReturnType<typeof useAuth>;
 
+/**
+ * The one frontend document that owns the persisted GlobalStore, including
+ * numeric CardId references. Backup/restore translates those references at
+ * this boundary; a second document key is not safe until its CardId owners
+ * join the same archive contract.
+ *
+ * SyncService deliberately accepts no document-key argument. The source
+ * tripwire workspace-document-key-ownership.test.ts pins both /documents
+ * request sites to this owner and fails if another frontend key appears.
+ */
+const CARD_ID_BEARING_WORKSPACE_DOCUMENT_KEY = 'user_workspace_01';
+
 export class SyncService {
-  private docKey: string;
   private auth: AuthApi;
 
   /** Exactly one live connection may own this service at a time. */
@@ -136,8 +146,7 @@ export class SyncService {
   // three-channel scheme.
   private pendingTimer: number | null = null;
 
-  constructor(docKey: string, auth: AuthApi) {
-    this.docKey = docKey;
+  constructor(auth: AuthApi) {
     this.auth = auth;
   }
 
@@ -285,7 +294,7 @@ export class SyncService {
     // just after it resolves.
     store.workspaceLoadState = { kind: 'loading' };
     try {
-      const doc = await api.request<any>('GET', `/documents/${this.docKey}`);
+      const doc = await api.request<any>('GET', `/documents/${CARD_ID_BEARING_WORKSPACE_DOCUMENT_KEY}`);
       if (gen !== this.hydrationGeneration) return;  // superseded
       if (doc && doc.data) updateFromRemote(doc.data);
       this.hydratedForUserId = userId;
@@ -632,7 +641,7 @@ export class SyncService {
     const payload = buildPersistencePayload();
 
     try {
-      await api.request('PUT', `/documents/${this.docKey}`, { data: payload });
+      await api.request('PUT', `/documents/${CARD_ID_BEARING_WORKSPACE_DOCUMENT_KEY}`, { data: payload });
       // Clears a prior 'error' banner (menus-ui audit M14): the fact
       // "the workspace has an unsaved/failed write" is retired exactly
       // when a write actually lands, not merely when a new one is
