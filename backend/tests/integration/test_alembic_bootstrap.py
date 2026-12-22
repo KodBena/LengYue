@@ -380,12 +380,22 @@ async def test_bootstrap_on_shipped_sample_db_reaches_head(temp_db_engine):
                 "VALUES (:card_id, :tag_id)"
             ), {"card_id": orphan_card_id, "tag_id": tag_id})
 
+            # The migration fixture intentionally begins with FK violations.
+            # The bootstrap stamp is only an intermediate stage; revision
+            # 0006 must reconcile these rows before the final audit can pass.
+            assert (
+                await conn.exec_driver_sql("PRAGMA foreign_key_check")
+            ).first() is not None
+
         await bootstrap_alembic(new_engine, BACKEND_ROOT)
 
         # Sample content and every legitimate source edge survived. The
         # deliberately dangling library edge is now detached; only the
         # association rows whose owning card was absent were removed.
         async with new_engine.connect() as conn:
+            assert (
+                await conn.exec_driver_sql("PRAGMA foreign_key_check")
+            ).first() is None
             cards = (await conn.execute(text("SELECT COUNT(*) FROM card"))).scalar()
             game_sources = (await conn.execute(text("SELECT COUNT(*) FROM game_source"))).scalar()
             # The sample carries non-zero data; these are smoke

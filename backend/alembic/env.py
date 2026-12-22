@@ -98,7 +98,21 @@ async def run_async_migrations() -> None:
 
 
 def run_migrations_online() -> None:
-    """Run migrations in 'online' mode."""
+    """Run online migrations through the owning Alembic transaction.
+
+    Bootstrap may supply an existing synchronous connection so its stamp
+    and upgrade commands share one outer transaction and one final FK audit.
+    Standalone Alembic commands create and audit their own runner.
+    """
+    connection = config.attributes.get("connection")
+    if connection is not None:
+        if not isinstance(connection, Connection):
+            raise TypeError(
+                "Alembic config attribute 'connection' must be a synchronous "
+                "SQLAlchemy Connection"
+            )
+        do_run_migrations(connection)
+        return
 
     asyncio.run(run_async_migrations())
 
