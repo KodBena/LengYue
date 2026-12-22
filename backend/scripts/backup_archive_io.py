@@ -209,7 +209,10 @@ def verify_archive(archive: zipfile.ZipFile) -> BackupManifest:
         required = {
             "cards": {"units/cards.jsonl", "units/cards-metadata.json"},
             "library": {"units/library.jsonl", "units/library-metadata.json"},
-            "workspace": {"units/workspace.jsonl"},
+            "workspace": {
+            "units/workspace.jsonl",
+            "units/workspace-metadata.json",
+        },
             "analysis": {"units/analysis/index.jsonl"},
         }[unit_name]
         if not required.issubset(paths):
@@ -235,6 +238,11 @@ def verify_archive(archive: zipfile.ZipFile) -> BackupManifest:
         }.get(unit_name)
         if metadata_path is not None and entry_by_path[metadata_path].record_count != 1:
             raise ValueError(f"{metadata_path} must declare exactly one metadata record")
+        if unit_name == "workspace":
+            if entry_by_path["units/workspace-metadata.json"].record_count != 1:
+                raise ValueError(
+                    "units/workspace-metadata.json must declare exactly one metadata record"
+                )
         if unit_name == "analysis":
             for entry in state.entries:
                 if entry.path != jsonl_path and entry.record_count is not None:
