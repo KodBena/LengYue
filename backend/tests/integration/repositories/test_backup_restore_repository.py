@@ -313,7 +313,8 @@ async def test_library_only_restore_requires_override_and_detaches_only_missing_
             game_source.c.client_game_id == removed_game_id,
         )
     ) is not None
-    assert (await _source_state(async_session, removed_card_public_id))[1] == removed_game_pk
+    removed_state = await _source_state(async_session, removed_card_public_id)
+    assert removed_state[1] == removed_game_pk
 
     plan = await preflight_existing_library_roots(
         async_session,
@@ -336,7 +337,8 @@ async def test_library_only_restore_requires_override_and_detaches_only_missing_
         )
     )
     assert retained_game_pk_after is not None
-    assert (await _source_state(async_session, retained_card_public_id))[1] == retained_game_pk_after
+    retained_state = await _source_state(async_session, retained_card_public_id)
+    assert retained_state[1] == retained_game_pk_after
     assert (await _source_state(async_session, removed_card_public_id)) == (None, None)
 
 
