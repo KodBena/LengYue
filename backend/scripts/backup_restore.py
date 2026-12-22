@@ -60,7 +60,11 @@ from repositories.backup_export_repository import (
     stream_analysis,
 )
 from repositories.backup_restore_repository import (
-    reattach_archived_library_roots,
+    LibraryRootRestorePolicy,
+    archive_library_root_references,
+    build_library_root_restore_plan,
+    preflight_archived_library_roots,
+    preflight_existing_library_roots,
     restore_analysis,
     restore_cards,
     restore_library,
@@ -530,6 +534,7 @@ async def restore_archive(
     selected_values: list[str] | None,
     *,
     allow_unverified_code: bool,
+    allow_detached_library_roots: bool = False,
 ) -> None:
     source = source.expanduser().resolve()
     with zipfile.ZipFile(source, mode="r") as archive:
@@ -555,6 +560,18 @@ async def restore_archive(
             selected, cards, card_metadata, library, library_metadata,
             workspace, workspace_metadata, analysis,
         )
+        library_root_policy = (
+            LibraryRootRestorePolicy.ALLOW_DETACHMENT
+            if allow_detached_library_roots
+            else LibraryRootRestorePolicy.REQUIRE_MATCHING_LIBRARY
+        )
+        card_root_plan = None
+        if "cards" in selected and "library" in selected:
+            card_root_plan = build_library_root_restore_plan(
+                archive_library_root_references(cards),
+                (item.client_game_id for item in library),
+                policy=library_root_policy,
+            )
 
         if "workspace" in selected:
             if manifest.workspace_code_schema_version is None:
@@ -602,25 +619,35 @@ async def restore_archive(
                             "prepared by the matching checkout; this command never migrates."
                         )
 
-                    card_ids: dict[UUID, int] = {}
-                    game_ids: dict[UUID, int] = {}
-                    if "cards" in selected:
-                        if card_metadata is None:
-                            raise ValueError("Cards unit has no counter metadata")
-                        card_ids = await restore_cards(
-                            session, user_id, cards, card_metadata,
-                            workspace_is_being_restored=("workspace" in selected),
+                    if "cards" in selected and card_root_plan is None:
+                        card_root_plan = await preflight_archived_library_roots(
+                            session, user_id, cards, policy=library_root_policy,
                         )
+                    library_root_plan = None
+                    if "library" in selected and "cards" not in selected:
+                        library_root_plan = await preflight_existing_library_roots(
+                            session, user_id, library, policy=library_root_policy,
+                        )
+
+                    # Replace Library first when Cards are also selected. Cards
+                    # then bind directly to the new stable identity map; no
+                    # intermediate NULL source relationship is persisted.
                     if "library" in selected:
                         if library_metadata is None:
                             raise ValueError("Library unit has no counter metadata")
-                        game_ids = await restore_library(
+                        await restore_library(
                             session, user_id, library, library_metadata,
-                            cards_are_being_restored=("cards" in selected),
+                            existing_root_plan=library_root_plan,
                         )
-                    if "cards" in selected and "library" in selected:
-                        await reattach_archived_library_roots(
-                            session, card_ids, game_ids, cards,
+                    if "cards" in selected:
+                        if card_metadata is None:
+                            raise ValueError("Cards unit has no counter metadata")
+                        if card_root_plan is None:
+                            raise ValueError("Cards restore has no Library-root preflight plan")
+                        await restore_cards(
+                            session, user_id, cards, card_metadata,
+                            workspace_is_being_restored=("workspace" in selected),
+                            library_root_plan=card_root_plan,
                         )
                     if "workspace" in selected:
                         if workspace_metadata is None:
@@ -637,6 +664,26 @@ async def restore_archive(
                 + ", ".join(sorted(selected))
             )
             print(f"Target tenant: {username!r}")
+            permitted_detachments = (
+                card_root_plan.permitted_detachments
+                if card_root_plan is not None
+                else (
+                    library_root_plan.permitted_detachments
+                    if library_root_plan is not None
+                    else ()
+                )
+            )
+            if permitted_detachments:
+                samples = [
+                    f"{item.card_public_id} -> {item.client_game_id}"
+                    for item in permitted_detachments[:10]
+                ]
+                print(
+                    "WARNING: explicitly detached "
+                    f"{len(permitted_detachments)} card Library root(s) "
+                    "under --allow-detached-library-roots; "
+                    f"sample card -> game identities: {samples}"
+                )
         finally:
             await database.dispose()
 
@@ -655,6 +702,11 @@ def _parser() -> argparse.ArgumentParser:
     restore.add_argument("--username", default="local_user")
     restore.add_argument("--unit", action="append", choices=ALL_UNITS)
     restore.add_argument("--allow-unverified-code", action="store_true")
+    restore.add_argument(
+        "--allow-detached-library-roots",
+        action="store_true",
+        help="permit Library-root references with no matching restored or target game to become detached roots",
+    )
 
     inspect = commands.add_parser("inspect", help="verify and display an archive manifest")
     inspect.add_argument("archive", type=Path)
@@ -673,6 +725,7 @@ def main() -> None:
         asyncio.run(restore_archive(
             args.archive, args.username, args.unit,
             allow_unverified_code=args.allow_unverified_code,
+            allow_detached_library_roots=args.allow_detached_library_roots,
         ))
         return
     with zipfile.ZipFile(args.archive, mode="r") as archive:
