@@ -15,6 +15,8 @@ from typing import AsyncIterator, NewType
 from sqlalchemy import inspect, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from core.database import database_snapshot_transaction
+
 from db.schema import (
     analysis_bundles,
     card,
@@ -67,30 +69,11 @@ async def export_read_snapshot(
 ) -> AsyncIterator[ExportSnapshotSession]:
     """Own the transaction that makes every export read one database snapshot.
 
-    SQLite's legacy sqlite3 transaction mode does not begin a physical
-    transaction for SELECT, so the exporter issues BEGIN explicitly. PostgreSQL
-    needs REPEATABLE READ before the first statement. Other dialects are refused
-    rather than silently exporting a sequence of statement-level snapshots.
+    The shared database boundary selects SQLite's explicit BEGIN or
+    PostgreSQL's REPEATABLE READ before yielding this export-only capability.
     """
-    bind = session.bind
-    if bind is None:
-        raise RuntimeError("backup export requires a session bound to one database")
-    dialect = bind.dialect.name
-    if dialect not in ("sqlite", "postgresql"):
-        raise RuntimeError(
-            "backup export snapshots are supported only for SQLite and PostgreSQL; "
-            f"got {dialect!r}"
-        )
-
-    async with session.begin():
-        if dialect == "sqlite":
-            await session.execute(text("BEGIN"))
-        else:
-            await session.connection(
-                execution_options={"isolation_level": "REPEATABLE READ"}
-            )
-        yield ExportSnapshotSession(session)
-
+    async with database_snapshot_transaction(session) as snapshot:
+        yield ExportSnapshotSession(snapshot)
 
 async def schema_identity(session: AsyncSession) -> BackendSchemaIdentity:
     connection = await session.connection()
