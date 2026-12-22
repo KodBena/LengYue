@@ -1,8 +1,8 @@
 """Transactional restoration of independently selected study units.
 
 The caller supplies a single transaction covering every selected unit.
-Cards are restored first because they are the primary study artifact;
-library rows are subsequently restored and stable source UUIDs are rebound.
+When Cards and Library are both selected, Library is restored first so
+card roots bind directly to the replacement game's stable identity map.
 """
 from __future__ import annotations
 
