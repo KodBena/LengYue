@@ -880,6 +880,14 @@ the shape.
   rest of the session, with the same reset option still
   available from there.
 
+- **Versioned study backup and restore.** A scriptable, tenant-scoped
+  archive captures Cards, Library, Workspace and Analysis by default,
+  with composable unit selection for recovery. The artifact records its
+  producer commit and relevant backend/frontend schema versions; restore
+  verifies checksums and stable card identities, refuses incompatible
+  code/schema pairs, and never runs migrations. See
+  `docs/backup-restore.md` for the operator workflow.
+
 ## What's intentionally absent
 
 - **No multiplayer.** The engine is the only opponent.
