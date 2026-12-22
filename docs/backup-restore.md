@@ -226,15 +226,20 @@ Copy a finished archive to the host with its exact name:
 docker compose cp backend:/app/data/backups/<archive-name>.zip ./study-backup.zip
 ```
 
-For restore, check out the producer commit, rebuild through the wrapper,
-copy the archive into the volume, and invoke restore:
+For restore, first close all browser/desktop clients. Check out the
+producer commit and start that checkout normally once so its startup path
+can prepare the backend schema. Then stop the application services and
+run restore in a one-off container:
 
 ```bash
 git checkout <producer-commit>
 bash scripts/docker-compose-with-build-identity.sh up --build -d
 docker compose cp ./study-backup.zip backend:/app/data/backups/study-backup.zip
-docker compose exec backend python scripts/backup_restore.py restore \
+docker compose stop frontend backend
+docker compose run --rm --no-deps backend \
+  python scripts/backup_restore.py restore \
   /app/data/backups/study-backup.zip
+docker compose up -d
 ```
 
 If Docker images are built directly with `docker compose` rather than
@@ -266,12 +271,12 @@ every listed byte before restore begins.
 
 ## Operational notes
 
-- SQLite backup export opts into a dedicated explicit read-snapshot
-  connection policy under WAL, so the selected units share one consistent
-  snapshot. Request-serving and integration-test connections retain the
-  driver's normal transaction policy; the backup-only snapshot listener
-  does not alter every SQLite request transaction. The main `cards.db`
-  file is never copied while the application is live.
+- SQLite backup export explicitly issues `BEGIN` inside its own session
+  transaction under WAL, so all selected units share one consistent read
+  snapshot. No SQLAlchemy begin listener or non-default transaction mode
+  is installed globally; request-serving and integration-test connections
+  retain the driver's normal transaction policy. The main `cards.db` file
+  is never copied while the application is live.
 - Application and integration-test SQLite connections enable foreign-key
   enforcement centrally. Alembic alone uses a narrowly scoped migration
   policy with FK enforcement disabled while revision 0006 rebuilds the
