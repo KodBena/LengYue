@@ -8,13 +8,13 @@
 
 ## Resume here
 
-PR #676 implements issue #626's tenant-scoped, versioned backup/restore contract over Cards, Library, Workspace documents, and Analysis bundles. Delivery remains subsection-by-subsection against the PR review concordance. **Sections A, B1, B2, B3, B4, B5, B6, B7, and C1–C4 are maintainer-verified. C5's shared-parser implementation is committed; its focused and full-backend verification remain pending. C6 and D–G remain open.**
+PR #676 implements issue #626's tenant-scoped, versioned backup/restore contract over Cards, Library, Workspace documents, and Analysis bundles. Delivery remains subsection-by-subsection against the PR review concordance. **Sections A, B1, B2, B3, B4, B5, B6, B7, and C1–C5 are maintainer-verified. C6's shared atomic-writer implementation is committed in `42f7d663309122e021c8b2dec07f2d0268d71f84`; its focused and full-backend verification remain pending. D–G remain open.**
 
 **C5 implementation commit:** `1bb0e10aae557533960ab3f66ebeafa1fea54f64` (`fix(backup): centralize workspace schema version parsing`), a fast-forward child of `7aa0f26fc4c95c977ecae0892583448a6eb52bb1`.
 
 **C5/S5 contract:** `frontend/src/store/migrations.ts` remains the sole owner of `CURRENT_SCHEMA_VERSION`. `backend/domain/workspace_schema_version.py` owns its accepted declaration grammar, the positive `WorkspaceSchemaVersion` value and source path. The Python archive reader calls that parser directly; the Docker wrapper calls `backend/scripts/read_workspace_schema_version.py`, which delegates to the same parser. The archive manifest uses a strict positive-integer constrained form of the same semantic type. Permanent GDC: [#681](https://github.com/KodBena/LengYue/issues/681). The wrapper no longer carries a `sed` grammar. The Docker and backup/restore guides explicitly document the host `python3` standard-library prerequisite.
 
-**C5 verification:** implementation and regression tests are present, but no repository pytest command has been executed in this authoring environment. From `backend/`, run `pytest tests/unit/domain/test_workspace_schema_version.py tests/unit/domain/test_backup_archive.py tests/unit/test_backup_archive_io.py tests/integration/test_workspace_schema_version_wrapper.py -q`, then `pytest`. Record exact results against the implementation commit; C5 is not maintainer-verified until those gates pass. The established backend baseline remains 1 xfail and 4 warnings; no baseline is changed or suppressed.
+**C5 verification:** the maintainer subsequently reports that the tests returned to the established backend baseline of **1 xfail and 4 warnings**. The exact commands, test counts, and warning details were not supplied in that report; no further claims are inferred. This supersedes the earlier pending-verification entry below. No baseline was suppressed or modified.
 
 The archive is tenant-scoped and excludes credentials, other tenants' rows, global tag counters, unrelated shared data, and browser authentication material. Shared normalized positions and tag definitions are resolved by content hash / tag name. Restore is transactional for all selected units, leaves unselected units untouched, and never invokes backend or frontend migrations.
 
@@ -606,3 +606,43 @@ When Cards and Library are both selected, the adapter now restores Library first
 - **Regression witnesses added:** pure source-grammar/value tests; manifest validation for both Workspace version fields; backend source/embedded agreement, mismatch, missing-source fallback and empty-env tests; and a wrapper integration test with fake Git/Docker commands and the real shared Python parser.
 - **Permanent GDC:** [#681 — Independently parsed source declarations must share one typed parser contract](https://github.com/KodBena/LengYue/issues/681). Its outward survey confirms the backend reader and shell wrapper as the only source parsers found; frontend consumers import/re-export the TypeScript constant. External/downstream consumers remain unexamined.
 - **Verification limitation:** no repository checkout was available to execute the focused pytest command or full backend suite. The scratch parser suite passed 29 cases; a separate shell-wrapper harness passed the valid hand-off and duplicate-declaration refusal cases. These are isolated harness observations, not repository pytest results. Run the focused command and full `pytest` from `backend/`; compare with the established baseline of 1 xfail and 4 warnings. C5 remains unverified until the maintainer reports those results.
+
+
+
+### 2026-12-22 — C5/S5 maintainer verification complete
+
+- **Maintainer-reported verification:** the test run returned to the established backend baseline of **1 xfail and 4 warnings**, with no new failures reported. The maintainer did not supply the exact command lines, test counts, or warning breakdown, so none are inferred.
+- This supersedes the C5/S5 pending-verification note above. The implementation and parser/wrapper regression tests remain at commit `1bb0e10aae557533960ab3f66ebeafa1fea54f64`, with documentation and checkpoint descendants through `58c4ec63054309ada932df10ccf42ad1d9458320`.
+- **C5/S5 verification gate: satisfied.** C1–C5 are maintainer-verified. C6 is the final subsection in Section C.
+
+### 2026-12-22 — C6/S6 atomic keyed persistence owners
+
+- **Defect question (a) — type/contract:** the general class is keyed persistence create-or-get implemented as application-level check-then-act and duplicated across consumers. The correction is a single shared atomic owner per keyed persistence resource, with a validated domain value at the boundary. `CanonicalPosition` pairs canonical content with its SHA-256 digest and refuses disagreement. The display-counter owner exposes a closed counter-axis `Literal` and a validated `DisplayCounterRestore` selection rather than accepting arbitrary columns or nullable loose arguments.
+- **Defect question (b) — operational lapse:** backup/restore copied private SELECT-then-INSERT position and counter writers instead of delegating to the existing repository owners. Card and Library each carried separate implementations for the same global position key. The first-counter path used a separate insert followed by update, and its concurrency witness treated exception/rollback/retry as an acceptable first-writer recovery instead of making that state transition atomic.
+- **Confirmed C6 instances corrected:**
+  - The former Card, Library, and backup-restore position writers now delegate to `normalized_position_repository.get_or_create_normalized_position`. That owner uses one SQLite/PostgreSQL `INSERT ... ON CONFLICT DO UPDATE ... RETURNING` statement and verifies that the returned canonical content matches the requested value. There is no follow-up SELECT that might miss a conflicting insert in restore's repeatable-read snapshot.
+  - The paired `CanonicalPosition` is used by Card mint, Library import, and restore translation. The `GameLibraryImportRequest` no longer admits independent `canonical_content` and `content_hash` fields. The archive's hex wire representation remains unchanged, but `PositionSnapshot` delegates the digest/content invariant to the same domain value.
+  - `display_counters.py` is the single owner for allocation and restore. First creation and increment are one upsert statement with a closed axis selector. A missing row is initialized from both target-table display-ordinal maxima, not blindly from zero. Restore changes selected axes; an omitted axis is preserved when a row exists, or derived from surviving target rows when it does not. Its conflict branch cannot move an omitted axis backwards if a first mint wins the concurrent insert.
+  - The private `_set_display_counters` writer and private position SELECT/INSERT logic were removed from backup restore.
+- **Concurrency and invariant witnesses added:** file-backed two-engine position get-or-create concurrency (same id, one row); content-hash collision refusal; first card and game counter creation under independent connections; first mint seeding from existing display ordinals where no counter row exists; selected-counter restore preserving or deriving its unselected sibling; positive/real-integer restore counter validation; and `CanonicalPosition` rejecting a mismatched digest.
+- **Permanent GDC:** [#682 — Keyed persistence writes need one atomic conflict owner](https://github.com/KodBena/LengYue/issues/682). The issue records the invariant, both defect questions, C6 closure scope, tests, and residual outward survey.
+- **Adjacent confirmed witnesses deliberately not changed under C6:** `CardRepository.get_or_create_game_source_by_client_id` remains SELECT-then-INSERT against its partial unique key; `GameLibraryRepository._import_one` still has a SELECT-then-INSERT tenant/content dedup path whose schema index is non-unique; and `backend/api/routes/documents.py` retains SELECT-then-conditional-INSERT, with its own file-backed concurrency test documenting the first-writer unique-key race. These remain open in #682. Analysis-bundle upsert was identified as a candidate but not investigated sufficiently to classify; tag creation and other unique-key writes remain unexamined. C6 does not claim those surfaces are clean.
+- **Implementation commit:** `42f7d663309122e021c8b2dec07f2d0268d71f84` (`fix(backup): centralize atomic keyed persistence writes`), a fast-forward child of `58c4ec63054309ada932df10ccf42ad1d9458320`.
+- **Verification pending:** no C6 repository pytest command has been executed in this authoring environment. From `backend/`, run:
+  ```bash
+  pytest tests/unit/domain/test_sgf_normalizer.py \
+    tests/unit/domain/test_backup_archive.py \
+    tests/unit/test_backup_archive_io.py \
+    tests/unit/services/test_card_service.py \
+    tests/unit/services/test_game_library_service.py \
+    tests/integration/repositories/test_card_repository.py \
+    tests/integration/repositories/test_game_library_repository.py \
+    tests/integration/repositories/test_display_counters_concurrency.py \
+    tests/integration/repositories/test_display_counters_restore.py \
+    tests/integration/repositories/test_normalized_position_repository.py \
+    tests/integration/repositories/test_backup_restore_repository.py \
+    tests/integration/repositories/test_backup_export_repository.py -q
+
+  pytest
+  ```
+  Compare the full backend run with the established baseline of **1 xfail and 4 warnings**. Do not suppress or alter the baseline. C6 remains unverified until the maintainer reports the focused and full-suite results.
