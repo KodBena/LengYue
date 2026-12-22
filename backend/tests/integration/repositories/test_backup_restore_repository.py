@@ -16,9 +16,9 @@ from sqlalchemy import insert, select
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+import repositories.backup_restore_repository as backup_restore_repository
 from core.database import Database
 from db.schema import card, card_source, documents, game_source, metadata, users
-import repositories.backup_restore_repository as backup_restore_repository
 from domain.backup_archive import (
     ACTIVE_WORKSPACE_DOCUMENT_KEY,
     CardSnapshot,
@@ -33,16 +33,16 @@ from domain.backup_archive import (
 from repositories.backup_restore_repository import (
     LibraryRootRestorePlan,
     LibraryRootRestorePolicy,
-    RestoreTransactionSession,
-    restore_transaction,
     PreserveExistingCards,
     ReplaceCardsFromArchive,
+    RestoreTransactionSession,
     archive_library_root_references,
     build_library_root_restore_plan,
     preflight_archived_library_roots,
     preflight_existing_library_roots,
     restore_cards,
     restore_library,
+    restore_transaction,
     restore_workspace,
 )
 
@@ -353,7 +353,10 @@ async def test_library_only_restore_requires_override_and_detaches_only_missing_
         assert retained_game_pk_after is not None
         retained_state = await _source_state(restore_session, retained_card_public_id)
         assert retained_state[1] == retained_game_pk_after
-        assert (await _source_state(restore_session, removed_card_public_id)) == (None, None)
+        removed_state_after_restore = await _source_state(
+            restore_session, removed_card_public_id,
+        )
+        assert removed_state_after_restore == (None, None)
 
 
 async def test_cards_and_library_restore_uses_replacement_library_identity_map(
@@ -450,7 +453,10 @@ async def test_explicit_archive_detached_root_is_not_a_missing_library_reference
             workspace_is_being_restored=True,
             library_root_plan=plan,
         )
-        assert (await _source_state(restore_session, incoming[0].public_id)) == (None, None)
+        restored_source_state = await _source_state(
+            restore_session, incoming[0].public_id,
+        )
+        assert restored_source_state == (None, None)
 
 
 async def test_workspace_only_restore_refuses_missing_target_card_before_deleting_documents(
