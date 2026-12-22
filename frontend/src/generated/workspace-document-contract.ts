@@ -10,5 +10,5 @@ export const WORKSPACE_CARD_ID_REFERENCE_PATHS = [
   "session!.reviews!.*?.queue![]!",
   "session!.reviews!.*?.grindReviewedCardIds![]!",
   "session!.reviews!.*?.grindPendingCardIds![]!",
-  "session!.reviews!.*?.loadFailure~.cardId!",
+  "session!.reviews!.*?.loadFailure~.cardId!"
 ] as const;
