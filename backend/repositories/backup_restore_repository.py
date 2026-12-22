@@ -50,7 +50,7 @@ from domain.backup_archive import (
 
 
 class LibraryRootRestorePolicy(Enum):
-    """Policy for a Library-root reference whose game is absent from the restore target."""
+    """Policy when a Library-root reference has no target game in the restore set."""
 
     REQUIRE_MATCHING_LIBRARY = "require-matching-library"
     ALLOW_DETACHMENT = "allow-detachment"
@@ -152,7 +152,9 @@ def build_library_root_restore_plan(
 
     candidates = tuple(references)
     if len({item.card_public_id for item in candidates}) != len(candidates):
-        raise ValueError("Library-root restore candidates contain duplicate card public IDs")
+        raise ValueError(
+            "Library-root restore candidates contain duplicate card public IDs"
+        )
 
     available = frozenset(available_client_game_ids)
     missing = tuple(
@@ -603,7 +605,9 @@ async def restore_library(
             (item.client_game_id for item in snapshots),
         )
     elif not isinstance(card_mode, ReplaceCardsFromArchive):
-        raise TypeError(f"unhandled Library restore card mode: {type(card_mode).__name__}")
+        raise TypeError(
+            f"unhandled Library restore card mode: {type(card_mode).__name__}"
+        )
 
     # FK enforcement applies ON DELETE SET NULL to current root links.
     await session.execute(delete(game_source).where(game_source.c.user_id == user_id))
@@ -626,7 +630,9 @@ async def restore_library(
 
     if isinstance(card_mode, PreserveExistingCards):
         existing_root_plan = card_mode.library_root_plan
-        for card_id, card_public_id, client_game_id, is_primary_source in existing_links:
+        for (
+            card_id, card_public_id, client_game_id, is_primary_source
+        ) in existing_links:
             disposition = existing_root_plan.dispositions[card_public_id]
             if isinstance(disposition, MatchedLibraryRoot):
                 new_game_id: int | None = game_ids[disposition.client_game_id]
