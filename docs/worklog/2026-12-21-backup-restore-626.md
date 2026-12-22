@@ -8,7 +8,7 @@
 
 ## Resume here
 
-PR #676 implements issue #626's tenant-scoped, versioned backup/restore contract over Cards, Library, Workspace documents, and Analysis bundles. Delivery remains subsection-by-subsection against the PR review concordance. **Sections A, B1, B2, B3, B4, and B5 are maintainer-verified. B6 is implemented and awaits frontend verification; B7 and C–G remain open.**
+PR #676 implements issue #626's tenant-scoped, versioned backup/restore contract over Cards, Library, Workspace documents, and Analysis bundles. Delivery remains subsection-by-subsection against the PR review concordance. **Sections A, B1, B2, B3, B4, B5, and B6 are maintainer-verified. B7 is the next isolated subsection; C–G remain open.**
 
 The archive is tenant-scoped and excludes credentials, other tenants' rows, global tag counters, unrelated shared data, and browser authentication material. Shared normalized positions and tag definitions are resolved by content hash / tag name. Restore is transactional for all selected units, leaves unselected units untouched, and never invokes backend or frontend migrations.
 
@@ -346,3 +346,13 @@ When Cards and Library are both selected, the adapter now restores Library first
   npm run build
   ```
   The PR's `frontend-static-ci` workflow also runs the full configured Vitest suite, `vue-tsc -b`, ESLint, and production build. B6 is not discharged until the focused regression and build pass and the frontend workflow is green.
+
+
+### 2026-12-22 — B6 maintainer verification and frontend CI baseline classification
+
+- The maintainer reports that the focused `npm run test:run -- tests/unit/services/workspace-document-key-ownership.test.ts` passed, `npm run build` passed (including `vue-tsc -b`), and `npx eslint .` passed, all from `frontend/`.
+- GitHub Actions run [#578](https://github.com/KodBena/LengYue/actions/runs/50997101056) for PR head `304040851bff7b053c5ebed8ab06c89edd239c85` ran the four pre-suite regression steps successfully, then failed in the full configured Vitest suite on exactly two tests: `tests/integration/BoardTab-close-guard.test.ts` (hover lease event not observed on unmount) and `tests/unit/engine/util.test.ts` (fresh-board factory now authors `KM` and `RU`, while the test expects them absent).
+- The same two tests fail in the `main` branch's own `frontend-static-ci` run [#577](https://github.com/KodBena/LengYue/actions/runs/50906263548), predating this PR verification. The PR workflow was not green; its typecheck, lint, and production-build steps were skipped after Vitest failed. The maintainer separately ran the build and ESLint successfully. These two unrelated baseline failures are recorded, not changed or suppressed here.
+- **B6 verification gate satisfied.** The focused structural guard, typecheck/build, and lint passed. The full-suite failures are pre-existing main-branch failures and are not B6 regressions. The CI status remains red until the independent baseline failures are addressed on their owning workstream.
+- This addendum supersedes B6's earlier pending-verification status without rewriting the point-in-time implementation record. No unrelated BoardTab or board-factory behavior was changed.
+- **Next:** B7 — retain fail-closed handling for stale Card references while making the error actionable with a repair path. C–G remain separate.
