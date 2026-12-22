@@ -8,7 +8,7 @@
 
 ## Resume here
 
-PR #676 implements issue #626's tenant-scoped, versioned backup/restore contract over Cards, Library, Workspace documents, and Analysis bundles. Delivery remains subsection-by-subsection against the PR review concordance. **Sections A, B1, B2, B3, B4, B5, B6, B7, and C1–C6 are maintainer-verified. C6/S6 is verified at correction commit `02a8d7017fab2dc71b941a052f879c7751af9190`; the focused and full backend test runs returned to the established baseline of 1 xfail and 4 warnings, with no new failures. D/T1 implementation is committed at `96b30714d349ba929a9a554d269652a1889512c2` and awaits focused/full backend verification. D/T2–T7 and E–G remain open.
+PR #676 implements issue #626's tenant-scoped, versioned backup/restore contract over Cards, Library, Workspace documents, and Analysis bundles. Delivery remains subsection-by-subsection against the PR review concordance. **Sections A, B1, B2, B3, B4, B5, B6, B7, and C1–C6 are maintainer-verified. C6/S6 is verified at correction commit `02a8d7017fab2dc71b941a052f879c7751af9190`; the focused and full backend test runs returned to the established baseline of 1 xfail and 4 warnings, with no new failures. D/T1 implementation is committed at `96b30714d349ba929a9a554d269652a1889512c2` and awaits focused/full backend verification. D/T2 and D/T6 are satisfied by the C6 implementation and verification; D/T3–T5, D/T7, and E–G remain open.
 
 **C5 implementation commit:** `1bb0e10aae557533960ab3f66ebeafa1fea54f64` (`fix(backup): centralize workspace schema version parsing`), a fast-forward child of `7aa0f26fc4c95c977ecae0892583448a6eb52bb1`.
 
@@ -680,3 +680,10 @@ When Cards and Library are both selected, the adapter now restores Library first
   pytest
   ```
   Compare the full suite with the established baseline of **1 xfail and 4 warnings**. D/T1 remains unverified until the focused and full backend runs pass. D/T2–T7 and E–G are outside this isolated implementation.
+
+
+### 2026-12-22 — D/T2 and D/T6 disposition cross-reference
+
+- **D/T2 — paired position state:** the concordance requires one value pairing canonical content with its digest, rather than two independent optional values that can be half-present. C6 introduced frozen `CanonicalPosition`, validates the SHA-256/content relationship, changes `GameLibraryImportRequest` to accept the paired value, and makes archive `PositionSnapshot` delegate its wire-pair invariant to that value. Card mint, Library import, and restore use the same paired type. This is the D/T2 contract; its tests are part of the C6 focused suite, which the maintainer reports passed after correction at the established backend baseline. Relevant implementation commits: `42f7d663309122e021c8b2dec07f2d0268d71f84` and correction/verification head `02a8d7017fab2dc71b941a052f879c7751af9190`.
+- **D/T6 — missing counter sibling:** the concordance requires restore not to fabricate zero for an unselected counter when its counter row is absent. C6's `restore_display_counters` derives the unselected axis from the target tenant's surviving Card/Game display ordinals; if the row already exists, it preserves the unselected axis. Dedicated partial-restore tests cover both derivation and preservation. This is the D/T6 contract and was included in the maintainer-reported passing C6 focused suite and full backend baseline at `02a8d701`.
+- **Disposition:** D/T2 and D/T6 are satisfied by C6 and its maintainer verification; they are not duplicated as new work. D/T1 is independently implemented at `96b30714d349ba929a9a554d269652a1889512c2` and remains pending its own focused/full rerun. D/T3–T5 and D/T7 remain open, as do E–G.
