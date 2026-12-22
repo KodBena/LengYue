@@ -55,10 +55,12 @@ function sourceFiles(dir: string): string[] {
 }
 
 function stripComments(source: string): string {
+  const preserveLineBreaks = (comment: string): string =>
+    comment.replace(/[^\n]/g, ' ');
   return source
-    .replace(/<!--[\s\S]*?-->/g, ' ')
-    .replace(/\/\*[\s\S]*?\*\//g, ' ')
-    .replace(/(?<!:)\/\/.*$/gm, ' ');
+    .replace(/<!--[\s\S]*?-->/g, preserveLineBreaks)
+    .replace(/\/\*[\s\S]*?\*\//g, preserveLineBreaks)
+    .replace(/(?<![:/])\/\/.*$/gm, ' ');
 }
 
 function documentRouteReferences(files: readonly string[]): DocumentRouteReference[] {
