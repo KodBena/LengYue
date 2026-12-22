@@ -17,6 +17,11 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 UnitName = Literal["cards", "library", "workspace", "analysis"]
 
+# This is the only document hydrated as the active GlobalStore by SyncService.
+# Other per-tenant documents are preserved verbatim but do not participate in
+# the frontend workspace schema gate.
+ACTIVE_WORKSPACE_DOCUMENT_KEY = "user_workspace_01"
+
 
 class ArchiveModel(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
@@ -200,6 +205,10 @@ CardSourceSnapshot = Annotated[
 
 
 class CardSnapshot(ArchiveModel):
+    # Source database identity is retained only to rebind numeric CardId
+    # references in the archived Workspace document. Restore never inserts
+    # this value as a target primary key.
+    source_database_id: int = Field(gt=0, strict=True)
     public_id: UUID
     num_moves: int
     alpha: float
@@ -238,6 +247,29 @@ class LibrarySnapshot(ArchiveModel):
     board_size: int | None
     metadata_extra: dict[str, Any] | None
     display_ordinal: int
+
+
+class CardIdentityReference(ArchiveModel):
+    source_database_id: int = Field(gt=0, strict=True)
+    public_id: UUID
+
+
+class WorkspaceUnitMetadata(ArchiveModel):
+    # Workspace persists numeric CardIds in BoardState.sourceCardId and
+    # ReviewSessionData. The archive carries their stable public identity
+    # even when Cards is not included, so Workspace-only restore can rebind
+    # those references against cards already present in the target tenant.
+    card_identities: tuple[CardIdentityReference, ...]
+
+    @model_validator(mode="after")
+    def unique_card_identities(self) -> "WorkspaceUnitMetadata":
+        database_ids = [item.source_database_id for item in self.card_identities]
+        public_ids = [item.public_id for item in self.card_identities]
+        if len(set(database_ids)) != len(database_ids):
+            raise ValueError("Workspace metadata contains duplicate source card IDs")
+        if len(set(public_ids)) != len(public_ids):
+            raise ValueError("Workspace metadata contains duplicate card public IDs")
+        return self
 
 
 class WorkspaceDocumentSnapshot(ArchiveModel):
