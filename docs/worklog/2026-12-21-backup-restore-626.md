@@ -8,7 +8,7 @@
 
 ## Resume here
 
-PR #676 implements issue #626's tenant-scoped, versioned backup/restore contract over Cards, Library, Workspace documents, and Analysis bundles. Delivery remains subsection-by-subsection against the PR review concordance. **Section A and B1 are maintainer-verified. B2 is implemented but not yet maintainer-verified. Do not fold B3–B7 or C–G into the B2 slice.**
+PR #676 implements issue #626's tenant-scoped, versioned backup/restore contract over Cards, Library, Workspace documents, and Analysis bundles. Delivery remains subsection-by-subsection against the PR review concordance. **Sections A, B1, and B2 are maintainer-verified. B3–B7 and C–G remain open; do not fold them into the completed B2 slice.**
 
 The archive is tenant-scoped and excludes credentials, other tenants' rows, global tag counters, unrelated shared data, and browser authentication material. Shared normalized positions and tag definitions are resolved by content hash / tag name. Restore is transactional for all selected units, leaves unselected units untouched, and never invokes backend or frontend migrations.
 
@@ -20,18 +20,11 @@ When Cards and Library are both selected, the adapter now restores Library first
 
 **B1 contract:** application Database.from_uri() always enables SQLite foreign keys. Alembic alone uses AlembicDatabase, whose explicit outer transaction encloses the complete revision sequence and mandatory whole-database foreign_key_check before commit. Revision 0006 performs targeted legacy reconciliation. The pre-Alembic legacy migration scripts remain unexamined candidates on #675; they are not claimed clean.
 
-**Verification history:** Section A passed its focused suite and the then-full backend suite. B1 passed its focused integration set and the full backend suite at source tree e7ead8bd0205321f1eeff9aa4c707e66239e7e39; the full suite had no failures, 1 xfail, and 4 classified warnings. These results predate B2 and do not verify it. No B2 tests have been run in this authoring environment, and the repository has no backend CI workflow.
+**Verification history:** Section A passed its focused suite and the then-full backend suite. B1 passed its focused integration set and the full backend suite at source tree e7ead8bd0205321f1eeff9aa4c707e66239e7e39. The maintainer subsequently reports that B2 verification returned to the established backend baseline: 1 xfail and 4 warnings, with no new failures. This was reported against PR head 61f30c37709a5d2b50be6f6d8c5245353e8d02e6. The repository has no backend CI workflow; this is the maintainer's local execution record.
 
-**B2 verification required from backend/:**
+**B2 verification gate satisfied:** the maintainer reports that tests against PR head 61f30c37709a5d2b50be6f6d8c5245353e8d02e6 returned to the established backend baseline of 1 xfail and 4 warnings, with no new failures. The exact focused/full command lines and test count were not included in the report. The B5 SQLite preflight/snapshot transaction question remains a separate concordance item and is not claimed resolved by B2.
 
-```bash
-pytest tests/integration/repositories/test_backup_restore_repository.py -q
-pytest
-```
-
-Record the focused and full-suite results against the then-current PR head before treating B2 as verified. The B5 SQLite preflight/snapshot transaction question remains a separate concordance item and is not claimed resolved by B2.
-
-**Latest B2 source/test/documentation checkpoint:** c935cf42df6d44f20b0ba5ab2d70360120d5460e (149 commits ahead of the main base cb0e115b63add2b56a3bc933eebe51db534d48e0). The B2 worklog was committed at 97ee39efa3eba9f2d6ee3dc488584f4788b76355; two subsequent style-only commits are descendants of that worklog commit. PR #676 remains open and draft pending B2 maintainer verification and the other concordance subsections.
+**Latest B2 source/test/documentation checkpoint:** c935cf42df6d44f20b0ba5ab2d70360120d5460e (149 commits ahead of the main base cb0e115b63add2b56a3bc933eebe51db534d48e0). The B2 worklog was committed at 97ee39efa3eba9f2d6ee3dc488584f4788b76355; two subsequent style-only commits are descendants of that worklog commit. PR #676 remains open and draft pending B3–B7 and C–G.
 
 ## Investigation record
 
@@ -250,3 +243,12 @@ Record the focused and full-suite results against the then-current PR head befor
 - Added the ADR-0008 substitution-test calibration: within the archive, the same class could erase branch lineage or active Workspace bindings; the hypothetical worst case is a required ownership/authorization reference being treated as absent. This is severity calibration, not a claim that the current tenancy boundary has that defect.
 - The latest B2 source/test/documentation checkpoint is c935cf42df6d44f20b0ba5ab2d70360120d5460e. The B2 worklog updates remain descendants in the append-only branch history.
 - No tests or typechecks were run. B2 verification remains pending the focused adapter integration test and full backend suite.
+
+
+### 2026-12-22 — B2 maintainer verification
+
+- The maintainer reports that tests against PR head 61f30c37709a5d2b50be6f6d8c5245353e8d02e6 returned to the established backend baseline: **1 xfail and 4 warnings**, with no new failures.
+- This satisfies the B2 verification gate on the evidence supplied. The exact focused/full command lines and total test count were not included in the report, so they are not inferred here.
+- The four warnings remain the previously classified baseline warnings; no warning suppression or warning cleanup was folded into B2.
+- B2 is now maintainer-verified. The remaining PR concordance subsections B3–B7 and C–G remain outside this work unit and keep PR #676 in draft.
+- The B5 SQLite read-snapshot/preflight transaction concern remains unexamined by this subsection and is not claimed resolved.
