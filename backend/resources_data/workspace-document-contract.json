@@ -1,3 +1,10 @@
 {
-  "active_workspace_document_key": "user_workspace_01"
+  "active_workspace_document_key": "user_workspace_01",
+  "card_id_reference_paths": [
+    "boards![]!.sourceCardId?",
+    "session!.reviews!.*?.queue![]!",
+    "session!.reviews!.*?.grindReviewedCardIds![]!",
+    "session!.reviews!.*?.grindPendingCardIds![]!",
+    "session!.reviews!.*?.loadFailure~.cardId!"
+  ]
 }

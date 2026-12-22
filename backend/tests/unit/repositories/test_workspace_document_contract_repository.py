@@ -22,4 +22,11 @@ def test_checked_in_contract_is_loaded_through_the_typed_boundary():
     assert key
     assert "/" not in key
     assert key.strip() == key
+    assert contract.card_id_reference_paths == (
+        "boards![]!.sourceCardId?",
+        "session!.reviews!.*?.queue![]!",
+        "session!.reviews!.*?.grindReviewedCardIds![]!",
+        "session!.reviews!.*?.grindPendingCardIds![]!",
+        "session!.reviews!.*?.loadFailure~.cardId!",
+    )
     assert load_workspace_document_contract() is contract

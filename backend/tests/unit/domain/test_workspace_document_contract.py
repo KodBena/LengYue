@@ -12,24 +12,51 @@ from domain.workspace_document_contract import decode_workspace_document_contrac
 pytestmark = pytest.mark.unit
 
 
-def test_contract_decoder_accepts_a_well_formed_document_key():
-    contract = decode_workspace_document_contract({
-        "active_workspace_document_key": "valid_workspace_key",
-    })
+_VALID_PATHS = [
+    "boards![]!.sourceCardId?",
+    "session!.reviews!.*?.queue![]!",
+    "session!.reviews!.*?.grindReviewedCardIds![]!",
+    "session!.reviews!.*?.grindPendingCardIds![]!",
+    "session!.reviews!.*?.loadFailure~.cardId!",
+]
+
+
+def _contract(
+    *,
+    key: object = "valid_workspace_key",
+    paths: object = _VALID_PATHS,
+) -> dict[str, object]:
+    return {
+        "active_workspace_document_key": key,
+        "card_id_reference_paths": paths,
+    }
+
+
+def test_contract_decoder_accepts_document_identity_and_unique_path_table():
+    contract = decode_workspace_document_contract(_contract())
 
     assert contract.active_workspace_document_key == "valid_workspace_key"
+    assert contract.card_id_reference_paths == tuple(_VALID_PATHS)
 
 
 @pytest.mark.parametrize(
     "value",
     [
         {},
-        {"active_workspace_document_key": ""},
-        {"active_workspace_document_key": "nested/key"},
-        {"active_workspace_document_key": "key with spaces"},
-        {"active_workspace_document_key": 17},
+        {"active_workspace_document_key": "valid_workspace_key"},
+        {"active_workspace_document_key": "", "card_id_reference_paths": _VALID_PATHS},
+        {"active_workspace_document_key": "nested/key", "card_id_reference_paths": _VALID_PATHS},
+        {"active_workspace_document_key": 17, "card_id_reference_paths": _VALID_PATHS},
         {
-            "active_workspace_document_key": "valid_workspace_key",
+            **_contract(),
+            "card_id_reference_paths": ["session.reviews.*.queue[0]"],
+        },
+        {
+            **_contract(),
+            "card_id_reference_paths": ["session!.reviews!.*?.queue![]!"] * 2,
+        },
+        {
+            **_contract(),
             "unexpected": True,
         },
     ],

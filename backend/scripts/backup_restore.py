@@ -53,9 +53,12 @@ from domain.backup_archive import (
     UnitState,
     WorkspaceDocumentSnapshot,
     WorkspaceUnitMetadata,
-    workspace_card_public_id_references,
 )
-from repositories.workspace_document_contract_repository import active_workspace_document_key
+from domain.workspace_card_ids import workspace_card_public_id_references
+from domain.workspace_document_contract import WorkspaceDocumentContract
+from repositories.workspace_document_contract_repository import (
+    load_workspace_document_contract,
+)
 from repositories.backup_export_repository import (
     export_cards,
     export_library,
@@ -165,6 +168,7 @@ async def export_archive(
     destination.parent.mkdir(parents=True, exist_ok=True)
     if destination.exists():
         raise FileExistsError(f"refusing to overwrite existing archive: {destination}")
+    workspace_contract = load_workspace_document_contract()
     temporary = destination.with_name(destination.name + ".partial")
     if temporary.exists():
         raise FileExistsError(f"partial archive already exists: {temporary}")
@@ -201,7 +205,7 @@ async def export_archive(
                     active_document = next(
                         (
                             item for item in workspace
-                            if item.key == active_workspace_document_key()
+                            if item.key == workspace_contract.active_workspace_document_key
                         ),
                         None,
                     )
@@ -307,6 +311,7 @@ async def export_archive(
                             selected, cards, card_metadata, library,
                             library_metadata, workspace, workspace_metadata,
                             analysis_snapshots,
+                            workspace_contract=workspace_contract,
                         )
                         manifest = BackupManifest(
                             archive_format="lengyue.study-backup",
@@ -439,6 +444,8 @@ def _validate_loaded_units(
     workspace: list[WorkspaceDocumentSnapshot],
     workspace_metadata: WorkspaceUnitMetadata | None,
     analysis: list[AnalysisBundleSnapshot],
+    *,
+    workspace_contract: WorkspaceDocumentContract,
 ) -> None:
     """Validate cross-record invariants before opening a database transaction."""
     if "cards" in selected:
@@ -495,12 +502,14 @@ def _validate_loaded_units(
         active_document = next(
             (
                 document for document in workspace
-                if document.key == active_workspace_document_key()
+                if document.key == workspace_contract.active_workspace_document_key
             ),
             None,
         )
         references = (
-            set(workspace_card_public_id_references(active_document.data))
+            set(workspace_card_public_id_references(
+                active_document.data, contract=workspace_contract,
+            ))
             if active_document is not None
             else set()
         )
@@ -555,9 +564,11 @@ async def restore_archive(
             cards, card_metadata, library, library_metadata,
             workspace, workspace_metadata, analysis,
         ) = _load_selected_units(archive, manifest, selected)
+        workspace_contract = load_workspace_document_contract()
         _validate_loaded_units(
             selected, cards, card_metadata, library, library_metadata,
             workspace, workspace_metadata, analysis,
+            workspace_contract=workspace_contract,
         )
         library_root_policy = (
             LibraryRootRestorePolicy.ALLOW_DETACHMENT
@@ -588,7 +599,7 @@ async def restore_archive(
                 raise ValueError("workspace schema metadata differs from its document payloads")
             mismatched = {
                 key: value for key, value in versions.items()
-                if key == active_workspace_document_key()
+                if key == workspace_contract.active_workspace_document_key
                 and value != manifest.workspace_code_schema_version
             }
             if mismatched:

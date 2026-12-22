@@ -4,6 +4,10 @@
  * the frontend's isolated Docker build context remains self-contained;
  * CI checks that it has not drifted from the JSON authority.
  *
+ * The backend's pure domain contract owns path grammar validation. This
+ * generator validates the resource envelope and emits the declared strings;
+ * the frontend's type-level parity assertion checks their meaning.
+ *
  * License: Public Domain (The Unlicense).
  */
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
@@ -34,18 +38,23 @@ if (arguments_.length === 0) {
 }
 
 const parsed = JSON.parse(await readFile(sourcePath, 'utf8'));
+const expectedKeys = ['active_workspace_document_key', 'card_id_reference_paths'];
 const keys = parsed !== null && typeof parsed === 'object' && !Array.isArray(parsed)
-  ? Object.keys(parsed)
+  ? Object.keys(parsed).sort()
   : [];
 const documentKey = parsed?.active_workspace_document_key;
+const cardIdPaths = parsed?.card_id_reference_paths;
 if (
-  keys.length !== 1 ||
-  keys[0] !== 'active_workspace_document_key' ||
+  JSON.stringify(keys) !== JSON.stringify(expectedKeys) ||
   typeof documentKey !== 'string' ||
-  !/^[a-z0-9][a-z0-9_-]*$/.test(documentKey)
+  !/^[a-z0-9][a-z0-9_-]*$/.test(documentKey) ||
+  !Array.isArray(cardIdPaths) ||
+  cardIdPaths.length === 0 ||
+  !cardIdPaths.every(path => typeof path === 'string' && path.length > 0) ||
+  new Set(cardIdPaths).size !== cardIdPaths.length
 ) {
   throw new Error(
-    'Canonical Workspace document contract must contain exactly one valid active_workspace_document_key.',
+    'Canonical Workspace document contract must contain exactly the active key and a unique, non-empty CardId reference path table.',
   );
 }
 
@@ -56,7 +65,7 @@ const generated = `/**
  */
 export const ACTIVE_WORKSPACE_DOCUMENT_KEY = ${JSON.stringify(documentKey)} as const;
 
-export type ActiveWorkspaceDocumentKey = typeof ACTIVE_WORKSPACE_DOCUMENT_KEY;
+export const WORKSPACE_CARD_ID_REFERENCE_PATHS = ${JSON.stringify(cardIdPaths, null, 2)} as const;
 `;
 
 if (mode === 'check') {

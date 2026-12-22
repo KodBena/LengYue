@@ -8,8 +8,8 @@ and in Docker is the mount point for the `cards_data` named volume.
 
 Co-locating a shipped asset with `backend/data/` was the root cause of
 a packaging defect (see `docs/docker.md` and ledger rows 806/807): the
-`.dockerignore`/`.gitignore` `data/` exclusions (correct for keeping a
-developer's live database out of git and out of images) swept the
+`.dockerignore`/`.gitignore` `data/` exclusions (correct for keeping
+a developer's live database out of git and out of images) swept the
 static resource out along with it, and the Docker volume mount at
 `/app/data` would have shadowed it even if it had been copied. A
 resource that ships with the application belongs in its own
@@ -40,7 +40,32 @@ time by the orchestrator — see ledger row for the merge witness.)
 
 ## `workspace-document-contract.json`
 
-This file is the canonical cross-language contract for the active Workspace document key. The backend validates it with the pure contract in `domain/workspace_document_contract.py` and loads it through `repositories/workspace_document_contract_repository.py`; the frontend constant in `src/generated/workspace-document-contract.ts` is generated from this file. Do not edit the generated TypeScript by hand. From `frontend/`, run `npm run contract:workspace-document:generate` after changing the JSON; `npm run contract:workspace-document:check` and `frontend-static-ci` verify that the checked-in generated module matches this authority.
+This file is the canonical cross-language contract for the active Workspace
+document key and every persisted numeric CardId path. The backend validates
+the closed contract in `domain/workspace_document_contract.py` and loads it
+through `repositories/workspace_document_contract_repository.py`. The
+single traversal engine in `domain/workspace_card_ids.py` consumes the
+declared path table for scanning, archival, remapping, and restoration; it
+does not maintain its own copy of the nested Workspace shape.
+
+Path markers are structural: `?` means an optional, non-null property;
+`~` means a required nullable property; `!` means a required non-null
+property. Markers after `[]` constrain array elements. `*?` denotes
+entries that may be absent from the per-board partial map; a present null
+entry is still invalid.
+
+The frontend constant and path tuple in
+`src/generated/workspace-document-contract.ts` are generated from this
+resource. `src/types/workspace-card-id-path-parity.ts` derives the CardId
+paths recursively from `ReturnType<typeof buildPersistencePayload>` and
+asserts exact equality with the generated path tuple. Consequently a new
+CardId field in the persisted TypeScript payload fails `vue-tsc` until the
+canonical path table and backend walker are updated together.
+
+Do not edit the generated TypeScript by hand. From `frontend/`, run
+`npm run contract:workspace-document:generate` after changing the JSON.
+`npm run contract:workspace-document:check` and `frontend-static-ci`
+verify that the checked-in generated module matches this authority.
 
 ## Adding a new shipped resource
 
@@ -48,4 +73,4 @@ This file is the canonical cross-language contract for the active Workspace docu
    `backend/data/`.
 2. Register it in `STATIC_RESOURCE_REGISTRY`
    (`backend/api/dependencies.py`).
-3. Done — no service, adapter, or route change required.
+3. Done; no service, adapter, or route change required.

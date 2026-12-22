@@ -44,9 +44,11 @@ from domain.backup_archive import (
     UnversionedSchemaIdentity,
     WorkspaceDocumentSnapshot,
     WorkspaceUnitMetadata,
-    archive_workspace_card_ids,
 )
-from repositories.workspace_document_contract_repository import active_workspace_document_key
+from domain.workspace_card_ids import archive_workspace_card_ids
+from repositories.workspace_document_contract_repository import (
+    load_workspace_document_contract,
+)
 
 
 def _position(
@@ -297,6 +299,7 @@ async def export_library(
 async def export_workspace(
     session: ExportSnapshotSession, user_id: int,
 ) -> tuple[list[WorkspaceDocumentSnapshot], WorkspaceUnitMetadata]:
+    workspace_contract = load_workspace_document_contract()
     rows = (await session.execute(
         select(documents.c.key, documents.c.data, documents.c.updated_at)
         .where(documents.c.user_id == user_id)
@@ -315,11 +318,11 @@ async def export_workspace(
     referenced_public_ids = ()
     for row in rows:
         data = row["data"]
-        if row["key"] == active_workspace_document_key():
+        if row["key"] == workspace_contract.active_workspace_document_key:
             data, referenced_public_ids = archive_workspace_card_ids(
                 data,
                 source_id_to_public_id,
-                workspace_document_key=active_workspace_document_key(),
+                contract=workspace_contract,
             )
         snapshots.append(WorkspaceDocumentSnapshot(
             key=row["key"], data=data, updated_at=row["updated_at"],

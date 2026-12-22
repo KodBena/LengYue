@@ -44,13 +44,15 @@ from domain.backup_archive import (
     PositionSnapshot,
     WorkspaceDocumentSnapshot,
     WorkspaceUnitMetadata,
+)
+from domain.workspace_card_ids import (
     remap_workspace_card_ids,
-    workspace_card_public_id_references,
     restore_workspace_card_ids,
     workspace_card_id_references,
+    workspace_card_public_id_references,
 )
 from repositories.workspace_document_contract_repository import (
-    active_workspace_document_key,
+    load_workspace_document_contract,
 )
 
 
@@ -418,6 +420,7 @@ async def restore_cards(
     workspace_is_being_restored: bool,
     library_root_plan: LibraryRootRestorePlan,
 ) -> dict[UUID, int]:
+    workspace_contract = load_workspace_document_contract()
     if metadata.next_card_ordinal < max(
         (item.display_ordinal for item in snapshots), default=0
     ):
@@ -461,11 +464,13 @@ async def restore_cards(
         active_workspace_data = await session.scalar(
             select(documents.c.data).where(
                 documents.c.user_id == user_id,
-                documents.c.key == active_workspace_document_key(),
+                documents.c.key == workspace_contract.active_workspace_document_key,
             )
         )
         if active_workspace_data is not None:
-            references = workspace_card_id_references(active_workspace_data)
+            references = workspace_card_id_references(
+                active_workspace_data, contract=workspace_contract,
+            )
             unknown_current_ids = set(references) - current_id_to_public_id.keys()
             if unknown_current_ids:
                 raise ValueError(
@@ -529,12 +534,13 @@ async def restore_cards(
             active_workspace_data,
             current_id_to_public_id,
             {public_id: card_id for public_id, card_id in card_ids.items()},
+            contract=workspace_contract,
         )
         await session.execute(
             update(documents)
             .where(
                 documents.c.user_id == user_id,
-                documents.c.key == active_workspace_document_key(),
+                documents.c.key == workspace_contract.active_workspace_document_key,
             )
             .values(data=remapped_workspace)
         )
@@ -684,6 +690,7 @@ async def restore_workspace(
     snapshots: list[WorkspaceDocumentSnapshot],
     metadata: WorkspaceUnitMetadata,
 ) -> None:
+    workspace_contract = load_workspace_document_contract()
     keys = {item.key for item in snapshots}
     if len(keys) != len(snapshots):
         raise ValueError("Workspace unit contains duplicate document keys")
@@ -702,8 +709,10 @@ async def restore_workspace(
     remapped: list[tuple[WorkspaceDocumentSnapshot, dict]] = []
     for item in snapshots:
         data = item.data
-        if item.key == active_workspace_document_key():
-            actual_public_ids = set(workspace_card_public_id_references(data))
+        if item.key == workspace_contract.active_workspace_document_key:
+            actual_public_ids = set(workspace_card_public_id_references(
+                data, contract=workspace_contract,
+            ))
             if actual_public_ids != expected_public_ids:
                 raise ValueError(
                     "Workspace metadata and active document card identities differ; "
@@ -711,14 +720,15 @@ async def restore_workspace(
                     f"document-only={sorted(map(str, actual_public_ids - expected_public_ids))[:10]}"
                 )
             remapped_data = restore_workspace_card_ids(
-                data, target_public_id_to_id,
+                data, target_public_id_to_id, contract=workspace_contract,
             )
         else:
             remapped_data = data
         remapped.append((item, remapped_data))
 
     if not any(
-        item.key == active_workspace_document_key() for item in snapshots
+        item.key == workspace_contract.active_workspace_document_key
+        for item in snapshots
     ) and expected_public_ids:
         raise ValueError(
             "Workspace metadata carries card identities but the active workspace document is absent"

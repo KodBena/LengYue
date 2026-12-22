@@ -7,6 +7,7 @@ on:
     paths:
       - 'frontend/**'
       - 'backend/domain/workspace_document_contract.py'
+      - 'backend/domain/workspace_card_ids.py'
       - 'backend/repositories/workspace_document_contract_repository.py'
       - 'backend/resources_data/workspace-document-contract.json'
       - '.github/workflows/frontend-static-ci.yml'
@@ -15,6 +16,7 @@ on:
     paths:
       - 'frontend/**'
       - 'backend/domain/workspace_document_contract.py'
+      - 'backend/domain/workspace_card_ids.py'
       - 'backend/repositories/workspace_document_contract_repository.py'
       - 'backend/resources_data/workspace-document-contract.json'
       - '.github/workflows/frontend-static-ci.yml'
