@@ -175,3 +175,10 @@ The archive is tenant-scoped. It excludes user credentials, other tenants' rows,
 - Updated PR #676's live description to distinguish the already-verified Section A result from B1, whose verification is pending. Added the implementation summary and the exact focused/full-suite commands in a PR comment.
 - Added an outward-survey addendum to #675. It records the seven pre-Alembic direct-engine construction paths as unexamined candidates rather than treating them as disconfirmed. The older comments describing the intermediate Alembic policy are retained as historical records; this addendum states the final implementation.
 - No tests were run in this authoring environment. Section A's earlier maintainer-run result does not verify B1.
+
+
+### 2026-12-22 — external Alembic transaction mechanism probe
+
+- Ran an isolated SQLite transaction probe with SQLAlchemy 2.0.50 and Alembic 1.18.4 using the same mechanism B1 relies on: FK enforcement disabled on connect, an explicit BEGIN event, an outer Connection.begin(), and MigrationContext configured with transaction_per_migration=False.
+- **Observed:** after MigrationContext.begin_transaction() exited, the outer SQLAlchemy transaction remained active. PRAGMA foreign_key_check reported the deliberately inserted child row with a missing parent. Raising on that result caused the outer rollback to remove both created tables; a fresh connection observed neither table.
+- This supports the synchronous SQLAlchemy/Alembic external-transaction contract and the rollback mechanism. It is not a project test and does not verify the async aiosqlite wrapper or complete migration chain; aiosqlite is unavailable in this authoring environment. The focused project integration command and full backend suite remain required.
