@@ -432,7 +432,7 @@ class StaleWorkspaceCardReferenceError(ValueError):
         super().__init__(
             f"workspace CardId {card_id} at {location} has no card identity "
             "in this tenant; refusing to write an incomplete backup. "
-            "Repair the active Workspace document: remove this reference if "
+            "Repair the active Workspace document (user_workspace_01): remove this reference if "
             "the Card was deleted intentionally, or restore/create the intended "
             "Card in this tenant and update the reference to that Card's ID. "
             "The affected reference fields are boards[*].sourceCardId and "
