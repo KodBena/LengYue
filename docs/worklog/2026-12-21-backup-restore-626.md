@@ -8,7 +8,7 @@
 
 ## Resume here
 
-PR #676 implements issue #626's tenant-scoped, versioned backup/restore contract over Cards, Library, Workspace documents, and Analysis bundles. Delivery remains subsection-by-subsection against the PR review concordance. **Sections A, B1, B2, and B3 are maintainer-verified. B4 is implemented but awaits maintainer test verification. B5–B7 and C–G remain open.**
+PR #676 implements issue #626's tenant-scoped, versioned backup/restore contract over Cards, Library, Workspace documents, and Analysis bundles. Delivery remains subsection-by-subsection against the PR review concordance. **Sections A, B1, B2, B3, and B4 are maintainer-verified. B5 is the current isolated subsection; B6–B7 and C–G remain open.**
 
 The archive is tenant-scoped and excludes credentials, other tenants' rows, global tag counters, unrelated shared data, and browser authentication material. Shared normalized positions and tag definitions are resolved by content hash / tag name. Restore is transactional for all selected units, leaves unselected units untouched, and never invokes backend or frontend migrations.
 
@@ -290,3 +290,12 @@ When Cards and Library are both selected, the adapter now restores Library first
 - **Append-only implementation:** the B4 regression is committed at `ea86d288eb9fa559d019e0ed909818f11bc72722`, parent `b7ed59abb4f45e3fdcd2c72182985972afa4ca41`. This is a normal fast-forward commit; no existing commit was amended, squashed, or rewritten.
 - **Verification:** not run in this authoring environment. From `backend/`, run `pytest tests/integration/repositories/test_backup_restore_repository.py -q`, then `pytest`. B4 remains unverified until the maintainer reports the result against the current PR head.
 
+
+
+### 2026-12-22 — B4 maintainer verification
+
+- The maintainer reports that both the focused `pytest tests/integration/repositories/test_backup_restore_repository.py -q` command and the full backend `pytest` suite passed against PR head `3fe7c920ce5f39b91d13aa575347b7d96731bef6`.
+- No passed-test count, xfail count, or warning count was supplied; none is inferred.
+- **B4 verification gate satisfied.** The adapter-level Workspace-only refusal test, including preservation of all existing Workspace document rows and timestamps, is reported passing. This is the maintainer's local execution record; the repository still has no backend CI workflow.
+- The B4 implementation entry's earlier pending-verification line records the state at authoring time. This dated addendum supersedes that status without rewriting the point-in-time record.
+- B5 is now the next isolated subsection: the restore preflights and replacement writes must share a real database snapshot transaction. B6–B7 and C–G remain outside this work unit.
