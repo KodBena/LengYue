@@ -8,13 +8,17 @@ License: Public Domain (The Unlicense)
 from __future__ import annotations
 
 from collections.abc import Callable
+from pathlib import Path
 from uuid import UUID, uuid4
 
 import pytest
 from sqlalchemy import insert, select
+from sqlalchemy.exc import OperationalError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from db.schema import card, card_source, documents, game_source, users
+from core.database import Database
+
+from db.schema import card, card_source, documents, game_source, metadata, users
 from domain.backup_archive import (
     ACTIVE_WORKSPACE_DOCUMENT_KEY,
     CardSnapshot,
@@ -26,7 +30,10 @@ from domain.backup_archive import (
     WorkspaceDocumentSnapshot,
     WorkspaceUnitMetadata,
 )
+import repositories.backup_restore_repository as backup_restore_repository
 from repositories.backup_restore_repository import (
+    RestoreTransactionSession,
+    restore_transaction,
     LibraryRootRestorePlan,
     LibraryRootRestorePolicy,
     PreserveExistingCards,
@@ -222,48 +229,50 @@ async def test_cards_only_restore_refuses_missing_library_root_before_delete(
     incoming = [_card_snapshot(
         public_id=uuid4(), client_game_id=missing_game_id,
     )]
+    await async_session.commit()
 
-    with pytest.raises(ValueError, match="allow-detached-library-roots"):
-        await preflight_archived_library_roots(
-            async_session,
+    async with restore_transaction(async_session) as restore_session:
+        with pytest.raises(ValueError, match="allow-detached-library-roots"):
+            await preflight_archived_library_roots(
+                restore_session,
+                user_id,
+                incoming,
+                policy=LibraryRootRestorePolicy.REQUIRE_MATCHING_LIBRARY,
+            )
+
+        # The refusing preflight is read-only: the current card and game survive.
+        assert await restore_session.scalar(
+            select(card.c.id).where(
+                card.c.user_id == user_id,
+                card.c.public_id == existing_card_public_id,
+            )
+        ) is not None
+        assert await restore_session.scalar(
+            select(game_source.c.id).where(
+                game_source.c.user_id == user_id,
+                game_source.c.client_game_id == existing_game_id,
+            )
+        ) is not None
+
+        plan = await preflight_archived_library_roots(
+            restore_session,
             user_id,
             incoming,
-            policy=LibraryRootRestorePolicy.REQUIRE_MATCHING_LIBRARY,
+            policy=LibraryRootRestorePolicy.ALLOW_DETACHMENT,
+        )
+        await restore_cards(
+            restore_session,
+            user_id,
+            incoming,
+            CardsUnitMetadata(next_card_ordinal=1),
+            workspace_is_being_restored=True,
+            library_root_plan=plan,
         )
 
-    # The refusing preflight is read-only: the current card and game survive.
-    assert await async_session.scalar(
-        select(card.c.id).where(
-            card.c.user_id == user_id,
-            card.c.public_id == existing_card_public_id,
+        _, restored_game_source_id = await _source_state(
+            restore_session, incoming[0].public_id,
         )
-    ) is not None
-    assert await async_session.scalar(
-        select(game_source.c.id).where(
-            game_source.c.user_id == user_id,
-            game_source.c.client_game_id == existing_game_id,
-        )
-    ) is not None
-
-    plan = await preflight_archived_library_roots(
-        async_session,
-        user_id,
-        incoming,
-        policy=LibraryRootRestorePolicy.ALLOW_DETACHMENT,
-    )
-    await restore_cards(
-        async_session,
-        user_id,
-        incoming,
-        CardsUnitMetadata(next_card_ordinal=1),
-        workspace_is_being_restored=True,
-        library_root_plan=plan,
-    )
-
-    _, restored_game_source_id = await _source_state(
-        async_session, incoming[0].public_id,
-    )
-    assert restored_game_source_id is None
+        assert restored_game_source_id is None
 
 
 async def test_library_only_restore_requires_override_and_detaches_only_missing_roots(
@@ -301,49 +310,51 @@ async def test_library_only_restore_requires_override_and_detaches_only_missing_
         display_ordinal=2,
     )
     incoming_library = [_library_snapshot(client_game_id=retained_game_id)]
+    await async_session.commit()
 
-    with pytest.raises(ValueError, match="allow-detached-library-roots"):
-        await preflight_existing_library_roots(
-            async_session,
+    async with restore_transaction(async_session) as restore_session:
+        with pytest.raises(ValueError, match="allow-detached-library-roots"):
+            await preflight_existing_library_roots(
+                restore_session,
+                user_id,
+                incoming_library,
+                policy=LibraryRootRestorePolicy.REQUIRE_MATCHING_LIBRARY,
+            )
+
+        # A rejected preflight must not replace the target Library.
+        assert await restore_session.scalar(
+            select(game_source.c.id).where(
+                game_source.c.user_id == user_id,
+                game_source.c.client_game_id == removed_game_id,
+            )
+        ) is not None
+        removed_state = await _source_state(restore_session, removed_card_public_id)
+        assert removed_state[1] == removed_game_pk
+
+        plan = await preflight_existing_library_roots(
+            restore_session,
             user_id,
             incoming_library,
-            policy=LibraryRootRestorePolicy.REQUIRE_MATCHING_LIBRARY,
+            policy=LibraryRootRestorePolicy.ALLOW_DETACHMENT,
+        )
+        await restore_library(
+            restore_session,
+            user_id,
+            incoming_library,
+            LibraryUnitMetadata(next_game_ordinal=1),
+            card_mode=PreserveExistingCards(plan),
         )
 
-    # A rejected preflight must not replace the target Library.
-    assert await async_session.scalar(
-        select(game_source.c.id).where(
-            game_source.c.user_id == user_id,
-            game_source.c.client_game_id == removed_game_id,
+        retained_game_pk_after = await restore_session.scalar(
+            select(game_source.c.id).where(
+                game_source.c.user_id == user_id,
+                game_source.c.client_game_id == retained_game_id,
+            )
         )
-    ) is not None
-    removed_state = await _source_state(async_session, removed_card_public_id)
-    assert removed_state[1] == removed_game_pk
-
-    plan = await preflight_existing_library_roots(
-        async_session,
-        user_id,
-        incoming_library,
-        policy=LibraryRootRestorePolicy.ALLOW_DETACHMENT,
-    )
-    await restore_library(
-        async_session,
-        user_id,
-        incoming_library,
-        LibraryUnitMetadata(next_game_ordinal=1),
-        card_mode=PreserveExistingCards(plan),
-    )
-
-    retained_game_pk_after = await async_session.scalar(
-        select(game_source.c.id).where(
-            game_source.c.user_id == user_id,
-            game_source.c.client_game_id == retained_game_id,
-        )
-    )
-    assert retained_game_pk_after is not None
-    retained_state = await _source_state(async_session, retained_card_public_id)
-    assert retained_state[1] == retained_game_pk_after
-    assert (await _source_state(async_session, removed_card_public_id)) == (None, None)
+        assert retained_game_pk_after is not None
+        retained_state = await _source_state(restore_session, retained_card_public_id)
+        assert retained_state[1] == retained_game_pk_after
+        assert (await _source_state(restore_session, removed_card_public_id)) == (None, None)
 
 
 async def test_cards_and_library_restore_uses_replacement_library_identity_map(
@@ -383,36 +394,38 @@ async def test_cards_and_library_restore_uses_replacement_library_identity_map(
         (item.client_game_id for item in incoming_library),
         policy=LibraryRootRestorePolicy.REQUIRE_MATCHING_LIBRARY,
     )
+    await async_session.commit()
 
     # Combined replacement is deliberately Library-first. The subsequent
-    # Cards insert binds directly to the newly inserted game_source row.
-    await restore_library(
-        async_session,
-        user_id,
-        incoming_library,
-        LibraryUnitMetadata(next_game_ordinal=1),
-        card_mode=ReplaceCardsFromArchive(),
-    )
-    await restore_cards(
-        async_session,
-        user_id,
-        incoming_cards,
-        CardsUnitMetadata(next_card_ordinal=1),
-        workspace_is_being_restored=True,
-        library_root_plan=plan,
-    )
-
-    restored_game_pk = await async_session.scalar(
-        select(game_source.c.id).where(
-            game_source.c.user_id == user_id,
-            game_source.c.client_game_id == replacement_game_id,
+    # Cards insert binds directly to the new stable identity map.
+    async with restore_transaction(async_session) as restore_session:
+        await restore_library(
+            restore_session,
+            user_id,
+            incoming_library,
+            LibraryUnitMetadata(next_game_ordinal=1),
+            card_mode=ReplaceCardsFromArchive(),
         )
-    )
-    assert restored_game_pk is not None
-    assert (await _source_state(async_session, incoming_cards[0].public_id)) == (
-        None,
-        restored_game_pk,
-    )
+        await restore_cards(
+            restore_session,
+            user_id,
+            incoming_cards,
+            CardsUnitMetadata(next_card_ordinal=1),
+            workspace_is_being_restored=True,
+            library_root_plan=plan,
+        )
+
+        restored_game_pk = await restore_session.scalar(
+            select(game_source.c.id).where(
+                game_source.c.user_id == user_id,
+                game_source.c.client_game_id == replacement_game_id,
+            )
+        )
+        assert restored_game_pk is not None
+        assert (await _source_state(restore_session, incoming_cards[0].public_id)) == (
+            None,
+            restored_game_pk,
+        )
 
 
 async def test_explicit_archive_detached_root_is_not_a_missing_library_reference(
@@ -427,16 +440,18 @@ async def test_explicit_archive_detached_root_is_not_a_missing_library_reference
         (),
         policy=LibraryRootRestorePolicy.REQUIRE_MATCHING_LIBRARY,
     )
-    await restore_cards(
-        async_session,
-        user_id,
-        incoming,
-        CardsUnitMetadata(next_card_ordinal=1),
-        workspace_is_being_restored=True,
-        library_root_plan=plan,
-    )
+    await async_session.commit()
 
-    assert (await _source_state(async_session, incoming[0].public_id)) == (None, None)
+    async with restore_transaction(async_session) as restore_session:
+        await restore_cards(
+            restore_session,
+            user_id,
+            incoming,
+            CardsUnitMetadata(next_card_ordinal=1),
+            workspace_is_being_restored=True,
+            library_root_plan=plan,
+        )
+        assert (await _source_state(restore_session, incoming[0].public_id)) == (None, None)
 
 
 async def test_workspace_only_restore_refuses_missing_target_card_before_deleting_documents(
@@ -457,6 +472,7 @@ async def test_workspace_only_restore_refuses_missing_target_card_before_deletin
             for key, data in existing_documents
         ],
     )
+    await async_session.commit()
     before = (
         await async_session.execute(
             select(documents.c.key, documents.c.data, documents.c.updated_at)
@@ -464,6 +480,7 @@ async def test_workspace_only_restore_refuses_missing_target_card_before_deletin
             .order_by(documents.c.key)
         )
     ).all()
+    await async_session.commit()
 
     missing_public_id = uuid4()
     incoming_documents = [
@@ -486,12 +503,13 @@ async def test_workspace_only_restore_refuses_missing_target_card_before_deletin
     # Workspace-only restore resolves stable UUIDs against the target tenant
     # before deleting any current document. The target has no matching Card.
     with pytest.raises(ValueError, match="is absent from the target tenant"):
-        await restore_workspace(
-            async_session,
-            user_id,
-            incoming_documents,
-            metadata,
-        )
+        async with restore_transaction(async_session) as restore_session:
+            await restore_workspace(
+                restore_session,
+                user_id,
+                incoming_documents,
+                metadata,
+            )
 
     after = (
         await async_session.execute(
@@ -501,3 +519,120 @@ async def test_workspace_only_restore_refuses_missing_target_card_before_deletin
         )
     ).all()
     assert after == before
+
+
+async def test_restore_snapshot_rejects_cross_tenant_dependant_created_after_preflight(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    database_path = tmp_path / "restore-snapshot.db"
+    uri = f"sqlite+aiosqlite:///{database_path}"
+    reader_database = Database.from_uri(uri)
+    writer_database = Database.from_uri(uri)
+    target_public_id = uuid4()
+    child_public_id = uuid4()
+    replacement_public_id = uuid4()
+
+    try:
+        async with reader_database.engine.begin() as connection:
+            await connection.run_sync(metadata.create_all)
+
+        async with reader_database.session() as seed_session:
+            target_user_id = await _seed_user(seed_session)
+            other_user_id = await _seed_user(seed_session)
+            target_result = await seed_session.execute(
+                insert(card).values(
+                    num_moves=5, alpha=3.0, beta=3.0, t=1.0,
+                    user_id=target_user_id, public_id=target_public_id,
+                    display_ordinal=1,
+                ).returning(card.c.id)
+            )
+            target_card_id = int(target_result.scalar_one())
+            child_result = await seed_session.execute(
+                insert(card).values(
+                    num_moves=5, alpha=3.0, beta=3.0, t=1.0,
+                    user_id=other_user_id, public_id=child_public_id,
+                    display_ordinal=1,
+                ).returning(card.c.id)
+            )
+            child_card_id = int(child_result.scalar_one())
+            await seed_session.commit()
+
+        original_preflight = (
+            backup_restore_repository._reject_cross_tenant_card_dependants
+        )
+
+        async def create_cross_tenant_dependant_after_preflight(
+            session: RestoreTransactionSession,
+            user_id: int,
+            *,
+            cards: bool,
+            library: bool,
+        ) -> None:
+            await original_preflight(
+                session, user_id, cards=cards, library=library,
+            )
+            assert cards
+            async with writer_database.session() as writer_session:
+                await writer_session.execute(
+                    insert(card_source).values(
+                        card_id=child_card_id,
+                        card_source_id=target_card_id,
+                        is_primary_source=True,
+                    )
+                )
+                await writer_session.commit()
+
+        monkeypatch.setattr(
+            backup_restore_repository,
+            "_reject_cross_tenant_card_dependants",
+            create_cross_tenant_dependant_after_preflight,
+        )
+        incoming = [_detached_card_snapshot(public_id=replacement_public_id)]
+        empty_library_plan = build_library_root_restore_plan(
+            (),
+            (),
+            policy=LibraryRootRestorePolicy.REQUIRE_MATCHING_LIBRARY,
+        )
+
+        async with reader_database.session() as restore_session:
+            # The independent writer commits after the restore's tenant-bound
+            # preflight. A stale SQLite read snapshot must not be promoted into
+            # a write transaction that detaches another tenant's child Card.
+            with pytest.raises(OperationalError):
+                async with restore_transaction(restore_session) as snapshot_session:
+                    await restore_cards(
+                        snapshot_session,
+                        target_user_id,
+                        incoming,
+                        CardsUnitMetadata(next_card_ordinal=1),
+                        workspace_is_being_restored=True,
+                        library_root_plan=empty_library_plan,
+                    )
+
+        async with reader_database.session() as observer:
+            assert await observer.scalar(
+                select(card.c.id).where(
+                    card.c.user_id == target_user_id,
+                    card.c.public_id == target_public_id,
+                )
+            ) == target_card_id
+            assert await observer.scalar(
+                select(card.c.id).where(
+                    card.c.user_id == target_user_id,
+                    card.c.public_id == replacement_public_id,
+                )
+            ) is None
+            dependant = (
+                await observer.execute(
+                    select(card_source.c.card_source_id).where(
+                        card_source.c.card_id == child_card_id,
+                    )
+                )
+            ).one()
+            assert dependant.card_source_id == target_card_id
+    finally:
+        await writer_database.dispose()
+        await reader_database.dispose()
+
+
