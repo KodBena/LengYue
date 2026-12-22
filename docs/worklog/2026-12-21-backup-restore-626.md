@@ -457,3 +457,12 @@ When Cards and Library are both selected, the adapter now restores Library first
   npm run build
   ```
   C2 is not maintainer-verified until the focused backend set, full backend suite, generated-contract check, TypeScript path-parity typecheck, focused frontend ownership test, lint, and build are reported against the current PR head.
+
+
+### 2026-12-22 — C2 generated-artifact parity correction
+
+- The first C2-triggered frontend workflow run, [#51009672473](https://github.com/KodBena/LengYue/actions/runs/51009672473), failed at `Verify generated Workspace document contract` before the new `vue-tsc` path-parity check could execute.
+- **Defect class:** a committed generated artifact was not byte-for-byte the output of its declared generator. **Type/contract:** the generated file is a derived artifact whose content must be exactly the generator's output, not merely semantically equivalent TypeScript. **Operational lapse:** the generated path tuple had been authored with a trailing comma instead of being regenerated and checked before commit.
+- **Correction:** replaced the generated TypeScript with the exact `JSON.stringify` output produced by `generate-workspace-document-contract.mjs`; no source contract values or generator semantics changed. The repository artifact was independently compared against the generator's constructed output and is now byte-identical.
+- **Append-only commit:** `71ca43c5e4027df4a6bd997e1b0ba1aff6731817` corrects only the generated artifact. No previous commit was amended or rewritten.
+- **Re-verification:** frontend workflow run [#51009885775](https://github.com/KodBena/LengYue/actions/runs/51009885775) was queued against the corrected head at this append. Its result is pending; C2 remains unverified.
