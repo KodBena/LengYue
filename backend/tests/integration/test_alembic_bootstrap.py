@@ -19,6 +19,7 @@ License: Public Domain (The Unlicense)
 """
 from __future__ import annotations
 
+import asyncio
 import os
 import tempfile
 
@@ -326,6 +327,11 @@ async def test_bootstrap_on_shipped_sample_db_reaches_head(temp_db_engine):
                 "SELECT COUNT(*) FROM card_source cs "
                 "JOIN card c ON c.id = cs.card_id"
             ))).scalar_one()
+            original_valid_card_tags = (await conn.execute(text(
+                "SELECT COUNT(*) FROM card_tag ct "
+                "JOIN card c ON c.id = ct.card_id "
+                "JOIN tag t ON t.id = ct.tag_id"
+            ))).scalar_one()
 
             dangling_game_source_id = (await conn.execute(text(
                 "SELECT COALESCE(MAX(id), 0) + 1000000 FROM game_source"
@@ -341,6 +347,17 @@ async def test_bootstrap_on_shipped_sample_db_reaches_head(temp_db_engine):
             orphan_card_id = (await conn.execute(text(
                 "SELECT COALESCE(MAX(id), 0) + 1000000 FROM card"
             ))).scalar_one()
+            dangling_parent = (await conn.execute(text(
+                "SELECT card_id FROM card_source "
+                "WHERE card_id <> :root_card_id LIMIT 1"
+            ), {"root_card_id": root.card_id})).scalar_one()
+            await conn.execute(text(
+                "UPDATE card_source SET card_source_id = :missing_parent, "
+                "game_source_id = NULL WHERE card_id = :card_id"
+            ), {
+                "missing_parent": orphan_card_id,
+                "card_id": dangling_parent,
+            })
             tag_id = (await conn.execute(text(
                 "SELECT id FROM tag ORDER BY id LIMIT 1"
             ))).scalar_one_or_none()
@@ -381,6 +398,15 @@ async def test_bootstrap_on_shipped_sample_db_reaches_head(temp_db_engine):
                 "SELECT COUNT(*) FROM card_source cs "
                 "JOIN card c ON c.id = cs.card_id"
             ))).scalar_one() == original_valid_edges
+            assert (await conn.execute(text(
+                "SELECT COUNT(*) FROM card_tag ct "
+                "JOIN card c ON c.id = ct.card_id "
+                "JOIN tag t ON t.id = ct.tag_id"
+            ))).scalar_one() == original_valid_card_tags
+            assert (await conn.execute(text(
+                "SELECT card_source_id, game_source_id FROM card_source "
+                "WHERE card_id = :card_id"
+            ), {"card_id": dangling_parent})).one() == (None, None)
             assert (await conn.execute(text(
                 "SELECT COUNT(*) FROM card_source WHERE card_id = :card_id"
             ), {"card_id": orphan_card_id})).scalar_one() == 0
@@ -431,5 +457,18 @@ async def test_bootstrap_on_shipped_sample_db_reaches_head(temp_db_engine):
             cols = {row[1] for row in info.fetchall()}
             assert {"created_at", "date", "result", "ruleset",
                     "board_size", "metadata_extra"} <= cols
+
+        # A schema downgrade cannot represent the detached roots materialized
+        # by this migration. Revision 0006 must refuse before changing the
+        # Alembic head or the stored data.
+        from alembic import command
+
+        cfg = Config(os.path.join(BACKEND_ROOT, "alembic.ini"))
+        cfg.set_main_option("script_location", os.path.join(BACKEND_ROOT, "alembic"))
+        with pytest.raises(RuntimeError, match="cannot downgrade check_at_most_one_source"):
+            await asyncio.to_thread(
+                command.downgrade, cfg, "0005_normalize_uuid_bind_format",
+            )
+        assert await _alembic_version(new_engine) == _alembic_head()
     finally:
         await new_engine.dispose()
