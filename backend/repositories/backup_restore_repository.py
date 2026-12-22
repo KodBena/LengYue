@@ -583,9 +583,7 @@ async def restore_library(
             existing_root_plan,
             (item.client_game_id for item in snapshots),
         )
-    elif isinstance(card_mode, ReplaceCardsFromArchive):
-        pass
-    else:
+    elif not isinstance(card_mode, ReplaceCardsFromArchive):
         raise TypeError(f"unhandled Library restore card mode: {type(card_mode).__name__}")
 
     # FK enforcement applies ON DELETE SET NULL to current root links.
