@@ -27,7 +27,6 @@ from domain.backup_archive import (
     AlembicSchemaIdentity,
     BackendSchemaIdentity,
     BranchSource,
-    CardIdentityReference,
     CardSourceSnapshot,
     CardSnapshot,
     CardsUnitMetadata,
@@ -39,6 +38,8 @@ from domain.backup_archive import (
     UnversionedSchemaIdentity,
     WorkspaceDocumentSnapshot,
     WorkspaceUnitMetadata,
+    ACTIVE_WORKSPACE_DOCUMENT_KEY,
+    archive_workspace_card_ids,
 )
 
 
@@ -169,7 +170,6 @@ async def export_cards(
         if source is None:
             raise ValueError(f"card {row['id']} has no card_source row")
         snapshots.append(CardSnapshot(
-            source_database_id=row["id"],
             public_id=row["public_id"],
             num_moves=row["num_moves"], alpha=row["alpha"], beta=row["beta"],
             t=row["t"], last_reviewed_at=row["last_reviewed_at"],
@@ -267,27 +267,29 @@ async def export_workspace(
         .where(documents.c.user_id == user_id)
         .order_by(documents.c.key)
     )).mappings().all()
-    snapshots = [
-        WorkspaceDocumentSnapshot(
-            key=row["key"], data=row["data"], updated_at=row["updated_at"],
-        )
-        for row in rows
-    ]
     identities = (await session.execute(
         select(card.c.id, card.c.public_id)
         .where(card.c.user_id == user_id)
         .order_by(card.c.id)
     )).all()
-    return snapshots, WorkspaceUnitMetadata(
-        card_identities=tuple(
-            CardIdentityReference(
-                source_database_id=row.id,
-                public_id=row.public_id,
-            )
-            for row in identities
-        ),
-    )
+    source_id_to_public_id = {
+        int(row.id): row.public_id for row in identities
+    }
 
+    snapshots: list[WorkspaceDocumentSnapshot] = []
+    referenced_public_ids = ()
+    for row in rows:
+        data = row["data"]
+        if row["key"] == ACTIVE_WORKSPACE_DOCUMENT_KEY:
+            data, referenced_public_ids = archive_workspace_card_ids(
+                data, source_id_to_public_id,
+            )
+        snapshots.append(WorkspaceDocumentSnapshot(
+            key=row["key"], data=data, updated_at=row["updated_at"],
+        ))
+    return snapshots, WorkspaceUnitMetadata(
+        card_public_ids=tuple(referenced_public_ids),
+    )
 
 async def stream_analysis(
     session: AsyncSession, user_id: int,
