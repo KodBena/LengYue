@@ -1,4 +1,9 @@
-"""Restore adapter integration tests for stable Library-root lineage."""
+"""backend/tests/integration/repositories/test_backup_restore_repository.py
+
+Restore adapter integration tests for stable Library-root lineage.
+
+License: Public Domain (The Unlicense)
+"""
 
 from __future__ import annotations
 
