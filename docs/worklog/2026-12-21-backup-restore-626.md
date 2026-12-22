@@ -8,7 +8,7 @@
 
 ## Resume here
 
-PR #676 implements issue #626's tenant-scoped, versioned backup/restore contract over Cards, Library, Workspace documents, and Analysis bundles. Delivery remains subsection-by-subsection against the PR review concordance. **Sections A, B1, B2, B3, B4, B5, B6, B7, and C1–C6 are maintainer-verified. C6/S6 is verified at correction commit `02a8d7017fab2dc71b941a052f879c7751af9190`; the focused and full backend test runs returned to the established baseline of 1 xfail and 4 warnings, with no new failures. D/T1 is maintainer-verified at `96b30714d349ba929a9a554d269652a1889512c2`; the focused selector test and full backend suite passed. Exact counts and warning details were not supplied. D/T2 and D/T6 are satisfied by the C6 implementation and verification; D/T3–T5, D/T7, and E–G remain open.
+PR #676 implements issue #626's tenant-scoped, versioned backup/restore contract over Cards, Library, Workspace documents, and Analysis bundles. Delivery remains subsection-by-subsection against the PR review concordance. **Sections A, B1, B2, B3, B4, B5, B6, B7, and C1–C6 are maintainer-verified. C6/S6 is verified at correction commit `02a8d7017fab2dc71b941a052f879c7751af9190`; the focused and full backend test runs returned to the established baseline of 1 xfail and 4 warnings, with no new failures. D/T1 is maintainer-verified at `96b30714d349ba929a9a554d269652a1889512c2`; the focused selector test and full backend suite passed. Exact counts and warning details were not supplied. D/T2 and D/T6 are satisfied by the C6 implementation and verification. D/T3 is implemented on the PR branch and awaits focused/full backend verification; D/T4, D/T5, D/T7, and E–G remain open.
 
 **C5 implementation commit:** `1bb0e10aae557533960ab3f66ebeafa1fea54f64` (`fix(backup): centralize workspace schema version parsing`), a fast-forward child of `7aa0f26fc4c95c977ecae0892583448a6eb52bb1`.
 
@@ -694,3 +694,39 @@ When Cards and Library are both selected, the adapter now restores Library first
 - **Maintainer-reported verification:** `pytest tests/unit/test_backup_restore_cli.py -q` and the full backend `pytest` suite both passed against D/T1 implementation commit `96b30714d349ba929a9a554d269652a1889512c2`. The maintainer did not supply test counts or warning counts; none are inferred.
 - The focused regression file exercises canonical `UnitName` / runtime allowlist agreement, default-all selection, subset selection and duplicate elimination, and fail-closed rejection of an unknown member even when valid values are also supplied.
 - **D/T1 verification gate: satisfied.** The helper no longer promotes unvalidated strings by cast. D/T2 and D/T6 are satisfied by the independently verified C6 contracts; D/T3–T5 and D/T7 remain open. E–G remain open.
+
+
+### 2026-12-23 — D/T3 archive resource-budget implementation (verification pending)
+
+**D/T3 concordance finding:** the archive verifier had a 6 GiB expanded-entry limit, an 8 MiB manifest limit, and a 100,000-entry limit, but the latter two were inline literals. Export wrote and closed every ZIP member and only then called `verify_archive`. Thus the writer had no required budget capability, and the overage was detected after the export work. The CLI did not advertise all enforced limits.
+
+**Two-question reflex and closure:**
+
+1. **Type/discipline:** a frozen `BackupArchiveResourceBudget` is the single immutable contract for expanded bytes, the Analysis aggregate, the non-Analysis aggregate, one Analysis payload, manifest bytes, central-directory bytes, and entry count. One `ArchiveWriteBudget` capability owns per-export mutable accounting; every writer receives it. A writer must charge an entry before opening it and charge bytes before writing them. The verifier consumes the same immutable budget.
+2. **Operational lapse:** the initial contract was implemented exclusively in the reader/verifier; the exporter had no shared budget dependency and invoked verification only after closing the ZIP. Some ceilings were hand-coded at the verifier call site rather than derived by the budget owner; CLI help and documentation did not advertise all of them.
+
+**Resource derivation (default settings):**
+
+- **6 GiB total expanded entry bytes, including manifest:** existing per-tenant Analysis payload quota of 2 GiB plus an explicit 4 GiB Cards/Library/Workspace backup allowance. The latter is a backup capacity policy, not a claim about a measured Docker volume.
+- **2 GiB Analysis payload bytes:** enforced separately using database-side `length(payload)`; the Analysis JSONL index is metadata and is charged to the composed total, not the payload quota.
+- **4 GiB combined Cards/Library/Workspace entry bytes:** enforced separately from Analysis.
+- **100 MiB per Analysis payload:** reuses `ANALYSIS_PERSISTENCE_BUNDLE_MAX_BYTES`; export checks actual BLOB length and stored `byte_size` consistency using metadata-only query results before selecting payload BLOBs.
+- **8 MiB manifest:** a 32 MiB parsing working-set allowance divided by a 4× object/decoded representation expansion allowance.
+- **8 MiB serialized ZIP central directory:** a 32 MiB in-memory directory allowance divided by a 4× expansion allowance. A bounded read of the ZIP end record checks count and central-directory byte size before Python's `ZipFile` constructor allocates `ZipInfo` objects.
+- **8,176 ZIP entries including the manifest:** minimum of 32 MiB / 4 KiB per in-memory entry (8,192) and (8 MiB manifest − 16 KiB fixed reserve) / 1 KiB per serialized manifest entry (8,176). Each path is limited to 256 UTF-8 bytes.
+
+**Quantification universe:** all ZIP writes in the export path (Cards, Library, Workspace, Analysis payloads and index, manifest); all archive read entry points (inspect, restore, and export's integrity backstop); the CLI help and operator guide. Writer functions require the accounting capability, the export path passes it to every writer, and every verifier call receives the shared budget. The Analysis export adapter checks actual payload bytes and aggregate limits inside the same read snapshot before it selects payload BLOBs. Adjacent Analysis request-body and tenant quota settings were inspected; they are already named boundaries and are the source for the 100 MiB / 2 GiB anchors. Archive pipelines outside this repository remain unexamined.
+
+**Regression witnesses added:** writer refusal before ZIP member open/write for count and byte overages; separate Analysis and non-Analysis quota enforcement; manifest cap; per-payload cap in writer and verifier; central-directory count/byte preflight; path length; budget derivation; CLI help advertisement; database-side per-payload and aggregate preflight before yielding payloads.
+
+**Permanent GDC:** [#684 — Archive resource ceilings must be budget-owned and enforced incrementally](https://github.com/KodBena/LengYue/issues/684). The tracker remains open.
+
+**Verification pending:** no D/T3 test results are claimed. From `backend/`, run:
+
+```bash
+pytest tests/unit/test_backup_archive_io.py tests/unit/domain/test_backup_resource_budget.py tests/unit/test_backup_restore_cli.py -q
+pytest tests/integration/repositories/test_backup_export_repository.py -q
+pytest
+```
+
+D/T4 (mypy strict gate), D/T5 (streaming versus explicit per-payload bound), and D/T7 (module responsibility seams) remain separately open; this implementation only supplies the explicit single-payload resource bound permitted for T5 and does not claim that the remaining D items are discharged.

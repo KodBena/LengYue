@@ -93,15 +93,19 @@ from repositories.backup_restore_repository import (
     restore_library,
     restore_workspace,
 )
+from domain.backup_resource_budget import BackupArchiveResourceBudget
 from scripts.backup_archive_io import (
+    ArchiveWriteBudget,
     current_workspace_schema_version,
     included_units,
+    preflight_archive_directory,
     read_jsonl,
     source_build_identity,
     verify_archive,
     write_bytes,
     write_jsonl,
     write_json_record,
+    write_manifest,
 )
 
 
@@ -129,6 +133,33 @@ def _selected_units(values: list[str] | None) -> set[UnitName]:
         )
 
     return {unit for unit in ALL_UNITS if unit in selected}
+
+
+def _archive_resource_budget() -> BackupArchiveResourceBudget:
+    return BackupArchiveResourceBudget(
+        analysis_storage_limit_bytes=config.ANALYSIS_PERSISTENCE_USER_QUOTA_BYTES,
+        non_analysis_storage_limit_bytes=(
+            config.BACKUP_ARCHIVE_NON_ANALYSIS_BUDGET_BYTES
+        ),
+        max_single_analysis_payload_bytes=config.ANALYSIS_PERSISTENCE_BUNDLE_MAX_BYTES,
+    )
+
+
+def _archive_resource_summary(budget: BackupArchiveResourceBudget) -> str:
+    mib = 1024 * 1024
+    gib = 1024 * mib
+    return (
+        "Archive resource budget (uncompressed): "
+        f"{budget.max_expanded_archive_bytes / gib:g} GiB total "
+        f"({budget.analysis_storage_limit_bytes / gib:g} GiB Analysis payloads; "
+        f"{budget.non_analysis_storage_limit_bytes / gib:g} GiB "
+        "Cards/Library/Workspace); "
+        f"{budget.max_single_analysis_payload_bytes / mib:g} MiB per Analysis payload; "
+        f"{budget.max_manifest_bytes / mib:g} MiB manifest; "
+        f"{budget.max_zip_directory_bytes / mib:g} MiB ZIP central directory; "
+        f"{budget.max_zip_entries:,} ZIP entries including the manifest. "
+        "Export enforces these limits incrementally."
+    )
 
 
 def _default_archive_path() -> Path:
@@ -175,9 +206,12 @@ def _write_analysis_unit(
     archive: zipfile.ZipFile,
     snapshots: Sequence[AnalysisBundleSnapshot],
     payload_entries: list[ArchiveEntry],
+    *,
+    write_budget: ArchiveWriteBudget,
 ) -> list[ArchiveEntry]:
     index = write_jsonl(
         archive, "analysis", ARCHIVE_LAYOUT.index_path("analysis"), snapshots,
+        write_budget=write_budget,
     )
     return [index, *payload_entries]
 
@@ -190,6 +224,7 @@ async def export_archive(
     if destination.exists():
         raise FileExistsError(f"refusing to overwrite existing archive: {destination}")
     workspace_contract = load_workspace_document_contract()
+    resource_budget = _archive_resource_budget()
     temporary = destination.with_name(destination.name + ".partial")
     if temporary.exists():
         raise FileExistsError(f"partial archive already exists: {temporary}")
@@ -246,6 +281,7 @@ async def export_archive(
                         raise ValueError("Workspace export did not produce identity metadata")
 
                 unit_states: dict[UnitName, UnitState] = {}
+                write_budget = ArchiveWriteBudget(resource_budget)
                 try:
                     with zipfile.ZipFile(
                         temporary, mode="w", compression=zipfile.ZIP_DEFLATED,
@@ -258,12 +294,14 @@ async def export_archive(
                                     "cards",
                                     ARCHIVE_LAYOUT.index_path("cards"),
                                     cards,
+                                    write_budget=write_budget,
                                 ),
                                 write_json_record(
                                     archive,
                                     "cards",
                                     ARCHIVE_LAYOUT.metadata_path("cards"),
                                     card_metadata,
+                                    write_budget=write_budget,
                                 ),
                             ]
                             unit_states["cards"] = IncludedUnit(
@@ -280,12 +318,14 @@ async def export_archive(
                                 write_jsonl(
                                     archive, "library",
                                     ARCHIVE_LAYOUT.index_path("library"), library,
+                                    write_budget=write_budget,
                                 ),
                                 write_json_record(
                                     archive,
                                     "library",
                                     ARCHIVE_LAYOUT.metadata_path("library"),
                                     library_metadata,
+                                    write_budget=write_budget,
                                 ),
                             ]
                             unit_states["library"] = IncludedUnit(
@@ -302,11 +342,13 @@ async def export_archive(
                                 write_jsonl(
                                     archive, "workspace",
                                     ARCHIVE_LAYOUT.index_path("workspace"), workspace,
+                                    write_budget=write_budget,
                                 ),
                                 write_json_record(
                                     archive, "workspace",
                                     ARCHIVE_LAYOUT.metadata_path("workspace"),
                                     workspace_metadata,
+                                    write_budget=write_budget,
                                 ),
                             ]
                             unit_states["workspace"] = IncludedUnit(
@@ -320,15 +362,17 @@ async def export_archive(
 
                         if "analysis" in selected:
                             async for analysis_snapshot, payload in stream_analysis(
-                                snapshot, user_id
+                                snapshot, user_id, resource_budget=resource_budget,
                             ):
                                 analysis_snapshots.append(analysis_snapshot)
                                 payload_entries.append(write_bytes(
                                     archive, "analysis", analysis_snapshot.payload_path,
                                     payload,
+                                    write_budget=write_budget,
                                 ))
                             entries = _write_analysis_unit(
                                 archive, analysis_snapshots, payload_entries,
+                                write_budget=write_budget,
                             )
                             unit_states["analysis"] = IncludedUnit(
                                 state="included",
@@ -384,14 +428,14 @@ async def export_archive(
                             workspace_schema_versions=_workspace_versions(workspace),
                             units=unit_states,
                         )
-                        archive.writestr(
-                            ARCHIVE_LAYOUT.manifest_path,
-                            manifest.model_dump_json(indent=2),
+                        write_manifest(
+                            archive, manifest, write_budget=write_budget,
                         )
                     # Export is not complete until it satisfies the same
                     # archive limits and entry-closure rules as restore.
+                    preflight_archive_directory(temporary, budget=resource_budget)
                     with zipfile.ZipFile(temporary, mode="r") as verifier:
-                        verify_archive(verifier)
+                        verify_archive(verifier, budget=resource_budget)
                 except Exception:
                     if temporary.exists():
                         temporary.unlink()
@@ -522,8 +566,10 @@ async def restore_archive(
     allow_detached_library_roots: bool = False,
 ) -> None:
     source = source.expanduser().resolve()
+    resource_budget = _archive_resource_budget()
+    preflight_archive_directory(source, budget=resource_budget)
     with zipfile.ZipFile(source, mode="r") as archive:
-        manifest = verify_archive(archive)
+        manifest = verify_archive(archive, budget=resource_budget)
         available = included_units(manifest)
         selected = _selected_units(selected_values) if selected_values else available
         if not selected:
@@ -679,15 +725,26 @@ async def restore_archive(
             await database.dispose()
 
 def _parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(description=__doc__)
+    resource_budget = _archive_resource_budget()
+    resource_summary = _archive_resource_summary(resource_budget)
+    parser = argparse.ArgumentParser(
+        description=__doc__, epilog=resource_summary,
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
     commands = parser.add_subparsers(dest="command", required=True)
 
-    export = commands.add_parser("export", help="write a versioned backup (default: all units)")
+    export = commands.add_parser(
+        "export", help="write a versioned backup (default: all units)",
+        description="Write a tenant-scoped backup. " + resource_summary,
+    )
     export.add_argument("archive", nargs="?", type=Path)
     export.add_argument("--username", default="local_user")
     export.add_argument("--unit", action="append", choices=ALL_UNITS)
 
-    restore = commands.add_parser("restore", help="restore included units (default: all)")
+    restore = commands.add_parser(
+        "restore", help="restore included units (default: all)",
+        description="Verify and restore included units. " + resource_summary,
+    )
     restore.add_argument("archive", type=Path)
     restore.add_argument("--username", default="local_user")
     restore.add_argument("--unit", action="append", choices=ALL_UNITS)
@@ -701,7 +758,10 @@ def _parser() -> argparse.ArgumentParser:
         ),
     )
 
-    inspect = commands.add_parser("inspect", help="verify and display an archive manifest")
+    inspect = commands.add_parser(
+        "inspect", help="verify and display an archive manifest",
+        description="Verify archive integrity and resource limits. " + resource_summary,
+    )
     inspect.add_argument("archive", type=Path)
     return parser
 
@@ -721,8 +781,10 @@ def main() -> None:
             allow_detached_library_roots=args.allow_detached_library_roots,
         ))
         return
+    resource_budget = _archive_resource_budget()
+    preflight_archive_directory(args.archive, budget=resource_budget)
     with zipfile.ZipFile(args.archive, mode="r") as archive:
-        manifest = verify_archive(archive)
+        manifest = verify_archive(archive, budget=resource_budget)
         print(manifest.model_dump_json(indent=2))
 
 

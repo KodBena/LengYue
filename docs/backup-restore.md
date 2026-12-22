@@ -231,6 +231,44 @@ the archived commit. The flag never bypasses backend or workspace
 schema checks. Use it only when exact producer provenance cannot be
 verified and the consequences are understood.
 
+## Resource budget
+
+The archive has one resource-budget contract shared by export, inspection,
+and restore. The defaults are:
+
+| Resource axis | Default | Denomination and derivation |
+| --- | ---: | --- |
+| Expanded ZIP entry bytes, including manifest | 6 GiB | 2 GiB from the existing per-tenant Analysis storage quota plus a separately declared 4 GiB backup allowance for Cards, Library, and Workspace. The latter is a backup capacity policy because those three units have no existing aggregate persistence quota. |
+| One Analysis payload | 100 MiB | Reuses the existing Analysis bundle request-body cap. Export checks the stored byte-size column before selecting the payload BLOB; the writer and archive verifier enforce the same per-payload ceiling. |
+| Serialized manifest | 8 MiB | A 32 MiB manifest parsing working-set budget divided by a 4× allowance for decoded model/object amplification. |
+| ZIP central directory | 8 MiB serialized | A 32 MiB in-memory directory budget divided by a 4× expansion allowance. The end-of-central-directory record is checked before constructing Python's `ZipFile`, so the directory is bounded before `ZipInfo` objects are allocated. |
+| ZIP entries, including manifest | 8,176 | The stricter of a 32 MiB ZIP-directory working-set budget at 4 KiB per entry (8,192 entries), and the manifest allowance after a 16 KiB fixed reserve at 1 KiB of serialized metadata per entry (8,176 entries). Archive paths are limited to 256 UTF-8 bytes so the per-entry reservation remains meaningful. |
+
+The non-Analysis allowance can be changed through
+`BACKUP_ARCHIVE_NON_ANALYSIS_BUDGET_BYTES`; the Analysis limits follow the
+existing `ANALYSIS_PERSISTENCE_USER_QUOTA_BYTES` and
+`ANALYSIS_PERSISTENCE_BUNDLE_MAX_BYTES` settings. The command's `--help`
+output reports the active limits.
+
+Export accounts for each member before opening it and each JSONL chunk before
+writing it. An entry-count violation is refused before that ZIP member is
+opened; a byte-budget violation is refused before the write that would cross
+the ceiling. The manifest is charged as both one ZIP entry and expanded bytes.
+The verifier applies the same budget before parsing the manifest or reading an
+Analysis payload, then performs the existing checksum and entry-closure checks.
+The Analysis payload cap also bounds the current restore adapter's one-payload
+at-a-time `bytes` allocation.
+
+The 2 GiB Analysis quota and 4 GiB non-Analysis allowance are enforced as
+separate axes; neither unit group can consume the other's unused allowance.
+The composed 6 GiB ceiling also includes the manifest. The 4 GiB non-Analysis
+allowance is an explicit application policy, not a claim that a Docker volume
+has a measured or reserved capacity. Operators
+must still ensure the backup destination has enough free disk for the ZIP and
+its temporary `.partial` file, and should size the allowance accordingly.
+The archive limits apply to uncompressed entry bytes; compressed ZIP size and
+temporary disk consumption are separate physical quantities.
+
 ## Docker
 
 The backend image intentionally excludes both `.git` and the frontend
@@ -298,8 +336,7 @@ Restore targets an existing tenant and assigns every recreated
 tenant-owned row to that target. It refuses cross-tenant source
 relationships rather than importing or silently detaching another
 tenant's data. It does not extract arbitrary ZIP paths to the filesystem.
-The archive verifier imposes a 6 GiB expanded-entry limit and validates
-every listed byte before restore begins.
+Export enforces the shared resource budget incrementally; inspection and restore enforce the same limits before archive contents are used. See Resource budget for the derivations and active defaults.
 
 ## Operational notes
 

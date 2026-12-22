@@ -12,7 +12,7 @@ from collections import defaultdict
 from contextlib import asynccontextmanager
 from typing import AsyncIterator, NewType
 
-from sqlalchemy import inspect, select, text
+from sqlalchemy import func, inspect, or_, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.database import database_snapshot_transaction
@@ -28,6 +28,7 @@ from db.schema import (
     tag,
     user_display_counters,
 )
+from domain.backup_resource_budget import BackupArchiveResourceBudget
 from domain.backup_archive import (
     ARCHIVE_LAYOUT,
     AnalysisBundleSnapshot,
@@ -333,8 +334,61 @@ async def export_workspace(
     )
 
 async def stream_analysis(
-    session: ExportSnapshotSession, user_id: int,
+    session: ExportSnapshotSession,
+    user_id: int,
+    *,
+    resource_budget: BackupArchiveResourceBudget,
 ) -> AsyncIterator[tuple[AnalysisBundleSnapshot, bytes]]:
+    # Check only indexed metadata before selecting the BLOB column. This
+    # refuses an oversized stored payload without first materializing it.
+    aggregate_bytes = await session.scalar(
+        select(func.coalesce(func.sum(func.length(analysis_bundles.c.payload)), 0))
+        .where(analysis_bundles.c.user_id == user_id)
+    )
+    if (
+        aggregate_bytes is not None
+        and aggregate_bytes > resource_budget.analysis_storage_limit_bytes
+    ):
+        raise ValueError(
+            f"tenant Analysis payloads occupy {aggregate_bytes} bytes; "
+            "the backup Analysis storage budget is "
+            f"{resource_budget.analysis_storage_limit_bytes} bytes"
+        )
+
+    invalid_payload = (
+        await session.execute(
+            select(
+                analysis_bundles.c.board_id,
+                analysis_bundles.c.byte_size,
+                func.length(analysis_bundles.c.payload).label("payload_length"),
+            )
+            .where(
+                analysis_bundles.c.user_id == user_id,
+                or_(
+                    analysis_bundles.c.byte_size
+                    != func.length(analysis_bundles.c.payload),
+                    func.length(analysis_bundles.c.payload)
+                    > resource_budget.max_single_analysis_payload_bytes,
+                ),
+            )
+            .order_by(analysis_bundles.c.board_id)
+            .limit(1)
+        )
+    ).first()
+    if invalid_payload is not None:
+        if invalid_payload.byte_size != invalid_payload.payload_length:
+            raise ValueError(
+                f"Analysis bundle {invalid_payload.board_id} declares "
+                f"{invalid_payload.byte_size} bytes but stores "
+                f"{invalid_payload.payload_length} bytes"
+            )
+        raise ValueError(
+            f"Analysis bundle {invalid_payload.board_id} is "
+            f"{invalid_payload.payload_length} bytes; the backup single-payload "
+            "resource budget is "
+            f"{resource_budget.max_single_analysis_payload_bytes} bytes"
+        )
+
     result = await session.stream(
         select(
             analysis_bundles.c.board_id, analysis_bundles.c.scheme,
@@ -346,13 +400,15 @@ async def stream_analysis(
         .where(analysis_bundles.c.user_id == user_id)
         .order_by(analysis_bundles.c.board_id)
     )
-    async for row in result.mappings():
-        payload_path = ARCHIVE_LAYOUT.analysis_payload_path(row["board_id"])
-        yield AnalysisBundleSnapshot(
-            board_id=row["board_id"], scheme=row["scheme"],
-            payload_path=payload_path, record_count=row["record_count"],
-            byte_size=row["byte_size"], format_descriptor=row["format_descriptor"],
-            uncompressed_byte_size=row["uncompressed_byte_size"],
-            updated_at=row["updated_at"],
-        ), bytes(row["payload"])
-    await result.close()
+    try:
+        async for row in result.mappings():
+            payload_path = ARCHIVE_LAYOUT.analysis_payload_path(row["board_id"])
+            yield AnalysisBundleSnapshot(
+                board_id=row["board_id"], scheme=row["scheme"],
+                payload_path=payload_path, record_count=row["record_count"],
+                byte_size=row["byte_size"], format_descriptor=row["format_descriptor"],
+                uncompressed_byte_size=row["uncompressed_byte_size"],
+                updated_at=row["updated_at"],
+            ), bytes(row["payload"])
+    finally:
+        await result.close()

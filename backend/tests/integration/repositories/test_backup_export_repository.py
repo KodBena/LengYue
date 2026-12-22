@@ -7,6 +7,7 @@ License: Public Domain (The Unlicense)
 from __future__ import annotations
 
 from pathlib import Path
+from uuid import uuid4
 
 import pytest
 from sqlalchemy import delete, insert, select, text
@@ -14,11 +15,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.database import Database
 from db.schema import (
+    analysis_bundles,
     card_source,
     game_source,
     metadata,
     user_display_counters,
 )
+from domain.backup_resource_budget import BackupArchiveResourceBudget
 from domain.backup_archive import (
     AlembicSchemaIdentity,
     LibraryRootSource,
@@ -29,6 +32,7 @@ from repositories.backup_export_repository import (
     export_library,
     export_read_snapshot,
     export_schema_identity,
+    stream_analysis,
 )
 from tests.helpers import TreeBuilder
 
@@ -185,3 +189,71 @@ async def test_export_units_keep_library_roots_consistent_across_writer_commit(
     finally:
         await writer_database.dispose()
         await export_database.dispose()
+
+
+async def test_stream_analysis_rejects_oversized_payload_before_loading_blob(
+    seeded_session: tuple[AsyncSession, TreeBuilder],
+) -> None:
+    session, _ = seeded_session
+    board_id = uuid4()
+    await session.execute(
+        insert(analysis_bundles).values(
+            user_id=1,
+            board_id=board_id,
+            scheme="json+gzip",
+            payload=b"small",
+            record_count=1,
+            byte_size=5,
+            format_descriptor=None,
+            uncompressed_byte_size=5,
+        )
+    )
+    budget = BackupArchiveResourceBudget(
+        analysis_storage_limit_bytes=32,
+        non_analysis_storage_limit_bytes=32,
+        max_single_analysis_payload_bytes=4,
+    )
+
+    await session.commit()
+    with pytest.raises(ValueError, match="single-payload resource budget"):
+        async with export_read_snapshot(session) as snapshot:
+            async for _ in stream_analysis(
+                snapshot, user_id=1, resource_budget=budget,
+            ):
+                pytest.fail(
+                    "oversized Analysis payload must be refused before yielding"
+                )
+
+
+async def test_stream_analysis_rejects_aggregate_overage_before_loading_payloads(
+    seeded_session: tuple[AsyncSession, TreeBuilder],
+) -> None:
+    session, _ = seeded_session
+    for _ in range(2):
+        await session.execute(
+            insert(analysis_bundles).values(
+                user_id=1,
+                board_id=uuid4(),
+                scheme="json+gzip",
+                payload=b"1234",
+                record_count=1,
+                byte_size=4,
+                format_descriptor=None,
+                uncompressed_byte_size=4,
+            )
+        )
+    budget = BackupArchiveResourceBudget(
+        analysis_storage_limit_bytes=7,
+        non_analysis_storage_limit_bytes=32,
+        max_single_analysis_payload_bytes=4,
+    )
+
+    await session.commit()
+    with pytest.raises(ValueError, match="tenant Analysis payloads occupy"):
+        async with export_read_snapshot(session) as snapshot:
+            async for _ in stream_analysis(
+                snapshot, user_id=1, resource_budget=budget,
+            ):
+                pytest.fail(
+                    "aggregate Analysis overage must be refused before yielding"
+                )

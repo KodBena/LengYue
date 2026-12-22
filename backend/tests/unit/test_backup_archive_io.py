@@ -1,13 +1,21 @@
-"""Archive-integrity tests for the versioned backup ZIP boundary."""
+"""backend/tests/unit/test_backup_archive_io.py
+
+Archive-integrity tests for the versioned backup ZIP boundary.
+
+License: Public Domain (The Unlicense)
+"""
 from __future__ import annotations
 
 import hashlib
+import struct
 from datetime import datetime, timezone
+from uuid import UUID
 from zipfile import ZipFile
 
 import pytest
 from pydantic import ValidationError
 
+from domain.backup_resource_budget import BackupArchiveResourceBudget
 from domain.backup_archive import (
     ARCHIVE_LAYOUT,
     AlembicSchemaIdentity,
@@ -19,26 +27,40 @@ from domain.backup_archive import (
     UnknownBuildIdentity,
 )
 from scripts.backup_archive_io import (
+    ArchiveWriteBudget,
     _environment_build_identity,
     current_workspace_schema_version,
+    preflight_archive_directory,
     verify_archive,
+    write_bytes,
     write_json_record,
     write_jsonl,
+    write_manifest,
 )
 
 pytestmark = pytest.mark.unit
 
 
+TEST_RESOURCE_BUDGET = BackupArchiveResourceBudget(
+    analysis_storage_limit_bytes=16 * 1024 * 1024,
+    non_analysis_storage_limit_bytes=16 * 1024 * 1024,
+    max_single_analysis_payload_bytes=2 * 1024 * 1024,
+)
+
+
 def _write_cards_archive(path, *, corrupt_digest: bool = False, omit_metadata: bool = False):
+    write_budget = ArchiveWriteBudget(TEST_RESOURCE_BUDGET)
     with ZipFile(path, "w") as archive:
         cards_entry = write_jsonl(
             archive, "cards", ARCHIVE_LAYOUT.index_path("cards"), [],
+            write_budget=write_budget,
         )
         metadata_entry = write_json_record(
             archive,
             "cards",
             ARCHIVE_LAYOUT.metadata_path("cards"),
             CardsUnitMetadata(next_card_ordinal=0),
+            write_budget=write_budget,
         )
         entries = [cards_entry]
         if not omit_metadata:
@@ -75,7 +97,7 @@ def _write_cards_archive(path, *, corrupt_digest: bool = False, omit_metadata: b
                 ),
             },
         )
-        archive.writestr(ARCHIVE_LAYOUT.manifest_path, manifest.model_dump_json())
+        write_manifest(archive, manifest, write_budget=write_budget)
 
 
 def test_verify_archive_accepts_an_explicit_empty_cards_unit(tmp_path):
@@ -83,7 +105,7 @@ def test_verify_archive_accepts_an_explicit_empty_cards_unit(tmp_path):
     _write_cards_archive(path)
 
     with ZipFile(path) as archive:
-        manifest = verify_archive(archive)
+        manifest = verify_archive(archive, budget=TEST_RESOURCE_BUDGET)
 
     assert manifest.units["cards"].state == "included"
     assert manifest.units["cards"].record_count == 0
@@ -96,7 +118,7 @@ def test_verify_archive_rejects_checksum_mismatch_before_restore(tmp_path):
 
     with ZipFile(path) as archive:
         with pytest.raises(ValueError, match="checksum"):
-            verify_archive(archive)
+            verify_archive(archive, budget=TEST_RESOURCE_BUDGET)
 
 
 def test_verify_archive_rejects_an_incomplete_included_unit(tmp_path):
@@ -105,7 +127,7 @@ def test_verify_archive_rejects_an_incomplete_included_unit(tmp_path):
 
     with ZipFile(path) as archive:
         with pytest.raises(ValueError, match="missing required entries"):
-            verify_archive(archive)
+            verify_archive(archive, budget=TEST_RESOURCE_BUDGET)
 
 
 def test_manifest_paths_cannot_escape_the_archive():
@@ -197,3 +219,358 @@ def test_current_workspace_schema_version_rejects_empty_embedded_value(
 
     with pytest.raises(RuntimeError, match="positive integer"):
         current_workspace_schema_version(tmp_path)
+
+
+def test_archive_resource_budget_derives_all_limits_from_working_sets():
+    budget = BackupArchiveResourceBudget(
+        analysis_storage_limit_bytes=2 * 1024 * 1024 * 1024,
+        non_analysis_storage_limit_bytes=4 * 1024 * 1024 * 1024,
+        max_single_analysis_payload_bytes=100 * 1024 * 1024,
+    )
+
+    assert budget.max_expanded_archive_bytes == 6 * 1024 * 1024 * 1024
+    assert budget.max_manifest_bytes == 8 * 1024 * 1024
+    assert budget.max_zip_entries == 8176
+
+
+def test_archive_writer_enforces_non_analysis_component_before_write(tmp_path):
+    budget = BackupArchiveResourceBudget(
+        analysis_storage_limit_bytes=8,
+        non_analysis_storage_limit_bytes=4,
+        max_single_analysis_payload_bytes=4,
+        manifest_working_set_bytes=4096,
+        manifest_expansion_factor=4,
+        zip_directory_working_set_bytes=8192,
+        zip_info_bytes_per_entry=4096,
+        manifest_fixed_metadata_bytes=0,
+        manifest_entry_reservation_bytes=128,
+    )
+    write_budget = ArchiveWriteBudget(budget)
+    path = tmp_path / "over-budget.zip"
+
+    with ZipFile(path, "w") as archive:
+        with pytest.raises(ValueError, match="combined archive allowance"):
+            write_bytes(
+                archive, "cards", "units/cards/payload.bin", b"x" * 5,
+                write_budget=write_budget,
+            )
+
+    with ZipFile(path) as archive:
+        assert archive.namelist() == []
+
+
+def test_archive_writer_enforces_composed_expanded_budget_including_manifest():
+    budget = BackupArchiveResourceBudget(
+        analysis_storage_limit_bytes=4,
+        non_analysis_storage_limit_bytes=4,
+        max_single_analysis_payload_bytes=4,
+        manifest_working_set_bytes=4096,
+        manifest_expansion_factor=4,
+        zip_directory_working_set_bytes=8192,
+        zip_info_bytes_per_entry=4096,
+        manifest_fixed_metadata_bytes=0,
+        manifest_entry_reservation_bytes=128,
+    )
+    write_budget = ArchiveWriteBudget(budget)
+    write_budget.begin_entry(
+        unit="analysis", path=ARCHIVE_LAYOUT.index_path("analysis"),
+    )
+    write_budget.account_write(4)
+    write_budget.end_entry()
+    write_budget.begin_entry(
+        unit="cards", path=ARCHIVE_LAYOUT.index_path("cards"),
+    )
+    write_budget.account_write(4)
+    write_budget.end_entry()
+    write_budget.begin_entry(
+        unit=None, path=ARCHIVE_LAYOUT.manifest_path,
+    )
+    with pytest.raises(ValueError, match="expanded-byte budget"):
+        write_budget.account_write(1)
+    write_budget.end_entry()
+
+
+def test_archive_writer_refuses_entry_before_open_when_count_budget_is_exhausted(
+    tmp_path,
+):
+    budget = BackupArchiveResourceBudget(
+        analysis_storage_limit_bytes=32,
+        non_analysis_storage_limit_bytes=32,
+        max_single_analysis_payload_bytes=4,
+        manifest_working_set_bytes=4096,
+        manifest_expansion_factor=4,
+        zip_directory_working_set_bytes=4096,
+        zip_info_bytes_per_entry=4096,
+        manifest_fixed_metadata_bytes=0,
+        manifest_entry_reservation_bytes=128,
+    )
+    write_budget = ArchiveWriteBudget(budget)
+    path = tmp_path / "entry-budget.zip"
+
+    with ZipFile(path, "w") as archive:
+        write_bytes(
+            archive, "cards", ARCHIVE_LAYOUT.index_path("cards"), b"",
+            write_budget=write_budget,
+        )
+        with pytest.raises(ValueError, match="ZIP entry budget"):
+            write_bytes(
+                archive, "cards", ARCHIVE_LAYOUT.metadata_path("cards"), b"x",
+                write_budget=write_budget,
+            )
+
+    with ZipFile(path) as archive:
+        assert archive.namelist() == [ARCHIVE_LAYOUT.index_path("cards")]
+
+
+def test_archive_writer_applies_single_analysis_payload_limit_before_open(tmp_path):
+    budget = BackupArchiveResourceBudget(
+        analysis_storage_limit_bytes=32,
+        non_analysis_storage_limit_bytes=32,
+        max_single_analysis_payload_bytes=4,
+        manifest_working_set_bytes=4096,
+        manifest_expansion_factor=4,
+        zip_directory_working_set_bytes=8192,
+        zip_info_bytes_per_entry=4096,
+        manifest_fixed_metadata_bytes=0,
+        manifest_entry_reservation_bytes=128,
+    )
+    write_budget = ArchiveWriteBudget(budget)
+    path = tmp_path / "oversized-analysis.zip"
+    payload_path = ARCHIVE_LAYOUT.analysis_payload_path(
+        UUID("00000000-0000-0000-0000-000000000001")
+    )
+
+    with ZipFile(path, "w") as archive:
+        with pytest.raises(ValueError, match="single-payload resource budget"):
+            write_bytes(
+                archive, "analysis", payload_path, b"x" * 5,
+                write_budget=write_budget,
+            )
+
+    with ZipFile(path) as archive:
+        assert archive.namelist() == []
+
+
+def test_manifest_writer_refuses_oversized_manifest_before_writestr(tmp_path):
+    path = tmp_path / "valid-manifest.zip"
+    _write_cards_archive(path)
+    with ZipFile(path, "r") as source:
+        manifest = BackupManifest.model_validate_json(
+            source.read(ARCHIVE_LAYOUT.manifest_path)
+        )
+
+    budget = BackupArchiveResourceBudget(
+        analysis_storage_limit_bytes=32,
+        non_analysis_storage_limit_bytes=32,
+        max_single_analysis_payload_bytes=4,
+        manifest_working_set_bytes=1024,
+        manifest_expansion_factor=4,
+        zip_directory_working_set_bytes=8192,
+        zip_info_bytes_per_entry=4096,
+        manifest_fixed_metadata_bytes=0,
+        manifest_entry_reservation_bytes=128,
+    )
+    write_budget = ArchiveWriteBudget(budget)
+    destination = tmp_path / "oversized-manifest-output.zip"
+    with ZipFile(destination, "w") as archive:
+        with pytest.raises(ValueError, match="manifest resource budget"):
+            write_manifest(archive, manifest, write_budget=write_budget)
+    with ZipFile(destination) as archive:
+        assert archive.namelist() == []
+
+
+def test_verify_archive_enforces_manifest_and_zip_directory_working_sets(tmp_path):
+    path = tmp_path / "limited.zip"
+    _write_cards_archive(path)
+    manifest_limited = BackupArchiveResourceBudget(
+        analysis_storage_limit_bytes=32,
+        non_analysis_storage_limit_bytes=32,
+        max_single_analysis_payload_bytes=4,
+        manifest_working_set_bytes=1024,
+        manifest_expansion_factor=4,
+        zip_directory_working_set_bytes=8192,
+        zip_info_bytes_per_entry=4096,
+        manifest_fixed_metadata_bytes=0,
+        manifest_entry_reservation_bytes=128,
+    )
+    with ZipFile(path) as archive:
+        with pytest.raises(ValueError, match="manifest resource budget"):
+            verify_archive(archive, budget=manifest_limited)
+
+    directory_limited = BackupArchiveResourceBudget(
+        analysis_storage_limit_bytes=32,
+        non_analysis_storage_limit_bytes=32,
+        max_single_analysis_payload_bytes=4,
+        manifest_working_set_bytes=4096,
+        manifest_expansion_factor=4,
+        zip_directory_working_set_bytes=4096,
+        zip_info_bytes_per_entry=4096,
+        manifest_fixed_metadata_bytes=0,
+        manifest_entry_reservation_bytes=128,
+    )
+    with ZipFile(path) as archive:
+        with pytest.raises(ValueError, match="ZIP entries"):
+            verify_archive(archive, budget=directory_limited)
+
+
+def test_archive_entry_path_is_bounded_for_manifest_accounting():
+    with pytest.raises(ValidationError, match="string_too_long|UTF-8 bytes"):
+        ArchiveEntry(
+            unit="cards",
+            path="x" * 257,
+            sha256=hashlib.sha256(b"").hexdigest(),
+            byte_size=0,
+            record_count=0,
+        )
+
+
+
+def test_verify_archive_rejects_oversized_analysis_payload_before_checksum_read(
+    tmp_path,
+):
+    payload = b"oversized"
+    payload_path = ARCHIVE_LAYOUT.analysis_payload_path(
+        UUID("00000000-0000-0000-0000-000000000002")
+    )
+    index_path = ARCHIVE_LAYOUT.index_path("analysis")
+    index_entry = ArchiveEntry(
+        unit="analysis",
+        path=index_path,
+        sha256=hashlib.sha256(b"").hexdigest(),
+        byte_size=0,
+        record_count=0,
+    )
+    payload_entry = ArchiveEntry(
+        unit="analysis",
+        path=payload_path,
+        sha256=hashlib.sha256(payload).hexdigest(),
+        byte_size=len(payload),
+    )
+    manifest = BackupManifest(
+        archive_format="lengyue.study-backup",
+        archive_version=1,
+        created_at=datetime.now(timezone.utc),
+        source_code=UnknownBuildIdentity(
+            kind="unknown", reason="unit test fixture",
+        ),
+        backend_schema=AlembicSchemaIdentity(
+            kind="alembic", revision="0006_detached_card_roots",
+        ),
+        workspace_code_schema_version=None,
+        workspace_schema_versions={},
+        units={
+            "cards": ExcludedUnit(state="excluded", reason="not-selected"),
+            "library": ExcludedUnit(state="excluded", reason="not-selected"),
+            "workspace": ExcludedUnit(state="excluded", reason="not-selected"),
+            "analysis": IncludedUnit(
+                state="included", record_count=0,
+                entries=(index_entry, payload_entry),
+            ),
+        },
+    )
+    path = tmp_path / "oversized-analysis-archive.zip"
+    with ZipFile(path, "w") as archive:
+        archive.writestr(index_path, b"")
+        archive.writestr(payload_path, payload)
+        archive.writestr(
+            ARCHIVE_LAYOUT.manifest_path,
+            manifest.model_dump_json(),
+        )
+
+    budget = BackupArchiveResourceBudget(
+        analysis_storage_limit_bytes=8 * 1024 * 1024,
+        non_analysis_storage_limit_bytes=8 * 1024 * 1024,
+        max_single_analysis_payload_bytes=4,
+    )
+    with ZipFile(path) as archive:
+        with pytest.raises(ValueError, match="single-payload resource budget"):
+            verify_archive(archive, budget=budget)
+
+
+
+def test_archive_writer_enforces_analysis_and_non_analysis_budgets_separately(
+    tmp_path,
+):
+    budget = BackupArchiveResourceBudget(
+        analysis_storage_limit_bytes=4,
+        non_analysis_storage_limit_bytes=4,
+        max_single_analysis_payload_bytes=8,
+    )
+    write_budget = ArchiveWriteBudget(budget)
+    path = tmp_path / "component-budgets.zip"
+    payload_path = ARCHIVE_LAYOUT.analysis_payload_path(
+        UUID("00000000-0000-0000-0000-000000000003")
+    )
+
+    with ZipFile(path, "w") as archive:
+        write_bytes(
+            archive, "analysis", ARCHIVE_LAYOUT.index_path("analysis"), b"aaaa",
+            write_budget=write_budget,
+        )
+        with pytest.raises(ValueError, match="Analysis unit would exceed"):
+            write_bytes(
+                archive, "analysis", payload_path, b"x" * 5,
+                write_budget=write_budget,
+            )
+
+        write_bytes(
+            archive, "cards", ARCHIVE_LAYOUT.index_path("cards"), b"bbbb",
+            write_budget=write_budget,
+        )
+        with pytest.raises(ValueError, match="combined archive allowance"):
+            write_bytes(
+                archive, "library", ARCHIVE_LAYOUT.index_path("library"), b"x",
+                write_budget=write_budget,
+            )
+
+
+def _write_zip_end_record(
+    path, *, entry_count: int, central_directory_bytes: int,
+) -> None:
+    path.write_bytes(
+        struct.pack(
+            "<4s4H2LH",
+            bytes.fromhex("504b0506"),
+            0, 0, entry_count, entry_count,
+            central_directory_bytes, 0, 0,
+        )
+    )
+
+
+def test_zip_directory_preflight_rejects_entry_count_before_zipfile_open(tmp_path):
+    budget = BackupArchiveResourceBudget(
+        analysis_storage_limit_bytes=8,
+        non_analysis_storage_limit_bytes=8,
+        max_single_analysis_payload_bytes=4,
+    )
+    path = tmp_path / "too-many-entries.zip"
+    _write_zip_end_record(
+        path, entry_count=budget.max_zip_entries + 1,
+        central_directory_bytes=0,
+    )
+
+    with pytest.raises(ValueError, match="ZIP entries"):
+        preflight_archive_directory(path, budget=budget)
+
+
+def test_zip_directory_preflight_rejects_excess_central_directory_bytes(tmp_path):
+    budget = BackupArchiveResourceBudget(
+        analysis_storage_limit_bytes=8,
+        non_analysis_storage_limit_bytes=8,
+        max_single_analysis_payload_bytes=4,
+    )
+    path = tmp_path / "large-central-directory.zip"
+    _write_zip_end_record(
+        path, entry_count=1,
+        central_directory_bytes=budget.max_zip_directory_bytes + 1,
+    )
+
+    with pytest.raises(ValueError, match="central directory"):
+        preflight_archive_directory(path, budget=budget)
+
+
+def test_zip_directory_preflight_accepts_a_normal_archive(tmp_path):
+    path = tmp_path / "normal.zip"
+    _write_cards_archive(path)
+
+    preflight_archive_directory(path, budget=TEST_RESOURCE_BUDGET)

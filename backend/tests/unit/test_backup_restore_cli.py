@@ -11,7 +11,12 @@ from typing import get_args
 import pytest
 
 from domain.backup_archive import UnitName
-from scripts.backup_restore import ALL_UNITS, _selected_units
+from domain.backup_resource_budget import BackupArchiveResourceBudget
+from scripts.backup_restore import (
+    ALL_UNITS,
+    _archive_resource_summary,
+    _selected_units,
+)
 
 pytestmark = pytest.mark.unit
 
@@ -37,3 +42,21 @@ def test_selected_units_returns_only_valid_requested_units_and_deduplicates() ->
 def test_selected_units_rejects_unknown_values_instead_of_filtering_them() -> None:
     with pytest.raises(ValueError, match=r"unknown backup unit.*'not-a-unit'"):
         _selected_units(["cards", "not-a-unit"])
+
+
+def test_archive_help_summary_advertises_every_resource_ceiling() -> None:
+    budget = BackupArchiveResourceBudget(
+        analysis_storage_limit_bytes=2 * 1024**3,
+        non_analysis_storage_limit_bytes=4 * 1024**3,
+        max_single_analysis_payload_bytes=100 * 1024**2,
+    )
+
+    summary = _archive_resource_summary(budget)
+
+    assert "6 GiB total" in summary
+    assert "2 GiB Analysis payloads" in summary
+    assert "4 GiB Cards/Library/Workspace" in summary
+    assert "100 MiB per Analysis payload" in summary
+    assert "8 MiB manifest" in summary
+    assert "8 MiB ZIP central directory" in summary
+    assert "8,176 ZIP entries including the manifest" in summary

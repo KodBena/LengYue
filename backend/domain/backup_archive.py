@@ -1,8 +1,12 @@
-"""Typed, versioned archive contract for durable study state.
+"""domain/backup_archive.py
+
+Typed, versioned archive contract for durable study state.
 
 This module is deliberately independent of SQLAlchemy and filesystem I/O.
 The discriminated unions are the archive's semantic authority; adapters
 translate database-local identifiers into stable archive references.
+
+License: Public Domain (The Unlicense)
 """
 from __future__ import annotations
 
@@ -14,6 +18,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from domain.backup_resource_budget import MAX_ARCHIVE_ENTRY_PATH_BYTES
 from domain.normalizer import CanonicalPosition
 from domain.workspace_schema_version import WorkspaceSchemaVersion
 
@@ -273,13 +278,17 @@ BackendSchemaIdentity = Annotated[
 
 class ArchiveEntry(ArchiveModel):
     unit: UnitName
-    path: str
+    path: str = Field(min_length=1, max_length=MAX_ARCHIVE_ENTRY_PATH_BYTES)
     sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
     byte_size: int = Field(ge=0)
     record_count: int | None = Field(default=None, ge=0)
 
     @model_validator(mode="after")
     def safe_archive_path(self) -> "ArchiveEntry":
+        if len(self.path.encode("utf-8")) > MAX_ARCHIVE_ENTRY_PATH_BYTES:
+            raise ValueError(
+                f"archive entry path exceeds {MAX_ARCHIVE_ENTRY_PATH_BYTES} UTF-8 bytes"
+            )
         path = PurePosixPath(self.path)
         if path.is_absolute() or not path.parts or any(
             part in {"", ".", ".."} for part in path.parts

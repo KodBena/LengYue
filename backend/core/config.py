@@ -193,6 +193,12 @@ class Settings(BaseSettings):
     ANALYSIS_PERSISTENCE_BUNDLE_MAX_BYTES: int = 100 * 1024 * 1024  # 100 MB
     ANALYSIS_PERSISTENCE_USER_QUOTA_BYTES: int = 2 * 1024 * 1024 * 1024  # 2 GB
 
+    # Explicit archive allowance for Cards, Library, and Workspace. These
+    # units have no aggregate persistence quota; archive capacity composes
+    # this allowance with the existing Analysis tenant quota.
+    BACKUP_ARCHIVE_NON_ANALYSIS_BUDGET_BYTES: int = 4 * 1024 * 1024 * 1024
+
+
     # SGF-library batch import: maximum number of SGFs accepted in a
     # single `POST /library/games/import` request. Bounds server-side
     # memory during the per-file normalize pass and bounds the
