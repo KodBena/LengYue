@@ -24,9 +24,9 @@ import os
 import sys
 import zipfile
 from datetime import datetime, timezone
+from collections.abc import Iterable, Sequence
 from pathlib import Path
 from typing import cast
-from uuid import UUID
 
 BACKEND_ROOT = Path(__file__).resolve().parents[1]
 if str(BACKEND_ROOT) not in sys.path:
@@ -43,7 +43,6 @@ from domain.backup_archive import (
     AnalysisBundleSnapshot,
     ArchiveEntry,
     BackupManifest,
-    BranchSource,
     CardSnapshot,
     CardsUnitMetadata,
     ExcludedUnit,
@@ -55,8 +54,14 @@ from domain.backup_archive import (
     WorkspaceDocumentSnapshot,
     WorkspaceUnitMetadata,
 )
-from domain.workspace_card_ids import workspace_card_public_id_references
-from domain.workspace_document_contract import WorkspaceDocumentContract
+from domain.backup_restore import (
+    LoadedAnalysisUnit,
+    LoadedArchiveUnits,
+    LoadedCardsUnit,
+    LoadedLibraryUnit,
+    LoadedWorkspaceUnit,
+    validate_archive_units,
+)
 from repositories.workspace_document_contract_repository import (
     load_workspace_document_contract,
 )
@@ -103,15 +108,6 @@ REPOSITORY_ROOT = (
     if (BACKEND_REPOSITORY_ROOT / "frontend" / "src" / "store" / "migrations.ts").is_file()
     else BACKEND_ROOT
 )
-LoadedUnits = tuple[
-    list[CardSnapshot],
-    CardsUnitMetadata | None,
-    list[LibrarySnapshot],
-    LibraryUnitMetadata | None,
-    list[WorkspaceDocumentSnapshot],
-    WorkspaceUnitMetadata | None,
-    list[AnalysisBundleSnapshot],
-]
 
 
 def _selected_units(values: list[str] | None) -> set[UnitName]:
@@ -144,7 +140,7 @@ async def _user_id(session: AsyncSession, username: str) -> int:
 
 
 def _workspace_versions(
-    documents: list[WorkspaceDocumentSnapshot],
+    documents: Iterable[WorkspaceDocumentSnapshot],
 ) -> dict[str, int | None]:
     versions: dict[str, int | None] = {}
     for document in documents:
@@ -155,7 +151,7 @@ def _workspace_versions(
 
 def _write_analysis_unit(
     archive: zipfile.ZipFile,
-    snapshots: list[AnalysisBundleSnapshot],
+    snapshots: Sequence[AnalysisBundleSnapshot],
     payload_entries: list[ArchiveEntry],
 ) -> list[ArchiveEntry]:
     index = write_jsonl(
@@ -322,12 +318,35 @@ async def export_archive(
                                 state="excluded", reason="not-selected",
                             )
 
-                        _validate_loaded_units(
-                            selected, cards, card_metadata, library,
-                            library_metadata, workspace, workspace_metadata,
-                            analysis_snapshots,
-                            workspace_contract=workspace_contract,
+                        loaded_units = LoadedArchiveUnits(
+                            cards=(
+                                LoadedCardsUnit(tuple(cards), card_metadata)
+                                if "cards" in selected
+                                else None
+                            ),
+                            library=(
+                                LoadedLibraryUnit(tuple(library), library_metadata)
+                                if "library" in selected
+                                else None
+                            ),
+                            workspace=(
+                                LoadedWorkspaceUnit(tuple(workspace), workspace_metadata)
+                                if "workspace" in selected and workspace_metadata is not None
+                                else None
+                            ),
+                            analysis=(
+                                LoadedAnalysisUnit(tuple(analysis_snapshots))
+                                if "analysis" in selected
+                                else None
+                            ),
                         )
+                        validated_units = validate_archive_units(
+                            loaded_units, workspace_contract=workspace_contract,
+                        )
+                        if validated_units.included_units != frozenset(selected):
+                            raise ValueError(
+                                "exported archive units differ from the selected unit set"
+                            )
                         manifest = BackupManifest(
                             archive_format="lengyue.study-backup",
                             archive_version=1,
@@ -391,14 +410,11 @@ def _load_selected_units(
     archive: zipfile.ZipFile,
     manifest: BackupManifest,
     selected: set[UnitName],
-) -> LoadedUnits:
-    cards: list[CardSnapshot] = []
-    library: list[LibrarySnapshot] = []
-    workspace: list[WorkspaceDocumentSnapshot] = []
-    workspace_metadata: WorkspaceUnitMetadata | None = None
-    analysis: list[AnalysisBundleSnapshot] = []
-    card_metadata: CardsUnitMetadata | None = None
-    library_metadata: LibraryUnitMetadata | None = None
+) -> LoadedArchiveUnits:
+    cards: LoadedCardsUnit | None = None
+    library: LoadedLibraryUnit | None = None
+    workspace: LoadedWorkspaceUnit | None = None
+    analysis: LoadedAnalysisUnit | None = None
 
     for name in selected:
         state = manifest.units[name]
@@ -406,53 +422,54 @@ def _load_selected_units(
             raise ValueError(f"archive does not include requested unit {name!r}")
         entries = {entry.path: entry for entry in state.entries}
         if name == "cards":
-            cards = read_jsonl(
+            snapshots = read_jsonl(
                 archive, ARCHIVE_LAYOUT.index_path("cards"), CardSnapshot,
             )
-            card_metadata = CardsUnitMetadata.model_validate_json(
+            metadata = CardsUnitMetadata.model_validate_json(
                 archive.read(ARCHIVE_LAYOUT.metadata_path("cards"))
             )
-            if len(cards) != state.record_count:
+            if len(snapshots) != state.record_count:
                 raise ValueError(
                     "Cards manifest count differs from "
                     f"{ARCHIVE_LAYOUT.index_path('cards')}"
                 )
+            cards = LoadedCardsUnit(tuple(snapshots), metadata)
         elif name == "library":
-            library = read_jsonl(
+            snapshots = read_jsonl(
                 archive, ARCHIVE_LAYOUT.index_path("library"), LibrarySnapshot,
             )
-            library_metadata = LibraryUnitMetadata.model_validate_json(
+            metadata = LibraryUnitMetadata.model_validate_json(
                 archive.read(ARCHIVE_LAYOUT.metadata_path("library"))
             )
-            if len(library) != state.record_count:
+            if len(snapshots) != state.record_count:
                 raise ValueError(
                     "Library manifest count differs from "
                     f"{ARCHIVE_LAYOUT.index_path('library')}"
                 )
+            library = LoadedLibraryUnit(tuple(snapshots), metadata)
         elif name == "workspace":
-            workspace = read_jsonl(
+            snapshots = read_jsonl(
                 archive, ARCHIVE_LAYOUT.index_path("workspace"),
                 WorkspaceDocumentSnapshot,
             )
-            workspace_metadata = WorkspaceUnitMetadata.model_validate_json(
+            metadata = WorkspaceUnitMetadata.model_validate_json(
                 archive.read(ARCHIVE_LAYOUT.metadata_path("workspace"))
             )
-            if len(workspace) != state.record_count:
+            if len(snapshots) != state.record_count:
                 raise ValueError(
                     "Workspace manifest count differs from "
                     f"{ARCHIVE_LAYOUT.index_path('workspace')}"
                 )
+            workspace = LoadedWorkspaceUnit(tuple(snapshots), metadata)
         elif name == "analysis":
-            analysis = read_jsonl(
+            snapshots = read_jsonl(
                 archive, ARCHIVE_LAYOUT.index_path("analysis"),
                 AnalysisBundleSnapshot,
             )
-            if len(analysis) != state.record_count:
+            if len(snapshots) != state.record_count:
                 raise ValueError("Analysis manifest count differs from its index")
             listed_paths = set(entries)
-            payload_paths = {bundle.payload_path for bundle in analysis}
-            if len(payload_paths) != len(analysis):
-                raise ValueError("Analysis unit contains duplicate board IDs or payload paths")
+            payload_paths = {bundle.payload_path for bundle in snapshots}
             binary_paths = listed_paths - {ARCHIVE_LAYOUT.index_path("analysis")}
             if payload_paths != binary_paths:
                 raise ValueError(
@@ -460,112 +477,14 @@ def _load_selected_units(
                     f"unreferenced={sorted(binary_paths - payload_paths)}, "
                     f"missing={sorted(payload_paths - binary_paths)}"
                 )
-    return (
-        cards, card_metadata, library, library_metadata,
-        workspace, workspace_metadata, analysis,
+            analysis = LoadedAnalysisUnit(tuple(snapshots))
+
+    return LoadedArchiveUnits(
+        cards=cards,
+        library=library,
+        workspace=workspace,
+        analysis=analysis,
     )
-
-
-def _validate_loaded_units(
-    selected: set[UnitName],
-    cards: list[CardSnapshot],
-    card_metadata: CardsUnitMetadata | None,
-    library: list[LibrarySnapshot],
-    library_metadata: LibraryUnitMetadata | None,
-    workspace: list[WorkspaceDocumentSnapshot],
-    workspace_metadata: WorkspaceUnitMetadata | None,
-    analysis: list[AnalysisBundleSnapshot],
-    *,
-    workspace_contract: WorkspaceDocumentContract,
-) -> None:
-    """Validate cross-record invariants before opening a database transaction."""
-    if "cards" in selected:
-        if card_metadata is None:
-            raise ValueError("Cards unit has no counter metadata")
-        public_ids = {item.public_id for item in cards}
-        ordinals = {item.display_ordinal for item in cards}
-        if len(public_ids) != len(cards):
-            raise ValueError("Cards unit contains duplicate public_id values")
-        if len(ordinals) != len(cards):
-            raise ValueError("Cards unit contains duplicate display ordinals")
-        if card_metadata.next_card_ordinal < max(ordinals, default=0):
-            raise ValueError("Cards counter is lower than a card display_ordinal")
-
-        parents: dict[UUID, UUID] = {}
-        for item in cards:
-            if isinstance(item.source, BranchSource):
-                parent_id = item.source.parent_public_id
-                if parent_id not in public_ids:
-                    raise ValueError(
-                        f"branch parent {parent_id} is absent from Cards unit"
-                    )
-                parents[item.public_id] = parent_id
-
-        resolved: set[UUID] = set()
-        for start_id in parents:
-            path: set[UUID] = set()
-            current_id = start_id
-            while current_id in parents and current_id not in resolved:
-                if current_id in path:
-                    raise ValueError("Cards unit contains a source cycle")
-                path.add(current_id)
-                current_id = parents[current_id]
-            resolved.update(path)
-
-    if "library" in selected:
-        if library_metadata is None:
-            raise ValueError("Library unit has no counter metadata")
-        game_ids = {item.client_game_id for item in library}
-        ordinals = {item.display_ordinal for item in library}
-        if len(game_ids) != len(library):
-            raise ValueError("Library unit contains duplicate client_game_id values")
-        if len(ordinals) != len(library):
-            raise ValueError("Library unit contains duplicate display ordinals")
-        if library_metadata.next_game_ordinal < max(ordinals, default=0):
-            raise ValueError("Library counter is lower than a game display_ordinal")
-
-    if "workspace" in selected:
-        if workspace_metadata is None:
-            raise ValueError("Workspace unit has no card-identity metadata")
-        keys = {item.key for item in workspace}
-        if len(keys) != len(workspace):
-            raise ValueError("Workspace unit contains duplicate document keys")
-        active_document = next(
-            (
-                document for document in workspace
-                if document.key == workspace_contract.active_workspace_document_key
-            ),
-            None,
-        )
-        references = (
-            set(workspace_card_public_id_references(
-                active_document.data, contract=workspace_contract,
-            ))
-            if active_document is not None
-            else set()
-        )
-        metadata_public_ids = set(workspace_metadata.card_public_ids)
-        if references != metadata_public_ids:
-            raise ValueError(
-                "Workspace metadata and active document card identities differ; "
-                f"metadata-only={sorted(map(str, metadata_public_ids - references))[:10]}, "
-                f"document-only={sorted(map(str, references - metadata_public_ids))[:10]}"
-            )
-        if "cards" in selected:
-            card_public_ids = {item.public_id for item in cards}
-            missing_cards = references - card_public_ids
-            if missing_cards:
-                raise ValueError(
-                    "Workspace references cards absent from the included Cards unit: "
-                    f"{sorted(map(str, missing_cards))[:10]}"
-                )
-
-    if "analysis" in selected:
-        board_ids = {item.board_id for item in analysis}
-        payload_paths = {item.payload_path for item in analysis}
-        if len(board_ids) != len(analysis) or len(payload_paths) != len(analysis):
-            raise ValueError("Analysis unit contains duplicate board IDs or payload paths")
-
 
 async def restore_archive(
     source: Path,
@@ -591,30 +510,35 @@ async def restore_archive(
             if "workspace" in selected
             else None
         )
-        (
-            cards, card_metadata, library, library_metadata,
-            workspace, workspace_metadata, analysis,
-        ) = _load_selected_units(archive, manifest, selected)
+        loaded_units = _load_selected_units(archive, manifest, selected)
+        if loaded_units.included_units != frozenset(selected):
+            raise ValueError(
+                "loaded archive units differ from the selected unit set"
+            )
         workspace_contract = load_workspace_document_contract()
-        _validate_loaded_units(
-            selected, cards, card_metadata, library, library_metadata,
-            workspace, workspace_metadata, analysis,
-            workspace_contract=workspace_contract,
+        archive_units = validate_archive_units(
+            loaded_units, workspace_contract=workspace_contract,
         )
+
         library_root_policy = (
             LibraryRootRestorePolicy.ALLOW_DETACHMENT
             if allow_detached_library_roots
             else LibraryRootRestorePolicy.REQUIRE_MATCHING_LIBRARY
         )
+        card_unit = archive_units.cards
+        library_unit = archive_units.library
+        workspace_unit = archive_units.workspace
+        analysis_unit = archive_units.analysis
+
         card_root_plan = None
-        if "cards" in selected and "library" in selected:
+        if card_unit is not None and library_unit is not None:
             card_root_plan = build_library_root_restore_plan(
-                archive_library_root_references(cards),
-                (item.client_game_id for item in library),
+                archive_library_root_references(card_unit),
+                library_unit.client_game_ids,
                 policy=library_root_policy,
             )
 
-        if "workspace" in selected:
+        if workspace_unit is not None:
             if manifest.workspace_code_schema_version is None:
                 raise ValueError(
                     "archive does not identify the workspace code schema version"
@@ -625,7 +549,7 @@ async def restore_archive(
                     f"schema {manifest.workspace_code_schema_version}, current checkout "
                     f"uses {current_schema_version}"
                 )
-            versions = _workspace_versions(workspace)
+            versions = _workspace_versions(workspace_unit.snapshots)
             if versions != manifest.workspace_schema_versions:
                 raise ValueError("workspace schema metadata differs from its document payloads")
             mismatched = {
@@ -660,49 +584,45 @@ async def restore_archive(
                             "prepared by the matching checkout; this command never migrates."
                         )
 
-                    if "cards" in selected and card_root_plan is None:
+                    if card_unit is not None and card_root_plan is None:
                         card_root_plan = await preflight_archived_library_roots(
-                            restore_session, user_id, cards, policy=library_root_policy,
+                            restore_session, user_id, card_unit,
+                            policy=library_root_policy,
                         )
                     library_root_plan = None
                     # Replace Library first when Cards are also selected. Cards
                     # then bind directly to the new stable identity map; no
                     # intermediate NULL source relationship is persisted.
-                    if "library" in selected:
-                        if library_metadata is None:
-                            raise ValueError("Library unit has no counter metadata")
-                        if "cards" in selected:
+                    if library_unit is not None:
+                        if card_unit is not None:
                             card_mode = ReplaceCardsFromArchive()
                         else:
                             library_root_plan = await preflight_existing_library_roots(
-                                restore_session, user_id, library, policy=library_root_policy,
+                                restore_session, user_id, library_unit,
+                                policy=library_root_policy,
                             )
                             card_mode = PreserveExistingCards(library_root_plan)
                         await restore_library(
-                            restore_session, user_id, library, library_metadata,
+                            restore_session, user_id, library_unit,
                             card_mode=card_mode,
                         )
-                    if "cards" in selected:
-                        if card_metadata is None:
-                            raise ValueError("Cards unit has no counter metadata")
+                    if card_unit is not None:
                         if card_root_plan is None:
                             raise ValueError(
                                 "Cards restore has no Library-root preflight plan"
                             )
                         await restore_cards(
-                            restore_session, user_id, cards, card_metadata,
-                            workspace_is_being_restored=("workspace" in selected),
+                            restore_session, user_id, card_unit,
+                            workspace_is_being_restored=(workspace_unit is not None),
                             library_root_plan=card_root_plan,
                         )
-                    if "workspace" in selected:
-                        if workspace_metadata is None:
-                            raise ValueError("Workspace unit has no card-identity metadata")
+                    if workspace_unit is not None:
                         await restore_workspace(
-                            restore_session, user_id, workspace, workspace_metadata,
+                            restore_session, user_id, workspace_unit,
                         )
-                    if "analysis" in selected:
+                    if analysis_unit is not None:
                         await restore_analysis(
-                            restore_session, user_id, analysis, archive.read,
+                            restore_session, user_id, analysis_unit, archive.read,
                         )
             print(
                 "Restored units transactionally: "
@@ -731,7 +651,6 @@ async def restore_archive(
                 )
         finally:
             await database.dispose()
-
 
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__)
