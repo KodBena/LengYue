@@ -28,11 +28,11 @@ BACKEND_ROOT = Path(__file__).resolve().parents[1]
 if str(BACKEND_ROOT) not in sys.path:
     sys.path.insert(0, str(BACKEND_ROOT))
 
-from sqlalchemy import select
+from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.config import config
-from core.database import BACKUP_SNAPSHOT_SQLITE_POLICY, Database
+from core.database import Database
 from db.schema import users
 from domain.backup_archive import (
     ACTIVE_WORKSPACE_DOCUMENT_KEY,
@@ -156,14 +156,17 @@ async def export_archive(
     if temporary.exists():
         raise FileExistsError(f"partial archive already exists: {temporary}")
 
-    database = Database.from_uri(
-        config.DATABASE_URI,
-        sqlite_policy=BACKUP_SNAPSHOT_SQLITE_POLICY,
-    )
+    database = Database.from_uri(config.DATABASE_URI)
     try:
         async with database.session() as session:
             async with session.begin():
-                if database.engine.dialect.name == "postgresql":
+                if database.engine.dialect.name == "sqlite":
+                    # sqlite3's legacy transaction mode does not start a
+                    # physical transaction for SELECT. Issue BEGIN here,
+                    # inside this export only, so all unit reads share one
+                    # WAL snapshot without changing request/test behavior.
+                    await session.execute(text("BEGIN"))
+                elif database.engine.dialect.name == "postgresql":
                     await session.connection(
                         execution_options={"isolation_level": "REPEATABLE READ"}
                     )
