@@ -236,12 +236,16 @@ async def export_archive(
                         if "cards" in selected:
                             entries = [
                                 write_jsonl(
-                                    archive, "cards", ARCHIVE_LAYOUT.index_path("cards"),
+                                    archive,
+                                    "cards",
+                                    ARCHIVE_LAYOUT.index_path("cards"),
                                     cards,
                                 ),
                                 write_json_record(
-                                    archive, "cards",
-                                    ARCHIVE_LAYOUT.metadata_path("cards"), card_metadata,
+                                    archive,
+                                    "cards",
+                                    ARCHIVE_LAYOUT.metadata_path("cards"),
+                                    card_metadata,
                                 ),
                             ]
                             unit_states["cards"] = IncludedUnit(
@@ -260,8 +264,10 @@ async def export_archive(
                                     ARCHIVE_LAYOUT.index_path("library"), library,
                                 ),
                                 write_json_record(
-                                    archive, "library",
-                                    ARCHIVE_LAYOUT.metadata_path("library"), library_metadata,
+                                    archive,
+                                    "library",
+                                    ARCHIVE_LAYOUT.metadata_path("library"),
+                                    library_metadata,
                                 ),
                             ]
                             unit_states["library"] = IncludedUnit(

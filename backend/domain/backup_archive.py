@@ -55,7 +55,9 @@ class IndexedPayloadArchiveUnitLayout:
             or "/" in self.payload_suffix
             or "\\" in self.payload_suffix
         ):
-            raise ValueError("analysis payload suffix must be a non-empty filename suffix")
+            raise ValueError(
+                "analysis payload suffix must be a non-empty filename suffix"
+            )
 
     def payload_path(self, board_id: UUID) -> str:
         return f"{self.payload_directory}/{board_id}{self.payload_suffix}"
@@ -210,6 +212,7 @@ ARCHIVE_LAYOUT: Final[ArchiveLayoutContract] = ArchiveLayoutContract(
         payload_suffix=".bin",
     ),
 )
+
 
 class ArchiveModel(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)

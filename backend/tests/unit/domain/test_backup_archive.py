@@ -138,7 +138,9 @@ def test_archive_layout_rejects_a_unit_with_the_wrong_layout_variant():
 
 
 def test_archive_layout_rejects_fixed_entries_in_the_payload_namespace():
-    with pytest.raises(ValueError, match="collides with the analysis payload namespace"):
+    with pytest.raises(
+        ValueError, match="collides with the analysis payload namespace",
+    ):
         type(ARCHIVE_LAYOUT)(
             manifest_path="manifest.json",
             cards=ARCHIVE_LAYOUT.cards,
