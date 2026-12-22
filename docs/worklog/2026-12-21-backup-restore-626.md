@@ -12,7 +12,7 @@ Implement one typed, versioned archive contract over the actual user-owned persi
 
 The archive is tenant-scoped. It excludes user credentials, other tenants' rows, global tag counters, unrelated shared data, and browser authentication material. Shared normalized positions and tag definitions are resolved by content hash / tag name, not exported wholesale.
 
-**Execution boundary for PR #676:** work is being delivered one concordance subsection at a time. Section A (A1–A3) is implemented in commit 317424c8287db45fb7faca8524d3124fd2f4d9f8 on feat/626-versioned-backup-restore-pr; do not fold B–G into this slice. A1's canonical generalized-defect tracker is [#678](https://github.com/KodBena/LengYue/issues/678), still open pending landed and verified evidence.
+**Execution boundary for PR #676:** work is being delivered one concordance subsection at a time. Section A (A1–A3) is implemented in commit 317424c8287db45fb7faca8524d3124fd2f4d9f8 on feat/626-versioned-backup-restore-pr; do not fold B–G into this slice. A1's canonical, permanent generalized-defect tracker is [#678](https://github.com/KodBena/LengYue/issues/678), restored under its original number and open; its concrete Section A witness is implemented and maintainer-verified.
 
 **Section A contracts / witnesses:**
 - BackendSchemaIdentity remains a required discriminated union: kind='alembic' or kind='unversioned'; each of the three schema_identity() source states now constructs the matching variant explicitly.
@@ -20,7 +20,7 @@ The archive is tenant-scoped. It excludes user credentials, other tenants' rows,
 - The SQLite policy integration test imports its pytest marker namespace.
 - The Workspace CardId reference test's expected ordered tuple includes the board source reference followed by queue / grind references in traversal order; implementation is unchanged.
 
-**Verification:** maintainer-run results recorded 2026-12-22: the focused Section A command passed completely; the full backend `pytest` suite passed with 1 xfail and 4 warnings. The xfail is not a failure. The four warnings remain unclassified because their warning output was not supplied. No backend CI workflow exists.
+**Verification:** maintainer-run results recorded 2026-12-22: the focused Section A command passed completely; the full backend `pytest` suite passed with 1 xfail and 4 warnings. The xfail is not a failure. Warning classification: three `StarletteDeprecationWarning` instances come from `status.HTTP_413_REQUEST_ENTITY_TOO_LARGE` in `backend/api/routes/analysis_bundles.py` (two call sites) and `backend/api/routes/library.py` (one call site); Starlette directs callers to `status.HTTP_413_CONTENT_TOO_LARGE`. The fourth, `InsecureKeyLengthWarning`, comes from the 12-byte literal `wrong-secret` used only to mint a deliberately invalid JWT in `backend/tests/integration/routes/test_auth_routes.py::test_me_with_wrong_secret_token_returns_401`; this is a test-fixture warning, not evidence that the application's configured secret is short. These warning sources remain unmodified and should be handled separately from Section A. No backend CI workflow exists.
 
 ## Investigation record
 
@@ -140,3 +140,13 @@ The archive is tenant-scoped. It excludes user credentials, other tenants' rows,
 - Corrected the Resume-here verification status to reflect the maintainer's completed runs; the earlier “not run here” status remains only in the chronological record of the state at that time.
 - The verification-record commit itself advanced the PR head to `d4374d46cd1dfbc0c696838527bc021c14bda98d` (113 commits). The Section A source/test tree is unchanged by this documentation-only commit.
 - The PR branch remains on the restored unsquashed branch history. This entry records the subsequent documentation commit without rewriting the earlier history observations.
+
+
+### 2026-12-22 — GDC #678 restoration and warning classification
+
+- Restored the original #678 issue identity after its title had been changed to `[deleted]`, its body removed, and it closed. The issue now again has the canonical title, full GDC body, original labels (`generalized-defect-class`, `backend`, `testing`, `bug`), and open state. The original issue number was retained; no replacement issue was created.
+- The restored body preserves the class-level and horizontal generalizations, the two-question defect reflex, the confirmed/disconfirmed/unexamined outward survey, the correction, and the maintainer's test evidence. #678 remains a permanent GDC tracker and must not be closed when its concrete witness is merged.
+- Classified the four warnings from the maintainer's full-suite output:
+  - Three `StarletteDeprecationWarning` warnings map to two uses in `backend/api/routes/analysis_bundles.py` and one in `backend/api/routes/library.py`. All use deprecated `status.HTTP_413_REQUEST_ENTITY_TOO_LARGE`; the replacement named by Starlette is `status.HTTP_413_CONTENT_TOO_LARGE`. These are production route call sites and remain an explicit deprecation cleanup, not a test failure.
+  - One `InsecureKeyLengthWarning` maps to the deliberately wrong 12-byte HS256 key `"wrong-secret"` in `backend/tests/integration/routes/test_auth_routes.py::test_me_with_wrong_secret_token_returns_401`. This is a test-only fixture warning. It does not establish that the application's configured JWT secret is weak; it should use a sufficiently long but still incorrect fixture key to preserve the test's wrong-secret condition without warning.
+- No warning suppression or production behavior change was made; these cleanups are separate from the Section A implementation scope.
