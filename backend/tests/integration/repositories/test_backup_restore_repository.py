@@ -14,14 +14,17 @@ import pytest
 from sqlalchemy import insert, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from db.schema import card, card_source, game_source, users
+from db.schema import card, card_source, documents, game_source, users
 from domain.backup_archive import (
+    ACTIVE_WORKSPACE_DOCUMENT_KEY,
     CardSnapshot,
     CardsUnitMetadata,
     DetachedRootSource,
     LibraryRootSource,
     LibrarySnapshot,
     LibraryUnitMetadata,
+    WorkspaceDocumentSnapshot,
+    WorkspaceUnitMetadata,
 )
 from repositories.backup_restore_repository import (
     LibraryRootRestorePlan,
@@ -34,6 +37,7 @@ from repositories.backup_restore_repository import (
     preflight_existing_library_roots,
     restore_cards,
     restore_library,
+    restore_workspace,
 )
 
 pytestmark = pytest.mark.integration
@@ -433,3 +437,67 @@ async def test_explicit_archive_detached_root_is_not_a_missing_library_reference
     )
 
     assert (await _source_state(async_session, incoming[0].public_id)) == (None, None)
+
+
+async def test_workspace_only_restore_refuses_missing_target_card_before_deleting_documents(
+    async_session: AsyncSession,
+) -> None:
+    user_id = await _seed_user(async_session)
+    existing_documents = (
+        (
+            ACTIVE_WORKSPACE_DOCUMENT_KEY,
+            {"boards": [], "session": {"reviews": {}}, "marker": "existing-active"},
+        ),
+        ("user_workspace_settings", {"marker": "existing-settings"}),
+    )
+    await async_session.execute(
+        insert(documents),
+        [
+            {"key": key, "user_id": user_id, "data": data}
+            for key, data in existing_documents
+        ],
+    )
+    before = (
+        await async_session.execute(
+            select(documents.c.key, documents.c.data, documents.c.updated_at)
+            .where(documents.c.user_id == user_id)
+            .order_by(documents.c.key)
+        )
+    ).all()
+
+    missing_public_id = uuid4()
+    incoming_documents = [
+        WorkspaceDocumentSnapshot(
+            key=ACTIVE_WORKSPACE_DOCUMENT_KEY,
+            data={
+                "boards": [{"sourceCardId": str(missing_public_id)}],
+                "session": {"reviews": {}},
+            },
+            updated_at=None,
+        ),
+        WorkspaceDocumentSnapshot(
+            key="user_workspace_new",
+            data={"marker": "incoming-only"},
+            updated_at=None,
+        ),
+    ]
+    metadata = WorkspaceUnitMetadata(card_public_ids=(missing_public_id,))
+
+    # Workspace-only restore resolves stable UUIDs against the target tenant
+    # before deleting any current document. The target has no matching Card.
+    with pytest.raises(ValueError, match="is absent from the target tenant"):
+        await restore_workspace(
+            async_session,
+            user_id,
+            incoming_documents,
+            metadata,
+        )
+
+    after = (
+        await async_session.execute(
+            select(documents.c.key, documents.c.data, documents.c.updated_at)
+            .where(documents.c.user_id == user_id)
+            .order_by(documents.c.key)
+        )
+    ).all()
+    assert after == before
