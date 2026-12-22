@@ -560,3 +560,13 @@ When Cards and Library are both selected, the adapter now restores Library first
   pytest
   ```
   Report results against PR head `545ad40287595cab4abc4ca901e6efb51e513223`. The focused archive validation, export and restore set and the full backend suite must pass before C4 is maintainer-verified. The established backend baseline remains 1 xfail and 4 warnings; the two established frontend baseline failures are unchanged. No baseline is suppressed or modified by this subsection.
+
+### 2026-12-22 — C4 runtime regression correction: preserve the aggregate argument
+
+- **Maintainer-reported focused result:** the first C4 focused run returned **40 passed, 4 failed**. All four failures were the same runtime type mismatch in Cards restore: `restore_cards` correctly extracted `archive_unit = archive_units.require_cards()`, but passed that narrower `ValidatedCardsUnit` to `archive_library_root_references`, whose required input is the full `ValidatedArchiveUnits` aggregate.
+- **Two-question defect reflex:**
+  1. **(a) General class:** aggregate/per-unit capability substitution at a typed call boundary. The helper's aggregate signature is intentional and must not be weakened. A per-unit capability does not carry the proof that the aggregate Workspace-to-Cards relation was checked. The call must pass the aggregate.
+  2. **(b) Operational lapse:** the implementation review checked the public adapter signatures and CLI/test call sites but missed this internal call after extracting the per-unit value. No backend static-type gate was executed during the authoring audit; the runtime integration suite caught the mismatch.
+- **Correction:** commit `c86fc36c1989c130b416255eae7fc87134a0c03f` changes the plan comparison to call `archive_library_root_references(archive_units)`. The helper retains its required `ValidatedArchiveUnits` input; all adapter signatures and validation semantics remain unchanged.
+- **Call-site re-audit:** current helper call sites are the B2 preflight (which already receives the aggregate) and `restore_cards` (now also passes the aggregate). The CLI and integration callers use the aggregate; no per-unit signature fallback was introduced.
+- **Verification remains pending:** the four failing integration tests must be rerun, followed by the same focused C4 command and full backend suite, against current PR head `c86fc36c1989c130b416255eae7fc87134a0c03f`. The reported 40-pass/4-failure result is preserved here and is not represented as a passing gate.
