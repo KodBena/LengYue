@@ -475,3 +475,16 @@ When Cards and Library are both selected, the adapter now restores Library first
 - **Correction:** `frontend/src/types/workspace-card-id-path-parity.ts` now carries a path-local `Seen` tuple and compares exact type identity before descending into an object again. Sibling branches retain independent histories. Recursive nodes with a direct CardId member produce an unmatched sentinel rather than being silently pruned.
 - **Append-only commit:** `5fe2ddbe344221a490d5af39ccd9703b79fb3a04` contains the recursive-type guard. It descends from the prior branch head; no history was rewritten.
 - **Verification remains pending:** no compiler result is yet available for `5fe2ddbe344221a490d5af39ccd9703b79fb3a04`. The path-parity typecheck must pass on that exact head before C2 can be treated as implementation-verified; the backend and full frontend test/lint/build gates remain pending as recorded above.
+
+
+### 2026-12-22 — C2 frontend CI: generated and type parity gates pass
+
+- Frontend workflow run [#51010388268](https://github.com/KodBena/LengYue/actions/runs/51010388268), associated with the C2 implementation branch after the recursion correction, confirms:
+  - generated Workspace contract parity: **passed**;
+  - `vue-tsc -b`, including `WorkspaceCardIdPathParity`: **passed**;
+  - VM Threads and VM Forks regressions: **passed**;
+  - request-counter signal contract: **passed**;
+  - Intlify VM teardown witness: **passed**.
+- The full configured Vitest suite still fails on the same two previously classified main-branch baseline tests: `tests/integration/BoardTab-close-guard.test.ts` at line 204 (hover-lease release on unmount) and `tests/unit/engine/util.test.ts` at line 348 (fresh-board metadata expectation for `komi` and `RU`). This run reports **4,276 passed, 2 failed, 8 skipped** (4,286 total). Lint and production build were skipped after the full-suite failure. No unrelated test or implementation was changed.
+- **C2 compile-time parity gate: verified in CI. C2 overall: not maintainer-verified.** The compile-time check now proves the five declared paths exactly match CardId leaves in `ReturnType<typeof buildPersistencePayload>`, but the complete frontend workflow remains red on the two known baseline tests, and backend/local focused tests plus lint/build still require maintainer verification.
+- This addendum records CI evidence only; it does not discharge C2's focused/full backend or local frontend verification gate.
