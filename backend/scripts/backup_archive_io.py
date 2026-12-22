@@ -123,8 +123,9 @@ def current_workspace_schema_version(repository_root: Path) -> int:
     if source_version is not None:
         return source_version
     raise RuntimeError(
-        f"frontend schema source is absent at {path}; set "
-        "LENGYUE_WORKSPACE_SCHEMA_VERSION when building the backend image"
+        f"frontend schema source is absent at {path}; the backend image "
+        "must be rebuilt through scripts/docker-compose-with-build-identity.sh "
+        "so its immutable workspace schema version is embedded"
     )
 
 
