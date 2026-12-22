@@ -6,6 +6,8 @@ translate database-local identifiers into stable archive references.
 """
 from __future__ import annotations
 
+from collections.abc import Mapping
+from copy import deepcopy
 from datetime import datetime
 import hashlib
 from pathlib import PurePosixPath
@@ -16,6 +18,11 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 
 UnitName = Literal["cards", "library", "workspace", "analysis"]
+
+# This is the only document hydrated as the active GlobalStore by SyncService.
+# Other per-tenant documents are preserved verbatim but do not participate in
+# the frontend workspace schema gate.
+ACTIVE_WORKSPACE_DOCUMENT_KEY = "user_workspace_01"
 
 
 class ArchiveModel(BaseModel):
@@ -240,6 +247,20 @@ class LibrarySnapshot(ArchiveModel):
     display_ordinal: int
 
 
+class WorkspaceUnitMetadata(ArchiveModel):
+    # The archived active workspace stores stable public UUIDs rather than
+    # database-local CardIds. This list closes the reference set even when
+    # Cards is excluded, allowing Workspace-only restore to validate its
+    # targets against the existing tenant.
+    card_public_ids: tuple[UUID, ...]
+
+    @model_validator(mode="after")
+    def unique_card_public_ids(self) -> "WorkspaceUnitMetadata":
+        if len(set(self.card_public_ids)) != len(self.card_public_ids):
+            raise ValueError("Workspace metadata contains duplicate card public IDs")
+        return self
+
+
 class WorkspaceDocumentSnapshot(ArchiveModel):
     key: str = Field(min_length=1)
     data: dict[str, Any]
@@ -273,3 +294,296 @@ class CardsUnitMetadata(ArchiveModel):
 
 class LibraryUnitMetadata(ArchiveModel):
     next_game_ordinal: int = Field(ge=0)
+
+
+
+def workspace_card_id_references(data: Mapping[str, Any]) -> tuple[int, ...]:
+    """Return every persisted numeric CardId owned by the active workspace.
+
+    The current GlobalStore wire schema has two such owners:
+    BoardState.sourceCardId, and ReviewSessionData.queue plus its two
+    grind-tracking lists. Card-tree expansion keys use CardPublicId and
+    therefore do not participate in this numeric-ID remapping.
+    """
+    references: list[int] = []
+
+    def card_id(value: object, location: str) -> int:
+        if type(value) is not int or value <= 0:
+            raise ValueError(
+                f"workspace CardId at {location} must be a positive integer"
+            )
+        return value
+
+    boards = data.get("boards", [])
+    if not isinstance(boards, list):
+        raise ValueError("workspace boards must be an array")
+    for index, board in enumerate(boards):
+        if not isinstance(board, dict):
+            raise ValueError(f"workspace boards[{index}] must be an object")
+        source_card_id = board.get("sourceCardId")
+        if source_card_id is not None:
+            references.append(card_id(source_card_id, f"boards[{index}].sourceCardId"))
+
+    session = data.get("session", {})
+    if not isinstance(session, dict):
+        raise ValueError("workspace session must be an object")
+    reviews = session.get("reviews", {})
+    if not isinstance(reviews, dict):
+        raise ValueError("workspace session.reviews must be an object")
+    for board_id, review in reviews.items():
+        if not isinstance(review, dict):
+            raise ValueError(f"workspace review {board_id!r} must be an object")
+        for field in ("queue", "grindReviewedCardIds", "grindPendingCardIds"):
+            values = review.get(field, [])
+            if not isinstance(values, list):
+                raise ValueError(
+                    f"workspace review {board_id!r}.{field} must be an array"
+                )
+            references.extend(
+                card_id(value, f"session.reviews[{board_id!r}].{field}[{index}]")
+                for index, value in enumerate(values)
+            )
+    return tuple(references)
+
+
+def remap_workspace_card_ids(
+    data: dict[str, Any],
+    source_database_id_to_public_id: Mapping[int, UUID],
+    target_public_id_to_database_id: Mapping[UUID, int],
+) -> dict[str, Any]:
+    """Rebind persisted numeric CardIds through stable CardPublicId identity.
+
+    Fail closed if any source ID is unknown or its stable card identity is
+    absent from the target tenant. Retaining an old number could silently
+    bind the workspace to an unrelated card after SQLite reuses that ID.
+    """
+    remapped = deepcopy(data)
+
+    def target_id(value: object, location: str) -> int:
+        if type(value) is not int or value <= 0:
+            raise ValueError(
+                f"workspace CardId at {location} must be a positive integer"
+            )
+        public_id = source_database_id_to_public_id.get(value)
+        if public_id is None:
+            raise ValueError(
+                f"workspace CardId {value} at {location} has no archived identity"
+            )
+        target_id_value = target_public_id_to_database_id.get(public_id)
+        if target_id_value is None:
+            raise ValueError(
+                f"workspace card {public_id} referenced at {location} "
+                "is absent from the target tenant"
+            )
+        return target_id_value
+
+    boards = remapped.get("boards", [])
+    if not isinstance(boards, list):
+        raise ValueError("workspace boards must be an array")
+    for index, board in enumerate(boards):
+        if not isinstance(board, dict):
+            raise ValueError(f"workspace boards[{index}] must be an object")
+        source_card_id = board.get("sourceCardId")
+        if source_card_id is not None:
+            board["sourceCardId"] = target_id(
+                source_card_id, f"boards[{index}].sourceCardId",
+            )
+
+    session = remapped.get("session", {})
+    if not isinstance(session, dict):
+        raise ValueError("workspace session must be an object")
+    reviews = session.get("reviews", {})
+    if not isinstance(reviews, dict):
+        raise ValueError("workspace session.reviews must be an object")
+    for board_id, review in reviews.items():
+        if not isinstance(review, dict):
+            raise ValueError(f"workspace review {board_id!r} must be an object")
+        for field in ("queue", "grindReviewedCardIds", "grindPendingCardIds"):
+            values = review.get(field, [])
+            if not isinstance(values, list):
+                raise ValueError(
+                    f"workspace review {board_id!r}.{field} must be an array"
+                )
+            review[field] = [
+                target_id(
+                    value,
+                    f"session.reviews[{board_id!r}].{field}[{index}]",
+                )
+                for index, value in enumerate(values)
+            ]
+    return remapped
+
+
+
+def archive_workspace_card_ids(
+    data: dict[str, Any],
+    source_database_id_to_public_id: Mapping[int, UUID],
+) -> tuple[dict[str, Any], tuple[UUID, ...]]:
+    """Replace runtime numeric CardIds with stable UUID strings in an archive."""
+    archived = deepcopy(data)
+    referenced: list[UUID] = []
+
+    def public_id(value: object, location: str) -> str:
+        if type(value) is not int or value <= 0:
+            raise ValueError(
+                f"workspace CardId at {location} must be a positive integer"
+            )
+        stable_id = source_database_id_to_public_id.get(value)
+        if stable_id is None:
+            raise ValueError(
+                f"workspace CardId {value} at {location} has no card identity"
+            )
+        referenced.append(stable_id)
+        return str(stable_id)
+
+    boards = archived.get("boards", [])
+    if not isinstance(boards, list):
+        raise ValueError("workspace boards must be an array")
+    for index, board in enumerate(boards):
+        if not isinstance(board, dict):
+            raise ValueError(f"workspace boards[{index}] must be an object")
+        source_card_id = board.get("sourceCardId")
+        if source_card_id is not None:
+            board["sourceCardId"] = public_id(
+                source_card_id, f"boards[{index}].sourceCardId",
+            )
+
+    session = archived.get("session", {})
+    if not isinstance(session, dict):
+        raise ValueError("workspace session must be an object")
+    reviews = session.get("reviews", {})
+    if not isinstance(reviews, dict):
+        raise ValueError("workspace session.reviews must be an object")
+    for board_id, review in reviews.items():
+        if not isinstance(review, dict):
+            raise ValueError(f"workspace review {board_id!r} must be an object")
+        for field in ("queue", "grindReviewedCardIds", "grindPendingCardIds"):
+            values = review.get(field, [])
+            if not isinstance(values, list):
+                raise ValueError(
+                    f"workspace review {board_id!r}.{field} must be an array"
+                )
+            review[field] = [
+                public_id(
+                    value,
+                    f"session.reviews[{board_id!r}].{field}[{index}]",
+                )
+                for index, value in enumerate(values)
+            ]
+    return archived, tuple(dict.fromkeys(referenced))
+
+
+def workspace_card_public_id_references(
+    data: Mapping[str, Any],
+) -> tuple[UUID, ...]:
+    """Read stable card UUID references from the archived workspace shape."""
+    references: list[UUID] = []
+
+    def public_id(value: object, location: str) -> UUID:
+        if not isinstance(value, str):
+            raise ValueError(
+                f"archived Workspace card identity at {location} must be a UUID string"
+            )
+        try:
+            return UUID(value)
+        except ValueError as error:
+            raise ValueError(
+                f"archived Workspace card identity at {location} is invalid: {value!r}"
+            ) from error
+
+    boards = data.get("boards", [])
+    if not isinstance(boards, list):
+        raise ValueError("workspace boards must be an array")
+    for index, board in enumerate(boards):
+        if not isinstance(board, dict):
+            raise ValueError(f"workspace boards[{index}] must be an object")
+        source_card_id = board.get("sourceCardId")
+        if source_card_id is not None:
+            references.append(public_id(source_card_id, f"boards[{index}].sourceCardId"))
+
+    session = data.get("session", {})
+    if not isinstance(session, dict):
+        raise ValueError("workspace session must be an object")
+    reviews = session.get("reviews", {})
+    if not isinstance(reviews, dict):
+        raise ValueError("workspace session.reviews must be an object")
+    for board_id, review in reviews.items():
+        if not isinstance(review, dict):
+            raise ValueError(f"workspace review {board_id!r} must be an object")
+        for field in ("queue", "grindReviewedCardIds", "grindPendingCardIds"):
+            values = review.get(field, [])
+            if not isinstance(values, list):
+                raise ValueError(
+                    f"workspace review {board_id!r}.{field} must be an array"
+                )
+            references.extend(
+                public_id(
+                    value,
+                    f"session.reviews[{board_id!r}].{field}[{index}]",
+                )
+                for index, value in enumerate(values)
+            )
+    return tuple(references)
+
+
+def restore_workspace_card_ids(
+    data: dict[str, Any],
+    target_public_id_to_database_id: Mapping[UUID, int],
+) -> dict[str, Any]:
+    """Translate archived stable UUID strings into target tenant CardIds."""
+    restored = deepcopy(data)
+
+    def target_id(value: object, location: str) -> int:
+        if not isinstance(value, str):
+            raise ValueError(
+                f"archived Workspace card identity at {location} must be a UUID string"
+            )
+        try:
+            stable_id = UUID(value)
+        except ValueError as error:
+            raise ValueError(
+                f"archived Workspace card identity at {location} is invalid: {value!r}"
+            ) from error
+        target_id_value = target_public_id_to_database_id.get(stable_id)
+        if target_id_value is None:
+            raise ValueError(
+                f"workspace card {stable_id} referenced at {location} "
+                "is absent from the target tenant"
+            )
+        return target_id_value
+
+    boards = restored.get("boards", [])
+    if not isinstance(boards, list):
+        raise ValueError("workspace boards must be an array")
+    for index, board in enumerate(boards):
+        if not isinstance(board, dict):
+            raise ValueError(f"workspace boards[{index}] must be an object")
+        source_card_id = board.get("sourceCardId")
+        if source_card_id is not None:
+            board["sourceCardId"] = target_id(
+                source_card_id, f"boards[{index}].sourceCardId",
+            )
+
+    session = restored.get("session", {})
+    if not isinstance(session, dict):
+        raise ValueError("workspace session must be an object")
+    reviews = session.get("reviews", {})
+    if not isinstance(reviews, dict):
+        raise ValueError("workspace session.reviews must be an object")
+    for board_id, review in reviews.items():
+        if not isinstance(review, dict):
+            raise ValueError(f"workspace review {board_id!r} must be an object")
+        for field in ("queue", "grindReviewedCardIds", "grindPendingCardIds"):
+            values = review.get(field, [])
+            if not isinstance(values, list):
+                raise ValueError(
+                    f"workspace review {board_id!r}.{field} must be an array"
+                )
+            review[field] = [
+                target_id(
+                    value,
+                    f"session.reviews[{board_id!r}].{field}[{index}]",
+                )
+                for index, value in enumerate(values)
+            ]
+    return restored

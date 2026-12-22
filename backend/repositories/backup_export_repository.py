@@ -37,6 +37,9 @@ from domain.backup_archive import (
     PositionSnapshot,
     UnversionedSchemaIdentity,
     WorkspaceDocumentSnapshot,
+    WorkspaceUnitMetadata,
+    ACTIVE_WORKSPACE_DOCUMENT_KEY,
+    archive_workspace_card_ids,
 )
 
 
@@ -135,6 +138,10 @@ async def export_cards(
             source = DetachedRootSource(
                 kind="detached_root",
                 is_primary_source=row["is_primary_source"], created_at=row["created_at"],
+            )
+        if row["card_id"] in sources:
+            raise ValueError(
+                f"card {row['card_id']} has multiple card_source rows"
             )
         sources[row["card_id"]] = source
 
@@ -254,19 +261,35 @@ async def export_library(
 
 async def export_workspace(
     session: AsyncSession, user_id: int,
-) -> list[WorkspaceDocumentSnapshot]:
+) -> tuple[list[WorkspaceDocumentSnapshot], WorkspaceUnitMetadata]:
     rows = (await session.execute(
         select(documents.c.key, documents.c.data, documents.c.updated_at)
         .where(documents.c.user_id == user_id)
         .order_by(documents.c.key)
     )).mappings().all()
-    return [
-        WorkspaceDocumentSnapshot(
-            key=row["key"], data=row["data"], updated_at=row["updated_at"],
-        )
-        for row in rows
-    ]
+    identities = (await session.execute(
+        select(card.c.id, card.c.public_id)
+        .where(card.c.user_id == user_id)
+        .order_by(card.c.id)
+    )).all()
+    source_id_to_public_id = {
+        int(row.id): row.public_id for row in identities
+    }
 
+    snapshots: list[WorkspaceDocumentSnapshot] = []
+    referenced_public_ids = ()
+    for row in rows:
+        data = row["data"]
+        if row["key"] == ACTIVE_WORKSPACE_DOCUMENT_KEY:
+            data, referenced_public_ids = archive_workspace_card_ids(
+                data, source_id_to_public_id,
+            )
+        snapshots.append(WorkspaceDocumentSnapshot(
+            key=row["key"], data=data, updated_at=row["updated_at"],
+        ))
+    return snapshots, WorkspaceUnitMetadata(
+        card_public_ids=tuple(referenced_public_ids),
+    )
 
 async def stream_analysis(
     session: AsyncSession, user_id: int,
