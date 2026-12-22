@@ -42,6 +42,8 @@ jobs:
         run: npm ci
       - name: Verify generated Workspace document contract
         run: npm run contract:workspace-document:check
+      - name: Typecheck (includes Workspace CardId path parity)
+        run: npx vue-tsc -b
       - name: VM User Timing regression — vmThreads
         run: >-
           npx vitest run --project integration --pool=vmThreads
@@ -61,8 +63,6 @@ jobs:
         run: npm run test:run -- --project integration-vm-teardown
       - name: Full configured Vitest suite
         run: npm run test:run
-      - name: Typecheck
-        run: npx vue-tsc -b
       - name: Lint
         run: npx eslint .
       - name: Production build
