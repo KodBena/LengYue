@@ -59,6 +59,7 @@ from domain.backup_archive import (
 from repositories.backup_export_repository import (
     export_cards,
     export_library,
+    export_read_snapshot,
     export_workspace,
     schema_identity,
     stream_analysis,
@@ -169,19 +170,9 @@ async def export_archive(
     database = Database.from_uri(config.DATABASE_URI)
     try:
         async with database.session() as session:
-            async with session.begin():
-                if database.engine.dialect.name == "sqlite":
-                    # sqlite3's legacy transaction mode does not start a
-                    # physical transaction for SELECT. Issue BEGIN here,
-                    # inside this export only, so all unit reads share one
-                    # WAL snapshot without changing request/test behavior.
-                    await session.execute(text("BEGIN"))
-                elif database.engine.dialect.name == "postgresql":
-                    await session.connection(
-                        execution_options={"isolation_level": "REPEATABLE READ"}
-                    )
-                user_id = await _user_id(session, username)
-                backend_schema = await schema_identity(session)
+            async with export_read_snapshot(session) as snapshot:
+                user_id = await _user_id(snapshot, username)
+                backend_schema = await schema_identity(snapshot)
                 code_identity = source_build_identity(REPOSITORY_ROOT)
                 workspace_schema_version = (
                     current_workspace_schema_version(REPOSITORY_ROOT)
@@ -198,12 +189,12 @@ async def export_archive(
                 analysis_snapshots: list[AnalysisBundleSnapshot] = []
                 payload_entries: list[ArchiveEntry] = []
                 if "cards" in selected:
-                    cards, card_metadata = await export_cards(session, user_id)
+                    cards, card_metadata = await export_cards(snapshot, user_id)
                 if "library" in selected:
-                    library, library_metadata = await export_library(session, user_id)
+                    library, library_metadata = await export_library(snapshot, user_id)
                 if "workspace" in selected:
                     workspace, workspace_metadata = await export_workspace(
-                        session, user_id,
+                        snapshot, user_id,
                     )
                     active_document = next(
                         (
@@ -289,10 +280,10 @@ async def export_archive(
                             )
 
                         if "analysis" in selected:
-                            async for snapshot, payload in stream_analysis(
-                                session, user_id
+                            async for analysis_snapshot, payload in stream_analysis(
+                                snapshot, user_id
                             ):
-                                analysis_snapshots.append(snapshot)
+                                analysis_snapshots.append(analysis_snapshot)
                                 payload_entries.append(write_bytes(
                                     archive, "analysis", snapshot.payload_path,
                                     payload,

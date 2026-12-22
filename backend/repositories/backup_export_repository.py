@@ -9,7 +9,8 @@ License: Public Domain (The Unlicense)
 from __future__ import annotations
 
 from collections import defaultdict
-from typing import AsyncIterator
+from contextlib import asynccontextmanager
+from typing import AsyncIterator, NewType
 
 from sqlalchemy import inspect, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -57,7 +58,41 @@ def _position(
     )
 
 
-async def schema_identity(session: AsyncSession) -> BackendSchemaIdentity:
+ExportSnapshotSession = NewType("ExportSnapshotSession", AsyncSession)
+
+
+@asynccontextmanager
+async def export_read_snapshot(
+    session: AsyncSession,
+) -> AsyncIterator[ExportSnapshotSession]:
+    """Own the transaction that makes every export read one database snapshot.
+
+    SQLite's legacy sqlite3 transaction mode does not begin a physical
+    transaction for SELECT, so the exporter issues BEGIN explicitly. PostgreSQL
+    needs REPEATABLE READ before the first statement. Other dialects are refused
+    rather than silently exporting a sequence of statement-level snapshots.
+    """
+    bind = session.bind
+    if bind is None:
+        raise RuntimeError("backup export requires a session bound to one database")
+    dialect = bind.dialect.name
+    if dialect not in ("sqlite", "postgresql"):
+        raise RuntimeError(
+            "backup export snapshots are supported only for SQLite and PostgreSQL; "
+            f"got {dialect!r}"
+        )
+
+    async with session.begin():
+        if dialect == "sqlite":
+            await session.execute(text("BEGIN"))
+        else:
+            await session.connection(
+                execution_options={"isolation_level": "REPEATABLE READ"}
+            )
+        yield ExportSnapshotSession(session)
+
+
+async def schema_identity(session: ExportSnapshotSession) -> BackendSchemaIdentity:
     connection = await session.connection()
     exists = await connection.run_sync(
         lambda sync: inspect(sync).has_table("alembic_version")
@@ -87,7 +122,7 @@ async def schema_identity(session: AsyncSession) -> BackendSchemaIdentity:
 
 
 async def export_cards(
-    session: AsyncSession, user_id: int,
+    session: ExportSnapshotSession, user_id: int,
 ) -> tuple[list[CardSnapshot], CardsUnitMetadata]:
     position = normalized_position
     rows = (await session.execute(
@@ -213,7 +248,7 @@ async def export_cards(
 
 
 async def export_library(
-    session: AsyncSession, user_id: int,
+    session: ExportSnapshotSession, user_id: int,
 ) -> tuple[list[LibrarySnapshot], LibraryUnitMetadata]:
     position = normalized_position
     rows = (await session.execute(
@@ -270,7 +305,7 @@ async def export_library(
 
 
 async def export_workspace(
-    session: AsyncSession, user_id: int,
+    session: ExportSnapshotSession, user_id: int,
 ) -> tuple[list[WorkspaceDocumentSnapshot], WorkspaceUnitMetadata]:
     rows = (await session.execute(
         select(documents.c.key, documents.c.data, documents.c.updated_at)
@@ -302,7 +337,7 @@ async def export_workspace(
     )
 
 async def stream_analysis(
-    session: AsyncSession, user_id: int,
+    session: ExportSnapshotSession, user_id: int,
 ) -> AsyncIterator[tuple[AnalysisBundleSnapshot, bytes]]:
     result = await session.stream(
         select(
