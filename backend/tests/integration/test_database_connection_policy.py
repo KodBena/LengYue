@@ -1,6 +1,6 @@
 """backend/tests/integration/test_database_connection_policy.py
 
-SQLite connection-policy tests for application and migration boundaries.
+SQLite connection-policy tests for application and Alembic boundaries.
 
 License: Public Domain (The Unlicense)
 """
@@ -9,8 +9,9 @@ from __future__ import annotations
 import pytest
 
 from sqlalchemy import text
+from sqlalchemy.engine import Connection
 
-from core.database import Database, MIGRATION_SQLITE_POLICY
+from core.database import AlembicDatabase, Database
 
 pytestmark = pytest.mark.integration
 
@@ -30,15 +31,52 @@ async def test_application_sqlite_connections_enforce_foreign_keys():
         await database.dispose()
 
 
-async def test_alembic_sqlite_connection_uses_narrow_migration_repair_policy():
-    database = Database.from_uri(
-        "sqlite+aiosqlite:///:memory:",
-        sqlite_policy=MIGRATION_SQLITE_POLICY,
-    )
+async def test_alembic_fk_exemption_is_audited_and_rolled_back_before_commit(tmp_path):
+    uri = f"sqlite+aiosqlite:///{tmp_path / 'migration-fk-audit.db'}"
+    migration_database = AlembicDatabase.from_uri(uri)
+
+    def migration_with_invalid_reference(connection: Connection) -> None:
+        assert connection.exec_driver_sql(
+            "PRAGMA foreign_keys"
+        ).scalar_one() == 0
+        connection.exec_driver_sql(
+            "CREATE TABLE migration_fk_parent (id INTEGER PRIMARY KEY)"
+        )
+        connection.exec_driver_sql(
+            "CREATE TABLE migration_fk_child ("
+            "id INTEGER PRIMARY KEY, "
+            "parent_id INTEGER NOT NULL REFERENCES migration_fk_parent(id)"
+            ")"
+        )
+        connection.exec_driver_sql(
+            "INSERT INTO migration_fk_child (id, parent_id) VALUES (1, 999)"
+        )
+
     try:
-        assert await _foreign_keys_enabled(database) == 0
+        with pytest.raises(
+            RuntimeError,
+            match="foreign_key_check found unresolved references",
+        ):
+            await migration_database.run_alembic(migration_with_invalid_reference)
     finally:
-        await database.dispose()
+        await migration_database.dispose()
+
+    # The post-sequence audit failed inside the outer migration transaction.
+    # Its exception must roll back both the DDL and the invalid row.
+    application_database = Database.from_uri(uri)
+    try:
+        async with application_database.engine.connect() as connection:
+            table_count = await connection.scalar(
+                text(
+                    "SELECT COUNT(*) FROM sqlite_master "
+                    "WHERE type = 'table' AND name IN "
+                    "('migration_fk_parent', 'migration_fk_child')"
+                )
+            )
+            assert table_count == 0
+            assert await connection.scalar(text("PRAGMA foreign_keys")) == 1
+    finally:
+        await application_database.dispose()
 
 
 async def test_backup_can_begin_an_explicit_snapshot_without_global_begin_hooks():

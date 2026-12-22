@@ -281,14 +281,16 @@ every listed byte before restore begins.
   retain the driver's normal transaction policy. The main `cards.db` file
   is never copied while the application is live.
 - Application and integration-test SQLite connections enable foreign-key
-  enforcement centrally. Alembic alone uses a narrowly scoped migration
-  policy with FK enforcement disabled while revision 0006 rebuilds the
-  legacy `card_source` table. SQLite does not allow this PRAGMA to be
-  changed inside the migration transaction. Revision 0006 then reconciles
-  only the orphan edges covered by the pre-existing CASCADE/SET NULL
-  declarations, logs affected row counts, and runs `foreign_key_check`
-  across the whole database. Any unrelated remaining violation aborts
-  the upgrade with its table/row identifiers.
+  enforcement centrally through Database.from_uri(). Alembic uses a
+  separate AlembicDatabase boundary: SQLite FK enforcement is disabled
+  before its explicit outer transaction so batch table recreation can copy
+  legacy rows. The complete Alembic revision sequence then runs inside that
+  transaction, followed by a whole-database foreign_key_check before commit.
+  Any remaining violation aborts and rolls back the migration sequence with
+  the table, row identifier, referenced table, and FK ordinal. This check is
+  owned by the Alembic execution boundary, not by revision 0006, so future
+  revisions inherit it without having to remember to add their own check.
+  The exception cannot be selected through the application Database API.
 - Schema revision 0006 makes the source relationship constraint agree
   with the documented `ON DELETE SET NULL` lifecycle: a card may have
   at most one parent reference, and both references NULL represents a

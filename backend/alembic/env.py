@@ -34,7 +34,7 @@ from alembic import context
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from core.config import config as app_config  # noqa: E402
-from core.database import Database, MIGRATION_SQLITE_POLICY  # noqa: E402
+from core.database import AlembicDatabase  # noqa: E402
 from db.schema import metadata as target_metadata  # noqa: E402
 
 # Alembic Config object — values from alembic.ini, overridable via
@@ -71,7 +71,11 @@ def run_migrations_offline() -> None:
 
 
 def do_run_migrations(connection: Connection) -> None:
-    context.configure(connection=connection, target_metadata=target_metadata)
+    context.configure(
+        connection=connection,
+        target_metadata=target_metadata,
+        transaction_per_migration=False,
+    )
 
     with context.begin_transaction():
         context.run_migrations()
@@ -83,20 +87,12 @@ async def run_async_migrations() -> None:
     Alembic itself is sync; the async engine + ``run_sync`` bridge
     is the documented pattern for async setups.
     """
-    # Alembic alone uses the migration-repair policy on SQLite. Batch
-    # table recreation must copy legacy rows before revision 0006 can
-    # reconcile dangling references, and SQLite forbids toggling
-    # PRAGMA foreign_keys inside Alembic's transaction. Application and
-    # integration-test connections retain enforcement. Revision 0006
-    # performs the reconciliation plus foreign_key_check before startup
-    # returns to the enforcing policy.
-    database = Database.from_uri(
-        app_config.DATABASE_URI,
-        sqlite_policy=MIGRATION_SQLITE_POLICY,
-    )
+    # Alembic receives a distinct engine/API: SQLite FK enforcement is
+    # disabled only inside its transaction, and the complete migration
+    # sequence is audited before that transaction can commit.
+    database = AlembicDatabase.from_uri(app_config.DATABASE_URI)
     try:
-        async with database.engine.connect() as connection:
-            await connection.run_sync(do_run_migrations)
+        await database.run_alembic(do_run_migrations)
     finally:
         await database.dispose()
 

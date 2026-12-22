@@ -197,21 +197,6 @@ def _reconcile_declared_delete_actions(bind) -> None:
             f"sample edge IDs: {[row[0] for row in cross_tenant]}"
         )
 
-    # foreign_key_check covers the whole database. Do not silently hide
-    # unrelated pre-existing violations: fail closed with the table,
-    # rowid, referenced table, and FK ordinal so an operator can repair
-    # the affected relationship explicitly. The known card_source and
-    # card_tag violations above have already been reconciled.
-    if bind.dialect.name == "sqlite":
-        violations = bind.execute(text("PRAGMA foreign_key_check")).fetchmany(10)
-        if violations:
-            sample = [tuple(row) for row in violations]
-            raise RuntimeError(
-                "SQLite foreign_key_check found unresolved references after "
-                "0006's card-source reconciliation; each tuple is "
-                "(table, rowid, parent_table, fk_index). Sample: "
-                f"{sample}. Repair these unrelated references and retry."
-            )
 
 def upgrade() -> None:
     bind = op.get_bind()
