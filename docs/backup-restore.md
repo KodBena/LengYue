@@ -57,6 +57,14 @@ Restore all units included in the archive:
 python scripts/backup_restore.py restore /path/to/study-backup.zip
 ```
 
+A restore that intentionally accepts unmatched Library roots must say so
+explicitly:
+
+```bash
+python scripts/backup_restore.py restore /path/to/study-backup.zip \
+  --allow-detached-library-roots
+```
+
 When restoring an archive deliberately exported with a subset, the
 default restores every unit that the manifest marks as included. To
 restore only selected included units, repeat `--unit`:
@@ -94,20 +102,27 @@ important:
   parent cards and stable `game_source.client_game_id` references for
   library roots. Database-local integer primary keys are not serialized.
 - A card source is one of three typed states: a branch, a Library root,
-  or a detached root. If Cards is restored without the corresponding
-  Library unit (or without a matching Library source already present in
-  the target), that root becomes detached and no dangling foreign key is
-  created.
+  or a detached root. An archived Library root must resolve by stable
+  `client_game_id` against the selected Library unit or the target
+  tenant's existing Library. The default restore refuses before replacing
+  either unit when that identity is absent.
 - Select Cards and Library in the **same restore invocation** for the
   simplest full-fidelity recovery.
 - If separate invocations are required, restore **Library first, then
-  Cards**. The later Cards restore can bind its archived root references
-  to the already-restored games. Restoring Cards first without Library
-  targets detaches those roots; a later Library-only restore cannot infer
-  which detached cards used to point to which game.
+  Cards**. The later Cards restore binds its archived roots to the
+  already-restored games. Restoring Cards first without matching Library
+  targets now fails closed by default.
 - A Library-only restore rebinds existing card roots to restored games
-  with the same stable `client_game_id`; references without a matching
-  restored game become detached roots.
+  with the same stable `client_game_id`. If a replacement Library omits
+  a game that an existing card root references, restore refuses rather
+  than severing that relationship silently.
+- The explicit `--allow-detached-library-roots` override permits those
+  unmatched Library roots to become detached roots. The command reports
+  the affected card/game identities after commit. This is a deliberate
+  loss of lineage: a later Library-only restore cannot infer which
+  detached cards formerly referenced the omitted games. Already-detached
+  archive roots remain explicit detached roots and do not require this
+  override.
 - Referenced normalized positions are restored by content hash and
   canonical content. Existing matching positions are reused; a
   same-hash/different-content condition aborts the transaction.
@@ -160,9 +175,13 @@ frontend schema source is required.
 
 Before any selected-unit replacement begins, restore verifies archive
 integrity, unit completeness, stable identities, card-graph structure,
-workspace version metadata (when Workspace is selected), and the source
-code identity. It then reads the target database's Alembic revision and
-requires an exact match before executing any replacement writes. When
+and the Cards-to-Library root coverage required by the selected restore
+mode. An unmatched Library root is rejected unless
+`--allow-detached-library-roots` explicitly authorizes detachment.
+Restore also verifies Workspace version metadata (when Workspace is
+selected) and source code identity. It then reads the target database's
+Alembic revision and requires an exact match before executing any
+replacement writes. When
 Workspace is selected, the producing checkout's workspace schema
 version must also match the active workspace document's marker. Export
 also refuses to create a Workspace archive if that active document is
