@@ -19,6 +19,8 @@ from domain.backup_archive import (
 )
 from repositories.backup_restore_repository import (
     LibraryRootRestorePolicy,
+    PreserveExistingCards,
+    ReplaceCardsFromArchive,
     archive_library_root_references,
     build_library_root_restore_plan,
     preflight_archived_library_roots,
@@ -305,7 +307,7 @@ async def test_library_only_restore_requires_override_and_detaches_only_missing_
         user_id,
         incoming_library,
         LibraryUnitMetadata(next_game_ordinal=1),
-        existing_root_plan=plan,
+        card_mode=PreserveExistingCards(plan),
     )
 
     retained_game_pk_after = await async_session.scalar(
@@ -364,7 +366,7 @@ async def test_cards_and_library_restore_uses_replacement_library_identity_map(
         user_id,
         incoming_library,
         LibraryUnitMetadata(next_game_ordinal=1),
-        existing_root_plan=None,
+        card_mode=ReplaceCardsFromArchive(),
     )
     await restore_cards(
         async_session,
