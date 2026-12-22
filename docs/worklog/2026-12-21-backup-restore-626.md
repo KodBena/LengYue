@@ -488,3 +488,12 @@ When Cards and Library are both selected, the adapter now restores Library first
 - The full configured Vitest suite still fails on the same two previously classified main-branch baseline tests: `tests/integration/BoardTab-close-guard.test.ts` at line 204 (hover-lease release on unmount) and `tests/unit/engine/util.test.ts` at line 348 (fresh-board metadata expectation for `komi` and `RU`). This run reports **4,276 passed, 2 failed, 8 skipped** (4,286 total). Lint and production build were skipped after the full-suite failure. No unrelated test or implementation was changed.
 - **C2 compile-time parity gate: verified in CI. C2 overall: not maintainer-verified.** The compile-time check now proves the five declared paths exactly match CardId leaves in `ReturnType<typeof buildPersistencePayload>`, but the complete frontend workflow remains red on the two known baseline tests, and backend/local focused tests plus lint/build still require maintainer verification.
 - This addendum records CI evidence only; it does not discharge C2's focused/full backend or local frontend verification gate.
+
+
+### 2026-12-22 — C2 compile-time parity gate verified in CI
+
+- Frontend workflow run [#51010388268](https://github.com/KodBena/LengYue/actions/runs/51010388268), executing the code from C2 recursive-type guard commit `5fe2ddbe344221a490d5af39ccd9703b79fb3a04`, passed the generated Workspace-contract parity check and `vue-tsc -b`. This includes the new exact equality assertion between `ReturnType<typeof buildPersistencePayload>` CardId paths and the canonical generated path tuple; the path-local recursive-type guard also passed compiler instantiation.
+- The VM Threads, VM Forks, request-counter signal, and Intlify VM teardown steps all passed.
+- The full configured Vitest suite failed on the same two known baseline tests: `tests/integration/BoardTab-close-guard.test.ts` at line 204 and `tests/unit/engine/util.test.ts` at line 348. Run output: **4,276 passed, 2 failed, 8 skipped**. Lint and production build were skipped after the full-suite failure.
+- **C2 compile-time parity gate: verified in CI. C2 overall: still pending maintainer verification.** The compile-time schema/path contract is now enforced and has passed. The full frontend CI workflow remains red on the two unrelated baseline tests, and C2's focused/full backend tests plus local lint/build have not yet been reported.
+- This addendum supersedes the earlier "typecheck verification pending" status only for the CI typecheck/path-parity gate; the remaining C2 gates stay open.
