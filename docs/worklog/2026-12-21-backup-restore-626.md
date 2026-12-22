@@ -115,3 +115,11 @@ then `pytest` for the full backend suite. Keep PR #676 draft and #678 open until
 - Added the missing pytest import to backend/tests/integration/test_database_connection_policy.py; corrected only the expected ordered reference tuple in backend/tests/unit/domain/test_backup_archive.py from (17, 29, 29, 17) to (17, 17, 29, 29, 17). Retrofitted the required path/license source headers on the touched existing files.
 - Committed as 317424c8287db45fb7faca8524d3124fd2f4d9f8, parent cf24a1210a87333a6c16aedd2383d2cd37f6c17d; branch update was a normal fast-forward with an expected-head lease. Verified the PR now points to that commit and fetched the four changed files back from the committed ref.
 - **Tests not run.** The local clone still fails because DNS cannot resolve github.com; no assertion of green status is made. Focused command and full-suite command are listed in Resume here.
+
+### 2026-12-22 — carrying the latest -pr commits onto the unsquashed history
+
+- **Observation (GitHub activity log):** feat/626-versioned-backup-restore-pr was created at 22:31Z on 2026-12-21, after feat/626-versioned-backup-restore held 67 commits, and received the same content as four squashed commits before PR #676 was opened from it.
+- GitHub does not allow changing an open PR's head branch. The maintainer approved force-pushing the unsquashed history onto -pr instead.
+- Cherry-picked 317424c8 (now 6a2ede13) and 8c6b88b0 (now 89354df8) onto the unsquashed history without conflicts, and restored the executable bit in f669ed50. The tree at f669ed50 is identical to 8c6b88b0.
+- A push of a backup tag for 8c6b88b0 was refused with HTTP 403. The force-push to -pr has not been done at the time of this entry.
+- No tests were run.
