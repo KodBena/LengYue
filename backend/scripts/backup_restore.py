@@ -235,10 +235,13 @@ async def export_archive(
                     ) as archive:
                         if "cards" in selected:
                             entries = [
-                                write_jsonl(archive, "cards", ARCHIVE_LAYOUT.index_path("cards"), cards),
+                                write_jsonl(
+                                    archive, "cards", ARCHIVE_LAYOUT.index_path("cards"),
+                                    cards,
+                                ),
                                 write_json_record(
-                                    archive, "cards", ARCHIVE_LAYOUT.metadata_path("cards"),
-                                    card_metadata,
+                                    archive, "cards",
+                                    ARCHIVE_LAYOUT.metadata_path("cards"), card_metadata,
                                 ),
                             ]
                             unit_states["cards"] = IncludedUnit(
@@ -253,11 +256,12 @@ async def export_archive(
                         if "library" in selected:
                             entries = [
                                 write_jsonl(
-                                    archive, "library", ARCHIVE_LAYOUT.index_path("library"), library
+                                    archive, "library",
+                                    ARCHIVE_LAYOUT.index_path("library"), library,
                                 ),
                                 write_json_record(
-                                    archive, "library", ARCHIVE_LAYOUT.metadata_path("library"),
-                                    library_metadata,
+                                    archive, "library",
+                                    ARCHIVE_LAYOUT.metadata_path("library"), library_metadata,
                                 ),
                             ]
                             unit_states["library"] = IncludedUnit(
@@ -272,11 +276,13 @@ async def export_archive(
                         if "workspace" in selected:
                             entries = [
                                 write_jsonl(
-                                    archive, "workspace", ARCHIVE_LAYOUT.index_path("workspace"), workspace
+                                    archive, "workspace",
+                                    ARCHIVE_LAYOUT.index_path("workspace"), workspace,
                                 ),
                                 write_json_record(
                                     archive, "workspace",
-                                    ARCHIVE_LAYOUT.metadata_path("workspace"), workspace_metadata,
+                                    ARCHIVE_LAYOUT.metadata_path("workspace"),
+                                    workspace_metadata,
                                 ),
                             ]
                             unit_states["workspace"] = IncludedUnit(
@@ -326,9 +332,10 @@ async def export_archive(
                             workspace_schema_versions=_workspace_versions(workspace),
                             units=unit_states,
                         )
-                        archive.writestr(ARCHIVE_LAYOUT.manifest_path, manifest.model_dump_json(
-                            indent=2
-                        ))
+                        archive.writestr(
+                            ARCHIVE_LAYOUT.manifest_path,
+                            manifest.model_dump_json(indent=2),
+                        )
                     # Export is not complete until it satisfies the same
                     # archive limits and entry-closure rules as restore.
                     with zipfile.ZipFile(temporary, mode="r") as verifier:
@@ -393,14 +400,18 @@ def _load_selected_units(
             raise ValueError(f"archive does not include requested unit {name!r}")
         entries = {entry.path: entry for entry in state.entries}
         if name == "cards":
-            cards = read_jsonl(archive, ARCHIVE_LAYOUT.index_path("cards"), CardSnapshot)
+            cards = read_jsonl(
+                archive, ARCHIVE_LAYOUT.index_path("cards"), CardSnapshot,
+            )
             card_metadata = CardsUnitMetadata.model_validate_json(
                 archive.read(ARCHIVE_LAYOUT.metadata_path("cards"))
             )
             if len(cards) != state.record_count:
                 raise ValueError("Cards manifest count differs from cards.jsonl")
         elif name == "library":
-            library = read_jsonl(archive, ARCHIVE_LAYOUT.index_path("library"), LibrarySnapshot)
+            library = read_jsonl(
+                archive, ARCHIVE_LAYOUT.index_path("library"), LibrarySnapshot,
+            )
             library_metadata = LibraryUnitMetadata.model_validate_json(
                 archive.read(ARCHIVE_LAYOUT.metadata_path("library"))
             )
@@ -408,7 +419,8 @@ def _load_selected_units(
                 raise ValueError("Library manifest count differs from library.jsonl")
         elif name == "workspace":
             workspace = read_jsonl(
-                archive, ARCHIVE_LAYOUT.index_path("workspace"), WorkspaceDocumentSnapshot
+                archive, ARCHIVE_LAYOUT.index_path("workspace"),
+                WorkspaceDocumentSnapshot,
             )
             workspace_metadata = WorkspaceUnitMetadata.model_validate_json(
                 archive.read(ARCHIVE_LAYOUT.metadata_path("workspace"))

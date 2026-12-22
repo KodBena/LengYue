@@ -6,13 +6,11 @@ translate database-local identifiers into stable archive references.
 """
 from __future__ import annotations
 
-from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import datetime
 import hashlib
 from pathlib import PurePosixPath
-from types import MappingProxyType
-from typing import Any, Annotated, Final, Literal, Union, get_args, overload
+from typing import Any, Annotated, Final, Literal, Union, overload
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
@@ -29,6 +27,13 @@ class RecordAndMetadataArchiveUnitLayout:
     index_path: str
     metadata_path: str
 
+    def required_paths(self) -> frozenset[str]:
+        return frozenset((self.index_path, self.metadata_path))
+
+    def validate_entry_path(self, unit: str, path: str) -> None:
+        if path not in self.required_paths():
+            raise ValueError(f"unexpected {unit} archive path: {path}")
+
 
 @dataclass(frozen=True, slots=True)
 class IndexedPayloadArchiveUnitLayout:
@@ -37,6 +42,21 @@ class IndexedPayloadArchiveUnitLayout:
     index_path: str
     payload_directory: str
     payload_suffix: str
+
+    def __post_init__(self) -> None:
+        directory = PurePosixPath(self.payload_directory)
+        if directory.is_absolute() or not directory.parts or any(
+            part in {"", ".", ".."} for part in directory.parts
+        ):
+            raise ValueError(
+                f"analysis payload directory is unsafe: {self.payload_directory!r}"
+            )
+        if (
+            not self.payload_suffix
+            or "/" in self.payload_suffix
+            or "\\" in self.payload_suffix
+        ):
+            raise ValueError("analysis payload suffix must be a non-empty filename suffix")
 
     def payload_path(self, board_id: UUID) -> str:
         return f"{self.payload_directory}/{board_id}{self.payload_suffix}"
@@ -47,35 +67,46 @@ class IndexedPayloadArchiveUnitLayout:
             return None
         return path[len(prefix):-len(self.payload_suffix)]
 
+    def required_paths(self) -> frozenset[str]:
+        return frozenset((self.index_path,))
 
-ArchiveUnitLayout = (
-    RecordAndMetadataArchiveUnitLayout | IndexedPayloadArchiveUnitLayout
-)
+    def validate_entry_path(self, path: str) -> None:
+        if path == self.index_path:
+            return
+        candidate = self.payload_candidate(path)
+        if candidate is None:
+            raise ValueError(f"unexpected analysis archive path: {path}")
+        try:
+            UUID(candidate)
+        except ValueError as error:
+            raise ValueError(f"invalid analysis payload path: {path}") from error
 
 
 @dataclass(frozen=True, slots=True)
 class ArchiveLayoutContract:
-    """The sole authority for the version-1 ZIP entry layout."""
+    """The sole authority for the version-1 ZIP entry layout.
+
+    Each unit has a dedicated field, so fixed-entry units cannot be paired
+    with the indexed-payload layout or vice versa.
+    """
 
     manifest_path: str
-    unit_layouts: Mapping[UnitName, ArchiveUnitLayout]
+    cards: RecordAndMetadataArchiveUnitLayout
+    library: RecordAndMetadataArchiveUnitLayout
+    workspace: RecordAndMetadataArchiveUnitLayout
+    analysis: IndexedPayloadArchiveUnitLayout
 
     def __post_init__(self) -> None:
-        copied_layouts = MappingProxyType(dict(self.unit_layouts))
-        object.__setattr__(self, "unit_layouts", copied_layouts)
-
-        expected_units = frozenset(get_args(UnitName))
-        if frozenset(copied_layouts) != expected_units:
-            raise ValueError(
-                "archive layout must declare every persistence unit; "
-                f"expected={sorted(expected_units)}, actual={sorted(copied_layouts)}"
-            )
-
-        fixed_paths = [self.manifest_path]
-        for layout in copied_layouts.values():
-            fixed_paths.append(layout.index_path)
-            if isinstance(layout, RecordAndMetadataArchiveUnitLayout):
-                fixed_paths.append(layout.metadata_path)
+        fixed_paths = [
+            self.manifest_path,
+            self.cards.index_path,
+            self.cards.metadata_path,
+            self.library.index_path,
+            self.library.metadata_path,
+            self.workspace.index_path,
+            self.workspace.metadata_path,
+            self.analysis.index_path,
+        ]
         if len(fixed_paths) != len(set(fixed_paths)):
             raise ValueError("archive layout contains duplicate fixed entry paths")
 
@@ -87,7 +118,13 @@ class ArchiveLayoutContract:
                 raise ValueError(f"archive layout contains unsafe path: {path!r}")
 
     def index_path(self, unit: UnitName) -> str:
-        return self.unit_layouts[unit].index_path
+        if unit == "cards":
+            return self.cards.index_path
+        if unit == "library":
+            return self.library.index_path
+        if unit == "workspace":
+            return self.workspace.index_path
+        return self.analysis.index_path
 
     @overload
     def metadata_path(
@@ -101,64 +138,57 @@ class ArchiveLayoutContract:
     def metadata_path(self, unit: UnitName) -> str | None: ...
 
     def metadata_path(self, unit: UnitName) -> str | None:
-        layout = self.unit_layouts[unit]
-        if isinstance(layout, RecordAndMetadataArchiveUnitLayout):
-            return layout.metadata_path
+        if unit == "cards":
+            return self.cards.metadata_path
+        if unit == "library":
+            return self.library.metadata_path
+        if unit == "workspace":
+            return self.workspace.metadata_path
         return None
 
     def required_paths(self, unit: UnitName) -> frozenset[str]:
-        layout = self.unit_layouts[unit]
-        if isinstance(layout, RecordAndMetadataArchiveUnitLayout):
-            return frozenset((layout.index_path, layout.metadata_path))
-        return frozenset((layout.index_path,))
+        if unit == "cards":
+            return self.cards.required_paths()
+        if unit == "library":
+            return self.library.required_paths()
+        if unit == "workspace":
+            return self.workspace.required_paths()
+        return self.analysis.required_paths()
 
     def validate_entry_path(self, unit: UnitName, path: str) -> None:
-        layout = self.unit_layouts[unit]
-        if isinstance(layout, RecordAndMetadataArchiveUnitLayout):
-            if path not in {layout.index_path, layout.metadata_path}:
-                raise ValueError(f"unexpected {unit} archive path: {path}")
-            return
-
-        if path == layout.index_path:
-            return
-        candidate = layout.payload_candidate(path)
-        if candidate is None:
-            raise ValueError(f"unexpected {unit} archive path: {path}")
-        try:
-            UUID(candidate)
-        except ValueError as error:
-            raise ValueError(f"invalid analysis payload path: {path}") from error
+        if unit == "cards":
+            self.cards.validate_entry_path(unit, path)
+        elif unit == "library":
+            self.library.validate_entry_path(unit, path)
+        elif unit == "workspace":
+            self.workspace.validate_entry_path(unit, path)
+        else:
+            self.analysis.validate_entry_path(path)
 
     def analysis_payload_path(self, board_id: UUID) -> str:
-        layout = self.unit_layouts["analysis"]
-        if not isinstance(layout, IndexedPayloadArchiveUnitLayout):
-            raise TypeError("analysis archive layout must use indexed payloads")
-        return layout.payload_path(board_id)
+        return self.analysis.payload_path(board_id)
 
 
 ARCHIVE_LAYOUT: Final[ArchiveLayoutContract] = ArchiveLayoutContract(
     manifest_path="manifest.json",
-    unit_layouts={
-        "cards": RecordAndMetadataArchiveUnitLayout(
-            index_path="units/cards.jsonl",
-            metadata_path="units/cards-metadata.json",
-        ),
-        "library": RecordAndMetadataArchiveUnitLayout(
-            index_path="units/library.jsonl",
-            metadata_path="units/library-metadata.json",
-        ),
-        "workspace": RecordAndMetadataArchiveUnitLayout(
-            index_path="units/workspace.jsonl",
-            metadata_path="units/workspace-metadata.json",
-        ),
-        "analysis": IndexedPayloadArchiveUnitLayout(
-            index_path="units/analysis/index.jsonl",
-            payload_directory="units/analysis",
-            payload_suffix=".bin",
-        ),
-    },
+    cards=RecordAndMetadataArchiveUnitLayout(
+        index_path="units/cards.jsonl",
+        metadata_path="units/cards-metadata.json",
+    ),
+    library=RecordAndMetadataArchiveUnitLayout(
+        index_path="units/library.jsonl",
+        metadata_path="units/library-metadata.json",
+    ),
+    workspace=RecordAndMetadataArchiveUnitLayout(
+        index_path="units/workspace.jsonl",
+        metadata_path="units/workspace-metadata.json",
+    ),
+    analysis=IndexedPayloadArchiveUnitLayout(
+        index_path="units/analysis/index.jsonl",
+        payload_directory="units/analysis",
+        payload_suffix=".bin",
+    ),
 )
-
 
 class ArchiveModel(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)

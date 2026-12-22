@@ -97,7 +97,10 @@ def test_archive_layout_contract_pins_the_version_one_wire_format():
     assert ARCHIVE_LAYOUT.index_path("library") == "units/library.jsonl"
     assert ARCHIVE_LAYOUT.metadata_path("library") == "units/library-metadata.json"
     assert ARCHIVE_LAYOUT.index_path("workspace") == "units/workspace.jsonl"
-    assert ARCHIVE_LAYOUT.metadata_path("workspace") == "units/workspace-metadata.json"
+    assert (
+        ARCHIVE_LAYOUT.metadata_path("workspace")
+        == "units/workspace-metadata.json"
+    )
     assert ARCHIVE_LAYOUT.index_path("analysis") == "units/analysis/index.jsonl"
     assert ARCHIVE_LAYOUT.required_paths("cards") == frozenset({
         "units/cards.jsonl", "units/cards-metadata.json",
