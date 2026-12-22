@@ -4,7 +4,6 @@ from __future__ import annotations
 import hashlib
 import json
 import os
-import re
 import subprocess
 import zipfile
 from pathlib import Path
@@ -23,6 +22,13 @@ from domain.backup_archive import (
     IncludedUnit,
     UnknownBuildIdentity,
     UnitName,
+)
+from domain.workspace_schema_version import (
+    WorkspaceSchemaVersion,
+    WorkspaceSchemaVersionError,
+    parse_workspace_schema_version,
+    parse_workspace_schema_version_literal,
+    workspace_schema_version_source_path,
 )
 
 T = TypeVar("T", bound=BaseModel)
@@ -87,32 +93,34 @@ def source_build_identity(repository_root: Path) -> BuildIdentity:
     return _environment_build_identity()
 
 
-def current_workspace_schema_version(repository_root: Path) -> int:
-    """Read source version, cross-checking any immutable image build value."""
-    path = repository_root / "frontend" / "src" / "store" / "migrations.ts"
-    source_version: int | None = None
+def current_workspace_schema_version(
+    repository_root: Path,
+) -> WorkspaceSchemaVersion:
+    """Read the canonical source version and cross-check immutable image data."""
+    path = workspace_schema_version_source_path(repository_root)
+    source_version: WorkspaceSchemaVersion | None = None
     if path.is_file():
-        content = path.read_text(encoding="utf-8")
-        match = re.search(
-            r"CURRENT_SCHEMA_VERSION\s*(?::\s*[A-Za-z0-9_<>, ]+)?\s*=\s*(\d+)",
-            content,
-        )
-        if match is None:
-            raise RuntimeError(f"cannot identify CURRENT_SCHEMA_VERSION in {path}")
-        source_version = int(match.group(1))
+        try:
+            source_version = parse_workspace_schema_version(
+                path.read_text(encoding="utf-8"),
+                source_name=str(path),
+            )
+        except (OSError, UnicodeError, WorkspaceSchemaVersionError) as error:
+            raise RuntimeError(
+                f"cannot identify CURRENT_SCHEMA_VERSION in {path}: {error}"
+            ) from error
 
     embedded = os.environ.get("LENGYUE_WORKSPACE_SCHEMA_VERSION")
-    if embedded:
+    if embedded is not None:
         try:
-            embedded_version = int(embedded)
-        except ValueError as error:
+            embedded_version = parse_workspace_schema_version_literal(
+                embedded,
+                source_name="LENGYUE_WORKSPACE_SCHEMA_VERSION",
+            )
+        except WorkspaceSchemaVersionError as error:
             raise RuntimeError(
                 "LENGYUE_WORKSPACE_SCHEMA_VERSION must be a positive integer"
             ) from error
-        if embedded_version < 1:
-            raise RuntimeError(
-                "LENGYUE_WORKSPACE_SCHEMA_VERSION must be a positive integer"
-            )
         if source_version is not None and source_version != embedded_version:
             raise RuntimeError(
                 "embedded workspace schema version differs from source: "
@@ -127,7 +135,6 @@ def current_workspace_schema_version(repository_root: Path) -> int:
         "must be rebuilt through scripts/docker-compose-with-build-identity.sh "
         "so its immutable workspace schema version is embedded"
     )
-
 
 def write_jsonl(
     archive: zipfile.ZipFile,

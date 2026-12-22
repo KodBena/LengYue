@@ -15,8 +15,13 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from domain.workspace_schema_version import WorkspaceSchemaVersion
+
 
 UnitName = Literal["cards", "library", "workspace", "analysis"]
+PositiveWorkspaceSchemaVersion = Annotated[
+    WorkspaceSchemaVersion, Field(strict=True, ge=1),
+]
 
 
 @dataclass(frozen=True, slots=True)
@@ -306,8 +311,8 @@ class BackupManifest(ArchiveModel):
     created_at: datetime
     source_code: BuildIdentity
     backend_schema: BackendSchemaIdentity
-    workspace_code_schema_version: int | None = Field(default=None, ge=1)
-    workspace_schema_versions: dict[str, int | None]
+    workspace_code_schema_version: PositiveWorkspaceSchemaVersion | None = None
+    workspace_schema_versions: dict[str, PositiveWorkspaceSchemaVersion | None]
     units: dict[UnitName, UnitState]
 
     @model_validator(mode="after")
@@ -336,12 +341,6 @@ class BackupManifest(ArchiveModel):
                 raise ValueError(
                     "excluded Workspace must not declare document schema versions"
                 )
-
-        if any(
-            version is not None and version < 1
-            for version in self.workspace_schema_versions.values()
-        ):
-            raise ValueError("workspace document schema versions must be positive")
 
         for name, state in self.units.items():
             if isinstance(state, IncludedUnit):

@@ -54,6 +54,11 @@ from domain.backup_archive import (
     WorkspaceDocumentSnapshot,
     WorkspaceUnitMetadata,
 )
+from domain.workspace_schema_version import (
+    WorkspaceSchemaVersion,
+    workspace_schema_version,
+    workspace_schema_version_source_path,
+)
 from domain.backup_restore import (
     LoadedAnalysisUnit,
     LoadedArchiveUnits,
@@ -105,7 +110,7 @@ ALL_UNITS: tuple[UnitName, ...] = ("cards", "library", "workspace", "analysis")
 BACKEND_REPOSITORY_ROOT = BACKEND_ROOT.parent
 REPOSITORY_ROOT = (
     BACKEND_REPOSITORY_ROOT
-    if (BACKEND_REPOSITORY_ROOT / "frontend" / "src" / "store" / "migrations.ts").is_file()
+    if workspace_schema_version_source_path(BACKEND_REPOSITORY_ROOT).is_file()
     else BACKEND_ROOT
 )
 
@@ -141,11 +146,18 @@ async def _user_id(session: AsyncSession, username: str) -> int:
 
 def _workspace_versions(
     documents: Iterable[WorkspaceDocumentSnapshot],
-) -> dict[str, int | None]:
-    versions: dict[str, int | None] = {}
+) -> dict[str, WorkspaceSchemaVersion | None]:
+    versions: dict[str, WorkspaceSchemaVersion | None] = {}
     for document in documents:
         value = document.data.get("schemaVersion")
-        versions[document.key] = value if type(value) is int else None
+        versions[document.key] = (
+            workspace_schema_version(
+                value,
+                source_name=f"Workspace document {document.key!r} schemaVersion",
+            )
+            if type(value) is int
+            else None
+        )
     return versions
 
 

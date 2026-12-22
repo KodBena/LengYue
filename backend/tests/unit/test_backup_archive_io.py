@@ -20,6 +20,7 @@ from domain.backup_archive import (
 )
 from scripts.backup_archive_io import (
     _environment_build_identity,
+    current_workspace_schema_version,
     verify_archive,
     write_json_record,
     write_jsonl,
@@ -129,3 +130,70 @@ def test_malformed_embedded_docker_identity_degrades_to_unknown(monkeypatch):
 
     assert isinstance(identity, UnknownBuildIdentity)
     assert "malformed" in identity.reason
+
+
+
+def _write_workspace_schema_source(repository_root, declaration: str) -> None:
+    path = (
+        repository_root
+        / "frontend"
+        / "src"
+        / "store"
+        / "migrations.ts"
+    )
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(declaration, encoding="utf-8")
+
+
+def test_current_workspace_schema_version_uses_the_canonical_source_parser(
+    tmp_path, monkeypatch,
+):
+    monkeypatch.delenv("LENGYUE_WORKSPACE_SCHEMA_VERSION", raising=False)
+    _write_workspace_schema_source(
+        tmp_path,
+        "export const CURRENT_SCHEMA_VERSION: number = 86; // current",
+    )
+
+    assert current_workspace_schema_version(tmp_path) == 86
+
+
+def test_current_workspace_schema_version_accepts_matching_embedded_identity(
+    tmp_path, monkeypatch,
+):
+    monkeypatch.setenv("LENGYUE_WORKSPACE_SCHEMA_VERSION", "86")
+    _write_workspace_schema_source(
+        tmp_path,
+        "export const CURRENT_SCHEMA_VERSION = 86;\n",
+    )
+
+    assert current_workspace_schema_version(tmp_path) == 86
+
+
+def test_current_workspace_schema_version_rejects_source_embedded_drift(
+    tmp_path, monkeypatch,
+):
+    monkeypatch.setenv("LENGYUE_WORKSPACE_SCHEMA_VERSION", "87")
+    _write_workspace_schema_source(
+        tmp_path,
+        "export const CURRENT_SCHEMA_VERSION = 86;\n",
+    )
+
+    with pytest.raises(RuntimeError, match="differs from source"):
+        current_workspace_schema_version(tmp_path)
+
+
+def test_current_workspace_schema_version_uses_embedded_value_without_source(
+    tmp_path, monkeypatch,
+):
+    monkeypatch.setenv("LENGYUE_WORKSPACE_SCHEMA_VERSION", "86")
+
+    assert current_workspace_schema_version(tmp_path) == 86
+
+
+def test_current_workspace_schema_version_rejects_empty_embedded_value(
+    tmp_path, monkeypatch,
+):
+    monkeypatch.setenv("LENGYUE_WORKSPACE_SCHEMA_VERSION", "")
+
+    with pytest.raises(RuntimeError, match="positive integer"):
+        current_workspace_schema_version(tmp_path)

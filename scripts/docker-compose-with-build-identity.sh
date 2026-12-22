@@ -28,15 +28,10 @@ else
   dirty="true"
 fi
 
+# The Python domain parser owns the accepted TypeScript declaration grammar.
 workspace_schema="$(
-  sed -nE \
-    's/^[[:space:]]*export const CURRENT_SCHEMA_VERSION[[:space:]]*=[[:space:]]*([0-9]+);.*$/\1/p' \
-    "$repo_root/frontend/src/store/migrations.ts"
+  python3 "$repo_root/backend/scripts/read_workspace_schema_version.py"
 )"
-if [[ ! "$workspace_schema" =~ ^[1-9][0-9]*$ ]]; then
-  printf 'Unable to determine frontend CURRENT_SCHEMA_VERSION.\n' >&2
-  exit 1
-fi
 
 export LENGYUE_BUILD_KIND="$kind"
 export LENGYUE_BUILD_COMMIT="$commit"

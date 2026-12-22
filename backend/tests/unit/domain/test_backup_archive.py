@@ -251,3 +251,40 @@ def test_workspace_metadata_rejects_duplicate_card_public_ids():
     public_id = uuid4()
     with pytest.raises(ValidationError, match="duplicate"):
         WorkspaceUnitMetadata(card_public_ids=(public_id, public_id))
+
+
+
+def test_manifest_workspace_schema_versions_are_strict_positive_integers():
+    units = {
+        "cards": ExcludedUnit(state="excluded", reason="not-selected"),
+        "library": ExcludedUnit(state="excluded", reason="not-selected"),
+        "workspace": IncludedUnit(
+            state="included",
+            record_count=0,
+            entries=(
+                _entry("workspace", "units/workspace.jsonl", 0),
+                _entry("workspace", "units/workspace-metadata.json", 1),
+            ),
+        ),
+        "analysis": ExcludedUnit(state="excluded", reason="not-selected"),
+    }
+    manifest = _manifest(units)
+    manifest["workspace_code_schema_version"] = 86
+    manifest["workspace_schema_versions"] = {"user_workspace_01": 86}
+
+    validated = BackupManifest.model_validate(manifest)
+
+    assert validated.workspace_code_schema_version == 86
+    assert validated.workspace_schema_versions == {"user_workspace_01": 86}
+
+    for invalid in (0, -1, True, 86.0, "86"):
+        with pytest.raises(ValidationError):
+            BackupManifest.model_validate({
+                **manifest,
+                "workspace_code_schema_version": invalid,
+            })
+        with pytest.raises(ValidationError):
+            BackupManifest.model_validate({
+                **manifest,
+                "workspace_schema_versions": {"user_workspace_01": invalid},
+            })
