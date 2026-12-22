@@ -8,7 +8,7 @@
 
 ## Resume here
 
-PR #676 implements issue #626's tenant-scoped, versioned backup/restore contract over Cards, Library, Workspace documents, and Analysis bundles. Delivery remains subsection-by-subsection against the PR review concordance. **Sections A, B1, B2, B3, and B4 are maintainer-verified. B5 is implemented and awaits maintainer test verification; B6–B7 and C–G remain open.**
+PR #676 implements issue #626's tenant-scoped, versioned backup/restore contract over Cards, Library, Workspace documents, and Analysis bundles. Delivery remains subsection-by-subsection against the PR review concordance. **Sections A, B1, B2, B3, B4, and B5 are maintainer-verified. B6 is the current isolated subsection; B7 and C–G remain open.**
 
 The archive is tenant-scoped and excludes credentials, other tenants' rows, global tag counters, unrelated shared data, and browser authentication material. Shared normalized positions and tag definitions are resolved by content hash / tag name. Restore is transactional for all selected units, leaves unselected units untouched, and never invokes backend or frontend migrations.
 
@@ -318,3 +318,12 @@ When Cards and Library are both selected, the adapter now restores Library first
   pytest
   ```
   Report results against the current PR head. B5 is not discharged until the focused command and full backend suite pass.
+
+
+### 2026-12-22 — B5 maintainer verification
+
+- The maintainer reports that the focused restore/export snapshot and SQLite connection-policy integration command passed against PR head `a64940abec344089fb94b5cc56fde6044bdf5cee`.
+- The full backend suite also passed against that head and returned to the established baseline: **1 xfail and 4 warnings**, with no new failures. The xfail is expected and the four warnings are the already-classified baseline; no warning cleanup was folded into B5.
+- **B5 verification gate satisfied.** The independent-writer restore regression and the B3 export snapshot regressions are reported passing. The repository has no backend CI workflow; this is the maintainer's local execution record.
+- The B5 implementation entry's earlier pending-verification line records the state at authoring time. This dated addendum supersedes that status without rewriting the point-in-time record.
+- B6 is now the next isolated subsection: make the single CardId-bearing Workspace document invariant explicit at the SyncService owner and add a check that rejects new frontend document keys until their CardId ownership is classified. B7 and C–G remain outside this work unit.
