@@ -584,7 +584,7 @@ async def restore_library(
             (item.client_game_id for item in snapshots),
         )
     elif isinstance(card_mode, ReplaceCardsFromArchive):
-        existing_root_plan = None
+        pass
     else:
         raise TypeError(f"unhandled Library restore card mode: {type(card_mode).__name__}")
 
