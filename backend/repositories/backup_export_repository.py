@@ -121,6 +121,13 @@ async def schema_identity(session: AsyncSession) -> BackendSchemaIdentity:
     )
 
 
+async def export_schema_identity(
+    session: ExportSnapshotSession,
+) -> BackendSchemaIdentity:
+    """Read schema identity through the export snapshot capability."""
+    return await schema_identity(session)
+
+
 async def export_cards(
     session: ExportSnapshotSession, user_id: int,
 ) -> tuple[list[CardSnapshot], CardsUnitMetadata]:

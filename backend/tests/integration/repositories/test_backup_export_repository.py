@@ -24,7 +24,7 @@ from domain.backup_archive import AlembicSchemaIdentity, UnversionedSchemaIdenti
 from repositories.backup_export_repository import (
     export_cards,
     export_read_snapshot,
-    schema_identity,
+    export_schema_identity,
 )
 from tests.helpers import TreeBuilder
 
@@ -35,7 +35,7 @@ async def test_schema_identity_is_unversioned_when_version_table_is_absent(
     async_session: AsyncSession,
 ) -> None:
     async with export_read_snapshot(async_session) as snapshot:
-        identity = await schema_identity(snapshot)
+        identity = await export_schema_identity(snapshot)
 
     assert identity == UnversionedSchemaIdentity(
         kind="unversioned",
@@ -53,7 +53,7 @@ async def test_schema_identity_is_unversioned_when_version_table_is_empty(
                 "(version_num VARCHAR(32) NOT NULL)"
             )
         )
-        identity = await schema_identity(snapshot)
+        identity = await export_schema_identity(snapshot)
 
     assert identity == UnversionedSchemaIdentity(
         kind="unversioned",
@@ -79,7 +79,7 @@ async def test_schema_identity_returns_the_single_alembic_revision(
             ),
             {"revision": revision},
         )
-        identity = await schema_identity(snapshot)
+        identity = await export_schema_identity(snapshot)
 
     assert identity == AlembicSchemaIdentity(
         kind="alembic",
@@ -110,6 +110,18 @@ async def test_export_cards_keeps_one_wal_snapshot_across_independent_writer_com
                         next_game_ordinal=1,
                     )
                 )
+                await seed.execute(
+                    text(
+                        "CREATE TABLE alembic_version "
+                        "(version_num VARCHAR(32) NOT NULL)"
+                    )
+                )
+                await seed.execute(
+                    text(
+                        "INSERT INTO alembic_version (version_num) "
+                        "VALUES ('0006_detached_card_roots')"
+                    )
+                )
 
         # Warm the independent writer engine before the export pins its WAL
         # snapshot. This also proves both engines point at the same WAL file.
@@ -119,17 +131,14 @@ async def test_export_cards_keeps_one_wal_snapshot_across_independent_writer_com
 
         async with export_database.session() as reader:
             async with export_read_snapshot(reader) as snapshot:
-                visible_card_ids = (
-                    await snapshot.scalars(
-                        select(card.c.id)
-                        .where(card.c.user_id == 1)
-                        .order_by(card.c.id)
-                    )
-                ).all()
-                assert visible_card_ids == [card_ids["root"]]
+                backend_schema = await export_schema_identity(snapshot)
+                assert backend_schema == AlembicSchemaIdentity(
+                    kind="alembic",
+                    revision="0006_detached_card_roots",
+                )
 
                 # A physically independent connection commits after the
-                # export's first read but before export_cards reads tags.
+                # export's schema-identity reads but before export_cards reads tags.
                 async with writer_database.session() as writer:
                     async with writer.begin():
                         tag_id = await writer.scalar(

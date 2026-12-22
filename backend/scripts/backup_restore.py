@@ -60,6 +60,7 @@ from repositories.backup_export_repository import (
     export_cards,
     export_library,
     export_read_snapshot,
+    export_schema_identity,
     export_workspace,
     schema_identity,
     stream_analysis,
@@ -172,7 +173,7 @@ async def export_archive(
         async with database.session() as session:
             async with export_read_snapshot(session) as snapshot:
                 user_id = await _user_id(snapshot, username)
-                backend_schema = await schema_identity(snapshot)
+                backend_schema = await export_schema_identity(snapshot)
                 code_identity = source_build_identity(REPOSITORY_ROOT)
                 workspace_schema_version = (
                     current_workspace_schema_version(REPOSITORY_ROOT)
