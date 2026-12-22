@@ -7,6 +7,7 @@ License: Public Domain (The Unlicense)
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from uuid import UUID, uuid4
 
 import pytest
@@ -182,8 +183,9 @@ async def _source_state(
 
 
 def test_library_root_restore_plan_has_no_unvalidated_public_constructor() -> None:
+    constructor: Callable[..., object] = LibraryRootRestorePlan
     with pytest.raises(TypeError):
-        LibraryRootRestorePlan(dispositions={})  # type: ignore[call-arg]
+        constructor(dispositions={})
 
 
 async def test_cards_only_restore_refuses_missing_library_root_before_delete(
