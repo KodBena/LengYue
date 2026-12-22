@@ -27,6 +27,7 @@ from domain.backup_archive import (
     AlembicSchemaIdentity,
     BackendSchemaIdentity,
     BranchSource,
+    CardIdentityReference,
     CardSourceSnapshot,
     CardSnapshot,
     CardsUnitMetadata,
@@ -37,6 +38,7 @@ from domain.backup_archive import (
     PositionSnapshot,
     UnversionedSchemaIdentity,
     WorkspaceDocumentSnapshot,
+    WorkspaceUnitMetadata,
 )
 
 
@@ -136,6 +138,10 @@ async def export_cards(
                 kind="detached_root",
                 is_primary_source=row["is_primary_source"], created_at=row["created_at"],
             )
+        if row["card_id"] in sources:
+            raise ValueError(
+                f"card {row['card_id']} has multiple card_source rows"
+            )
         sources[row["card_id"]] = source
 
     tags_by_card: dict[int, list[str]] = defaultdict(list)
@@ -163,6 +169,7 @@ async def export_cards(
         if source is None:
             raise ValueError(f"card {row['id']} has no card_source row")
         snapshots.append(CardSnapshot(
+            source_database_id=row["id"],
             public_id=row["public_id"],
             num_moves=row["num_moves"], alpha=row["alpha"], beta=row["beta"],
             t=row["t"], last_reviewed_at=row["last_reviewed_at"],
@@ -254,18 +261,32 @@ async def export_library(
 
 async def export_workspace(
     session: AsyncSession, user_id: int,
-) -> list[WorkspaceDocumentSnapshot]:
+) -> tuple[list[WorkspaceDocumentSnapshot], WorkspaceUnitMetadata]:
     rows = (await session.execute(
         select(documents.c.key, documents.c.data, documents.c.updated_at)
         .where(documents.c.user_id == user_id)
         .order_by(documents.c.key)
     )).mappings().all()
-    return [
+    snapshots = [
         WorkspaceDocumentSnapshot(
             key=row["key"], data=row["data"], updated_at=row["updated_at"],
         )
         for row in rows
     ]
+    identities = (await session.execute(
+        select(card.c.id, card.c.public_id)
+        .where(card.c.user_id == user_id)
+        .order_by(card.c.id)
+    )).all()
+    return snapshots, WorkspaceUnitMetadata(
+        card_identities=tuple(
+            CardIdentityReference(
+                source_database_id=row.id,
+                public_id=row.public_id,
+            )
+            for row in identities
+        ),
+    )
 
 
 async def stream_analysis(
