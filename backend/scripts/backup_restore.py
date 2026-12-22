@@ -407,7 +407,10 @@ def _load_selected_units(
                 archive.read(ARCHIVE_LAYOUT.metadata_path("cards"))
             )
             if len(cards) != state.record_count:
-                raise ValueError("Cards manifest count differs from cards.jsonl")
+                raise ValueError(
+                    "Cards manifest count differs from "
+                    f"{ARCHIVE_LAYOUT.index_path('cards')}"
+                )
         elif name == "library":
             library = read_jsonl(
                 archive, ARCHIVE_LAYOUT.index_path("library"), LibrarySnapshot,
@@ -416,7 +419,10 @@ def _load_selected_units(
                 archive.read(ARCHIVE_LAYOUT.metadata_path("library"))
             )
             if len(library) != state.record_count:
-                raise ValueError("Library manifest count differs from library.jsonl")
+                raise ValueError(
+                    "Library manifest count differs from "
+                    f"{ARCHIVE_LAYOUT.index_path('library')}"
+                )
         elif name == "workspace":
             workspace = read_jsonl(
                 archive, ARCHIVE_LAYOUT.index_path("workspace"),
@@ -426,10 +432,14 @@ def _load_selected_units(
                 archive.read(ARCHIVE_LAYOUT.metadata_path("workspace"))
             )
             if len(workspace) != state.record_count:
-                raise ValueError("Workspace manifest count differs from workspace.jsonl")
+                raise ValueError(
+                    "Workspace manifest count differs from "
+                    f"{ARCHIVE_LAYOUT.index_path('workspace')}"
+                )
         elif name == "analysis":
             analysis = read_jsonl(
-                archive, ARCHIVE_LAYOUT.index_path("analysis"), AnalysisBundleSnapshot
+                archive, ARCHIVE_LAYOUT.index_path("analysis"),
+                AnalysisBundleSnapshot,
             )
             if len(analysis) != state.record_count:
                 raise ValueError("Analysis manifest count differs from its index")

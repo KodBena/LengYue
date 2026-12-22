@@ -125,6 +125,32 @@ def test_archive_layout_contract_pins_the_version_one_wire_format():
         )
 
 
+
+def test_archive_layout_rejects_a_unit_with_the_wrong_layout_variant():
+    with pytest.raises(TypeError, match="cards archive layout must be"):
+        type(ARCHIVE_LAYOUT)(
+            manifest_path=ARCHIVE_LAYOUT.manifest_path,
+            cards=ARCHIVE_LAYOUT.analysis,
+            library=ARCHIVE_LAYOUT.library,
+            workspace=ARCHIVE_LAYOUT.workspace,
+            analysis=ARCHIVE_LAYOUT.analysis,
+        )
+
+
+def test_archive_layout_rejects_fixed_entries_in_the_payload_namespace():
+    with pytest.raises(ValueError, match="collides with the analysis payload namespace"):
+        type(ARCHIVE_LAYOUT)(
+            manifest_path="manifest.json",
+            cards=ARCHIVE_LAYOUT.cards,
+            library=ARCHIVE_LAYOUT.library,
+            workspace=ARCHIVE_LAYOUT.workspace,
+            analysis=type(ARCHIVE_LAYOUT.analysis)(
+                index_path="units/analysis/index.jsonl",
+                payload_directory="units",
+                payload_suffix=".bin",
+            ),
+        )
+
 def test_analysis_payload_path_is_derived_from_stable_board_identity():
     board_id = uuid4()
     valid = {

@@ -16,7 +16,6 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 
-
 UnitName = Literal["cards", "library", "workspace", "analysis"]
 
 
@@ -97,6 +96,19 @@ class ArchiveLayoutContract:
     analysis: IndexedPayloadArchiveUnitLayout
 
     def __post_init__(self) -> None:
+        typed_layouts = (
+            ("cards", self.cards, RecordAndMetadataArchiveUnitLayout),
+            ("library", self.library, RecordAndMetadataArchiveUnitLayout),
+            ("workspace", self.workspace, RecordAndMetadataArchiveUnitLayout),
+            ("analysis", self.analysis, IndexedPayloadArchiveUnitLayout),
+        )
+        for unit, layout, expected_type in typed_layouts:
+            if not isinstance(layout, expected_type):
+                raise TypeError(
+                    f"{unit} archive layout must be {expected_type.__name__}, "
+                    f"not {type(layout).__name__}"
+                )
+
         fixed_paths = [
             self.manifest_path,
             self.cards.index_path,
@@ -110,7 +122,16 @@ class ArchiveLayoutContract:
         if len(fixed_paths) != len(set(fixed_paths)):
             raise ValueError("archive layout contains duplicate fixed entry paths")
 
+        payload_prefix = f"{self.analysis.payload_directory}/"
         for path in fixed_paths:
+            if (
+                path.startswith(payload_prefix)
+                and path != self.analysis.index_path
+            ):
+                raise ValueError(
+                    "fixed archive entry collides with the analysis payload namespace: "
+                    f"{path!r}"
+                )
             pure_path = PurePosixPath(path)
             if pure_path.is_absolute() or not pure_path.parts or any(
                 part in {"", ".", ".."} for part in pure_path.parts
