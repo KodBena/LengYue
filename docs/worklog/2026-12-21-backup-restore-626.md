@@ -411,3 +411,13 @@ When Cards and Library are both selected, the adapter now restores Library first
   npx eslint .
   ```
   C1 is not maintainer-verified until the focused backend set, full backend suite, frontend parity check, focused frontend ownership test, build, and lint results are reported against the current PR head.
+
+
+### 2026-12-22 — C1 maintainer verification
+
+- The maintainer reports: **tests pass** against C1. No test counts or exact local command transcript were supplied; the report is recorded at that level and does not imply an unreported lint/build result.
+- The latest PR-head frontend workflow run [#51003994844](https://github.com/KodBena/LengYue/actions/runs/51003994844) independently confirms that the generated Workspace-contract parity check passes, as do the VM Threads, VM Forks, request-counter signal, and Intlify VM teardown regression steps.
+- The full configured Vitest suite still fails on the same two previously classified main-branch baseline failures: tests/integration/BoardTab-close-guard.test.ts (hover-lease release on unmount; assertion at line 204) and tests/unit/engine/util.test.ts (the test expects fresh-board metadata to omit komi and RU; assertion at line 348). This run reports **4,275 passed, 2 failed, 8 skipped** (4,285 total). The typecheck, lint, and production-build steps were skipped by Actions after the suite failure. These failures are not C1 regressions and were not altered.
+- **C1 maintainer verification: local tests reported passing; CI parity gate passed.** The full frontend CI workflow is not green because of the two unrelated baseline tests above. No claim is made that CI typecheck/lint/build ran on this head.
+- This addendum supersedes C1's pending-verification status only for the reported local tests and parity check; it does not change the red full-suite CI status.
+- C2 is the next isolated subsection.
