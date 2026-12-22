@@ -195,7 +195,7 @@ before running the restore in a one-off container:
 docker compose exec backend python scripts/backup_restore.py inspect \
   /app/data/backups/lengyue-backup-YYYYMMDDTHHMMSSZ.zip
 git checkout <producer-commit>
-bash scripts/docker-compose-with-build-identity.sh build backend
+bash scripts/docker-compose-with-build-identity.sh up --build -d
 docker compose cp ./lengyue-backup.zip \
   backend:/app/data/backups/lengyue-backup.zip
 docker compose stop frontend backend
