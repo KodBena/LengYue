@@ -20,6 +20,8 @@ from domain.backup_archive import (
     IncludedUnit,
     LibraryRootSource,
     PositionSnapshot,
+    workspace_card_id_references,
+    remap_workspace_card_ids,
 )
 
 pytestmark = pytest.mark.unit
@@ -174,3 +176,64 @@ def test_build_identity_requires_a_full_git_object_id():
         BranchBuildIdentity(
             kind="branch", branch="main", commit="short", dirty=False,
         )
+
+
+
+def test_workspace_card_ids_rebind_through_public_identity_without_mutating_source():
+    first_public_id = uuid4()
+    second_public_id = uuid4()
+    workspace = {
+        "boards": [
+            {"id": "board-1", "sourceCardId": 17},
+            {"id": "board-2", "sourceCardId": None},
+        ],
+        "session": {
+            "reviews": {
+                "board-1": {
+                    "queue": [17, 29],
+                    "grindReviewedCardIds": [29],
+                    "grindPendingCardIds": [17],
+                },
+            },
+        },
+        "sessionOnlyOpaqueValue": "preserved",
+    }
+
+    assert workspace_card_id_references(workspace) == (17, 29, 29, 17)
+    remapped = remap_workspace_card_ids(
+        workspace,
+        {17: first_public_id, 29: second_public_id},
+        {first_public_id: 501, second_public_id: 902},
+    )
+
+    assert remapped["boards"][0]["sourceCardId"] == 501
+    assert remapped["boards"][1]["sourceCardId"] is None
+    review = remapped["session"]["reviews"]["board-1"]
+    assert review["queue"] == [501, 902]
+    assert review["grindReviewedCardIds"] == [902]
+    assert review["grindPendingCardIds"] == [501]
+    assert remapped["sessionOnlyOpaqueValue"] == "preserved"
+    assert workspace["boards"][0]["sourceCardId"] == 17
+    assert workspace["session"]["reviews"]["board-1"]["queue"] == [17, 29]
+
+
+def test_workspace_card_id_rebind_refuses_missing_source_or_target_identity():
+    public_id = uuid4()
+    workspace = {
+        "boards": [{"sourceCardId": 17}],
+        "session": {"reviews": {}},
+    }
+
+    with pytest.raises(ValueError, match="no archived identity"):
+        remap_workspace_card_ids(workspace, {}, {public_id: 501})
+
+    with pytest.raises(ValueError, match="absent from the target tenant"):
+        remap_workspace_card_ids(workspace, {17: public_id}, {})
+
+
+def test_workspace_card_id_reference_scanner_rejects_malformed_numeric_ids():
+    with pytest.raises(ValueError, match="positive integer"):
+        workspace_card_id_references({
+            "boards": [{"sourceCardId": True}],
+            "session": {"reviews": {}},
+        })
