@@ -88,13 +88,16 @@ class LoadedArchiveUnits:
 @dataclass(frozen=True, slots=True, init=False)
 class ValidatedCardsUnit:
     """Cards records whose identities, counters, ordinals and source graph are valid."""
+    metadata: CardsUnitMetadata
+    public_ids: frozenset[UUID]
+
 
     _snapshots: tuple[CardSnapshot, ...]
+    metadata: CardsUnitMetadata
+    public_ids: frozenset[UUID]
     @property
     def snapshots(self) -> tuple[CardSnapshot, ...]:
         return tuple(deepcopy(snapshot) for snapshot in self._snapshots)
-    metadata: CardsUnitMetadata
-    public_ids: frozenset[UUID]
 
 
     @classmethod
@@ -114,13 +117,16 @@ class ValidatedCardsUnit:
 @dataclass(frozen=True, slots=True, init=False)
 class ValidatedLibraryUnit:
     """Library records whose identities, counters and ordinals are valid."""
+    metadata: LibraryUnitMetadata
+    client_game_ids: frozenset[UUID]
+
 
     _snapshots: tuple[LibrarySnapshot, ...]
+    metadata: LibraryUnitMetadata
+    client_game_ids: frozenset[UUID]
     @property
     def snapshots(self) -> tuple[LibrarySnapshot, ...]:
         return tuple(deepcopy(snapshot) for snapshot in self._snapshots)
-    metadata: LibraryUnitMetadata
-    client_game_ids: frozenset[UUID]
 
 
     @classmethod
@@ -140,13 +146,16 @@ class ValidatedLibraryUnit:
 @dataclass(frozen=True, slots=True, init=False)
 class ValidatedWorkspaceUnit:
     """Workspace records whose keys and archived Card identity set agree."""
+    metadata: WorkspaceUnitMetadata
+    card_public_ids: frozenset[UUID]
+
 
     _snapshots: tuple[WorkspaceDocumentSnapshot, ...]
+    metadata: WorkspaceUnitMetadata
+    card_public_ids: frozenset[UUID]
     @property
     def snapshots(self) -> tuple[WorkspaceDocumentSnapshot, ...]:
         return tuple(deepcopy(snapshot) for snapshot in self._snapshots)
-    metadata: WorkspaceUnitMetadata
-    card_public_ids: frozenset[UUID]
 
 
     @classmethod
@@ -166,13 +175,16 @@ class ValidatedWorkspaceUnit:
 @dataclass(frozen=True, slots=True, init=False)
 class ValidatedAnalysisUnit:
     """Analysis records whose board identities and payload paths are unique."""
+    board_ids: frozenset[UUID]
+    payload_paths: frozenset[str]
+
 
     _snapshots: tuple[AnalysisBundleSnapshot, ...]
+    board_ids: frozenset[UUID]
+    payload_paths: frozenset[str]
     @property
     def snapshots(self) -> tuple[AnalysisBundleSnapshot, ...]:
         return tuple(deepcopy(snapshot) for snapshot in self._snapshots)
-    board_ids: frozenset[UUID]
-    payload_paths: frozenset[str]
 
 
     @classmethod
