@@ -89,6 +89,21 @@ class LibraryRootRestorePlan:
         )
 
 
+@dataclass(frozen=True)
+class ReplaceCardsFromArchive:
+    """The selected restore will replace the target tenant's Cards unit."""
+
+
+@dataclass(frozen=True)
+class PreserveExistingCards:
+    """Cards stay in place; their Library roots must be reattached by this plan."""
+
+    library_root_plan: LibraryRootRestorePlan
+
+
+LibraryRestoreCardMode = ReplaceCardsFromArchive | PreserveExistingCards
+
+
 def archive_library_root_references(
     snapshots: Iterable[CardSnapshot],
 ) -> tuple[LibraryRootReference, ...]:
@@ -154,6 +169,7 @@ def _assert_library_root_plan_matches(
     if (
         len(expected) != len(planned)
         or set(expected) != set(planned)
+        or set(plan.dispositions) != {item.card_public_id for item in planned}
         or len(plan.dispositions) != len(planned)
     ):
         raise ValueError(
@@ -528,7 +544,7 @@ async def restore_library(
     snapshots: list[LibrarySnapshot],
     metadata: LibraryUnitMetadata,
     *,
-    existing_root_plan: LibraryRootRestorePlan | None,
+    card_mode: LibraryRestoreCardMode,
 ) -> dict[UUID, int]:
     if metadata.next_game_ordinal < max(
         (item.display_ordinal for item in snapshots), default=0
@@ -543,7 +559,8 @@ async def restore_library(
     )
 
     existing_links: list[tuple[int, UUID, UUID, bool]] = []
-    if existing_root_plan is not None:
+    if isinstance(card_mode, PreserveExistingCards):
+        existing_root_plan = card_mode.library_root_plan
         existing_links = await _existing_library_root_rows(session, user_id)
         _assert_library_root_plan_matches(
             existing_root_plan,
@@ -556,6 +573,10 @@ async def restore_library(
             existing_root_plan,
             (item.client_game_id for item in snapshots),
         )
+    elif isinstance(card_mode, ReplaceCardsFromArchive):
+        existing_root_plan = None
+    else:
+        raise TypeError(f"unhandled Library restore card mode: {type(card_mode).__name__}")
 
     # FK enforcement applies ON DELETE SET NULL to current root links.
     await session.execute(delete(game_source).where(game_source.c.user_id == user_id))
@@ -576,7 +597,8 @@ async def restore_library(
         )
         game_ids[item.client_game_id] = int(result.scalar_one())
 
-    if existing_root_plan is not None:
+    if isinstance(card_mode, PreserveExistingCards):
+        existing_root_plan = card_mode.library_root_plan
         for card_id, card_public_id, client_game_id, is_primary_source in existing_links:
             disposition = existing_root_plan.dispositions[card_public_id]
             if isinstance(disposition, MatchedLibraryRoot):
