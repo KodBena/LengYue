@@ -26,6 +26,7 @@ from domain.backup_archive import (
 )
 from repositories.backup_export_repository import (
     export_cards,
+    export_library,
     export_read_snapshot,
     export_schema_identity,
 )
