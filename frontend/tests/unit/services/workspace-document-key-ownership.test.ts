@@ -56,9 +56,9 @@ function sourceFiles(dir: string): string[] {
 
 function stripComments(source: string): string {
   return source
-    .replace(/<!--[\\s\\S]*?-->/g, ' ')
-    .replace(/\\/\\*[\\s\\S]*?\\*\\//g, ' ')
-    .replace(/(?<!:)\\/\\/.*$/gm, ' ');
+    .replace(/<!--[\s\S]*?-->/g, ' ')
+    .replace(/\/\*[\s\S]*?\*\//g, ' ')
+    .replace(/(?<!:)\/\/.*$/gm, ' ');
 }
 
 function documentRouteReferences(files: readonly string[]): DocumentRouteReference[] {
