@@ -236,7 +236,7 @@ verified and the consequences are understood.
 The backend image intentionally excludes both `.git` and the frontend
 source tree. Build it through the repository wrapper so the image
 receives the Git commit, dirty-state marker, and workspace schema
-version from the complete source checkout:
+version from the complete source checkout. The wrapper invokes host `python3` for the shared, standard-library-only schema parser; no host virtualenv or third-party Python packages are needed:
 
 ```bash
 bash scripts/docker-compose-with-build-identity.sh up --build -d

@@ -53,6 +53,7 @@ lives, how to back it up, how ports are chosen — is explained below.
 - Docker Engine with the `docker compose` plugin (`docker compose
   version` should print something; this was built and verified
   against Docker 29.4 / Compose 5.3).
+- Python 3 available as `python3` on the host. The build-identity wrapper uses its standard library to read the frontend schema version through the shared parser; no host virtualenv or third-party Python packages are required.
 - The `proxy/` git submodule does **not** need to be checked out to
   build or run these images. Neither the backend nor frontend
   Dockerfile reads from `proxy/`, so an empty submodule directory is
