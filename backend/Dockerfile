@@ -78,7 +78,7 @@ COPY . .
 # on first mount). This directory holds ONLY that per-installation
 # mutable state — never a shipped resource, which would be shadowed by
 # the volume mount at container start (ledger rows 806/807).
-RUN mkdir -p /app/data && chown -R appuser:appuser /app
+RUN mkdir -p /app/data/backups && chown -R appuser:appuser /app
 
 ENV PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
