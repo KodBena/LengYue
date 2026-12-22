@@ -16,7 +16,7 @@ The archive is tenant-scoped and excludes credentials, other tenants' rows, glob
 
 When Cards and Library are both selected, the adapter now restores Library first and inserts Cards directly against the replacement stable identity map. Cards-only and Library-only each receive a validated root plan before their respective destructive operation. The repository signatures require the plan / closed card-preservation mode; the three former nullable lookup paths and the post-hoc reattachment helper are removed.
 
-**B2 defect governance:** the permanent generalized-defect tracker is [#679 — Missing stable relationship targets must not become detached roots implicitly](https://github.com/KodBena/LengYue/issues/679). #626 is the concrete backup/restore witness. The separate SQLite referential-integrity tracker [#675](https://github.com/KodBena/LengYue/issues/675) and discriminated-union tracker [#678](https://github.com/KodBena/LengYue/issues/678) remain distinct and open. #679 must also remain open after its concrete witness is merged.
+**B2 defect governance:** the permanent generalized-defect tracker is [#679 — Required relationship lookup misses must not be coerced into absence](https://github.com/KodBena/LengYue/issues/679). #626 is the concrete backup/restore witness. The separate SQLite referential-integrity tracker [#675](https://github.com/KodBena/LengYue/issues/675) and discriminated-union tracker [#678](https://github.com/KodBena/LengYue/issues/678) remain distinct and open. #679 must also remain open after its concrete witness is merged.
 
 **B1 contract:** application Database.from_uri() always enables SQLite foreign keys. Alembic alone uses AlembicDatabase, whose explicit outer transaction encloses the complete revision sequence and mandatory whole-database foreign_key_check before commit. Revision 0006 performs targeted legacy reconciliation. The pre-Alembic legacy migration scripts remain unexamined candidates on #675; they are not claimed clean.
 
@@ -31,7 +31,7 @@ pytest
 
 Record the focused and full-suite results against the then-current PR head before treating B2 as verified. The B5 SQLite preflight/snapshot transaction question remains a separate concordance item and is not claimed resolved by B2.
 
-**Latest B2 source/test/documentation checkpoint:** bae287bfb57d3ab7c6b354b843ca2312b1032b91 (147 commits ahead of the main base cb0e115b63add2b56a3bc933eebe51db534d48e0). The B2 worklog was committed at 97ee39efa3eba9f2d6ee3dc488584f4788b76355; two subsequent style-only commits are descendants of that worklog commit. PR #676 remains open and draft pending B2 maintainer verification and the other concordance subsections.
+**Latest B2 source/test/documentation checkpoint:** c935cf42df6d44f20b0ba5ab2d70360120d5460e (149 commits ahead of the main base cb0e115b63add2b56a3bc933eebe51db534d48e0). The B2 worklog was committed at 97ee39efa3eba9f2d6ee3dc488584f4788b76355; two subsequent style-only commits are descendants of that worklog commit. PR #676 remains open and draft pending B2 maintainer verification and the other concordance subsections.
 
 ## Investigation record
 
@@ -241,3 +241,12 @@ Record the focused and full-suite results against the then-current PR head befor
 - The commit graph confirms the worklog commit is the parent of the first formatting commit, and the second formatting commit is its child. The PR branch remains a fast-forward chain; no history rewrite or loss of the B2 worklog occurred.
 - The latest source/test/documentation checkpoint is bae287bfb57d3ab7c6b354b843ca2312b1032b91. These changes are formatting-only; B2 behaviour and test coverage are unchanged.
 - No tests or typechecks were run. The focused B2 adapter test and full backend suite remain to be run by the maintainer.
+
+
+### 2026-12-22 — GDC generalization, outward survey, and severity addendum
+
+- Generalized #679's title from the concrete detached-root symptom to the defect class: **Required relationship lookup misses must not be coerced into absence**. The original issue record and labels remain; the body now contains an appended section rather than erasing its earlier wording.
+- Extended the outward survey to two adjacent required-reference families in the same backup/restore boundary: branch-parent public UUIDs and Workspace-to-Card public UUIDs. Both are currently rejected when missing; they are disconfirmed instances, not additional B2 defects.
+- Added the ADR-0008 substitution-test calibration: within the archive, the same class could erase branch lineage or active Workspace bindings; the hypothetical worst case is a required ownership/authorization reference being treated as absent. This is severity calibration, not a claim that the current tenancy boundary has that defect.
+- The latest B2 source/test/documentation checkpoint is c935cf42df6d44f20b0ba5ab2d70360120d5460e. The B2 worklog updates remain descendants in the append-only branch history.
+- No tests or typechecks were run. B2 verification remains pending the focused adapter integration test and full backend suite.
