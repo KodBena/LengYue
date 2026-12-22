@@ -651,7 +651,9 @@ async def restore_archive(
                         if card_metadata is None:
                             raise ValueError("Cards unit has no counter metadata")
                         if card_root_plan is None:
-                            raise ValueError("Cards restore has no Library-root preflight plan")
+                            raise ValueError(
+                                "Cards restore has no Library-root preflight plan"
+                            )
                         await restore_cards(
                             session, user_id, cards, card_metadata,
                             workspace_is_being_restored=("workspace" in selected),
