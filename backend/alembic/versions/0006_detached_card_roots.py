@@ -19,6 +19,7 @@ card_tag association whose referenced tag no longer exists.
 Referenced card and library rows are retained; missing SET NULL
 targets become explicit detached roots.
 """
+import logging
 from typing import Sequence, Union
 
 import sqlalchemy as sa
@@ -30,6 +31,12 @@ revision: str = "0006_detached_card_roots"
 down_revision: Union[str, Sequence[str], None] = "0005_normalize_uuid_bind_format"
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
+
+logger = logging.getLogger("alembic.runtime.migration")
+
+
+def _count(bind, statement: str) -> int:
+    return int(bind.execute(text(statement)).scalar_one())
 
 
 def _check_names(bind) -> set[str]:
@@ -60,19 +67,73 @@ def _replace_source_constraint(bind) -> None:
 
 
 def _reconcile_declared_delete_actions(bind) -> None:
+    orphan_sources = _count(bind, """
+        SELECT COUNT(*)
+        FROM card_source
+        WHERE NOT EXISTS (
+            SELECT 1 FROM card WHERE card.id = card_source.card_id
+        )
+    """)
+    dangling_card_parents = _count(bind, """
+        SELECT COUNT(*)
+        FROM card_source
+        WHERE card_source_id IS NOT NULL
+          AND NOT EXISTS (
+              SELECT 1 FROM card parent
+              WHERE parent.id = card_source.card_source_id
+          )
+    """)
+    dangling_library_parents = _count(bind, """
+        SELECT COUNT(*)
+        FROM card_source
+        WHERE game_source_id IS NOT NULL
+          AND NOT EXISTS (
+              SELECT 1 FROM game_source source
+              WHERE source.id = card_source.game_source_id
+          )
+    """)
+    orphan_tags = _count(bind, """
+        SELECT COUNT(*)
+        FROM card_tag
+        WHERE NOT EXISTS (
+            SELECT 1 FROM card WHERE card.id = card_tag.card_id
+        )
+        OR NOT EXISTS (
+            SELECT 1 FROM tag WHERE tag.id = card_tag.tag_id
+        )
+    """)
+    if any((
+        orphan_sources,
+        dangling_card_parents,
+        dangling_library_parents,
+        orphan_tags,
+    )):
+        logger.warning(
+            "0006 detached-root reconciliation: found %d orphan card_source "
+            "rows, %d dangling parent-card references, %d dangling library "
+            "references, and %d orphan card_tag rows; applying the declared "
+            "CASCADE/SET NULL semantics",
+            orphan_sources,
+            dangling_card_parents,
+            dangling_library_parents,
+            orphan_tags,
+        )
+
     # card_id -> card has ON DELETE CASCADE: an edge without its card
     # is dead association data, not a recoverable card.
-    bind.execute(text("""
+    result = bind.execute(text("""
         DELETE FROM card_source
         WHERE NOT EXISTS (
             SELECT 1 FROM card WHERE card.id = card_source.card_id
         )
     """))
+    if result.rowcount:
+        logger.warning("0006 removed %d orphan card_source rows", result.rowcount)
 
     # Both parent references declare ON DELETE SET NULL. SQLite databases
     # created before FK enforcement was enabled may retain their dangling
     # values; normalize those exactly as the declared action specifies.
-    bind.execute(text("""
+    result = bind.execute(text("""
         UPDATE card_source
         SET card_source_id = NULL
         WHERE card_source_id IS NOT NULL
@@ -81,7 +142,12 @@ def _reconcile_declared_delete_actions(bind) -> None:
               WHERE parent.id = card_source.card_source_id
           )
     """))
-    bind.execute(text("""
+    if result.rowcount:
+        logger.warning(
+            "0006 detached %d cards with missing parent-card references",
+            result.rowcount,
+        )
+    result = bind.execute(text("""
         UPDATE card_source
         SET game_source_id = NULL
         WHERE game_source_id IS NOT NULL
@@ -90,9 +156,14 @@ def _reconcile_declared_delete_actions(bind) -> None:
               WHERE source.id = card_source.game_source_id
           )
     """))
+    if result.rowcount:
+        logger.warning(
+            "0006 detached %d cards with missing library references",
+            result.rowcount,
+        )
 
     # card_tag has ON DELETE CASCADE from both card and tag.
-    bind.execute(text("""
+    result = bind.execute(text("""
         DELETE FROM card_tag
         WHERE NOT EXISTS (
             SELECT 1 FROM card WHERE card.id = card_tag.card_id
@@ -101,6 +172,8 @@ def _reconcile_declared_delete_actions(bind) -> None:
             SELECT 1 FROM tag WHERE tag.id = card_tag.tag_id
         )
     """))
+    if result.rowcount:
+        logger.warning("0006 removed %d orphan card_tag rows", result.rowcount)
 
     # A source edge may never cross tenant boundaries. A non-null
     # reference that resolves to another tenant is not an orphan and
@@ -124,18 +197,21 @@ def _reconcile_declared_delete_actions(bind) -> None:
             f"sample edge IDs: {[row[0] for row in cross_tenant]}"
         )
 
-    # SQLite's foreign_key_check reports pre-existing violations even
-    # when enforcement was disabled on the connection that wrote them.
-    # Do not let an unclassified orphan survive the policy change.
+    # foreign_key_check covers the whole database. Do not silently hide
+    # unrelated pre-existing violations: fail closed with the table,
+    # rowid, referenced table, and FK ordinal so an operator can repair
+    # the affected relationship explicitly. The known card_source and
+    # card_tag violations above have already been reconciled.
     if bind.dialect.name == "sqlite":
         violations = bind.execute(text("PRAGMA foreign_key_check")).fetchmany(10)
         if violations:
             sample = [tuple(row) for row in violations]
             raise RuntimeError(
                 "SQLite foreign_key_check found unresolved references after "
-                f"card-source reconciliation; sample: {sample}"
+                "0006's card-source reconciliation; each tuple is "
+                "(table, rowid, parent_table, fk_index). Sample: "
+                f"{sample}. Repair these unrelated references and retry."
             )
-
 
 def upgrade() -> None:
     bind = op.get_bind()
