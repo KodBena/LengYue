@@ -403,10 +403,12 @@ async def test_bootstrap_on_shipped_sample_db_reaches_head(temp_db_engine):
                 "JOIN card c ON c.id = ct.card_id "
                 "JOIN tag t ON t.id = ct.tag_id"
             ))).scalar_one() == original_valid_card_tags
-            assert (await conn.execute(text(
+            detached_parent_row = (await conn.execute(text(
                 "SELECT card_source_id, game_source_id FROM card_source "
                 "WHERE card_id = :card_id"
-            ), {"card_id": dangling_parent})).one() == (None, None)
+            ), {"card_id": dangling_parent})).one()
+            assert detached_parent_row.card_source_id is None
+            assert detached_parent_row.game_source_id is None
             assert (await conn.execute(text(
                 "SELECT COUNT(*) FROM card_source WHERE card_id = :card_id"
             ), {"card_id": orphan_card_id})).scalar_one() == 0
