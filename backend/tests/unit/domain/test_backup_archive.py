@@ -25,6 +25,7 @@ from domain.backup_archive import (
     IncludedUnit,
     LibraryRootSource,
     PositionSnapshot,
+    StaleWorkspaceCardReferenceError,
     WorkspaceUnitMetadata,
     archive_workspace_card_ids,
     remap_workspace_card_ids,
@@ -293,8 +294,8 @@ def test_workspace_archive_uses_stable_public_ids_and_restores_target_card_ids()
     assert review["grindPendingCardIds"] == [501]
 
 
-def test_workspace_archive_refuses_unmapped_card_ids():
-    with pytest.raises(ValueError, match="no card identity"):
+def test_workspace_archive_refuses_stale_card_ids_with_repair_guidance():
+    with pytest.raises(StaleWorkspaceCardReferenceError) as raised:
         archive_workspace_card_ids(
             {
                 "boards": [{"sourceCardId": 99}],
@@ -302,6 +303,15 @@ def test_workspace_archive_refuses_unmapped_card_ids():
             },
             {},
         )
+
+    error = raised.value
+    assert error.card_id == 99
+    assert error.location == "boards[0].sourceCardId"
+    assert "remove this reference if the Card was deleted intentionally" in str(error)
+    assert "restore/create the intended Card in this tenant" in str(error)
+    assert "session.reviews[*].queue" in str(error)
+    assert "export --unit cards --unit library --unit analysis" in str(error)
+    assert "refusing to write an incomplete backup" in str(error)
 
 
 def test_workspace_restore_refuses_stable_ids_missing_from_target():
