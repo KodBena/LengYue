@@ -23,6 +23,7 @@ from domain.backup_archive import (
     LibraryUnitMetadata,
 )
 from repositories.backup_restore_repository import (
+    LibraryRootRestorePlan,
     LibraryRootRestorePolicy,
     PreserveExistingCards,
     ReplaceCardsFromArchive,
@@ -178,6 +179,11 @@ async def _source_state(
         .where(card.c.public_id == public_id)
     )).one()
     return row.card_source_id, row.game_source_id
+
+
+def test_library_root_restore_plan_has_no_unvalidated_public_constructor() -> None:
+    with pytest.raises(TypeError):
+        LibraryRootRestorePlan(dispositions={})  # type: ignore[call-arg]
 
 
 async def test_cards_only_restore_refuses_missing_library_root_before_delete(
