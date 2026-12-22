@@ -11,6 +11,11 @@
  * fails this equality until the canonical path table and backend walker
  * are updated together.
  *
+ * Recursively referenced object types are tracked per traversal branch.
+ * A recursive type that acquires a direct CardId leaf emits an impossible
+ * sentinel path, forcing the recursive wire shape to be explicitly modeled
+ * rather than silently cutting the traversal.
+ *
  * License: Public Domain (The Unlicense).
  */
 import type { WORKSPACE_CARD_ID_REFERENCE_PATHS } from '../generated/workspace-document-contract';
@@ -29,34 +34,6 @@ type PathKey<Key extends string> =
   string extends Key ? '*' :
   Key;
 
-type CardIdPaths<Value, Prefix extends string = ''> =
-  IsAny<Value> extends true
-    ? never
-    : [NonNullable<Value>] extends [never]
-      ? never
-      : CardIdPathsNonNull<NonNullable<Value>, Prefix>;
-
-type CardIdPathsNonNull<Value, Prefix extends string> =
-  [Value] extends [CardId]
-    ? Prefix
-    : Value extends readonly (infer Element)[]
-      ? CardIdPaths<Element, `${Prefix}[]${PathMarker<Element>}`>
-      : Value extends object
-        ? {
-            [Key in keyof Value & string]:
-              Value[Key] extends (...arguments_: infer _Arguments) => unknown
-                ? never
-                : CardIdPaths<
-                    Value[Key],
-                    `${Prefix}${Prefix extends '' ? '' : '.'}${PathKey<Key>}${PathMarker<Value[Key]>}`
-                  >;
-          }[keyof Value & string]
-        : never;
-
-type PersistedWorkspacePayload = ReturnType<typeof buildPersistencePayload>;
-type ActualCardIdPaths = CardIdPaths<PersistedWorkspacePayload>;
-type DeclaredCardIdPaths = (typeof WORKSPACE_CARD_ID_REFERENCE_PATHS)[number];
-
 type Equal<Left, Right> =
   (<Value>() => Value extends Left ? 1 : 2) extends
   (<Value>() => Value extends Right ? 1 : 2)
@@ -67,6 +44,64 @@ type Equal<Left, Right> =
           : false
       )
     : false;
+
+type IsSeen<Value, Seen extends readonly unknown[]> =
+  Seen extends readonly [infer Head, ...infer Tail]
+    ? Equal<Value, Head> extends true
+      ? true
+      : IsSeen<Value, Tail>
+    : false;
+
+type RecursiveCardIdPath<Prefix extends string> =
+  `${Prefix}.__recursive_card_id_path_requires_explicit_contract__`;
+
+type DirectCardIdMemberPaths<Value, Prefix extends string> = {
+  [Key in keyof Value & string]:
+    [NonNullable<Value[Key]>] extends [CardId]
+      ? RecursiveCardIdPath<
+          `${Prefix}${Prefix extends '' ? '' : '.'}${PathKey<Key>}${PathMarker<Value[Key]>}`
+        >
+      : never;
+}[keyof Value & string];
+
+type CardIdPaths<Value, Prefix extends string = '', Seen extends readonly unknown[] = []> =
+  IsAny<Value> extends true
+    ? never
+    : [NonNullable<Value>] extends [never]
+      ? never
+      : CardIdPathsNonNull<NonNullable<Value>, Prefix, Seen>;
+
+type CardIdPathsNonNull<
+  Value,
+  Prefix extends string,
+  Seen extends readonly unknown[],
+> =
+  [Value] extends [CardId]
+    ? Prefix
+    : Value extends readonly (infer Element)[]
+      ? CardIdPaths<
+          Element,
+          `${Prefix}[]${PathMarker<Element>}`,
+          Seen
+        >
+      : Value extends object
+        ? IsSeen<Value, Seen> extends true
+          ? DirectCardIdMemberPaths<Value, Prefix>
+          : {
+              [Key in keyof Value & string]:
+                Value[Key] extends (...arguments_: infer _Arguments) => unknown
+                  ? never
+                  : CardIdPaths<
+                      Value[Key],
+                      `${Prefix}${Prefix extends '' ? '' : '.'}${PathKey<Key>}${PathMarker<Value[Key]>}`,
+                      readonly [...Seen, Value]
+                    >;
+            }[keyof Value & string]
+        : never;
+
+type PersistedWorkspacePayload = ReturnType<typeof buildPersistencePayload>;
+type ActualCardIdPaths = CardIdPaths<PersistedWorkspacePayload>;
+type DeclaredCardIdPaths = (typeof WORKSPACE_CARD_ID_REFERENCE_PATHS)[number];
 
 type Assert<Condition extends true> = Condition;
 
