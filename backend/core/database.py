@@ -26,7 +26,7 @@ from dataclasses import dataclass
 from enum import Enum
 from typing import AsyncIterator, Callable
 
-from sqlalchemy import event
+from sqlalchemy import event, text
 from sqlalchemy.engine import Connection
 from sqlalchemy.engine.url import make_url
 from sqlalchemy.ext.asyncio import (
@@ -89,6 +89,40 @@ from sqlalchemy.ext.asyncio import (
 # meaningful there — Postgres's MVCC has no equivalent lock-wait knob at
 # this layer, and the upsert pattern already avoids dialect-specific SQL
 # per backend/CLAUDE.md's "Schema migrations" / adapter posture.
+@asynccontextmanager
+async def database_snapshot_transaction(
+    session: AsyncSession,
+) -> AsyncIterator[AsyncSession]:
+    """Run database reads and writes against one stable snapshot.
+
+    SQLite's legacy sqlite3 transaction mode does not issue a physical BEGIN
+    for SELECT, even when SQLAlchemy has an active Session transaction. The
+    explicit BEGIN below makes the first read establish a WAL snapshot.
+    PostgreSQL must select REPEATABLE READ before its first statement.
+    Unknown dialects fail closed rather than silently weakening the contract.
+    """
+    bind = session.bind
+    if bind is None:
+        raise RuntimeError(
+            "consistent database snapshots require a session bound to one database"
+        )
+    dialect = bind.dialect.name
+    if dialect not in ("sqlite", "postgresql"):
+        raise RuntimeError(
+            "consistent database snapshots are supported only for SQLite and "
+            f"PostgreSQL; got {dialect!r}"
+        )
+
+    async with session.begin():
+        if dialect == "sqlite":
+            await session.execute(text("BEGIN"))
+        else:
+            await session.connection(
+                execution_options={"isolation_level": "REPEATABLE READ"}
+            )
+        yield session
+
+
 SQLITE_BUSY_TIMEOUT_SECONDS = 30
 
 
