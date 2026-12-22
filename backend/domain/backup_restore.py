@@ -71,18 +71,22 @@ class LoadedArchiveUnits:
     workspace: LoadedWorkspaceUnit | None = None
     analysis: LoadedAnalysisUnit | None = None
 
+    def __post_init__(self) -> None:
+        if not any((self.cards, self.library, self.workspace, self.analysis)):
+            raise ValueError("loaded archive must contain at least one unit")
+
     @property
     def included_units(self) -> frozenset[UnitName]:
-        return frozenset(
-            unit
-            for unit, payload in (
-                ("cards", self.cards),
-                ("library", self.library),
-                ("workspace", self.workspace),
-                ("analysis", self.analysis),
-            )
-            if payload is not None
-        )
+        included: set[UnitName] = set()
+        if self.cards is not None:
+            included.add("cards")
+        if self.library is not None:
+            included.add("library")
+        if self.workspace is not None:
+            included.add("workspace")
+        if self.analysis is not None:
+            included.add("analysis")
+        return frozenset(included)
 
 
 @dataclass(frozen=True, slots=True, init=False)
@@ -216,16 +220,16 @@ class ValidatedArchiveUnits:
 
     @property
     def included_units(self) -> frozenset[UnitName]:
-        return frozenset(
-            unit
-            for unit, payload in (
-                ("cards", self.cards),
-                ("library", self.library),
-                ("workspace", self.workspace),
-                ("analysis", self.analysis),
-            )
-            if payload is not None
-        )
+        included: set[UnitName] = set()
+        if self.cards is not None:
+            included.add("cards")
+        if self.library is not None:
+            included.add("library")
+        if self.workspace is not None:
+            included.add("workspace")
+        if self.analysis is not None:
+            included.add("analysis")
+        return frozenset(included)
 
     def require_cards(self) -> ValidatedCardsUnit:
         if self.cards is None:
