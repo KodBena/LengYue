@@ -66,6 +66,8 @@ from repositories.backup_export_repository import (
     stream_analysis,
 )
 from repositories.backup_restore_repository import (
+    RestoreTransactionSession,
+    restore_transaction,
     LibraryRootRestorePolicy,
     PreserveExistingCards,
     ReplaceCardsFromArchive,
@@ -606,9 +608,9 @@ async def restore_archive(
         database = Database.from_uri(config.DATABASE_URI)
         try:
             async with database.session() as session:
-                async with session.begin():
-                    user_id = await _user_id(session, username)
-                    target_schema = await schema_identity(session)
+                async with restore_transaction(session) as restore_session:
+                    user_id = await _user_id(restore_session, username)
+                    target_schema = await schema_identity(restore_session)
                     if target_schema.model_dump() != manifest.backend_schema.model_dump():
                         raise ValueError(
                             "backend schema revision mismatch: archive has "
@@ -619,7 +621,7 @@ async def restore_archive(
 
                     if "cards" in selected and card_root_plan is None:
                         card_root_plan = await preflight_archived_library_roots(
-                            session, user_id, cards, policy=library_root_policy,
+                            restore_session, user_id, cards, policy=library_root_policy,
                         )
                     library_root_plan = None
                     # Replace Library first when Cards are also selected. Cards
@@ -632,11 +634,11 @@ async def restore_archive(
                             card_mode = ReplaceCardsFromArchive()
                         else:
                             library_root_plan = await preflight_existing_library_roots(
-                                session, user_id, library, policy=library_root_policy,
+                                restore_session, user_id, library, policy=library_root_policy,
                             )
                             card_mode = PreserveExistingCards(library_root_plan)
                         await restore_library(
-                            session, user_id, library, library_metadata,
+                            restore_session, user_id, library, library_metadata,
                             card_mode=card_mode,
                         )
                     if "cards" in selected:
@@ -647,7 +649,7 @@ async def restore_archive(
                                 "Cards restore has no Library-root preflight plan"
                             )
                         await restore_cards(
-                            session, user_id, cards, card_metadata,
+                            restore_session, user_id, cards, card_metadata,
                             workspace_is_being_restored=("workspace" in selected),
                             library_root_plan=card_root_plan,
                         )
@@ -655,11 +657,11 @@ async def restore_archive(
                         if workspace_metadata is None:
                             raise ValueError("Workspace unit has no card-identity metadata")
                         await restore_workspace(
-                            session, user_id, workspace, workspace_metadata,
+                            restore_session, user_id, workspace, workspace_metadata,
                         )
                     if "analysis" in selected:
                         await restore_analysis(
-                            session, user_id, analysis, archive.read,
+                            restore_session, user_id, analysis, archive.read,
                         )
             print(
                 "Restored units transactionally: "
