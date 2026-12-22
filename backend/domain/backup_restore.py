@@ -7,6 +7,7 @@ adapters require.
 """
 from __future__ import annotations
 
+from copy import deepcopy
 from dataclasses import dataclass
 from uuid import UUID
 
@@ -88,7 +89,11 @@ class LoadedArchiveUnits:
 class ValidatedCardsUnit:
     """Cards records whose identities, counters, ordinals and source graph are valid."""
 
-    snapshots: tuple[CardSnapshot, ...]
+    _snapshots: tuple[CardSnapshot, ...]
+
+    @property
+    def snapshots(self) -> tuple[CardSnapshot, ...]:
+        return tuple(deepcopy(snapshot) for snapshot in self._snapshots)
     metadata: CardsUnitMetadata
     public_ids: frozenset[UUID]
 
@@ -100,7 +105,7 @@ class ValidatedCardsUnit:
         public_ids: frozenset[UUID],
     ) -> ValidatedCardsUnit:
         value = object.__new__(cls)
-        object.__setattr__(value, "snapshots", snapshots)
+        object.__setattr__(value, "_snapshots", deepcopy(snapshots))
         object.__setattr__(value, "metadata", metadata)
         object.__setattr__(value, "public_ids", public_ids)
         return value
@@ -110,7 +115,11 @@ class ValidatedCardsUnit:
 class ValidatedLibraryUnit:
     """Library records whose identities, counters and ordinals are valid."""
 
-    snapshots: tuple[LibrarySnapshot, ...]
+    _snapshots: tuple[LibrarySnapshot, ...]
+
+    @property
+    def snapshots(self) -> tuple[LibrarySnapshot, ...]:
+        return tuple(deepcopy(snapshot) for snapshot in self._snapshots)
     metadata: LibraryUnitMetadata
     client_game_ids: frozenset[UUID]
 
@@ -122,7 +131,7 @@ class ValidatedLibraryUnit:
         client_game_ids: frozenset[UUID],
     ) -> ValidatedLibraryUnit:
         value = object.__new__(cls)
-        object.__setattr__(value, "snapshots", snapshots)
+        object.__setattr__(value, "_snapshots", deepcopy(snapshots))
         object.__setattr__(value, "metadata", metadata)
         object.__setattr__(value, "client_game_ids", client_game_ids)
         return value
@@ -132,7 +141,11 @@ class ValidatedLibraryUnit:
 class ValidatedWorkspaceUnit:
     """Workspace records whose keys and archived Card identity set agree."""
 
-    snapshots: tuple[WorkspaceDocumentSnapshot, ...]
+    _snapshots: tuple[WorkspaceDocumentSnapshot, ...]
+
+    @property
+    def snapshots(self) -> tuple[WorkspaceDocumentSnapshot, ...]:
+        return tuple(deepcopy(snapshot) for snapshot in self._snapshots)
     metadata: WorkspaceUnitMetadata
     card_public_ids: frozenset[UUID]
 
@@ -144,7 +157,7 @@ class ValidatedWorkspaceUnit:
         card_public_ids: frozenset[UUID],
     ) -> ValidatedWorkspaceUnit:
         value = object.__new__(cls)
-        object.__setattr__(value, "snapshots", snapshots)
+        object.__setattr__(value, "_snapshots", deepcopy(snapshots))
         object.__setattr__(value, "metadata", metadata)
         object.__setattr__(value, "card_public_ids", card_public_ids)
         return value
@@ -154,7 +167,11 @@ class ValidatedWorkspaceUnit:
 class ValidatedAnalysisUnit:
     """Analysis records whose board identities and payload paths are unique."""
 
-    snapshots: tuple[AnalysisBundleSnapshot, ...]
+    _snapshots: tuple[AnalysisBundleSnapshot, ...]
+
+    @property
+    def snapshots(self) -> tuple[AnalysisBundleSnapshot, ...]:
+        return tuple(deepcopy(snapshot) for snapshot in self._snapshots)
     board_ids: frozenset[UUID]
     payload_paths: frozenset[str]
 
@@ -166,7 +183,7 @@ class ValidatedAnalysisUnit:
         payload_paths: frozenset[str],
     ) -> ValidatedAnalysisUnit:
         value = object.__new__(cls)
-        object.__setattr__(value, "snapshots", snapshots)
+        object.__setattr__(value, "_snapshots", deepcopy(snapshots))
         object.__setattr__(value, "board_ids", board_ids)
         object.__setattr__(value, "payload_paths", payload_paths)
         return value

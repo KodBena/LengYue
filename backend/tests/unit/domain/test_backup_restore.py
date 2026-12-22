@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from datetime import datetime, timezone
 from uuid import uuid4
 
@@ -12,6 +13,7 @@ from domain.backup_archive import (
     BranchSource,
     CardSnapshot,
     CardsUnitMetadata,
+    DetachedRootSource,
     LibrarySnapshot,
     LibraryUnitMetadata,
     WorkspaceDocumentSnapshot,
@@ -26,7 +28,6 @@ from domain.backup_restore import (
     ValidatedCardsUnit,
     validate_archive_units,
 )
-from domain.workspace_document_contract import WorkspaceDocumentContract
 from repositories.workspace_document_contract_repository import (
     load_workspace_document_contract,
 )
@@ -38,22 +39,13 @@ def _card(
     public_id,
     ordinal: int,
     *,
-    parent_public_id=None,
+    parent_public_id,
 ) -> CardSnapshot:
-    source = (
-        BranchSource(
-            kind="branch",
-            parent_public_id=parent_public_id,
-            is_primary_source=False,
-            created_at=None,
-        )
-        if parent_public_id is not None
-        else BranchSource(
-            kind="branch",
-            parent_public_id=public_id,
-            is_primary_source=False,
-            created_at=None,
-        )
+    source = BranchSource(
+        kind="branch",
+        parent_public_id=parent_public_id,
+        is_primary_source=False,
+        created_at=None,
     )
     return CardSnapshot(
         public_id=public_id,
@@ -74,8 +66,6 @@ def _card(
 
 
 def _detached_card(public_id, ordinal: int = 1) -> CardSnapshot:
-    from domain.backup_archive import DetachedRootSource
-
     return CardSnapshot(
         public_id=public_id,
         num_moves=5,
@@ -150,9 +140,9 @@ def test_cards_validation_returns_a_capability_for_a_valid_source_graph() -> Non
     validated = _validate(loaded).require_cards()
 
     assert validated.public_ids == frozenset({parent_id, child_id})
-    constructor = ValidatedCardsUnit
+    constructor: Callable[..., object] = ValidatedCardsUnit
     with pytest.raises(TypeError):
-        constructor(  # type: ignore[call-arg]
+        constructor(
             snapshots=loaded.cards.snapshots,
             metadata=loaded.cards.metadata,
             public_ids=validated.public_ids,
@@ -204,6 +194,22 @@ def test_cards_validation_rejects_duplicate_identity_and_ordinal() -> None:
         _validate(loaded)
 
 
+
+def test_cards_validation_rejects_duplicate_display_ordinals() -> None:
+    loaded = LoadedArchiveUnits(
+        cards=LoadedCardsUnit(
+            snapshots=(
+                _detached_card(uuid4(), 1),
+                _detached_card(uuid4(), 1),
+            ),
+            metadata=CardsUnitMetadata(next_card_ordinal=1),
+        )
+    )
+
+    with pytest.raises(ValueError, match="duplicate display ordinals"):
+        _validate(loaded)
+
+
 def test_cards_validation_rejects_a_counter_below_the_highest_ordinal() -> None:
     loaded = LoadedArchiveUnits(
         cards=LoadedCardsUnit(
@@ -229,6 +235,22 @@ def test_library_validation_rejects_duplicate_stable_game_identities() -> None:
     )
 
     with pytest.raises(ValueError, match="duplicate client_game_id"):
+        _validate(loaded)
+
+
+
+def test_library_validation_rejects_duplicate_display_ordinals() -> None:
+    loaded = LoadedArchiveUnits(
+        library=LoadedLibraryUnit(
+            snapshots=(
+                _library(uuid4(), 1),
+                _library(uuid4(), 1),
+            ),
+            metadata=LibraryUnitMetadata(next_game_ordinal=1),
+        )
+    )
+
+    with pytest.raises(ValueError, match="duplicate display ordinals"):
         _validate(loaded)
 
 
@@ -272,6 +294,27 @@ def test_workspace_validation_rejects_duplicate_document_keys() -> None:
 
     with pytest.raises(ValueError, match="duplicate document keys"):
         _validate(loaded)
+
+
+
+def test_validated_workspace_snapshots_are_isolated_from_nested_mutation() -> None:
+    card_id = uuid4()
+    loaded = LoadedArchiveUnits(
+        workspace=LoadedWorkspaceUnit(
+            snapshots=(_workspace((card_id,)),),
+            metadata=WorkspaceUnitMetadata(card_public_ids=(card_id,)),
+        )
+    )
+
+    validated = _validate(loaded).require_workspace()
+    returned_snapshot = validated.snapshots[0]
+    returned_snapshot.data["boards"].clear()
+    loaded.workspace.snapshots[0].data["boards"].clear()
+
+    assert validated.snapshots[0].data["boards"] == [
+        {"sourceCardId": str(card_id)}
+    ]
+    assert validated.card_public_ids == frozenset({card_id})
 
 
 def test_workspace_to_cards_relationship_is_checked_when_both_units_are_included() -> None:
