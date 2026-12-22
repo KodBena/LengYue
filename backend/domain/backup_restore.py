@@ -90,12 +90,12 @@ class ValidatedCardsUnit:
     """Cards records whose identities, counters, ordinals and source graph are valid."""
 
     _snapshots: tuple[CardSnapshot, ...]
-
     @property
     def snapshots(self) -> tuple[CardSnapshot, ...]:
         return tuple(deepcopy(snapshot) for snapshot in self._snapshots)
     metadata: CardsUnitMetadata
     public_ids: frozenset[UUID]
+
 
     @classmethod
     def _from_validated(
@@ -116,12 +116,12 @@ class ValidatedLibraryUnit:
     """Library records whose identities, counters and ordinals are valid."""
 
     _snapshots: tuple[LibrarySnapshot, ...]
-
     @property
     def snapshots(self) -> tuple[LibrarySnapshot, ...]:
         return tuple(deepcopy(snapshot) for snapshot in self._snapshots)
     metadata: LibraryUnitMetadata
     client_game_ids: frozenset[UUID]
+
 
     @classmethod
     def _from_validated(
@@ -142,12 +142,12 @@ class ValidatedWorkspaceUnit:
     """Workspace records whose keys and archived Card identity set agree."""
 
     _snapshots: tuple[WorkspaceDocumentSnapshot, ...]
-
     @property
     def snapshots(self) -> tuple[WorkspaceDocumentSnapshot, ...]:
         return tuple(deepcopy(snapshot) for snapshot in self._snapshots)
     metadata: WorkspaceUnitMetadata
     card_public_ids: frozenset[UUID]
+
 
     @classmethod
     def _from_validated(
@@ -168,12 +168,12 @@ class ValidatedAnalysisUnit:
     """Analysis records whose board identities and payload paths are unique."""
 
     _snapshots: tuple[AnalysisBundleSnapshot, ...]
-
     @property
     def snapshots(self) -> tuple[AnalysisBundleSnapshot, ...]:
         return tuple(deepcopy(snapshot) for snapshot in self._snapshots)
     board_ids: frozenset[UUID]
     payload_paths: frozenset[str]
+
 
     @classmethod
     def _from_validated(

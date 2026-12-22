@@ -646,7 +646,6 @@ async def restore_workspace(
 ) -> None:
     workspace_contract = load_workspace_document_contract()
     snapshots = archive_unit.snapshots
-    expected_public_ids = archive_unit.card_public_ids
 
     target_rows = (await session.execute(
         select(card.c.id, card.c.public_id).where(card.c.user_id == user_id)

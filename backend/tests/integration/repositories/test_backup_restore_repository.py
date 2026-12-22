@@ -560,7 +560,6 @@ async def test_workspace_only_restore_refuses_missing_target_card_before_deletin
             updated_at=None,
         ),
     ]
-    metadata = WorkspaceUnitMetadata(card_public_ids=(missing_public_id,))
     validated_documents = _validated_workspace(
         incoming_documents, card_public_ids=(missing_public_id,),
     )

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from datetime import datetime, timezone
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import pytest
 
@@ -25,6 +25,7 @@ from domain.backup_restore import (
     LoadedCardsUnit,
     LoadedLibraryUnit,
     LoadedWorkspaceUnit,
+    ValidatedArchiveUnits,
     ValidatedCardsUnit,
     validate_archive_units,
 )
@@ -36,10 +37,10 @@ pytestmark = pytest.mark.unit
 
 
 def _card(
-    public_id,
+    public_id: UUID,
     ordinal: int,
     *,
-    parent_public_id,
+    parent_public_id: UUID,
 ) -> CardSnapshot:
     source = BranchSource(
         kind="branch",
@@ -65,7 +66,7 @@ def _card(
     )
 
 
-def _detached_card(public_id, ordinal: int = 1) -> CardSnapshot:
+def _detached_card(public_id: UUID, ordinal: int = 1) -> CardSnapshot:
     return CardSnapshot(
         public_id=public_id,
         num_moves=5,
@@ -88,7 +89,7 @@ def _detached_card(public_id, ordinal: int = 1) -> CardSnapshot:
     )
 
 
-def _library(client_game_id, ordinal: int = 1) -> LibrarySnapshot:
+def _library(client_game_id: UUID, ordinal: int = 1) -> LibrarySnapshot:
     return LibrarySnapshot(
         client_game_id=client_game_id,
         position=None,
@@ -106,7 +107,9 @@ def _library(client_game_id, ordinal: int = 1) -> LibrarySnapshot:
     )
 
 
-def _workspace(card_ids=(), *, key: str | None = None) -> WorkspaceDocumentSnapshot:
+def _workspace(
+    card_ids: tuple[UUID, ...] = (), *, key: str | None = None,
+) -> WorkspaceDocumentSnapshot:
     contract = load_workspace_document_contract()
     active_key = key or contract.active_workspace_document_key
     return WorkspaceDocumentSnapshot(
@@ -119,7 +122,7 @@ def _workspace(card_ids=(), *, key: str | None = None) -> WorkspaceDocumentSnaps
     )
 
 
-def _validate(loaded: LoadedArchiveUnits):
+def _validate(loaded: LoadedArchiveUnits) -> ValidatedArchiveUnits:
     return validate_archive_units(
         loaded, workspace_contract=load_workspace_document_contract(),
     )
@@ -178,7 +181,7 @@ def test_cards_validation_rejects_a_source_cycle() -> None:
         _validate(loaded)
 
 
-def test_cards_validation_rejects_duplicate_identity_and_ordinal() -> None:
+def test_cards_validation_rejects_duplicate_public_ids() -> None:
     public_id = uuid4()
     loaded = LoadedArchiveUnits(
         cards=LoadedCardsUnit(
