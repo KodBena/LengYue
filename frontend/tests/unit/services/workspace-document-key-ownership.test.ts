@@ -29,7 +29,7 @@ import { join, relative, resolve } from 'node:path';
 
 const SRC_ROOT = resolve(process.cwd(), 'src');
 const GENERATED_BACKEND_TYPES = 'types/backend.ts';
-const DOCUMENT_ROUTE_PREFIX = /(?:'|"|\x60)\/documents\b/g;
+const DOCUMENT_ROUTE_PREFIX = /\/documents(?:\/|$)/g;
 
 interface DocumentRouteReference {
   readonly file: string;
@@ -71,7 +71,7 @@ function documentRouteReferences(files: readonly string[]): DocumentRouteReferen
       }
       refs.push({
         file: relative(SRC_ROOT, file).replace(/\\/g, '/'),
-        line: source.slice(0, match.index).split('\\n').length,
+        line: source.slice(0, match.index).split('\n').length,
       });
     }
   }
@@ -88,10 +88,8 @@ describe('CardId-bearing Workspace document has one frontend owner (PR #676 B6)'
 
   it('keeps every frontend /documents request in SyncService', () => {
     const owners = routes.map(({ file }) => file).sort();
-    expect(
-      owners,
-      routes.map(({ file, line }) => `${file}:${line}`).join('\\n'),
-    ).toEqual([
+    const locations = routes.map(({ file, line }) => file + ':' + line).join('\n');
+    expect(owners, locations).toEqual([
       'services/sync-service.ts',
       'services/sync-service.ts',
     ]);
