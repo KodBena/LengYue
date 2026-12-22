@@ -188,6 +188,12 @@ def test_library_root_restore_plan_has_no_unvalidated_public_constructor() -> No
         constructor(dispositions={})
 
 
+def test_library_root_restore_rejects_unknown_runtime_policy() -> None:
+    builder: Callable[..., object] = build_library_root_restore_plan
+    with pytest.raises(TypeError, match="unhandled Library-root restore policy"):
+        builder((), (), policy="allow-detachment")
+
+
 async def test_cards_only_restore_refuses_missing_library_root_before_delete(
     async_session: AsyncSession,
 ) -> None:
