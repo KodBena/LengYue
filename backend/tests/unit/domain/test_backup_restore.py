@@ -130,15 +130,14 @@ def _validate(loaded: LoadedArchiveUnits) -> ValidatedArchiveUnits:
 
 def test_cards_validation_returns_a_capability_for_a_valid_source_graph() -> None:
     parent_id, child_id = uuid4(), uuid4()
-    loaded = LoadedArchiveUnits(
-        cards=LoadedCardsUnit(
-            snapshots=(
-                _detached_card(parent_id, 1),
-                _card(child_id, 2, parent_public_id=parent_id),
-            ),
-            metadata=CardsUnitMetadata(next_card_ordinal=2),
-        )
+    cards_unit = LoadedCardsUnit(
+        snapshots=(
+            _detached_card(parent_id, 1),
+            _card(child_id, 2, parent_public_id=parent_id),
+        ),
+        metadata=CardsUnitMetadata(next_card_ordinal=2),
     )
+    loaded = LoadedArchiveUnits(cards=cards_unit)
 
     validated = _validate(loaded).require_cards()
 
@@ -146,8 +145,8 @@ def test_cards_validation_returns_a_capability_for_a_valid_source_graph() -> Non
     constructor: Callable[..., object] = ValidatedCardsUnit
     with pytest.raises(TypeError):
         constructor(
-            snapshots=loaded.cards.snapshots,
-            metadata=loaded.cards.metadata,
+            snapshots=cards_unit.snapshots,
+            metadata=cards_unit.metadata,
             public_ids=validated.public_ids,
         )
 
@@ -302,17 +301,16 @@ def test_workspace_validation_rejects_duplicate_document_keys() -> None:
 
 def test_validated_workspace_snapshots_are_isolated_from_nested_mutation() -> None:
     card_id = uuid4()
-    loaded = LoadedArchiveUnits(
-        workspace=LoadedWorkspaceUnit(
-            snapshots=(_workspace((card_id,)),),
-            metadata=WorkspaceUnitMetadata(card_public_ids=(card_id,)),
-        )
+    workspace_unit = LoadedWorkspaceUnit(
+        snapshots=(_workspace((card_id,)),),
+        metadata=WorkspaceUnitMetadata(card_public_ids=(card_id,)),
     )
+    loaded = LoadedArchiveUnits(workspace=workspace_unit)
 
     validated = _validate(loaded).require_workspace()
     returned_snapshot = validated.snapshots[0]
     returned_snapshot.data["boards"].clear()
-    loaded.workspace.snapshots[0].data["boards"].clear()
+    workspace_unit.snapshots[0].data["boards"].clear()
 
     assert validated.snapshots[0].data["boards"] == [
         {"sourceCardId": str(card_id)}
