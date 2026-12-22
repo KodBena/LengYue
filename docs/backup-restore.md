@@ -98,13 +98,16 @@ important:
   Library unit (or without a matching Library source already present in
   the target), that root becomes detached and no dangling foreign key is
   created.
-- Select Cards and Library in the **same restore invocation** to preserve
-  all archived roots. Restoring Cards first and Library later cannot
-  reattach roots that have already become detached; the detached state
-  intentionally does not retain a deferred Library pointer.
-- If only Library is restored, existing card roots are rebound to
-  restored games with the same stable `client_game_id`; references
-  without a matching restored game become detached roots.
+- Select Cards and Library in the **same restore invocation** for the
+  simplest full-fidelity recovery.
+- If separate invocations are required, restore **Library first, then
+  Cards**. The later Cards restore can bind its archived root references
+  to the already-restored games. Restoring Cards first without Library
+  targets detaches those roots; a later Library-only restore cannot infer
+  which detached cards used to point to which game.
+- A Library-only restore rebinds existing card roots to restored games
+  with the same stable `client_game_id`; references without a matching
+  restored game become detached roots.
 - Referenced normalized positions are restored by content hash and
   canonical content. Existing matching positions are reused; a
   same-hash/different-content condition aborts the transaction.
@@ -289,9 +292,14 @@ every listed byte before restore begins.
 - Schema revision 0006 makes the source relationship constraint agree
   with the documented `ON DELETE SET NULL` lifecycle: a card may have
   at most one parent reference, and both references NULL represents a
-  detached root. The migration reconciles only the orphan references
-  covered by the pre-existing `SET NULL`/`CASCADE` declarations and
-  aborts on unclassified or cross-tenant references.
+  detached root. Before changing the CHECK, the migration logs the counts
+  of affected legacy rows. It removes only orphan `card_source` rows
+  whose card is absent and orphan `card_tag` rows whose card or tag is
+  absent; it does not delete cards, games, or tags. It nulls dangling
+  source references covered by the pre-existing `SET NULL` declarations.
+  Cross-tenant references and any unrelated remaining FK violation abort
+  the migration. Keep a database-level backup before upgrading a legacy
+  installation.
 - Keep a copy of the resulting ZIP outside the machine/volume being
   protected. A backup stored only in the same Docker volume is not a
   disaster-recovery copy.
