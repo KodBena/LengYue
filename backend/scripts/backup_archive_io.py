@@ -30,7 +30,7 @@ MAX_ARCHIVE_BYTES = 6 * 1024 * 1024 * 1024
 
 
 def _environment_build_identity() -> BuildIdentity:
-    """Read identity embedded into Docker images by the build wrapper."""
+    """Read immutable identity embedded into Docker images by the build wrapper."""
     kind = os.environ.get("LENGYUE_BUILD_KIND", "unknown")
     commit = os.environ.get("LENGYUE_BUILD_COMMIT", "")
     branch = os.environ.get("LENGYUE_BUILD_BRANCH", "")
@@ -41,18 +41,23 @@ def _environment_build_identity() -> BuildIdentity:
             reason="Git metadata absent and Docker build identity was not embedded",
         )
     dirty = dirty_value == "true"
-    if kind == "branch" and branch:
-        return BranchBuildIdentity(
-            kind="branch", branch=branch, commit=commit, dirty=dirty,
-        )
-    if kind == "detached":
-        return DetachedBuildIdentity(
-            kind="detached", commit=commit, dirty=dirty,
+    try:
+        if kind == "branch" and branch:
+            return BranchBuildIdentity(
+                kind="branch", branch=branch, commit=commit, dirty=dirty,
+            )
+        if kind == "detached":
+            return DetachedBuildIdentity(
+                kind="detached", commit=commit, dirty=dirty,
+            )
+    except ValueError as error:
+        return UnknownBuildIdentity(
+            kind="unknown",
+            reason=f"embedded Git identity is malformed: {error}",
         )
     return UnknownBuildIdentity(
         kind="unknown", reason=f"unsupported embedded build identity kind: {kind!r}",
     )
-
 
 def source_build_identity(repository_root: Path) -> BuildIdentity:
     """Prefer live Git evidence; use immutable Docker build metadata otherwise."""
@@ -118,8 +123,9 @@ def current_workspace_schema_version(repository_root: Path) -> int:
     if source_version is not None:
         return source_version
     raise RuntimeError(
-        f"frontend schema source is absent at {path}; set "
-        "LENGYUE_WORKSPACE_SCHEMA_VERSION when building the backend image"
+        f"frontend schema source is absent at {path}; the backend image "
+        "must be rebuilt through scripts/docker-compose-with-build-identity.sh "
+        "so its immutable workspace schema version is embedded"
     )
 
 
@@ -209,7 +215,10 @@ def verify_archive(archive: zipfile.ZipFile) -> BackupManifest:
         required = {
             "cards": {"units/cards.jsonl", "units/cards-metadata.json"},
             "library": {"units/library.jsonl", "units/library-metadata.json"},
-            "workspace": {"units/workspace.jsonl"},
+            "workspace": {
+                "units/workspace.jsonl",
+                "units/workspace-metadata.json",
+            },
             "analysis": {"units/analysis/index.jsonl"},
         }[unit_name]
         if not required.issubset(paths):
@@ -235,6 +244,11 @@ def verify_archive(archive: zipfile.ZipFile) -> BackupManifest:
         }.get(unit_name)
         if metadata_path is not None and entry_by_path[metadata_path].record_count != 1:
             raise ValueError(f"{metadata_path} must declare exactly one metadata record")
+        if unit_name == "workspace":
+            if entry_by_path["units/workspace-metadata.json"].record_count != 1:
+                raise ValueError(
+                    "units/workspace-metadata.json must declare exactly one metadata record"
+                )
         if unit_name == "analysis":
             for entry in state.entries:
                 if entry.path != jsonl_path and entry.record_count is not None:
@@ -280,7 +294,10 @@ def _validate_unit_path(unit: UnitName, path: str) -> None:
     fixed = {
         "cards": {"units/cards.jsonl", "units/cards-metadata.json"},
         "library": {"units/library.jsonl", "units/library-metadata.json"},
-        "workspace": {"units/workspace.jsonl"},
+        "workspace": {
+            "units/workspace.jsonl",
+            "units/workspace-metadata.json",
+        },
     }
     if unit in fixed:
         if path not in fixed[unit]:

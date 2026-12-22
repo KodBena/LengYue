@@ -18,6 +18,7 @@ from domain.backup_archive import (
     UnknownBuildIdentity,
 )
 from scripts.backup_archive_io import (
+    _environment_build_identity,
     verify_archive,
     write_json_record,
     write_jsonl,
@@ -112,3 +113,16 @@ def test_manifest_paths_cannot_escape_the_archive():
             byte_size=0,
             record_count=0,
         )
+
+
+
+def test_malformed_embedded_docker_identity_degrades_to_unknown(monkeypatch):
+    monkeypatch.setenv("LENGYUE_BUILD_KIND", "branch")
+    monkeypatch.setenv("LENGYUE_BUILD_COMMIT", "short")
+    monkeypatch.setenv("LENGYUE_BUILD_BRANCH", "main")
+    monkeypatch.setenv("LENGYUE_BUILD_DIRTY", "false")
+
+    identity = _environment_build_identity()
+
+    assert isinstance(identity, UnknownBuildIdentity)
+    assert "malformed" in identity.reason
