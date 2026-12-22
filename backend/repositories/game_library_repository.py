@@ -32,9 +32,8 @@ from uuid import uuid4
 from sqlalchemy import delete, func, insert, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from db.schema import game_source, normalized_position
+from db.schema import game_source
 from domain.auth import UserId
-from repositories.display_counters import next_game_display_ordinal
 from domain.game_library import (
     GameLibraryImportRequest,
     GameListFilter,
@@ -47,6 +46,10 @@ from domain.game_library import (
     LibraryGame,
     LibraryGameListItem,
     PlayerCount,
+)
+from repositories.display_counters import next_game_display_ordinal
+from repositories.normalized_position_repository import (
+    get_or_create_normalized_position,
 )
 from repositories.ports import GameLibraryRepositoryPort
 
@@ -111,7 +114,7 @@ class GameLibraryRepository(GameLibraryRepositoryPort):
                 logger.warning(
                     "game library import: per-file write failed "
                     "user_id=%s content_hash=%s error=%s",
-                    user_id, req.content_hash.hex()[:16], exc,
+                    user_id, req.position.content_hash.hex()[:16], exc,
                 )
                 outcomes.append(ImportOutcomeErrored(error=str(exc)))
         return outcomes
@@ -123,9 +126,9 @@ class GameLibraryRepository(GameLibraryRepositoryPort):
         req: GameLibraryImportRequest,
     ) -> ImportOutcome:
         """Per-file body, run inside a SAVEPOINT by the caller."""
-        position_id = await self._get_or_create_position(
-            canonical_content=req.canonical_content,
-            content_hash=req.content_hash,
+        position_id = await get_or_create_normalized_position(
+            self.session,
+            req.position,
         )
 
         # Per-user dedup on (user_id, position_id). Hit → return the
@@ -209,43 +212,6 @@ class GameLibraryRepository(GameLibraryRepositoryPort):
             client_game_id=new_uuid,
             display_ordinal=display_ordinal,
         )
-
-    async def _get_or_create_position(
-        self,
-        *,
-        canonical_content: str,
-        content_hash: bytes,
-    ) -> int:
-        """
-        Get-or-create a normalized_position row by content_hash.
-
-        Mirrors ``CardRepository.get_or_create_position`` — same
-        SELECT-then-conditional-INSERT pattern, same dialect-agnostic
-        race tradeoff (concurrent writers may both miss the SELECT
-        and one INSERT loses to the UNIQUE constraint; acceptable
-        under the current single-writer-per-tenant pattern). The
-        method is duplicated here rather than imported because
-        ``CardRepository`` is a sibling class and cross-class method
-        calls would couple two adapters whose only shared concern
-        is the table.
-        """
-        existing = await self.session.execute(
-            select(normalized_position.c.id)
-            .where(normalized_position.c.content_hash == content_hash)
-        )
-        pos_id = existing.scalar()
-        if pos_id:
-            return pos_id
-        stmt = (
-            insert(normalized_position)
-            .values(
-                content_hash=content_hash,
-                canonical_content=canonical_content,
-            )
-            .returning(normalized_position.c.id)
-        )
-        result = await self.session.execute(stmt)
-        return result.scalar_one()
 
     # ─── list ───────────────────────────────────────────────────────────
 

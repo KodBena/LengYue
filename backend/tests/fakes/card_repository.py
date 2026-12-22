@@ -38,6 +38,7 @@ from uuid import UUID, uuid4
 from core.config import config
 from domain.auth import UserId
 from domain.card import Card
+from domain.normalizer import CanonicalPosition
 from domain.card_source import (
     BranchCardSourceLink,
     CardSourceLink,
@@ -191,16 +192,14 @@ class FakeCardRepository:
 
     # ─── CardWriteRepositoryPort (write) ───────────────────────────────────
 
-    async def get_or_create_position(
-        self, *, canonical_content: str, content_hash: bytes
-    ) -> int:
-        if content_hash in self.positions:
-            return self.positions[content_hash]
+    async def get_or_create_position(self, *, position: CanonicalPosition) -> int:
+        if position.content_hash in self.positions:
+            return self.positions[position.content_hash]
         pid = self._next_position_id
         self._next_position_id += 1
-        self.positions[content_hash] = pid
-        self.canonical_by_position[pid] = canonical_content
-        self.hash_by_position[pid] = content_hash
+        self.positions[position.content_hash] = pid
+        self.canonical_by_position[pid] = position.canonical_content
+        self.hash_by_position[pid] = position.content_hash
         return pid
 
     async def insert_card(

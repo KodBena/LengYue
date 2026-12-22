@@ -8,13 +8,13 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import datetime
-import hashlib
 from pathlib import PurePosixPath
 from typing import Any, Annotated, Final, Literal, Union, overload
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from domain.normalizer import CanonicalPosition
 from domain.workspace_schema_version import WorkspaceSchemaVersion
 
 
@@ -362,9 +362,15 @@ class PositionSnapshot(ArchiveModel):
 
     @model_validator(mode="after")
     def content_matches_hash(self) -> "PositionSnapshot":
-        actual = hashlib.sha256(self.canonical_content.encode("utf-8")).hexdigest()
-        if actual != self.content_hash:
-            raise ValueError("normalized position content_hash does not match content")
+        try:
+            CanonicalPosition(
+                canonical_content=self.canonical_content,
+                content_hash=bytes.fromhex(self.content_hash),
+            )
+        except ValueError as error:
+            raise ValueError(
+                "normalized position content_hash does not match content"
+            ) from error
         return self
 
 

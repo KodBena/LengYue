@@ -160,12 +160,12 @@ class FakeGameLibraryRepository:
         req: GameLibraryImportRequest,
     ) -> ImportOutcome:
         # Per-test SAVEPOINT-error injection.
-        if req.content_hash in self._raise_on:
-            raise self._raise_on[req.content_hash]
+        if req.position.content_hash in self._raise_on:
+            raise self._raise_on[req.position.content_hash]
 
         # Dedup on (user_id, content_hash).
         for row in self._rows.values():
-            if row.user_id == int(user_id) and row.content_hash == req.content_hash:
+            if row.user_id == int(user_id) and row.content_hash == req.position.content_hash:
                 return ImportOutcomeDeduplicated(
                     game_id=row.id,
                     client_game_id=row.client_game_id,
@@ -182,7 +182,7 @@ class FakeGameLibraryRepository:
         self._rows[row_id] = _Row(
             id=row_id,
             user_id=int(user_id),
-            content_hash=req.content_hash,
+            content_hash=req.position.content_hash,
             client_game_id=new_uuid,
             player_white=req.metadata.player_white,
             player_black=req.metadata.player_black,

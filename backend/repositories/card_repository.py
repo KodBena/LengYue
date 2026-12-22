@@ -43,9 +43,13 @@ from domain.card_source import (
     DetachedCardSourceLink,
     LibraryCardSourceLink,
 )
+from domain.normalizer import CanonicalPosition
 from repositories.display_counters import (
     next_card_display_ordinal,
     next_game_display_ordinal,
+)
+from repositories.normalized_position_repository import (
+    get_or_create_normalized_position,
 )
 from repositories.ports import CardRepositoryPort, CardWriteRepositoryPort
 from schemas.card import CardHashEntry, CardPatch
@@ -244,54 +248,17 @@ class CardRepository(CardRepositoryPort, CardWriteRepositoryPort):
     # code was services/card_service.py, which conflated orchestration
     # with persistence. Moved here in 30b.
     #
-    # Item 34a: the previous adapter-boundary name mapping
-    # (Port speaks canonical_content/content_hash; schema spoke
-    # normalized_sgf/pos_hash) is gone. Schema and Port now share the
-    # generic names; the mapping that used to live inside
-    # get_or_create_position is eliminated.
+    # Content-addressed position creation delegates to the single
+    # repository owner shared with Library import and backup restore.
     # ---------------------------------------------------------------
 
     async def get_or_create_position(
         self,
         *,
-        canonical_content: str,
-        content_hash: bytes,
+        position: CanonicalPosition,
     ) -> int:
-        """
-        Get-or-create a normalized_position row by content hash.
-
-        Dialect-agnostic: uses SELECT-then-conditional-INSERT rather
-        than ON CONFLICT (Postgres) or INSERT OR IGNORE (SQLite). The
-        caller's transaction boundary keeps this atomic; between the
-        SELECT and INSERT a concurrent transaction could create the
-        same row, which would fail the UNIQUE constraint on
-        content_hash and propagate an IntegrityError — acceptable
-        given the current single-writer pattern. If concurrent
-        ingestion ever becomes a workload, switch to dialect-specific
-        upsert with a branch table by `self.session.bind.dialect.name`.
-
-        Item 34a: Port parameter names (canonical_content, content_hash)
-        and schema column names now match. The translation layer that
-        30b introduced — and that this docstring used to document — is
-        gone.
-        """
-        pos_query = select(normalized_position.c.id).where(
-            normalized_position.c.content_hash == content_hash
-        )
-        pos_id = (await self.session.execute(pos_query)).scalar()
-        if pos_id:
-            return pos_id
-
-        stmt = (
-            insert(normalized_position)
-            .values(
-                content_hash=content_hash,
-                canonical_content=canonical_content,
-            )
-            .returning(normalized_position.c.id)
-        )
-        result = await self.session.execute(stmt)
-        return result.scalar()
+        """Resolve the shared content-addressed position through its owner."""
+        return await get_or_create_normalized_position(self.session, position)
 
     async def insert_card(
         self,

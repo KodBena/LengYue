@@ -28,9 +28,7 @@ from db.schema import (
     card_tag,
     documents,
     game_source,
-    normalized_position,
     tag,
-    user_display_counters,
 )
 from domain.backup_archive import (
     BranchSource,
@@ -40,10 +38,18 @@ from domain.backup_archive import (
     WorkspaceDocumentSnapshot,
 )
 from domain.backup_restore import ValidatedArchiveUnits
+from domain.normalizer import CanonicalPosition
 from domain.workspace_card_ids import (
     remap_workspace_card_ids,
     restore_workspace_card_ids,
     workspace_card_id_references,
+)
+from repositories.display_counters import (
+    DisplayCounterRestore,
+    restore_display_counters,
+)
+from repositories.normalized_position_repository import (
+    get_or_create_normalized_position,
 )
 from repositories.workspace_document_contract_repository import (
     load_workspace_document_contract,
@@ -305,62 +311,17 @@ async def preflight_existing_library_roots(
         policy=policy,
     )
 
-async def _position_id(
+
+async def _position_id_for_snapshot(
     session: RestoreTransactionSession, snapshot: PositionSnapshot | None,
 ) -> int | None:
     if snapshot is None:
         return None
-    digest = bytes.fromhex(snapshot.content_hash)
-    row = (await session.execute(
-        select(normalized_position.c.id, normalized_position.c.canonical_content)
-        .where(normalized_position.c.content_hash == digest)
-    )).first()
-    if row is not None:
-        if row.canonical_content != snapshot.canonical_content:
-            raise ValueError(
-                "content-hash collision: target normalized_position has "
-                "different canonical content"
-            )
-        return int(row.id)
-    result = await session.execute(
-        insert(normalized_position).values(
-            content_hash=digest, canonical_content=snapshot.canonical_content,
-        ).returning(normalized_position.c.id)
+    position = CanonicalPosition(
+        canonical_content=snapshot.canonical_content,
+        content_hash=bytes.fromhex(snapshot.content_hash),
     )
-    return int(result.scalar_one())
-
-
-async def _set_display_counters(
-    session: RestoreTransactionSession,
-    user_id: int,
-    *,
-    next_card_ordinal: int | None = None,
-    next_game_ordinal: int | None = None,
-) -> None:
-    current = (await session.execute(
-        select(
-            user_display_counters.c.next_card_ordinal,
-            user_display_counters.c.next_game_ordinal,
-        ).where(user_display_counters.c.user_id == user_id)
-    )).first()
-    if current is None:
-        await session.execute(insert(user_display_counters).values(
-            user_id=user_id,
-            next_card_ordinal=next_card_ordinal or 0,
-            next_game_ordinal=next_game_ordinal or 0,
-        ))
-        return
-    values: dict[str, int] = {}
-    if next_card_ordinal is not None:
-        values["next_card_ordinal"] = next_card_ordinal
-    if next_game_ordinal is not None:
-        values["next_game_ordinal"] = next_game_ordinal
-    if values:
-        await session.execute(
-            update(user_display_counters)
-            .where(user_display_counters.c.user_id == user_id)
-            .values(**values)
-        )
+    return await get_or_create_normalized_position(session, position)
 
 
 async def _reject_cross_tenant_card_dependants(
@@ -482,7 +443,7 @@ async def restore_cards(
 
     card_ids: dict[UUID, int] = {}
     for item in snapshots:
-        position_id = await _position_id(session, item.position)
+        position_id = await _position_id_for_snapshot(session, item.position)
         result = await session.execute(
             insert(card).values(
                 num_moves=item.num_moves, alpha=item.alpha, beta=item.beta,
@@ -552,8 +513,10 @@ async def restore_cards(
                 card_id=card_id, tag_id=int(tag_id),
             ))
 
-    await _set_display_counters(
-        session, user_id, next_card_ordinal=metadata.next_card_ordinal,
+    await restore_display_counters(
+        session,
+        user_id=user_id,
+        values=DisplayCounterRestore(next_card_ordinal=metadata.next_card_ordinal),
     )
     return card_ids
 
@@ -596,7 +559,7 @@ async def restore_library(
 
     game_ids: dict[UUID, int] = {}
     for item in snapshots:
-        position_id = await _position_id(session, item.position)
+        position_id = await _position_id_for_snapshot(session, item.position)
         result = await session.execute(
             insert(game_source).values(
                 position_id=position_id, user_id=user_id,
@@ -632,8 +595,10 @@ async def restore_library(
                 )
             )
 
-    await _set_display_counters(
-        session, user_id, next_game_ordinal=metadata.next_game_ordinal,
+    await restore_display_counters(
+        session,
+        user_id=user_id,
+        values=DisplayCounterRestore(next_game_ordinal=metadata.next_game_ordinal),
     )
     return game_ids
 

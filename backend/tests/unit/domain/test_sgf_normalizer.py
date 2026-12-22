@@ -35,7 +35,7 @@ import hashlib
 import pytest
 
 from domain.normalization import normalize_sgf
-from domain.normalizer import NormalizedPosition
+from domain.normalizer import CanonicalPosition, NormalizedPosition
 from domain.sgf_normalizer import SgfNormalizer
 
 pytestmark = pytest.mark.unit
@@ -192,3 +192,23 @@ def test_sgf_normalizer_position_dto_is_frozen():
     out = norm.normalize("(;FF[4]SZ[19];B[pd];W[dp])")
     with pytest.raises(Exception):
         out.canonical_content = "tampered"  # type: ignore[misc]
+
+
+
+def test_canonical_position_rejects_a_digest_that_does_not_identify_its_content():
+    canonical = "(;FF[4]SZ[19];B[pd])"
+    expected = hashlib.sha256(canonical.encode("utf-8")).digest()
+
+    position = CanonicalPosition(
+        canonical_content=canonical,
+        content_hash=expected,
+    )
+
+    assert position.canonical_content == canonical
+    assert position.content_hash == expected
+
+    with pytest.raises(ValueError, match="SHA-256 digest"):
+        CanonicalPosition(
+            canonical_content=canonical,
+            content_hash=hashlib.sha256(b"different").digest(),
+        )

@@ -205,10 +205,7 @@ class CardService:
 
         # 2. Get-or-create the canonical position. Content-addressed:
         # same content → same id, always.
-        position_id = await self.repository.get_or_create_position(
-            canonical_content=normalized.canonical_content,
-            content_hash=normalized.content_hash,
-        )
+        position_id = await self.repository.get_or_create_position(position=normalized)
 
         # 3. Insert the card row with the default Bayesian prior.
         # EBISU_DEFAULT_MODEL is a (alpha, beta, t) tuple — passed as

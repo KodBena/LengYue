@@ -51,6 +51,7 @@ from db.schema import (
     users,
 )
 from domain.auth import UserId
+from domain.normalizer import CanonicalPosition
 from domain.card_source import (
     BranchCardSourceLink,
     DetachedCardSourceLink,
@@ -216,7 +217,7 @@ async def test_get_or_create_position_creates_on_miss(async_session):
 
     digest = hashlib.sha256(b"content-A").digest()
     pid = await repo.get_or_create_position(
-        canonical_content="content-A", content_hash=digest,
+        position=CanonicalPosition(canonical_content="content-A", content_hash=digest),
     )
     assert pid > 0
 
@@ -236,10 +237,10 @@ async def test_get_or_create_position_returns_existing_on_hit(async_session):
 
     digest = hashlib.sha256(b"content-A").digest()
     first = await repo.get_or_create_position(
-        canonical_content="content-A", content_hash=digest,
+        position=CanonicalPosition(canonical_content="content-A", content_hash=digest),
     )
     second = await repo.get_or_create_position(
-        canonical_content="content-A", content_hash=digest,
+        position=CanonicalPosition(canonical_content="content-A", content_hash=digest),
     )
     assert first == second
 
@@ -255,11 +256,11 @@ async def test_get_or_create_position_is_global_not_tenant_scoped(async_session)
 
     digest = hashlib.sha256(b"shared-content").digest()
     pid = await repo.get_or_create_position(
-        canonical_content="shared-content", content_hash=digest,
+        position=CanonicalPosition(canonical_content="shared-content", content_hash=digest),
     )
     # Second call from a different "context" (no user binding) — same id.
     pid_again = await repo.get_or_create_position(
-        canonical_content="shared-content", content_hash=digest,
+        position=CanonicalPosition(canonical_content="shared-content", content_hash=digest),
     )
     assert pid == pid_again
 
