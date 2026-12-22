@@ -1,8 +1,10 @@
-"""Transactional restoration of independently selected study units.
+"""backend/repositories/backup_restore_repository.py
 
-The caller supplies a single transaction covering every selected unit.
+Transactional restoration of independently selected study units.
 When Cards and Library are both selected, Library is restored first so
 card roots bind directly to the replacement game's stable identity map.
+
+License: Public Domain (The Unlicense)
 """
 from __future__ import annotations
 
