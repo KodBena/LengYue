@@ -8,7 +8,7 @@
 
 ## Resume here
 
-PR #676 implements issue #626's tenant-scoped, versioned backup/restore contract over Cards, Library, Workspace documents, and Analysis bundles. Delivery remains subsection-by-subsection against the PR review concordance. **Sections A, B1, B2, B3, B4, B5, and B6 are maintainer-verified. B7 is the next isolated subsection; C–G remain open.**
+PR #676 implements issue #626's tenant-scoped, versioned backup/restore contract over Cards, Library, Workspace documents, and Analysis bundles. Delivery remains subsection-by-subsection against the PR review concordance. **Sections A, B1, B2, B3, B4, B5, and B6 are maintainer-verified. B7 is implemented and awaits backend verification; C–G remain open.**
 
 The archive is tenant-scoped and excludes credentials, other tenants' rows, global tag counters, unrelated shared data, and browser authentication material. Shared normalized positions and tag definitions are resolved by content hash / tag name. Restore is transactional for all selected units, leaves unselected units untouched, and never invokes backend or frontend migrations.
 
@@ -356,3 +356,21 @@ When Cards and Library are both selected, the adapter now restores Library first
 - **B6 verification gate satisfied.** The focused structural guard, typecheck/build, and lint passed. The full-suite failures are pre-existing main-branch failures and are not B6 regressions. The CI status remains red until the independent baseline failures are addressed on their owning workstream.
 - This addendum supersedes B6's earlier pending-verification status without rewriting the point-in-time implementation record. No unrelated BoardTab or board-factory behavior was changed.
 - **Next:** B7 — retain fail-closed handling for stale Card references while making the error actionable with a repair path. C–G remain separate.
+
+
+### 2026-12-22 — Section B7: actionable stale Workspace Card reference refusal
+
+- **Scope:** B7 only. The exporter continues to refuse a Workspace numeric CardId that cannot be resolved to a Card belonging to the exporting tenant. No dangling reference is omitted, coerced, guessed, or rebound to another Card. C–G remain separate.
+- **Two-question defect reflex:**
+  1. **(a) Type/contract:** the general class is a data-integrity refusal whose error channel does not carry the facts needed for an operator to diagnose and repair the rejected state. The new `StaleWorkspaceCardReferenceError(ValueError)` is the specific typed outcome for a positive numeric Workspace CardId absent from the current tenant's Card identity map. Its typed attributes are `card_id: int` and `location: str`; the constructor contract requires both, and the archive mapper raises this type only after validating the positive integer. Callers can distinguish stale identity from malformed CardId shape without parsing prose.
+  2. **(b) Operational lapse:** `archive_workspace_card_ids()` previously raised only `ValueError("... has no card identity")`. The guard correctly stopped backup, but neither the error nor its test explained which persisted reference was stale or how to make a safe repair. The original assertion only pinned the generic phrase.
+- **Implementation:** the typed error reports the numeric CardId and exact path in the active `user_workspace_01` document. It identifies all numeric reference owners (`boards[*].sourceCardId`, `session.reviews[*].queue`, `grindReviewedCardIds`, and `grindPendingCardIds`). It instructs the operator to remove an obsolete reference, or restore/create the intended Card in this tenant and update the reference to that Card's actual ID, then save Workspace and retry. It explicitly warns against substituting an unrelated database-local ID. While Workspace is being repaired, it gives the explicit partial-backup command `python scripts/backup_restore.py export --unit cards --unit library --unit analysis`, clearly stating that Workspace is excluded.
+- **Outward survey and interaction:** `export_workspace()` is the production adapter calling `archive_workspace_card_ids()` for the active document; the helper covers both board source references and review-session queues/grind lists. It is called before the completed archive is written/renamed, so the typed exception preserves fail-closed export behavior. The error does not weaken restore validation, tenant scoping, stable UUID conversion, or B6's single-owner document invariant. No additional persistence writer or second remediation owner was introduced.
+- **Regression:** replaced the generic unmapped-ID assertion with `test_workspace_archive_refuses_stale_card_ids_with_repair_guidance`. It asserts the concrete exception type, `card_id`, exact source path, active document key, both repair branches, known reference owners, the incomplete-backup refusal, and the explicit non-Workspace export command.
+- **Append-only implementation history:** `0b09de3c91025ee24ca504409eb71af486846b0f` introduces the typed exception and raises it at the missing-identity boundary; `efc1eac3dd0429d34f9b87cbbd4138e72e2b5f99` adds the diagnostic assertions; `41d7c0bfc0e2b19361f15d498b7fcf86f7238941` annotates the exception fields and documents the typed raise contract; `8b2cc2db09d545358d35d5d6feb7a0344b03c6b7` identifies the active Workspace key in the instructions; `5f2488a5339bd484199c14c2ffa0ee118aa05e98` asserts the key in the regression. Each commit is a normal descendant; no history was rewritten.
+- **Verification pending:** tests were not run in this authoring environment. From `backend/`, run:
+  ```bash
+  pytest tests/unit/domain/test_backup_archive.py -q
+  pytest
+  ```
+  B7 remains pending until the focused domain test and full backend suite pass against this implementation head.
