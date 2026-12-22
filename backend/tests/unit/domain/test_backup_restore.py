@@ -318,7 +318,7 @@ def test_validated_workspace_snapshots_are_isolated_from_nested_mutation() -> No
     assert validated.card_public_ids == frozenset({card_id})
 
 
-def test_workspace_to_cards_relationship_is_checked_when_both_units_are_included() -> None:
+def test_workspace_refs_must_exist_in_included_cards_unit() -> None:
     referenced_card_id = uuid4()
     unrelated_card_id = uuid4()
     loaded = LoadedArchiveUnits(
@@ -355,6 +355,12 @@ def test_analysis_validation_rejects_duplicate_board_identities() -> None:
 
     with pytest.raises(ValueError, match="duplicate board IDs or payload paths"):
         _validate(loaded)
+
+
+
+def test_loaded_archive_rejects_an_empty_unit_selection() -> None:
+    with pytest.raises(ValueError, match="at least one unit"):
+        LoadedArchiveUnits()
 
 
 def test_validator_preserves_independent_unit_omission() -> None:

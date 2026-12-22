@@ -344,10 +344,11 @@ def _validate_workspace_unit(
     )
     metadata_public_ids = frozenset(loaded.metadata.card_public_ids)
     if referenced_public_ids != metadata_public_ids:
+        metadata_only = sorted(map(str, metadata_public_ids - referenced_public_ids))[:10]
+        document_only = sorted(map(str, referenced_public_ids - metadata_public_ids))[:10]
         raise ValueError(
             "Workspace metadata and active document card identities differ; "
-            f"metadata-only={sorted(map(str, metadata_public_ids - referenced_public_ids))[:10]}, "
-            f"document-only={sorted(map(str, referenced_public_ids - metadata_public_ids))[:10]}"
+            f"metadata-only={metadata_only}, document-only={document_only}"
         )
 
     return ValidatedWorkspaceUnit._from_validated(

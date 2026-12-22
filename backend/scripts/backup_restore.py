@@ -331,7 +331,10 @@ async def export_archive(
                             ),
                             workspace=(
                                 LoadedWorkspaceUnit(tuple(workspace), workspace_metadata)
-                                if "workspace" in selected and workspace_metadata is not None
+                                if (
+                                    "workspace" in selected
+                                    and workspace_metadata is not None
+                                )
                                 else None
                             ),
                             analysis=(
