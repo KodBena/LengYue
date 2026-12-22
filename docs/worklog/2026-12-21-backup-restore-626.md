@@ -646,3 +646,13 @@ When Cards and Library are both selected, the adapter now restores Library first
   pytest
   ```
   Compare the full backend run with the established baseline of **1 xfail and 4 warnings**. Do not suppress or alter the baseline. C6 remains unverified until the maintainer reports the focused and full-suite results.
+
+
+### 2026-12-22 — C6/S6 runtime regression correction: bind the restore UPDATE expression
+
+- **Maintainer-reported focused result:** the first C6 verification run returned **164 passed, 6 failed**. All six failures share one cause: `restore_display_counters` references `update(user_display_counters)` without importing SQLAlchemy's `update`. Two failures directly exercise partial counter restore; four propagate through Cards/Library backup restore. The maintainer reports that the full backend run reproduces those six failures alongside the established baseline of **1 xfail and 4 warnings**. No separate failure class is inferred.
+- **Two-question defect reflex:**
+  1. **(a) General class:** an executable Python module path references an unresolved global name. A mandatory static name-resolution/type-check gate (for example, Pyright or mypy's undefined-name diagnostics) would reject this before runtime. This is a module-binding defect class, distinct from the atomic persistence contract and its domain types.
+  2. **(b) Operational lapse:** the restore implementation added a SQLAlchemy `update` expression but omitted the import. The authoring pass did not execute the focused repository tests before committing. The current branch has no backend CI workflow or configured backend static-analysis/type-check gate; the existing focused tests do exercise this branch and exposed the omission.
+- **Correction:** import SQLAlchemy's `update` alongside the existing SQL expression constructors. No SQL statement shape, conflict policy, persistence owner, type contract, or test expectation is changed.
+- **Verification status:** the maintainer's reported 164-pass / 6-failure run is retained as the discovery result. No repository tests were executed in the authoring environment after the import correction. Rerun the C6 focused command and full backend `pytest` against the correction commit; C6 remains unverified until the maintainer reports that rerun. The established baseline remains **1 xfail and 4 warnings** and must not be suppressed or modified.
