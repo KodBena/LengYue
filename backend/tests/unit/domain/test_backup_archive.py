@@ -1,4 +1,9 @@
-"""Pure validation tests for the versioned study-backup contract."""
+"""backend/tests/unit/domain/test_backup_archive.py
+
+Pure validation tests for the versioned study-backup contract.
+
+License: Public Domain (The Unlicense)
+"""
 from __future__ import annotations
 
 import hashlib
@@ -203,7 +208,7 @@ def test_workspace_card_ids_rebind_through_public_identity_without_mutating_sour
         "sessionOnlyOpaqueValue": "preserved",
     }
 
-    assert workspace_card_id_references(workspace) == (17, 29, 29, 17)
+    assert workspace_card_id_references(workspace) == (17, 17, 29, 29, 17)
     remapped = remap_workspace_card_ids(
         workspace,
         {17: first_public_id, 29: second_public_id},

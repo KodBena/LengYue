@@ -1,5 +1,12 @@
-"""SQLite connection-policy tests for application and migration boundaries."""
+"""backend/tests/integration/test_database_connection_policy.py
+
+SQLite connection-policy tests for application and migration boundaries.
+
+License: Public Domain (The Unlicense)
+"""
 from __future__ import annotations
+
+import pytest
 
 from sqlalchemy import text
 

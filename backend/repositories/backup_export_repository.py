@@ -1,7 +1,10 @@
-"""Read the tenant-owned persistence units for a backup archive.
+"""backend/repositories/backup_export_repository.py
 
-Database-local integer IDs are translated to stable archive references here.
-The caller owns one repeatable-read transaction for the entire export.
+Read tenant-owned persistence units for a backup archive. Database-local
+integer IDs are translated to stable archive references here. The caller owns
+one repeatable-read transaction for the entire export.
+
+License: Public Domain (The Unlicense)
 """
 from __future__ import annotations
 
@@ -60,20 +63,27 @@ async def schema_identity(session: AsyncSession) -> BackendSchemaIdentity:
         lambda sync: inspect(sync).has_table("alembic_version")
     )
     if not exists:
-        return UnversionedSchemaIdentity(reason="alembic_version table is absent")
+        return UnversionedSchemaIdentity(
+            kind="unversioned", reason="alembic_version table is absent",
+        )
     revisions = (
         await session.scalars(
             text("SELECT version_num FROM alembic_version ORDER BY version_num")
         )
     ).all()
     if not revisions:
-        return UnversionedSchemaIdentity(reason="alembic_version has no current revision")
+        return UnversionedSchemaIdentity(
+            kind="unversioned",
+            reason="alembic_version has no current revision",
+        )
     if len(revisions) != 1:
         raise ValueError(
             "backup currently requires one Alembic head; "
             f"database reports {len(revisions)} active revisions"
         )
-    return AlembicSchemaIdentity(revision=str(revisions[0]))
+    return AlembicSchemaIdentity(
+        kind="alembic", revision=str(revisions[0]),
+    )
 
 
 async def export_cards(
