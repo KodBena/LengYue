@@ -88,6 +88,16 @@ sources; Workspace replaces its documents; Analysis replaces its saved
 analysis bundles. All selected replacements happen in one database
 transaction. A failure rolls back the selected units together.
 
+The target-database preflights and all selected replacement writes run in one
+stable database snapshot. SQLite starts the physical transaction before the
+first read (the driver's legacy SELECT behavior otherwise does not do so);
+PostgreSQL uses REPEATABLE READ. If a concurrent writer changes the database
+after a SQLite restore has established its read snapshot, SQLite may reject
+the later write rather than allow a stale preflight to authorize replacement.
+The restore transaction then rolls back all selected units; retry after the
+concurrent operation has completed. Archive structure, checksums, and
+code/schema compatibility are verified before opening the target transaction.
+
 The default local tenant is `local_user`. For another already-existing
 tenant, supply `--username <username>` to both export and restore. The
 command does not create user accounts or copy credentials.
