@@ -119,13 +119,12 @@ def _strip_0004_schema(connection: Connection) -> None:
 
 async def _build_pre_0004_db_with_one_card(uri: str) -> int:
     """
-    `metadata.create_all` (head shape) then strip exactly what `0004`
-    adds — same technique `test_alembic_bootstrap.py` uses to
-    simulate an older installed schema — so the subsequent seed and
-    `alembic upgrade` onto `0004` exercises the real backfill loop
-    against a genuinely column-less `card.public_id` / `game_source.
-    display_ordinal` / `card.display_ordinal`. Returns the seeded
-    card's internal id.
+    `metadata.create_all` (head shape), then reconstruct the 0003
+    predecessor: remove the three columns added by 0004 and restore
+    `game_source.client_game_id` to nullable. Batch operations keep the
+    fixture compatible with SQLite versions before 3.35. The subsequent
+    seed and `alembic upgrade` exercise all four 0004 backfills and
+    nullability transitions. Returns the seeded card's internal id.
     """
     engine = create_async_engine(uri)
     try:

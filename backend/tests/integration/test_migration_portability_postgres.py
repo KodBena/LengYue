@@ -139,7 +139,8 @@ async def test_postgresql_revision_0004_upgrade_and_full_downgrade_preserve_sche
                 )
             ).one()
             assert source_row[1] is not None
-            assert UUID(str(source_row[1]))
+            generated_source_id = UUID(str(source_row[1]))
+            assert generated_source_id.version == 4
             assert source_row[2] == 1
 
             public_id = (
@@ -148,12 +149,15 @@ async def test_postgresql_revision_0004_upgrade_and_full_downgrade_preserve_sche
                     {"card_id": card_id},
                 )
             ).scalar_one()
-            assert UUID(str(public_id))
+            generated_public_id = UUID(str(public_id))
+            assert generated_public_id.version == 4
 
-            foreign_key_targets = {
-                foreign_key["referred_table"]
-                for foreign_key in inspect(await conn.run_sync(lambda c: c)).get_foreign_keys("card_source")
-            }
+            foreign_key_targets = await conn.run_sync(
+                lambda sync_conn: {
+                    foreign_key["referred_table"]
+                    for foreign_key in inspect(sync_conn).get_foreign_keys("card_source")
+                }
+            )
             assert {"card", "game_source"} <= foreign_key_targets
 
         await asyncio.to_thread(command.downgrade, cfg, "0001_baseline")
