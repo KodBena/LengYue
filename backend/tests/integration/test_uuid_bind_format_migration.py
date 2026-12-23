@@ -41,13 +41,24 @@ import os
 from uuid import UUID, uuid4
 
 import pytest
-from sqlalchemy import insert, text
+from sqlalchemy import Uuid, insert, text
+from sqlalchemy.engine import Connection
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 
 from alembic import command
 from alembic.config import Config
+from alembic.migration import MigrationContext
+from alembic.operations import Operations
 
-from db.schema import card, card_source, game_source, metadata, normalized_position, users
+from db.schema import (
+    analysis_bundles,
+    card,
+    card_source,
+    game_source,
+    metadata,
+    normalized_position,
+    users,
+)
 from domain.auth import UserId
 from domain.errors import CardNotFoundError
 from repositories.lineage_repository import LineageRepository
@@ -65,6 +76,20 @@ def _alembic_config(uri: str) -> Config:
     cfg.set_main_option("script_location", os.path.join(BACKEND_ROOT, "alembic"))
     cfg.set_main_option("sqlalchemy.url", uri)
     return cfg
+
+
+def test_batch_recreated_tables_have_no_unreflected_sqlite_table_options():
+    """Pin the SQLite table options SQLAlchemy reflection cannot preserve."""
+    for table in (card, game_source, analysis_bundles):
+        sqlite_options = table.dialect_options["sqlite"]
+        assert sqlite_options["autoincrement"] is False, (
+            f"{table.name} uses sqlite_autoincrement; batch recreation needs "
+            "an explicit copy_from definition"
+        )
+        assert sqlite_options["with_rowid"] is True, (
+            f"{table.name} disables rowid; batch recreation needs an explicit "
+            "copy_from definition"
+        )
 
 
 @pytest.fixture
@@ -87,29 +112,52 @@ def temp_db_uri(tmp_path):
         core.config.config.DATABASE_URI = prev_config
 
 
+def _strip_0004_schema(connection: Connection) -> None:
+    """Rebuild the predecessor without relying on native SQLite DROP COLUMN."""
+    operations = Operations(MigrationContext.configure(connection))
+    operations.drop_index(
+        "uniq_game_source_user_display_ordinal",
+        table_name="game_source",
+    )
+    operations.drop_index(
+        "uniq_card_user_display_ordinal",
+        table_name="card",
+    )
+    operations.drop_index("ix_card_public_id", table_name="card")
+
+    # "always" pins fixture setup to table recreation. The production
+    # migration's "auto" also selects recreation for these SQLite
+    # alter/drop operations, independent of native DROP COLUMN support.
+    with operations.batch_alter_table("game_source", recreate="always") as batch:
+        batch.alter_column(
+            "client_game_id",
+            existing_type=Uuid(),
+            existing_nullable=False,
+            nullable=True,
+        )
+        batch.drop_column("display_ordinal")
+
+    with operations.batch_alter_table("card", recreate="always") as batch:
+        batch.drop_column("display_ordinal")
+        batch.drop_column("public_id")
+
+
 async def _build_pre_0004_db_with_one_card(uri: str) -> int:
     """
-    `metadata.create_all` (head shape) then strip exactly what `0004`
-    adds — same technique `test_alembic_bootstrap.py` uses to
-    simulate an older installed schema — so the subsequent seed and
-    `alembic upgrade` onto `0004` exercises the real backfill loop
-    against a genuinely column-less `card.public_id` / `game_source.
-    display_ordinal` / `card.display_ordinal`. Returns the seeded
-    card's internal id.
+    `metadata.create_all` (head shape), then reconstruct the 0003
+    predecessor: remove the three columns added by 0004 and restore
+    `game_source.client_game_id` to nullable. The forced batch
+    recreation avoids relying on SQLite's native DROP COLUMN support;
+    the production migration's `recreate="auto"` takes the same
+    rebuild path for these operations on SQLite. The subsequent seed
+    and `alembic upgrade` exercise all four 0004 backfills and
+    nullability transitions. Returns the seeded card's internal id.
     """
     engine = create_async_engine(uri)
     try:
         async with engine.begin() as conn:
             await conn.run_sync(metadata.create_all)
-            for idx in (
-                "uniq_game_source_user_display_ordinal",
-                "uniq_card_user_display_ordinal",
-                "ix_card_public_id",
-            ):
-                await conn.execute(text(f"DROP INDEX IF EXISTS {idx}"))
-            await conn.execute(text("ALTER TABLE game_source DROP COLUMN display_ordinal"))
-            await conn.execute(text("ALTER TABLE card DROP COLUMN display_ordinal"))
-            await conn.execute(text("ALTER TABLE card DROP COLUMN public_id"))
+            await conn.run_sync(_strip_0004_schema)
 
             await conn.execute(insert(users).values(id=1, username="quark", has_password=False))
             pos_id = (await conn.execute(
@@ -121,7 +169,7 @@ async def _build_pre_0004_db_with_one_card(uri: str) -> int:
                 insert(game_source)
                 .values(
                     position_id=pos_id, user_id=1, description="seed game",
-                    client_game_id=uuid4(),
+                    client_game_id=None,
                 )
                 .returning(game_source.c.id)
             )).scalar()
@@ -272,5 +320,133 @@ async def test_migration_0005_is_idempotent_on_already_dashless_data(temp_db_uri
             ))
         after = await _read_public_id(temp_db_uri, fresh_card_id)
         assert after == before == fresh_public_id
+    finally:
+        await engine.dispose()
+
+
+async def test_migration_0004_nullability_and_all_downgrades_preserve_sqlite_schema(
+    temp_db_uri,
+):
+    """Exercise the SQLite batch transitions and their full rollback chain."""
+    card_id = await _build_pre_0004_db_with_one_card(temp_db_uri)
+    cfg = _alembic_config(temp_db_uri)
+    await asyncio.to_thread(command.upgrade, cfg, _REVISION_WITH_FIX)
+
+    public_id = await _read_public_id(temp_db_uri, card_id)
+    engine = create_async_engine(temp_db_uri)
+    try:
+        async with engine.connect() as conn:
+            card_columns = {
+                row[1]: bool(row[3])
+                for row in (await conn.execute(text("PRAGMA table_info(card)"))).fetchall()
+            }
+            game_source_columns = {
+                row[1]: bool(row[3])
+                for row in (
+                    await conn.execute(text("PRAGMA table_info(game_source)"))
+                ).fetchall()
+            }
+            assert card_columns["display_ordinal"] is True
+            assert card_columns["public_id"] is True
+            assert game_source_columns["display_ordinal"] is True
+            # The fixture starts from the historical nullable column; 0004
+            # must backfill its NULL and make the column NOT NULL.
+            assert game_source_columns["client_game_id"] is True
+
+            card_indexes = {
+                row[1]
+                for row in (await conn.execute(text("PRAGMA index_list(card)"))).fetchall()
+            }
+            game_source_indexes = {
+                row[1]
+                for row in (
+                    await conn.execute(text("PRAGMA index_list(game_source)"))
+                ).fetchall()
+            }
+            assert "uniq_card_user_display_ordinal" in card_indexes
+            assert "ix_card_public_id" in card_indexes
+            assert "uniq_game_source_user_display_ordinal" in game_source_indexes
+            assert "uniq_game_source_user_client_game_id" in game_source_indexes
+
+            card_source_foreign_keys = (
+                await conn.execute(text("PRAGMA foreign_key_list(card_source)"))
+            ).fetchall()
+            foreign_key_targets = {row[2] for row in card_source_foreign_keys}
+            assert {"card", "game_source"} <= foreign_key_targets
+
+            assert await _read_public_id(temp_db_uri, card_id) == public_id
+
+            source_row = (
+                await conn.execute(
+                    text(
+                        "SELECT game_source.id, game_source.client_game_id, "
+                        "game_source.display_ordinal "
+                        "FROM game_source "
+                        "JOIN card_source ON card_source.game_source_id = game_source.id "
+                        "WHERE card_source.card_id = :card_id"
+                    ),
+                    {"card_id": card_id},
+                )
+            ).one()
+            assert source_row[1] is not None
+            assert source_row[2] == 1
+            foreign_key_errors = (
+                await conn.execute(text("PRAGMA foreign_key_check"))
+            ).fetchall()
+            assert foreign_key_errors == []
+
+        await asyncio.to_thread(command.downgrade, cfg, "0001_baseline")
+
+        async with engine.connect() as conn:
+            card_columns_after = {
+                row[1]: bool(row[3])
+                for row in (await conn.execute(text("PRAGMA table_info(card)"))).fetchall()
+            }
+            game_source_columns_after = {
+                row[1]: bool(row[3])
+                for row in (
+                    await conn.execute(text("PRAGMA table_info(game_source)"))
+                ).fetchall()
+            }
+            analysis_columns_after = {
+                row[1]
+                for row in (
+                    await conn.execute(text("PRAGMA table_info(analysis_bundles)"))
+                ).fetchall()
+            }
+
+            assert "display_ordinal" not in card_columns_after
+            assert "public_id" not in card_columns_after
+            assert "display_ordinal" not in game_source_columns_after
+            assert game_source_columns_after["client_game_id"] is False
+            assert not {
+                "created_at", "date", "result", "ruleset", "board_size", "metadata_extra",
+            } & game_source_columns_after.keys()
+            assert "format_descriptor" not in analysis_columns_after
+            assert "uncompressed_byte_size" not in analysis_columns_after
+
+            preserved_card = (
+                await conn.execute(
+                    text("SELECT id FROM card WHERE id = :card_id"),
+                    {"card_id": card_id},
+                )
+            ).scalar_one()
+            preserved_source = (
+                await conn.execute(
+                    text(
+                        "SELECT game_source.id, game_source.client_game_id "
+                        "FROM game_source "
+                        "JOIN card_source ON card_source.game_source_id = game_source.id "
+                        "WHERE card_source.card_id = :card_id"
+                    ),
+                    {"card_id": card_id},
+                )
+            ).one()
+            assert preserved_card == card_id
+            assert preserved_source[1] is not None
+            foreign_key_errors = (
+                await conn.execute(text("PRAGMA foreign_key_check"))
+            ).fetchall()
+            assert foreign_key_errors == []
     finally:
         await engine.dispose()

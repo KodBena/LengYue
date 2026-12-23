@@ -182,9 +182,13 @@ def downgrade() -> None:
     op.drop_index("ix_game_source_user_created_at_id", table_name="game_source")
     op.drop_index("ix_game_source_user_position", table_name="game_source")
 
-    op.drop_column("game_source", "metadata_extra")
-    op.drop_column("game_source", "board_size")
-    op.drop_column("game_source", "ruleset")
-    op.drop_column("game_source", "result")
-    op.drop_column("game_source", "date")
-    op.drop_column("game_source", "created_at")
+    # Alembic batch mode recreates the table for DROP COLUMN on SQLite
+    # regardless of the server version. This does not depend on SQLite's
+    # native DROP COLUMN support, introduced in 3.35.
+    with op.batch_alter_table("game_source", recreate="auto") as batch:
+        batch.drop_column("metadata_extra")
+        batch.drop_column("board_size")
+        batch.drop_column("ruleset")
+        batch.drop_column("result")
+        batch.drop_column("date")
+        batch.drop_column("created_at")
