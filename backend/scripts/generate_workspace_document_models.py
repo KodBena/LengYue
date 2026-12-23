@@ -287,9 +287,16 @@ def _render_class(
     node: _ObjectNode,
     names: dict[int, str],
 ) -> list[str]:
-    is_root = name == "ActiveWorkspaceDocument"
-    base_class = "WorkspaceDocumentEnvelope" if is_root else "_OpenWorkspaceModel"
+    model_bases = {
+        "ActiveWorkspaceDocument": "WorkspaceDocumentEnvelope",
+        "BoardsItem": "_WorkspaceBoardModel",
+        "LoadFailureFields": "_WorkspaceLoadFailureModel",
+        "ReviewsEntry": "_WorkspaceReviewModel",
+        "SessionFields": "_WorkspaceSessionModel",
+    }
+    base_class = model_bases.get(name, "_OpenWorkspaceModel")
     lines = [f"class {name}({base_class}, Generic[CardIdT]):"]
+
     optional_fields = [
         field_name
         for field_name, field_node in node.fields.items()
@@ -363,6 +370,22 @@ def _render(classes: list[tuple[str, _ObjectNode]], names: dict[int, str]) -> st
         "    schemaVersion: Annotated[int, Field(strict=True)] | None = Field(default=None)",
         "    activeBoardIndex: Annotated[int, Field(strict=True)] | None = Field(default=None)",
         "    profile: JsonObject | None = Field(default=None)",
+        "",
+        "",
+        "class _WorkspaceBoardModel(_OpenWorkspaceModel):",
+        "    pass",
+        "",
+        "",
+        "class _WorkspaceLoadFailureModel(_OpenWorkspaceModel):",
+        "    pass",
+        "",
+        "",
+        "class _WorkspaceReviewModel(_OpenWorkspaceModel):",
+        "    pass",
+        "",
+        "",
+        "class _WorkspaceSessionModel(_OpenWorkspaceModel):",
+        "    pass",
         "",
         "",
     ]

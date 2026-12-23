@@ -864,3 +864,10 @@ The preceding addendum's description of the JSON projection pipeline as an accep
 The backend previously had no pull-request workflow executing the unit tests for the Workspace CardId path transformations; the strict-mypy workflow did not provide runtime evidence. Added a focused backend Workspace-contract workflow that runs generated-model freshness, the CardId traversal and Workspace decoder unit tests, and the backup export repository integration tests whenever their domain, contract, adapter, or test surfaces change. This makes the behavior changed here a recurring CI obligation rather than a one-time local check.
 
 Fresh-head CI result is recorded after the workflow completes.
+
+
+### 2026-12-23 — D/T4 role-indexed reconstruction for strict runtime dispatch
+
+- **Two-question reflex:** (a) the class was relying on parameterized generic model aliases as runtime discriminators, which mypy strict correctly refuses and which conflates two separate facts: model role and CardId identity state. The owned type distinction is a non-generic role base for each structural model (document envelope, board, load failure, review entry, session) plus the existing generic CardId parameter for runtime-versus-archive identity. (b) the operational lapse was not checking the implementation against the strict gate immediately after choosing runtime generic checks; the fresh run exposed the mismatch before the implementation was accepted.
+- **Correction:** the canonical model generator now emits the non-generic role bases and makes each generated generic model inherit its one role. Reconstruction dispatches on those role bases and selects the target generic specialization from the explicit runtime/archive state. No parameterized generic is used in isinstance; the CardId identity remains represented by the concrete target model class.
+- **Verification:** fresh-head strict mypy and runtime contract CI are pending; the prior failed run is retained as the discovery record, not counted as evidence.

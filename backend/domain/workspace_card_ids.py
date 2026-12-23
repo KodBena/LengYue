@@ -40,6 +40,11 @@ from domain.workspace_document_models import (
     ReviewsEntry,
     RuntimeCardId,
     SessionFields,
+    WorkspaceDocumentEnvelope,
+    _WorkspaceBoardModel,
+    _WorkspaceLoadFailureModel,
+    _WorkspaceReviewModel,
+    _WorkspaceSessionModel,
 )
 
 
@@ -188,52 +193,40 @@ def _target_model_type(
     source: BaseModel,
     target_state: _IdentityState,
 ) -> type[BaseModel]:
-    if target_state == "runtime":
-        if isinstance(
-            source,
-            (
-                ActiveWorkspaceDocument[RuntimeCardId],
-                ActiveWorkspaceDocument[ArchivedCardId],
-            ),
-        ):
-            return ActiveWorkspaceDocument[RuntimeCardId]
-        if isinstance(source, BoardsItem[RuntimeCardId] | BoardsItem[ArchivedCardId]):
-            return BoardsItem[RuntimeCardId]
-        if isinstance(
-            source,
-            LoadFailureFields[RuntimeCardId] | LoadFailureFields[ArchivedCardId],
-        ):
-            return LoadFailureFields[RuntimeCardId]
-        if isinstance(source, ReviewsEntry[RuntimeCardId] | ReviewsEntry[ArchivedCardId]):
-            return ReviewsEntry[RuntimeCardId]
-        if isinstance(source, SessionFields[RuntimeCardId] | SessionFields[ArchivedCardId]):
-            return SessionFields[RuntimeCardId]
-    else:
-        if isinstance(
-            source,
-            (
-                ActiveWorkspaceDocument[RuntimeCardId],
-                ActiveWorkspaceDocument[ArchivedCardId],
-            ),
-        ):
-            return ActiveWorkspaceDocument[ArchivedCardId]
-        if isinstance(source, BoardsItem[RuntimeCardId] | BoardsItem[ArchivedCardId]):
-            return BoardsItem[ArchivedCardId]
-        if isinstance(
-            source,
-            LoadFailureFields[RuntimeCardId] | LoadFailureFields[ArchivedCardId],
-        ):
-            return LoadFailureFields[ArchivedCardId]
-        if isinstance(source, ReviewsEntry[RuntimeCardId] | ReviewsEntry[ArchivedCardId]):
-            return ReviewsEntry[ArchivedCardId]
-        if isinstance(source, SessionFields[RuntimeCardId] | SessionFields[ArchivedCardId]):
-            return SessionFields[ArchivedCardId]
-
+    if isinstance(source, WorkspaceDocumentEnvelope):
+        return (
+            ActiveWorkspaceDocument[RuntimeCardId]
+            if target_state == "runtime"
+            else ActiveWorkspaceDocument[ArchivedCardId]
+        )
+    if isinstance(source, _WorkspaceBoardModel):
+        return (
+            BoardsItem[RuntimeCardId]
+            if target_state == "runtime"
+            else BoardsItem[ArchivedCardId]
+        )
+    if isinstance(source, _WorkspaceLoadFailureModel):
+        return (
+            LoadFailureFields[RuntimeCardId]
+            if target_state == "runtime"
+            else LoadFailureFields[ArchivedCardId]
+        )
+    if isinstance(source, _WorkspaceReviewModel):
+        return (
+            ReviewsEntry[RuntimeCardId]
+            if target_state == "runtime"
+            else ReviewsEntry[ArchivedCardId]
+        )
+    if isinstance(source, _WorkspaceSessionModel):
+        return (
+            SessionFields[RuntimeCardId]
+            if target_state == "runtime"
+            else SessionFields[ArchivedCardId]
+        )
     raise TypeError(
         "Workspace CardId traversal reached an unowned model: "
         f"{type(source).__name__}"
     )
-
 
 def _rebuild_model(
     source: BaseModel,

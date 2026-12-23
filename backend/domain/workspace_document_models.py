@@ -48,7 +48,23 @@ class WorkspaceDocumentEnvelope(_OpenWorkspaceModel):
     profile: JsonObject | None = Field(default=None)
 
 
-class BoardsItem(_OpenWorkspaceModel, Generic[CardIdT]):
+class _WorkspaceBoardModel(_OpenWorkspaceModel):
+    pass
+
+
+class _WorkspaceLoadFailureModel(_OpenWorkspaceModel):
+    pass
+
+
+class _WorkspaceReviewModel(_OpenWorkspaceModel):
+    pass
+
+
+class _WorkspaceSessionModel(_OpenWorkspaceModel):
+    pass
+
+
+class BoardsItem(_WorkspaceBoardModel, Generic[CardIdT]):
     optional_non_null_fields: ClassVar[frozenset[str]] = frozenset({'sourceCardId', 'analysisRanges', 'captures', 'clientGameId', 'currentNodeId', 'games', 'id', 'maxVisitsTarget', 'nodes', 'rootNodeId', 'sourceFileName', 'stones', 'turn'})
     sourceCardId: CardIdT | None = Field(default=None)
     analysisRanges: JsonObject | None = Field(default=None)
@@ -66,7 +82,7 @@ class BoardsItem(_OpenWorkspaceModel, Generic[CardIdT]):
     turn: str | None = Field(default=None)
 
 
-class LoadFailureFields(_OpenWorkspaceModel, Generic[CardIdT]):
+class LoadFailureFields(_WorkspaceLoadFailureModel, Generic[CardIdT]):
     optional_non_null_fields: ClassVar[frozenset[str]] = frozenset({'detail', 'index', 'kind'})
     cardId: CardIdT
     detail: str | None = Field(default=None)
@@ -74,7 +90,7 @@ class LoadFailureFields(_OpenWorkspaceModel, Generic[CardIdT]):
     kind: str | None = Field(default=None)
 
 
-class ReviewsEntry(_OpenWorkspaceModel, Generic[CardIdT]):
+class ReviewsEntry(_WorkspaceReviewModel, Generic[CardIdT]):
     optional_non_null_fields: ClassVar[frozenset[str]] = frozenset({'currentIndex', 'grindRound', 'persistence', 'reviewAttemptId', 'reviewMode', 'status', 'userMoveScores', 'userMovesCount', 'visitedQueueIndices'})
     queue: list[CardIdT]
     grindReviewedCardIds: list[CardIdT]
@@ -94,7 +110,7 @@ class ReviewsEntry(_OpenWorkspaceModel, Generic[CardIdT]):
     visitsOverride: JsonNumber | None = Field(default=None)
 
 
-class SessionFields(_OpenWorkspaceModel, Generic[CardIdT]):
+class SessionFields(_WorkspaceSessionModel, Generic[CardIdT]):
     optional_non_null_fields: ClassVar[frozenset[str]] = frozenset({'id', 'profileId', 'ui'})
     reviews: dict[str, ReviewsEntry[CardIdT]]
     id: str | None = Field(default=None)
