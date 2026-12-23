@@ -99,7 +99,8 @@ Review comment [7986244112](https://github.com/KodBena/LengYue/pull/702#issuecom
   runtime's native DROP COLUMN support. Executing on the oldest supported
   SQLite runtime remains an explicit, unverified coverage item.
 - Made 0004 downgrade removal presence-aware for each added index and column;
-  the batch helper is not entered for absent columns.
+  only present columns are supplied for removal, and the helper skips an empty
+  table transition.
 - Added an executable metadata assertion that the batch-recreated
   `card`, `game_source`, and `analysis_bundles` tables do not opt into
   SQLite `AUTOINCREMENT` or `WITHOUT ROWID`. A future use of either option

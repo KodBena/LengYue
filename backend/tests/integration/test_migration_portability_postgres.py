@@ -17,13 +17,7 @@ from db.schema import card, card_source, game_source, metadata, normalized_posit
 
 POSTGRES_TEST_DATABASE_URI = os.environ.get("POSTGRES_TEST_DATABASE_URI")
 
-pytestmark = [
-    pytest.mark.integration,
-    pytest.mark.skipif(
-        POSTGRES_TEST_DATABASE_URI is None,
-        reason="POSTGRES_TEST_DATABASE_URI is required for the PostgreSQL migration witness",
-    ),
-]
+pytestmark = pytest.mark.integration
 
 
 def _alembic_config(uri: str) -> Config:
@@ -72,6 +66,18 @@ def _schema_state(connection: Connection) -> tuple[dict[str, bool], dict[str, bo
     return card_nullable, source_nullable, card_indexes, source_indexes
 
 
+def test_postgresql_migration_witness_rejects_non_test_database():
+    """Pin the refusal boundary before any destructive schema operation."""
+    with pytest.raises(RuntimeError, match="lengyue_test"):
+        _require_dedicated_test_database(
+            "postgresql+psycopg://postgres:postgres@localhost:5432/production"
+        )
+
+
+@pytest.mark.skipif(
+    POSTGRES_TEST_DATABASE_URI is None,
+    reason="POSTGRES_TEST_DATABASE_URI is required for the PostgreSQL migration witness",
+)
 async def test_postgresql_revisions_0004_and_0005_upgrade_and_full_downgrade_preserve_schema_and_rows():
     """Exercise native PostgreSQL transitions and every downgrade to baseline."""
     assert POSTGRES_TEST_DATABASE_URI is not None
