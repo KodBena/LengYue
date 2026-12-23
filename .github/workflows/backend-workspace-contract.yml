@@ -9,6 +9,7 @@ on:
       - 'backend/domain/workspace_card_ids.py'
       - 'backend/domain/workspace_document_*.py'
       - 'backend/domain/json_types.py'
+      - 'backend/scripts/benchmark_workspace_card_id_transforms.py'
       - 'backend/resources_data/workspace-document-contract.json'
       - 'backend/repositories/workspace_document_contract_repository.py'
       - 'backend/tests/unit/domain/test_workspace_card_ids.py'
@@ -59,6 +60,8 @@ jobs:
           pip install -r requirements-dev.txt
       - name: Verify generated Workspace document models
         run: python -m scripts.generate_workspace_document_models --check
+      - name: Benchmark typed CardId traversal against the previous projection pipeline
+        run: python scripts/benchmark_workspace_card_id_transforms.py
       - name: Run Workspace contract and backup export tests
         run: |
           pytest \
