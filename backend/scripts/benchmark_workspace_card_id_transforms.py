@@ -45,15 +45,97 @@ def is_json_array(value: object) -> TypeGuard[list[object]]:
 
 
 def workspace_payload() -> dict[str, object]:
-    opaque_value = "x" * BOARD_EXTENSION_BYTES
     boards: list[dict[str, object]] = []
     reviews: dict[str, object] = {}
     for card_id in range(1, BOARD_COUNT + 1):
         board_id = f"board-{card_id}"
+        nodes: dict[str, object] = {}
+        for node_index in range(NODES_PER_BOARD):
+            node_id = f"node-{node_index:02d}"
+            parent_id = (
+                None if node_index == 0 else f"node-{node_index - 1:02d}"
+            )
+            child_ids = (
+                []
+                if node_index == NODES_PER_BOARD - 1
+                else [f"node-{node_index + 1:02d}"]
+            )
+            nodes[node_id] = {
+                "id": node_id,
+                "parent": parent_id,
+                "children": child_ids,
+                "activeChildIndex": 0,
+                "properties": {
+                    "C": [
+                        f"analysis comment {card_id}:{node_index}",
+                        f"principal variation context {node_index}",
+                    ],
+                    "N": [f"move {node_index}"],
+                },
+                "move": {
+                    "color": "B" if node_index % 2 == 0 else "W",
+                    "type": "place",
+                    "coordinate": [node_index % _BOARD_SIDE, (node_index * 3) % _BOARD_SIDE],
+                },
+                "delta": {
+                    "captures": [f"{node_index % _BOARD_SIDE},{(node_index + 1) % _BOARD_SIDE}"],
+                    "setupOverwritten": {},
+                    "prevKoPoint": None,
+                    "newKoPoint": None,
+                },
+                "analysis": {
+                    "visits": 400 + node_index * 25,
+                    "scoreLead": (node_index - 5) * 0.25,
+                    "policy": [0.01 * (item + 1) for item in range(8)],
+                },
+            }
+
+        stones = {
+            f"{x},{y}": ("B" if (x + y + card_id) % 2 == 0 else "W")
+            for x in range(_BOARD_SIDE)
+            for y in range(_BOARD_SIDE)
+        }
+        analysis_ranges = {
+            f"branch-stem-{range_index:02d}": [
+                range_index,
+                range_index + 8,
+            ]
+            for range_index in range(8)
+        }
+        games = {
+            f"engine-session-{session_index}": {
+                "config": {
+                    "userColor": "B" if session_index == 0 else "W",
+                    "engineMaxVisits": 800 + session_index * 400,
+                    "engineModel": None,
+                },
+                "currentHeadNodeId": f"node-{session_index:02d}",
+            }
+            for session_index in range(2)
+        }
         boards.append({
             "id": board_id,
+            "rootNodeId": "node-00",
+            "currentNodeId": f"node-{NODES_PER_BOARD - 1:02d}",
             "sourceCardId": card_id,
-            "opaqueExtension": {"payload": opaque_value, "ordinal": card_id},
+            "clientGameId": f"client-game-{card_id}",
+            "turn": "B" if card_id % 2 == 0 else "W",
+            "maxVisitsTarget": 1_200,
+            "captures": {"B": card_id % 12, "W": (card_id + 3) % 12},
+            "stones": stones,
+            "nodes": nodes,
+            "analysisRanges": analysis_ranges,
+            "games": games,
+            "futureBoardExtension": {
+                "toolAnnotations": [
+                    {
+                        "kind": f"annotation-{annotation_index}",
+                        "nodeId": f"node-{annotation_index % NODES_PER_BOARD:02d}",
+                        "values": [annotation_index, card_id, True, None],
+                    }
+                    for annotation_index in range(6)
+                ],
+            },
         })
         reviews[board_id] = {
             "queue": [card_id],
@@ -65,9 +147,14 @@ def workspace_payload() -> dict[str, object]:
         "schemaVersion": 86,
         "boards": boards,
         "session": {"reviews": reviews},
-        "opaqueDocumentExtension": {"preserved": True},
+        "opaqueDocumentExtension": {
+            "preserved": True,
+            "revisionNotes": [
+                {"revision": revision, "text": f"workspace revision {revision}"}
+                for revision in range(12)
+            ],
+        },
     }
-
 
 def replace_path(
     value: object,
