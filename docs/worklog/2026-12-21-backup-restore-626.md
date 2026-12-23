@@ -941,3 +941,12 @@ The earlier note that the 2,000-board nested benchmark had not completed within 
 - Focused backend contract, decoder, generation, and backup-export tests: **50 passed in 0.39 s**.
 
 The transformation code at the measured head is unchanged in the current branch; subsequent benchmark-only changes calibrate the recurring CI workload to 1,000 boards × 8 nodes to keep routine PR feedback bounded. The full-scale 2,000-board measurement above remains the representative performance evidence. The incomplete run and first flat-string result are not treated as evidence.
+
+
+### 2026-12-23 — D/T4 final-head verification after remap and extension witnesses
+
+At head `254d03402ce20f60a3f484a5acc983045087f26e`:
+
+- [backend-workspace-contract run 51259065068](https://github.com/KodBena/LengYue/actions/runs/51259065068) — **passed**. Generated-model freshness passed. The recurring nested benchmark used **1,000 boards / 5,062,747 serialized bytes**: legacy projection/deep-copy/path-walk/decode median **8.022772 s CPU**, typed traversal/reconstruction median **4.622812 s CPU**, **1.735×** speedup, exact output equivalence. Focused decoder, model-generation, CardId transformation, and backup-export tests: **50 passed in 0.44 s**. This includes the new remap no-projection and reserved-ClassVar extension-preservation assertions.
+- [backend-mypy run 51259065112](https://github.com/KodBena/LengYue/actions/runs/51259065112) — **passed**: generated-model freshness, legacy allowlist integrity (25 modules), and strict mypy over **63 source files**.
+- [frontend-static-ci run 51259065014](https://github.com/KodBena/LengYue/actions/runs/51259065014) — generated-contract freshness and `vue-tsc` **passed**, including key/value parity. Vitest reported **352 files passed, 2 failed, 3 skipped; 4,276 tests passed, 2 failed, 8 skipped**. The failures remain the two established baseline cases: `BoardTab-close-guard.test.ts:204` and `unit/engine/util.test.ts:348`. Lint and production build were skipped after Vitest failed; no frontend full-CI green claim is made.
