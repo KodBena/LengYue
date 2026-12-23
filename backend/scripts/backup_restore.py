@@ -27,14 +27,12 @@ import sys
 import zipfile
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Final, get_args
 
 BACKEND_ROOT = Path(__file__).resolve().parents[1]
 if str(BACKEND_ROOT) not in sys.path:
     sys.path.insert(0, str(BACKEND_ROOT))
 
 from core.config import config
-from domain.backup_archive_layout import UnitName
 from domain.backup_resource_budget import BackupArchiveResourceBudget
 from domain.workspace_schema_version import workspace_schema_version_source_path
 from scripts.backup_archive_reader import (
@@ -43,32 +41,16 @@ from scripts.backup_archive_reader import (
 )
 from scripts.backup_export import export_archive
 from scripts.backup_restore_executor import restore_archive
+from scripts.backup_unit_selection import ALL_UNITS, select_backup_units
 
 
-ALL_UNITS: Final[tuple[UnitName, ...]] = get_args(UnitName)
+_selected_units = select_backup_units
 BACKEND_REPOSITORY_ROOT = BACKEND_ROOT.parent
 REPOSITORY_ROOT = (
     BACKEND_REPOSITORY_ROOT
     if workspace_schema_version_source_path(BACKEND_REPOSITORY_ROOT).is_file()
     else BACKEND_ROOT
 )
-
-
-def _selected_units(values: list[str] | None) -> set[UnitName]:
-    if not values:
-        return set(ALL_UNITS)
-
-    selected = set(values)
-    unknown = selected.difference(ALL_UNITS)
-    if unknown:
-        raise ValueError(
-            "unknown backup unit(s): "
-            f"{', '.join(sorted(repr(value) for value in unknown))}; "
-            f"expected one or more of: {', '.join(ALL_UNITS)}"
-        )
-
-    return {unit for unit in ALL_UNITS if unit in selected}
-
 
 
 def _archive_resource_budget() -> BackupArchiveResourceBudget:

@@ -10,12 +10,11 @@ from typing import get_args
 
 import pytest
 
-from domain.backup_archive_layout import UnitName
 from domain.backup_resource_budget import BackupArchiveResourceBudget
-from scripts.backup_restore import (
+from scripts.backup_restore import _archive_resource_summary
+from scripts.backup_unit_selection import (
     ALL_UNITS,
-    _archive_resource_summary,
-    _selected_units,
+    select_backup_units as _selected_units,
 )
 
 pytestmark = pytest.mark.unit

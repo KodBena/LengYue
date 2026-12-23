@@ -64,6 +64,7 @@ from scripts.backup_archive_reader import (
 )
 from scripts.backup_tenant import user_id_for_username
 from scripts.backup_workspace_schema import workspace_versions
+from scripts.backup_unit_selection import select_backup_units
 
 
 def _verify_build_pair(
@@ -196,7 +197,7 @@ async def restore_archive(
     with zipfile.ZipFile(source, mode="r") as archive:
         manifest = verify_archive(archive, budget=resource_budget)
         available = included_units(manifest)
-        selected = _selected_units(selected_values) if selected_values else available
+        selected = select_backup_units(selected_values) if selected_values else available
         if not selected:
             raise ValueError("archive contains no included persistence units")
         missing = selected - available

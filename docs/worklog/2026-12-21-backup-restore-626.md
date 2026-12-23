@@ -1104,3 +1104,10 @@ The adapter import audit found two missing annotation imports: `UUID` for the sh
 The complete moved-function review found two dependencies that remained in the original combined module's namespace: the CLI resource factory's `core.config.config` binding and the restore executor's use of the shared `schema_identity` reader from `repositories.backup_export_repository`. Both imports are now explicit in their owning modules.
 
 **Two-question reflection:** (a) The generalized defect is a moved function retaining an ambient dependency on its former module namespace. The boundary signature/import graph must enumerate the collaborators the implementation uses; strict mypy/undefined-name checking exposes missing names, while explicit owner imports show dependency direction. (b) The operational lapse was checking newly introduced module headers without auditing all non-local names in the moved function bodies. These are appended as a new corrective commit.
+
+
+### 2026-12-23 — D/T7 source-inspection correction: shared unit selection owner
+
+Restore orchestration retained a call to `_selected_units`, which had originally lived in the CLI module. The function is now owned by `scripts/backup_unit_selection.py`; both the CLI and restore executor import the same `select_backup_units()` contract. The CLI re-exports its prior private name as a compatibility alias, while the unit-selection tests now exercise the owning module directly.
+
+**Two-question reflection:** (a) The generalized class is an orchestrator reaching upward into a delivery adapter for a policy it itself needs. The unrepresentable dependency is an explicit import from the closed unit-selection owner, whose `UnitName` Literal remains the sole vocabulary; neither CLI nor executor defines a second selector. Python cannot type-level prohibit every upward import, so the module graph and strict import-boundary tooling remain the mechanical guard. (b) The operational lapse was extracting the selector as part of CLI parsing without searching all moved orchestration bodies for references to the original helper. This is appended as a new commit.
