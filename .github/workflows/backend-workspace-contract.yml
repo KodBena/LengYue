@@ -1,0 +1,68 @@
+# Runtime verification for the canonical Workspace document contract and its
+# backup export consumer. This complements, and does not replace, backend-mypy.
+name: backend-workspace-contract
+
+on:
+  pull_request:
+    paths:
+      - 'backend/domain/workspace_card_ids.py'
+      - 'backend/domain/workspace_document_*.py'
+      - 'backend/domain/json_types.py'
+      - 'backend/resources_data/workspace-document-contract.json'
+      - 'backend/repositories/workspace_document_contract_repository.py'
+      - 'backend/tests/unit/domain/test_workspace_card_ids.py'
+      - 'backend/tests/unit/domain/test_workspace_document_contract.py'
+      - 'backend/tests/unit/domain/test_workspace_document_model_generation.py'
+      - 'backend/tests/integration/repositories/test_backup_export_repository.py'
+      - 'backend/requirements.txt'
+      - 'backend/requirements-dev.txt'
+      - '.github/workflows/backend-workspace-contract.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'backend/domain/workspace_card_ids.py'
+      - 'backend/domain/workspace_document_*.py'
+      - 'backend/domain/json_types.py'
+      - 'backend/resources_data/workspace-document-contract.json'
+      - 'backend/repositories/workspace_document_contract_repository.py'
+      - 'backend/tests/unit/domain/test_workspace_card_ids.py'
+      - 'backend/tests/unit/domain/test_workspace_document_contract.py'
+      - 'backend/tests/unit/domain/test_workspace_document_model_generation.py'
+      - 'backend/tests/integration/repositories/test_backup_export_repository.py'
+      - 'backend/requirements.txt'
+      - 'backend/requirements-dev.txt'
+      - '.github/workflows/backend-workspace-contract.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  workspace-contract:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+          cache: pip
+          cache-dependency-path: |
+            backend/requirements.txt
+            backend/requirements-dev.txt
+      - name: Install backend and test dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          pip install -r requirements-dev.txt
+      - name: Verify generated Workspace document models
+        run: python -m scripts.generate_workspace_document_models --check
+      - name: Run Workspace contract and backup export tests
+        run: |
+          pytest \
+            tests/unit/domain/test_workspace_card_ids.py \
+            tests/unit/domain/test_workspace_document_contract.py \
+            tests/unit/domain/test_workspace_document_model_generation.py \
+            tests/integration/repositories/test_backup_export_repository.py \
+            -q

@@ -857,3 +857,10 @@ The preceding addendum's description of the JSON projection pipeline as an accep
 **Regression witnesses:** existing round-trip, legacy-partial, missing-identity, and extension-preservation tests remain. New witnesses forbid BaseModel.model_dump during scan/archive/restore; verify a board without sourceCardId still receives the archived/runtime model specialization; and mutate deeply nested extension values in the output to prove the source remains unchanged.
 
 **Verification:** fresh-head backend tests, strict mypy, and generated-model freshness are required before this correction is reported complete. Earlier CI results are not carried forward as evidence for this implementation.
+
+
+### 2026-12-23 — D/T4 typed traversal runtime CI
+
+The backend previously had no pull-request workflow executing the unit tests for the Workspace CardId path transformations; the strict-mypy workflow did not provide runtime evidence. Added a focused backend Workspace-contract workflow that runs generated-model freshness, the CardId traversal and Workspace decoder unit tests, and the backup export repository integration tests whenever their domain, contract, adapter, or test surfaces change. This makes the behavior changed here a recurring CI obligation rather than a one-time local check.
+
+Fresh-head CI result is recorded after the workflow completes.
