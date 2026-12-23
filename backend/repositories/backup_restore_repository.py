@@ -38,11 +38,13 @@ from domain.backup_archive import (
     WorkspaceDocumentSnapshot,
 )
 from domain.backup_restore import ValidatedArchiveUnits
-from domain.json_types import JsonObject, validate_json_object
+from domain.json_types import JsonObject
 from domain.normalizer import CanonicalPosition
 from domain.workspace_document_contract import (
-    ActiveWorkspaceDocument,
-    decode_active_workspace_document,
+    RuntimeWorkspaceDocument,
+    decode_archived_workspace_document,
+    decode_runtime_workspace_document,
+    workspace_document_to_json_object,
 )
 from domain.workspace_card_ids import (
     remap_workspace_card_ids,
@@ -387,7 +389,7 @@ async def restore_cards(
     # rebinding before replacement of Cards. Preflight every reference before
     # deleting anything, so missing cards cannot silently point elsewhere.
     current_id_to_public_id: dict[int, UUID] = {}
-    active_workspace_data: ActiveWorkspaceDocument | None = None
+    active_workspace_data: RuntimeWorkspaceDocument | None = None
     if not workspace_is_being_restored:
         current_cards = (await session.execute(
             select(card.c.id, card.c.public_id).where(card.c.user_id == user_id)
@@ -402,7 +404,7 @@ async def restore_cards(
             )
         )
         if raw_workspace_data is not None:
-            active_workspace_data = decode_active_workspace_document(raw_workspace_data)
+            active_workspace_data = decode_runtime_workspace_document(raw_workspace_data)
             references = workspace_card_id_references(
                 active_workspace_data, contract=workspace_contract,
             )
@@ -476,7 +478,7 @@ async def restore_cards(
                 documents.c.user_id == user_id,
                 documents.c.key == workspace_contract.active_workspace_document_key,
             )
-            .values(data=validate_json_object(remapped_workspace))
+            .values(data=workspace_document_to_json_object(remapped_workspace))
         )
 
     for item in snapshots:
@@ -634,9 +636,9 @@ async def restore_workspace(
     for item in snapshots:
         data = item.data
         if item.key == workspace_contract.active_workspace_document_key:
-            remapped_data = validate_json_object(
+            remapped_data = workspace_document_to_json_object(
                 restore_workspace_card_ids(
-                    decode_active_workspace_document(data),
+                    decode_archived_workspace_document(data),
                     target_public_id_to_id,
                     contract=workspace_contract,
                 )

@@ -9,6 +9,7 @@ on:
       - 'backend/**/*.py'
       - 'backend/mypy.ini'
       - 'backend/requirements-dev.txt'
+      - 'backend/resources_data/workspace-document-contract.json'
       - '.github/workflows/backend-mypy.yml'
   push:
     branches: [main]
@@ -16,6 +17,7 @@ on:
       - 'backend/**/*.py'
       - 'backend/mypy.ini'
       - 'backend/requirements-dev.txt'
+      - 'backend/resources_data/workspace-document-contract.json'
       - '.github/workflows/backend-mypy.yml'
 
 permissions:
@@ -29,6 +31,8 @@ jobs:
         working-directory: backend
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
       - uses: actions/setup-python@v6
         with:
           python-version: '3.13'
@@ -39,5 +43,11 @@ jobs:
           pip install --upgrade pip
           pip install -r requirements.txt
           pip install -r requirements-dev.txt
+      - name: Verify generated Workspace document models
+        run: python -m scripts.generate_workspace_document_models --check
+      - name: Check legacy mypy allowlist integrity
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: python scripts/check_mypy_allowlist.py --base "$BASE_SHA"
       - name: Run mypy --strict over backend packages
         run: mypy --strict --config-file mypy.ini domain scripts repositories

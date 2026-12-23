@@ -10,7 +10,11 @@ import pytest
 from pydantic import ValidationError
 
 from domain.json_types import validate_json_object
-from domain.workspace_document_contract import decode_active_workspace_document
+from domain.workspace_document_contract import (
+    decode_archived_workspace_document,
+    decode_runtime_workspace_document,
+    workspace_document_to_json_object,
+)
 
 pytestmark = pytest.mark.unit
 
@@ -30,17 +34,38 @@ def test_json_object_refuses_non_json_shapes(value):
         validate_json_object(value)
 
 
-def test_active_workspace_document_accepts_legacy_partial_shape():
-    document = decode_active_workspace_document({
+def test_runtime_workspace_document_accepts_empty_reviews_and_open_fields():
+    document = decode_runtime_workspace_document({
         "boards": [],
-        "session": {},
+        "session": {"reviews": {}},
         "schemaVersion": 86,
+        "extraTop": "keep-me",
     })
 
-    assert document["boards"] == []
-    assert document["schemaVersion"] == 86
+    assert document.boards == []
+    assert document.schemaVersion == 86
+    assert workspace_document_to_json_object(document)["extraTop"] == "keep-me"
+
+
+def test_archived_workspace_document_uses_uuid_card_ids():
+    document = decode_archived_workspace_document({
+        "boards": [{"sourceCardId": "8f14e45f-ea3d-4f2f-9f3f-2f7f6f6f6f6f"}],
+        "session": {"reviews": {}},
+    })
+
+    assert document.boards[0].sourceCardId is not None
+    assert str(document.boards[0].sourceCardId) == "8f14e45f-ea3d-4f2f-9f3f-2f7f6f6f6f6f"
 
 
 def test_active_workspace_document_refuses_missing_required_fields():
     with pytest.raises(ValidationError):
-        decode_active_workspace_document({"boards": []})
+        decode_runtime_workspace_document({"boards": []})
+
+
+def test_active_workspace_document_refuses_explicit_null_optional_fields():
+    with pytest.raises(ValidationError):
+        decode_runtime_workspace_document({
+            "boards": [],
+            "session": {"reviews": {}},
+            "schemaVersion": None,
+        })

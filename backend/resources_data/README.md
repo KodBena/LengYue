@@ -42,8 +42,9 @@ time by the orchestrator — see ledger row for the merge witness.)
 
 This file is the canonical cross-language contract for the active Workspace
 document key and every persisted numeric CardId path. The backend validates
-the closed contract in `domain/workspace_document_contract.py` and loads it
-through `repositories/workspace_document_contract_repository.py`. The
+the closed contract in `domain/workspace_document_path_contract.py` (re-exported
+by `domain/workspace_document_contract.py`) and loads it through
+`repositories/workspace_document_contract_repository.py`. The
 single traversal engine in `domain/workspace_card_ids.py` consumes the
 declared path table for scanning, archival, remapping, and restoration; it
 does not maintain its own copy of the nested Workspace shape.
@@ -53,6 +54,20 @@ Path markers are structural: `?` means an optional, non-null property;
 property. Markers after `[]` constrain array elements. `*?` denotes
 entries that may be absent from the per-board partial map; a present null
 entry is still invalid.
+
+The backend's CardId-bearing structural models are generated from this
+same path table into `domain/workspace_document_models.py`; they are not
+a second hand-maintained nested shape. The generator closes the object,
+array, and mapping branches needed to reach each declared CardId leaf,
+while unrelated sibling fields remain explicitly open (`extra="allow"`)
+and are preserved during validation and transformation. The small top-level
+`schemaVersion` / `activeBoardIndex` / `profile` envelope remains an owned
+backend contract; this does not claim to type the complete frontend game
+tree or every review-session sibling field. Runtime documents
+use positive numeric CardIds and archived documents use UUID CardIds; the
+two states have separate decoders. From `backend/`, regenerate it with
+`python -m scripts.generate_workspace_document_models`; the generated file
+is checked for freshness by `backend-mypy`.
 
 The frontend constant and path tuple in
 `src/generated/workspace-document-contract.ts` are generated from this

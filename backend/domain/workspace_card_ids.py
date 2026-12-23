@@ -22,9 +22,14 @@ from domain.workspace_document_contract import (
     WorkspaceCardIdField,
     WorkspaceCardIdMappingValues,
     WorkspaceCardIdPathStep,
+    ArchivedWorkspaceDocument,
+    RuntimeWorkspaceDocument,
     WorkspaceDocumentContract,
     WorkspaceDocumentKey,
+    decode_archived_workspace_document,
+    decode_runtime_workspace_document,
     parse_workspace_card_id_reference_path,
+    workspace_document_to_json_object,
 )
 
 
@@ -180,7 +185,7 @@ def _archived_public_id(value: object, location: str) -> UUID:
         ) from error
 
 
-def workspace_card_id_references(
+def _workspace_card_id_references_mapping(
     data: Mapping[str, object],
     *,
     contract: WorkspaceDocumentContract,
@@ -192,7 +197,7 @@ def workspace_card_id_references(
     )
 
 
-def remap_workspace_card_ids(
+def _remap_workspace_card_ids_mapping(
     data: _DocumentT,
     source_database_id_to_public_id: Mapping[int, UUID],
     target_public_id_to_database_id: Mapping[UUID, int],
@@ -260,7 +265,7 @@ class StaleWorkspaceCardReferenceError(ValueError):
         )
 
 
-def archive_workspace_card_ids(
+def _archive_workspace_card_ids_mapping(
     data: _DocumentT,
     source_database_id_to_public_id: Mapping[int, UUID],
     *,
@@ -283,7 +288,7 @@ def archive_workspace_card_ids(
     return archived, tuple(dict.fromkeys(referenced))
 
 
-def workspace_card_public_id_references(
+def _workspace_card_public_id_references_mapping(
     data: Mapping[str, object],
     *,
     contract: WorkspaceDocumentContract,
@@ -295,7 +300,7 @@ def workspace_card_public_id_references(
     )
 
 
-def restore_workspace_card_ids(
+def _restore_workspace_card_ids_mapping(
     data: _DocumentT,
     target_public_id_to_database_id: Mapping[UUID, int],
     *,
@@ -313,3 +318,72 @@ def restore_workspace_card_ids(
             )
         site.replace(target_id)
     return restored
+
+
+def workspace_card_id_references(
+    data: RuntimeWorkspaceDocument,
+    *,
+    contract: WorkspaceDocumentContract,
+) -> tuple[int, ...]:
+    """Read numeric CardIds from a validated runtime Workspace document."""
+    return _workspace_card_id_references_mapping(
+        workspace_document_to_json_object(data), contract=contract,
+    )
+
+
+def remap_workspace_card_ids(
+    data: RuntimeWorkspaceDocument,
+    source_database_id_to_public_id: Mapping[int, UUID],
+    target_public_id_to_database_id: Mapping[UUID, int],
+    *,
+    contract: WorkspaceDocumentContract,
+) -> RuntimeWorkspaceDocument:
+    """Rebind numeric CardIds while preserving the runtime document state."""
+    remapped = _remap_workspace_card_ids_mapping(
+        workspace_document_to_json_object(data),
+        source_database_id_to_public_id,
+        target_public_id_to_database_id,
+        contract=contract,
+    )
+    return decode_runtime_workspace_document(remapped)
+
+
+def archive_workspace_card_ids(
+    data: RuntimeWorkspaceDocument,
+    source_database_id_to_public_id: Mapping[int, UUID],
+    *,
+    contract: WorkspaceDocumentContract,
+) -> tuple[ArchivedWorkspaceDocument, tuple[UUID, ...]]:
+    """Translate a runtime document into the archived UUID identity state."""
+    archived, referenced = _archive_workspace_card_ids_mapping(
+        workspace_document_to_json_object(data),
+        source_database_id_to_public_id,
+        contract=contract,
+    )
+    return decode_archived_workspace_document(archived), referenced
+
+
+def workspace_card_public_id_references(
+    data: ArchivedWorkspaceDocument,
+    *,
+    contract: WorkspaceDocumentContract,
+) -> tuple[UUID, ...]:
+    """Read stable UUIDs from a validated archived Workspace document."""
+    return _workspace_card_public_id_references_mapping(
+        workspace_document_to_json_object(data), contract=contract,
+    )
+
+
+def restore_workspace_card_ids(
+    data: ArchivedWorkspaceDocument,
+    target_public_id_to_database_id: Mapping[UUID, int],
+    *,
+    contract: WorkspaceDocumentContract,
+) -> RuntimeWorkspaceDocument:
+    """Translate an archived document back into runtime numeric identities."""
+    restored = _restore_workspace_card_ids_mapping(
+        workspace_document_to_json_object(data),
+        target_public_id_to_database_id,
+        contract=contract,
+    )
+    return decode_runtime_workspace_document(restored)
