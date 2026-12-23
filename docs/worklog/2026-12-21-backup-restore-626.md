@@ -1123,3 +1123,10 @@ The CLI-selection test still compares the selected-unit vocabulary with `get_arg
 ### 2026-12-23 — D/T7 source-format pass
 
 A final generated-source review normalized excess blank-line runs and moved the archive-layout import back into the archive model module's import block. This is a formatting/import-order cleanup only; it changes no behavior or contracts. Exact-head CI evidence must be read from the resulting head, not an earlier queued commit.
+
+
+### 2026-12-23 — D/T7 strict-mypy correction: import the UnitName owner directly
+
+The first exact-head CI run reported one strict-mypy error: `domain/backup_restore.py` imported `UnitName` through `domain.backup_archive`, which is not its explicit owner/export surface after S3. The consumer now imports `UnitName` directly from `domain.backup_archive_layout`.
+
+**Two-question reflection:** (a) The generalized defect is a consumer importing a domain contract through an adjacent aggregate module rather than from the module that owns the contract. The typing discipline is direct imports from the canonical owner; the semantic archive-model module must not become an accidental re-export authority for the closed unit vocabulary. (b) The operational lapse was not completing the outward import-consumer survey for the moved `UnitName` declaration. The strict gate detected the surviving dependency. On the preceding head `38789064c02c33213a4da6d876b6c02234e2dae0`, the full SQLite backend suite and PostgreSQL migration portability job passed; mypy failed only on this reported import. The corrected head must obtain fresh exact-head results before verification is claimed.

@@ -18,10 +18,10 @@ from domain.backup_archive import (
     CardsUnitMetadata,
     LibrarySnapshot,
     LibraryUnitMetadata,
-    UnitName,
     WorkspaceDocumentSnapshot,
     WorkspaceUnitMetadata,
 )
+from domain.backup_archive_layout import UnitName
 from domain.workspace_card_ids import workspace_card_public_id_references
 from domain.workspace_document_contract import (
     WorkspaceDocumentContract,
