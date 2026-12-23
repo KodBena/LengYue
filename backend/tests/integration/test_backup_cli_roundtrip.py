@@ -6,11 +6,12 @@ License: Public Domain (The Unlicense)
 """
 from __future__ import annotations
 
+import json
 import os
 import subprocess
 import sys
 import zipfile
-from dataclasses import dataclass
+from typing import NamedTuple
 from pathlib import Path
 from uuid import UUID, uuid4
 
@@ -41,6 +42,10 @@ from domain.backup_archive import (
     WorkspaceDocumentSnapshot,
 )
 from domain.backup_archive_layout import ARCHIVE_LAYOUT
+from repositories.workspace_document_contract_repository import (
+    active_workspace_document_key,
+)
+from scripts.backup_archive_provenance import current_workspace_schema_version
 from tests.helpers import TreeBuilder
 
 
@@ -50,18 +55,30 @@ REPOSITORY_ROOT = Path(__file__).resolve().parents[3]
 BACKEND_ROOT = REPOSITORY_ROOT / "backend"
 CLI_PATH = BACKEND_ROOT / "scripts" / "backup_restore.py"
 TENANT_USERNAME = "testuser_1"
+# Synthetic Alembic identity: source and target fixtures intentionally share it.
+# The restore contract compares the two identities; this fixture does not claim
+# that the literal is the repository's current migration head.
 SCHEMA_REVISION = "0006_detached_card_roots"
 WORKSPACE_KEY = "user_workspace_settings"
+
+
+class CardPersistenceSnapshot(NamedTuple):
+    """Named persistence projection; DB-local IDs remain distinct from UUIDs."""
+
+    id: int
+    public_id: UUID
+    display_ordinal: int
+    parent_id: int | None
+    parent_public_id: UUID | None
+    game_source_id: int | None
+    root_client_game_id: UUID | None
 
 
 @dataclass(frozen=True)
 class TenantSnapshot:
     """Observable persistence projection used to compare source and target."""
 
-    cards: tuple[
-        tuple[int, UUID, int, int | None, UUID | None, int | None, UUID | None],
-        ...,
-    ]
+    cards: tuple[CardPersistenceSnapshot, ...]
     library: tuple[tuple[UUID, int], ...]
     workspace: tuple[tuple[str, object], ...]
     analysis: tuple[tuple[UUID, str, bytes, int, int], ...]
@@ -74,7 +91,13 @@ def _database_uri(path: Path) -> str:
 
 
 def _run_cli(database_uri: str, *arguments: str) -> subprocess.CompletedProcess[str]:
-    """Invoke the shipped command in a clean, isolated process environment."""
+    """Invoke the shipped command in an isolated process environment.
+
+    Export records Git provenance and restore rejects a dirty producer tree
+    unless the explicit override is supplied. These tests intentionally omit
+    that override, so run them from a clean checkout (no tracked or untracked
+    changes); a dirty local worktree is expected to fail at restore.
+    """
     environment = os.environ.copy()
     environment["DATABASE_URI"] = database_uri
     environment["SECRET_KEY"] = "backup-cli-roundtrip-test-secret"
@@ -133,6 +156,11 @@ async def _seed_populated_database(
                     "root": ["opening"],
                     "child": ["tesuji"],
                 }, ids)
+                # Remove the dependent edge explicitly before deleting the
+                # intermediate Card; the resulting [1, 3] IDs are the witness.
+                await session.execute(
+                    delete(card_source).where(card_source.c.card_id == ids["deleted"])
+                )
                 await session.execute(
                     delete(card).where(card.c.id == ids["deleted"])
                 )
@@ -150,6 +178,30 @@ async def _seed_populated_database(
                         data={
                             "marker": workspace_marker,
                             "settings": {"boardSize": 19, "sound": False},
+                        },
+                    )
+                )
+                # Exercise the actual active-document path: schema-version
+                # enforcement plus UUID archival of every declared CardId path.
+                await session.execute(
+                    insert(documents).values(
+                        key=active_workspace_document_key(),
+                        user_id=1,
+                        data={
+                            "schemaVersion": int(
+                                current_workspace_schema_version(REPOSITORY_ROOT)
+                            ),
+                            "boards": [{"sourceCardId": ids["root"]}],
+                            "session": {
+                                "reviews": {
+                                    "review": {
+                                        "queue": [ids["child"]],
+                                        "grindReviewedCardIds": [],
+                                        "grindPendingCardIds": [],
+                                        "loadFailure": None,
+                                    },
+                                },
+                            },
                         },
                     )
                 )
@@ -210,6 +262,19 @@ async def _seed_workspace_only_database(
                         data={"marker": workspace_marker},
                     )
                 )
+                await session.execute(
+                    insert(documents).values(
+                        key=active_workspace_document_key(),
+                        user_id=1,
+                        data={
+                            "schemaVersion": int(
+                                current_workspace_schema_version(REPOSITORY_ROOT)
+                            ),
+                            "boards": [],
+                            "session": {"reviews": {}},
+                        },
+                    )
+                )
     finally:
         await database.dispose()
 
@@ -266,20 +331,20 @@ async def _read_tenant(database_uri: str) -> TenantSnapshot:
                 .order_by(card.c.display_ordinal)
             )).all()
             cards = tuple(
-                (
-                    int(row.id),
-                    row.public_id,
-                    int(row.display_ordinal),
-                    (
+                CardPersistenceSnapshot(
+                    id=int(row.id),
+                    public_id=row.public_id,
+                    display_ordinal=int(row.display_ordinal),
+                    parent_id=(
                         int(row.card_source_id)
                         if row.card_source_id is not None else None
                     ),
-                    row.parent_public_id,
-                    (
+                    parent_public_id=row.parent_public_id,
+                    game_source_id=(
                         int(row.game_source_id)
                         if row.game_source_id is not None else None
                     ),
-                    row.root_client_game_id,
+                    root_client_game_id=row.root_client_game_id,
                 )
                 for row in card_rows
             )
@@ -377,13 +442,18 @@ async def test_public_cli_roundtrips_all_four_units_without_copying_card_ids(
     await _seed_empty_tenant_database(target_uri)
 
     source = await _read_tenant(source_uri)
-    assert [row[0] for row in source.cards] == [1, 3]
-    assert len(source.library) == len(source.workspace) == len(source.analysis) == 1
+    assert [row.id for row in source.cards] == [1, 3]
+    assert len(source.library) == len(source.analysis) == 1
+    assert {key for key, _ in source.workspace} == {
+        WORKSPACE_KEY, active_workspace_document_key(),
+    }
 
     export_result = _run_cli(
         source_uri, "export", str(archive_path), "--username", TENANT_USERNAME,
     )
     assert "Backup written:" in export_result.stdout
+    inspect_result = _run_cli(source_uri, "inspect", str(archive_path))
+    assert '"archive_format":"lengyue.study-backup"' in inspect_result.stdout
 
     with zipfile.ZipFile(archive_path, mode="r") as archive:
         manifest = BackupManifest.model_validate_json(
@@ -417,7 +487,21 @@ async def test_public_cli_roundtrips_all_four_units_without_copying_card_ids(
 
         assert len(card_records) == 2
         assert len(library_records) == 1
-        assert len(workspace_records) == 1
+        assert len(workspace_records) == 2
+        active_workspace = next(
+            item for item in workspace_records
+            if item.key == active_workspace_document_key()
+        )
+        assert active_workspace.data["schemaVersion"] == int(
+            current_workspace_schema_version(REPOSITORY_ROOT)
+        )
+        assert isinstance(active_workspace.data["boards"][0]["sourceCardId"], str)
+        workspace_metadata = json.loads(
+            archive.read(ARCHIVE_LAYOUT.metadata_path("workspace"))
+        )
+        assert set(workspace_metadata["card_public_ids"]) == {
+            str(item.public_id) for item in source.cards
+        }
         assert len(analysis_records) == 1
         root = next(item for item in card_records if item.source.kind == "library_root")
         child = next(item for item in card_records if item.source.kind == "branch")
@@ -433,9 +517,9 @@ async def test_public_cli_roundtrips_all_four_units_without_copying_card_ids(
     assert "Restored units transactionally:" in restore_result.stdout
     restored = await _read_tenant(target_uri)
 
-    assert [row[0] for row in restored.cards] == [1, 2]
-    source_by_public_id = {row[1]: row for row in source.cards}
-    restored_by_public_id = {row[1]: row for row in restored.cards}
+    assert [row.id for row in restored.cards] == [1, 2]
+    source_by_public_id = {row.public_id: row for row in source.cards}
+    restored_by_public_id = {row.public_id: row for row in restored.cards}
     assert set(restored_by_public_id) == set(source_by_public_id)
     root_public_id = next(
         item.public_id for item in card_records if item.source.kind == "library_root"
@@ -443,13 +527,13 @@ async def test_public_cli_roundtrips_all_four_units_without_copying_card_ids(
     child_public_id = next(
         item.public_id for item in card_records if item.source.kind == "branch"
     )
-    assert restored_by_public_id[child_public_id][3] == (
-        restored_by_public_id[root_public_id][0]
+    assert restored_by_public_id[child_public_id].parent_id == (
+        restored_by_public_id[root_public_id].id
     )
-    assert restored_by_public_id[child_public_id][4] == root_public_id
+    assert restored_by_public_id[child_public_id].parent_public_id == root_public_id
     assert (
-        restored_by_public_id[root_public_id][6]
-        == source_by_public_id[root_public_id][6]
+        restored_by_public_id[root_public_id].root_client_game_id
+        == source_by_public_id[root_public_id].root_client_game_id
     )
     assert restored.library == source.library
     assert restored.workspace == source.workspace
@@ -544,9 +628,13 @@ async def test_cli_selected_subsets_distinguish_included_empty_from_excluded(
         "workspace",
     )
     after_workspace_restore = await _read_tenant(target_uri)
-    assert after_workspace_restore.workspace == (
-        (WORKSPACE_KEY, {"marker": "subset-source"}),
-    )
+    workspace_by_key = dict(after_workspace_restore.workspace)
+    assert workspace_by_key[WORKSPACE_KEY] == {"marker": "subset-source"}
+    assert workspace_by_key[active_workspace_document_key()] == {
+        "schemaVersion": int(current_workspace_schema_version(REPOSITORY_ROOT)),
+        "boards": [],
+        "session": {"reviews": {}},
+    }
     assert after_workspace_restore.cards == before_workspace_restore.cards
     assert after_workspace_restore.library == before_workspace_restore.library
     assert after_workspace_restore.analysis == before_workspace_restore.analysis
