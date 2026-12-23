@@ -287,8 +287,9 @@ def _render_class(
     node: _ObjectNode,
     names: dict[int, str],
 ) -> list[str]:
+    is_root = name == "ActiveWorkspaceDocument"
     model_bases = {
-        "ActiveWorkspaceDocument": "WorkspaceDocumentEnvelope",
+        "ActiveWorkspaceDocument": "_WorkspaceActiveDocumentModel",
         "BoardsItem": "_WorkspaceBoardModel",
         "LoadFailureFields": "_WorkspaceLoadFailureModel",
         "ReviewsEntry": "_WorkspaceReviewModel",
@@ -370,6 +371,10 @@ def _render(classes: list[tuple[str, _ObjectNode]], names: dict[int, str]) -> st
         "    schemaVersion: Annotated[int, Field(strict=True)] | None = Field(default=None)",
         "    activeBoardIndex: Annotated[int, Field(strict=True)] | None = Field(default=None)",
         "    profile: JsonObject | None = Field(default=None)",
+        "",
+        "",
+        "class _WorkspaceActiveDocumentModel(WorkspaceDocumentEnvelope):",
+        "    pass",
         "",
         "",
         "class _WorkspaceBoardModel(_OpenWorkspaceModel):",

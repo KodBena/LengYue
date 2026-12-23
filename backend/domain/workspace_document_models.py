@@ -48,6 +48,10 @@ class WorkspaceDocumentEnvelope(_OpenWorkspaceModel):
     profile: JsonObject | None = Field(default=None)
 
 
+class _WorkspaceActiveDocumentModel(WorkspaceDocumentEnvelope):
+    pass
+
+
 class _WorkspaceBoardModel(_OpenWorkspaceModel):
     pass
 
@@ -118,7 +122,7 @@ class SessionFields(_WorkspaceSessionModel, Generic[CardIdT]):
     ui: JsonObject | None = Field(default=None)
 
 
-class ActiveWorkspaceDocument(WorkspaceDocumentEnvelope, Generic[CardIdT]):
+class ActiveWorkspaceDocument(_WorkspaceActiveDocumentModel, Generic[CardIdT]):
     boards: list[BoardsItem[CardIdT]]
     session: SessionFields[CardIdT]
 

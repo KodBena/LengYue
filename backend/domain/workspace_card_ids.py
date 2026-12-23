@@ -40,7 +40,7 @@ from domain.workspace_document_models import (
     ReviewsEntry,
     RuntimeCardId,
     SessionFields,
-    WorkspaceDocumentEnvelope,
+    _WorkspaceActiveDocumentModel,
     _WorkspaceBoardModel,
     _WorkspaceLoadFailureModel,
     _WorkspaceReviewModel,
@@ -193,7 +193,7 @@ def _target_model_type(
     source: BaseModel,
     target_state: _IdentityState,
 ) -> type[BaseModel]:
-    if isinstance(source, WorkspaceDocumentEnvelope):
+    if isinstance(source, _WorkspaceActiveDocumentModel):
         return (
             ActiveWorkspaceDocument[RuntimeCardId]
             if target_state == "runtime"
@@ -412,6 +412,42 @@ class StaleWorkspaceCardReferenceError(ValueError):
         )
 
 
+def _runtime_workspace_document(value: object) -> RuntimeWorkspaceDocument:
+    if not isinstance(value, _WorkspaceActiveDocumentModel):
+        raise TypeError("runtime Workspace transformation returned the wrong model")
+    fields = {
+        name: getattr(value, name)
+        for name in RuntimeWorkspaceDocument.model_fields
+    }
+    document = RuntimeWorkspaceDocument.model_construct(
+        _fields_set=set(value.model_fields_set),
+        **fields,
+    )
+    if value.__pydantic_extra__ is not None:
+        object.__setattr__(
+            document, "__pydantic_extra__", value.__pydantic_extra__,
+        )
+    return document
+
+
+def _archived_workspace_document(value: object) -> ArchivedWorkspaceDocument:
+    if not isinstance(value, _WorkspaceActiveDocumentModel):
+        raise TypeError("archived Workspace transformation returned the wrong model")
+    fields = {
+        name: getattr(value, name)
+        for name in ArchivedWorkspaceDocument.model_fields
+    }
+    document = ArchivedWorkspaceDocument.model_construct(
+        _fields_set=set(value.model_fields_set),
+        **fields,
+    )
+    if value.__pydantic_extra__ is not None:
+        object.__setattr__(
+            document, "__pydantic_extra__", value.__pydantic_extra__,
+        )
+    return document
+
+
 def workspace_card_id_references(
     data: RuntimeWorkspaceDocument,
     *,
@@ -448,9 +484,7 @@ def remap_workspace_card_ids(
     transformed = _transform_card_id_tree(
         data, _path_plan(contract), "", remap, "runtime", {},
     )
-    if not isinstance(transformed, ActiveWorkspaceDocument[RuntimeCardId]):
-        raise TypeError("runtime Workspace transformation returned the wrong model")
-    return transformed
+    return _runtime_workspace_document(transformed)
 
 
 def archive_workspace_card_ids(
@@ -479,9 +513,7 @@ def archive_workspace_card_ids(
     transformed = _transform_card_id_tree(
         data, _path_plan(contract), "", archive, "archived", {},
     )
-    if not isinstance(transformed, ActiveWorkspaceDocument[ArchivedCardId]):
-        raise TypeError("archived Workspace transformation returned the wrong model")
-    return transformed, tuple(dict.fromkeys(referenced))
+    return _archived_workspace_document(transformed), tuple(dict.fromkeys(referenced)), tuple(dict.fromkeys(referenced))
 
 
 def workspace_card_public_id_references(
@@ -513,6 +545,4 @@ def restore_workspace_card_ids(
     transformed = _transform_card_id_tree(
         data, _path_plan(contract), "", restore, "runtime", {},
     )
-    if not isinstance(transformed, ActiveWorkspaceDocument[RuntimeCardId]):
-        raise TypeError("restored Workspace transformation returned the wrong model")
-    return transformed
+    return _runtime_workspace_document(transformed)
