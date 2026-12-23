@@ -992,3 +992,19 @@ The outward workflow survey found that strict mypy and the specialized Workspace
 The new `.github/workflows/backend-tests.yml` is triggered by every pull request and main-branch push changing `backend/**`, as well as changes to the workflow itself. It installs the repository's pinned backend and development dependencies and runs `python -m pytest` from `backend/` with pytest's configured test discovery. It does not duplicate test selection in a manually maintained list. Existing focused workflows remain supplemental.
 
 The generalized CI failure class and outward survey are recorded in [#695](https://github.com/KodBena/LengYue/issues/695). **Verification pending:** the new workflow must complete on this PR head, and its log must show the D/T5 regression was collected and passed. No result is claimed by this append.
+
+### 2026-12-23 — D/T5 acceptance and integration
+
+**Disposition: resolved on the #676 feature branch.** The accepted implementation uses the D/T3-owned explicit single-Analysis-payload bound rather than streaming. The default ceiling is 100 MiB, sourced from the existing Analysis persistence request-body limit. This is a per-payload expanded-size bound; it is not a total process-RSS bound.
+
+**Regression witness:** the merged D/T5 test invokes the actual `restore_archive()` orchestration with a 9-byte Analysis member and a 4-byte budget. It intercepts `ZipFile.open` for the oversized member and fails if the member is opened; it independently fails if `Database.from_uri()` opens the target database. The test asserts the typed `ANALYSIS_PAYLOAD_BYTES` refusal, including the allowed and actual sizes.
+
+**Exact-head verification:** on D/T5 merge head `1eb4b3e7db6b01a44707bb9383bd2e316febde7b`:
+- [backend-tests run 51308042530](https://github.com/KodBena/LengYue/actions/runs/51308042530): **passed**. Both jobs succeeded: complete pytest-discovered backend suite in the SQLite test environment, and PostgreSQL 16 migration upgrade/downgrade witness.
+- [backend-mypy run 51308042522](https://github.com/KodBena/LengYue/actions/runs/51308042522): **passed**, including generated-model freshness, legacy allowlist integrity, and strict mypy.
+
+**Integration:** PR [#694](https://github.com/KodBena/LengYue/pull/694) merged into `feat/626-versioned-backup-restore-pr` with merge commit `7d05295a03c12cd63c0853538e0f4699edb30e47`. Its first parent is the #702-integrated feature head `414c7944e3fa1d4d0f953f43b614016444484c6b`; its second parent is D/T5 merge head `1eb4b3e7db6b01a44707bb9383bd2e316febde7b`. The branch history is preserved with a normal merge commit.
+
+**Boundary of this disposition:** D/T5 closes only the per-Analysis-payload materialization hazard. It makes no claim that decoded archive working sets or full-collection copies are bounded; that separate #696 remediation remains required within #676. The post-FastAPI-decode ingress budget gap in #698 also remains required within #676.
+
+The earlier "Verification pending" entries above are preserved as contemporaneous history; this addendum records their subsequent disposition.
