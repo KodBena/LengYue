@@ -1251,3 +1251,26 @@ The canonical generalized-defect tracker [#703](https://github.com/KodBena/LengY
 **Two-question reflection:** (a) No production defect class was established by these findings. The active Workspace path already has a typed distinction between runtime numeric CardIds and archived UUID identities; the missing witness was a fixture that actually entered that typed path. The persistence projection now also gives each observed Card field a named type-level position rather than an unlabelled tuple index. (b) The operational lapse was review/test fixture scope: the test chose a non-active Workspace key and did not invoke the third public CLI command; the remaining findings were fixture documentation and projection hygiene.
 
 **Disposition:** F1 is documented rather than bypassed; F2–F5 are remediated in the test fixture. No production code was changed and no new GDC is justified by these test-maintenance/coverage findings. The changes are committed append-only after the original reviewed head; exact-head CI evidence is pending and must be recorded before this review remediation is called complete. Local pytest remains unavailable in this session because the execution environment cannot resolve GitHub for a clone.
+
+
+### 2026-12-23 — E/V1 review-remediation CI failure and correction
+
+**Failure evidence:** the first review-remediation test head `0d0c5d99e799655df3f128c20274161085855b2e` failed [backend-tests run 51458267351](https://github.com/KodBena/LengYue/actions/runs/51458267351): 2 failures, 996 passed, 3 skipped, 1 xfailed. Both failures were stale one-document assumptions after the active Workspace document had correctly been added: positional access selected the active document instead of `user_workspace_settings`, and the subset test still expected a Workspace record count of one instead of two.
+
+A subsequent intermediate head, `a91a066f545d3e40d01511afc7464df44f45e88c`, removed those positional/count assumptions but still compared the archived active Workspace document directly with the runtime database projection. [backend-tests run 51459731595](https://github.com/KodBena/LengYue/actions/runs/51459731595) exposed that remaining incorrect equality: archive CardIds are UUID strings by contract, while source database CardIds are integers. That assertion was wrong; the production transformation was correct.
+
+**Two-question reflection:** (a) The general failure class is treating semantically keyed, identity-transformed records as positionally addressable or representation-invariant. The test snapshot now exposes Workspace documents as a `Mapping[WorkspaceDocumentKey, JsonObject]` backed by a read-only mapping, rather than a tuple that permits positional selection. Archive records are independently indexed by their typed document key. The active document's source and archive representations are deliberately distinct: source runtime CardIds are integers; archive references are public UUID strings; restored references are target-database integers. Assertions now verify each boundary with the appropriate identity type. (b) The operational lapse was not carrying the active-document change through every dependent assertion, and then not distinguishing runtime identity from archive identity when comparing projections. The first failing run should have been treated as a failed verification gate, not inferred green from the passing mypy workflow.
+
+**Correction:** commits `57521055ac2a691c8b2a654882e5ef0c41ff00ba`, `a91a066f545d3e40d01511afc7464df44f45e88c`, and `488443dc45a79a00d1c2accc351d212fca23ee7e` are append-only descendants of the reviewed branch head. The final correction:
+- removes positional Workspace selection and uses `WorkspaceDocumentKey` throughout the test persistence projection;
+- validates exact archive key closure and duplicate-key absence;
+- directly compares ordinary Workspace documents, but checks active-document archive UUIDs against the Card records rather than comparing unlike representations;
+- validates restored active-document references against the target's new Card primary keys; and
+- derives the expected Workspace record count from the source fixture's key-indexed document set.
+
+**Exact-head verification at `488443dc45a79a00d1c2accc351d212fca23ee7e`:**
+- [backend-tests run 51459838401](https://github.com/KodBena/LengYue/actions/runs/51459838401) — passed. SQLite full backend suite: **998 passed, 3 skipped, 1 xfailed, 4 warnings in 34.78s**. Both `test_public_cli_roundtrips_all_four_units_without_copying_card_ids` and `test_cli_selected_subsets_distinguish_included_empty_from_excluded` passed. PostgreSQL migration upgrade/downgrade passed.
+- [backend-mypy run 51459838315](https://github.com/KodBena/LengYue/actions/runs/51459838315) — passed, including generated Workspace model freshness, allowlist integrity, and strict mypy.
+- Local pytest remains unavailable from this session because shell DNS cannot resolve GitHub for a clone; no local run is claimed.
+
+**Disposition:** the two failed CI heads are retained as evidence, not overwritten or hidden. The review-remediation failure was in test assumptions, not in production backup/restore behavior. F1–F5 remain addressed as recorded above; no new runtime GDC is justified. This closeout supersedes the earlier statement that review-remediation CI was pending.
