@@ -41,11 +41,14 @@ import os
 from uuid import UUID, uuid4
 
 import pytest
-from sqlalchemy import insert, text
+from sqlalchemy import Uuid, insert, text
+from sqlalchemy.engine import Connection
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 
 from alembic import command
 from alembic.config import Config
+from alembic.migration import MigrationContext
+from alembic.operations import Operations
 
 from db.schema import card, card_source, game_source, metadata, normalized_position, users
 from domain.auth import UserId
@@ -87,6 +90,33 @@ def temp_db_uri(tmp_path):
         core.config.config.DATABASE_URI = prev_config
 
 
+def _strip_0004_schema(connection: Connection) -> None:
+    """Recreate the predecessor schema without requiring SQLite 3.35 DROP COLUMN."""
+    operations = Operations(MigrationContext.configure(connection))
+    operations.drop_index(
+        "uniq_game_source_user_display_ordinal",
+        table_name="game_source",
+    )
+    operations.drop_index(
+        "uniq_card_user_display_ordinal",
+        table_name="card",
+    )
+    operations.drop_index("ix_card_public_id", table_name="card")
+
+    with operations.batch_alter_table("game_source", recreate="always") as batch:
+        batch.alter_column(
+            "client_game_id",
+            existing_type=Uuid(),
+            existing_nullable=False,
+            nullable=True,
+        )
+        batch.drop_column("display_ordinal")
+
+    with operations.batch_alter_table("card", recreate="always") as batch:
+        batch.drop_column("display_ordinal")
+        batch.drop_column("public_id")
+
+
 async def _build_pre_0004_db_with_one_card(uri: str) -> int:
     """
     `metadata.create_all` (head shape) then strip exactly what `0004`
@@ -101,15 +131,7 @@ async def _build_pre_0004_db_with_one_card(uri: str) -> int:
     try:
         async with engine.begin() as conn:
             await conn.run_sync(metadata.create_all)
-            for idx in (
-                "uniq_game_source_user_display_ordinal",
-                "uniq_card_user_display_ordinal",
-                "ix_card_public_id",
-            ):
-                await conn.execute(text(f"DROP INDEX IF EXISTS {idx}"))
-            await conn.execute(text("ALTER TABLE game_source DROP COLUMN display_ordinal"))
-            await conn.execute(text("ALTER TABLE card DROP COLUMN display_ordinal"))
-            await conn.execute(text("ALTER TABLE card DROP COLUMN public_id"))
+            await conn.run_sync(_strip_0004_schema)
 
             await conn.execute(insert(users).values(id=1, username="quark", has_password=False))
             pos_id = (await conn.execute(
@@ -121,7 +143,7 @@ async def _build_pre_0004_db_with_one_card(uri: str) -> int:
                 insert(game_source)
                 .values(
                     position_id=pos_id, user_id=1, description="seed game",
-                    client_game_id=uuid4(),
+                    client_game_id=None,
                 )
                 .returning(game_source.c.id)
             )).scalar()
@@ -301,6 +323,8 @@ async def test_migration_0004_nullability_and_all_downgrades_preserve_sqlite_sch
             assert card_columns["display_ordinal"] is True
             assert card_columns["public_id"] is True
             assert game_source_columns["display_ordinal"] is True
+            # The fixture starts from the historical nullable column; 0004
+            # must backfill its NULL and make the column NOT NULL.
             assert game_source_columns["client_game_id"] is True
 
             card_indexes = {
