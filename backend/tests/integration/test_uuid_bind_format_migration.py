@@ -274,3 +274,121 @@ async def test_migration_0005_is_idempotent_on_already_dashless_data(temp_db_uri
         assert after == before == fresh_public_id
     finally:
         await engine.dispose()
+
+
+async def test_migration_0004_nullability_and_all_downgrades_preserve_sqlite_schema(
+    temp_db_uri,
+):
+    """Exercise the SQLite batch transitions and their full rollback chain."""
+    card_id = await _build_pre_0004_db_with_one_card(temp_db_uri)
+    cfg = _alembic_config(temp_db_uri)
+    await asyncio.to_thread(command.upgrade, cfg, _REVISION_WITH_FIX)
+
+    await _read_public_id(temp_db_uri, card_id)
+    engine = create_async_engine(temp_db_uri)
+    try:
+        async with engine.connect() as conn:
+            card_columns = {
+                row[1]: bool(row[3])
+                for row in (await conn.execute(text("PRAGMA table_info(card)"))).fetchall()
+            }
+            game_source_columns = {
+                row[1]: bool(row[3])
+                for row in (
+                    await conn.execute(text("PRAGMA table_info(game_source)"))
+                ).fetchall()
+            }
+            assert card_columns["display_ordinal"] is True
+            assert card_columns["public_id"] is True
+            assert game_source_columns["display_ordinal"] is True
+            assert game_source_columns["client_game_id"] is True
+
+            card_indexes = {
+                row[1]
+                for row in (await conn.execute(text("PRAGMA index_list(card)"))).fetchall()
+            }
+            game_source_indexes = {
+                row[1]
+                for row in (
+                    await conn.execute(text("PRAGMA index_list(game_source)"))
+                ).fetchall()
+            }
+            assert "uniq_card_user_display_ordinal" in card_indexes
+            assert "ix_card_public_id" in card_indexes
+            assert "uniq_game_source_user_display_ordinal" in game_source_indexes
+            assert "uniq_game_source_user_client_game_id" in game_source_indexes
+
+            source_row = (
+                await conn.execute(
+                    text(
+                        "SELECT game_source.id, game_source.client_game_id, "
+                        "game_source.display_ordinal "
+                        "FROM game_source "
+                        "JOIN card_source ON card_source.game_source_id = game_source.id "
+                        "WHERE card_source.card_id = :card_id"
+                    ),
+                    {"card_id": card_id},
+                )
+            ).one()
+            assert source_row[1] is not None
+            assert source_row[2] == 1
+            foreign_key_errors = (
+                await conn.execute(text("PRAGMA foreign_key_check"))
+            ).fetchall()
+            assert foreign_key_errors == []
+
+        await asyncio.to_thread(command.downgrade, cfg, "0001_baseline")
+
+        async with engine.connect() as conn:
+            card_columns_after = {
+                row[1]: bool(row[3])
+                for row in (await conn.execute(text("PRAGMA table_info(card)"))).fetchall()
+            }
+            game_source_columns_after = {
+                row[1]: bool(row[3])
+                for row in (
+                    await conn.execute(text("PRAGMA table_info(game_source)"))
+                ).fetchall()
+            }
+            analysis_columns_after = {
+                row[1]
+                for row in (
+                    await conn.execute(text("PRAGMA table_info(analysis_bundles)"))
+                ).fetchall()
+            }
+
+            assert "display_ordinal" not in card_columns_after
+            assert "public_id" not in card_columns_after
+            assert "display_ordinal" not in game_source_columns_after
+            assert game_source_columns_after["client_game_id"] is False
+            assert not {
+                "created_at", "date", "result", "ruleset", "board_size", "metadata_extra",
+            } & game_source_columns_after.keys()
+            assert "format_descriptor" not in analysis_columns_after
+            assert "uncompressed_byte_size" not in analysis_columns_after
+
+            preserved_card = (
+                await conn.execute(
+                    text("SELECT id FROM card WHERE id = :card_id"),
+                    {"card_id": card_id},
+                )
+            ).scalar_one()
+            preserved_source = (
+                await conn.execute(
+                    text(
+                        "SELECT game_source.id, game_source.client_game_id "
+                        "FROM game_source "
+                        "JOIN card_source ON card_source.game_source_id = game_source.id "
+                        "WHERE card_source.card_id = :card_id"
+                    ),
+                    {"card_id": card_id},
+                )
+            ).one()
+            assert preserved_card == card_id
+            assert preserved_source[1] is not None
+            foreign_key_errors = (
+                await conn.execute(text("PRAGMA foreign_key_check"))
+            ).fetchall()
+            assert foreign_key_errors == []
+    finally:
+        await engine.dispose()

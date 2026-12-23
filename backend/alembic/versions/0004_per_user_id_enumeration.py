@@ -57,7 +57,9 @@ Backfill order
    display_ordinal`` / ``uniq_game_source_user_display_ordinal``
    unique indexes (declared in ``db/schema.py`` — fresh installs get
    them via ``create_all``; this revision adds them for upgrading
-   installs) and the ``card.public_id`` unique index.
+   installs) and the ``card.public_id`` unique index. Nullability
+   transitions use Alembic batch operations because SQLite requires a
+   table rebuild rather than ALTER COLUMN SET NOT NULL.
 
 Idempotency: every ``add_column`` / ``create_index`` call is guarded
 by a presence check, following ``0003``'s pattern — a fresh install's
@@ -67,7 +69,8 @@ must tolerate running against a DB that already has them.
 
 License: Public Domain (The Unlicense)
 """
-from typing import Sequence, Union
+from dataclasses import dataclass
+from typing import Any, Sequence, Union
 from uuid import uuid4
 
 import sqlalchemy as sa
@@ -80,6 +83,38 @@ revision: str = "0004_per_user_id_enumeration"
 down_revision: Union[str, Sequence[str], None] = "0003_analysis_bundle_v2_columns"
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
+
+
+@dataclass(frozen=True, slots=True)
+class _ColumnNullabilityChange:
+    """One explicit column-nullability transition in a table migration."""
+
+    name: str
+    existing_type: sa.types.TypeEngine[Any]
+    existing_nullable: bool
+    nullable: bool
+
+
+def _apply_table_changes(
+    table: str,
+    *,
+    nullability_changes: tuple[_ColumnNullabilityChange, ...] = (),
+    dropped_columns: tuple[str, ...] = (),
+) -> None:
+    """Apply one table's schema transition through its dialect-aware batch."""
+    if not nullability_changes and not dropped_columns:
+        return
+
+    with op.batch_alter_table(table, recreate="auto") as batch:
+        for change in nullability_changes:
+            batch.alter_column(
+                change.name,
+                existing_type=change.existing_type,
+                existing_nullable=change.existing_nullable,
+                nullable=change.nullable,
+            )
+        for column in dropped_columns:
+            batch.drop_column(column)
 
 
 def _column_present(table: str, column: str) -> bool:
@@ -228,14 +263,32 @@ def upgrade() -> None:
         )
 
     # ─── Step 5: NOT NULL + unique indexes ───────────────────────────
+    # SQLite cannot alter nullability in place. Apply all changes for
+    # each table in one batch so SQLite rebuilds each table only once.
+    card_nullability_changes: list[_ColumnNullabilityChange] = []
     if not _is_not_null("card", "display_ordinal"):
-        op.alter_column("card", "display_ordinal", nullable=False)
+        card_nullability_changes.append(_ColumnNullabilityChange(
+            "display_ordinal", sa.Integer(), existing_nullable=True, nullable=False,
+        ))
     if not _is_not_null("card", "public_id"):
-        op.alter_column("card", "public_id", nullable=False)
+        card_nullability_changes.append(_ColumnNullabilityChange(
+            "public_id", sa.Uuid(), existing_nullable=True, nullable=False,
+        ))
+    _apply_table_changes("card", nullability_changes=tuple(card_nullability_changes))
+
+    game_source_nullability_changes: list[_ColumnNullabilityChange] = []
     if not _is_not_null("game_source", "display_ordinal"):
-        op.alter_column("game_source", "display_ordinal", nullable=False)
+        game_source_nullability_changes.append(_ColumnNullabilityChange(
+            "display_ordinal", sa.Integer(), existing_nullable=True, nullable=False,
+        ))
     if not _is_not_null("game_source", "client_game_id"):
-        op.alter_column("game_source", "client_game_id", nullable=False)
+        game_source_nullability_changes.append(_ColumnNullabilityChange(
+            "client_game_id", sa.Uuid(), existing_nullable=True, nullable=False,
+        ))
+    _apply_table_changes(
+        "game_source",
+        nullability_changes=tuple(game_source_nullability_changes),
+    )
 
     if not _index_present("card", "uniq_card_user_display_ordinal"):
         op.create_index(
@@ -266,8 +319,20 @@ def downgrade() -> None:
     op.drop_index("uniq_game_source_user_display_ordinal", table_name="game_source")
     op.drop_index("ix_card_public_id", table_name="card")
     op.drop_index("uniq_card_user_display_ordinal", table_name="card")
-    op.alter_column("game_source", "client_game_id", nullable=True)
+
+    game_source_nullability_changes: tuple[_ColumnNullabilityChange, ...] = ()
+    if _is_not_null("game_source", "client_game_id"):
+        game_source_nullability_changes = (_ColumnNullabilityChange(
+            "client_game_id", sa.Uuid(), existing_nullable=False, nullable=True,
+        ),)
+    _apply_table_changes(
+        "game_source",
+        nullability_changes=game_source_nullability_changes,
+        dropped_columns=("display_ordinal",),
+    )
+    _apply_table_changes(
+        "card",
+        dropped_columns=("public_id", "display_ordinal"),
+    )
+
     op.execute(text("DELETE FROM user_display_counters"))
-    op.drop_column("game_source", "display_ordinal")
-    op.drop_column("card", "public_id")
-    op.drop_column("card", "display_ordinal")

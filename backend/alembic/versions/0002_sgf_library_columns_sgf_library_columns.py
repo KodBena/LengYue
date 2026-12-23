@@ -182,9 +182,12 @@ def downgrade() -> None:
     op.drop_index("ix_game_source_user_created_at_id", table_name="game_source")
     op.drop_index("ix_game_source_user_position", table_name="game_source")
 
-    op.drop_column("game_source", "metadata_extra")
-    op.drop_column("game_source", "board_size")
-    op.drop_column("game_source", "ruleset")
-    op.drop_column("game_source", "result")
-    op.drop_column("game_source", "date")
-    op.drop_column("game_source", "created_at")
+    # SQLite versions before 3.35 do not implement ALTER TABLE DROP COLUMN.
+    # Batch mode recreates the table while preserving the remaining schema.
+    with op.batch_alter_table("game_source", recreate="auto") as batch:
+        batch.drop_column("metadata_extra")
+        batch.drop_column("board_size")
+        batch.drop_column("ruleset")
+        batch.drop_column("result")
+        batch.drop_column("date")
+        batch.drop_column("created_at")
