@@ -825,3 +825,10 @@ The integration file passed unchanged and is not modified in this correction. Th
 - **Verification:** 66 focused tests passed; strict mypy passed for 62 gated source files; generator and frontend contract checks passed; the full backend suite with only the five established Alembic baseline failures deselected passed **983 passed, 2 skipped, 5 deselected, 1 xfailed, 4 warnings**.
 - **Scope disclosures:** `api/` remains outside the D/T4 strict gate. A standalone `mypy --strict --config-file mypy.ini api/routes/documents.py` check still reports pre-existing errors in that route and imported modules (missing return annotations and the existing update/insert assignment); no `api/` clean claim is made. The reserved generated `optional_non_null_fields` ClassVar behavior is documented in the resource README.
 - **Next:** commit and push these corrections without rewriting history, update PR #690, and inspect the new CI runs.
+
+### 2026-12-23 — D/T4 write-boundary correction note and CI
+
+- **Failed approach retained:** putting `JsonObject` directly on `DocumentUpdate.data` made FastAPI's request-validation error handler attempt to serialize the offending `NaN`, causing a secondary `ValueError` instead of a clean 422. The implemented boundary therefore accepts `dict[str, object]` at the request model and calls `validate_json_object` inside the route helper, which raises a controlled `HTTPException`; the raw-`NaN` route tests prove the correction.
+- [backend-mypy run 51243025981](https://github.com/KodBena/LengYue/actions/runs/51243025981) passed at `655c3a2`.
+- [frontend-static-ci run 51243026128](https://github.com/KodBena/LengYue/actions/runs/51243026128) passed generated-contract verification and `vue-tsc`, then failed only the two established baseline Vitest cases (`BoardTab-close-guard.test.ts:204` and `unit/engine/util.test.ts:348`), with **4276 passed, 2 failed, 8 skipped**. Lint and production build were skipped after the suite failure.
+- This is a documentation-only checkpoint; the code and tests are unchanged from `655c3a2`.
