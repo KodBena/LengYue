@@ -1191,3 +1191,14 @@ Removed the unused `card` and `card_source` imports from `backup_restore_support
 **Two-question reflection for F1:** (a) General class: stale dependencies left behind after responsibility extraction. An import list should contain exactly the symbols named by the module; unused-import linting is the mechanical guard. (b) Operational lapse: carrying a monolith import list into the extracted owner without recalculating the extracted functions' actual dependencies.
 
 **Verification boundary:** the latest reviewed backend source head is `9cd4b76f7f1e94fb146f92b58282ca840d7b8c2e`. This addendum is documentation-only; no backend source changes follow that verified head. PR #704 is ready for merge. Its target remains `feat/626-versioned-backup-restore-pr`, and the merge must preserve the branch's append-only commit history.
+
+
+### 2026-12-23 — D/T7 PR #704 merged
+
+The review-corrected D/T7 module-responsibility remediation merged into `feat/626-versioned-backup-restore-pr` through [PR #704](https://github.com/KodBena/LengYue/pull/704) at merge commit `587ec06fe99742d858d8a73a1bf9a354f7b726a6`.
+
+The merge commit has first parent `3685234b013f2f3c99d7933588e67f27da29a7e4` (the exact post-D/T5 feature head) and second parent `9246ca4deba5a0e833315630a00a6bf06e5728e9` (the reviewed D/T7 branch head). The subunit's 16-commit history is preserved; no squash, rebase, or force update was used.
+
+**Verified backend source head:** `9cd4b76f7f1e94fb146f92b58282ca840d7b8c2e`. All three exact-head checks passed: [backend-mypy #51390956052](https://github.com/KodBena/LengYue/actions/runs/51390956052), and [backend-tests #51390955921](https://github.com/KodBena/LengYue/actions/runs/51390955921) (full SQLite behavioral suite plus PostgreSQL migration upgrade/downgrade). The final branch commit before merge, `9246ca4`, adds only this worklog review disposition above the verified source head.
+
+The canonical generalized-defect tracker [#703](https://github.com/KodBena/LengYue/issues/703) remains open as institutional memory. PR #704 is closed as merged; D/T7's concrete remediation is complete on the feature branch.
