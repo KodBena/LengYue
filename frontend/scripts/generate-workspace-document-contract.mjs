@@ -38,12 +38,41 @@ if (arguments_.length === 0) {
 }
 
 const parsed = JSON.parse(await readFile(sourcePath, 'utf8'));
-const expectedKeys = ['active_workspace_document_key', 'card_id_reference_paths'];
+const expectedKeys = [
+  'active_workspace_document_key',
+  'card_id_reference_paths',
+  'structural_fields',
+];
 const keys = parsed !== null && typeof parsed === 'object' && !Array.isArray(parsed)
   ? Object.keys(parsed).sort()
   : [];
 const documentKey = parsed?.active_workspace_document_key;
 const cardIdPaths = parsed?.card_id_reference_paths;
+const structuralFields = parsed?.structural_fields;
+const structuralModels = [
+  'BoardState',
+  'ReviewCardLoadFailure',
+  'ReviewSessionData',
+  'SessionState',
+];
+const fieldTypes = new Set([
+  'string', 'number', 'integer', 'boolean', 'object', 'array', 'json', 'cardId',
+]);
+const structuralFieldsValid = structuralFields !== null &&
+  typeof structuralFields === 'object' &&
+  !Array.isArray(structuralFields) &&
+  JSON.stringify(Object.keys(structuralFields).sort()) === JSON.stringify(structuralModels) &&
+  structuralModels.every(model => {
+    const fields = structuralFields[model];
+    return fields !== null && typeof fields === 'object' && !Array.isArray(fields) &&
+      Object.keys(fields).length > 0 &&
+      Object.values(fields).every(field =>
+        field !== null && typeof field === 'object' && !Array.isArray(field) &&
+        fieldTypes.has(field.type) &&
+        (field.nullable === undefined || typeof field.nullable === 'boolean') &&
+        (field.required === undefined || typeof field.required === 'boolean'),
+      );
+  });
 if (
   JSON.stringify(keys) !== JSON.stringify(expectedKeys) ||
   typeof documentKey !== 'string' ||
@@ -51,10 +80,11 @@ if (
   !Array.isArray(cardIdPaths) ||
   cardIdPaths.length === 0 ||
   !cardIdPaths.every(path => typeof path === 'string' && path.length > 0) ||
-  new Set(cardIdPaths).size !== cardIdPaths.length
+  new Set(cardIdPaths).size !== cardIdPaths.length ||
+  !structuralFieldsValid
 ) {
   throw new Error(
-    'Canonical Workspace document contract must contain exactly the active key and a unique, non-empty CardId reference path table.',
+    'Canonical Workspace document contract must contain the active key, a unique CardId path table, and valid structural field catalogs.',
   );
 }
 
@@ -66,6 +96,8 @@ const generated = `/**
 export const ACTIVE_WORKSPACE_DOCUMENT_KEY = ${JSON.stringify(documentKey)} as const;
 
 export const WORKSPACE_CARD_ID_REFERENCE_PATHS = ${JSON.stringify(cardIdPaths, null, 2)} as const;
+
+export const WORKSPACE_DOCUMENT_STRUCTURAL_FIELDS = ${JSON.stringify(structuralFields, null, 2)} as const;
 `;
 
 if (mode === 'check') {

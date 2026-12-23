@@ -41,7 +41,8 @@ time by the orchestrator — see ledger row for the merge witness.)
 ## `workspace-document-contract.json`
 
 This file is the canonical cross-language contract for the active Workspace
-document key and every persisted numeric CardId path. The backend validates
+document key, every persisted numeric CardId path, and the known structural
+key catalog. The backend validates
 the closed contract in `domain/workspace_document_path_contract.py` (re-exported
 by `domain/workspace_document_contract.py`) and loads it through
 `repositories/workspace_document_contract_repository.py`. The
@@ -58,24 +59,38 @@ entry is still invalid.
 The backend's CardId-bearing structural models are generated from this
 same path table into `domain/workspace_document_models.py`; they are not
 a second hand-maintained nested shape. The generator closes the object,
-array, and mapping branches needed to reach each declared CardId leaf,
-while unrelated sibling fields remain explicitly open (`extra="allow"`)
-and are preserved during validation and transformation. The small top-level
-`schemaVersion` / `activeBoardIndex` / `profile` envelope remains an owned
-backend contract; this does not claim to type the complete frontend game
-tree or every review-session sibling field. Runtime documents
-use positive numeric CardIds and archived documents use UUID CardIds; the
-two states have separate decoders. From `backend/`, regenerate it with
-`python -m scripts.generate_workspace_document_models`; the generated file
-is checked for freshness by `backend-mypy`.
+array, and mapping branches needed to reach each declared CardId leaf and
+uses the `structural_fields` catalog for the known `BoardState`,
+`SessionState`, `ReviewSessionData`, and `ReviewCardLoadFailure` keys.
+CardId path markers remain authoritative for legacy partial-document
+requiredness.
 
-The frontend constant and path tuple in
+Unknown fields are an explicit forward-compatibility channel, not an
+accidental opacity hole. Every generated nested model uses
+`extra="allow"` with `__pydantic_extra__: dict[str, JsonValue]`; unknown
+JSON fields are validated and preserved by `model_dump` and by the
+archive/remap/restore round trips, while non-JSON values are rejected.
+This deliberately does not reject fields introduced by a newer frontend.
+It also does not claim recursive validation of every nested frontend
+object: `object`, `array`, and `json` catalog entries validate their
+container or JSON shape, not the complete game tree or every UI value.
+The small top-level `schemaVersion` / `activeBoardIndex` / `profile`
+envelope remains an owned backend contract. Runtime documents use positive
+numeric CardIds and archived documents use UUID CardIds; the two states
+have separate decoders. From `backend/`, regenerate the models with
+`python -m scripts.generate_workspace_document_models`; a committed test
+checks generated-file freshness.
+
+The frontend constant, structural catalog, and path tuple in
 `src/generated/workspace-document-contract.ts` are generated from this
 resource. `src/types/workspace-card-id-path-parity.ts` derives the CardId
 paths recursively from `ReturnType<typeof buildPersistencePayload>` and
-asserts exact equality with the generated path tuple. Consequently a new
-CardId field in the persisted TypeScript payload fails `vue-tsc` until the
-canonical path table and backend walker are updated together.
+asserts exact equality with the generated path tuple. It also asserts
+exact key-set equality for the four catalogued frontend interfaces.
+Consequently a new CardId field or a missing/renamed catalogued key fails
+`vue-tsc` until the canonical contract and backend models are updated
+together. The key-set assertion does not prove every nested property's
+value type or the ordering of a frontend/backend rollout.
 
 Do not edit the generated TypeScript by hand. From `frontend/`, run
 `npm run contract:workspace-document:generate` after changing the JSON.

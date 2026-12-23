@@ -18,9 +18,15 @@
  *
  * License: Public Domain (The Unlicense).
  */
-import type { WORKSPACE_CARD_ID_REFERENCE_PATHS } from '../generated/workspace-document-contract';
+import type {
+  WORKSPACE_CARD_ID_REFERENCE_PATHS,
+  WORKSPACE_DOCUMENT_STRUCTURAL_FIELDS,
+} from '../generated/workspace-document-contract';
 import type { buildPersistencePayload } from '../store';
+import type { SessionState } from '../store/schema';
 import type { CardId } from './ids';
+import type { ReviewCardLoadFailure, ReviewSessionData } from './cards';
+import type { BoardState } from './game';
 
 type IsAny<Value> = 0 extends (1 & Value) ? true : false;
 
@@ -104,6 +110,20 @@ type ActualCardIdPaths = CardIdPaths<PersistedWorkspacePayload>;
 type DeclaredCardIdPaths = (typeof WORKSPACE_CARD_ID_REFERENCE_PATHS)[number];
 
 type Assert<Condition extends true> = Condition;
+
+type StructuralFields = typeof WORKSPACE_DOCUMENT_STRUCTURAL_FIELDS;
+type BoardContractKeys = keyof StructuralFields['BoardState'];
+type SessionContractKeys = keyof StructuralFields['SessionState'];
+type ReviewContractKeys = keyof StructuralFields['ReviewSessionData'];
+type FailureContractKeys = keyof StructuralFields['ReviewCardLoadFailure'];
+
+/** Fails vue-tsc when a known persisted key is missing from the shared catalog. */
+export type WorkspaceStructuralKeyParity = [
+  Assert<Equal<keyof BoardState, BoardContractKeys>>,
+  Assert<Equal<keyof SessionState, SessionContractKeys>>,
+  Assert<Equal<keyof ReviewSessionData, ReviewContractKeys>>,
+  Assert<Equal<keyof ReviewCardLoadFailure, FailureContractKeys>>,
+];
 
 /** Fails vue-tsc whenever the persisted CardId path set and table diverge. */
 export type WorkspaceCardIdPathParity = Assert<

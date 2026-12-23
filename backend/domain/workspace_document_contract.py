@@ -29,6 +29,8 @@ from domain.workspace_document_path_contract import (
     WorkspaceCardIdPathStep as WorkspaceCardIdPathStep,
     WorkspaceCardIdReferencePath as WorkspaceCardIdReferencePath,
     WorkspaceCardIdPathTable as WorkspaceCardIdPathTable,
+    WorkspaceStructuralField as WorkspaceStructuralField,
+    WorkspaceStructuralFieldType as WorkspaceStructuralFieldType,
     WorkspaceDocumentContract as WorkspaceDocumentContract,
     decode_workspace_document_contract as decode_workspace_document_contract,
     parse_workspace_card_id_reference_path as parse_workspace_card_id_reference_path,

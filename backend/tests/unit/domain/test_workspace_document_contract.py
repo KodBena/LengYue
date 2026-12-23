@@ -37,6 +37,41 @@ def test_contract_decoder_accepts_document_identity_and_unique_path_table():
 
     assert contract.active_workspace_document_key == "valid_workspace_key"
     assert contract.card_id_reference_paths == tuple(_VALID_PATHS)
+    assert contract.structural_fields == {}
+
+
+def test_contract_decoder_accepts_typed_structural_field_catalog():
+    contract = decode_workspace_document_contract({
+        **_contract(),
+        "structural_fields": {
+            "BoardState": {
+                "id": {"type": "string", "required": True},
+                "sourceCardId": {"type": "cardId"},
+            },
+        },
+    })
+
+    assert contract.structural_fields["BoardState"]["id"].required is True
+    assert contract.structural_fields["BoardState"]["sourceCardId"].type == "cardId"
+
+
+@pytest.mark.parametrize(
+    "structural_fields",
+    [
+        {"BoardState": {}},
+        {"not a model": {"id": {"type": "string"}}},
+        {"BoardState": {"not a field": {"type": "string"}}},
+        {"BoardState": {"id": {"type": "unknown"}}},
+        {"BoardState": {"id": {"type": "string", "unexpected": True}}},
+        {"BoardState": {"id": {"type": "string", "nullable": []}}},
+    ],
+)
+def test_contract_decoder_refuses_malformed_structural_catalogs(structural_fields):
+    with pytest.raises(ValidationError):
+        decode_workspace_document_contract({
+            **_contract(),
+            "structural_fields": structural_fields,
+        })
 
 
 @pytest.mark.parametrize(

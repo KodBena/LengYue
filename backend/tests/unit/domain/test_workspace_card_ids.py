@@ -42,15 +42,24 @@ def _workspace_data() -> dict[str, object]:
             {
                 "id": "board-1",
                 "sourceCardId": 17,
+                "clientGameId": "client-board-1",
+                "sourceFileName": "board-1.sgf",
+                "maxVisitsTarget": 100,
                 "extraBoard": {"preserved": True},
             },
             {"id": "board-2"},
         ],
         "session": {
+            "id": "session-1",
+            "profileId": "profile-1",
+            "ui": {"activeTab": "board"},
             "extraSession": "keep-me",
             "reviews": {
                 "board-1": {
                     "queue": [17, 29],
+                    "status": "IDLE",
+                    "currentIndex": 1,
+                    "reviewAttemptId": 7,
                     "grindReviewedCardIds": [29],
                     "grindPendingCardIds": [17],
                     "loadFailure": {
@@ -159,19 +168,99 @@ def test_open_fields_survive_validation_and_transformation():
         {17: uuid4(), 29: uuid4()},
         contract=_CONTRACT,
     )
-    archived_json = workspace_document_to_json_object(archived)
 
-    assert archived_json["extraTop"] == "keep-me"
-    assert archived_json["schemaVersion"] == 86
-    boards = cast(list[dict[str, object]], archived_json["boards"])
-    assert boards[0]["extraBoard"] == {"preserved": True}
-    session = cast(dict[str, object], archived_json["session"])
-    assert session["extraSession"] == "keep-me"
-    reviews = cast(dict[str, object], session["reviews"])
-    review = cast(dict[str, object], reviews["board-1"])
-    assert review["extraReview"] == "keep-me"
-    failure = cast(dict[str, object], review["loadFailure"])
-    assert failure["extraFailure"] == "keep-me"
+    for document in (workspace, archived):
+        serialized = workspace_document_to_json_object(document)
+        assert serialized["extraTop"] == "keep-me"
+        assert serialized["schemaVersion"] == 86
+
+        board = cast(list[dict[str, object]], serialized["boards"])[0]
+        assert board["id"] == "board-1"
+        assert board["clientGameId"] == "client-board-1"
+        assert board["sourceFileName"] == "board-1.sgf"
+        assert board["maxVisitsTarget"] == 100
+        assert board["extraBoard"] == {"preserved": True}
+
+        session = cast(dict[str, object], serialized["session"])
+        assert session["id"] == "session-1"
+        assert session["profileId"] == "profile-1"
+        assert session["ui"] == {"activeTab": "board"}
+        assert session["extraSession"] == "keep-me"
+
+        reviews = cast(dict[str, object], session["reviews"])
+        review = cast(dict[str, object], reviews["board-1"])
+        assert review["status"] == "IDLE"
+        assert review["currentIndex"] == 1
+        assert review["reviewAttemptId"] == 7
+        assert review["extraReview"] == "keep-me"
+
+        failure = cast(dict[str, object], review["loadFailure"])
+        assert failure["kind"] == "hydration"
+        assert failure["index"] == 1
+        assert failure["detail"] == "temporary fetch failure"
+        assert failure["extraFailure"] == "keep-me"
+
+
+def test_archived_decoder_round_trips_known_and_extension_fields():
+    archived, _ = archive_workspace_card_ids(
+        _workspace(),
+        {17: uuid4(), 29: uuid4()},
+        contract=_CONTRACT,
+    )
+    payload = workspace_document_to_json_object(archived)
+
+    decoded = decode_archived_workspace_document(payload)
+
+    assert workspace_document_to_json_object(decoded) == payload
+
+
+@pytest.mark.parametrize("location", ["top", "board", "session", "review", "failure"])
+def test_non_json_extension_values_are_rejected(location):
+    data = _workspace_data()
+    if location == "top":
+        data["extraTop"] = {"invalid": object()}
+    elif location == "board":
+        _boards_data(data)[0]["extraBoard"] = {"invalid": object()}
+    elif location == "session":
+        cast(dict[str, object], data["session"])["extraSession"] = {"invalid": object()}
+    elif location == "review":
+        _review_data(data)["extraReview"] = {"invalid": object()}
+    else:
+        cast(dict[str, object], _review_data(data)["loadFailure"])["extraFailure"] = {
+            "invalid": object(),
+        }
+
+    with pytest.raises(ValueError):
+        decode_runtime_workspace_document(data)
+
+
+def test_legacy_partial_load_failure_remains_accepted():
+    data = _workspace_data()
+    failure = cast(dict[str, object], _review_data(data)["loadFailure"])
+    for name in ("kind", "index", "detail", "extraFailure"):
+        failure.pop(name)
+
+    document = decode_runtime_workspace_document(data)
+
+    assert document.session.reviews["board-1"].loadFailure is not None
+    assert document.session.reviews["board-1"].loadFailure.cardId == 29
+    assert workspace_document_to_json_object(document) == data
+
+
+@pytest.mark.parametrize("location", ["board", "session", "review", "failure"])
+def test_known_structural_fields_reject_wrong_types(location):
+    data = _workspace_data()
+    if location == "board":
+        _boards_data(data)[0]["clientGameId"] = 17
+    elif location == "session":
+        cast(dict[str, object], data["session"])["id"] = 17
+    elif location == "review":
+        _review_data(data)["status"] = 17
+    else:
+        cast(dict[str, object], _review_data(data)["loadFailure"])["detail"] = 17
+
+    with pytest.raises(ValueError):
+        decode_runtime_workspace_document(data)
 
 
 def test_optional_card_id_and_nullable_failure_have_distinct_semantics():

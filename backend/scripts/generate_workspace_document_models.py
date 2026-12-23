@@ -19,6 +19,8 @@ from domain.workspace_document_path_contract import (
     WorkspaceCardIdMappingValues,
     WorkspaceCardIdPathMarker,
     WorkspaceCardIdPathStep,
+    WorkspaceDocumentContract,
+    WorkspaceStructuralFieldType,
     decode_workspace_document_contract,
     parse_workspace_card_id_reference_path,
 )
@@ -45,14 +47,20 @@ class _MapNode:
 
 
 @dataclass
+class _JsonNode:
+    kind: WorkspaceStructuralFieldType
+
+
+@dataclass
 class _FieldNode:
     marker: WorkspaceCardIdPathMarker
     array_state: Literal["unset", "scalar", "array"] = "unset"
     array_items_nullable: bool = False
+    allow_null: bool = False
     child: _Node | None = None
 
 
-type _Node = _CardIdNode | _ObjectNode | _MapNode
+type _Node = _CardIdNode | _ObjectNode | _MapNode | _JsonNode
 
 
 def _set_child(field_node: _FieldNode, child: _Node) -> None:
@@ -128,6 +136,66 @@ def _build_tree(paths: tuple[str, ...]) -> _ObjectNode:
     return root
 
 
+def _object_child(field_node: _FieldNode) -> _ObjectNode:
+    if not isinstance(field_node.child, _ObjectNode):
+        raise ValueError("structural model path does not identify an object")
+    return field_node.child
+
+
+def _structural_object(root: _ObjectNode, model_name: str) -> _ObjectNode:
+    if model_name == "BoardState":
+        return _object_child(root.fields["boards"])
+    session = _object_child(root.fields["session"])
+    if model_name == "SessionState":
+        return session
+    reviews = session.fields["reviews"]
+    if not isinstance(reviews.child, _MapNode):
+        raise ValueError("SessionState.reviews is not a mapping")
+    if model_name == "ReviewSessionData":
+        return reviews.child.value
+    if model_name == "ReviewCardLoadFailure":
+        return _object_child(reviews.child.value.fields["loadFailure"])
+    raise ValueError(f"unknown Workspace structural model: {model_name!r}")
+
+
+def _apply_structural_fields(
+    root: _ObjectNode,
+    contract: WorkspaceDocumentContract,
+) -> None:
+    required_models = {
+        "BoardState", "SessionState", "ReviewSessionData", "ReviewCardLoadFailure",
+    }
+    missing = required_models - contract.structural_fields.keys()
+    if missing:
+        raise ValueError(
+            "Workspace structural contract is missing models: " + ", ".join(sorted(missing))
+        )
+
+    for model_name, fields in contract.structural_fields.items():
+        object_node = _structural_object(root, model_name)
+        for field_name, field in fields.items():
+            existing = object_node.fields.get(field_name)
+            if existing is not None:
+                if field.required and existing.marker not in {"!", "~"}:
+                    raise ValueError(
+                        f"structural field {model_name}.{field_name} weakens a CardId path marker"
+                    )
+                continue
+            if field.type == "cardId":
+                child: _Node = _CardIdNode()
+            else:
+                child = _JsonNode(kind=field.type)
+            if field.required:
+                marker: WorkspaceCardIdPathMarker = "~" if field.nullable else "!"
+            else:
+                marker = "?"
+            object_node.fields[field_name] = _FieldNode(
+                marker=marker,
+                allow_null=field.nullable,
+                child=child,
+            )
+
+
 def _camel_case(value: str) -> str:
     return "".join(part[:1].upper() + part[1:] for part in value.split("_"))
 
@@ -165,7 +233,7 @@ def _collect_classes(
                 visit(child, f"{_camel_case(field_name)}{suffix}")
             elif isinstance(child, _MapNode):
                 visit(child.value, f"{_camel_case(field_name)}Entry")
-            elif not isinstance(child, _CardIdNode):
+            elif not isinstance(child, (_CardIdNode, _JsonNode)):
                 raise TypeError(f"unknown Workspace node: {child!r}")
 
         active.remove(node_id)
@@ -183,6 +251,17 @@ def _render_node_type(node: _Node, names: dict[int, str]) -> str:
         return f"{names[id(node)]}[CardIdT]"
     if isinstance(node, _MapNode):
         return f"dict[str, {names[id(node.value)]}[CardIdT]]"
+    if isinstance(node, _JsonNode):
+        return {
+            "string": "str",
+            "number": "JsonNumber",
+            "integer": "StrictInt",
+            "boolean": "StrictBool",
+            "object": "JsonObject",
+            "array": "list[JsonValue]",
+            "json": "NonNullJsonValue",
+            "cardId": "CardIdT",
+        }[node.kind]
     raise TypeError(f"unknown Workspace node: {node!r}")
 
 
@@ -214,7 +293,7 @@ def _render_class(
     optional_fields = [
         field_name
         for field_name, field_node in node.fields.items()
-        if field_node.marker == "?"
+        if field_node.marker == "?" and not field_node.allow_null
     ]
     if is_root and optional_fields:
         optional_fields = [
@@ -251,16 +330,22 @@ def _render(classes: list[tuple[str, _ObjectNode]], names: dict[int, str]) -> st
         "",
         "from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, model_validator",
         "",
-        "from domain.json_types import JsonObject, validate_json_object",
+        "from domain.json_types import JsonObject, JsonValue, validate_json_object",
         "",
         "",
         "RuntimeCardId = Annotated[int, Field(strict=True, gt=0)]",
         "ArchivedCardId = UUID",
         "CardIdT = TypeVar(\"CardIdT\")",
+        "StrictInt = Annotated[int, Field(strict=True)]",
+        "StrictFloat = Annotated[float, Field(strict=True)]",
+        "JsonNumber = StrictInt | StrictFloat",
+        "StrictBool = Annotated[bool, Field(strict=True)]",
+        "type NonNullJsonValue = str | int | float | bool | list[JsonValue] | dict[str, JsonValue]",
         "",
         "",
         "class _OpenWorkspaceModel(BaseModel):",
         "    model_config = ConfigDict(extra=\"allow\", frozen=True)",
+        "    __pydantic_extra__: dict[str, JsonValue]",
         "    optional_non_null_fields: ClassVar[frozenset[str]] = frozenset()",
         "",
         "    @model_validator(mode=\"after\")",
@@ -319,6 +404,7 @@ def _generate() -> str:
     raw: object = json.loads(_RESOURCE_PATH.read_text(encoding="utf-8"))
     contract = decode_workspace_document_contract(raw)
     root = _build_tree(contract.card_id_reference_paths)
+    _apply_structural_fields(root, contract)
     classes, names = _collect_classes(root)
     return _render(classes, names)
 

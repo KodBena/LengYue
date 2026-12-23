@@ -40,6 +40,18 @@ WorkspaceCardIdPathStep = (
 
 WorkspaceCardIdReferencePath = Annotated[str, Field(strict=True, min_length=1)]
 WorkspaceCardIdPathTable = tuple[WorkspaceCardIdReferencePath, ...]
+WorkspaceStructuralFieldType = Literal[
+    "string", "number", "integer", "boolean", "object", "array", "json", "cardId",
+]
+
+
+class WorkspaceStructuralField(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    type: WorkspaceStructuralFieldType
+    nullable: bool = Field(default=False, strict=True)
+    required: bool = Field(default=False, strict=True)
+
 
 _PATH_SEGMENT = re.compile(
     r"^(?P<name>[A-Za-z][A-Za-z0-9_]*)(?P<field_marker>[?!~])?"
@@ -108,6 +120,9 @@ class WorkspaceDocumentContract(BaseModel):
         pattern=r"^[a-z0-9][a-z0-9_-]*$",
     )
     card_id_reference_paths: WorkspaceCardIdPathTable = Field(min_length=1)
+    structural_fields: dict[str, dict[str, WorkspaceStructuralField]] = Field(
+        default_factory=dict,
+    )
 
     @model_validator(mode="after")
     def unique_valid_card_id_reference_paths(self) -> "WorkspaceDocumentContract":
@@ -115,6 +130,16 @@ class WorkspaceDocumentContract(BaseModel):
             raise ValueError("Workspace CardId reference paths must be unique")
         for path in self.card_id_reference_paths:
             parse_workspace_card_id_reference_path(path)
+        return self
+
+    @model_validator(mode="after")
+    def valid_structural_field_names(self) -> "WorkspaceDocumentContract":
+        for model_name, fields in self.structural_fields.items():
+            if not model_name.isidentifier() or not fields:
+                raise ValueError("Workspace structural models need a name and fields")
+            for field_name in fields:
+                if not field_name.isidentifier():
+                    raise ValueError(f"invalid Workspace structural field: {field_name!r}")
         return self
 
 

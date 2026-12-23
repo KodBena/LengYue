@@ -13,16 +13,22 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, model_validator
 
-from domain.json_types import JsonObject, validate_json_object
+from domain.json_types import JsonObject, JsonValue, validate_json_object
 
 
 RuntimeCardId = Annotated[int, Field(strict=True, gt=0)]
 ArchivedCardId = UUID
 CardIdT = TypeVar("CardIdT")
+StrictInt = Annotated[int, Field(strict=True)]
+StrictFloat = Annotated[float, Field(strict=True)]
+JsonNumber = StrictInt | StrictFloat
+StrictBool = Annotated[bool, Field(strict=True)]
+type NonNullJsonValue = str | int | float | bool | list[JsonValue] | dict[str, JsonValue]
 
 
 class _OpenWorkspaceModel(BaseModel):
     model_config = ConfigDict(extra="allow", frozen=True)
+    __pydantic_extra__: dict[str, JsonValue]
     optional_non_null_fields: ClassVar[frozenset[str]] = frozenset()
 
     @model_validator(mode="after")
@@ -43,23 +49,57 @@ class WorkspaceDocumentEnvelope(_OpenWorkspaceModel):
 
 
 class BoardsItem(_OpenWorkspaceModel, Generic[CardIdT]):
-    optional_non_null_fields: ClassVar[frozenset[str]] = frozenset({'sourceCardId'})
+    optional_non_null_fields: ClassVar[frozenset[str]] = frozenset({'sourceCardId', 'analysisRanges', 'captures', 'clientGameId', 'currentNodeId', 'games', 'id', 'maxVisitsTarget', 'nodes', 'rootNodeId', 'sourceFileName', 'stones', 'turn'})
     sourceCardId: CardIdT | None = Field(default=None)
+    analysisRanges: JsonObject | None = Field(default=None)
+    captures: JsonObject | None = Field(default=None)
+    clientGameId: str | None = Field(default=None)
+    currentNodeId: str | None = Field(default=None)
+    games: JsonObject | None = Field(default=None)
+    id: str | None = Field(default=None)
+    koPoint: JsonObject | None = Field(default=None)
+    maxVisitsTarget: JsonNumber | None = Field(default=None)
+    nodes: JsonObject | None = Field(default=None)
+    rootNodeId: str | None = Field(default=None)
+    sourceFileName: str | None = Field(default=None)
+    stones: JsonObject | None = Field(default=None)
+    turn: str | None = Field(default=None)
 
 
 class LoadFailureFields(_OpenWorkspaceModel, Generic[CardIdT]):
+    optional_non_null_fields: ClassVar[frozenset[str]] = frozenset({'detail', 'index', 'kind'})
     cardId: CardIdT
+    detail: str | None = Field(default=None)
+    index: JsonNumber | None = Field(default=None)
+    kind: str | None = Field(default=None)
 
 
 class ReviewsEntry(_OpenWorkspaceModel, Generic[CardIdT]):
+    optional_non_null_fields: ClassVar[frozenset[str]] = frozenset({'currentIndex', 'grindRound', 'persistence', 'reviewAttemptId', 'reviewMode', 'status', 'userMoveScores', 'userMovesCount', 'visitedQueueIndices'})
     queue: list[CardIdT]
     grindReviewedCardIds: list[CardIdT]
     grindPendingCardIds: list[CardIdT]
     loadFailure: LoadFailureFields[CardIdT] | None
+    currentIndex: JsonNumber | None = Field(default=None)
+    feedback: JsonObject | None = Field(default=None)
+    grindRound: JsonNumber | None = Field(default=None)
+    persistence: NonNullJsonValue | None = Field(default=None)
+    reviewAttemptId: JsonNumber | None = Field(default=None)
+    reviewMode: NonNullJsonValue | None = Field(default=None)
+    startingNodeId: str | None = Field(default=None)
+    status: str | None = Field(default=None)
+    userMoveScores: list[JsonValue] | None = Field(default=None)
+    userMovesCount: JsonNumber | None = Field(default=None)
+    visitedQueueIndices: list[JsonValue] | None = Field(default=None)
+    visitsOverride: JsonNumber | None = Field(default=None)
 
 
 class SessionFields(_OpenWorkspaceModel, Generic[CardIdT]):
+    optional_non_null_fields: ClassVar[frozenset[str]] = frozenset({'id', 'profileId', 'ui'})
     reviews: dict[str, ReviewsEntry[CardIdT]]
+    id: str | None = Field(default=None)
+    profileId: str | None = Field(default=None)
+    ui: JsonObject | None = Field(default=None)
 
 
 class ActiveWorkspaceDocument(WorkspaceDocumentEnvelope, Generic[CardIdT]):
