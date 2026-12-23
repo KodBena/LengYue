@@ -13,7 +13,8 @@ import sys
 import zipfile
 from dataclasses import dataclass
 from pathlib import Path
-from typing import NamedTuple
+from types import MappingProxyType
+from typing import Mapping, NamedTuple
 from uuid import UUID, uuid4
 
 import pytest
@@ -43,6 +44,8 @@ from domain.backup_archive import (
     WorkspaceDocumentSnapshot,
 )
 from domain.backup_archive_layout import ARCHIVE_LAYOUT
+from domain.json_types import JsonObject, validate_json_object
+from domain.workspace_document_contract import WorkspaceDocumentKey
 from repositories.workspace_document_contract_repository import (
     active_workspace_document_key,
 )
@@ -60,7 +63,7 @@ TENANT_USERNAME = "testuser_1"
 # The restore contract compares the two identities; this fixture does not claim
 # that the literal is the repository's current migration head.
 SCHEMA_REVISION = "0006_detached_card_roots"
-WORKSPACE_KEY = "user_workspace_settings"
+WORKSPACE_KEY = WorkspaceDocumentKey("user_workspace_settings")
 
 
 class CardPersistenceSnapshot(NamedTuple):
@@ -81,7 +84,7 @@ class TenantSnapshot:
 
     cards: tuple[CardPersistenceSnapshot, ...]
     library: tuple[tuple[UUID, int], ...]
-    workspace: tuple[tuple[str, object], ...]
+    workspace: Mapping[WorkspaceDocumentKey, JsonObject]
     analysis: tuple[tuple[UUID, str, bytes, int, int], ...]
     card_tags: tuple[tuple[UUID, str], ...]
     counters: tuple[int, int] | None
@@ -363,14 +366,14 @@ async def _read_tenant(database_uri: str) -> TenantSnapshot:
                     .order_by(game_source.c.display_ordinal)
                 )).all()
             )
-            workspace = tuple(
-                (row.key, row.data)
+            workspace = MappingProxyType({
+                WorkspaceDocumentKey(row.key): validate_json_object(row.data)
                 for row in (await session.execute(
                     select(documents.c.key, documents.c.data)
                     .where(documents.c.user_id == 1)
                     .order_by(documents.c.key)
                 )).all()
-            )
+            })
             analysis = tuple(
                 (
                     row.board_id,
@@ -479,6 +482,14 @@ async def test_public_cli_roundtrips_all_four_units_without_copying_card_ids(
                 ARCHIVE_LAYOUT.index_path("workspace")
             ).splitlines()
         )
+        workspace_records_by_key = {
+            WorkspaceDocumentKey(item.key): item for item in workspace_records
+        }
+        assert len(workspace_records_by_key) == len(workspace_records)
+        assert set(workspace_records_by_key) == set(source.workspace)
+        assert {
+            key: item.data for key, item in workspace_records_by_key.items()
+        } == dict(source.workspace)
         analysis_records = tuple(
             AnalysisBundleSnapshot.model_validate_json(line)
             for line in archive.read(
@@ -508,7 +519,7 @@ async def test_public_cli_roundtrips_all_four_units_without_copying_card_ids(
         child = next(item for item in card_records if item.source.kind == "branch")
         assert child.source.parent_public_id == root.public_id
         assert library_records[0].client_game_id == root.source.client_game_id
-        assert workspace_records[0].data["marker"] == "source-workspace"
+        assert workspace_records_by_key[WORKSPACE_KEY].data["marker"] == "source-workspace"
         assert archive.read(analysis_records[0].payload_path) == payload
         assert len(archive.namelist()) == len(set(archive.namelist()))
 
@@ -564,6 +575,10 @@ async def test_cli_selected_subsets_distinguish_included_empty_from_excluded(
         source_uri,
         workspace_marker="subset-source",
     )
+    source_workspace = await _read_tenant(source_uri)
+    assert set(source_workspace.workspace) == {
+        WORKSPACE_KEY, active_workspace_document_key(),
+    }
     await _seed_populated_database(
         target_uri,
         workspace_marker="target-workspace",
@@ -624,7 +639,21 @@ async def test_cli_selected_subsets_distinguish_included_empty_from_excluded(
             archive.read(ARCHIVE_LAYOUT.manifest_path)
         )
         assert isinstance(manifest.units["workspace"], IncludedUnit)
-        assert manifest.units["workspace"].record_count == 1
+        assert manifest.units["workspace"].record_count == len(source_workspace.workspace)
+        workspace_records = tuple(
+            WorkspaceDocumentSnapshot.model_validate_json(line)
+            for line in archive.read(
+                ARCHIVE_LAYOUT.index_path("workspace")
+            ).splitlines()
+        )
+        workspace_records_by_key = {
+            WorkspaceDocumentKey(item.key): item for item in workspace_records
+        }
+        assert len(workspace_records_by_key) == len(workspace_records)
+        assert set(workspace_records_by_key) == set(source_workspace.workspace)
+        assert {
+            key: item.data for key, item in workspace_records_by_key.items()
+        } == dict(source_workspace.workspace)
         assert isinstance(manifest.units["analysis"], ExcludedUnit)
         assert ARCHIVE_LAYOUT.index_path("analysis") not in archive.namelist()
 
@@ -638,9 +667,9 @@ async def test_cli_selected_subsets_distinguish_included_empty_from_excluded(
         "workspace",
     )
     after_workspace_restore = await _read_tenant(target_uri)
-    workspace_by_key = dict(after_workspace_restore.workspace)
-    assert workspace_by_key[WORKSPACE_KEY] == {"marker": "subset-source"}
-    assert workspace_by_key[active_workspace_document_key()] == {
+    assert after_workspace_restore.workspace == source_workspace.workspace
+    assert after_workspace_restore.workspace[WORKSPACE_KEY] == {"marker": "subset-source"}
+    assert after_workspace_restore.workspace[active_workspace_document_key()] == {
         "schemaVersion": int(current_workspace_schema_version(REPOSITORY_ROOT)),
         "boards": [],
         "session": {"reviews": {}},
