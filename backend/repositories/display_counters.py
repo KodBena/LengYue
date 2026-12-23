@@ -20,6 +20,7 @@ from sqlalchemy import case, func, select, update
 from sqlalchemy.dialects.postgresql import insert as postgresql_insert
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.sql.elements import Case
 
 from db.schema import card, game_source, user_display_counters
 from domain.auth import UserId
@@ -185,7 +186,7 @@ async def restore_display_counters(
             next_game_ordinal=game_ordinal,
         )
     )
-    conflict_updates = dict(updates)
+    conflict_updates: dict[str, int | Case[Any]] = dict(updates)
     if values.next_card_ordinal is None:
         current = user_display_counters.c.next_card_ordinal
         incoming = statement.excluded.next_card_ordinal

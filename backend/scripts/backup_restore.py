@@ -82,6 +82,7 @@ from repositories.backup_export_repository import (
 from repositories.backup_restore_repository import (
     restore_transaction,
     LibraryRootRestorePolicy,
+    LibraryRestoreCardMode,
     PreserveExistingCards,
     ReplaceCardsFromArchive,
     archive_library_root_references,
@@ -245,7 +246,7 @@ async def export_archive(
                 cards: list[CardSnapshot] = []
                 library: list[LibrarySnapshot] = []
                 workspace: list[WorkspaceDocumentSnapshot] = []
-                workspace_metadata: WorkspaceUnitMetadata | None = None
+                workspace_metadata = WorkspaceUnitMetadata(card_public_ids=())
                 card_metadata = CardsUnitMetadata(next_card_ordinal=0)
                 library_metadata = LibraryUnitMetadata(next_game_ordinal=0)
                 analysis_snapshots: list[AnalysisBundleSnapshot] = []
@@ -277,9 +278,6 @@ async def export_archive(
                                 f"{workspace_schema_version}. Hydrate/migrate it "
                                 "with the producing application before exporting."
                             )
-                    if workspace_metadata is None:
-                        raise ValueError("Workspace export did not produce identity metadata")
-
                 unit_states: dict[UnitName, UnitState] = {}
                 write_budget = ArchiveWriteBudget(resource_budget)
                 try:
@@ -399,10 +397,7 @@ async def export_archive(
                                 LoadedWorkspaceUnit(
                                     tuple(workspace), workspace_metadata,
                                 )
-                                if (
-                                    "workspace" in selected
-                                    and workspace_metadata is not None
-                                )
+                                if "workspace" in selected
                                 else None
                             ),
                             analysis=(
@@ -493,54 +488,56 @@ def _load_selected_units(
             raise ValueError(f"archive does not include requested unit {name!r}")
         entries = {entry.path: entry for entry in state.entries}
         if name == "cards":
-            snapshots = read_jsonl(
+            card_snapshots = read_jsonl(
                 archive, ARCHIVE_LAYOUT.index_path("cards"), CardSnapshot,
             )
-            metadata = CardsUnitMetadata.model_validate_json(
+            card_metadata = CardsUnitMetadata.model_validate_json(
                 archive.read(ARCHIVE_LAYOUT.metadata_path("cards"))
             )
-            if len(snapshots) != state.record_count:
+            if len(card_snapshots) != state.record_count:
                 raise ValueError(
                     "Cards manifest count differs from "
                     f"{ARCHIVE_LAYOUT.index_path('cards')}"
                 )
-            cards = LoadedCardsUnit(tuple(snapshots), metadata)
+            cards = LoadedCardsUnit(tuple(card_snapshots), card_metadata)
         elif name == "library":
-            snapshots = read_jsonl(
+            library_snapshots = read_jsonl(
                 archive, ARCHIVE_LAYOUT.index_path("library"), LibrarySnapshot,
             )
-            metadata = LibraryUnitMetadata.model_validate_json(
+            library_metadata = LibraryUnitMetadata.model_validate_json(
                 archive.read(ARCHIVE_LAYOUT.metadata_path("library"))
             )
-            if len(snapshots) != state.record_count:
+            if len(library_snapshots) != state.record_count:
                 raise ValueError(
                     "Library manifest count differs from "
                     f"{ARCHIVE_LAYOUT.index_path('library')}"
                 )
-            library = LoadedLibraryUnit(tuple(snapshots), metadata)
+            library = LoadedLibraryUnit(tuple(library_snapshots), library_metadata)
         elif name == "workspace":
-            snapshots = read_jsonl(
+            workspace_snapshots = read_jsonl(
                 archive, ARCHIVE_LAYOUT.index_path("workspace"),
                 WorkspaceDocumentSnapshot,
             )
-            metadata = WorkspaceUnitMetadata.model_validate_json(
+            workspace_metadata = WorkspaceUnitMetadata.model_validate_json(
                 archive.read(ARCHIVE_LAYOUT.metadata_path("workspace"))
             )
-            if len(snapshots) != state.record_count:
+            if len(workspace_snapshots) != state.record_count:
                 raise ValueError(
                     "Workspace manifest count differs from "
                     f"{ARCHIVE_LAYOUT.index_path('workspace')}"
                 )
-            workspace = LoadedWorkspaceUnit(tuple(snapshots), metadata)
+            workspace = LoadedWorkspaceUnit(
+                tuple(workspace_snapshots), workspace_metadata,
+            )
         elif name == "analysis":
-            snapshots = read_jsonl(
+            analysis_snapshots = read_jsonl(
                 archive, ARCHIVE_LAYOUT.index_path("analysis"),
                 AnalysisBundleSnapshot,
             )
-            if len(snapshots) != state.record_count:
+            if len(analysis_snapshots) != state.record_count:
                 raise ValueError("Analysis manifest count differs from its index")
             listed_paths = set(entries)
-            payload_paths = {bundle.payload_path for bundle in snapshots}
+            payload_paths = {bundle.payload_path for bundle in analysis_snapshots}
             binary_paths = listed_paths - {ARCHIVE_LAYOUT.index_path("analysis")}
             if payload_paths != binary_paths:
                 raise ValueError(
@@ -548,7 +545,7 @@ def _load_selected_units(
                     f"unreferenced={sorted(binary_paths - payload_paths)}, "
                     f"missing={sorted(payload_paths - binary_paths)}"
                 )
-            analysis = LoadedAnalysisUnit(tuple(snapshots))
+            analysis = LoadedAnalysisUnit(tuple(analysis_snapshots))
 
     return LoadedArchiveUnits(
         cards=cards,
@@ -667,6 +664,7 @@ async def restore_archive(
                     # then bind directly to the new stable identity map; no
                     # intermediate NULL source relationship is persisted.
                     if library_unit is not None:
+                        card_mode: LibraryRestoreCardMode
                         if card_unit is not None:
                             card_mode = ReplaceCardsFromArchive()
                         else:

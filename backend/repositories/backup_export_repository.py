@@ -11,6 +11,7 @@ from __future__ import annotations
 from collections import defaultdict
 from contextlib import asynccontextmanager
 from typing import AsyncIterator, NewType
+from uuid import UUID
 
 from sqlalchemy import func, inspect, or_, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -155,6 +156,7 @@ async def export_cards(
 
     sources: dict[int, CardSourceSnapshot] = {}
     for row in source_rows:
+        source: CardSourceSnapshot
         if row["card_source_id"] is not None:
             if row["parent_public_id"] is None:
                 raise ValueError(f"card {row['card_id']} has a dangling parent reference")
@@ -205,8 +207,8 @@ async def export_cards(
             raise ValueError(
                 f"card {row['id']} references a missing normalized position"
             )
-        source = sources.get(row["id"])
-        if source is None:
+        source_snapshot = sources.get(row["id"])
+        if source_snapshot is None:
             raise ValueError(f"card {row['id']} has no card_source row")
         snapshots.append(CardSnapshot(
             public_id=row["public_id"],
@@ -217,7 +219,7 @@ async def export_cards(
             grading_parameter=row["grading_parameter"],
             position=_position(row["content_hash"], row["canonical_content"]),
             display_ordinal=row["display_ordinal"],
-            source=source, tags=tuple(tags_by_card[row["id"]]),
+            source=source_snapshot, tags=tuple(tags_by_card[row["id"]]),
         ))
 
     next_ordinal = await session.scalar(
@@ -317,7 +319,7 @@ async def export_workspace(
     }
 
     snapshots: list[WorkspaceDocumentSnapshot] = []
-    referenced_public_ids = ()
+    referenced_public_ids: tuple[UUID, ...] = ()
     for row in rows:
         data = row["data"]
         if row["key"] == workspace_contract.active_workspace_document_key:

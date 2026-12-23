@@ -13,7 +13,7 @@ from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
 from enum import Enum
 from types import MappingProxyType
-from typing import AsyncIterator, Literal, NewType, assert_never
+from typing import Any, AsyncIterator, Literal, NewType, assert_never
 from uuid import UUID
 
 from sqlalchemy import delete, insert, select, text, update
@@ -382,7 +382,7 @@ async def restore_cards(
     # rebinding before replacement of Cards. Preflight every reference before
     # deleting anything, so missing cards cannot silently point elsewhere.
     current_id_to_public_id: dict[int, UUID] = {}
-    active_workspace_data: dict | None = None
+    active_workspace_data: dict[str, Any] | None = None
     if not workspace_is_being_restored:
         current_cards = (await session.execute(
             select(card.c.id, card.c.public_id).where(card.c.user_id == user_id)
@@ -506,9 +506,11 @@ async def restore_cards(
                 select(tag.c.id).where(tag.c.name == name)
             )
             if tag_id is None:
-                tag_id = await session.scalar(
-                    insert(tag).values(name=name).returning(tag.c.id)
-                )
+                tag_id = (
+                    await session.execute(
+                        insert(tag).values(name=name).returning(tag.c.id)
+                    )
+                ).scalar_one()
             await session.execute(insert(card_tag).values(
                 card_id=card_id, tag_id=int(tag_id),
             ))
@@ -622,7 +624,7 @@ async def restore_workspace(
     # restore boundary turns them back into the target tenant's CardIds.
     # Archive-intrinsic key/reference agreement was proved by the domain
     # validator before entering the database transaction.
-    remapped: list[tuple[WorkspaceDocumentSnapshot, dict]] = []
+    remapped: list[tuple[WorkspaceDocumentSnapshot, dict[str, Any]]] = []
     for item in snapshots:
         data = item.data
         if item.key == workspace_contract.active_workspace_document_key:

@@ -326,7 +326,7 @@ class BackupManifest(ArchiveModel):
 
     @model_validator(mode="after")
     def all_units_are_explicit(self) -> "BackupManifest":
-        expected = {"cards", "library", "workspace", "analysis"}
+        expected: set[UnitName] = {"cards", "library", "workspace", "analysis"}
         actual = set(self.units)
         if actual != expected:
             raise ValueError(
