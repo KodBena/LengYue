@@ -11,8 +11,9 @@ import os
 import subprocess
 import sys
 import zipfile
-from typing import NamedTuple
+from dataclasses import dataclass
 from pathlib import Path
+from typing import NamedTuple
 from uuid import UUID, uuid4
 
 import pytest
