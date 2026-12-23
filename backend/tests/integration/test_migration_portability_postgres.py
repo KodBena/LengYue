@@ -83,7 +83,7 @@ async def test_postgresql_revision_0004_upgrade_and_full_downgrade_preserve_sche
             position_id = (
                 await conn.execute(
                     insert(normalized_position)
-                    .values(content_hash=b"\\xab", canonical_content="(;FF[4]SZ[19])")
+                    .values(content_hash=bytes((0xAB,)), canonical_content="(;FF[4]SZ[19])")
                     .returning(normalized_position.c.id)
                 )
             ).scalar_one()

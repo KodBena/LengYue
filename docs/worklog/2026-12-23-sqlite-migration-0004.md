@@ -43,3 +43,16 @@ Pending CI on this branch:
 - strict mypy.
 
 PostgreSQL execution remains unexamined. No claim is made that the cross-dialect GDC is closed until the PostgreSQL migration path has an executable witness.
+
+### 2026-12-23 — backend test workflow and cross-dialect migration witness
+
+The first run of the new backend pytest workflow failed before collection: the workflow attempted to install `backend/requirements-dev.txt`, which exists only on the backup feature branch after D/T4 and is not part of `main`. The mainline backend declares test dependencies in `backend/tests/requirements-test.txt`. The workflow now installs that actual manifest, records the pytest-asyncio and SQLite versions, and runs uncurated pytest discovery from the backend root.
+
+The workflow now has two independent database jobs:
+
+- **SQLite full suite:** all backend tests execute against the existing integration fixtures. This is where the five 0004 migration failures were first observed.
+- **PostgreSQL 16 migration witness:** a clean service database is constructed at the pre-0004 schema, seeded with a NULL legacy `client_game_id`, stamped at 0003, upgraded through 0005, then downgraded through 0004, 0003, and 0002. The witness checks all four nullability changes, generated UUID values, required indexes, foreign-key declarations, and preservation of the seeded rows.
+
+The PostgreSQL witness is also collected and skipped in the regular SQLite pytest suite when `POSTGRES_TEST_DATABASE_URI` is absent. Its dedicated CI job supplies the isolated service URI. This makes PostgreSQL migration behavior executable evidence rather than an inference from Alembic's `recreate="auto"` semantics.
+
+**Verification remains pending on the current head.** The previous run failed during dependency setup and executed no tests; it is not evidence for or against the migration correction. The next fresh-head runs must complete the full SQLite suite and the PostgreSQL 16 upgrade/downgrade witness. The SQLite runtime version will be present in the job log; older SQLite versions explicitly accommodated by the migration corpus remain a separate minimum-version verification obligation.
