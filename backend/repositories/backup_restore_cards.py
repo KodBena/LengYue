@@ -32,14 +32,14 @@ from repositories.backup_restore_roots import (
     ExplicitlyDetachedLibraryRoot,
     LibraryRootRestorePlan,
     MatchedLibraryRoot,
-    _assert_library_root_plan_matches,
-    _assert_library_root_plan_targets,
+    assert_library_root_plan_matches,
+    assert_library_root_plan_targets,
     archive_library_root_references,
 )
 from repositories.backup_restore_support import (
-    _library_id_map,
-    _position_id_for_snapshot,
-    _reject_cross_tenant_card_dependants,
+    library_id_map,
+    position_id_for_snapshot,
+    reject_cross_tenant_card_dependants,
 )
 from repositories.backup_restore_transaction import RestoreTransactionSession
 from repositories.display_counters import (
@@ -105,7 +105,7 @@ async def restore_cards(
                     f"{sorted(str(item) for item in missing_archive_cards)[:10]}"
                 )
 
-    await _reject_cross_tenant_card_dependants(
+    await reject_cross_tenant_card_dependants(
         session, user_id, cards=True, library=False,
     )
     foreign_public_ids = (
@@ -121,17 +121,17 @@ async def restore_cards(
             "Cards unit contains public_id values already owned by another tenant; "
             f"sample IDs: {foreign_public_ids[:5]}"
         )
-    library_ids = await _library_id_map(session, user_id)
-    _assert_library_root_plan_matches(
+    library_ids = await library_id_map(session, user_id)
+    assert_library_root_plan_matches(
         library_root_plan, archive_library_root_references(archive_units),
     )
-    _assert_library_root_plan_targets(library_root_plan, library_ids.keys())
+    assert_library_root_plan_targets(library_root_plan, library_ids.keys())
 
     await session.execute(delete(card).where(card.c.user_id == user_id))
 
     card_ids: dict[UUID, int] = {}
     for item in snapshots:
-        position_id = await _position_id_for_snapshot(session, item.position)
+        position_id = await position_id_for_snapshot(session, item.position)
         result = await session.execute(
             insert(card).values(
                 num_moves=item.num_moves, alpha=item.alpha, beta=item.beta,
@@ -209,5 +209,3 @@ async def restore_cards(
         values=DisplayCounterRestore(next_card_ordinal=metadata.next_card_ordinal),
     )
     return card_ids
-
-

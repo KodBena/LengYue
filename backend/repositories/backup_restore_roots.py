@@ -19,8 +19,28 @@ from sqlalchemy import select
 from db.schema import card, card_source, game_source
 from domain.backup_archive import LibraryRootSource
 from domain.backup_restore import ValidatedArchiveUnits
-from repositories.backup_restore_support import _library_id_map
+from repositories.backup_restore_support import library_id_map
 from repositories.backup_restore_transaction import RestoreTransactionSession
+
+
+__all__ = [
+    "ExplicitlyDetachedLibraryRoot",
+    "LibraryRestoreCardMode",
+    "LibraryRootDisposition",
+    "LibraryRootReference",
+    "LibraryRootRestorePlan",
+    "LibraryRootRestorePolicy",
+    "MatchedLibraryRoot",
+    "PreserveExistingCards",
+    "ReplaceCardsFromArchive",
+    "archive_library_root_references",
+    "assert_library_root_plan_matches",
+    "assert_library_root_plan_targets",
+    "build_library_root_restore_plan",
+    "existing_library_root_rows",
+    "preflight_archived_library_roots",
+    "preflight_existing_library_roots",
+]
 
 
 class LibraryRootRestorePolicy(Enum):
@@ -161,7 +181,7 @@ def build_library_root_restore_plan(
     return LibraryRootRestorePlan._from_validated(dispositions)
 
 
-def _assert_library_root_plan_matches(
+def assert_library_root_plan_matches(
     plan: LibraryRootRestorePlan,
     references: Iterable[LibraryRootReference],
 ) -> None:
@@ -182,7 +202,7 @@ def _assert_library_root_plan_matches(
         )
 
 
-def _assert_library_root_plan_targets(
+def assert_library_root_plan_targets(
     plan: LibraryRootRestorePlan,
     available_client_game_ids: Iterable[UUID],
 ) -> None:
@@ -203,7 +223,7 @@ def _assert_library_root_plan_targets(
         )
 
 
-async def _existing_library_root_rows(
+async def existing_library_root_rows(
     session: RestoreTransactionSession, user_id: int,
 ) -> list[tuple[int, UUID, UUID, bool]]:
     rows = (await session.execute(
@@ -235,7 +255,7 @@ async def preflight_archived_library_roots(
     *,
     policy: LibraryRootRestorePolicy,
 ) -> LibraryRootRestorePlan:
-    library_ids = await _library_id_map(session, user_id)
+    library_ids = await library_id_map(session, user_id)
     return build_library_root_restore_plan(
         archive_library_root_references(archive_units),
         library_ids.keys(),
@@ -250,7 +270,7 @@ async def preflight_existing_library_roots(
     policy: LibraryRootRestorePolicy,
 ) -> LibraryRootRestorePlan:
     archive_unit = archive_units.require_library()
-    existing_links = await _existing_library_root_rows(session, user_id)
+    existing_links = await existing_library_root_rows(session, user_id)
     references = (
         LibraryRootReference(card_public_id, client_game_id)
         for _, card_public_id, client_game_id, _ in existing_links
@@ -260,6 +280,3 @@ async def preflight_existing_library_roots(
         (item.client_game_id for item in archive_unit.snapshots),
         policy=policy,
     )
-
-
-

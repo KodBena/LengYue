@@ -22,6 +22,3 @@ async def user_id_for_username(session: AsyncSession, username: str) -> int:
             "authenticate once or pass the correct --username"
         )
     return int(result)
-
-
-

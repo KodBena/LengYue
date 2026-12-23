@@ -29,7 +29,3 @@ def select_backup_units(values: list[str] | None) -> set[UnitName]:
         )
 
     return {unit for unit in ALL_UNITS if unit in selected}
-
-
-
-

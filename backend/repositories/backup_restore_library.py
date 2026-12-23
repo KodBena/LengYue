@@ -20,13 +20,13 @@ from repositories.backup_restore_roots import (
     MatchedLibraryRoot,
     PreserveExistingCards,
     ReplaceCardsFromArchive,
-    _assert_library_root_plan_matches,
-    _assert_library_root_plan_targets,
-    _existing_library_root_rows,
+    assert_library_root_plan_matches,
+    assert_library_root_plan_targets,
+    existing_library_root_rows,
 )
 from repositories.backup_restore_support import (
-    _position_id_for_snapshot,
-    _reject_cross_tenant_card_dependants,
+    position_id_for_snapshot,
+    reject_cross_tenant_card_dependants,
 )
 from repositories.backup_restore_transaction import RestoreTransactionSession
 from repositories.display_counters import (
@@ -45,22 +45,22 @@ async def restore_library(
     archive_unit = archive_units.require_library()
     snapshots = archive_unit.snapshots
     metadata = archive_unit.metadata
-    await _reject_cross_tenant_card_dependants(
+    await reject_cross_tenant_card_dependants(
         session, user_id, cards=False, library=True,
     )
 
     existing_links: list[tuple[int, UUID, UUID, bool]] = []
     if isinstance(card_mode, PreserveExistingCards):
         existing_root_plan = card_mode.library_root_plan
-        existing_links = await _existing_library_root_rows(session, user_id)
-        _assert_library_root_plan_matches(
+        existing_links = await existing_library_root_rows(session, user_id)
+        assert_library_root_plan_matches(
             existing_root_plan,
             (
                 LibraryRootReference(card_public_id, client_game_id)
                 for _, card_public_id, client_game_id, _ in existing_links
             ),
         )
-        _assert_library_root_plan_targets(
+        assert_library_root_plan_targets(
             existing_root_plan,
             archive_unit.client_game_ids,
         )
@@ -74,7 +74,7 @@ async def restore_library(
 
     game_ids: dict[UUID, int] = {}
     for item in snapshots:
-        position_id = await _position_id_for_snapshot(session, item.position)
+        position_id = await position_id_for_snapshot(session, item.position)
         result = await session.execute(
             insert(game_source).values(
                 position_id=position_id, user_id=user_id,

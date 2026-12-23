@@ -29,6 +29,3 @@ async def restore_transaction(
     """
     async with database_snapshot_transaction(session) as snapshot:
         yield RestoreTransactionSession(snapshot)
-
-
-

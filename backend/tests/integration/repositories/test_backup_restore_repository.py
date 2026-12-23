@@ -631,7 +631,7 @@ async def test_restore_snapshot_rejects_cross_tenant_dependant_created_after_pre
             await seed_session.commit()
 
         original_preflight = (
-            backup_restore_cards._reject_cross_tenant_card_dependants
+            backup_restore_cards.reject_cross_tenant_card_dependants
         )
 
         async def create_cross_tenant_dependant_after_preflight(
@@ -657,7 +657,7 @@ async def test_restore_snapshot_rejects_cross_tenant_dependant_created_after_pre
 
         monkeypatch.setattr(
             backup_restore_cards,
-            "_reject_cross_tenant_card_dependants",
+            "reject_cross_tenant_card_dependants",
             create_cross_tenant_dependant_after_preflight,
         )
         incoming = [_detached_card_snapshot(public_id=replacement_public_id)]

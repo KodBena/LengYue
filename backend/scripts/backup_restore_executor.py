@@ -351,5 +351,3 @@ async def restore_archive(
                 )
         finally:
             await database.dispose()
-
-

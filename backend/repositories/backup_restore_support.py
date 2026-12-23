@@ -20,7 +20,14 @@ from repositories.normalized_position_repository import (
 )
 
 
-async def _position_id_for_snapshot(
+__all__ = [
+    "library_id_map",
+    "position_id_for_snapshot",
+    "reject_cross_tenant_card_dependants",
+]
+
+
+async def position_id_for_snapshot(
     session: RestoreTransactionSession, snapshot: PositionSnapshot | None,
 ) -> int | None:
     if snapshot is None:
@@ -32,7 +39,7 @@ async def _position_id_for_snapshot(
     return await get_or_create_normalized_position(session, position)
 
 
-async def _reject_cross_tenant_card_dependants(
+async def reject_cross_tenant_card_dependants(
     session: RestoreTransactionSession, user_id: int, *, cards: bool, library: bool,
 ) -> None:
     clauses: list[str] = []
@@ -64,7 +71,7 @@ async def _reject_cross_tenant_card_dependants(
         )
 
 
-async def _library_id_map(session: RestoreTransactionSession, user_id: int) -> dict[UUID, int]:
+async def library_id_map(session: RestoreTransactionSession, user_id: int) -> dict[UUID, int]:
     rows = (await session.execute(
         select(game_source.c.client_game_id, game_source.c.id)
         .where(game_source.c.user_id == user_id)

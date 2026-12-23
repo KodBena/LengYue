@@ -30,6 +30,3 @@ def workspace_versions(
             else None
         )
     return versions
-
-
-

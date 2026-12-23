@@ -24,9 +24,9 @@ from domain.workspace_schema_version import WorkspaceSchemaVersion
 
 from domain.backup_archive_layout import (
     ARCHIVE_LAYOUT,
-    ArchiveLayoutContract,
-    IndexedPayloadArchiveUnitLayout,
-    RecordAndMetadataArchiveUnitLayout,
+    ArchiveLayoutContract as ArchiveLayoutContract,
+    IndexedPayloadArchiveUnitLayout as IndexedPayloadArchiveUnitLayout,
+    RecordAndMetadataArchiveUnitLayout as RecordAndMetadataArchiveUnitLayout,
     UnitName,
 )
 

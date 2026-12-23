@@ -3,6 +3,11 @@
 Command-line entrypoint for creating, inspecting, and restoring version-matched
 study archives. Business orchestration is implemented in dedicated modules.
 
+The module-level export_archive / restore_archive imports remain available for
+Python callers migrating their imports, but their orchestration signatures now
+require explicit repository_root and resource_budget arguments. Call the CLI
+entrypoint to use the configured repository root and resource-budget defaults.
+
 Run from backend/:
     python scripts/backup_restore.py export
     python scripts/backup_restore.py inspect <archive.zip>
