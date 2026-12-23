@@ -537,7 +537,16 @@ async def test_public_cli_roundtrips_all_four_units_without_copying_card_ids(
         == source_by_public_id[root_public_id].root_client_game_id
     )
     assert restored.library == source.library
-    assert restored.workspace == source.workspace
+    source_workspace_by_key = dict(source.workspace)
+    restored_workspace_by_key = dict(restored.workspace)
+    assert restored_workspace_by_key[WORKSPACE_KEY] == source_workspace_by_key[WORKSPACE_KEY]
+    restored_active_workspace = restored_workspace_by_key[active_workspace_document_key()]
+    assert restored_active_workspace["boards"][0]["sourceCardId"] == (
+        restored_by_public_id[root_public_id].id
+    )
+    assert restored_active_workspace["session"]["reviews"]["review"]["queue"] == [
+        restored_by_public_id[child_public_id].id,
+    ]
     assert restored.analysis == source.analysis
     assert restored.card_tags == source.card_tags
     assert restored.counters == source.counters == (4, 2)
