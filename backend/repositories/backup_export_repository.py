@@ -48,7 +48,9 @@ from domain.backup_archive import (
     WorkspaceDocumentSnapshot,
     WorkspaceUnitMetadata,
 )
+from domain.json_types import validate_json_object
 from domain.workspace_card_ids import archive_workspace_card_ids
+from domain.workspace_document_contract import decode_active_workspace_document
 from repositories.workspace_document_contract_repository import (
     load_workspace_document_contract,
 )
@@ -321,13 +323,14 @@ async def export_workspace(
     snapshots: list[WorkspaceDocumentSnapshot] = []
     referenced_public_ids: tuple[UUID, ...] = ()
     for row in rows:
-        data = row["data"]
+        data = validate_json_object(row["data"])
         if row["key"] == workspace_contract.active_workspace_document_key:
-            data, referenced_public_ids = archive_workspace_card_ids(
-                data,
+            archived, referenced_public_ids = archive_workspace_card_ids(
+                decode_active_workspace_document(data),
                 source_id_to_public_id,
                 contract=workspace_contract,
             )
+            data = validate_json_object(archived)
         snapshots.append(WorkspaceDocumentSnapshot(
             key=row["key"], data=data, updated_at=row["updated_at"],
         ))

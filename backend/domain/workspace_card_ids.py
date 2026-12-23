@@ -14,7 +14,7 @@ from collections.abc import Callable, Iterator, Mapping, MutableMapping
 from copy import deepcopy
 from dataclasses import dataclass
 from functools import lru_cache
-from typing import Any
+from typing import TypeVar
 from uuid import UUID
 
 from domain.workspace_document_contract import (
@@ -29,6 +29,7 @@ from domain.workspace_document_contract import (
 
 
 _ReplaceValue = Callable[[object], None]
+_DocumentT = TypeVar("_DocumentT", bound=Mapping[str, object])
 
 
 @dataclass(slots=True)
@@ -53,7 +54,7 @@ def _parsed_path_table(
 
 
 def _site_replacer(
-    parent: Mapping[str, Any] | list[Any],
+    parent: Mapping[str, object] | list[object],
     key: str | int,
 ) -> _ReplaceValue | None:
     if isinstance(parent, list):
@@ -151,7 +152,7 @@ def _walk_path(
 
 
 def _workspace_card_id_sites(
-    data: Mapping[str, Any],
+    data: Mapping[str, object],
     contract: WorkspaceDocumentContract,
 ) -> Iterator[_CardIdReferenceSite]:
     for steps in _parsed_path_table(contract.card_id_reference_paths):
@@ -180,7 +181,7 @@ def _archived_public_id(value: object, location: str) -> UUID:
 
 
 def workspace_card_id_references(
-    data: Mapping[str, Any],
+    data: Mapping[str, object],
     *,
     contract: WorkspaceDocumentContract,
 ) -> tuple[int, ...]:
@@ -192,12 +193,12 @@ def workspace_card_id_references(
 
 
 def remap_workspace_card_ids(
-    data: dict[str, Any],
+    data: _DocumentT,
     source_database_id_to_public_id: Mapping[int, UUID],
     target_public_id_to_database_id: Mapping[UUID, int],
     *,
     contract: WorkspaceDocumentContract,
-) -> dict[str, Any]:
+) -> _DocumentT:
     """Rebind all persisted numeric CardIds through stable public identity."""
     remapped = deepcopy(data)
     for site in _workspace_card_id_sites(remapped, contract):
@@ -260,11 +261,11 @@ class StaleWorkspaceCardReferenceError(ValueError):
 
 
 def archive_workspace_card_ids(
-    data: dict[str, Any],
+    data: _DocumentT,
     source_database_id_to_public_id: Mapping[int, UUID],
     *,
     contract: WorkspaceDocumentContract,
-) -> tuple[dict[str, Any], tuple[UUID, ...]]:
+) -> tuple[_DocumentT, tuple[UUID, ...]]:
     """Replace runtime numeric CardIds with stable UUID strings in an archive."""
     archived = deepcopy(data)
     referenced: list[UUID] = []
@@ -283,7 +284,7 @@ def archive_workspace_card_ids(
 
 
 def workspace_card_public_id_references(
-    data: Mapping[str, Any],
+    data: Mapping[str, object],
     *,
     contract: WorkspaceDocumentContract,
 ) -> tuple[UUID, ...]:
@@ -295,11 +296,11 @@ def workspace_card_public_id_references(
 
 
 def restore_workspace_card_ids(
-    data: dict[str, Any],
+    data: _DocumentT,
     target_public_id_to_database_id: Mapping[UUID, int],
     *,
     contract: WorkspaceDocumentContract,
-) -> dict[str, Any]:
+) -> _DocumentT:
     """Translate archived stable UUID strings into target tenant CardIds."""
     restored = deepcopy(data)
     for site in _workspace_card_id_sites(restored, contract):

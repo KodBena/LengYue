@@ -246,7 +246,7 @@ async def export_archive(
                 cards: list[CardSnapshot] = []
                 library: list[LibrarySnapshot] = []
                 workspace: list[WorkspaceDocumentSnapshot] = []
-                workspace_metadata = WorkspaceUnitMetadata(card_public_ids=())
+                workspace_metadata: WorkspaceUnitMetadata | None = None
                 card_metadata = CardsUnitMetadata(next_card_ordinal=0)
                 library_metadata = LibraryUnitMetadata(next_game_ordinal=0)
                 analysis_snapshots: list[AnalysisBundleSnapshot] = []
@@ -278,6 +278,9 @@ async def export_archive(
                                 f"{workspace_schema_version}. Hydrate/migrate it "
                                 "with the producing application before exporting."
                             )
+                    if workspace_metadata is None:
+                        raise ValueError("Workspace export did not produce identity metadata")
+
                 unit_states: dict[UnitName, UnitState] = {}
                 write_budget = ArchiveWriteBudget(resource_budget)
                 try:
@@ -336,6 +339,10 @@ async def export_archive(
                             )
 
                         if "workspace" in selected:
+                            if workspace_metadata is None:
+                                raise ValueError(
+                                    "Workspace export did not produce identity metadata"
+                                )
                             entries = [
                                 write_jsonl(
                                     archive, "workspace",
@@ -397,7 +404,10 @@ async def export_archive(
                                 LoadedWorkspaceUnit(
                                     tuple(workspace), workspace_metadata,
                                 )
-                                if "workspace" in selected
+                                if (
+                                    "workspace" in selected
+                                    and workspace_metadata is not None
+                                )
                                 else None
                             ),
                             analysis=(

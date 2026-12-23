@@ -14,13 +14,33 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 import re
-from typing import Annotated, Literal, NewType
+from typing import Annotated, Literal, NewType, NotRequired, TypedDict
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, model_validator
+
+from domain.json_types import JsonObject
 
 
 WorkspaceDocumentKey = NewType("WorkspaceDocumentKey", str)
 WorkspaceCardIdPathMarker = Literal["?", "~", "!"] | None
+
+
+class ActiveWorkspaceDocument(TypedDict):
+    """Persisted active Workspace shape, including legacy partial documents."""
+
+    boards: list[JsonObject]
+    session: JsonObject
+    schemaVersion: NotRequired[int]
+    activeBoardIndex: NotRequired[int]
+    profile: NotRequired[JsonObject]
+
+
+_ACTIVE_WORKSPACE_DOCUMENT_ADAPTER = TypeAdapter(ActiveWorkspaceDocument)
+
+
+def decode_active_workspace_document(value: object) -> ActiveWorkspaceDocument:
+    """Validate an active Workspace payload at a persistence boundary."""
+    return _ACTIVE_WORKSPACE_DOCUMENT_ADAPTER.validate_python(value)
 
 
 @dataclass(frozen=True, slots=True)

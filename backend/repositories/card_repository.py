@@ -20,7 +20,7 @@ License: Public Domain (The Unlicense)
 """
 import logging
 from datetime import datetime, timezone
-from typing import Any, Dict, List, Optional, Tuple
+from typing import List, Optional, Tuple, TypedDict
 from uuid import UUID, uuid4
 
 from sqlalchemy import delete, insert, select, update
@@ -43,6 +43,7 @@ from domain.card_source import (
     DetachedCardSourceLink,
     LibraryCardSourceLink,
 )
+from domain.json_types import JsonObject, validate_json_object
 from domain.normalizer import CanonicalPosition
 from repositories.display_counters import (
     next_card_display_ordinal,
@@ -55,6 +56,17 @@ from repositories.ports import CardRepositoryPort, CardWriteRepositoryPort
 from schemas.card import CardHashEntry, CardPatch
 
 logger = logging.getLogger(__name__)
+
+
+class _CardUpdateValues(TypedDict, total=False):
+    num_moves: int
+    suspended: bool
+    alpha: float
+    beta: float
+    t: float
+    last_reviewed_at: None
+    num_reviews: int
+    grading_parameter: JsonObject
 
 
 class CardRepository(CardRepositoryPort, CardWriteRepositoryPort):
@@ -266,7 +278,7 @@ class CardRepository(CardRepositoryPort, CardWriteRepositoryPort):
         num_moves: int,
         model: Tuple[float, float, float],
         user_id: int,
-        grading_parameter: Optional[Dict[str, Any]],
+        grading_parameter: Optional[JsonObject],
         position_id: int,
     ) -> int:
         """
@@ -302,7 +314,7 @@ class CardRepository(CardRepositoryPort, CardWriteRepositoryPort):
             .returning(card.c.id)
         )
         result = await self.session.execute(stmt)
-        return result.scalar()
+        return int(result.scalar_one())
 
     async def insert_game_source(
         self,
@@ -351,7 +363,7 @@ class CardRepository(CardRepositoryPort, CardWriteRepositoryPort):
             .returning(game_source.c.id)
         )
         result = await self.session.execute(stmt)
-        return result.scalar()
+        return int(result.scalar_one())
 
     async def get_or_create_game_source_by_client_id(
         self,
@@ -391,7 +403,7 @@ class CardRepository(CardRepositoryPort, CardWriteRepositoryPort):
                 "id=%s user_id=%s client_game_id=%s",
                 found_id, user_id, client_game_id,
             )
-            return found_id
+            return int(found_id)
 
         display_ordinal = await next_game_display_ordinal(
             self.session, user_id=user_id
@@ -411,13 +423,13 @@ class CardRepository(CardRepositoryPort, CardWriteRepositoryPort):
             .returning(game_source.c.id)
         )
         result = await self.session.execute(stmt)
-        new_id = result.scalar()
+        new_id = result.scalar_one()
         logger.info(
             "game_source dedup: created row "
             "id=%s user_id=%s client_game_id=%s",
             new_id, user_id, client_game_id,
         )
-        return new_id
+        return int(new_id)
 
     async def link_source(
         self,
@@ -582,10 +594,10 @@ class CardRepository(CardRepositoryPort, CardWriteRepositoryPort):
         existing_row = (await self.session.execute(existing_q)).fetchone()
         if existing_row is None:
             return None
-        existing_gp: Optional[Dict[str, Any]] = existing_row.grading_parameter
+        existing_gp: Optional[JsonObject] = existing_row.grading_parameter
 
         # Step 2: column-level mutations.
-        values: Dict[str, Any] = {}
+        values: _CardUpdateValues = {}
         if patch.num_moves is not None:
             values["num_moves"] = patch.num_moves
         if patch.suspended is not None:
@@ -604,10 +616,12 @@ class CardRepository(CardRepositoryPort, CardWriteRepositoryPort):
         # patch overwrites a stored value (the dispatch's "keys
         # present overwrite" rule).
         if patch.grading_parameter is not None:
-            patch_data = patch.grading_parameter.data.model_dump(
-                exclude_unset=True
+            patch_data = validate_json_object(
+                patch.grading_parameter.data.model_dump(exclude_unset=True)
             )
-            stored_data = (existing_gp or {}).get("data", {}) or {}
+            stored_data = validate_json_object(
+                (existing_gp or {}).get("data", {}) or {}
+            )
             merged_data = {**stored_data, **patch_data}
             new_gp = {**(existing_gp or {}), "data": merged_data}
             values["grading_parameter"] = new_gp

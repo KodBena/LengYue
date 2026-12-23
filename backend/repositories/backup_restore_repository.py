@@ -13,7 +13,7 @@ from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
 from enum import Enum
 from types import MappingProxyType
-from typing import Any, AsyncIterator, Literal, NewType, assert_never
+from typing import AsyncIterator, Literal, NewType, assert_never
 from uuid import UUID
 
 from sqlalchemy import delete, insert, select, text, update
@@ -38,7 +38,12 @@ from domain.backup_archive import (
     WorkspaceDocumentSnapshot,
 )
 from domain.backup_restore import ValidatedArchiveUnits
+from domain.json_types import JsonObject, validate_json_object
 from domain.normalizer import CanonicalPosition
+from domain.workspace_document_contract import (
+    ActiveWorkspaceDocument,
+    decode_active_workspace_document,
+)
 from domain.workspace_card_ids import (
     remap_workspace_card_ids,
     restore_workspace_card_ids,
@@ -382,7 +387,7 @@ async def restore_cards(
     # rebinding before replacement of Cards. Preflight every reference before
     # deleting anything, so missing cards cannot silently point elsewhere.
     current_id_to_public_id: dict[int, UUID] = {}
-    active_workspace_data: dict[str, Any] | None = None
+    active_workspace_data: ActiveWorkspaceDocument | None = None
     if not workspace_is_being_restored:
         current_cards = (await session.execute(
             select(card.c.id, card.c.public_id).where(card.c.user_id == user_id)
@@ -390,13 +395,14 @@ async def restore_cards(
         current_id_to_public_id = {
             int(row.id): row.public_id for row in current_cards
         }
-        active_workspace_data = await session.scalar(
+        raw_workspace_data = await session.scalar(
             select(documents.c.data).where(
                 documents.c.user_id == user_id,
                 documents.c.key == workspace_contract.active_workspace_document_key,
             )
         )
-        if active_workspace_data is not None:
+        if raw_workspace_data is not None:
+            active_workspace_data = decode_active_workspace_document(raw_workspace_data)
             references = workspace_card_id_references(
                 active_workspace_data, contract=workspace_contract,
             )
@@ -470,7 +476,7 @@ async def restore_cards(
                 documents.c.user_id == user_id,
                 documents.c.key == workspace_contract.active_workspace_document_key,
             )
-            .values(data=remapped_workspace)
+            .values(data=validate_json_object(remapped_workspace))
         )
 
     for item in snapshots:
@@ -624,12 +630,16 @@ async def restore_workspace(
     # restore boundary turns them back into the target tenant's CardIds.
     # Archive-intrinsic key/reference agreement was proved by the domain
     # validator before entering the database transaction.
-    remapped: list[tuple[WorkspaceDocumentSnapshot, dict[str, Any]]] = []
+    remapped: list[tuple[WorkspaceDocumentSnapshot, JsonObject]] = []
     for item in snapshots:
         data = item.data
         if item.key == workspace_contract.active_workspace_document_key:
-            remapped_data = restore_workspace_card_ids(
-                data, target_public_id_to_id, contract=workspace_contract,
+            remapped_data = validate_json_object(
+                restore_workspace_card_ids(
+                    decode_active_workspace_document(data),
+                    target_public_id_to_id,
+                    contract=workspace_contract,
+                )
             )
         else:
             remapped_data = data

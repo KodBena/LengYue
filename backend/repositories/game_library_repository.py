@@ -30,7 +30,9 @@ from collections import Counter
 from uuid import uuid4
 
 from sqlalchemy import delete, func, insert, or_, select
+from sqlalchemy.engine import CursorResult
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.sql.elements import ColumnElement
 
 from db.schema import game_source
 from domain.auth import UserId
@@ -71,7 +73,7 @@ _SORT_COLUMNS = {
 }
 
 
-def _is_library_entry():
+def _is_library_entry() -> ColumnElement[bool]:
     """
     SQL predicate: row was imported via the library flow.
 
@@ -83,7 +85,10 @@ def _is_library_entry():
     accessor compiles dialect-portably (``JSON_EXTRACT(...)`` on
     SQLite, ``->>`` on Postgres) via ``.as_string()``.
     """
-    return game_source.c.metadata_extra["imported_via"].as_string() == "library"
+    predicate: ColumnElement[bool] = (
+        game_source.c.metadata_extra["imported_via"].as_string() == "library"
+    )
+    return predicate
 
 
 class GameLibraryRepository(GameLibraryRepositoryPort):
@@ -93,7 +98,7 @@ class GameLibraryRepository(GameLibraryRepositoryPort):
     owns the transaction boundary via ``async with db.begin():``.
     """
 
-    def __init__(self, session: AsyncSession):
+    def __init__(self, session: AsyncSession) -> None:
         self.session = session
 
     # ─── import ─────────────────────────────────────────────────────────
@@ -374,6 +379,8 @@ class GameLibraryRepository(GameLibraryRepositoryPort):
             .where(game_source.c.user_id == user_id)
         )
         result = await self.session.execute(stmt)
+        if not isinstance(result, CursorResult):
+            raise TypeError("delete did not return a cursor result")
         return (result.rowcount or 0) > 0
 
     # ─── players ────────────────────────────────────────────────────────
@@ -391,7 +398,7 @@ class GameLibraryRepository(GameLibraryRepositoryPort):
         # `ix_game_source_user_player_white_id` and
         # `ix_game_source_user_player_black_id` make each subquery an
         # index range scan with no table access for grouping.
-        async def _grouped(col):
+        async def _grouped(col: ColumnElement[str]) -> list[tuple[str, int]]:
             stmt = (
                 select(col, func.count())
                 .where(game_source.c.user_id == user_id)
@@ -400,7 +407,8 @@ class GameLibraryRepository(GameLibraryRepositoryPort):
                 .where(col != "")
                 .group_by(col)
             )
-            return (await self.session.execute(stmt)).all()
+            rows = (await self.session.execute(stmt)).all()
+            return [(row[0], row[1]) for row in rows]
 
         counter: Counter[str] = Counter()
         for name, cnt in await _grouped(game_source.c.player_white):
