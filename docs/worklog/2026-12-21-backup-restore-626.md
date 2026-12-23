@@ -878,3 +878,8 @@ Fresh-head CI result is recorded after the workflow completes.
 - **Two-question reflex:** (a) the strict-type defect was using parameterized generic model aliases as runtime class tests. The type that separates the two independent dimensions is a non-generic structural-role base per model role, with the generic CardId parameter reserved for the runtime/archive identity state. (b) the operational lapse was not running the strict gate immediately after the first implementation; the CI gate exposed the mismatch before the implementation was accepted.
 - **Correction:** generated models now inherit a non-generic role base (active document, board, review session, load failure, or session). The traversal selects target generic models by role and the explicit identity-state argument. The root is reified through the concrete RuntimeWorkspaceDocument / ArchivedWorkspaceDocument model_construct APIs, so public functions return their declared state without generic runtime checks or an unchecked cast.
 - **Verification:** the earlier fresh-head mypy failure is retained as a failed discovery run. The new generated-model freshness, strict mypy, and focused runtime test runs are the verification for this correction.
+
+
+### 2026-12-23 — D/T4 archive result contract correction
+
+The fresh strict check found that the archive return expression repeated the referenced-UUID tuple, producing a three-element runtime value against the declared two-element signature. The duplicate came from the root-reification edit and was caught by mypy before acceptance. The expression now returns exactly the archived model and one deduplicated reference tuple, matching the public typed contract. Fresh strict and runtime checks are required on the corrected head.

@@ -513,7 +513,7 @@ def archive_workspace_card_ids(
     transformed = _transform_card_id_tree(
         data, _path_plan(contract), "", archive, "archived", {},
     )
-    return _archived_workspace_document(transformed), tuple(dict.fromkeys(referenced)), tuple(dict.fromkeys(referenced))
+    return _archived_workspace_document(transformed), tuple(dict.fromkeys(referenced))
 
 
 def workspace_card_public_id_references(
