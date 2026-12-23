@@ -900,3 +900,10 @@ This is a direct, reproducible comparison rather than an extrapolation from code
 ### 2026-12-23 — D/T4 benchmark invocation correction
 
 The first benchmark workflow invocation used a filesystem script path, which set sys.path to backend/scripts and could not resolve the backend domain package. Switched to the repository's established module invocation form, matching the generated-model check. This was an execution-wiring defect only; the benchmark had not yet entered either measured pipeline.
+
+
+### 2026-12-23 — D/T4 benchmark fixture strengthened
+
+The first comparison reported exact output equivalence and 1.273× speedup on a 9,384,351-byte / 2,000-board input. Its byte volume was dominated by a repeated string extension, which did not sufficiently exercise recursive object/list validation. That result is retained as the first benchmark record but is not treated as the representative performance result.
+
+The fixture is strengthened to use nested game-tree nodes, move/property/delta records, stone maps, analysis ranges, engine-session configuration, and forward-compatible extension records while keeping the same 2,000-board scale. The legacy and typed paths continue to consume identical input, perform the same archive/restore persistence boundaries, and assert exact final JSON equality. The next fresh-head timing is the representative result.
