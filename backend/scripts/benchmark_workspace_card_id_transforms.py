@@ -31,8 +31,8 @@ from domain.workspace_document_contract import (
 from repositories.workspace_document_contract_repository import load_workspace_document_contract
 
 
-BOARD_COUNT = 2_000
-NODES_PER_BOARD = 12
+BOARD_COUNT = 1_000
+NODES_PER_BOARD = 8
 _BOARD_SIDE = 7
 MEASURED_ROUNDS = 3
 

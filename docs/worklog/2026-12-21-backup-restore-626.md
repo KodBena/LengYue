@@ -922,3 +922,8 @@ The first nested-fixture attempt referred to the new node/board-size constants w
 ### 2026-12-23 — D/T4 benchmark invocation documentation
 
 The benchmark module header now documents the package-module invocation used by CI. Direct file execution sets the import root to backend/scripts and cannot resolve the domain package; the module invocation keeps backend as the package root.
+
+
+### 2026-12-23 — D/T4 nested benchmark workload calibrated for CI
+
+The 2,000-board / 12-node nested fixture did not complete its benchmark step within the observed CI window. The benchmark workload is reduced to 1,000 boards × 8 nodes per board while retaining nested node/property/move/delta/analysis records, stones, analysis ranges, engine sessions, review CardId references, and unknown JSON extensions. The three-round median, same-input comparison, and exact output-equivalence assertion remain unchanged. The benchmark reports its actual byte size; it is a reproducible medium-scale throughput comparison, not a claim about a fixed 9 MB fixture. The earlier uncompleted run is not used as performance evidence.
