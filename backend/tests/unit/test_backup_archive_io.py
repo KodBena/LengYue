@@ -10,6 +10,7 @@ import asyncio
 import hashlib
 import struct
 from datetime import datetime, timezone
+from pathlib import Path
 from uuid import UUID
 from zipfile import ZipFile
 
@@ -22,7 +23,6 @@ from domain.backup_resource_budget import (
     BackupArchiveResourceBudget,
 )
 from domain.backup_archive import (
-    ARCHIVE_LAYOUT,
     AlembicSchemaIdentity,
     ArchiveEntry,
     BackupManifest,
@@ -31,13 +31,18 @@ from domain.backup_archive import (
     IncludedUnit,
     UnknownBuildIdentity,
 )
-from scripts import backup_restore
-from scripts.backup_archive_io import (
-    ArchiveWriteBudget,
+from domain.backup_archive_layout import ARCHIVE_LAYOUT
+from scripts import backup_restore_executor
+from scripts.backup_archive_provenance import (
     _environment_build_identity,
     current_workspace_schema_version,
+)
+from scripts.backup_archive_reader import (
     preflight_archive_directory,
     verify_archive,
+)
+from scripts.backup_archive_writer import (
+    ArchiveWriteBudget,
     write_bytes,
     write_json_record,
     write_jsonl,
@@ -519,10 +524,6 @@ def test_restore_rejects_oversized_analysis_payload_before_member_access(
         non_analysis_storage_limit_bytes=8 * 1024 * 1024,
         max_single_analysis_payload_bytes=4,
     )
-    monkeypatch.setattr(
-        backup_restore, "_archive_resource_budget", lambda: budget,
-    )
-
     # read(), streaming reads, and extract() all pass through open(). Guard
     # that common member-access boundary rather than one convenience API.
     original_open = ZipFile.open
@@ -541,7 +542,7 @@ def test_restore_rejects_oversized_analysis_payload_before_member_access(
 
     monkeypatch.setattr(ZipFile, "open", reject_payload_open)
     monkeypatch.setattr(
-        backup_restore.Database,
+        backup_restore_executor.Database,
         "from_uri",
         lambda *args, **kwargs: pytest.fail(
             "restore opened the target database before validating Analysis payload size"
@@ -549,11 +550,13 @@ def test_restore_rejects_oversized_analysis_payload_before_member_access(
     )
 
     with pytest.raises(ArchiveResourceLimitExceeded) as error:
-        asyncio.run(backup_restore.restore_archive(
+        asyncio.run(backup_restore_executor.restore_archive(
             path,
             "unused-user",
             ["analysis"],
             allow_unverified_code=True,
+            repository_root=Path(__file__).resolve().parents[3],
+            resource_budget=budget,
         ))
 
     assert error.value.limit is ArchiveResourceLimit.ANALYSIS_PAYLOAD_BYTES

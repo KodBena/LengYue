@@ -8,7 +8,11 @@
 
 ## Resume here
 
-**Current D/T4 checkpoint (2026-12-23):** repository `KodBena/LengYue`; branch `vibe/dt4-mypy-strict-gate-44a063`; base `feat/626-versioned-backup-restore-pr` at `b6ce68e1479f58feae90a6e65bac4617fa3c432f`; PR #690; verified implementation HEAD `9ed0e678991895c73b1e77b885283dc6642efe69`. The structural correction replaces the envelope-only Workspace model with path-generated CardId-bearing models, separates runtime numeric and archived UUID identities, preserves open JSON fields, and adds generated-file and legacy-allowlist CI checks. The next delivery steps are to push the new commits, update PR #690 without claiming full-suite closure, and inspect CI. The older status text below is retained as historical workstream context; this checkpoint supersedes only its D/T4 status.
+**Current D/T7 checkpoint (2026-12-23):** repository `KodBena/LengYue`; isolated branch `feat/626-versioned-backup-restore-pr-dt7-module-seams`; [PR #704](https://github.com/KodBena/LengYue/pull/704) targets `feat/626-versioned-backup-restore-pr`. The branch is a direct child of the post-D/T5 feature head `3685234b013f2f3c99d7933588e67f27da29a7e4`; its code tree was verified on `3fbc4c7da3e4ba5a8fc068cd8381c18c2f349f76`. D/T5 merged through PR #694. On the verified code head, backend-mypy run [51313886468](https://github.com/KodBena/LengYue/actions/runs/51313886468), full SQLite backend tests and PostgreSQL migration run [51313886482](https://github.com/KodBena/LengYue/actions/runs/51313886482) all passed. A subsequent documentation-only commit records this evidence; no backend source changed after the verified code head. PR #704 remains draft for independent review. D/T7 is the only subunit in that PR. Canonical GDC: [#703](https://github.com/KodBena/LengYue/issues/703), linked to broader audit [#571](https://github.com/KodBena/LengYue/issues/571). D/T5 is complete; #696 and #698 remain separate open work.
+
+**D/T4 historical closeout:** completed and merged through [PR #690](https://github.com/KodBena/LengYue/pull/690) on 2026-12-23 (merge commit `5bccf03cb01b2012bd6cd861b5d5fd36b742aac6`). D/T4 is not an outstanding resume item; its detailed correction and final verification record is retained below under the D/T4 headings.
+
+**Historical status note:** the PR #676 status paragraph immediately below is the original investigation snapshot and is preserved as written. Its open-state references for D/T4 and D/T5 are superseded by the later D/T4 and D/T5 closeout entries; D/T4 merged via PR #690, and D/T5 merged via PR #694. The current D/T7 state is tracked in the checkpoint above.
 
 PR #676 implements issue #626's tenant-scoped, versioned backup/restore contract over Cards, Library, Workspace documents, and Analysis bundles. Delivery remains subsection-by-subsection against the PR review concordance. **Sections A, B1, B2, B3, B4, B5, B6, B7, and C1–C6 are maintainer-verified. C6/S6 is verified at correction commit `02a8d7017fab2dc71b941a052f879c7751af9190`; the focused and full backend test runs returned to the established baseline of 1 xfail and 4 warnings, with no new failures. D/T1 is maintainer-verified at `96b30714d349ba929a9a554d269652a1889512c2`; the focused selector test and full backend suite passed. Exact counts and warning details were not supplied. D/T2 and D/T6 are satisfied by the C6 implementation and verification. D/T3 is implemented on the PR branch and awaits focused/full backend verification; D/T4, D/T5, D/T7, and E–G remain open.
 
@@ -1008,3 +1012,182 @@ The generalized CI failure class and outward survey are recorded in [#695](https
 **Boundary of this disposition:** D/T5 closes only the per-Analysis-payload materialization hazard. It makes no claim that decoded archive working sets or full-collection copies are bounded; that separate #696 remediation remains required within #676. The post-FastAPI-decode ingress budget gap in #698 also remains required within #676.
 
 The earlier "Verification pending" entries above are preserved as contemporaneous history; this addendum records their subsequent disposition.
+
+
+### 2026-12-23 — D/T7 module-responsibility investigation and branch isolation
+
+**Starting range:** this D/T7 branch is rooted directly at the feature branch head `3685234b013f2f3c99d7933588e67f27da29a7e4`, whose first parent is D/T5 merge commit `7d05295a03c12cd63c0853538e0f4699edb30e47`. Branch: `feat/626-versioned-backup-restore-pr-dt7-module-seams`. No other subunit commits are included in this branch.
+
+**Two-question analysis (ADR-0000):**
+
+1. **Type/contract:** Python has no nominal type that directly prevents unrelated definitions from sharing one source file. The structural answer is distinct module APIs, each exporting only the types and operations of one stable responsibility, composed at the delivery edge. Existing proof/capability types remain authoritative: `ArchiveLayoutContract`, `BackupArchiveResourceBudget`, `ArchiveWriteBudget`, `LoadedArchiveUnits`, `ValidatedArchiveUnits`, `RestoreTransactionSession`, and `LibraryRootRestorePlan`. Public orchestration functions will receive resource policy and repository context explicitly rather than reading hidden CLI globals. Destructive adapters continue to require `ValidatedArchiveUnits` and a target-specific root plan.
+2. **Operational lapse:** the initial end-to-end CLI module accumulated export, restore, verification, and command parsing. As S2–S4 introduced distinct CardId, archive-layout, and archive-validation owners, the surrounding modules were not decomposed to match. Tests also coupled themselves to private orchestration-module symbols.
+
+**Two generalizations:** vertically, the concrete defect is independent archive/CLI/provenance/persistence responsibilities co-located in four modules; horizontally, module boundaries track feature history rather than stable ownership contracts, so unrelated change axes share accidental authority. Canonical tracker: [#703](https://github.com/KodBena/LengYue/issues/703), distinct from the umbrella audit tracker [#571](https://github.com/KodBena/LengYue/issues/571).
+
+**Outward survey at the starting head:** confirmed: `scripts/backup_restore.py` (CLI + export + restore + inspection), `scripts/backup_archive_io.py` (provenance + schema discovery + writer + reader/verifier), `domain/backup_archive.py` (archive model catalog + layout contract), and `repositories/backup_restore_repository.py` (transaction, Library-root policy, helpers, four unit adapters). Disconfirmed: `domain/backup_restore.py` (one decoded-to-validated capability lifecycle), `domain/workspace_card_ids.py` (one canonical CardId traversal/remapping contract), `domain/backup_resource_budget.py` (one immutable resource policy), and `repositories/backup_export_repository.py` (one shared export-snapshot read boundary). Broader modules in #571 are unexamined against this particular class; no whole-repository cleanliness claim is made.
+
+**Required delivery:** split by responsibility and adapter ownership; preserve the CLI invocation `python scripts/backup_restore.py {export,inspect,restore}`; keep stable adapter imports via an explicit thin facade only where current consumers require it; update tests to import/patch the actual owner; retain existing behavior and all resource/validation/transaction invariants. Verification is not claimed until exact-head CI evidence is inspected. Local shell access to GitHub remains unavailable due DNS failure, so this session cannot run local pytest or mypy.
+
+
+
+### 2026-12-23 — D/T7 step 1: archive format and I/O responsibility owners
+
+The archive representation now has distinct module owners:
+
+- `domain/backup_archive_layout.py` owns `UnitName`, the layout value types, and the single `ARCHIVE_LAYOUT` contract. `domain/backup_archive.py` retains semantic record/manifest models and imports/re-exports the layout names for existing callers; `AnalysisBundleSnapshot` continues to validate its path against the same singleton contract.
+- `scripts/backup_archive_provenance.py` owns producer Git/Docker identity and Workspace source-version discovery.
+- `scripts/backup_archive_writer.py` owns the per-archive write-budget capability and entry serialization/write operations.
+- `scripts/backup_archive_reader.py` owns bounded central-directory preflight, manifest/entry/checksum verification, typed JSONL reading, and included-unit projection.
+- `scripts/backup_archive_io.py` is reduced to an import-only compatibility facade; it contains no implementation or policy.
+
+`repositories/backup_export_repository.py` now imports `ARCHIVE_LAYOUT` from its owning module directly. The old facade preserves current CLI/test imports in this first, independently reviewable extraction commit. No archive bytes, schema fields, budgets, or validation rules are intentionally changed.
+
+**Verification:** this commit has not been run locally. Shell access to GitHub remains blocked by DNS in this session. The source change is limited to moving definitions and updating the domain import; the existing facade keeps current callers resolvable until the next extraction step. Exact-head CI is required before claiming verification.
+
+
+### 2026-12-23 — D/T7 source-inspection correction
+
+The first archive-layout extraction commit copied `PositiveWorkspaceSchemaVersion` into `backup_archive_layout.py` along with the layout block. That alias belongs only to `backup_archive.py`'s manifest/model contract; the new layout module must own only `UnitName` and the ZIP path-layout types.
+
+**Two-question reflection:** (a) The class is cross-boundary type misplacement/duplication during module extraction. One canonical owner per type, plus strict module imports and mypy's undefined-name checks, makes the invalid dependency visible; `PositiveWorkspaceSchemaVersion` remains in the archive-model owner. (b) The operational lapse was not reviewing the complete generated module after the source-slice transformation before considering the extraction complete. The correction is a separate append-only commit; the prior commit is retained.
+
+
+### 2026-12-23 — D/T7 step 2: separate CLI, export, and restore orchestration
+
+The former 801-line command module is now divided into independently owned entrypoints and orchestration modules:
+
+- `scripts/backup_restore.py` retains argument parsing, defaults, help/resource display, command dispatch, and the documented invocation path. It re-exports `export_archive` and `restore_archive` as a compatibility surface.
+- `scripts/backup_export.py` owns export orchestration. It receives `repository_root` and `BackupArchiveResourceBudget` explicitly, uses the single snapshot export repository, domain validator, provenance adapter, writer, and reader contracts, then atomically publishes the verified archive.
+- `scripts/backup_restore_executor.py` owns archive verification, selected-unit decoding, build/schema pairing, domain validation, restore preflights, and the transactional orchestration. It receives `repository_root` and `BackupArchiveResourceBudget` explicitly.
+- `scripts/backup_tenant.py` owns tenant-identity resolution.
+- `scripts/backup_workspace_schema.py` owns the pure Workspace-document schema-version projection used in the manifest.
+
+The D/T5 regression now calls the restore executor directly and injects its immutable resource budget and repository root. It no longer patches a CLI-global budget factory or a CLI module's database binding. The CLI's closed unit selector still derives from the authoritative `UnitName` Literal in `domain/backup_archive_layout.py`.
+
+**Contract preserved:** documented CLI commands and flags remain unchanged; archive layout, manifest fields, resource ceilings, source-build matching, domain validation, Library-root preflights, stable Workspace IDs, and transaction ordering are retained. The export path still verifies the completed archive before atomic publication; restore still preflights archive metadata before opening the target database.
+
+**Verification:** not run locally; the session has no functioning GitHub DNS route for shell commands. CI on the exact new PR head remains the required test and strict-mypy witness. No result is claimed here.
+
+
+### 2026-12-23 — D/T7 source-inspection correction: unique CLI entrypoint
+
+The generated CLI retained the original `main()` along with the new dispatcher, so the latter shadowed the former in the module namespace. The duplicate was removed; exactly one CLI `main()` remains.
+
+**Two-question reflection:** (a) The generalized class is duplicate definitions shadowing an intended authority in a Python module namespace. Python does not provide a nominal type that prohibits two declarations with the same module-level name; the structural constraint is one CLI dispatcher definition, with an AST/static source check as the mechanical guard if this is to be made a repository-wide invariant. (b) The operational lapse was slicing the parser through the `if __name__ == "__main__"` sentinel rather than stopping before the original `main()` definition, followed by not checking duplicate top-level definitions before committing. The correction is a new commit; the prior commit remains intact.
+
+
+### 2026-12-23 — D/T7 step 3: separate restore transaction, policy, and unit adapter owners
+
+The 679-line `repositories/backup_restore_repository.py` is now an import-only compatibility facade. Implementation ownership has moved into:
+
+- `backup_restore_transaction.py`: the `RestoreTransactionSession` NewType and `restore_transaction()` snapshot capability.
+- `backup_restore_roots.py`: Library-root policy, candidate/disposition/plan types, exact-plan assertions, existing-root projection, and both target preflights.
+- `backup_restore_support.py`: position resolution, cross-tenant dependant refusal, and the tenant Library identity map shared by adapters.
+- `backup_restore_cards.py`: Cards replacement, Workspace CardId preservation/remapping during Cards-only restore, lineage/tag recreation, and Cards display-counter restoration.
+- `backup_restore_library.py`: Library replacement and the closed preserve-existing-Cards / replace-Cards mode handling.
+- `backup_restore_workspace.py`: Workspace document replacement and stable-UUID-to-target-CardId translation.
+- `backup_restore_analysis.py`: opaque Analysis payload persistence.
+
+The restore executor now imports each implementation from its owner module rather than through the compatibility facade. Public imports used by existing adapter callers and integration tests remain available from `backup_restore_repository.py`. The concurrency regression now patches the actual Cards adapter's cross-tenant preflight helper, not a facade attribute.
+
+**Typed invariant preservation:** every destructive unit adapter continues to require `ValidatedArchiveUnits`; Cards still requires `LibraryRootRestorePlan`; Library still requires `LibraryRestoreCardMode`; all adapters require `RestoreTransactionSession`. The facade does not accept unvalidated inputs or add a second policy authority.
+
+**Verification:** this commit has not been run locally. Exact-head backend pytest and strict-mypy CI remain mandatory. No passing result is claimed.
+
+
+### 2026-12-23 — D/T7 source-inspection correction: extraction imports
+
+The adapter import audit found two missing annotation imports: `UUID` for the shared Library identity-map return type, and `WorkspaceDocumentSnapshot` for the Workspace adapter's typed remapping collection.
+
+**Two-question reflection:** (a) The generalized defect is a module boundary that references a domain type without importing its owner. Python's static type checker makes unresolved names and annotation incompatibilities visible; the module signature must import the actual owning type rather than duplicate or erase it. (b) The operational lapse was reviewing the generated adapters' import lists without checking every retained annotation and symbol reference in the full function bodies. These are added as a new corrective commit; no existing commit was rewritten.
+
+
+### 2026-12-23 — D/T7 source-inspection correction: moved orchestration dependencies
+
+The complete moved-function review found two dependencies that remained in the original combined module's namespace: the CLI resource factory's `core.config.config` binding and the restore executor's use of the shared `schema_identity` reader from `repositories.backup_export_repository`. Both imports are now explicit in their owning modules.
+
+**Two-question reflection:** (a) The generalized defect is a moved function retaining an ambient dependency on its former module namespace. The boundary signature/import graph must enumerate the collaborators the implementation uses; strict mypy/undefined-name checking exposes missing names, while explicit owner imports show dependency direction. (b) The operational lapse was checking newly introduced module headers without auditing all non-local names in the moved function bodies. These are appended as a new corrective commit.
+
+
+### 2026-12-23 — D/T7 source-inspection correction: shared unit selection owner
+
+Restore orchestration retained a call to `_selected_units`, which had originally lived in the CLI module. The function is now owned by `scripts/backup_unit_selection.py`; both the CLI and restore executor import the same `select_backup_units()` contract. The CLI re-exports its prior private name as a compatibility alias, while the unit-selection tests now exercise the owning module directly.
+
+**Two-question reflection:** (a) The generalized class is an orchestrator reaching upward into a delivery adapter for a policy it itself needs. The unrepresentable dependency is an explicit import from the closed unit-selection owner, whose `UnitName` Literal remains the sole vocabulary; neither CLI nor executor defines a second selector. Python cannot type-level prohibit every upward import, so the module graph and strict import-boundary tooling remain the mechanical guard. (b) The operational lapse was extracting the selector as part of CLI parsing without searching all moved orchestration bodies for references to the original helper. This is appended as a new commit.
+
+
+### 2026-12-23 — D/T7 source-inspection correction: retain test's domain vocabulary
+
+The CLI-selection test still compares the selected-unit vocabulary with `get_args(UnitName)`. Moving selection ownership to `backup_unit_selection.py` removed the old import from its test, so the test now imports `UnitName` directly from `domain.backup_archive_layout`.
+
+**Two-question reflection:** (a) The generalized defect is a test whose assertion refers to a contract type without importing its owner; the same typed vocabulary must be used by implementation and witness rather than replaced with a copied list. (b) The operational lapse was deleting a type import based on the old consumer's import list without checking the test's remaining assertion body. This correction is a new commit.
+
+
+### 2026-12-23 — D/T7 source-format pass
+
+A final generated-source review normalized excess blank-line runs and moved the archive-layout import back into the archive model module's import block. This is a formatting/import-order cleanup only; it changes no behavior or contracts. Exact-head CI evidence must be read from the resulting head, not an earlier queued commit.
+
+
+### 2026-12-23 — D/T7 strict-mypy correction: import the UnitName owner directly
+
+The first exact-head CI run reported one strict-mypy error: `domain/backup_restore.py` imported `UnitName` through `domain.backup_archive`, which is not its explicit owner/export surface after S3. The consumer now imports `UnitName` directly from `domain.backup_archive_layout`.
+
+**Two-question reflection:** (a) The generalized defect is a consumer importing a domain contract through an adjacent aggregate module rather than from the module that owns the contract. The typing discipline is direct imports from the canonical owner; the semantic archive-model module must not become an accidental re-export authority for the closed unit vocabulary. (b) The operational lapse was not completing the outward import-consumer survey for the moved `UnitName` declaration. The strict gate detected the surviving dependency. On the preceding head `38789064c02c33213a4da6d876b6c02234e2dae0`, the full SQLite backend suite and PostgreSQL migration portability job passed; mypy failed only on this reported import. The corrected head must obtain fresh exact-head results before verification is claimed.
+
+
+### 2026-12-23 — D/T7 exact-head CI closeout (code tree)
+
+After the direct-owner `UnitName` import correction, all required backend checks passed on code head `3fbc4c7da3e4ba5a8fc068cd8381c18c2f349f76`:
+
+- `backend-mypy` run [51313886468](https://github.com/KodBena/LengYue/actions/runs/51313886468): passed, including generated Workspace model freshness, legacy mypy allowlist integrity, and `mypy --strict` over `domain scripts repositories`.
+- `backend-tests` run [51313886482](https://github.com/KodBena/LengYue/actions/runs/51313886482): full SQLite behavioral suite passed, and PostgreSQL migration upgrade/downgrade passed.
+
+The subsequent commit that records this closeout changes only this worklog file; the verified backend source tree is unchanged. PR #704 remains draft and unmerged, pending independent review. The canonical generalized-defect tracker #703 remains open as institutional memory; only the concrete remediation is reviewable in PR #704.
+
+
+### 2026-12-23 — PR #704 review F1: remove stale support-module imports
+
+Removed the unused `card` and `card_source` imports from `backup_restore_support.py`; the only SQLAlchemy table object referenced by Python code in that module is `game_source`. The table names inside the parameterized SQL query are SQL text, not Python identifiers.
+
+**Two-question reflection:** (a) The general class is a stale dependency declaration after responsibility extraction. An import list should correspond exactly to the symbols the module actually names; static unused-import enforcement (for example, a linter with F401 enabled) would reject the residue mechanically. (b) The operational lapse was carrying the monolith's complete schema import list into the new shared-support owner rather than deriving imports from the extracted helpers' actual dependencies. This is a cleanup only; SQL, transaction behavior, and adapter contracts are unchanged.
+
+
+### 2026-12-23 — PR #704 review disposition and module API corrections
+
+**F2 — cross-module helpers are public contracts.** Promoted the restore-support and Library-root plan helpers used across modules from single-underscore names to public names with unchanged typed signatures. Added explicit `__all__` declarations to the two owner modules. The concurrency test now patches the public Cards-adapter dependency by its public name.
+
+**Two-question reflection:** (a) The generalized defect is a mismatch between Python's private-name convention and actual cross-module contract usage. The type-bearing function signatures remain the contract; public names plus explicit owner-module export lists make the intended visibility unambiguous. (b) The operational lapse was extracting helpers into new owner modules while retaining their old monolith-private names even though Cards, Library, and root-policy modules now depend on them.
+
+**F3 — explicit type re-exports.** The three layout value types retained for callers of `domain/backup_archive` now use same-name explicit import aliases. This preserves the runtime import path and makes the re-export visible to strict type checkers using `no_implicit_reexport`.
+
+**Two-question reflection:** (a) The generalized defect is an implicit re-export that exists at runtime but is absent from the module's typed export contract. An explicit alias (or an explicit `__all__`) makes the type-level export representable. (b) The operational lapse was retaining the old import names without marking them as deliberate exports after ownership moved to `backup_archive_layout`.
+
+**F4 — curated archive-I/O facade.** No implementation constants, private path validator, or typing-only TypeVar were re-exported. The facade's docstring now says this is a deliberately curated supported-operation surface, not a byte-for-byte mirror of the old monolith's internal namespace. A narrower supported API is intentional; consumers needing implementation details must import from the actual owner.
+
+**F5 — D/T4 worklog pointer.** The review described PR #690 as still open, but GitHub records it as merged on 2026-12-23 at merge commit `5bccf03cb01b2012bd6cd861b5d5fd36b742aac6`. No active D/T4 resume pointer is owed. Added a historical closeout pointer beside the current D/T7 checkpoint; the detailed D/T4 audit and verification evidence remains in the body of this worklog.
+
+**F6 — orchestration call signature.** The CLI module docstring now states that `export_archive` and `restore_archive` remain import-available but are not call-signature-compatible with the old monolith: callers must supply `repository_root` and `resource_budget`. The documented CLI entrypoint supplies configured defaults.
+
+**F8 — source formatting.** Removed excess trailing blank lines from the eight modules named by the review. No behavior changes.
+
+**F7 — independent CI confirmation from this session.** The reviewer could not query GitHub CI, but the backend workflow records were independently retrieved: at code head `3fbc4c7da3e4ba5a8fc068cd8381c18c2f349f76`, strict mypy passed and the full SQLite backend suite plus PostgreSQL migration upgrade/downgrade passed. The intervening commit `7b4bf093f9d527f4dab513534d9a31d0351d6c7c` changed only this worklog. This review-correction commit changes backend source again, so fresh exact-head CI is required before merge.
+
+
+### 2026-12-23 — PR #704 review closeout
+
+**Review disposition:**
+
+- **F1 — fixed:** removed unused `card` and `card_source` imports from `backup_restore_support.py`.
+- **F2 — addressed:** promoted the helpers used across restore adapter modules to public, explicitly exported owner-module APIs. Their typed signatures and runtime behavior are unchanged; no private-name-as-interface convention remains for these cross-module contracts.
+- **F3 — addressed:** marked the three deliberate legacy layout-type re-exports with same-name explicit aliases so strict type checkers recognize them.
+- **F4 — rejected as a defect; documentation added:** the archive-I/O facade is intentionally a curated supported API. Re-exporting the old monolith's ZIP implementation constants, private validator, and TypeVar would re-expose implementation details rather than preserve a supported contract. Its docstring now states this boundary explicitly.
+- **F5 — corrected disposition:** PR #690 was already merged on 2026-12-23, merge commit `5bccf03cb01b2012bd6cd861b5d5fd36b742aac6`. There is no outstanding D/T4 resume target. The D/T4 historical closeout pointer is now adjacent to D/T7, and the original status snapshot is explicitly labelled as historical.
+- **F6 — documentation added:** the CLI module docstring distinguishes import availability of the orchestration names from call-signature compatibility. Direct Python callers must pass `repository_root` and `resource_budget`; the CLI dispatcher supplies configured defaults.
+- **F7 — independently verified:** on review-corrected source head `9cd4b76f7f1e94fb146f92b58282ca840d7b8c2e`, all three required GitHub jobs passed: [backend-mypy run 51390956052](https://github.com/KodBena/LengYue/actions/runs/51390956052), [full SQLite backend + PostgreSQL migrations run 51390955921](https://github.com/KodBena/LengYue/actions/runs/51390955921). The workflow results were retrieved directly, not inferred from prior runs.
+- **F8 — fixed:** removed excess trailing blank lines from the eight modules named by the review.
+- **F9 — accepted:** the positive review of the extraction and the recorded corrective history is retained.
+
+**Two-question reflection for F1:** (a) General class: stale dependencies left behind after responsibility extraction. An import list should contain exactly the symbols named by the module; unused-import linting is the mechanical guard. (b) Operational lapse: carrying a monolith import list into the extracted owner without recalculating the extracted functions' actual dependencies.
+
+**Verification boundary:** the latest reviewed backend source head is `9cd4b76f7f1e94fb146f92b58282ca840d7b8c2e`. This addendum is documentation-only; no backend source changes follow that verified head. PR #704 is ready for merge. Its target remains `feat/626-versioned-backup-restore-pr`, and the merge must preserve the branch's append-only commit history.
