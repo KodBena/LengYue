@@ -1274,3 +1274,14 @@ A subsequent intermediate head, `a91a066f545d3e40d01511afc7464df44f45e88c`, remo
 - Local pytest remains unavailable from this session because shell DNS cannot resolve GitHub for a clone; no local run is claimed.
 
 **Disposition:** the two failed CI heads are retained as evidence, not overwritten or hidden. The review-remediation failure was in test assumptions, not in production backup/restore behavior. F1–F5 remain addressed as recorded above; no new runtime GDC is justified. This closeout supersedes the earlier statement that review-remediation CI was pending.
+
+
+### 2026-12-24 — E/V1 review-remediated subunit merged
+
+**Merge:** [PR #705](https://github.com/KodBena/LengYue/pull/705) merged normally into `feat/626-versioned-backup-restore-pr` at merge commit `6442daacb1ed50afeaf6386d994f7a34044ac2e2`. First parent is the feature branch's prior head; second parent is PR head `c92692ac1aec2a53649e18e50c981f2d7bfa5c52`. The target branch now points at the merge commit. No squash, rebase, or force update was used.
+
+**Scope closed:** E/V1 public CLI round-trip witness, including all-four-unit populated round-trip, selected-unit included-empty/excluded behavior, active Workspace schema-version and CardId identity conversion, `inspect` CLI coverage, clean-checkout provenance documentation, typed/keyed test projections, and fixture cleanup clarity. Production backup/restore code and workflow definitions were unchanged. F1–F5 review dispositions are recorded above.
+
+**Final PR-head verification:** at PR head `c92692ac1aec2a53649e18e50c981f2d7bfa5c52`, [backend-tests run 51460470917](https://github.com/KodBena/LengYue/actions/runs/51460470917) passed (SQLite 998 passed, 3 skipped, 1 xfailed, 4 warnings; both CLI integration tests passed; PostgreSQL migration upgrade/downgrade passed), and [backend-mypy run 51460470809](https://github.com/KodBena/LengYue/actions/runs/51460470809) passed. The intermediate failed test runs and their corrections remain in the append-only review-remediation section above; no failed evidence was overwritten.
+
+**Remaining work:** this closes E/V1 only. E/V2 and the distinct remaining F/G items remain outstanding under outer [PR #676](https://github.com/KodBena/LengYue/pull/676). No production defect class or new GDC was identified by E/V1 review remediation.
