@@ -917,3 +917,8 @@ The path compiler now refuses a path that continues beyond an already-declared C
 ### 2026-12-23 — D/T4 nested benchmark constant correction
 
 The first nested-fixture attempt referred to the new node/board-size constants without replacing the former string-fixture constant declaration. The benchmark failed before timing or executing either transformation; strict mypy independently caught the same missing names. The constant declaration is corrected. No performance result is attributed to the failed attempt.
+
+
+### 2026-12-23 — D/T4 benchmark invocation documentation
+
+The benchmark module header now documents the package-module invocation used by CI. Direct file execution sets the import root to backend/scripts and cannot resolve the domain package; the module invocation keeps backend as the package root.

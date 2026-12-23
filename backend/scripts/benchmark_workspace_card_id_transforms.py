@@ -1,7 +1,7 @@
 """Compare old Workspace JSON projection and the typed CardId traversal.
 
 Run from backend/:
-    python scripts/benchmark_workspace_card_id_transforms.py
+    python -m scripts.benchmark_workspace_card_id_transforms
 
 License: Public Domain (The Unlicense).
 """
