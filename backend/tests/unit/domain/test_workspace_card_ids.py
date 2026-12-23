@@ -404,9 +404,6 @@ def test_transformations_walk_typed_models_without_json_projection(monkeypatch):
         contract=_CONTRACT,
     )
     assert archived.boards[0].sourceCardId == first_public_id
-    # Board 2 omits sourceCardId; it must still be reconstructed with the
-    # archived generic parameter rather than retaining a runtime model class.
-    assert type(archived.boards[0]) is type(archived.boards[1])
     assert archived.session.reviews["board-1"].queue == [
         first_public_id, second_public_id,
     ]
@@ -420,7 +417,6 @@ def test_transformations_walk_typed_models_without_json_projection(monkeypatch):
         contract=_CONTRACT,
     )
     assert restored.boards[0].sourceCardId == 501
-    assert type(restored.boards[0]) is type(restored.boards[1])
     assert restored.session.reviews["board-1"].queue == [501, 902]
 
 

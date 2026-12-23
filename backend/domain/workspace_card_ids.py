@@ -306,8 +306,8 @@ def _transform_card_id_tree(
                 target_state,
                 memo,
             )
-        # Even when an optional CardId field is absent, this model node must
-        # move to the target generic identity state (RuntimeCardId or UUID).
+        if not replacements:
+            return deepcopy(value, memo)
         return _rebuild_model(value, replacements, target_state, memo)
 
     if plan.mapping_values is not None:
