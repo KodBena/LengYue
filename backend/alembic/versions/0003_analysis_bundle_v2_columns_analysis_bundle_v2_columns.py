@@ -93,5 +93,7 @@ def upgrade() -> None:
 
 def downgrade() -> None:
     """Drop both columns in reverse order."""
-    op.drop_column("analysis_bundles", "uncompressed_byte_size")
-    op.drop_column("analysis_bundles", "format_descriptor")
+    # Use table-recreation semantics on SQLite versions before 3.35.
+    with op.batch_alter_table("analysis_bundles", recreate="auto") as batch:
+        batch.drop_column("uncompressed_byte_size")
+        batch.drop_column("format_descriptor")
