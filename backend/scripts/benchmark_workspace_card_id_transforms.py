@@ -32,7 +32,8 @@ from repositories.workspace_document_contract_repository import load_workspace_d
 
 
 BOARD_COUNT = 2_000
-BOARD_EXTENSION_BYTES = 4_500
+NODES_PER_BOARD = 12
+_BOARD_SIDE = 7
 MEASURED_ROUNDS = 3
 
 

@@ -912,3 +912,8 @@ The fixture is strengthened to use nested game-tree nodes, move/property/delta r
 ### 2026-12-23 — D/T4 compiled path-plan conflict refusal
 
 The path compiler now refuses a path that continues beyond an already-declared CardId leaf, a shorter path that terminates above an existing branch, or a node whose path branches require incompatible model, mapping, and array shapes. These are contract-compilation errors rather than runtime interpreter ambiguities. Regression tests cover the two key failure forms: extending a CardId leaf and mixing a model-field branch with a dictionary-wildcard branch.
+
+
+### 2026-12-23 — D/T4 nested benchmark constant correction
+
+The first nested-fixture attempt referred to the new node/board-size constants without replacing the former string-fixture constant declaration. The benchmark failed before timing or executing either transformation; strict mypy independently caught the same missing names. The constant declaration is corrected. No performance result is attributed to the failed attempt.
