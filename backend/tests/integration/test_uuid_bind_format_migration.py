@@ -284,7 +284,7 @@ async def test_migration_0004_nullability_and_all_downgrades_preserve_sqlite_sch
     cfg = _alembic_config(temp_db_uri)
     await asyncio.to_thread(command.upgrade, cfg, _REVISION_WITH_FIX)
 
-    await _read_public_id(temp_db_uri, card_id)
+    public_id = await _read_public_id(temp_db_uri, card_id)
     engine = create_async_engine(temp_db_uri)
     try:
         async with engine.connect() as conn:
@@ -317,6 +317,14 @@ async def test_migration_0004_nullability_and_all_downgrades_preserve_sqlite_sch
             assert "ix_card_public_id" in card_indexes
             assert "uniq_game_source_user_display_ordinal" in game_source_indexes
             assert "uniq_game_source_user_client_game_id" in game_source_indexes
+
+            card_source_foreign_keys = (
+                await conn.execute(text("PRAGMA foreign_key_list(card_source)"))
+            ).fetchall()
+            foreign_key_targets = {row[2] for row in card_source_foreign_keys}
+            assert {"card", "game_source"} <= foreign_key_targets
+
+            assert await _read_public_id(temp_db_uri, card_id) == public_id
 
             source_row = (
                 await conn.execute(
