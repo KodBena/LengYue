@@ -895,3 +895,8 @@ The focused runtime suite exposed a diagnostic regression in the typed traversal
 Added backend/scripts/benchmark_workspace_card_id_transforms.py and wired it into the focused Workspace-contract CI workflow. It runs both implementations on the same deterministic 2,000-board document, records the exact serialized byte size, verifies output equality after archive/restore, and reports median process CPU time across three measured rounds. The baseline reproduces the former decode → JSON projection/validation → deep copy → canonical path walk → decode → persistence projection sequence. The new path uses typed model traversal and reconstructs the explicit runtime/archive model states while retaining the same external persistence projections and decoder boundaries.
 
 This is a direct, reproducible comparison rather than an extrapolation from code shape. The measured timings and exact input size are appended below after the fresh-head workflow completes.
+
+
+### 2026-12-23 — D/T4 benchmark invocation correction
+
+The first benchmark workflow invocation used a filesystem script path, which set sys.path to backend/scripts and could not resolve the backend domain package. Switched to the repository's established module invocation form, matching the generated-model check. This was an execution-wiring defect only; the benchmark had not yet entered either measured pipeline.

@@ -61,7 +61,7 @@ jobs:
       - name: Verify generated Workspace document models
         run: python -m scripts.generate_workspace_document_models --check
       - name: Benchmark typed CardId traversal against the previous projection pipeline
-        run: python scripts/benchmark_workspace_card_id_transforms.py
+        run: python -m scripts.benchmark_workspace_card_id_transforms
       - name: Run Workspace contract and backup export tests
         run: |
           pytest \
