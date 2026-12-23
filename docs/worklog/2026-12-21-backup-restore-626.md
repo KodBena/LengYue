@@ -1047,3 +1047,20 @@ The archive representation now has distinct module owners:
 The first archive-layout extraction commit copied `PositiveWorkspaceSchemaVersion` into `backup_archive_layout.py` along with the layout block. That alias belongs only to `backup_archive.py`'s manifest/model contract; the new layout module must own only `UnitName` and the ZIP path-layout types.
 
 **Two-question reflection:** (a) The class is cross-boundary type misplacement/duplication during module extraction. One canonical owner per type, plus strict module imports and mypy's undefined-name checks, makes the invalid dependency visible; `PositiveWorkspaceSchemaVersion` remains in the archive-model owner. (b) The operational lapse was not reviewing the complete generated module after the source-slice transformation before considering the extraction complete. The correction is a separate append-only commit; the prior commit is retained.
+
+
+### 2026-12-23 — D/T7 step 2: separate CLI, export, and restore orchestration
+
+The former 801-line command module is now divided into independently owned entrypoints and orchestration modules:
+
+- `scripts/backup_restore.py` retains argument parsing, defaults, help/resource display, command dispatch, and the documented invocation path. It re-exports `export_archive` and `restore_archive` as a compatibility surface.
+- `scripts/backup_export.py` owns export orchestration. It receives `repository_root` and `BackupArchiveResourceBudget` explicitly, uses the single snapshot export repository, domain validator, provenance adapter, writer, and reader contracts, then atomically publishes the verified archive.
+- `scripts/backup_restore_executor.py` owns archive verification, selected-unit decoding, build/schema pairing, domain validation, restore preflights, and the transactional orchestration. It receives `repository_root` and `BackupArchiveResourceBudget` explicitly.
+- `scripts/backup_tenant.py` owns tenant-identity resolution.
+- `scripts/backup_workspace_schema.py` owns the pure Workspace-document schema-version projection used in the manifest.
+
+The D/T5 regression now calls the restore executor directly and injects its immutable resource budget and repository root. It no longer patches a CLI-global budget factory or a CLI module's database binding. The CLI's closed unit selector still derives from the authoritative `UnitName` Literal in `domain/backup_archive_layout.py`.
+
+**Contract preserved:** documented CLI commands and flags remain unchanged; archive layout, manifest fields, resource ceilings, source-build matching, domain validation, Library-root preflights, stable Workspace IDs, and transaction ordering are retained. The export path still verifies the completed archive before atomic publication; restore still preflights archive metadata before opening the target database.
+
+**Verification:** not run locally; the session has no functioning GitHub DNS route for shell commands. CI on the exact new PR head remains the required test and strict-mypy witness. No result is claimed here.
