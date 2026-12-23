@@ -33,6 +33,7 @@ BACKEND_ROOT = Path(__file__).resolve().parents[1]
 if str(BACKEND_ROOT) not in sys.path:
     sys.path.insert(0, str(BACKEND_ROOT))
 
+from core.config import config
 from domain.backup_archive_layout import UnitName
 from domain.backup_resource_budget import BackupArchiveResourceBudget
 from domain.workspace_schema_version import workspace_schema_version_source_path

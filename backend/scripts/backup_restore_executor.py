@@ -33,6 +33,7 @@ from domain.backup_restore import (
     LoadedWorkspaceUnit,
     validate_archive_units,
 )
+from repositories.backup_export_repository import schema_identity
 from repositories.backup_restore_roots import (
     LibraryRestoreCardMode,
     LibraryRootRestorePolicy,

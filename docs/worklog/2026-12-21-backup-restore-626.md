@@ -1097,3 +1097,10 @@ The restore executor now imports each implementation from its owner module rathe
 The adapter import audit found two missing annotation imports: `UUID` for the shared Library identity-map return type, and `WorkspaceDocumentSnapshot` for the Workspace adapter's typed remapping collection.
 
 **Two-question reflection:** (a) The generalized defect is a module boundary that references a domain type without importing its owner. Python's static type checker makes unresolved names and annotation incompatibilities visible; the module signature must import the actual owning type rather than duplicate or erase it. (b) The operational lapse was reviewing the generated adapters' import lists without checking every retained annotation and symbol reference in the full function bodies. These are added as a new corrective commit; no existing commit was rewritten.
+
+
+### 2026-12-23 — D/T7 source-inspection correction: moved orchestration dependencies
+
+The complete moved-function review found two dependencies that remained in the original combined module's namespace: the CLI resource factory's `core.config.config` binding and the restore executor's use of the shared `schema_identity` reader from `repositories.backup_export_repository`. Both imports are now explicit in their owning modules.
+
+**Two-question reflection:** (a) The generalized defect is a moved function retaining an ambient dependency on its former module namespace. The boundary signature/import graph must enumerate the collaborators the implementation uses; strict mypy/undefined-name checking exposes missing names, while explicit owner imports show dependency direction. (b) The operational lapse was checking newly introduced module headers without auditing all non-local names in the moved function bodies. These are appended as a new corrective commit.
