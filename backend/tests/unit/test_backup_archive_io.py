@@ -6,6 +6,7 @@ License: Public Domain (The Unlicense)
 """
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import struct
 from datetime import datetime, timezone
@@ -30,6 +31,7 @@ from domain.backup_archive import (
     IncludedUnit,
     UnknownBuildIdentity,
 )
+from scripts import backup_restore
 from scripts.backup_archive_io import (
     ArchiveWriteBudget,
     _environment_build_identity,
@@ -438,10 +440,8 @@ def test_archive_entry_path_is_bounded_for_manifest_accounting():
 
 
 
-def test_verify_archive_rejects_oversized_analysis_payload_before_checksum_read(
-    tmp_path,
-):
-    payload = b"oversized"
+def _write_analysis_archive(path, payload: bytes) -> str:
+    """Write a valid Analysis archive fixture with one binary payload."""
     payload_path = ARCHIVE_LAYOUT.analysis_payload_path(
         UUID("00000000-0000-0000-0000-000000000002")
     )
@@ -481,7 +481,6 @@ def test_verify_archive_rejects_oversized_analysis_payload_before_checksum_read(
             ),
         },
     )
-    path = tmp_path / "oversized-analysis-archive.zip"
     with ZipFile(path, "w") as archive:
         archive.writestr(index_path, b"")
         archive.writestr(payload_path, payload)
@@ -489,17 +488,77 @@ def test_verify_archive_rejects_oversized_analysis_payload_before_checksum_read(
             ARCHIVE_LAYOUT.manifest_path,
             manifest.model_dump_json(),
         )
+    return payload_path
 
+
+def test_verify_archive_rejects_oversized_analysis_payload_before_checksum_read(
+    tmp_path,
+):
+    path = tmp_path / "oversized-analysis-archive.zip"
+    _write_analysis_archive(path, b"oversized")
     budget = BackupArchiveResourceBudget(
         analysis_storage_limit_bytes=8 * 1024 * 1024,
         non_analysis_storage_limit_bytes=8 * 1024 * 1024,
         max_single_analysis_payload_bytes=4,
     )
+
     with ZipFile(path) as archive:
         with pytest.raises(ArchiveResourceLimitExceeded) as error:
             verify_archive(archive, budget=budget)
-        assert error.value.limit is ArchiveResourceLimit.ANALYSIS_PAYLOAD_BYTES
+    assert error.value.limit is ArchiveResourceLimit.ANALYSIS_PAYLOAD_BYTES
 
+
+def test_restore_rejects_oversized_analysis_payload_before_member_access(
+    tmp_path, monkeypatch,
+):
+    payload = b"oversized"
+    path = tmp_path / "oversized-analysis-restore.zip"
+    payload_path = _write_analysis_archive(path, payload)
+    budget = BackupArchiveResourceBudget(
+        analysis_storage_limit_bytes=8 * 1024 * 1024,
+        non_analysis_storage_limit_bytes=8 * 1024 * 1024,
+        max_single_analysis_payload_bytes=4,
+    )
+    monkeypatch.setattr(
+        backup_restore, "_archive_resource_budget", lambda: budget,
+    )
+
+    # read(), streaming reads, and extract() all pass through open(). Guard
+    # that common member-access boundary rather than one convenience API.
+    original_open = ZipFile.open
+
+    def reject_payload_open(
+        self, name, mode="r", pwd=None, *, force_zip64=False,
+    ):
+        if name == payload_path:
+            pytest.fail(
+                "restore opened an oversized Analysis member before enforcing "
+                "the single-payload resource budget"
+            )
+        return original_open(
+            self, name, mode, pwd, force_zip64=force_zip64,
+        )
+
+    monkeypatch.setattr(ZipFile, "open", reject_payload_open)
+    monkeypatch.setattr(
+        backup_restore.Database,
+        "from_uri",
+        lambda *args, **kwargs: pytest.fail(
+            "restore opened the target database before validating Analysis payload size"
+        ),
+    )
+
+    with pytest.raises(ArchiveResourceLimitExceeded) as error:
+        asyncio.run(backup_restore.restore_archive(
+            path,
+            "unused-user",
+            ["analysis"],
+            allow_unverified_code=True,
+        ))
+
+    assert error.value.limit is ArchiveResourceLimit.ANALYSIS_PAYLOAD_BYTES
+    assert error.value.allowed == 4
+    assert error.value.actual == len(payload)
 
 
 def test_archive_writer_enforces_analysis_and_non_analysis_budgets_separately(

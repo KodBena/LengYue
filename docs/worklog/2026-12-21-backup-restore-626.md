@@ -950,3 +950,45 @@ At head `254d03402ce20f60a3f484a5acc983045087f26e`:
 - [backend-workspace-contract run 51259065068](https://github.com/KodBena/LengYue/actions/runs/51259065068) — **passed**. Generated-model freshness passed. The recurring nested benchmark used **1,000 boards / 5,062,747 serialized bytes**: legacy projection/deep-copy/path-walk/decode median **8.022772 s CPU**, typed traversal/reconstruction median **4.622812 s CPU**, **1.735×** speedup, exact output equivalence. Focused decoder, model-generation, CardId transformation, and backup-export tests: **50 passed in 0.44 s**. This includes the new remap no-projection and reserved-ClassVar extension-preservation assertions.
 - [backend-mypy run 51259065112](https://github.com/KodBena/LengYue/actions/runs/51259065112) — **passed**: generated-model freshness, legacy allowlist integrity (25 modules), and strict mypy over **63 source files**.
 - [frontend-static-ci run 51259065014](https://github.com/KodBena/LengYue/actions/runs/51259065014) — generated-contract freshness and `vue-tsc` **passed**, including key/value parity. Vitest reported **352 files passed, 2 failed, 3 skipped; 4,276 tests passed, 2 failed, 8 skipped**. The failures remain the two established baseline cases: `BoardTab-close-guard.test.ts:204` and `unit/engine/util.test.ts:348`. Lint and production build were skipped after Vitest failed; no frontend full-CI green claim is made.
+
+
+### 2026-12-23 — D/T5 bounded Analysis-payload restore verification
+
+**Concordance finding:** Analysis payloads were passed to the restore adapter as whole bytes values. The concordance permits either streaming or an explicit single-payload bound owned by D/T3. D/T3 already established the latter: BackupArchiveResourceBudget.max_single_analysis_payload_bytes is sourced from the existing 100 MiB Analysis request-body limit, and the same budget is passed through archive verification and restore.
+
+**Two-question reflex:**
+
+1. **Type/contract:** the general defect class is eager materialization of an untrusted archive member without a pre-materialization bound. The resource ceiling has one typed owner, BackupArchiveResourceBudget; restore_archive constructs it and passes it to verify_archive before loading selected units or opening the target database. The verifier checks the manifest entry size and ZIP member uncompressed size against that single-payload ceiling before its checksum pass. The restore adapter processes snapshots sequentially: it reads one payload, inserts it, and then advances; it does not retain a collection of payload byte strings. Thus the permitted T3 alternative is an explicit per-payload bound, not streaming. This is a 100 MiB expanded-payload bound, not a claim that total process RSS is capped at 100 MiB.
+
+2. **Operational lapse:** the D/T3 tests exercised the writer and verifier directly, but did not pin the complete restore_archive orchestration path. They therefore did not independently prove that restore invokes the shared verifier before any whole-payload read or target-database access.
+
+**Closure statement:** for every invocation of restore_archive that includes Analysis, no Analysis payload can reach the adapter whole-bytes read unless its declared manifest size and ZIP uncompressed size are at or below BackupArchiveResourceBudget.max_single_analysis_payload_bytes. The quantification universe is the repository versioned archive restore entry point and its Analysis payload members; the denominator is uncompressed bytes per payload; the default ceiling is 100 MiB, derived from ANALYSIS_PERSISTENCE_BUNDLE_MAX_BYTES. This does not claim a total-process memory ceiling or bound archive pipelines outside this repository.
+
+**Regression witness:** added a restore-orchestration test with a 9-byte Analysis member and a 4-byte test budget. It calls the actual restore_archive coroutine and asserts the typed ANALYSIS_PAYLOAD_BYTES refusal, while making ZipFile.read(payload_path) and Database.from_uri fail the test if reached. This proves rejection before whole-payload materialization and before target-database access without allocating a large fixture. The existing operator guide already documents the 100 MiB one-payload-at-a-time bytes allocation bound; no duplicate policy text was added.
+
+**Verification pending:** from backend:
+
+```bash
+pytest tests/unit/test_backup_archive_io.py -q
+pytest
+```
+
+No test result is claimed by this worklog entry. The existing D/T3 verification remains the source evidence for the resource-budget implementation; this subunit adds the missing restore-path regression witness.
+
+### 2026-12-23 — D/T5 regression guards the ZIP member-opening boundary
+
+The original restore-path witness intercepted `ZipFile.read`. Review correctly identified that this pins one convenience API rather than the shared archive-member access boundary. The verifier uses `ZipFile.open` for streamed checksum reads, and both `read` and extraction paths ultimately open a member.
+
+The regression now intercepts `ZipFile.open` for the oversized Analysis payload path. Manifest access remains permitted; opening the oversized payload fails the test immediately. The target-database constructor remains guarded independently. The assertion therefore covers the common member-opening primitive, not just whole-`bytes` reading, and proves the size refusal occurs before payload member access.
+
+**Two-question reflection:** (a) The resource-budget type remains the authority: the archive verifier must reject the declared/actual uncompressed size before any consumer obtains a readable handle to that member. The test observes that boundary at the shared `ZipFile.open` primitive. (b) The operational lapse was guarding only `ZipFile.read`, which did not cover other access modes through the same underlying primitive.
+
+This strengthens the regression witness; it does not change runtime code or claim a process-memory bound.
+
+### 2026-12-23 — General backend behavioral-test execution gate
+
+The outward workflow survey found that strict mypy and the specialized Workspace contract workflow did not guarantee execution of every backend regression. The D/T5 test file was outside the only backend pytest workflow's explicit test list.
+
+The new `.github/workflows/backend-tests.yml` is triggered by every pull request and main-branch push changing `backend/**`, as well as changes to the workflow itself. It installs the repository's pinned backend and development dependencies and runs `python -m pytest` from `backend/` with pytest's configured test discovery. It does not duplicate test selection in a manually maintained list. Existing focused workflows remain supplemental.
+
+The generalized CI failure class and outward survey are recorded in [#695](https://github.com/KodBena/LengYue/issues/695). **Verification pending:** the new workflow must complete on this PR head, and its log must show the D/T5 regression was collected and passed. No result is claimed by this append.
