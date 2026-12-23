@@ -399,6 +399,15 @@ def test_transformations_walk_typed_models_without_json_projection(monkeypatch):
         workspace, contract=_CONTRACT,
     ) == (17, 17, 29, 29, 17, 29)
 
+    remapped = remap_workspace_card_ids(
+        workspace,
+        {17: first_public_id, 29: second_public_id},
+        {first_public_id: 117, second_public_id: 129},
+        contract=_CONTRACT,
+    )
+    assert remapped.boards[0].sourceCardId == 117
+    assert remapped.session.reviews["board-1"].queue == [117, 129]
+
     archived, referenced = archive_workspace_card_ids(
         workspace,
         {17: first_public_id, 29: second_public_id},
@@ -430,6 +439,9 @@ def test_typed_reconstruction_keeps_source_and_result_deeply_independent():
     workspace.__pydantic_extra__["extraTop"] = {
         "nested": [{"values": [1, 2, 3]}],
     }
+    workspace.__pydantic_extra__["optional_non_null_fields"] = {
+        "extension": ["preserved"],
+    }
     workspace.boards[0].__pydantic_extra__["extraBoard"] = {
         "nested": [{"values": [4, 5, 6]}],
     }
@@ -442,6 +454,10 @@ def test_typed_reconstruction_keeps_source_and_result_deeply_independent():
 
     archived_top = archived.__pydantic_extra__["extraTop"]
     archived_top["nested"][0]["values"].append(7)
+    assert archived.__pydantic_extra__["optional_non_null_fields"] == {
+        "extension": ["preserved"],
+    }
+    assert archived.optional_non_null_fields == type(archived).optional_non_null_fields
     archived_board = archived.boards[0].__pydantic_extra__["extraBoard"]
     archived_board["nested"][0]["values"].append(8)
 
