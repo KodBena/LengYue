@@ -448,7 +448,7 @@ async def test_public_cli_roundtrips_all_four_units_without_copying_card_ids(
     source = await _read_tenant(source_uri)
     assert [row.id for row in source.cards] == [1, 3]
     assert len(source.library) == len(source.analysis) == 1
-    assert {key for key, _ in source.workspace} == {
+    assert set(source.workspace) == {
         WORKSPACE_KEY, active_workspace_document_key(),
     }
 
@@ -499,7 +499,7 @@ async def test_public_cli_roundtrips_all_four_units_without_copying_card_ids(
 
         assert len(card_records) == 2
         assert len(library_records) == 1
-        assert len(workspace_records) == 2
+        assert len(workspace_records) == len(source.workspace)
         active_workspace = next(
             item for item in workspace_records
             if item.key == active_workspace_document_key()
