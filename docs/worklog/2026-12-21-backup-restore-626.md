@@ -1236,3 +1236,18 @@ The canonical generalized-defect tracker [#703](https://github.com/KodBena/LengY
 **Disposition:** E/V1 is complete. V3 is satisfied by the existing workflow and its successful exact-head run. No new GDC was created because the finding was a verification gap, not evidence of a separate runtime defect class. E/V2 is the next isolated subsection; F/G remain separate open work.
 
 **Execution note:** local pytest was unavailable from this session because shell DNS could not resolve github.com for a clone. All test evidence above is from the cited GitHub Actions logs; no local run is claimed.
+
+
+### 2026-12-23 — E/V1 review findings disposition and remediation
+
+**Review:** [PR #705 review findings](https://github.com/KodBena/LengYue/pull/705#issuecomment-8011854192). All five numbered findings were assessed individually; the review's non-blocking grade was not treated as a disposition.
+
+- **F1 — clean checkout:** not a behavioral defect. The test intentionally exercises the normal provenance path, and production restore must reject a dirty producer tree unless the explicit override is supplied. Added the requirement and rationale to `_run_cli`'s docstring. No `skipif` and no provenance bypass: either would weaken the witness.
+- **F2 — active Workspace document:** confirmed a real coverage gap. The fixture had populated only `user_workspace_settings`, not the contract's active key. The populated round-trip now seeds the active document using the canonical key and current schema version, with CardId references in both a Board and a review queue. Assertions verify the archived UUID references and `WorkspaceUnitMetadata.card_public_ids`, then verify restore remaps those references to the target database's new Card IDs. The Workspace-only subset fixture also contains a valid active document.
+- **F3 — inspect:** added a public CLI `inspect` invocation against the generated archive and asserted its manifest identity output.
+- **F4 — schema identity fixture:** documented that `SCHEMA_REVISION` is a synthetic identity shared by source and target; it is not asserted to be the current Alembic migration head.
+- **F5 — snapshot shape and deliberate deletion:** replaced positional Card tuples with a typed `CardPersistenceSnapshot(NamedTuple)` and changed assertions to named fields. The deleted intermediate Card's `card_source` row is now explicitly deleted before the Card row, making the fixture's intended gap explicit rather than relying on join behavior.
+
+**Two-question reflection:** (a) No production defect class was established by these findings. The active Workspace path already has a typed distinction between runtime numeric CardIds and archived UUID identities; the missing witness was a fixture that actually entered that typed path. The persistence projection now also gives each observed Card field a named type-level position rather than an unlabelled tuple index. (b) The operational lapse was review/test fixture scope: the test chose a non-active Workspace key and did not invoke the third public CLI command; the remaining findings were fixture documentation and projection hygiene.
+
+**Disposition:** F1 is documented rather than bypassed; F2–F5 are remediated in the test fixture. No production code was changed and no new GDC is justified by these test-maintenance/coverage findings. The changes are committed append-only after the original reviewed head; exact-head CI evidence is pending and must be recorded before this review remediation is called complete. Local pytest remains unavailable in this session because the execution environment cannot resolve GitHub for a clone.
