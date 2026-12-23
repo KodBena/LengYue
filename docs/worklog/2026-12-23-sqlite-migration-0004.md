@@ -105,8 +105,9 @@ Review comment [7986244112](https://github.com/KodBena/LengYue/pull/702#issuecom
   `card`, `game_source`, and `analysis_bundles` tables do not opt into
   SQLite `AUTOINCREMENT` or `WITHOUT ROWID`. A future use of either option
   now fails the witness until an explicit `copy_from` strategy is supplied.
-- Guarded the PostgreSQL witness's destructive schema reset: its configured
-  database must be named `lengyue_test`. Renamed the witness to disclose that
+- Guarded the PostgreSQL witness's destructive schema reset with a validated
+  `DedicatedTestDatabaseUri` type: its database must be named `lengyue_test`.
+  The Alembic-config constructor accepts only that validated type. Renamed the witness to disclose that
   it traverses revisions 0004 and 0005.
 - Added per-ref workflow concurrency without cancelling an already-running
   conformance run.

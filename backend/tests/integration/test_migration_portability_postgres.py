@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import asyncio
 import os
+from typing import NewType
 from uuid import UUID
 
 import pytest
@@ -16,11 +17,12 @@ from alembic.config import Config
 from db.schema import card, card_source, game_source, metadata, normalized_position, users
 
 POSTGRES_TEST_DATABASE_URI = os.environ.get("POSTGRES_TEST_DATABASE_URI")
+DedicatedTestDatabaseUri = NewType("DedicatedTestDatabaseUri", str)
 
 pytestmark = pytest.mark.integration
 
 
-def _alembic_config(uri: str) -> Config:
+def _alembic_config(uri: DedicatedTestDatabaseUri) -> Config:
     backend_root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
     cfg = Config(os.path.join(backend_root, "alembic.ini"))
     cfg.set_main_option("script_location", os.path.join(backend_root, "alembic"))
@@ -28,8 +30,8 @@ def _alembic_config(uri: str) -> Config:
     return cfg
 
 
-def _require_dedicated_test_database(uri: str) -> None:
-    """Refuse the schema-destructive witness unless the DB is named for tests."""
+def _dedicated_test_database_uri(uri: str) -> DedicatedTestDatabaseUri:
+    """Validate and brand the URI before any destructive database operation."""
     database = make_url(uri).database
     if database != "lengyue_test":
         raise RuntimeError(
@@ -38,6 +40,7 @@ def _require_dedicated_test_database(uri: str) -> None:
             "'lengyue_test' database (received database name "
             f"{database!r})."
         )
+    return DedicatedTestDatabaseUri(uri)
 
 
 def _pre_0004_schema(connection: Connection) -> None:
@@ -69,7 +72,7 @@ def _schema_state(connection: Connection) -> tuple[dict[str, bool], dict[str, bo
 def test_postgresql_migration_witness_rejects_non_test_database():
     """Pin the refusal boundary before any destructive schema operation."""
     with pytest.raises(RuntimeError, match="lengyue_test"):
-        _require_dedicated_test_database(
+        _dedicated_test_database_uri(
             "postgresql+psycopg://postgres:postgres@localhost:5432/production"
         )
 
@@ -81,8 +84,7 @@ def test_postgresql_migration_witness_rejects_non_test_database():
 async def test_postgresql_revisions_0004_and_0005_upgrade_and_full_downgrade_preserve_schema_and_rows():
     """Exercise native PostgreSQL transitions and every downgrade to baseline."""
     assert POSTGRES_TEST_DATABASE_URI is not None
-    uri = POSTGRES_TEST_DATABASE_URI
-    _require_dedicated_test_database(uri)
+    uri = _dedicated_test_database_uri(POSTGRES_TEST_DATABASE_URI)
 
     import core.config
 
