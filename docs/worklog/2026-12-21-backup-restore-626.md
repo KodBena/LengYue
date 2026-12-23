@@ -1111,3 +1111,10 @@ The complete moved-function review found two dependencies that remained in the o
 Restore orchestration retained a call to `_selected_units`, which had originally lived in the CLI module. The function is now owned by `scripts/backup_unit_selection.py`; both the CLI and restore executor import the same `select_backup_units()` contract. The CLI re-exports its prior private name as a compatibility alias, while the unit-selection tests now exercise the owning module directly.
 
 **Two-question reflection:** (a) The generalized class is an orchestrator reaching upward into a delivery adapter for a policy it itself needs. The unrepresentable dependency is an explicit import from the closed unit-selection owner, whose `UnitName` Literal remains the sole vocabulary; neither CLI nor executor defines a second selector. Python cannot type-level prohibit every upward import, so the module graph and strict import-boundary tooling remain the mechanical guard. (b) The operational lapse was extracting the selector as part of CLI parsing without searching all moved orchestration bodies for references to the original helper. This is appended as a new commit.
+
+
+### 2026-12-23 — D/T7 source-inspection correction: retain test's domain vocabulary
+
+The CLI-selection test still compares the selected-unit vocabulary with `get_args(UnitName)`. Moving selection ownership to `backup_unit_selection.py` removed the old import from its test, so the test now imports `UnitName` directly from `domain.backup_archive_layout`.
+
+**Two-question reflection:** (a) The generalized defect is a test whose assertion refers to a contract type without importing its owner; the same typed vocabulary must be used by implementation and witness rather than replaced with a copied list. (b) The operational lapse was deleting a type import based on the old consumer's import list without checking the test's remaining assertion body. This correction is a new commit.
