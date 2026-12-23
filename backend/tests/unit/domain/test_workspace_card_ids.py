@@ -7,6 +7,8 @@ License: Public Domain (The Unlicense).
 from __future__ import annotations
 
 from typing import cast
+
+from pydantic import BaseModel
 from uuid import uuid4
 
 import pytest
@@ -380,3 +382,65 @@ def test_remapping_and_restore_refuse_missing_source_or_target_identity():
             {},
             contract=_CONTRACT,
         )
+
+
+def test_transformations_walk_typed_models_without_json_projection(monkeypatch):
+    workspace = _workspace()
+    first_public_id = uuid4()
+    second_public_id = uuid4()
+
+    def forbid_model_dump(*args, **kwargs):
+        raise AssertionError("CardId traversal must not serialize typed models")
+
+    monkeypatch.setattr(BaseModel, "model_dump", forbid_model_dump)
+
+    assert workspace_card_id_references(
+        workspace, contract=_CONTRACT,
+    ) == (17, 17, 29, 29, 17, 29)
+
+    archived, referenced = archive_workspace_card_ids(
+        workspace,
+        {17: first_public_id, 29: second_public_id},
+        contract=_CONTRACT,
+    )
+    assert archived.boards[0].sourceCardId == first_public_id
+    assert archived.session.reviews["board-1"].queue == [
+        first_public_id, second_public_id,
+    ]
+    assert set(workspace_card_public_id_references(
+        archived, contract=_CONTRACT,
+    )) == set(referenced)
+
+    restored = restore_workspace_card_ids(
+        archived,
+        {first_public_id: 501, second_public_id: 902},
+        contract=_CONTRACT,
+    )
+    assert restored.boards[0].sourceCardId == 501
+    assert restored.session.reviews["board-1"].queue == [501, 902]
+
+
+def test_typed_reconstruction_keeps_source_and_result_deeply_independent():
+    workspace = _workspace()
+    workspace.__pydantic_extra__["extraTop"] = {
+        "nested": [{"values": [1, 2, 3]}],
+    }
+    workspace.boards[0].__pydantic_extra__["extraBoard"] = {
+        "nested": [{"values": [4, 5, 6]}],
+    }
+
+    archived, _ = archive_workspace_card_ids(
+        workspace,
+        {17: uuid4(), 29: uuid4()},
+        contract=_CONTRACT,
+    )
+
+    archived_top = archived.__pydantic_extra__["extraTop"]
+    archived_top["nested"][0]["values"].append(7)
+    archived_board = archived.boards[0].__pydantic_extra__["extraBoard"]
+    archived_board["nested"][0]["values"].append(8)
+
+    assert workspace.__pydantic_extra__["extraTop"]["nested"][0]["values"] == [1, 2, 3]
+    assert workspace.boards[0].__pydantic_extra__["extraBoard"]["nested"][0]["values"] == [
+        4, 5, 6,
+    ]

@@ -1,21 +1,25 @@
 """backend/domain/workspace_card_ids.py
 
-One traversal and transformation surface for persisted Workspace CardIds.
+One typed traversal and transformation surface for persisted Workspace CardIds.
 
-The typed path table is part of WorkspaceDocumentContract and is shared with
-the frontend's recursive TypeScript parity assertion. Every archive operation
-uses this walker with a different value action; none re-authors the tree walk.
+The canonical path table is compiled into a traversal plan. Scanning and
+identity transformations operate directly on validated Pydantic models;
+transformations rebuild the typed model graph once, preserve the runtime or
+archived identity state, and deep-copy untouched JSON values without a
+JSON projection or a second validation pass.
 
 License: Public Domain (The Unlicense).
 """
 from __future__ import annotations
 
-from collections.abc import Callable, Iterator, Mapping, MutableMapping
+from collections.abc import Callable, Iterator, Mapping
 from copy import deepcopy
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from functools import lru_cache
-from typing import TypeVar
+from typing import Literal
 from uuid import UUID
+
+from pydantic import BaseModel
 
 from domain.workspace_document_contract import (
     WorkspaceCardIdArrayItems,
@@ -26,142 +30,336 @@ from domain.workspace_document_contract import (
     RuntimeWorkspaceDocument,
     WorkspaceDocumentContract,
     WorkspaceDocumentKey,
-    decode_archived_workspace_document,
-    decode_runtime_workspace_document,
     parse_workspace_card_id_reference_path,
-    workspace_document_to_json_object,
+)
+from domain.workspace_document_models import (
+    ActiveWorkspaceDocument,
+    ArchivedCardId,
+    BoardsItem,
+    LoadFailureFields,
+    ReviewsEntry,
+    RuntimeCardId,
+    SessionFields,
 )
 
 
-_ReplaceValue = Callable[[object], None]
-_DocumentT = TypeVar("_DocumentT", bound=Mapping[str, object])
+_IdentityState = Literal["runtime", "archived"]
+_CardIdTransform = Callable[[object, str], object]
 
 
 @dataclass(slots=True)
-class _CardIdReferenceSite:
-    value: object
-    location: str
-    _replace_value: _ReplaceValue | None
+class _FieldPlan:
+    marker: str | None
+    child: _PathPlan
 
-    def replace(self, value: object) -> None:
-        if self._replace_value is None:
-            raise TypeError(
-                f"Workspace CardId reference at {self.location} is read-only"
-            )
-        self._replace_value(value)
+
+@dataclass(slots=True)
+class _PathPlan:
+    terminal: bool = False
+    fields: dict[str, _FieldPlan] = field(default_factory=dict)
+    mapping_values: _PathPlan | None = None
+    array_items: _PathPlan | None = None
+    array_items_nullable: bool = False
+
+
+def _insert_path(
+    root: _PathPlan,
+    steps: tuple[WorkspaceCardIdPathStep, ...],
+) -> None:
+    node = root
+    for step in steps:
+        if isinstance(step, WorkspaceCardIdField):
+            field_plan = node.fields.get(step.name)
+            if field_plan is None:
+                field_plan = _FieldPlan(step.marker, _PathPlan())
+                node.fields[step.name] = field_plan
+            elif field_plan.marker != step.marker:
+                raise ValueError(
+                    f"conflicting markers for Workspace field {step.name!r}"
+                )
+            node = field_plan.child
+        elif isinstance(step, WorkspaceCardIdMappingValues):
+            if node.mapping_values is None:
+                node.mapping_values = _PathPlan()
+            node = node.mapping_values
+        elif isinstance(step, WorkspaceCardIdArrayItems):
+            if node.array_items is None:
+                node.array_items = _PathPlan()
+                node.array_items_nullable = step.nullable
+            elif node.array_items_nullable != step.nullable:
+                raise ValueError("conflicting Workspace array nullability markers")
+            node = node.array_items
+        else:
+            raise TypeError(f"unknown Workspace CardId path step: {step!r}")
+    if node.terminal:
+        raise ValueError("duplicate Workspace CardId reference path")
+    node.terminal = True
 
 
 @lru_cache(maxsize=16)
-def _parsed_path_table(
-    paths: tuple[str, ...],
-) -> tuple[tuple[WorkspaceCardIdPathStep, ...], ...]:
-    return tuple(parse_workspace_card_id_reference_path(path) for path in paths)
+def _compiled_path_plan(paths: tuple[str, ...]) -> _PathPlan:
+    root = _PathPlan()
+    for path in paths:
+        _insert_path(root, parse_workspace_card_id_reference_path(path))
+    return root
 
 
-def _site_replacer(
-    parent: Mapping[str, object] | list[object],
-    key: str | int,
-) -> _ReplaceValue | None:
-    if isinstance(parent, list):
-        if not isinstance(key, int):
-            raise TypeError("array CardId site requires an integer index")
-        return lambda value: parent.__setitem__(key, value)
-    if isinstance(parent, MutableMapping):
-        if not isinstance(key, str):
-            raise TypeError("object CardId site requires a string key")
-        return lambda value: parent.__setitem__(key, value)
-    return None
+def _path_plan(contract: WorkspaceDocumentContract) -> _PathPlan:
+    return _compiled_path_plan(contract.card_id_reference_paths)
 
 
-def _walk_path(
-    node: object,
-    steps: tuple[WorkspaceCardIdPathStep, ...],
-    position: int,
+def _child_location(parent: str, field_name: str) -> str:
+    return f"{parent}.{field_name}" if parent else field_name
+
+
+def _collect_card_id_values(
+    value: object,
+    plan: _PathPlan,
     location: str,
-    replacer: _ReplaceValue | None,
-) -> Iterator[_CardIdReferenceSite]:
-    if position == len(steps):
-        yield _CardIdReferenceSite(node, location, replacer)
+) -> Iterator[tuple[object, str]]:
+    if plan.terminal:
+        yield value, location
         return
 
-    step = steps[position]
-    if isinstance(step, WorkspaceCardIdField):
-        if not isinstance(node, Mapping):
+    if plan.fields:
+        if not isinstance(value, BaseModel):
             raise ValueError(
-                f"workspace CardId path at {location or '<root>'} must be an object"
+                f"workspace CardId path at {location or '<root>'} must be a typed object"
             )
-        if step.name not in node:
-            if step.marker == "?":
-                return
-            raise ValueError(
-                f"workspace CardId field {step.name!r} is required at "
-                f"{location or '<root>'}"
+        model_fields = type(value).model_fields
+        for name, field_plan in plan.fields.items():
+            if name not in model_fields:
+                raise ValueError(
+                    f"typed Workspace model {type(value).__name__} has no field {name!r}"
+                )
+            if field_plan.marker == "?" and name not in value.model_fields_set:
+                continue
+            field_value = getattr(value, name)
+            field_location = _child_location(location, name)
+            if field_value is None:
+                if field_plan.marker == "~":
+                    continue
+                raise ValueError(
+                    f"workspace CardId path {field_location} must not be null"
+                )
+            yield from _collect_card_id_values(
+                field_value, field_plan.child, field_location,
             )
-
-        value = node[step.name]
-        field_location = f"{location}.{step.name}" if location else step.name
-        if value is None:
-            if step.marker == "~":
-                return
-            raise ValueError(
-                f"workspace CardId path {field_location} must not be null"
-            )
-        yield from _walk_path(
-            value,
-            steps,
-            position + 1,
-            field_location,
-            _site_replacer(node, step.name),
-        )
         return
 
-    if isinstance(step, WorkspaceCardIdMappingValues):
-        if not isinstance(node, Mapping):
+    if plan.mapping_values is not None:
+        if not isinstance(value, Mapping):
             raise ValueError(
                 f"workspace CardId path {location} must be an object"
             )
-        for key, value in node.items():
+        for key, item in value.items():
             item_location = f"{location}[{key!r}]"
-            if value is None:
+            if item is None:
                 raise ValueError(
                     f"workspace CardId path value {item_location} must not be null"
                 )
-            yield from _walk_path(
-                value,
-                steps,
-                position + 1,
-                item_location,
-                _site_replacer(node, key),
+            yield from _collect_card_id_values(
+                item, plan.mapping_values, item_location,
             )
         return
 
-    if not isinstance(step, WorkspaceCardIdArrayItems):
-        raise TypeError(f"unknown Workspace CardId path step: {step!r}")
-    if not isinstance(node, list):
-        raise ValueError(f"workspace CardId path {location} must be an array")
-    for index, value in enumerate(node):
-        item_location = f"{location}[{index}]"
-        if value is None:
-            if step.nullable:
-                continue
+    if plan.array_items is not None:
+        if not isinstance(value, list):
             raise ValueError(
-                f"workspace CardId reference at {item_location} must not be null"
+                f"workspace CardId path {location} must be an array"
             )
-        yield from _walk_path(
-            value,
-            steps,
-            position + 1,
-            item_location,
-            _site_replacer(node, index),
+        for index, item in enumerate(value):
+            item_location = f"{location}[{index}]"
+            if item is None:
+                if plan.array_items_nullable:
+                    continue
+                raise ValueError(
+                    f"workspace CardId reference at {item_location} must not be null"
+                )
+            yield from _collect_card_id_values(
+                item, plan.array_items, item_location,
+            )
+        return
+
+    raise TypeError("empty Workspace CardId traversal plan")
+
+
+def _target_model_type(
+    source: BaseModel,
+    target_state: _IdentityState,
+) -> type[BaseModel]:
+    if target_state == "runtime":
+        if isinstance(
+            source,
+            (
+                ActiveWorkspaceDocument[RuntimeCardId],
+                ActiveWorkspaceDocument[ArchivedCardId],
+            ),
+        ):
+            return ActiveWorkspaceDocument[RuntimeCardId]
+        if isinstance(source, BoardsItem[RuntimeCardId] | BoardsItem[ArchivedCardId]):
+            return BoardsItem[RuntimeCardId]
+        if isinstance(
+            source,
+            LoadFailureFields[RuntimeCardId] | LoadFailureFields[ArchivedCardId],
+        ):
+            return LoadFailureFields[RuntimeCardId]
+        if isinstance(source, ReviewsEntry[RuntimeCardId] | ReviewsEntry[ArchivedCardId]):
+            return ReviewsEntry[RuntimeCardId]
+        if isinstance(source, SessionFields[RuntimeCardId] | SessionFields[ArchivedCardId]):
+            return SessionFields[RuntimeCardId]
+    else:
+        if isinstance(
+            source,
+            (
+                ActiveWorkspaceDocument[RuntimeCardId],
+                ActiveWorkspaceDocument[ArchivedCardId],
+            ),
+        ):
+            return ActiveWorkspaceDocument[ArchivedCardId]
+        if isinstance(source, BoardsItem[RuntimeCardId] | BoardsItem[ArchivedCardId]):
+            return BoardsItem[ArchivedCardId]
+        if isinstance(
+            source,
+            LoadFailureFields[RuntimeCardId] | LoadFailureFields[ArchivedCardId],
+        ):
+            return LoadFailureFields[ArchivedCardId]
+        if isinstance(source, ReviewsEntry[RuntimeCardId] | ReviewsEntry[ArchivedCardId]):
+            return ReviewsEntry[ArchivedCardId]
+        if isinstance(source, SessionFields[RuntimeCardId] | SessionFields[ArchivedCardId]):
+            return SessionFields[ArchivedCardId]
+
+    raise TypeError(
+        "Workspace CardId traversal reached an unowned model: "
+        f"{type(source).__name__}"
+    )
+
+
+def _rebuild_model(
+    source: BaseModel,
+    replacements: Mapping[str, object],
+    target_state: _IdentityState,
+    memo: dict[int, object],
+) -> BaseModel:
+    model_type = _target_model_type(source, target_state)
+    values: dict[str, object] = {}
+    for name in type(source).model_fields:
+        if name in replacements:
+            values[name] = replacements[name]
+        else:
+            values[name] = deepcopy(getattr(source, name), memo)
+
+    rebuilt = model_type.model_construct(
+        _fields_set=set(source.model_fields_set),
+        **values,
+    )
+    # Pydantic extras are deliberately copied as a separate channel. This
+    # preserves even an extra whose key shadows a generated ClassVar without
+    # allowing that extra to alter the model's validation metadata.
+    if source.__pydantic_extra__ is not None:
+        object.__setattr__(
+            rebuilt,
+            "__pydantic_extra__",
+            deepcopy(source.__pydantic_extra__, memo),
         )
+    return rebuilt
 
 
-def _workspace_card_id_sites(
-    data: Mapping[str, object],
-    contract: WorkspaceDocumentContract,
-) -> Iterator[_CardIdReferenceSite]:
-    for steps in _parsed_path_table(contract.card_id_reference_paths):
-        yield from _walk_path(data, steps, 0, "", None)
+def _transform_card_id_tree(
+    value: object,
+    plan: _PathPlan,
+    location: str,
+    transform: _CardIdTransform,
+    target_state: _IdentityState,
+    memo: dict[int, object],
+) -> object:
+    if plan.terminal:
+        return transform(value, location)
+
+    if plan.fields:
+        if not isinstance(value, BaseModel):
+            raise ValueError(
+                f"workspace CardId path at {location or '<root>'} must be a typed object"
+            )
+        model_fields = type(value).model_fields
+        replacements: dict[str, object] = {}
+        for name, field_plan in plan.fields.items():
+            if name not in model_fields:
+                raise ValueError(
+                    f"typed Workspace model {type(value).__name__} has no field {name!r}"
+                )
+            if field_plan.marker == "?" and name not in value.model_fields_set:
+                continue
+            field_value = getattr(value, name)
+            field_location = _child_location(location, name)
+            if field_value is None:
+                if field_plan.marker == "~":
+                    continue
+                raise ValueError(
+                    f"workspace CardId path {field_location} must not be null"
+                )
+            replacements[name] = _transform_card_id_tree(
+                field_value,
+                field_plan.child,
+                field_location,
+                transform,
+                target_state,
+                memo,
+            )
+        if not replacements:
+            return deepcopy(value, memo)
+        return _rebuild_model(value, replacements, target_state, memo)
+
+    if plan.mapping_values is not None:
+        if not isinstance(value, Mapping):
+            raise ValueError(
+                f"workspace CardId path {location} must be an object"
+            )
+        transformed: dict[str, object] = {}
+        for key, item in value.items():
+            item_location = f"{location}[{key!r}]"
+            if item is None:
+                raise ValueError(
+                    f"workspace CardId path value {item_location} must not be null"
+                )
+            transformed[key] = _transform_card_id_tree(
+                item,
+                plan.mapping_values,
+                item_location,
+                transform,
+                target_state,
+                memo,
+            )
+        return transformed
+
+    if plan.array_items is not None:
+        if not isinstance(value, list):
+            raise ValueError(
+                f"workspace CardId path {location} must be an array"
+            )
+        transformed_items: list[object] = []
+        for index, item in enumerate(value):
+            item_location = f"{location}[{index}]"
+            if item is None:
+                if plan.array_items_nullable:
+                    transformed_items.append(None)
+                    continue
+                raise ValueError(
+                    f"workspace CardId reference at {item_location} must not be null"
+                )
+            transformed_items.append(
+                _transform_card_id_tree(
+                    item,
+                    plan.array_items,
+                    item_location,
+                    transform,
+                    target_state,
+                    memo,
+                )
+            )
+        return transformed_items
+
+    raise TypeError("empty Workspace CardId traversal plan")
 
 
 def _numeric_card_id(value: object, location: str) -> int:
@@ -173,55 +371,11 @@ def _numeric_card_id(value: object, location: str) -> int:
 
 
 def _archived_public_id(value: object, location: str) -> UUID:
-    if not isinstance(value, str):
+    if not isinstance(value, UUID):
         raise ValueError(
-            f"archived Workspace card identity at {location} must be a UUID string"
+            f"archived Workspace card identity at {location} must be a UUID"
         )
-    try:
-        return UUID(value)
-    except ValueError as error:
-        raise ValueError(
-            f"archived Workspace card identity at {location} is invalid: {value!r}"
-        ) from error
-
-
-def _workspace_card_id_references_mapping(
-    data: Mapping[str, object],
-    *,
-    contract: WorkspaceDocumentContract,
-) -> tuple[int, ...]:
-    """Return every numeric CardId represented by the persisted path table."""
-    return tuple(
-        _numeric_card_id(site.value, site.location)
-        for site in _workspace_card_id_sites(data, contract)
-    )
-
-
-def _remap_workspace_card_ids_mapping(
-    data: _DocumentT,
-    source_database_id_to_public_id: Mapping[int, UUID],
-    target_public_id_to_database_id: Mapping[UUID, int],
-    *,
-    contract: WorkspaceDocumentContract,
-) -> _DocumentT:
-    """Rebind all persisted numeric CardIds through stable public identity."""
-    remapped = deepcopy(data)
-    for site in _workspace_card_id_sites(remapped, contract):
-        source_id = _numeric_card_id(site.value, site.location)
-        public_id = source_database_id_to_public_id.get(source_id)
-        if public_id is None:
-            raise ValueError(
-                f"workspace CardId {source_id} at {site.location} "
-                "has no archived identity"
-            )
-        target_id = target_public_id_to_database_id.get(public_id)
-        if target_id is None:
-            raise ValueError(
-                f"workspace card {public_id} referenced at {site.location} "
-                "is absent from the target tenant"
-            )
-        site.replace(target_id)
-    return remapped
+    return value
 
 
 class StaleWorkspaceCardReferenceError(ValueError):
@@ -265,69 +419,17 @@ class StaleWorkspaceCardReferenceError(ValueError):
         )
 
 
-def _archive_workspace_card_ids_mapping(
-    data: _DocumentT,
-    source_database_id_to_public_id: Mapping[int, UUID],
-    *,
-    contract: WorkspaceDocumentContract,
-) -> tuple[_DocumentT, tuple[UUID, ...]]:
-    """Replace runtime numeric CardIds with stable UUID strings in an archive."""
-    archived = deepcopy(data)
-    referenced: list[UUID] = []
-
-    for site in _workspace_card_id_sites(archived, contract):
-        source_id = _numeric_card_id(site.value, site.location)
-        stable_id = source_database_id_to_public_id.get(source_id)
-        if stable_id is None:
-            raise StaleWorkspaceCardReferenceError(
-                source_id, site.location, contract,
-            )
-        referenced.append(stable_id)
-        site.replace(str(stable_id))
-
-    return archived, tuple(dict.fromkeys(referenced))
-
-
-def _workspace_card_public_id_references_mapping(
-    data: Mapping[str, object],
-    *,
-    contract: WorkspaceDocumentContract,
-) -> tuple[UUID, ...]:
-    """Read stable card UUID references from every declared archive path."""
-    return tuple(
-        _archived_public_id(site.value, site.location)
-        for site in _workspace_card_id_sites(data, contract)
-    )
-
-
-def _restore_workspace_card_ids_mapping(
-    data: _DocumentT,
-    target_public_id_to_database_id: Mapping[UUID, int],
-    *,
-    contract: WorkspaceDocumentContract,
-) -> _DocumentT:
-    """Translate archived stable UUID strings into target tenant CardIds."""
-    restored = deepcopy(data)
-    for site in _workspace_card_id_sites(restored, contract):
-        stable_id = _archived_public_id(site.value, site.location)
-        target_id = target_public_id_to_database_id.get(stable_id)
-        if target_id is None:
-            raise ValueError(
-                f"workspace card {stable_id} referenced at {site.location} "
-                "is absent from the target tenant"
-            )
-        site.replace(target_id)
-    return restored
-
-
 def workspace_card_id_references(
     data: RuntimeWorkspaceDocument,
     *,
     contract: WorkspaceDocumentContract,
 ) -> tuple[int, ...]:
-    """Read numeric CardIds from a validated runtime Workspace document."""
-    return _workspace_card_id_references_mapping(
-        workspace_document_to_json_object(data), contract=contract,
+    """Return all numeric CardIds from a validated runtime Workspace model."""
+    return tuple(
+        _numeric_card_id(value, location)
+        for value, location in _collect_card_id_values(
+            data, _path_plan(contract), "",
+        )
     )
 
 
@@ -338,14 +440,24 @@ def remap_workspace_card_ids(
     *,
     contract: WorkspaceDocumentContract,
 ) -> RuntimeWorkspaceDocument:
-    """Rebind numeric CardIds while preserving the runtime document state."""
-    remapped = _remap_workspace_card_ids_mapping(
-        workspace_document_to_json_object(data),
-        source_database_id_to_public_id,
-        target_public_id_to_database_id,
-        contract=contract,
+    """Rebind numeric CardIds while preserving typed runtime identity state."""
+    def remap(value: object, location: str) -> object:
+        source_id = _numeric_card_id(value, location)
+        public_id = source_database_id_to_public_id.get(source_id)
+        if public_id is None:
+            raise ValueError(
+                f"workspace CardId {source_id} at {location} "
+                "has no archived identity"
+            )
+        target_id = target_public_id_to_database_id.get(public_id)
+        return _numeric_card_id(target_id, location)
+
+    transformed = _transform_card_id_tree(
+        data, _path_plan(contract), "", remap, "runtime", {},
     )
-    return decode_runtime_workspace_document(remapped)
+    if not isinstance(transformed, ActiveWorkspaceDocument[RuntimeCardId]):
+        raise TypeError("runtime Workspace transformation returned the wrong model")
+    return transformed
 
 
 def archive_workspace_card_ids(
@@ -355,12 +467,28 @@ def archive_workspace_card_ids(
     contract: WorkspaceDocumentContract,
 ) -> tuple[ArchivedWorkspaceDocument, tuple[UUID, ...]]:
     """Translate a runtime document into the archived UUID identity state."""
-    archived, referenced = _archive_workspace_card_ids_mapping(
-        workspace_document_to_json_object(data),
-        source_database_id_to_public_id,
-        contract=contract,
+    referenced: list[UUID] = []
+
+    def archive(value: object, location: str) -> object:
+        source_id = _numeric_card_id(value, location)
+        public_id = source_database_id_to_public_id.get(source_id)
+        if public_id is None:
+            raise StaleWorkspaceCardReferenceError(
+                source_id, location, contract,
+            )
+        if not isinstance(public_id, UUID):
+            raise TypeError(
+                f"archived identity for Workspace CardId {source_id} must be a UUID"
+            )
+        referenced.append(public_id)
+        return public_id
+
+    transformed = _transform_card_id_tree(
+        data, _path_plan(contract), "", archive, "archived", {},
     )
-    return decode_archived_workspace_document(archived), referenced
+    if not isinstance(transformed, ActiveWorkspaceDocument[ArchivedCardId]):
+        raise TypeError("archived Workspace transformation returned the wrong model")
+    return transformed, tuple(dict.fromkeys(referenced))
 
 
 def workspace_card_public_id_references(
@@ -368,9 +496,12 @@ def workspace_card_public_id_references(
     *,
     contract: WorkspaceDocumentContract,
 ) -> tuple[UUID, ...]:
-    """Read stable UUIDs from a validated archived Workspace document."""
-    return _workspace_card_public_id_references_mapping(
-        workspace_document_to_json_object(data), contract=contract,
+    """Read stable UUIDs from a validated archived Workspace model."""
+    return tuple(
+        _archived_public_id(value, location)
+        for value, location in _collect_card_id_values(
+            data, _path_plan(contract), "",
+        )
     )
 
 
@@ -380,10 +511,15 @@ def restore_workspace_card_ids(
     *,
     contract: WorkspaceDocumentContract,
 ) -> RuntimeWorkspaceDocument:
-    """Translate an archived document back into runtime numeric identities."""
-    restored = _restore_workspace_card_ids_mapping(
-        workspace_document_to_json_object(data),
-        target_public_id_to_database_id,
-        contract=contract,
+    """Translate an archived UUID document into runtime numeric identities."""
+    def restore(value: object, location: str) -> object:
+        public_id = _archived_public_id(value, location)
+        target_id = target_public_id_to_database_id.get(public_id)
+        return _numeric_card_id(target_id, location)
+
+    transformed = _transform_card_id_tree(
+        data, _path_plan(contract), "", restore, "runtime", {},
     )
-    return decode_runtime_workspace_document(restored)
+    if not isinstance(transformed, ActiveWorkspaceDocument[RuntimeCardId]):
+        raise TypeError("restored Workspace transformation returned the wrong model")
+    return transformed
