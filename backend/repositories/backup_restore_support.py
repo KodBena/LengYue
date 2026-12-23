@@ -11,7 +11,7 @@ from uuid import UUID
 
 from sqlalchemy import select, text
 
-from db.schema import card, card_source, game_source
+from db.schema import game_source
 from domain.backup_archive import PositionSnapshot
 from domain.normalizer import CanonicalPosition
 from repositories.backup_restore_transaction import RestoreTransactionSession
@@ -70,6 +70,3 @@ async def _library_id_map(session: RestoreTransactionSession, user_id: int) -> d
         .where(game_source.c.user_id == user_id)
     )).all()
     return {row.client_game_id: int(row.id) for row in rows}
-
-
-

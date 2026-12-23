@@ -1140,3 +1140,10 @@ After the direct-owner `UnitName` import correction, all required backend checks
 - `backend-tests` run [51313886482](https://github.com/KodBena/LengYue/actions/runs/51313886482): full SQLite behavioral suite passed, and PostgreSQL migration upgrade/downgrade passed.
 
 The subsequent commit that records this closeout changes only this worklog file; the verified backend source tree is unchanged. PR #704 remains draft and unmerged, pending independent review. The canonical generalized-defect tracker #703 remains open as institutional memory; only the concrete remediation is reviewable in PR #704.
+
+
+### 2026-12-23 — PR #704 review F1: remove stale support-module imports
+
+Removed the unused `card` and `card_source` imports from `backup_restore_support.py`; the only SQLAlchemy table object referenced by Python code in that module is `game_source`. The table names inside the parameterized SQL query are SQL text, not Python identifiers.
+
+**Two-question reflection:** (a) The general class is a stale dependency declaration after responsibility extraction. An import list should correspond exactly to the symbols the module actually names; static unused-import enforcement (for example, a linter with F401 enabled) would reject the residue mechanically. (b) The operational lapse was carrying the monolith's complete schema import list into the new shared-support owner rather than deriving imports from the extracted helpers' actual dependencies. This is a cleanup only; SQL, transaction behavior, and adapter contracts are unchanged.
