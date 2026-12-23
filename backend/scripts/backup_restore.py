@@ -80,7 +80,6 @@ def _archive_resource_summary(budget: BackupArchiveResourceBudget) -> str:
     )
 
 
-
 def _default_archive_path() -> Path:
     stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
     configured_directory = os.environ.get("LENGYUE_BACKUP_DIRECTORY")
@@ -90,7 +89,6 @@ def _default_archive_path() -> Path:
         else Path.home() / ".local" / "share" / "lengyue" / "backups"
     )
     return directory / f"lengyue-backup-{stamp}.zip"
-
 
 
 def _parser() -> argparse.ArgumentParser:

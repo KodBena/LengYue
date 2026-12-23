@@ -13,6 +13,8 @@ from uuid import UUID
 
 
 UnitName = Literal["cards", "library", "workspace", "analysis"]
+
+
 @dataclass(frozen=True, slots=True)
 class RecordAndMetadataArchiveUnitLayout:
     """A unit stored as one record index and one metadata record."""

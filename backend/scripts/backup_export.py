@@ -84,8 +84,6 @@ def _write_analysis_unit(
     return [index, *payload_entries]
 
 
-
-
 async def export_archive(
     destination: Path,
     username: str,
@@ -329,6 +327,5 @@ async def export_archive(
         await database.dispose()
         if temporary.exists():
             temporary.unlink()
-
 
 

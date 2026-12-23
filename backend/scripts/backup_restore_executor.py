@@ -96,8 +96,6 @@ def _verify_build_pair(
         )
 
 
-
-
 def _load_selected_units(
     archive: zipfile.ZipFile,
     manifest: BackupManifest,
@@ -179,7 +177,6 @@ def _load_selected_units(
         workspace=workspace,
         analysis=analysis,
     )
-
 
 
 async def restore_archive(

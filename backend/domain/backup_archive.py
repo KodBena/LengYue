@@ -22,12 +22,6 @@ from domain.json_types import JsonObject
 from domain.normalizer import CanonicalPosition
 from domain.workspace_schema_version import WorkspaceSchemaVersion
 
-
-PositiveWorkspaceSchemaVersion = Annotated[
-    WorkspaceSchemaVersion, Field(strict=True, ge=1),
-]
-
-
 from domain.backup_archive_layout import (
     ARCHIVE_LAYOUT,
     ArchiveLayoutContract,
@@ -35,6 +29,13 @@ from domain.backup_archive_layout import (
     RecordAndMetadataArchiveUnitLayout,
     UnitName,
 )
+
+
+PositiveWorkspaceSchemaVersion = Annotated[
+    WorkspaceSchemaVersion, Field(strict=True, ge=1),
+]
+
+
 
 
 class ArchiveModel(BaseModel):

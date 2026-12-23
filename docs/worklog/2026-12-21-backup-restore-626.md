@@ -1118,3 +1118,8 @@ Restore orchestration retained a call to `_selected_units`, which had originally
 The CLI-selection test still compares the selected-unit vocabulary with `get_args(UnitName)`. Moving selection ownership to `backup_unit_selection.py` removed the old import from its test, so the test now imports `UnitName` directly from `domain.backup_archive_layout`.
 
 **Two-question reflection:** (a) The generalized defect is a test whose assertion refers to a contract type without importing its owner; the same typed vocabulary must be used by implementation and witness rather than replaced with a copied list. (b) The operational lapse was deleting a type import based on the old consumer's import list without checking the test's remaining assertion body. This correction is a new commit.
+
+
+### 2026-12-23 — D/T7 source-format pass
+
+A final generated-source review normalized excess blank-line runs and moved the archive-layout import back into the archive model module's import block. This is a formatting/import-order cleanup only; it changes no behavior or contracts. Exact-head CI evidence must be read from the resulting head, not an earlier queued commit.
