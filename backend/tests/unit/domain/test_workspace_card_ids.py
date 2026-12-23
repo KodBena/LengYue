@@ -14,6 +14,7 @@ from uuid import uuid4
 import pytest
 
 from domain.workspace_card_ids import (
+    _compiled_path_plan,
     StaleWorkspaceCardReferenceError,
     archive_workspace_card_ids,
     remap_workspace_card_ids,
@@ -448,3 +449,19 @@ def test_typed_reconstruction_keeps_source_and_result_deeply_independent():
     assert workspace.boards[0].__pydantic_extra__["extraBoard"]["nested"][0]["values"] == [
         4, 5, 6,
     ]
+
+
+def test_compiled_path_plan_rejects_a_path_that_extends_a_card_id_leaf():
+    with pytest.raises(ValueError, match="continues beyond a declared CardId leaf"):
+        _compiled_path_plan((
+            "boards![]!.sourceCardId?",
+            "boards![]!.sourceCardId?.nested?",
+        ))
+
+
+def test_compiled_path_plan_rejects_model_and_mapping_shape_conflicts():
+    with pytest.raises(ValueError, match="incompatible model/container shapes"):
+        _compiled_path_plan((
+            "session!.reviews!.*?.queue![]!",
+            "session!.reviews!.special.queue![]!",
+        ))

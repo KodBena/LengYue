@@ -73,7 +73,15 @@ def _insert_path(
 ) -> None:
     node = root
     for step in steps:
+        if node.terminal:
+            raise ValueError(
+                "Workspace CardId path continues beyond a declared CardId leaf"
+            )
         if isinstance(step, WorkspaceCardIdField):
+            if node.mapping_values is not None or node.array_items is not None:
+                raise ValueError(
+                    "Workspace CardId path mixes incompatible model/container shapes"
+                )
             field_plan = node.fields.get(step.name)
             if field_plan is None:
                 field_plan = _FieldPlan(step.marker, _PathPlan())
@@ -84,10 +92,18 @@ def _insert_path(
                 )
             node = field_plan.child
         elif isinstance(step, WorkspaceCardIdMappingValues):
+            if node.fields or node.array_items is not None:
+                raise ValueError(
+                    "Workspace CardId path mixes incompatible model/container shapes"
+                )
             if node.mapping_values is None:
                 node.mapping_values = _PathPlan()
             node = node.mapping_values
         elif isinstance(step, WorkspaceCardIdArrayItems):
+            if node.fields or node.mapping_values is not None:
+                raise ValueError(
+                    "Workspace CardId path mixes incompatible model/container shapes"
+                )
             if node.array_items is None:
                 node.array_items = _PathPlan()
                 node.array_items_nullable = step.nullable
@@ -98,6 +114,10 @@ def _insert_path(
             raise TypeError(f"unknown Workspace CardId path step: {step!r}")
     if node.terminal:
         raise ValueError("duplicate Workspace CardId reference path")
+    if node.fields or node.mapping_values is not None or node.array_items is not None:
+        raise ValueError(
+            "Workspace CardId path terminates before an existing path branch"
+        )
     node.terminal = True
 
 
