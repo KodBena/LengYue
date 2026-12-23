@@ -1,5 +1,6 @@
 # Runtime verification for the canonical Workspace document contract and its
-# backup export consumer. This complements, and does not replace, backend-mypy.
+# backup export consumer. Test dependencies are pinned in requirements-dev.txt.
+# This complements, and does not replace, backend-mypy.
 name: backend-workspace-contract
 
 on:

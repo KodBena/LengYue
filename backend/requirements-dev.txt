@@ -1,3 +1,5 @@
 # Development dependencies for backend type-checking and linting.
 # Install with: pip install -r requirements-dev.txt
 mypy==1.18.2
+pytest==9.2.0
+pytest-asyncio==1.5.0
