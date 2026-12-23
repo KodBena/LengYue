@@ -1,0 +1,72 @@
+# Backend type-checking gate for the new backup/restore modules.
+# Runs mypy --strict on the PR's new Python modules to catch signature
+# and type-contract defects before review.
+name: backend-mypy
+
+on:
+  pull_request:
+    paths:
+      - 'backend/domain/backup_*.py'
+      - 'backend/domain/workspace_*.py'
+      - 'backend/domain/card_source.py'
+      - 'backend/scripts/backup_*.py'
+      - 'backend/scripts/read_workspace_schema_version.py'
+      - 'backend/repositories/backup_*.py'
+      - 'backend/repositories/normalized_position_repository.py'
+      - 'backend/repositories/workspace_document_contract_repository.py'
+      - 'backend/mypy.ini'
+      - 'backend/requirements-dev.txt'
+      - '.github/workflows/backend-mypy.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'backend/domain/backup_*.py'
+      - 'backend/domain/workspace_*.py'
+      - 'backend/domain/card_source.py'
+      - 'backend/scripts/backup_*.py'
+      - 'backend/scripts/read_workspace_schema_version.py'
+      - 'backend/repositories/backup_*.py'
+      - 'backend/repositories/normalized_position_repository.py'
+      - 'backend/repositories/workspace_document_contract_repository.py'
+      - 'backend/mypy.ini'
+      - 'backend/requirements-dev.txt'
+      - '.github/workflows/backend-mypy.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  mypy-strict:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+      - name: Install dependencies
+        run: |
+          pip install --upgrade pip
+          pip install -r requirements.txt
+          pip install -r requirements-dev.txt
+      - name: Run mypy --strict on new backup/restore modules
+        run: |
+          mypy --strict --config-file mypy.ini \
+            domain/backup_archive.py \
+            domain/backup_resource_budget.py \
+            domain/backup_restore.py \
+            domain/card_source.py \
+            domain/workspace_schema_version.py \
+            domain/workspace_card_ids.py \
+            domain/workspace_document_contract.py \
+            scripts/backup_archive_io.py \
+            scripts/backup_restore.py \
+            scripts/read_workspace_schema_version.py \
+            repositories/backup_export_repository.py \
+            repositories/backup_restore_repository.py \
+            repositories/normalized_position_repository.py \
+            repositories/workspace_document_contract_repository.py
