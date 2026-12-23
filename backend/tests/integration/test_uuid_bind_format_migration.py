@@ -50,7 +50,15 @@ from alembic.config import Config
 from alembic.migration import MigrationContext
 from alembic.operations import Operations
 
-from db.schema import card, card_source, game_source, metadata, normalized_position, users
+from db.schema import (
+    analysis_bundles,
+    card,
+    card_source,
+    game_source,
+    metadata,
+    normalized_position,
+    users,
+)
 from domain.auth import UserId
 from domain.errors import CardNotFoundError
 from repositories.lineage_repository import LineageRepository
@@ -68,6 +76,20 @@ def _alembic_config(uri: str) -> Config:
     cfg.set_main_option("script_location", os.path.join(BACKEND_ROOT, "alembic"))
     cfg.set_main_option("sqlalchemy.url", uri)
     return cfg
+
+
+def test_batch_recreated_tables_have_no_unreflected_sqlite_table_options():
+    """Pin the SQLite table options SQLAlchemy reflection cannot preserve."""
+    for table in (card, game_source, analysis_bundles):
+        sqlite_options = table.dialect_options["sqlite"]
+        assert sqlite_options["autoincrement"] is False, (
+            f"{table.name} uses sqlite_autoincrement; batch recreation needs "
+            "an explicit copy_from definition"
+        )
+        assert sqlite_options["with_rowid"] is True, (
+            f"{table.name} disables rowid; batch recreation needs an explicit "
+            "copy_from definition"
+        )
 
 
 @pytest.fixture
@@ -91,7 +113,7 @@ def temp_db_uri(tmp_path):
 
 
 def _strip_0004_schema(connection: Connection) -> None:
-    """Recreate the predecessor schema without requiring SQLite 3.35 DROP COLUMN."""
+    """Rebuild the predecessor without relying on native SQLite DROP COLUMN."""
     operations = Operations(MigrationContext.configure(connection))
     operations.drop_index(
         "uniq_game_source_user_display_ordinal",
@@ -103,6 +125,9 @@ def _strip_0004_schema(connection: Connection) -> None:
     )
     operations.drop_index("ix_card_public_id", table_name="card")
 
+    # "always" pins fixture setup to table recreation. The production
+    # migration's "auto" also selects recreation for these SQLite
+    # alter/drop operations, independent of native DROP COLUMN support.
     with operations.batch_alter_table("game_source", recreate="always") as batch:
         batch.alter_column(
             "client_game_id",
@@ -121,9 +146,11 @@ async def _build_pre_0004_db_with_one_card(uri: str) -> int:
     """
     `metadata.create_all` (head shape), then reconstruct the 0003
     predecessor: remove the three columns added by 0004 and restore
-    `game_source.client_game_id` to nullable. Batch operations keep the
-    fixture compatible with SQLite versions before 3.35. The subsequent
-    seed and `alembic upgrade` exercise all four 0004 backfills and
+    `game_source.client_game_id` to nullable. The forced batch
+    recreation avoids relying on SQLite's native DROP COLUMN support;
+    the production migration's `recreate="auto"` takes the same
+    rebuild path for these operations on SQLite. The subsequent seed
+    and `alembic upgrade` exercise all four 0004 backfills and
     nullability transitions. Returns the seeded card's internal id.
     """
     engine = create_async_engine(uri)

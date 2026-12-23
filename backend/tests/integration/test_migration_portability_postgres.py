@@ -1,4 +1,4 @@
-"""PostgreSQL witness for the dialect-portable Alembic migration chain."""
+"""PostgreSQL witness for Alembic revisions 0004 and 0005."""
 from __future__ import annotations
 
 import asyncio
@@ -7,7 +7,7 @@ from uuid import UUID
 
 import pytest
 from sqlalchemy import inspect, insert, text
-from sqlalchemy.engine import Connection
+from sqlalchemy.engine import Connection, make_url
 from sqlalchemy.ext.asyncio import create_async_engine
 
 from alembic import command
@@ -32,6 +32,18 @@ def _alembic_config(uri: str) -> Config:
     cfg.set_main_option("script_location", os.path.join(backend_root, "alembic"))
     cfg.set_main_option("sqlalchemy.url", uri)
     return cfg
+
+
+def _require_dedicated_test_database(uri: str) -> None:
+    """Refuse the schema-destructive witness unless the DB is named for tests."""
+    database = make_url(uri).database
+    if database != "lengyue_test":
+        raise RuntimeError(
+            "The PostgreSQL migration witness drops and recreates the public "
+            "schema; POSTGRES_TEST_DATABASE_URI must target the dedicated "
+            "'lengyue_test' database (received database name "
+            f"{database!r})."
+        )
 
 
 def _pre_0004_schema(connection: Connection) -> None:
@@ -60,10 +72,11 @@ def _schema_state(connection: Connection) -> tuple[dict[str, bool], dict[str, bo
     return card_nullable, source_nullable, card_indexes, source_indexes
 
 
-async def test_postgresql_revision_0004_upgrade_and_full_downgrade_preserve_schema_and_rows():
+async def test_postgresql_revisions_0004_and_0005_upgrade_and_full_downgrade_preserve_schema_and_rows():
     """Exercise native PostgreSQL transitions and every downgrade to baseline."""
     assert POSTGRES_TEST_DATABASE_URI is not None
     uri = POSTGRES_TEST_DATABASE_URI
+    _require_dedicated_test_database(uri)
 
     import core.config
 
@@ -72,6 +85,8 @@ async def test_postgresql_revision_0004_upgrade_and_full_downgrade_preserve_sche
     engine = create_async_engine(uri)
     try:
         async with engine.begin() as conn:
+            # The name guard above is mandatory: this test intentionally
+            # destroys and reconstructs the isolated test database schema.
             await conn.execute(text("DROP SCHEMA public CASCADE"))
             await conn.execute(text("CREATE SCHEMA public"))
             await conn.run_sync(metadata.create_all)

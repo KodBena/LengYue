@@ -316,23 +316,39 @@ def downgrade() -> None:
     resurrect which rows were originally NULL (there's no honest way
     to know, and no consumer depends on it).
     """
-    op.drop_index("uniq_game_source_user_display_ordinal", table_name="game_source")
-    op.drop_index("ix_card_public_id", table_name="card")
-    op.drop_index("uniq_card_user_display_ordinal", table_name="card")
+    if _index_present("game_source", "uniq_game_source_user_display_ordinal"):
+        op.drop_index(
+            "uniq_game_source_user_display_ordinal",
+            table_name="game_source",
+        )
+    if _index_present("card", "ix_card_public_id"):
+        op.drop_index("ix_card_public_id", table_name="card")
+    if _index_present("card", "uniq_card_user_display_ordinal"):
+        op.drop_index("uniq_card_user_display_ordinal", table_name="card")
 
     game_source_nullability_changes: tuple[_ColumnNullabilityChange, ...] = ()
     if _is_not_null("game_source", "client_game_id"):
         game_source_nullability_changes = (_ColumnNullabilityChange(
             "client_game_id", sa.Uuid(), existing_nullable=False, nullable=True,
         ),)
+    game_source_columns_to_drop = tuple(
+        column
+        for column in ("display_ordinal",)
+        if _column_present("game_source", column)
+    )
     _apply_table_changes(
         "game_source",
         nullability_changes=game_source_nullability_changes,
-        dropped_columns=("display_ordinal",),
+        dropped_columns=game_source_columns_to_drop,
+    )
+    card_columns_to_drop = tuple(
+        column
+        for column in ("public_id", "display_ordinal")
+        if _column_present("card", column)
     )
     _apply_table_changes(
         "card",
-        dropped_columns=("public_id", "display_ordinal"),
+        dropped_columns=card_columns_to_drop,
     )
 
     op.execute(text("DELETE FROM user_display_counters"))

@@ -88,3 +88,36 @@ until the stacked correction is merged into the #676 feature branch and its
 verification is repeated on the integrated exact head. SQLite minimum-version
 coverage remains an explicit open surface; PostgreSQL verification currently
 covers version 16.16 only.
+
+
+### PR #702 review remediation — 2026-12-23
+
+Review comment [7986244112](https://github.com/KodBena/LengYue/pull/702#issuecomment-7986244112):
+
+- Corrected the 0002/0003 and SQLite witness comments: Alembic batch mode
+  recreates SQLite tables for these DROP/ALTER operations independent of the
+  runtime's native DROP COLUMN support. Executing on the oldest supported
+  SQLite runtime remains an explicit, unverified coverage item.
+- Made 0004 downgrade removal presence-aware for each added index and column;
+  the batch helper is not entered for absent columns.
+- Added an executable metadata assertion that the batch-recreated
+  `card`, `game_source`, and `analysis_bundles` tables do not opt into
+  SQLite `AUTOINCREMENT` or `WITHOUT ROWID`. A future use of either option
+  now fails the witness until an explicit `copy_from` strategy is supplied.
+- Guarded the PostgreSQL witness's destructive schema reset: its configured
+  database must be named `lengyue_test`. Renamed the witness to disclose that
+  it traverses revisions 0004 and 0005.
+- Added per-ref workflow concurrency without cancelling an already-running
+  conformance run.
+- Historical revision files are intentionally edited in place. Alembic tracks
+  revision identifiers, not file hashes: an already-stamped database does not
+  replay a revised upgrade body. The 0004 upgrade correction applies to
+  databases that have not yet stamped 0004; revised downgrade bodies are used
+  when a database later downgrades across those revisions. No automatic
+  reconciliation of already-stamped schemas is claimed.
+
+The review's remaining coverage boundary is retained explicitly: CI does not
+yet execute the full backend behavioral suite on PostgreSQL, and the oldest
+supported SQLite runtime is not yet a CI execution target. The PostgreSQL
+migration witness is destructive by design but now refuses any database name
+other than the dedicated test database.
