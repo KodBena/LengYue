@@ -154,30 +154,6 @@ def _parser() -> argparse.ArgumentParser:
 
 def main() -> None:
     args = _parser().parse_args()
-    if args.command == "export":
-        destination = args.archive or _default_archive_path()
-        asyncio.run(export_archive(
-            destination, args.username, _selected_units(args.unit),
-        ))
-        return
-    if args.command == "restore":
-        asyncio.run(restore_archive(
-            args.archive, args.username, args.unit,
-            allow_unverified_code=args.allow_unverified_code,
-            allow_detached_library_roots=args.allow_detached_library_roots,
-        ))
-        return
-    resource_budget = _archive_resource_budget()
-    preflight_archive_directory(args.archive, budget=resource_budget)
-    with zipfile.ZipFile(args.archive, mode="r") as archive:
-        manifest = verify_archive(archive, budget=resource_budget)
-        print(manifest.model_dump_json(indent=2))
-
-
-
-
-def main() -> None:
-    args = _parser().parse_args()
     resource_budget = _archive_resource_budget()
     if args.command == "export":
         destination = args.archive or _default_archive_path()

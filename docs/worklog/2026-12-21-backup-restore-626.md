@@ -1064,3 +1064,10 @@ The D/T5 regression now calls the restore executor directly and injects its immu
 **Contract preserved:** documented CLI commands and flags remain unchanged; archive layout, manifest fields, resource ceilings, source-build matching, domain validation, Library-root preflights, stable Workspace IDs, and transaction ordering are retained. The export path still verifies the completed archive before atomic publication; restore still preflights archive metadata before opening the target database.
 
 **Verification:** not run locally; the session has no functioning GitHub DNS route for shell commands. CI on the exact new PR head remains the required test and strict-mypy witness. No result is claimed here.
+
+
+### 2026-12-23 — D/T7 source-inspection correction: unique CLI entrypoint
+
+The generated CLI retained the original `main()` along with the new dispatcher, so the latter shadowed the former in the module namespace. The duplicate was removed; exactly one CLI `main()` remains.
+
+**Two-question reflection:** (a) The generalized class is duplicate definitions shadowing an intended authority in a Python module namespace. Python does not provide a nominal type that prohibits two declarations with the same module-level name; the structural constraint is one CLI dispatcher definition, with an AST/static source check as the mechanical guard if this is to be made a repository-wide invariant. (b) The operational lapse was slicing the parser through the `if __name__ == "__main__"` sentinel rather than stopping before the original `main()` definition, followed by not checking duplicate top-level definitions before committing. The correction is a new commit; the prior commit remains intact.
