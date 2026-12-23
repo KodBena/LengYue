@@ -16,7 +16,7 @@ from sqlalchemy import insert, select
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-import repositories.backup_restore_repository as backup_restore_repository
+import repositories.backup_restore_cards as backup_restore_cards
 from core.database import Database
 from db.schema import card, card_source, documents, game_source, metadata, users
 from domain.backup_archive import (
@@ -631,7 +631,7 @@ async def test_restore_snapshot_rejects_cross_tenant_dependant_created_after_pre
             await seed_session.commit()
 
         original_preflight = (
-            backup_restore_repository._reject_cross_tenant_card_dependants
+            backup_restore_cards._reject_cross_tenant_card_dependants
         )
 
         async def create_cross_tenant_dependant_after_preflight(
@@ -656,7 +656,7 @@ async def test_restore_snapshot_rejects_cross_tenant_dependant_created_after_pre
                 await writer_session.commit()
 
         monkeypatch.setattr(
-            backup_restore_repository,
+            backup_restore_cards,
             "_reject_cross_tenant_card_dependants",
             create_cross_tenant_dependant_after_preflight,
         )

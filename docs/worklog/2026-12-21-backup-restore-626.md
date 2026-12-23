@@ -1071,3 +1071,22 @@ The D/T5 regression now calls the restore executor directly and injects its immu
 The generated CLI retained the original `main()` along with the new dispatcher, so the latter shadowed the former in the module namespace. The duplicate was removed; exactly one CLI `main()` remains.
 
 **Two-question reflection:** (a) The generalized class is duplicate definitions shadowing an intended authority in a Python module namespace. Python does not provide a nominal type that prohibits two declarations with the same module-level name; the structural constraint is one CLI dispatcher definition, with an AST/static source check as the mechanical guard if this is to be made a repository-wide invariant. (b) The operational lapse was slicing the parser through the `if __name__ == "__main__"` sentinel rather than stopping before the original `main()` definition, followed by not checking duplicate top-level definitions before committing. The correction is a new commit; the prior commit remains intact.
+
+
+### 2026-12-23 — D/T7 step 3: separate restore transaction, policy, and unit adapter owners
+
+The 679-line `repositories/backup_restore_repository.py` is now an import-only compatibility facade. Implementation ownership has moved into:
+
+- `backup_restore_transaction.py`: the `RestoreTransactionSession` NewType and `restore_transaction()` snapshot capability.
+- `backup_restore_roots.py`: Library-root policy, candidate/disposition/plan types, exact-plan assertions, existing-root projection, and both target preflights.
+- `backup_restore_support.py`: position resolution, cross-tenant dependant refusal, and the tenant Library identity map shared by adapters.
+- `backup_restore_cards.py`: Cards replacement, Workspace CardId preservation/remapping during Cards-only restore, lineage/tag recreation, and Cards display-counter restoration.
+- `backup_restore_library.py`: Library replacement and the closed preserve-existing-Cards / replace-Cards mode handling.
+- `backup_restore_workspace.py`: Workspace document replacement and stable-UUID-to-target-CardId translation.
+- `backup_restore_analysis.py`: opaque Analysis payload persistence.
+
+The restore executor now imports each implementation from its owner module rather than through the compatibility facade. Public imports used by existing adapter callers and integration tests remain available from `backup_restore_repository.py`. The concurrency regression now patches the actual Cards adapter's cross-tenant preflight helper, not a facade attribute.
+
+**Typed invariant preservation:** every destructive unit adapter continues to require `ValidatedArchiveUnits`; Cards still requires `LibraryRootRestorePlan`; Library still requires `LibraryRestoreCardMode`; all adapters require `RestoreTransactionSession`. The facade does not accept unvalidated inputs or add a second policy authority.
+
+**Verification:** this commit has not been run locally. Exact-head backend pytest and strict-mypy CI remain mandatory. No passing result is claimed.

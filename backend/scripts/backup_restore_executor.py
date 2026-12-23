@@ -33,7 +33,7 @@ from domain.backup_restore import (
     LoadedWorkspaceUnit,
     validate_archive_units,
 )
-from repositories.backup_restore_repository import (
+from repositories.backup_restore_roots import (
     LibraryRestoreCardMode,
     LibraryRootRestorePolicy,
     PreserveExistingCards,
@@ -42,12 +42,12 @@ from repositories.backup_restore_repository import (
     build_library_root_restore_plan,
     preflight_archived_library_roots,
     preflight_existing_library_roots,
-    restore_analysis,
-    restore_cards,
-    restore_library,
-    restore_transaction,
-    restore_workspace,
 )
+from repositories.backup_restore_transaction import restore_transaction
+from repositories.backup_restore_cards import restore_cards
+from repositories.backup_restore_library import restore_library
+from repositories.backup_restore_workspace import restore_workspace
+from repositories.backup_restore_analysis import restore_analysis
 from repositories.workspace_document_contract_repository import (
     load_workspace_document_contract,
 )
