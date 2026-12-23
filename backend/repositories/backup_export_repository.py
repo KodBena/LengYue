@@ -30,8 +30,8 @@ from db.schema import (
     user_display_counters,
 )
 from domain.backup_resource_budget import BackupArchiveResourceBudget
+from domain.backup_archive_layout import ARCHIVE_LAYOUT
 from domain.backup_archive import (
-    ARCHIVE_LAYOUT,
     AnalysisBundleSnapshot,
     AlembicSchemaIdentity,
     BackendSchemaIdentity,

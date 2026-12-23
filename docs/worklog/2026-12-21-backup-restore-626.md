@@ -1025,3 +1025,18 @@ The earlier "Verification pending" entries above are preserved as contemporaneou
 
 **Required delivery:** split by responsibility and adapter ownership; preserve the CLI invocation `python scripts/backup_restore.py {export,inspect,restore}`; keep stable adapter imports via an explicit thin facade only where current consumers require it; update tests to import/patch the actual owner; retain existing behavior and all resource/validation/transaction invariants. Verification is not claimed until exact-head CI evidence is inspected. Local shell access to GitHub remains unavailable due DNS failure, so this session cannot run local pytest or mypy.
 
+
+
+### 2026-12-23 — D/T7 step 1: archive format and I/O responsibility owners
+
+The archive representation now has distinct module owners:
+
+- `domain/backup_archive_layout.py` owns `UnitName`, the layout value types, and the single `ARCHIVE_LAYOUT` contract. `domain/backup_archive.py` retains semantic record/manifest models and imports/re-exports the layout names for existing callers; `AnalysisBundleSnapshot` continues to validate its path against the same singleton contract.
+- `scripts/backup_archive_provenance.py` owns producer Git/Docker identity and Workspace source-version discovery.
+- `scripts/backup_archive_writer.py` owns the per-archive write-budget capability and entry serialization/write operations.
+- `scripts/backup_archive_reader.py` owns bounded central-directory preflight, manifest/entry/checksum verification, typed JSONL reading, and included-unit projection.
+- `scripts/backup_archive_io.py` is reduced to an import-only compatibility facade; it contains no implementation or policy.
+
+`repositories/backup_export_repository.py` now imports `ARCHIVE_LAYOUT` from its owning module directly. The old facade preserves current CLI/test imports in this first, independently reviewable extraction commit. No archive bytes, schema fields, budgets, or validation rules are intentionally changed.
+
+**Verification:** this commit has not been run locally. Shell access to GitHub remains blocked by DNS in this session. The source change is limited to moving definitions and updating the domain import; the existing facade keeps current callers resolvable until the next extraction step. Exact-head CI is required before claiming verification.
