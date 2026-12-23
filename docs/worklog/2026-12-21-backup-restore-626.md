@@ -12,6 +12,8 @@
 
 **D/T4 historical closeout:** completed and merged through [PR #690](https://github.com/KodBena/LengYue/pull/690) on 2026-12-23 (merge commit `5bccf03cb01b2012bd6cd861b5d5fd36b742aac6`). D/T4 is not an outstanding resume item; its detailed correction and final verification record is retained below under the D/T4 headings.
 
+**Historical status note:** the PR #676 status paragraph immediately below is the original investigation snapshot and is preserved as written. Its open-state references for D/T4 and D/T5 are superseded by the later D/T4 and D/T5 closeout entries; D/T4 merged via PR #690, and D/T5 merged via PR #694. The current D/T7 state is tracked in the checkpoint above.
+
 PR #676 implements issue #626's tenant-scoped, versioned backup/restore contract over Cards, Library, Workspace documents, and Analysis bundles. Delivery remains subsection-by-subsection against the PR review concordance. **Sections A, B1, B2, B3, B4, B5, B6, B7, and C1–C6 are maintainer-verified. C6/S6 is verified at correction commit `02a8d7017fab2dc71b941a052f879c7751af9190`; the focused and full backend test runs returned to the established baseline of 1 xfail and 4 warnings, with no new failures. D/T1 is maintainer-verified at `96b30714d349ba929a9a554d269652a1889512c2`; the focused selector test and full backend suite passed. Exact counts and warning details were not supplied. D/T2 and D/T6 are satisfied by the C6 implementation and verification. D/T3 is implemented on the PR branch and awaits focused/full backend verification; D/T4, D/T5, D/T7, and E–G remain open.
 
 **C5 implementation commit:** `1bb0e10aae557533960ab3f66ebeafa1fea54f64` (`fix(backup): centralize workspace schema version parsing`), a fast-forward child of `7aa0f26fc4c95c977ecae0892583448a6eb52bb1`.
@@ -1170,3 +1172,22 @@ Removed the unused `card` and `card_source` imports from `backup_restore_support
 **F8 — source formatting.** Removed excess trailing blank lines from the eight modules named by the review. No behavior changes.
 
 **F7 — independent CI confirmation from this session.** The reviewer could not query GitHub CI, but the backend workflow records were independently retrieved: at code head `3fbc4c7da3e4ba5a8fc068cd8381c18c2f349f76`, strict mypy passed and the full SQLite backend suite plus PostgreSQL migration upgrade/downgrade passed. The intervening commit `7b4bf093f9d527f4dab513534d9a31d0351d6c7c` changed only this worklog. This review-correction commit changes backend source again, so fresh exact-head CI is required before merge.
+
+
+### 2026-12-23 — PR #704 review closeout
+
+**Review disposition:**
+
+- **F1 — fixed:** removed unused `card` and `card_source` imports from `backup_restore_support.py`.
+- **F2 — addressed:** promoted the helpers used across restore adapter modules to public, explicitly exported owner-module APIs. Their typed signatures and runtime behavior are unchanged; no private-name-as-interface convention remains for these cross-module contracts.
+- **F3 — addressed:** marked the three deliberate legacy layout-type re-exports with same-name explicit aliases so strict type checkers recognize them.
+- **F4 — rejected as a defect; documentation added:** the archive-I/O facade is intentionally a curated supported API. Re-exporting the old monolith's ZIP implementation constants, private validator, and TypeVar would re-expose implementation details rather than preserve a supported contract. Its docstring now states this boundary explicitly.
+- **F5 — corrected disposition:** PR #690 was already merged on 2026-12-23, merge commit `5bccf03cb01b2012bd6cd861b5d5fd36b742aac6`. There is no outstanding D/T4 resume target. The D/T4 historical closeout pointer is now adjacent to D/T7, and the original status snapshot is explicitly labelled as historical.
+- **F6 — documentation added:** the CLI module docstring distinguishes import availability of the orchestration names from call-signature compatibility. Direct Python callers must pass `repository_root` and `resource_budget`; the CLI dispatcher supplies configured defaults.
+- **F7 — independently verified:** on review-corrected source head `9cd4b76f7f1e94fb146f92b58282ca840d7b8c2e`, all three required GitHub jobs passed: [backend-mypy run 51390956052](https://github.com/KodBena/LengYue/actions/runs/51390956052), [full SQLite backend + PostgreSQL migrations run 51390955921](https://github.com/KodBena/LengYue/actions/runs/51390955921). The workflow results were retrieved directly, not inferred from prior runs.
+- **F8 — fixed:** removed excess trailing blank lines from the eight modules named by the review.
+- **F9 — accepted:** the positive review of the extraction and the recorded corrective history is retained.
+
+**Two-question reflection for F1:** (a) General class: stale dependencies left behind after responsibility extraction. An import list should contain exactly the symbols named by the module; unused-import linting is the mechanical guard. (b) Operational lapse: carrying a monolith import list into the extracted owner without recalculating the extracted functions' actual dependencies.
+
+**Verification boundary:** the latest reviewed backend source head is `9cd4b76f7f1e94fb146f92b58282ca840d7b8c2e`. This addendum is documentation-only; no backend source changes follow that verified head. PR #704 is ready for merge. Its target remains `feat/626-versioned-backup-restore-pr`, and the merge must preserve the branch's append-only commit history.
