@@ -927,3 +927,17 @@ The benchmark module header now documents the package-module invocation used by 
 ### 2026-12-23 — D/T4 nested benchmark workload calibrated for CI
 
 The 2,000-board / 12-node nested fixture did not complete its benchmark step within the observed CI window. The benchmark workload is reduced to 1,000 boards × 8 nodes per board while retaining nested node/property/move/delta/analysis records, stones, analysis ranges, engine sessions, review CardId references, and unknown JSON extensions. The three-round median, same-input comparison, and exact output-equivalence assertion remain unchanged. The benchmark reports its actual byte size; it is a reproducible medium-scale throughput comparison, not a claim about a fixed 9 MB fixture. The earlier uncompleted run is not used as performance evidence.
+
+
+### 2026-12-23 — D/T4 full-scale nested benchmark completed; interim pending note superseded
+
+The earlier note that the 2,000-board nested benchmark had not completed within the observed CI window was an interim status, not a result. The full-scale job subsequently completed successfully at [backend-workspace-contract run 51258338028](https://github.com/KodBena/LengYue/actions/runs/51258338028):
+
+- Input: **2,000 boards**, 12 nested game-tree nodes per board, and **13,519,653 serialized bytes**.
+- Previous JSON projection / deep-copy / path-walk / decode pipeline: **21.520731 s median process CPU** across three rounds.
+- Typed model traversal / reconstruction pipeline: **12.188339 s median process CPU** across three rounds.
+- Relative improvement: **1.766×**.
+- Final persisted JSON output: **exactly equivalent**.
+- Focused backend contract, decoder, generation, and backup-export tests: **50 passed in 0.39 s**.
+
+The transformation code at the measured head is unchanged in the current branch; subsequent benchmark-only changes calibrate the recurring CI workload to 1,000 boards × 8 nodes to keep routine PR feedback bounded. The full-scale 2,000-board measurement above remains the representative performance evidence. The incomplete run and first flat-string result are not treated as evidence.
