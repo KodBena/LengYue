@@ -1090,3 +1090,10 @@ The restore executor now imports each implementation from its owner module rathe
 **Typed invariant preservation:** every destructive unit adapter continues to require `ValidatedArchiveUnits`; Cards still requires `LibraryRootRestorePlan`; Library still requires `LibraryRestoreCardMode`; all adapters require `RestoreTransactionSession`. The facade does not accept unvalidated inputs or add a second policy authority.
 
 **Verification:** this commit has not been run locally. Exact-head backend pytest and strict-mypy CI remain mandatory. No passing result is claimed.
+
+
+### 2026-12-23 — D/T7 source-inspection correction: extraction imports
+
+The adapter import audit found two missing annotation imports: `UUID` for the shared Library identity-map return type, and `WorkspaceDocumentSnapshot` for the Workspace adapter's typed remapping collection.
+
+**Two-question reflection:** (a) The generalized defect is a module boundary that references a domain type without importing its owner. Python's static type checker makes unresolved names and annotation incompatibilities visible; the module signature must import the actual owning type rather than duplicate or erase it. (b) The operational lapse was reviewing the generated adapters' import lists without checking every retained annotation and symbol reference in the full function bodies. These are added as a new corrective commit; no existing commit was rewritten.

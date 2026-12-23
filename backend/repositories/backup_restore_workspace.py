@@ -10,6 +10,7 @@ from __future__ import annotations
 from sqlalchemy import delete, insert, select
 
 from db.schema import card, documents
+from domain.backup_archive import WorkspaceDocumentSnapshot
 from domain.backup_restore import ValidatedArchiveUnits
 from domain.json_types import JsonObject
 from domain.workspace_document_contract import (

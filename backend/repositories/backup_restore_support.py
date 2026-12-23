@@ -7,6 +7,8 @@ License: Public Domain (The Unlicense)
 """
 from __future__ import annotations
 
+from uuid import UUID
+
 from sqlalchemy import select, text
 
 from db.schema import card, card_source, game_source
