@@ -13,11 +13,6 @@ from uuid import UUID
 
 
 UnitName = Literal["cards", "library", "workspace", "analysis"]
-PositiveWorkspaceSchemaVersion = Annotated[
-    WorkspaceSchemaVersion, Field(strict=True, ge=1),
-]
-
-
 @dataclass(frozen=True, slots=True)
 class RecordAndMetadataArchiveUnitLayout:
     """A unit stored as one record index and one metadata record."""

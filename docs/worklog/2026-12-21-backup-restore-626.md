@@ -1040,3 +1040,10 @@ The archive representation now has distinct module owners:
 `repositories/backup_export_repository.py` now imports `ARCHIVE_LAYOUT` from its owning module directly. The old facade preserves current CLI/test imports in this first, independently reviewable extraction commit. No archive bytes, schema fields, budgets, or validation rules are intentionally changed.
 
 **Verification:** this commit has not been run locally. Shell access to GitHub remains blocked by DNS in this session. The source change is limited to moving definitions and updating the domain import; the existing facade keeps current callers resolvable until the next extraction step. Exact-head CI is required before claiming verification.
+
+
+### 2026-12-23 — D/T7 source-inspection correction
+
+The first archive-layout extraction commit copied `PositiveWorkspaceSchemaVersion` into `backup_archive_layout.py` along with the layout block. That alias belongs only to `backup_archive.py`'s manifest/model contract; the new layout module must own only `UnitName` and the ZIP path-layout types.
+
+**Two-question reflection:** (a) The class is cross-boundary type misplacement/duplication during module extraction. One canonical owner per type, plus strict module imports and mypy's undefined-name checks, makes the invalid dependency visible; `PositiveWorkspaceSchemaVersion` remains in the archive-model owner. (b) The operational lapse was not reviewing the complete generated module after the source-slice transformation before considering the extraction complete. The correction is a separate append-only commit; the prior commit is retained.
