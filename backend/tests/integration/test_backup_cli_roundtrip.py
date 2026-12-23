@@ -487,9 +487,10 @@ async def test_public_cli_roundtrips_all_four_units_without_copying_card_ids(
         }
         assert len(workspace_records_by_key) == len(workspace_records)
         assert set(workspace_records_by_key) == set(source.workspace)
-        assert {
-            key: item.data for key, item in workspace_records_by_key.items()
-        } == dict(source.workspace)
+        # Non-active documents round-trip as ordinary JSON. The active document
+        # deliberately changes CardId representation from runtime integers to
+        # archived public UUID strings, asserted below against the Card records.
+        assert workspace_records_by_key[WORKSPACE_KEY].data == source.workspace[WORKSPACE_KEY]
         analysis_records = tuple(
             AnalysisBundleSnapshot.model_validate_json(line)
             for line in archive.read(
@@ -500,14 +501,16 @@ async def test_public_cli_roundtrips_all_four_units_without_copying_card_ids(
         assert len(card_records) == 2
         assert len(library_records) == 1
         assert len(workspace_records) == len(source.workspace)
-        active_workspace = next(
-            item for item in workspace_records
-            if item.key == active_workspace_document_key()
-        )
+        root = next(item for item in card_records if item.source.kind == "library_root")
+        child = next(item for item in card_records if item.source.kind == "branch")
+        active_workspace = workspace_records_by_key[active_workspace_document_key()]
         assert active_workspace.data["schemaVersion"] == int(
             current_workspace_schema_version(REPOSITORY_ROOT)
         )
-        assert isinstance(active_workspace.data["boards"][0]["sourceCardId"], str)
+        assert active_workspace.data["boards"][0]["sourceCardId"] == str(root.public_id)
+        assert active_workspace.data["session"]["reviews"]["review"]["queue"] == [
+            str(child.public_id),
+        ]
         workspace_metadata = json.loads(
             archive.read(ARCHIVE_LAYOUT.metadata_path("workspace"))
         )
@@ -515,8 +518,6 @@ async def test_public_cli_roundtrips_all_four_units_without_copying_card_ids(
             str(item.public_id) for item in source.cards
         }
         assert len(analysis_records) == 1
-        root = next(item for item in card_records if item.source.kind == "library_root")
-        child = next(item for item in card_records if item.source.kind == "branch")
         assert child.source.parent_public_id == root.public_id
         assert library_records[0].client_game_id == root.source.client_game_id
         assert workspace_records_by_key[WORKSPACE_KEY].data["marker"] == "source-workspace"
