@@ -34,6 +34,12 @@ def test_json_object_refuses_non_json_shapes(value):
         validate_json_object(value)
 
 
+@pytest.mark.parametrize("value", [float("nan"), float("inf"), float("-inf")])
+def test_json_object_refuses_non_finite_floats(value):
+    with pytest.raises(ValidationError):
+        validate_json_object({"nested": [value]})
+
+
 def test_runtime_workspace_document_accepts_empty_reviews_and_open_fields():
     document = decode_runtime_workspace_document({
         "boards": [],

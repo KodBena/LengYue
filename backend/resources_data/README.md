@@ -69,15 +69,23 @@ Unknown fields are an explicit forward-compatibility channel, not an
 accidental opacity hole. Every generated nested model uses
 `extra="allow"` with `__pydantic_extra__: dict[str, JsonValue]`; unknown
 JSON fields are validated and preserved by `model_dump` and by the
-archive/remap/restore round trips, while non-JSON values are rejected.
-This deliberately does not reject fields introduced by a newer frontend.
+archive/remap/restore round trips, while non-JSON values — including
+`NaN` and infinite floats — are rejected. This deliberately does not
+reject fields introduced by a newer frontend.
 It also does not claim recursive validation of every nested frontend
 object: `object`, `array`, and `json` catalog entries validate their
 container or JSON shape, not the complete game tree or every UI value.
-The small top-level `schemaVersion` / `activeBoardIndex` / `profile`
-envelope remains an owned backend contract. Runtime documents use positive
+The generated `optional_non_null_fields` ClassVar is reserved implementation
+metadata; a same-named JSON extension is preserved as data but cannot alter
+validation, which reads the class attribute. The small top-level
+`schemaVersion` / `activeBoardIndex` / `profile` envelope remains an owned
+backend contract. Runtime documents use positive
 numeric CardIds and archived documents use UUID CardIds; the two states
-have separate decoders. From `backend/`, regenerate the models with
+have separate decoders. Every document `PUT` validates recursive JSON with
+finite floats; the active `user_workspace_01` key additionally passes through
+the runtime Workspace decoder before the upsert, while other keys retain their
+generic JSON-object contract. Backup export and restore remain a second
+validation boundary. From `backend/`, regenerate the models with
 `python -m scripts.generate_workspace_document_models`; a committed test
 checks generated-file freshness.
 

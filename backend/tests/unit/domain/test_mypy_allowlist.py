@@ -62,3 +62,29 @@ def test_allowlist_guard_rejects_modules_absent_from_base(monkeypatch, tmp_path)
 
     with pytest.raises(RuntimeError, match="did not exist in base revision"):
         allowlist_guard.check_allowlist("base")
+
+
+def test_allowlist_guard_rejects_empty_allowlist(monkeypatch, tmp_path):
+    backend_root = tmp_path / "backend"
+    backend_root.mkdir()
+    (backend_root / "mypy.ini").write_text("", encoding="utf-8")
+    monkeypatch.setattr(allowlist_guard, "_BACKEND_ROOT", backend_root)
+
+    with pytest.raises(RuntimeError, match="unexpectedly empty"):
+        allowlist_guard.check_allowlist("base")
+
+
+def test_allowlist_guard_rejects_allowlisted_module_that_no_longer_exists(
+    monkeypatch, tmp_path,
+):
+    _configure_guard(
+        monkeypatch,
+        tmp_path,
+        current_modules=("domain.removed",),
+        base_modules=("domain.removed",),
+        base_paths={"backend/domain/removed.py"},
+    )
+    (tmp_path / "backend/domain/removed.py").unlink()
+
+    with pytest.raises(RuntimeError, match="no longer exists"):
+        allowlist_guard.check_allowlist("base")

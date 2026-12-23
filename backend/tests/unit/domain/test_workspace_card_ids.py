@@ -214,6 +214,20 @@ def test_archived_decoder_round_trips_known_and_extension_fields():
     assert workspace_document_to_json_object(decoded) == payload
 
 
+@pytest.mark.parametrize("location", ["extension", "number", "json"])
+def test_non_finite_numbers_are_rejected(location):
+    data = _workspace_data()
+    if location == "extension":
+        data["extraTop"] = float("nan")
+    elif location == "number":
+        _boards_data(data)[0]["maxVisitsTarget"] = float("inf")
+    else:
+        _review_data(data)["persistence"] = float("-inf")
+
+    with pytest.raises(ValueError):
+        decode_runtime_workspace_document(data)
+
+
 @pytest.mark.parametrize("location", ["top", "board", "session", "review", "failure"])
 def test_non_json_extension_values_are_rejected(location):
     data = _workspace_data()

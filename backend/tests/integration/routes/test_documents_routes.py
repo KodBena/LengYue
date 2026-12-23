@@ -85,6 +85,89 @@ async def test_put_overwrites_existing_value(client, session):
     assert response.json()["data"] == {"v": 2}
 
 
+# ─── Active Workspace write contract ─────────────────────────────────────
+
+
+async def test_active_workspace_put_preserves_valid_document_and_extensions(client, session):
+    await seed_user(session, user_id=ALICE_ID)
+    payload = {
+        "boards": [],
+        "session": {"reviews": {}},
+        "futureField": {"preserved": [1, True, None]},
+    }
+
+    put_response = await client.put(
+        "/documents/user_workspace_01",
+        json={"data": payload},
+        headers=auth_header(ALICE_ID),
+    )
+    assert put_response.status_code == 200
+
+    get_response = await client.get(
+        "/documents/user_workspace_01", headers=auth_header(ALICE_ID),
+    )
+    assert get_response.json()["data"] == payload
+
+
+async def test_invalid_active_workspace_put_does_not_overwrite_existing_value(client, session):
+    await seed_user(session, user_id=ALICE_ID)
+    valid_payload = {"boards": [], "session": {"reviews": {}}}
+    await client.put(
+        "/documents/user_workspace_01",
+        json={"data": valid_payload},
+        headers=auth_header(ALICE_ID),
+    )
+
+    response = await client.put(
+        "/documents/user_workspace_01",
+        json={"data": {"boards": []}},
+        headers=auth_header(ALICE_ID),
+    )
+    assert response.status_code == 422
+
+    get_response = await client.get(
+        "/documents/user_workspace_01", headers=auth_header(ALICE_ID),
+    )
+    assert get_response.json()["data"] == valid_payload
+
+
+async def test_active_workspace_put_rejects_non_finite_json(client, session):
+    await seed_user(session, user_id=ALICE_ID)
+    response = await client.put(
+        "/documents/user_workspace_01",
+        content=(
+            '{"data":{"boards":[],"session":{"reviews":{}},'
+            '"extra":NaN}}'
+        ),
+        headers={
+            **auth_header(ALICE_ID),
+            "Content-Type": "application/json",
+        },
+    )
+    assert response.status_code == 422
+
+    get_response = await client.get(
+        "/documents/user_workspace_01", headers=auth_header(ALICE_ID),
+    )
+    assert get_response.json()["data"] == {}
+
+
+async def test_non_active_document_put_rejects_non_finite_json(client, session):
+    await seed_user(session, user_id=ALICE_ID)
+    response = await client.put(
+        "/documents/key1",
+        content='{"data":{"value":NaN}}',
+        headers={
+            **auth_header(ALICE_ID),
+            "Content-Type": "application/json",
+        },
+    )
+    assert response.status_code == 422
+
+    get_response = await client.get("/documents/key1", headers=auth_header(ALICE_ID))
+    assert get_response.json()["data"] == {}
+
+
 # ─── Tenancy (item 23) ────────────────────────────────────────────────────────
 
 
