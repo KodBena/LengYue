@@ -21,6 +21,7 @@
 import type {
   WORKSPACE_CARD_ID_REFERENCE_PATHS,
   WORKSPACE_DOCUMENT_STRUCTURAL_FIELDS,
+  WorkspaceStructuralValuesMatch,
 } from '../generated/workspace-document-contract';
 import type { buildPersistencePayload } from '../store';
 import type { SessionState } from '../store/schema';
@@ -124,6 +125,29 @@ export type WorkspaceStructuralKeyParity = [
   Assert<Equal<keyof ReviewSessionData, ReviewContractKeys>>,
   Assert<Equal<keyof ReviewCardLoadFailure, FailureContractKeys>>,
 ];
+
+/**
+ * Fails vue-tsc when a frontend field's value type drifts from the canonical
+ * structural catalog, including scalar-kind, object/array, and nullability
+ * changes. Open object/array/JSON values must still be JSON-serializable.
+ */
+export type WorkspaceStructuralValueParity = [
+  Assert<WorkspaceStructuralValuesMatch<BoardState, 'BoardState'>>,
+  Assert<WorkspaceStructuralValuesMatch<SessionState, 'SessionState'>>,
+  Assert<WorkspaceStructuralValuesMatch<ReviewSessionData, 'ReviewSessionData'>>,
+  Assert<WorkspaceStructuralValuesMatch<ReviewCardLoadFailure, 'ReviewCardLoadFailure'>>,
+];
+
+// Negative compile-time witnesses prove that this check rejects the exact
+// scalar drift identified in review, and rejects non-JSON object values.
+type DriftedBoardState = Omit<BoardState, 'turn'> & { turn: number };
+type NonJsonBoardState = Omit<BoardState, 'nodes'> & { nodes: Date };
+export type WorkspaceStructuralValueGuardRejectsScalarDrift = Assert<
+  Equal<WorkspaceStructuralValuesMatch<DriftedBoardState, 'BoardState'>, false>
+>;
+export type WorkspaceStructuralValueGuardRejectsNonJsonObject = Assert<
+  Equal<WorkspaceStructuralValuesMatch<NonJsonBoardState, 'BoardState'>, false>
+>;
 
 /** Fails vue-tsc whenever the persisted CardId path set and table diverge. */
 export type WorkspaceCardIdPathParity = Assert<

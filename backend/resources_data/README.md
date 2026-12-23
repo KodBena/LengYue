@@ -97,8 +97,7 @@ asserts exact equality with the generated path tuple. It also asserts
 exact key-set equality for the four catalogued frontend interfaces.
 Consequently a new CardId field or a missing/renamed catalogued key fails
 `vue-tsc` until the canonical contract and backend models are updated
-together. The key-set assertion does not prove every nested property's
-value type or the ordering of a frontend/backend rollout.
+together. The generated TypeScript binding also checks field value compatibility against the catalog: scalar kinds (`string`, `number`, `integer`, `boolean`, and numeric `cardId`), object-versus-array containers, nullability, and recursive JSON-serializability of open object/array/JSON values. Compile-time negative witnesses prove that changing `BoardState.turn` from `string` to `number`, or replacing an open JSON object with a non-JSON object, fails `vue-tsc`. This does not define the complete nested game-tree or UI value schema: open fields remain open beyond their declared JSON/container contract. The value check closes the catalog-to-TypeScript scalar drift seam; it does not prove frontend/backend rollout ordering.
 
 Do not edit the generated TypeScript by hand. From `frontend/`, run
 `npm run contract:workspace-document:generate` after changing the JSON.
