@@ -974,3 +974,21 @@ pytest
 ```
 
 No test result is claimed by this worklog entry. The existing D/T3 verification remains the source evidence for the resource-budget implementation; this subunit adds the missing restore-path regression witness.
+
+### 2026-12-23 — D/T5 regression guards the ZIP member-opening boundary
+
+The original restore-path witness intercepted `ZipFile.read`. Review correctly identified that this pins one convenience API rather than the shared archive-member access boundary. The verifier uses `ZipFile.open` for streamed checksum reads, and both `read` and extraction paths ultimately open a member.
+
+The regression now intercepts `ZipFile.open` for the oversized Analysis payload path. Manifest access remains permitted; opening the oversized payload fails the test immediately. The target-database constructor remains guarded independently. The assertion therefore covers the common member-opening primitive, not just whole-`bytes` reading, and proves the size refusal occurs before payload member access.
+
+**Two-question reflection:** (a) The resource-budget type remains the authority: the archive verifier must reject the declared/actual uncompressed size before any consumer obtains a readable handle to that member. The test observes that boundary at the shared `ZipFile.open` primitive. (b) The operational lapse was guarding only `ZipFile.read`, which did not cover other access modes through the same underlying primitive.
+
+This strengthens the regression witness; it does not change runtime code or claim a process-memory bound.
+
+### 2026-12-23 — General backend behavioral-test execution gate
+
+The outward workflow survey found that strict mypy and the specialized Workspace contract workflow did not guarantee execution of every backend regression. The D/T5 test file was outside the only backend pytest workflow's explicit test list.
+
+The new `.github/workflows/backend-tests.yml` is triggered by every pull request and main-branch push changing `backend/**`, as well as changes to the workflow itself. It installs the repository's pinned backend and development dependencies and runs `python -m pytest` from `backend/` with pytest's configured test discovery. It does not duplicate test selection in a manually maintained list. Existing focused workflows remain supplemental.
+
+The generalized CI failure class and outward survey are recorded in [#695](https://github.com/KodBena/LengYue/issues/695). **Verification pending:** the new workflow must complete on this PR head, and its log must show the D/T5 regression was collected and passed. No result is claimed by this append.

@@ -508,7 +508,7 @@ def test_verify_archive_rejects_oversized_analysis_payload_before_checksum_read(
     assert error.value.limit is ArchiveResourceLimit.ANALYSIS_PAYLOAD_BYTES
 
 
-def test_restore_rejects_oversized_analysis_payload_before_materialization(
+def test_restore_rejects_oversized_analysis_payload_before_member_access(
     tmp_path, monkeypatch,
 ):
     payload = b"oversized"
@@ -523,17 +523,23 @@ def test_restore_rejects_oversized_analysis_payload_before_materialization(
         backup_restore, "_archive_resource_budget", lambda: budget,
     )
 
-    original_read = ZipFile.read
+    # read(), streaming reads, and extract() all pass through open(). Guard
+    # that common member-access boundary rather than one convenience API.
+    original_open = ZipFile.open
 
-    def reject_payload_materialization(self, name, pwd=None):
+    def reject_payload_open(
+        self, name, mode="r", pwd=None, *, force_zip64=False,
+    ):
         if name == payload_path:
             pytest.fail(
-                "restore materialized an Analysis payload before enforcing "
+                "restore opened an oversized Analysis member before enforcing "
                 "the single-payload resource budget"
             )
-        return original_read(self, name, pwd)
+        return original_open(
+            self, name, mode, pwd, force_zip64=force_zip64,
+        )
 
-    monkeypatch.setattr(ZipFile, "read", reject_payload_materialization)
+    monkeypatch.setattr(ZipFile, "open", reject_payload_open)
     monkeypatch.setattr(
         backup_restore.Database,
         "from_uri",
