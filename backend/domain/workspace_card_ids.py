@@ -540,6 +540,11 @@ def restore_workspace_card_ids(
     def restore(value: object, location: str) -> object:
         public_id = _archived_public_id(value, location)
         target_id = target_public_id_to_database_id.get(public_id)
+        if target_id is None:
+            raise ValueError(
+                f"workspace card {public_id} referenced at {location} "
+                "is absent from the target tenant"
+            )
         return _numeric_card_id(target_id, location)
 
     transformed = _transform_card_id_tree(

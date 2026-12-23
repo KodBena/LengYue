@@ -883,3 +883,8 @@ Fresh-head CI result is recorded after the workflow completes.
 ### 2026-12-23 — D/T4 archive result contract correction
 
 The fresh strict check found that the archive return expression repeated the referenced-UUID tuple, producing a three-element runtime value against the declared two-element signature. The duplicate came from the root-reification edit and was caught by mypy before acceptance. The expression now returns exactly the archived model and one deduplicated reference tuple, matching the public typed contract. Fresh strict and runtime checks are required on the corrected head.
+
+
+### 2026-12-23 — D/T4 missing-target refusal preserves its domain diagnostic
+
+The focused runtime suite exposed a diagnostic regression in the typed traversal: a missing target identity reached the positive-integer value constructor as None and reported a type error, rather than the established stale-reference message. Restoration now distinguishes absence in the target identity map before constructing the runtime CardId, retaining the specific “absent from the target tenant” refusal. The regression witness already existed and remains a required check.
