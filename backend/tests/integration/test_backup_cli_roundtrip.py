@@ -453,7 +453,7 @@ async def test_public_cli_roundtrips_all_four_units_without_copying_card_ids(
     )
     assert "Backup written:" in export_result.stdout
     inspect_result = _run_cli(source_uri, "inspect", str(archive_path))
-    assert '"archive_format":"lengyue.study-backup"' in inspect_result.stdout
+    assert '"archive_format": "lengyue.study-backup"' in inspect_result.stdout
 
     with zipfile.ZipFile(archive_path, mode="r") as archive:
         manifest = BackupManifest.model_validate_json(
