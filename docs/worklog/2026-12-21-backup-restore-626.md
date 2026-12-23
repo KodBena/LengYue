@@ -8,6 +8,8 @@
 
 ## Resume here
 
+**Current D/T4 checkpoint (2026-12-23):** repository `KodBena/LengYue`; branch `vibe/dt4-mypy-strict-gate-44a063`; base `feat/626-versioned-backup-restore-pr` at `b6ce68e1479f58feae90a6e65bac4617fa3c432f`; PR #690; verified implementation HEAD `9ed0e678991895c73b1e77b885283dc6642efe69`. The structural correction replaces the envelope-only Workspace model with path-generated CardId-bearing models, separates runtime numeric and archived UUID identities, preserves open JSON fields, and adds generated-file and legacy-allowlist CI checks. The next delivery steps are to push the new commits, update PR #690 without claiming full-suite closure, and inspect CI. The older status text below is retained as historical workstream context; this checkpoint supersedes only its D/T4 status.
+
 PR #676 implements issue #626's tenant-scoped, versioned backup/restore contract over Cards, Library, Workspace documents, and Analysis bundles. Delivery remains subsection-by-subsection against the PR review concordance. **Sections A, B1, B2, B3, B4, B5, B6, B7, and C1–C6 are maintainer-verified. C6/S6 is verified at correction commit `02a8d7017fab2dc71b941a052f879c7751af9190`; the focused and full backend test runs returned to the established baseline of 1 xfail and 4 warnings, with no new failures. D/T1 is maintainer-verified at `96b30714d349ba929a9a554d269652a1889512c2`; the focused selector test and full backend suite passed. Exact counts and warning details were not supplied. D/T2 and D/T6 are satisfied by the C6 implementation and verification. D/T3 is implemented on the PR branch and awaits focused/full backend verification; D/T4, D/T5, D/T7, and E–G remain open.
 
 **C5 implementation commit:** `1bb0e10aae557533960ab3f66ebeafa1fea54f64` (`fix(backup): centralize workspace schema version parsing`), a fast-forward child of `7aa0f26fc4c95c977ecae0892583448a6eb52bb1`.
@@ -775,3 +777,176 @@ The integration file passed unchanged and is not modified in this correction. Th
   ```
 - **D/T3 verification gate: satisfied.** The typed `ArchiveResourceLimitExceeded` boundary and corrected orthogonal test fixtures are verified together with the original writer, verifier, ZIP preflight, CLI, and Analysis export budget witnesses. The earlier pending status is superseded by this addendum.
 - D/T4 (mypy strict gate), D/T5 (streaming versus an explicit single-payload bound), and D/T7 (module responsibility seams) remain separately open; this verification does not claim their completion. E–G remain open.
+
+### 2026-12-23 — D/T4 strict gate rework after review
+
+- The first D/T4 patch was reviewed as not discharging T4: it used `Any` to make strict checking pass, changed workspace metadata control flow to fit the checker, and used a fixed file list instead of a durable enforcement surface. That review is retained as a corrective record; the earlier green result is not treated as closure.
+- **Two-question reflex:** (a) the workspace payload needed an owned recursive JSON contract and an active-document `TypedDict`, with generic mapping traversal preserving the concrete document type; SQLAlchemy result and insert contracts needed concrete types rather than `Any`. (b) the operational lapse was a path-filtered gate and checker-driven local repairs without a typed boundary or a filed residual record.
+- **Closure statement:** the invariant is that persisted JSON and active Workspace payloads cross persistence boundaries only through validated owned contracts, and the strict gate applies to every module in `domain`, `scripts`, and `repositories` unless a reviewed legacy exception is explicit. The quantification universe is those three packages and their imported persistence boundaries; other packages and tests are not claimed clean. There is no numeric resource bound for this typing defect; the denomination check is the typed JSON/contract surface and the named module allowlist.
+- **Implementation:** added `domain/json_types.py`, `ActiveWorkspaceDocument`, validated JSON boundaries, generic document-preserving CardId transformations, concrete SQLAlchemy result/insert types, and explicit workspace metadata refusal guards. The CI workflow now runs `mypy --strict` over `domain scripts repositories`; new modules are strict by default. The 25 pre-existing legacy modules are an explicit allowlist recorded in #691, not claimed clean.
+- **Verification:** `mypy --strict --config-file mypy.ini domain scripts repositories` passed for 58 source files. The focused JSON/contract tests passed (5 tests), and the backend suite passed with the five previously confirmed Alembic baseline failures deselected: 946 passed, 2 skipped, 1 xfailed, 4 warnings. The unmodified full suite still has those five pre-existing failures; no green claim is made for them.
+
+### 2026-12-23 — D/T4 structural contract correction and enforcement
+
+- **Review disposition:** the preceding owned-type rework still typed only the Workspace envelope; `boards` and `session` remained open JSON objects at the quantities traversed by backup. That was not treated as closure. The correction makes the CardId-bearing board/session structure explicit and keeps the residual legacy typing debt separate in #691.
+- **Contracts:** `domain/workspace_document_path_contract.py` owns the path grammar and closed resource contract. `domain/workspace_document_models.py` is generated from the canonical `resources_data/workspace-document-contract.json` path table; it is not a second hand-maintained nested shape. The generated models close the object/array/mapping branches needed to reach each declared CardId leaf. Unrelated sibling fields remain explicitly open with `extra="allow"` and are preserved by `workspace_document_to_json_object`; this does not claim to type the complete frontend game tree or every review-session sibling field. The small top-level `schemaVersion` / `activeBoardIndex` / `profile` envelope remains an owned backend contract.
+- **Identity states:** runtime documents decode positive numeric CardIds with strict integer validation; archived documents decode UUID CardIds with a separate adapter and serialize UUIDs back to stable strings. The public scan/remap/archive/restore APIs require the corresponding validated model type rather than accepting an opaque dictionary.
+- **Enforcement:** `backend-mypy` now checks generated-model freshness and runs `scripts/check_mypy_allowlist.py` against the PR base. The allowlist check rejects new modules that did not exist in the base tree and rejects allowlist growth once a base config exists. The 25 pre-existing legacy modules remain tracked in #691 and are not claimed remediated.
+- **Verification at implementation HEAD `9ed0e678991895c73b1e77b885283dc6642efe69`:** `python -m scripts.generate_workspace_document_models --check` passed; `python scripts/check_mypy_allowlist.py --base b6ce68e` passed for 25 pre-existing modules; `mypy --strict --config-file mypy.ini domain scripts repositories` passed for 62 source files. Focused contract/repository tests passed (26 tests), and the full backend suite with only the five previously confirmed Alembic baseline failures deselected passed: **950 passed, 2 skipped, 5 deselected, 1 xfailed, 4 warnings**. The unmodified full suite was not claimed green.
+- **Frontend checks:** `npm run contract:workspace-document:check` passed. Local `npx vue-tsc -b` could not run because frontend dependencies are absent (`vite/client`, `@vue/tsconfig/tsconfig.dom.json`, and `node` type definitions); its emitted untracked JavaScript artifacts were removed and are not part of the change. Previously recorded frontend baseline failures in `BoardTab-close-guard.test.ts` and `unit/engine/util.test.ts` remain unrelated and are not claimed fixed.
+- **Next:** push the new commits without rewriting history, update PR #690 with this exact scope and verification, and inspect the resulting backend and frontend CI runs. No full-CI green claim is made until those runs are observed.
+
+### 2026-12-23 — D/T4 CI observation
+
+- Backend workflow run [51228514622](https://github.com/KodBena/LengYue/actions/runs/51228514622) passed at head `6b5c12e`, including generated-model freshness, legacy-allowlist integrity, and strict mypy over all 62 source files.
+- Frontend workflow run [51228514701](https://github.com/KodBena/LengYue/actions/runs/51228514701) passed generated-contract verification and `vue-tsc` (including Workspace CardId path parity), then failed only the two previously recorded baseline Vitest cases: `tests/integration/BoardTab-close-guard.test.ts:204` and `tests/unit/engine/util.test.ts:348`. Lint and production build were skipped after the suite failure. These failures are not changed or suppressed by D/T4.
+- PR #690's description now distinguishes the passing backend gate from the unrelated red frontend baseline; no full-CI green claim is made.
+
+### 2026-12-23 — D/T4 forward-compatible structural boundary
+
+- **Review disposition:** the known `BoardState`, `SessionState`, `ReviewSessionData`, and `ReviewCardLoadFailure` keys now come from the canonical structural catalog and are generated as typed fields. Unknown fields use an explicit `__pydantic_extra__: dict[str, JsonValue]` channel with `extra="allow"`; unknown JSON values survive validation and archive/remap/restore round trips, while non-JSON values fail loudly. This is a forward-compatibility boundary, not a claim that future fields are rejected or that every nested frontend object is recursively typed.
+- **Compatibility:** legacy partial documents remain accepted where the prior CardId contract permitted them, including a load failure containing only its required `cardId`. Runtime numeric CardIds and archived UUID CardIds remain separate decoder states. Frontend compile-time parity checks exact CardId paths and exact key sets for the four catalogued interfaces; it does not prove every nested property value type or rollout ordering.
+- **Enforcement:** added committed tests for runtime/archived decoder round trips, malformed known fields, unknown JSON extension preservation and rejection, structural-catalog decoding, generated-model freshness, and negative allowlist growth/new-module rejection. The generator and frontend contract generator remain in the PR diff.
+- **Verification at the working tree:** 46 focused domain tests and 82 focused contract/repository tests passed; strict mypy passed for 62 source files; the full backend suite with only the five established Alembic baseline failures deselected passed **971 passed, 2 skipped, 5 deselected, 1 xfailed, 4 warnings**. Frontend contract generation/check, lint, and `vue-tsc -b` passed. The frontend suite reported **4276 passed, 2 failed, 8 skipped**, with only the two established baseline failures in `BoardTab-close-guard.test.ts:204` and `unit/engine/util.test.ts:348`.
+- **Next:** commit and push this correction without rewriting history, update PR #690 with the exact boundary and verification, and post the requested forward-compatibility disposition for review. CI at the new head is not claimed until observed.
+
+### 2026-12-23 — D/T4 forward-compatibility CI observation
+
+- Pushed correction commit `6a88e1ba8cda168eabbde60d91085739dca4c604` and posted the forward-compatibility disposition at [PR #690 comment 7977372530](https://github.com/KodBena/LengYue/pull/690#issuecomment-7977372530).
+- [backend-mypy run 51234451464](https://github.com/KodBena/LengYue/actions/runs/51234451464) passed at that commit.
+- [frontend-static-ci run 51234451552](https://github.com/KodBena/LengYue/actions/runs/51234451552) passed generated-contract verification and `vue-tsc`, then failed only the two established baseline Vitest cases (`BoardTab-close-guard.test.ts:204` and `unit/engine/util.test.ts:348`). It reported **4276 passed, 2 failed, 8 skipped**; lint and production build were skipped after the suite failure. No full-CI green claim is made.
+
+### 2026-12-23 — D/T4 review corrections: finite JSON and live writes
+
+- The [review at comment 7978589625](https://github.com/KodBena/LengYue/pull/690#issuecomment-7978589625) required two corrections: non-finite floats could pass the JSON contract, and the live document write path bypassed the active Workspace decoder.
+- **Finite JSON:** `JsonFloat` now uses `allow_inf_nan=False`; generated `StrictFloat` and `NonNullJsonValue` arms use the same finite contract. Regression tests cover `NaN`, positive infinity, and negative infinity in shared JSON, unknown extensions, numeric fields, and generic JSON fields.
+- **Write boundary:** every document `PUT` now validates recursive finite JSON before SQL. The active `user_workspace_01` key additionally passes through `decode_runtime_workspace_document` and serializes the validated shape; invalid active writes return a controlled 422 without overwriting the prior value. Other document keys retain their generic JSON-object upsert contract. Backup export/restore remains a second boundary.
+- **Enforcement:** allowlist tests now cover growth, new modules absent from the base, an empty allowlist, and an allowlisted module that no longer exists. Route tests cover valid active writes, extension preservation, invalid-write non-overwrite, and raw `NaN` refusal for active and non-active keys.
+- **Verification:** 66 focused tests passed; strict mypy passed for 62 gated source files; generator and frontend contract checks passed; the full backend suite with only the five established Alembic baseline failures deselected passed **983 passed, 2 skipped, 5 deselected, 1 xfailed, 4 warnings**.
+- **Scope disclosures:** `api/` remains outside the D/T4 strict gate. A standalone `mypy --strict --config-file mypy.ini api/routes/documents.py` check still reports pre-existing errors in that route and imported modules (missing return annotations and the existing update/insert assignment); no `api/` clean claim is made. The reserved generated `optional_non_null_fields` ClassVar behavior is documented in the resource README.
+- **Next:** commit and push these corrections without rewriting history, update PR #690, and inspect the new CI runs.
+
+### 2026-12-23 — D/T4 write-boundary correction note and CI
+
+- **Failed approach retained:** putting `JsonObject` directly on `DocumentUpdate.data` made FastAPI's request-validation error handler attempt to serialize the offending `NaN`, causing a secondary `ValueError` instead of a clean 422. The implemented boundary therefore accepts `dict[str, object]` at the request model and calls `validate_json_object` inside the route helper, which raises a controlled `HTTPException`; the raw-`NaN` route tests prove the correction.
+- [backend-mypy run 51243025981](https://github.com/KodBena/LengYue/actions/runs/51243025981) passed at `655c3a2`.
+- [frontend-static-ci run 51243026128](https://github.com/KodBena/LengYue/actions/runs/51243026128) passed generated-contract verification and `vue-tsc`, then failed only the two established baseline Vitest cases (`BoardTab-close-guard.test.ts:204` and `unit/engine/util.test.ts:348`), with **4276 passed, 2 failed, 8 skipped**. Lint and production build were skipped after the suite failure.
+- This is a documentation-only checkpoint; the code and tests are unchanged from `655c3a2`.
+
+
+### 2026-12-23 — D/T4 frontend value-contract parity and residual cost disposition
+
+- **Review observation addressed:** the canonical catalog previously checked frontend key sets only. A frontend field could retain the same name while changing its value type (the concrete example was `BoardState.turn: string → number`) and still pass the key-parity assertion. The generated TypeScript binding now exports a type-level compatibility checker derived from the same `structural_fields` catalog. `vue-tsc` checks all four frontend interfaces against the catalog for scalar kinds, object-versus-array containers, nullable values, and recursive JSON-serializability. The hand-authored frontend interfaces remain the application models; they are now value-constrained by the canonical contract rather than merely key-constrained.
+- **Negative witnesses:** committed compile-time assertions prove that a simulated `turn: number` drift and a non-JSON object in an `object` field are rejected. The existing exact key-set assertions and recursive CardId-path parity remain in force.
+- **Scope precision:** `object`, `array`, and `json` fields remain intentionally open in their nested shape; the check verifies container kind and JSON representability, not the complete frontend game-tree/UI schema. It does not claim frontend/backend rollout-order safety.
+- **Traversal-cost observation:** the reviewer measured approximately 1.4 seconds of CPU for a synthetic 9.3 MB / 2,000-board document across the decode → JSON projection → deep-copy → path walk → decode flow. This is retained as a quantified tradeoff, not hidden or represented as a defect fix. The transformation inputs are frozen, validated Pydantic models and the path walker edits an isolated JSON projection so unknown extension values are preserved without mutating callers. Replacing that boundary with model-aware immutable reconstruction would be a separate design change; this remediation does not trade validation/preservation guarantees for an unmeasured optimization.
+- **Verification:** generated TypeScript freshness is checked by `npm run contract:workspace-document:check`; the new positive and negative type assertions are exercised by the existing `vue-tsc` CI step. CI results for this head are recorded separately when observed.
+
+
+### 2026-12-23 — D/T4 typed traversal completion; prior cost deferral rescinded
+
+The preceding addendum's description of the JSON projection pipeline as an accepted tradeoff and model-aware reconstruction as a separate future design change is superseded. It was not a maintainer decision. The executor had no authority to accept that cost or defer its removal; the wording was not approved, ratified, or adopted as a scope exclusion.
+
+**Two-question reflex:**
+
+1. **Type / defect class:** the failure class was erasing an already-validated typed document into a generic wire dictionary for an internal identity transformation, then copying and validating it back into a domain model. The type discipline that forecloses that cycle is a traversal over the validated typed model graph whose reconstructed result remains in one of two explicit identity states: runtime numeric CardIds or archived UUID CardIds. The canonical CardId path table remains the one description of locations. A compiled prefix-sharing plan is derived from that table; each typed model node is reconstructed in the target generic specialization, with unchanged fields retaining their declared types.
+2. **Operational lapse:** the prior executor treated the reviewer's word "acceptable" as maintainer authorization, recorded a deferral without obtaining that authority, and allowed the implementation to stop before the known transformation cost was removed. The maintainer has expressly rejected that deferral and commissioned completion.
+
+**Correction:** the path table now compiles to a prefix-sharing traversal plan. Reference scanning reads the generated Pydantic models directly. Remap/archive/restore traverse the plan once and functionally reconstruct the target typed model/container graph. They no longer call model_dump, create an intermediate JsonObject, deep-copy that generic representation, or run a second TypeAdapter validation. Runtime and archived generic model specializations remain distinct, including boards whose optional sourceCardId is absent. Untouched model fields and __pydantic_extra__ values are deep-copied with a shared memo; path arrays/mappings are newly constructed. The source is not mutated, output is deeply independent, and unknown JSON extensions remain preserved. model_construct is used only after the input has crossed the strict decoder; every changed CardId is checked by the target identity-map boundary before construction.
+
+**Regression witnesses:** existing round-trip, legacy-partial, missing-identity, and extension-preservation tests remain. New witnesses forbid BaseModel.model_dump during scan/archive/restore; verify a board without sourceCardId still receives the archived/runtime model specialization; and mutate deeply nested extension values in the output to prove the source remains unchanged.
+
+**Verification:** fresh-head backend tests, strict mypy, and generated-model freshness are required before this correction is reported complete. Earlier CI results are not carried forward as evidence for this implementation.
+
+
+### 2026-12-23 — D/T4 typed traversal runtime CI
+
+The backend previously had no pull-request workflow executing the unit tests for the Workspace CardId path transformations; the strict-mypy workflow did not provide runtime evidence. Added a focused backend Workspace-contract workflow that runs generated-model freshness, the CardId traversal and Workspace decoder unit tests, and the backup export repository integration tests whenever their domain, contract, adapter, or test surfaces change. This makes the behavior changed here a recurring CI obligation rather than a one-time local check.
+
+Fresh-head CI result is recorded after the workflow completes.
+
+
+### 2026-12-23 — D/T4 role-indexed reconstruction for strict runtime dispatch
+
+- **Two-question reflex:** (a) the class was relying on parameterized generic model aliases as runtime discriminators, which mypy strict correctly refuses and which conflates two separate facts: model role and CardId identity state. The owned type distinction is a non-generic role base for each structural model (document envelope, board, load failure, review entry, session) plus the existing generic CardId parameter for runtime-versus-archive identity. (b) the operational lapse was not checking the implementation against the strict gate immediately after choosing runtime generic checks; the fresh run exposed the mismatch before the implementation was accepted.
+- **Correction:** the canonical model generator now emits the non-generic role bases and makes each generated generic model inherit its one role. Reconstruction dispatches on those role bases and selects the target generic specialization from the explicit runtime/archive state. No parameterized generic is used in isinstance; the CardId identity remains represented by the concrete target model class.
+- **Verification:** fresh-head strict mypy and runtime contract CI are pending; the prior failed run is retained as the discovery record, not counted as evidence.
+
+
+### 2026-12-23 — D/T4 checked role dispatch and typed root reification
+
+- **Two-question reflex:** (a) the strict-type defect was using parameterized generic model aliases as runtime class tests. The type that separates the two independent dimensions is a non-generic structural-role base per model role, with the generic CardId parameter reserved for the runtime/archive identity state. (b) the operational lapse was not running the strict gate immediately after the first implementation; the CI gate exposed the mismatch before the implementation was accepted.
+- **Correction:** generated models now inherit a non-generic role base (active document, board, review session, load failure, or session). The traversal selects target generic models by role and the explicit identity-state argument. The root is reified through the concrete RuntimeWorkspaceDocument / ArchivedWorkspaceDocument model_construct APIs, so public functions return their declared state without generic runtime checks or an unchecked cast.
+- **Verification:** the earlier fresh-head mypy failure is retained as a failed discovery run. The new generated-model freshness, strict mypy, and focused runtime test runs are the verification for this correction.
+
+
+### 2026-12-23 — D/T4 archive result contract correction
+
+The fresh strict check found that the archive return expression repeated the referenced-UUID tuple, producing a three-element runtime value against the declared two-element signature. The duplicate came from the root-reification edit and was caught by mypy before acceptance. The expression now returns exactly the archived model and one deduplicated reference tuple, matching the public typed contract. Fresh strict and runtime checks are required on the corrected head.
+
+
+### 2026-12-23 — D/T4 missing-target refusal preserves its domain diagnostic
+
+The focused runtime suite exposed a diagnostic regression in the typed traversal: a missing target identity reached the positive-integer value constructor as None and reported a type error, rather than the established stale-reference message. Restoration now distinguishes absence in the target identity map before constructing the runtime CardId, retaining the specific “absent from the target tenant” refusal. The regression witness already existed and remains a required check.
+
+
+### 2026-12-23 — D/T4 same-input performance/equivalence witness
+
+Added backend/scripts/benchmark_workspace_card_id_transforms.py and wired it into the focused Workspace-contract CI workflow. It runs both implementations on the same deterministic 2,000-board document, records the exact serialized byte size, verifies output equality after archive/restore, and reports median process CPU time across three measured rounds. The baseline reproduces the former decode → JSON projection/validation → deep copy → canonical path walk → decode → persistence projection sequence. The new path uses typed model traversal and reconstructs the explicit runtime/archive model states while retaining the same external persistence projections and decoder boundaries.
+
+This is a direct, reproducible comparison rather than an extrapolation from code shape. The measured timings and exact input size are appended below after the fresh-head workflow completes.
+
+
+### 2026-12-23 — D/T4 benchmark invocation correction
+
+The first benchmark workflow invocation used a filesystem script path, which set sys.path to backend/scripts and could not resolve the backend domain package. Switched to the repository's established module invocation form, matching the generated-model check. This was an execution-wiring defect only; the benchmark had not yet entered either measured pipeline.
+
+
+### 2026-12-23 — D/T4 benchmark fixture strengthened
+
+The first comparison reported exact output equivalence and 1.273× speedup on a 9,384,351-byte / 2,000-board input. Its byte volume was dominated by a repeated string extension, which did not sufficiently exercise recursive object/list validation. That result is retained as the first benchmark record but is not treated as the representative performance result.
+
+The fixture is strengthened to use nested game-tree nodes, move/property/delta records, stone maps, analysis ranges, engine-session configuration, and forward-compatible extension records while keeping the same 2,000-board scale. The legacy and typed paths continue to consume identical input, perform the same archive/restore persistence boundaries, and assert exact final JSON equality. The next fresh-head timing is the representative result.
+
+
+### 2026-12-23 — D/T4 compiled path-plan conflict refusal
+
+The path compiler now refuses a path that continues beyond an already-declared CardId leaf, a shorter path that terminates above an existing branch, or a node whose path branches require incompatible model, mapping, and array shapes. These are contract-compilation errors rather than runtime interpreter ambiguities. Regression tests cover the two key failure forms: extending a CardId leaf and mixing a model-field branch with a dictionary-wildcard branch.
+
+
+### 2026-12-23 — D/T4 nested benchmark constant correction
+
+The first nested-fixture attempt referred to the new node/board-size constants without replacing the former string-fixture constant declaration. The benchmark failed before timing or executing either transformation; strict mypy independently caught the same missing names. The constant declaration is corrected. No performance result is attributed to the failed attempt.
+
+
+### 2026-12-23 — D/T4 benchmark invocation documentation
+
+The benchmark module header now documents the package-module invocation used by CI. Direct file execution sets the import root to backend/scripts and cannot resolve the domain package; the module invocation keeps backend as the package root.
+
+
+### 2026-12-23 — D/T4 nested benchmark workload calibrated for CI
+
+The 2,000-board / 12-node nested fixture did not complete its benchmark step within the observed CI window. The benchmark workload is reduced to 1,000 boards × 8 nodes per board while retaining nested node/property/move/delta/analysis records, stones, analysis ranges, engine sessions, review CardId references, and unknown JSON extensions. The three-round median, same-input comparison, and exact output-equivalence assertion remain unchanged. The benchmark reports its actual byte size; it is a reproducible medium-scale throughput comparison, not a claim about a fixed 9 MB fixture. The earlier uncompleted run is not used as performance evidence.
+
+
+### 2026-12-23 — D/T4 full-scale nested benchmark completed; interim pending note superseded
+
+The earlier note that the 2,000-board nested benchmark had not completed within the observed CI window was an interim status, not a result. The full-scale job subsequently completed successfully at [backend-workspace-contract run 51258338028](https://github.com/KodBena/LengYue/actions/runs/51258338028):
+
+- Input: **2,000 boards**, 12 nested game-tree nodes per board, and **13,519,653 serialized bytes**.
+- Previous JSON projection / deep-copy / path-walk / decode pipeline: **21.520731 s median process CPU** across three rounds.
+- Typed model traversal / reconstruction pipeline: **12.188339 s median process CPU** across three rounds.
+- Relative improvement: **1.766×**.
+- Final persisted JSON output: **exactly equivalent**.
+- Focused backend contract, decoder, generation, and backup-export tests: **50 passed in 0.39 s**.
+
+The transformation code at the measured head is unchanged in the current branch; subsequent benchmark-only changes calibrate the recurring CI workload to 1,000 boards × 8 nodes to keep routine PR feedback bounded. The full-scale 2,000-board measurement above remains the representative performance evidence. The incomplete run and first flat-string result are not treated as evidence.
+
+
+### 2026-12-23 — D/T4 final-head verification after remap and extension witnesses
+
+At head `254d03402ce20f60a3f484a5acc983045087f26e`:
+
+- [backend-workspace-contract run 51259065068](https://github.com/KodBena/LengYue/actions/runs/51259065068) — **passed**. Generated-model freshness passed. The recurring nested benchmark used **1,000 boards / 5,062,747 serialized bytes**: legacy projection/deep-copy/path-walk/decode median **8.022772 s CPU**, typed traversal/reconstruction median **4.622812 s CPU**, **1.735×** speedup, exact output equivalence. Focused decoder, model-generation, CardId transformation, and backup-export tests: **50 passed in 0.44 s**. This includes the new remap no-projection and reserved-ClassVar extension-preservation assertions.
+- [backend-mypy run 51259065112](https://github.com/KodBena/LengYue/actions/runs/51259065112) — **passed**: generated-model freshness, legacy allowlist integrity (25 modules), and strict mypy over **63 source files**.
+- [frontend-static-ci run 51259065014](https://github.com/KodBena/LengYue/actions/runs/51259065014) — generated-contract freshness and `vue-tsc` **passed**, including key/value parity. Vitest reported **352 files passed, 2 failed, 3 skipped; 4,276 tests passed, 2 failed, 8 skipped**. The failures remain the two established baseline cases: `BoardTab-close-guard.test.ts:204` and `unit/engine/util.test.ts:348`. Lint and production build were skipped after Vitest failed; no frontend full-CI green claim is made.

@@ -38,12 +38,41 @@ if (arguments_.length === 0) {
 }
 
 const parsed = JSON.parse(await readFile(sourcePath, 'utf8'));
-const expectedKeys = ['active_workspace_document_key', 'card_id_reference_paths'];
+const expectedKeys = [
+  'active_workspace_document_key',
+  'card_id_reference_paths',
+  'structural_fields',
+];
 const keys = parsed !== null && typeof parsed === 'object' && !Array.isArray(parsed)
   ? Object.keys(parsed).sort()
   : [];
 const documentKey = parsed?.active_workspace_document_key;
 const cardIdPaths = parsed?.card_id_reference_paths;
+const structuralFields = parsed?.structural_fields;
+const structuralModels = [
+  'BoardState',
+  'ReviewCardLoadFailure',
+  'ReviewSessionData',
+  'SessionState',
+];
+const fieldTypes = new Set([
+  'string', 'number', 'integer', 'boolean', 'object', 'array', 'json', 'cardId',
+]);
+const structuralFieldsValid = structuralFields !== null &&
+  typeof structuralFields === 'object' &&
+  !Array.isArray(structuralFields) &&
+  JSON.stringify(Object.keys(structuralFields).sort()) === JSON.stringify(structuralModels) &&
+  structuralModels.every(model => {
+    const fields = structuralFields[model];
+    return fields !== null && typeof fields === 'object' && !Array.isArray(fields) &&
+      Object.keys(fields).length > 0 &&
+      Object.values(fields).every(field =>
+        field !== null && typeof field === 'object' && !Array.isArray(field) &&
+        fieldTypes.has(field.type) &&
+        (field.nullable === undefined || typeof field.nullable === 'boolean') &&
+        (field.required === undefined || typeof field.required === 'boolean'),
+      );
+  });
 if (
   JSON.stringify(keys) !== JSON.stringify(expectedKeys) ||
   typeof documentKey !== 'string' ||
@@ -51,12 +80,120 @@ if (
   !Array.isArray(cardIdPaths) ||
   cardIdPaths.length === 0 ||
   !cardIdPaths.every(path => typeof path === 'string' && path.length > 0) ||
-  new Set(cardIdPaths).size !== cardIdPaths.length
+  new Set(cardIdPaths).size !== cardIdPaths.length ||
+  !structuralFieldsValid
 ) {
   throw new Error(
-    'Canonical Workspace document contract must contain exactly the active key and a unique, non-empty CardId reference path table.',
+    'Canonical Workspace document contract must contain the active key, a unique CardId path table, and valid structural field catalogs.',
   );
 }
+
+const structuralTypeHelpers = String.raw`
+export type WorkspaceStructuralFields = typeof WORKSPACE_DOCUMENT_STRUCTURAL_FIELDS;
+
+type WorkspaceIsAny<Value> = 0 extends (1 & Value) ? true : false;
+
+type WorkspaceJsonMember<Value> =
+  [Value] extends [string | number | boolean | null]
+    ? true
+    : Value extends readonly (infer Element)[]
+      ? WorkspaceJsonValue<Element>
+      : Value extends object
+        ? [Extract<keyof Value, symbol>] extends [never]
+          ? false extends {
+              [Key in keyof Value]-?: WorkspaceJsonValue<
+                Exclude<Value[Key], undefined>
+              >
+            }[keyof Value]
+            ? false
+            : true
+          : false
+        : false;
+
+type WorkspaceJsonValue<Value> =
+  WorkspaceIsAny<Value> extends true
+    ? false
+    : false extends (
+        Value extends unknown ? WorkspaceJsonMember<Value> : never
+      )
+      ? false
+      : true;
+
+type WorkspaceJsonObject<Value> =
+  false extends (
+    Value extends unknown
+      ? Value extends object
+        ? Value extends readonly unknown[]
+          ? false
+          : WorkspaceJsonValue<Value>
+        : false
+      : never
+  )
+    ? false
+    : true;
+
+type WorkspaceFieldBaseMatches<Value, Field> =
+  Field extends { readonly type: 'string' }
+    ? [Value] extends [string]
+      ? true
+      : false
+    : Field extends { readonly type: 'number' | 'integer' }
+      ? [Value] extends [number]
+        ? true
+        : false
+      : Field extends { readonly type: 'boolean' }
+        ? [Value] extends [boolean]
+          ? true
+          : false
+        : Field extends { readonly type: 'cardId' }
+          ? [Value] extends [number]
+            ? true
+            : false
+          : Field extends { readonly type: 'object' }
+            ? WorkspaceJsonObject<Value>
+            : Field extends { readonly type: 'array' }
+              ? [Value] extends [readonly unknown[]]
+                ? WorkspaceJsonValue<Value>
+                : false
+              : Field extends { readonly type: 'json' }
+                ? WorkspaceJsonValue<Value>
+                : false;
+
+type WorkspaceFieldMatches<Value, Field> =
+  WorkspaceIsAny<Value> extends true
+    ? false
+    : WorkspaceFieldBaseMatches<
+        Exclude<Value, null | undefined>,
+        Field
+      > extends true
+      ? null extends Value
+        ? Field extends { readonly nullable: true }
+          ? true
+          : false
+        : true
+      : false;
+
+/**
+ * Checks the frontend's declared value type against the canonical field
+ * descriptor. Optionality remains separately governed by the legacy
+ * persisted-document contract; nullability and value/container kinds are
+ * checked here.
+ */
+export type WorkspaceStructuralValuesMatch<
+  Actual extends object,
+  Model extends keyof WorkspaceStructuralFields,
+> = false extends {
+  [Key in keyof WorkspaceStructuralFields[Model]]:
+    Key extends keyof Actual
+      ? WorkspaceFieldMatches<
+          Actual[Key],
+          WorkspaceStructuralFields[Model][Key]
+        >
+      : false
+}[keyof WorkspaceStructuralFields[Model]]
+  ? false
+  : true;
+`;
 
 const generated = `/**
  * GENERATED FILE — do not edit by hand.
@@ -66,7 +203,9 @@ const generated = `/**
 export const ACTIVE_WORKSPACE_DOCUMENT_KEY = ${JSON.stringify(documentKey)} as const;
 
 export const WORKSPACE_CARD_ID_REFERENCE_PATHS = ${JSON.stringify(cardIdPaths, null, 2)} as const;
-`;
+
+export const WORKSPACE_DOCUMENT_STRUCTURAL_FIELDS = ${JSON.stringify(structuralFields, null, 2)} as const;
+` + structuralTypeHelpers;
 
 if (mode === 'check') {
   const actual = await readFile(outputPath, 'utf8');

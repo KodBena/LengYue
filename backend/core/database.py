@@ -28,6 +28,7 @@ from typing import AsyncIterator, Callable
 
 from sqlalchemy import event, text
 from sqlalchemy.engine import Connection
+from sqlalchemy.engine.interfaces import DBAPIConnection
 from sqlalchemy.engine.url import make_url
 from sqlalchemy.ext.asyncio import (
     AsyncEngine,
@@ -152,7 +153,9 @@ def _create_database_engine(
 
     if is_sqlite:
         @event.listens_for(engine.sync_engine, "connect")
-        def _set_sqlite_pragmas(dbapi_connection, connection_record):
+        def _set_sqlite_pragmas(
+            dbapi_connection: DBAPIConnection, connection_record: object,
+        ) -> None:
             cursor = dbapi_connection.cursor()
             foreign_keys = (
                 "ON"

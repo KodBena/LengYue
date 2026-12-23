@@ -13,12 +13,13 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import PurePosixPath
-from typing import Any, Annotated, Final, Literal, Union, overload
+from typing import Annotated, Final, Literal, Union, overload
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from domain.backup_resource_budget import MAX_ARCHIVE_ENTRY_PATH_BYTES
+from domain.json_types import JsonObject
 from domain.normalizer import CanonicalPosition
 from domain.workspace_schema_version import WorkspaceSchemaVersion
 
@@ -326,7 +327,7 @@ class BackupManifest(ArchiveModel):
 
     @model_validator(mode="after")
     def all_units_are_explicit(self) -> "BackupManifest":
-        expected = {"cards", "library", "workspace", "analysis"}
+        expected: set[UnitName] = {"cards", "library", "workspace", "analysis"}
         actual = set(self.units)
         if actual != expected:
             raise ValueError(
@@ -419,7 +420,7 @@ class CardSnapshot(ArchiveModel):
     num_reviews: int | None
     suspended: bool | None
     creation_date: datetime | None
-    grading_parameter: dict[str, Any] | None
+    grading_parameter: JsonObject | None
     position: PositionSnapshot | None
     display_ordinal: int
     source: CardSourceSnapshot
@@ -446,7 +447,7 @@ class LibrarySnapshot(ArchiveModel):
     result: str | None
     ruleset: str | None
     board_size: int | None
-    metadata_extra: dict[str, Any] | None
+    metadata_extra: JsonObject | None
     display_ordinal: int
 
 
@@ -466,7 +467,7 @@ class WorkspaceUnitMetadata(ArchiveModel):
 
 class WorkspaceDocumentSnapshot(ArchiveModel):
     key: str = Field(min_length=1)
-    data: dict[str, Any]
+    data: JsonObject
     updated_at: datetime | None
 
 
@@ -476,7 +477,7 @@ class AnalysisBundleSnapshot(ArchiveModel):
     payload_path: str
     record_count: int = Field(ge=0)
     byte_size: int = Field(ge=0)
-    format_descriptor: dict[str, Any] | None
+    format_descriptor: JsonObject | None
     uncompressed_byte_size: int | None = Field(default=None, ge=0)
     updated_at: datetime
 

@@ -11,6 +11,7 @@ from __future__ import annotations
 from collections import defaultdict
 from contextlib import asynccontextmanager
 from typing import AsyncIterator, NewType
+from uuid import UUID
 
 from sqlalchemy import func, inspect, or_, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -47,7 +48,12 @@ from domain.backup_archive import (
     WorkspaceDocumentSnapshot,
     WorkspaceUnitMetadata,
 )
+from domain.json_types import validate_json_object
 from domain.workspace_card_ids import archive_workspace_card_ids
+from domain.workspace_document_contract import (
+    decode_runtime_workspace_document,
+    workspace_document_to_json_object,
+)
 from repositories.workspace_document_contract_repository import (
     load_workspace_document_contract,
 )
@@ -155,6 +161,7 @@ async def export_cards(
 
     sources: dict[int, CardSourceSnapshot] = {}
     for row in source_rows:
+        source: CardSourceSnapshot
         if row["card_source_id"] is not None:
             if row["parent_public_id"] is None:
                 raise ValueError(f"card {row['card_id']} has a dangling parent reference")
@@ -205,8 +212,8 @@ async def export_cards(
             raise ValueError(
                 f"card {row['id']} references a missing normalized position"
             )
-        source = sources.get(row["id"])
-        if source is None:
+        source_snapshot = sources.get(row["id"])
+        if source_snapshot is None:
             raise ValueError(f"card {row['id']} has no card_source row")
         snapshots.append(CardSnapshot(
             public_id=row["public_id"],
@@ -217,7 +224,7 @@ async def export_cards(
             grading_parameter=row["grading_parameter"],
             position=_position(row["content_hash"], row["canonical_content"]),
             display_ordinal=row["display_ordinal"],
-            source=source, tags=tuple(tags_by_card[row["id"]]),
+            source=source_snapshot, tags=tuple(tags_by_card[row["id"]]),
         ))
 
     next_ordinal = await session.scalar(
@@ -317,15 +324,16 @@ async def export_workspace(
     }
 
     snapshots: list[WorkspaceDocumentSnapshot] = []
-    referenced_public_ids = ()
+    referenced_public_ids: tuple[UUID, ...] = ()
     for row in rows:
-        data = row["data"]
+        data = validate_json_object(row["data"])
         if row["key"] == workspace_contract.active_workspace_document_key:
-            data, referenced_public_ids = archive_workspace_card_ids(
-                data,
+            archived, referenced_public_ids = archive_workspace_card_ids(
+                decode_runtime_workspace_document(data),
                 source_id_to_public_id,
                 contract=workspace_contract,
             )
+            data = workspace_document_to_json_object(archived)
         snapshots.append(WorkspaceDocumentSnapshot(
             key=row["key"], data=data, updated_at=row["updated_at"],
         ))

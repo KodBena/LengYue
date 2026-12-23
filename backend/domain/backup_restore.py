@@ -23,7 +23,10 @@ from domain.backup_archive import (
     WorkspaceUnitMetadata,
 )
 from domain.workspace_card_ids import workspace_card_public_id_references
-from domain.workspace_document_contract import WorkspaceDocumentContract
+from domain.workspace_document_contract import (
+    WorkspaceDocumentContract,
+    decode_archived_workspace_document,
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -337,7 +340,8 @@ def _validate_workspace_unit(
     )
     referenced_public_ids = frozenset(
         workspace_card_public_id_references(
-            active_document.data, contract=workspace_contract,
+            decode_archived_workspace_document(active_document.data),
+            contract=workspace_contract,
         )
         if active_document is not None
         else ()

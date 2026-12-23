@@ -14,12 +14,15 @@ License: Public Domain (The Unlicense)
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Any, Literal
+from typing import Literal
 
 from sqlalchemy import case, func, select, update
 from sqlalchemy.dialects.postgresql import insert as postgresql_insert
+from sqlalchemy.dialects.postgresql.dml import Insert as PostgreSQLInsert
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
+from sqlalchemy.dialects.sqlite.dml import Insert as SQLiteInsert
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.sql.elements import Case
 
 from db.schema import card, game_source, user_display_counters
 from domain.auth import UserId
@@ -46,7 +49,7 @@ class DisplayCounterRestore:
                 raise ValueError(f"{name} must be a non-negative integer")
 
 
-def _insert_for_dialect(session: AsyncSession) -> Any:
+def _insert_for_dialect(session: AsyncSession) -> SQLiteInsert | PostgreSQLInsert:
     dialect_name = session.get_bind().dialect.name
     if dialect_name == "sqlite":
         return sqlite_insert(user_display_counters)
@@ -185,7 +188,7 @@ async def restore_display_counters(
             next_game_ordinal=game_ordinal,
         )
     )
-    conflict_updates = dict(updates)
+    conflict_updates: dict[str, int | Case[int]] = dict(updates)
     if values.next_card_ordinal is None:
         current = user_display_counters.c.next_card_ordinal
         incoming = statement.excluded.next_card_ordinal
