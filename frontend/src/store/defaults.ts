@@ -693,9 +693,9 @@ export const defaultSettings = {
   // over the panel registry, Basic first (most-used). The Settings editor
   // (Phase 3) lets users re-tab; migration 54 → 55 backfills this shape on
   // legacy persisted blobs (migration 61 → 62 adds intervalSummary to an
-  // already-backfilled Basic tab — see that migration's comment). Tab ids
-  // are branded via the trailing `as unknown as AppSettings` cast; panelIds
-  // use the PANEL_ID SSOT.
+  // already-backfilled Basic tab — see that migration's comment). Built-in
+  // ids use DEFAULT_ANALYSIS_TAB_IDS; user-created ids are UUIDs minted by
+  // AnalysisTabsEditor. `panelIds` use the PANEL_ID SSOT.
   //
   // intervalSummary leads Basic (wiki Wanted feature #6): the summary
   // analysis over the set interval is the number a Multiresolution-panel
