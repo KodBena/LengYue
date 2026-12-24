@@ -1,4 +1,4 @@
-name: doc-graph F2 final exact-head freshness check
+name: F3 exact-head source header audit
 
 on:
   push:
@@ -9,19 +9,57 @@ permissions:
   contents: read
 
 jobs:
-  verify:
+  audit:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: 0a724d0cc04f56428a21627c7083465fdbf4151f
+          ref: 9f4d1ad6f2041999065e3bf36d37b0169a0bdd42
           fetch-depth: 0
 
-      - name: Install Graphviz
+      - name: Audit new hand-authored backend Python headers against ADR-0006
         run: |
-          sudo apt-get update
-          sudo apt-get install --yes graphviz
+          python - <<'PY'
+          import ast
+          import subprocess
+          from pathlib import Path
 
-      - name: Verify generated graph freshness after F2 closeout
-        run: node tools/doc-graph/generate.mjs --check
+          base = subprocess.run(
+              ["git", "merge-base", "origin/main", "HEAD"],
+              check=True, capture_output=True, text=True,
+          ).stdout.strip()
+          added = subprocess.run(
+              ["git", "diff", "--name-only", "--diff-filter=A", f"{base}...HEAD", "--", "backend"],
+              check=True, capture_output=True, text=True,
+          ).stdout.splitlines()
+          files = [
+              path for path in added
+              if path.endswith(".py")
+              and not path.startswith("backend/qeubo/")
+              and not path.startswith("backend/alembic/versions/")
+              and Path(path).name != "__init__.py"
+              and path != "backend/domain/workspace_document_models.py"
+          ]
+          missing = []
+          for name in files:
+              source = Path(name).read_text(encoding="utf-8")
+              try:
+                  module = ast.parse(source, filename=name)
+                  doc = ast.get_docstring(module, clean=False) or ""
+              except SyntaxError as exc:
+                  missing.append((name, f"syntax-error: {exc}"))
+                  continue
+              expected = name.removeprefix("backend/")
+              nonempty = [line.strip() for line in doc.splitlines() if line.strip()]
+              has_path = bool(nonempty) and nonempty[0] == expected
+              has_license = bool(nonempty) and nonempty[-1].startswith("License: Public Domain (The Unlicense)")
+              if not has_path or not has_license:
+                  missing.append((name, f"path={has_path}, license={has_license}, first={nonempty[0] if nonempty else '<empty>'!r}, last={nonempty[-1] if nonempty else '<empty>'!r}"))
+          print(f"F3 post-edit audit: {len(files)} new hand-authored, non-exempt Python files")
+          print(f"F3 incomplete headers: {len(missing)}")
+          for name, reason in missing:
+              print(f"  {name}: {reason}")
+          if missing:
+              raise SystemExit(1)
+          PY
