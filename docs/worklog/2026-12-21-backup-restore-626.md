@@ -8,15 +8,15 @@
 
 ## Resume here
 
-**Current handoff after E/V2 and F1 (2026-12-24):** repository `KodBena/LengYue`; current F1 isolated branch `docs/626-backup-restore-f1-pr-description-links`, based on feature head `6f0b74c4f6d58ef3aa48e20b51bc21b60d77244f`; outer feature/delivery branch `feat/626-versioned-backup-restore-pr` remains at that base until F1's normal merge; outer [PR #676](https://github.com/KodBena/LengYue/pull/676) remains the open/draft delivery PR into `main`.
+**Current handoff after F2 (2026-12-24):** repository KodBena/LengYue; isolated branch docs/626-backup-restore-f2-doc-graph-final; feature base a2e9acaa0f7889ffa549be9714770f4baea0c1e9 (F1 merge); generated graph checkpoint 7d27e9d3c3cc585368ff999a190e0387a67c2e8f; F2 exact-head freshness check [Actions 51527767425](https://github.com/KodBena/LengYue/actions/runs/51527767425) passed node tools/doc-graph/generate.mjs --check against that checkpoint. Outer PR #676 remains the open/draft delivery PR into main.
 
-**Completed:** E/V1 and E/V2 are merged into the feature branch; E/V3 is satisfied by the existing backend workflow. E/V2 merge commit is `6bf474d072ece1bc918db54a5d666706cb92e03c`; its exact-head backend workflow [51524402544](https://github.com/KodBena/LengYue/actions/runs/51524402544) passed focused SQLite regressions, full SQLite suite, and PostgreSQL migration upgrade/downgrade.
+**Completed and merged:** E/V1 via PR #705; E/V2 via PR #706; E/V3 is satisfied by the existing backend workflow. F1 merged via [PR #707](https://github.com/KodBena/LengYue/pull/707), merge commit a2e9acaa0f7889ffa549be9714770f4baea0c1e9. The live #676 description has complete, immutable repository URLs for the operator guide and worklog.
 
-**Current F1 scope:** fix only the broken documentation URLs in the PR #676 description. The two repository-local markdown targets are now absolute, immutable GitHub blob URLs pinned to feature base `6f0b74c4f6d58ef3aa48e20b51bc21b60d77244f`: `docs/backup-restore.md` and `docs/worklog/2026-12-21-backup-restore-626.md`. This is a PR-metadata correction; it does not change repository source or docs content. The metadata mutation is direct on #676 because that is where the description lives; this branch carries the reviewable, append-only execution record.
+**F2/D2:** exact-source generator execution [51527512754](https://github.com/KodBena/LengYue/actions/runs/51527512754) checked out the F2 worklog commit 85658a2c1879e8635589c74f174524ab603d26aa with full history and Graphviz, then regenerated the three tracked graph projections. Runner-generated commit 7d27e9d3c3cc585368ff999a190e0387a67c2e8f is a direct child of that worklog commit. The resulting projections contain 555 nodes and 2,668 edges (2,268 resolved, 400 dangling, zero ambiguous); report classifications are advisory, not a gate. The exact artifact commit passed [freshness check 51527767425](https://github.com/KodBena/LengYue/actions/runs/51527767425).
 
-**Next items after F1:** F2/D2 doc-graph regeneration; F3 required headers on the new backend Python files; F4 current execution handoff hygiene; F5 canonical GDC records/outward surveys; G/R1 per-row restore query batching. Keep each independently reviewable; do not claim R2's D2 portion complete until F2 is complete.
+**Final closeout in progress:** this worklog append records that check and therefore changes the doc corpus. Before F2 PR creation, rerun the generator on the new worklog HEAD, transfer only docs/doc-graph.json, docs/doc-graph.md and docs/doc-graph-report.md, then run --check on that resulting artifact commit. Record the final post-append generator/check run in the #676 ledger comment and F2 PR body; do not make further worklog edits after the final check.
 
-**Verification discipline:** for F1, re-read #676's live description and confirm both targets are complete commit-pinned repository URLs. No code tests are pertinent to this PR-metadata-only correction. The local checkout limitation remains: edits are performed through GitHub APIs and no local pytest run is claimed.
+**Next items:** F3 complete ADR-0006 headers on affected new backend Python files; F4 current execution handoff hygiene; F5 canonical GDC records/outward surveys; G/R1 per-row restore query batching. Each remains a separate branch/PR.
 
 **V1 two-question reflection before implementation:** (a) Generalized gap: an end-to-end composition contract can remain unverified when only adapters, validators, and individual CLI helpers are tested. The existing archive types already make inclusion state explicit; the correct witness is a subprocess test of the public CLI that parses the typed manifest states and observes the resulting database, not another loosely typed test-only API. No new runtime defect class or GDC is inferred solely from missing coverage. (b) Operational lapse: existing test coverage stopped at repository adapters and unit-level selectors; it never invoked the public command against isolated source and target databases, leaving the full composition unobserved.
 
@@ -1339,3 +1339,32 @@ The step uses `python -m pytest -vv` so the CI log records each selected node. T
 **Closure statement:** invariant — every repository document link in the PR description resolves to a fully qualified repository-and-commit URL. Quantification universe — the two operator-guide links and one worklog link cited by the concordance. Denomination check — all three link occurrences were replaced and re-read from the updated PR description; the two distinct destinations include the correct owner, repository, commit, and path. F1 is complete.
 
 **Scope boundary:** no workflow, source, operator guide, worklog historical entry, or unrelated PR description content was changed. F2/D2, F3, F4, F5 and G/R1 remain separate.
+
+
+### 2026-12-24 — F1 merged; F2 documentation graph regenerated
+
+**F1 merge:** [PR #707](https://github.com/KodBena/LengYue/pull/707) merged normally into feat/626-versioned-backup-restore-pr at merge commit a2e9acaa0f7889ffa549be9714770f4baea0c1e9. First parent was the prior feature head 6f0b74c4f6d58ef3aa48e20b51bc21b60d77244f; second parent was the reviewed F1 branch head b2ffc30b14e6d5b43dc8961102135d4ac8aa8732. The branch history is preserved.
+
+**F2 generator execution:** because the authoring environment cannot clone the repository or provide Graphviz, the existing generator was executed by an isolated GitHub Actions runner. It checked out the exact F1 source commit b2ffc30b14e6d5b43dc8961102135d4ac8aa8732, fetched full history, installed Graphviz, and ran node tools/doc-graph/generate.mjs. Exact run [51526902086](https://github.com/KodBena/LengYue/actions/runs/51526902086) succeeded. Runner-generated commit bd0fa42195b2039a2d090f5384787408d1e36511 is a child of the source commit, not a child of the temporary workflow branch.
+
+The generator reported 555 nodes and 2,668 edges (2,268 resolved, 400 dangling, 0 ambiguous). The report classifies broken references and is advisory/report-only; the counts are not represented as a new gate or as a claim that 400 live documents are broken. The SVG is generated for local viewing but intentionally ignored and not committed. Only the machine-readable manifest, Markdown index, and Markdown report are tracked outputs.
+
+**Transfer:** the three generated blob objects were applied to a clean tree based on F1 merge commit a2e9acaa0f7889ffa549be9714770f4baea0c1e9, producing F2 artifact commit 2c42dc272822694750a2a91256bd7eedf587ec36 on branch docs/626-backup-restore-f2-doc-graph-exact. No temporary workflow or helper script was copied into the remediation branch.
+
+**Two-question reflex:**
+
+1. **(a) Generalized contract failure:** a generated documentation projection can lag its source documents when it is committed independently of the generator that owns its structure. The contract is source manifest/prose → one authoritative generator → derived manifest/index/report. Those projections are not separately authored facts; docs/doc-graph.json is the canonical generated substrate and the Markdown views are projections. The generator's --check mode is the freshness witness. No new runtime/domain GDC is inferred from this derived-document staleness.
+2. **(b) Operational lapse:** two documents had been added without invoking the repository's existing generator, leaving the three committed projections stale. The handoff did not require generation as part of the change sequence.
+
+**F2 closure statement (initial exact-artifact check passed; post-worklog refresh pending):** invariant — the three tracked graph projections equal the output of tools/doc-graph/generate.mjs for the reviewed document tree. Quantification universe — the manifest JSON, human-readable graph index, and broken-reference report generated from the repository's documentation corpus. Denomination check — 555 nodes, 2,668 directed reference edges, 2,268 resolved, 400 dangling, zero ambiguous were reported by the exact-source run; the report remains advisory and not a gate. The worklog append above changes the source corpus, so F2 is not closed until a final generator run and --check are made against the complete F2 branch.
+
+
+
+### 2026-12-24 — F2 exact-artifact freshness check and closeout checkpoint
+
+The post-worklog generator run [51527512754](https://github.com/KodBena/LengYue/actions/runs/51527512754) succeeded against source commit `85658a2c1879e8635589c74f174524ab603d26aa`. It generated the graph outputs and committed them as `7d27e9d3c3cc585368ff999a190e0387a67c2e8f`, whose parent is that exact source commit.
+
+The exact artifact HEAD then passed `node tools/doc-graph/generate.mjs --check` in [run 51527767425](https://github.com/KodBena/LengYue/actions/runs/51527767425). This confirms that the three tracked outputs matched a fresh execution at commit `7d27e9d3c3cc585368ff999a190e0387a67c2e8f`.
+
+This worklog closeout checkpoint itself changes a Markdown document in the graph corpus. Therefore it is not misrepresented as already covered by run 51527767425: a final regeneration and exact-head `--check` are required after this append. The final run evidence will be added to the PR #676 ledger and F2 PR body, with no further worklog edit after that check.
+
