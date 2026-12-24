@@ -13,6 +13,7 @@ from uuid import uuid4
 import pytest
 from sqlalchemy import event, select, text
 from sqlalchemy.engine.interfaces import DBAPIConnection
+from sqlalchemy.engine.url import make_url
 from sqlalchemy.ext.asyncio import create_async_engine
 
 from core.database import Database
@@ -38,9 +39,7 @@ pytestmark = pytest.mark.integration
 )
 async def test_repeatable_read_restore_replays_after_concurrent_tag_creation() -> None:
     assert POSTGRES_TEST_DATABASE_URI is not None
-    if "lengyue_test" != __import__("sqlalchemy").engine.make_url(
-        POSTGRES_TEST_DATABASE_URI
-    ).database:
+    if make_url(POSTGRES_TEST_DATABASE_URI).database != "lengyue_test":
         raise RuntimeError(
             "The PostgreSQL tag concurrency witness requires the dedicated "
             "'lengyue_test' database"
@@ -82,15 +81,16 @@ async def test_repeatable_read_restore_replays_after_concurrent_tag_creation() -
 
             # This SELECT establishes the PostgreSQL REPEATABLE READ snapshot
             # before the independent writer creates the tag.
-            assert await restore_session.scalar(
+            visible_tag_id = await restore_session.scalar(
                 select(tag.c.id).where(tag.c.name == tag_name)
-            ) is None
+            )
             isolation = await restore_session.scalar(
                 text("SHOW transaction_isolation")
             )
             assert isolation == "repeatable read"
 
             if attempts == 1:
+                assert visible_tag_id is None
                 async with database.session() as writer_session:
                     async with writer_session.begin():
                         writer_isolation = await writer_session.scalar(
@@ -101,6 +101,8 @@ async def test_repeatable_read_restore_replays_after_concurrent_tag_creation() -
                             writer_session, (tag_name,),
                         )
                         assert tag_name in inserted
+            else:
+                assert visible_tag_id is not None
 
             # The first attempt cannot see the concurrent winner. The
             # transaction runner must abort and invoke this callback again
