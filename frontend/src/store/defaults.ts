@@ -423,75 +423,50 @@ export const defaultSettings = {
           // kept as-is rather than renamed: renaming risks stranding
           // any user profile that hand-authored a palette or
           // downstream reference against this exact symbol name
-                 palettes: DEFAULT_ANALYSIS_PALETTES,
-ta: {},
-        palettes: [
-          // 'default' kept for compat with users who customised this
-          // palette away from the broken seed. The composition is
-          // restored to a working shape (the renamed `decisiveness`
-          // smoother, heuristic-oblivious `visit_ratio`).
-          {
-            id: 'default',
-            name: 'Standard Evaluation',
-            delta_fn: 'quality_delta',
-            delta_ordering: 'lower_is_worse',
-            summary_fn: 'min_summary',
-            state_fns: {
-              'Complexity':      'complexity',
-              'Win Probability': 'winrate',
-              'Score Advantage': 'score_lead',
-            }
-          },
-          // Palette A — visit-share-aligned default. Emphasises user's
-          // alignment with robust-child selection, calibrated by
-          // position branching.
-          {
-            id: 'quality',
-            name: 'Quality (Robust-Child Calibrated)',
-            delta_fn: 'quality_delta',
-            delta_ordering: 'lower_is_worse',
-            summary_fn: 'median_summary',
-            state_fns: {
-              'Complexity':      'complexity',
-              'Win Probability': 'winrate',
-              'Score Advantage': 'score_lead',
-            }
-          },
-          // Palette B — root-delta loss (commissioner ruling, ledger
-          // rows 1380/1381/1383/1378): the ROOT-EVAL swing the move
-          // actually caused, correctly signed for whichever colour
-          // moved (see `scoreLead_root_loss`'s derivation comment
-          // above the symbol definition). Defined for every move,
-          // including ones the engine's search never listed as a
-          // candidate — the case `scoreLead_loss_topvsuser` reads as
-          // a flat, wrong `0`. `mean_summary` is the natural
-          // aggregator for a positive-only loss metric.
-          {
-            id: 'score',
-            name: 'Score Loss',
-            delta_fn: 'scoreLead_root_loss',
-            delta_ordering: 'higher_is_worse',
-            summary_fn: 'mean_summary',
-            state_fns: {
-              'Volatility':      'score_volatility',
-              'Win Probability': 'winrate',
-              'Score Advantage': 'score_lead',
-            }
-          },
-          // Palette C — most permissive. Hyperbolic in the user's
-          // engine-rank: 1.0 for top, 0.5 for second, etc.
-          {
-            id: 'rank',
-            name: 'Engine Rank',
-            delta_fn: 'rank_quality',
-            delta_ordering: 'lower_is_worse',
-            summary_fn: 'mean_summary',
-            state_fns: {
-              'Complexity':      'complexity',
-              'Win Probability': 'winrate',
-            }
-          }
-        ] satisfies AnalysisPalette[],
+          // (PaletteEditor lets users type arbitrary `delta_fn`
+          // strings referencing any symbol by name); a truthful
+          // comment is the cheaper honest fix and costs no migration.
+          scoreLead_loss_topvsuser:
+            'player_sign(x[0]) * ((x[0]["rootInfo"]["scoreLead"] - x[0]["userMoveInfo"]["scoreLead"]) if x[0]["userMoveInfo"] else 0)',
+          // magic-literal: 999 user_order fallback — the convention for
+          // "treat missing userMove as worst-rank" in the palette stdlib's
+          // ordering expressions. Used twice (here and in rank_quality
+          // below); both are inside the proxy's curated palette stdlib
+          // expressions and aren't substrate candidates. Distinct from
+          // the engine's actual rank values (typically 0 to ~50).
+          user_order:       'x[0]["userMoveInfo"]["order"] if x[0]["userMoveInfo"] else 999',
+          policy_loss:      'x[0]["moveInfos"][0]["prior"] - (x[0]["userMoveInfo"]["prior"] if x[0]["userMoveInfo"] else 0)',
+          risk_adjusted_score_loss:
+            'safe((x[0]["moveInfos"][0]["scoreLead"] - (x[0]["userMoveInfo"]["scoreLead"] if x[0]["userMoveInfo"] else x[0]["moveInfos"][0]["scoreLead"])) / x[0]["rootInfo"]["scoreStdev"])',
+          // magic-literal: 999 same as user_order above — paired fallback
+          // for the rank_quality formula.
+          rank_quality:     '1.0 / (1 + (x[0]["userMoveInfo"]["order"] if x[0]["userMoveInfo"] else 999))',
+
+          // Summary functions.
+          //
+          // ─── Bit-equivalence contract (proxy v1.0.3 curation) ───────────────
+          // Bodies use the curated stdlib names (`min`, `mean`, …) rather
+          // than `np.<fn>(...)` — see `proxy/reginterp.py`'s
+          // `_CURATED_SYMTABLE`, the authoritative list. The wrappers are
+          // drop-in for `np.<fn>` in the kwarg-free positional case (the
+          // case the bodies below satisfy): `min(x) ≡ np.min(x)`,
+          // `mean(x) ≡ np.mean(x)` exactly. Pre-v1.0.3 versions of these
+          // bodies referenced `np.min`/`np.mean`; the migration at
+          // `store/migrations.ts` (11 → 12) rewrites persisted state in
+          // place via `engine/analysis-config-curation.ts`. Asymmetries
+          // worth knowing about for any future bespoke body: `clip`
+          // rejects array-shaped scalar bounds where `np.clip` permits
+          // them; see the rewriter's docstring for the full list.
+          // ─────────────────────────────────────────────────────────────────────
+          min_summary:      'float(min(x))',
+          mean_summary:     'float(mean(x))',
+          median_summary:   'float(median(x))',
+        },
+        parameters: {
+          alpha: 0.25,
+        },
+        parameter_meta: {},
+        palettes: DEFAULT_ANALYSIS_PALETTES,
         activePaletteId: 'score'
       },
     },
