@@ -47,73 +47,75 @@ const DEFAULT_ANALYSIS_TAB_IDS = {
   multiresolution: 'multiresolution' as AnalysisTabId, // AnalysisTabId brand mint: reserved built-in tab identity
 } as const;
 
+// The explicit array type widens each palette to the persisted mutable
+// AnalysisPalette contract, rather than retaining a union of per-palette keys.
 const DEFAULT_ANALYSIS_PALETTES: AnalysisPalette[] = [
-          // 'default' kept for compat with users who customised this
-          // palette away from the broken seed. The composition is
-          // restored to a working shape (the renamed `decisiveness`
-          // smoother, heuristic-oblivious `visit_ratio`).
-          {
-            id: 'default',
-            name: 'Standard Evaluation',
-            delta_fn: 'quality_delta',
-            delta_ordering: 'lower_is_worse',
-            summary_fn: 'min_summary',
-            state_fns: {
-              'Complexity':      'complexity',
-              'Win Probability': 'winrate',
-              'Score Advantage': 'score_lead',
-            }
-          },
-          // Palette A — visit-share-aligned default. Emphasises user's
-          // alignment with robust-child selection, calibrated by
-          // position branching.
-          {
-            id: 'quality',
-            name: 'Quality (Robust-Child Calibrated)',
-            delta_fn: 'quality_delta',
-            delta_ordering: 'lower_is_worse',
-            summary_fn: 'median_summary',
-            state_fns: {
-              'Complexity':      'complexity',
-              'Win Probability': 'winrate',
-              'Score Advantage': 'score_lead',
-            }
-          },
-          // Palette B — root-delta loss (commissioner ruling, ledger
-          // rows 1380/1381/1383/1378): the ROOT-EVAL swing the move
-          // actually caused, correctly signed for whichever colour
-          // moved (see `scoreLead_root_loss`'s derivation comment
-          // above the symbol definition). Defined for every move,
-          // including ones the engine's search never listed as a
-          // candidate — the case `scoreLead_loss_topvsuser` reads as
-          // a flat, wrong `0`. `mean_summary` is the natural
-          // aggregator for a positive-only loss metric.
-          {
-            id: 'score',
-            name: 'Score Loss',
-            delta_fn: 'scoreLead_root_loss',
-            delta_ordering: 'higher_is_worse',
-            summary_fn: 'mean_summary',
-            state_fns: {
-              'Volatility':      'score_volatility',
-              'Win Probability': 'winrate',
-              'Score Advantage': 'score_lead',
-            }
-          },
-          // Palette C — most permissive. Hyperbolic in the user's
-          // engine-rank: 1.0 for top, 0.5 for second, etc.
-          {
-            id: 'rank',
-            name: 'Engine Rank',
-            delta_fn: 'rank_quality',
-            delta_ordering: 'lower_is_worse',
-            summary_fn: 'mean_summary',
-            state_fns: {
-              'Complexity':      'complexity',
-              'Win Probability': 'winrate',
-            }
-          }
-        ];
+  // 'default' kept for compat with users who customised this
+  // palette away from the broken seed. The composition is
+  // restored to a working shape (the renamed `decisiveness`
+  // smoother, heuristic-oblivious `visit_ratio`).
+  {
+    id: 'default',
+    name: 'Standard Evaluation',
+    delta_fn: 'quality_delta',
+    delta_ordering: 'lower_is_worse',
+    summary_fn: 'min_summary',
+    state_fns: {
+      'Complexity':      'complexity',
+      'Win Probability': 'winrate',
+      'Score Advantage': 'score_lead',
+    }
+  },
+  // Palette A — visit-share-aligned default. Emphasises user's
+  // alignment with robust-child selection, calibrated by
+  // position branching.
+  {
+    id: 'quality',
+    name: 'Quality (Robust-Child Calibrated)',
+    delta_fn: 'quality_delta',
+    delta_ordering: 'lower_is_worse',
+    summary_fn: 'median_summary',
+    state_fns: {
+      'Complexity':      'complexity',
+      'Win Probability': 'winrate',
+      'Score Advantage': 'score_lead',
+    }
+  },
+  // Palette B — root-delta loss (commissioner ruling, ledger
+  // rows 1380/1381/1383/1378): the ROOT-EVAL swing the move
+  // actually caused, correctly signed for whichever colour
+  // moved (see `scoreLead_root_loss`'s derivation comment
+  // above the symbol definition). Defined for every move,
+  // including ones the engine's search never listed as a
+  // candidate — the case `scoreLead_loss_topvsuser` reads as
+  // a flat, wrong `0`. `mean_summary` is the natural
+  // aggregator for a positive-only loss metric.
+  {
+    id: 'score',
+    name: 'Score Loss',
+    delta_fn: 'scoreLead_root_loss',
+    delta_ordering: 'higher_is_worse',
+    summary_fn: 'mean_summary',
+    state_fns: {
+      'Volatility':      'score_volatility',
+      'Win Probability': 'winrate',
+      'Score Advantage': 'score_lead',
+    }
+  },
+  // Palette C — most permissive. Hyperbolic in the user's
+  // engine-rank: 1.0 for top, 0.5 for second, etc.
+  {
+    id: 'rank',
+    name: 'Engine Rank',
+    delta_fn: 'rank_quality',
+    delta_ordering: 'lower_is_worse',
+    summary_fn: 'mean_summary',
+    state_fns: {
+      'Complexity':      'complexity',
+      'Win Probability': 'winrate',
+    }
+  }
+];
 
 export const defaultSettings = {
   engine: {
