@@ -1,0 +1,36 @@
+name: doc-graph F2 materialization
+
+on:
+  push:
+    branches:
+      - ops/626-docgraph-f2-materialization
+
+permissions:
+  contents: read
+
+jobs:
+  generate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Install Graphviz
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes graphviz
+
+      - name: Regenerate documentation graph
+        run: node tools/doc-graph/generate.mjs
+
+      - name: Upload committed graph projections
+        uses: actions/upload-artifact@v4
+        with:
+          name: doc-graph-f2-projections
+          if-no-files-found: error
+          path: |
+            docs/doc-graph.json
+            docs/doc-graph.md
+            docs/doc-graph-report.md
