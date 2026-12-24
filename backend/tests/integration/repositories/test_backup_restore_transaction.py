@@ -1,4 +1,6 @@
-"""Integration witnesses for complete restore transaction retry semantics.
+"""tests/integration/repositories/test_backup_restore_transaction.py
+
+Integration witnesses for complete restore transaction retry semantics.
 
 License: Public Domain (The Unlicense)
 """
