@@ -1,0 +1,43 @@
+name: Post-717 final documentation graph refresh and check
+
+on:
+  push:
+    branches:
+      - ops/626-docgraph-post-717-final-2026-12-24
+
+permissions:
+  contents: write
+
+jobs:
+  regenerate_and_verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: d4df79df1cfb61561315fb6d833ea4524346b4cf
+          fetch-depth: 0
+
+      - name: Install Graphviz
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes graphviz
+
+      - name: Regenerate documentation graph with full history
+        run: node tools/doc-graph/generate.mjs
+
+      - name: Commit changed projections to delivery branch
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git diff --quiet -- docs/doc-graph.json docs/doc-graph.md docs/doc-graph-report.md; then
+            echo "Generated projections already match the post-717 tree."
+          else
+            git add docs/doc-graph.json docs/doc-graph.md docs/doc-graph-report.md
+            git commit -m "docs(doc-graph): refresh after PR 717 remediation"
+            git push origin HEAD:refs/heads/feat/626-versioned-backup-restore-pr
+          fi
+
+      - name: Verify the exact generated tree
+        run: node tools/doc-graph/generate.mjs --check
