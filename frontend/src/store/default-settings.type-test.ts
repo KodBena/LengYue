@@ -9,7 +9,7 @@
  * License: Public Domain (The Unlicense)
  */
 
-import { defaultSettings } from './defaults';
+import type { defaultSettings } from './defaults';
 import type { AnalysisEnvironment, AnalysisPalette } from '../types/analysis-env';
 
 type Equal<Left, Right> =
