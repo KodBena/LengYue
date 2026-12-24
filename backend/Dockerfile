@@ -35,6 +35,15 @@ RUN pip install --no-cache-dir --prefix=/install -r requirements.txt
 # ---------- Stage 2: final ----------
 FROM python:3.13-slim AS final
 
+# Provenance is passed by scripts/docker-compose-with-build-identity.sh.
+# The backend build context intentionally excludes .git and does not contain
+# frontend/, so the runtime cannot independently rediscover these values.
+ARG LENGYUE_BUILD_KIND=unknown
+ARG LENGYUE_BUILD_COMMIT=
+ARG LENGYUE_BUILD_BRANCH=
+ARG LENGYUE_BUILD_DIRTY=unknown
+ARG LENGYUE_WORKSPACE_SCHEMA_VERSION=
+
 # libpq5 is the runtime shared library psycopg (plain, non-[binary]
 # build per requirements.txt) needs to talk to Postgres. SQLite is the
 # default DATABASE_URI and needs no driver; libpq5 only matters for
@@ -69,12 +78,18 @@ COPY . .
 # on first mount). This directory holds ONLY that per-installation
 # mutable state — never a shipped resource, which would be shadowed by
 # the volume mount at container start (ledger rows 806/807).
-RUN mkdir -p /app/data && chown -R appuser:appuser /app
+RUN mkdir -p /app/data/backups && chown -R appuser:appuser /app
 
 ENV PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
     DATABASE_URI=sqlite+aiosqlite:////app/data/cards.db \
-    SECRET_KEY_FILE=/app/data/.jwt_secret
+    SECRET_KEY_FILE=/app/data/.jwt_secret \
+    LENGYUE_BUILD_KIND=${LENGYUE_BUILD_KIND} \
+    LENGYUE_BUILD_COMMIT=${LENGYUE_BUILD_COMMIT} \
+    LENGYUE_BUILD_BRANCH=${LENGYUE_BUILD_BRANCH} \
+    LENGYUE_BUILD_DIRTY=${LENGYUE_BUILD_DIRTY} \
+    LENGYUE_WORKSPACE_SCHEMA_VERSION=${LENGYUE_WORKSPACE_SCHEMA_VERSION} \
+    LENGYUE_BACKUP_DIRECTORY=/app/data/backups
 
 USER appuser
 

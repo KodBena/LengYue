@@ -39,7 +39,6 @@ License: Public Domain (The Unlicense)
 """
 from __future__ import annotations
 
-import asyncio
 import logging
 import os
 from typing import Awaitable, Callable, List, Optional, Tuple
@@ -47,7 +46,10 @@ from typing import Awaitable, Callable, List, Optional, Tuple
 from alembic import command
 from alembic.config import Config
 from sqlalchemy import inspect, text
+from sqlalchemy.engine import Connection
 from sqlalchemy.ext.asyncio import AsyncEngine
+
+from core.database import AlembicDatabase
 
 logger = logging.getLogger(__name__)
 
@@ -251,7 +253,7 @@ async def bootstrap_alembic(engine: AsyncEngine, backend_root: str) -> None:
 
     if await _table_exists(engine, "alembic_version"):
         logger.info("alembic_bootstrap: alembic_version present — running upgrade head")
-        await asyncio.to_thread(command.upgrade, cfg, "head")
+        await _run_alembic_sequence(engine, cfg, stamp_revision=None)
         return
 
     revision = await _probe_revision(engine)
@@ -289,9 +291,42 @@ async def bootstrap_alembic(engine: AsyncEngine, backend_root: str) -> None:
         "alembic_bootstrap: stamping alembic_version at revision %s",
         revision,
     )
-    await asyncio.to_thread(command.stamp, cfg, revision)
     logger.info("alembic_bootstrap: running upgrade head")
-    await asyncio.to_thread(command.upgrade, cfg, "head")
+    await _run_alembic_sequence(engine, cfg, stamp_revision=revision)
+
+
+async def _run_alembic_sequence(
+    engine: AsyncEngine,
+    cfg: Config,
+    *,
+    stamp_revision: str | None,
+) -> None:
+    """Run the bootstrap's optional stamp and upgrade as one migration unit.
+
+    A pre-0006 database may intentionally contain dangling relationships that
+    revision 0006 reconciles. Auditing immediately after stamp would reject
+    that valid intermediate state before the repair revision can run. Both
+    Alembic commands therefore share one FK-off connection and outer
+    transaction; AlembicDatabase performs the single whole-database audit
+    after the upgrade reaches head and before commit.
+    """
+    migration_database = AlembicDatabase.from_uri(
+        engine.url.render_as_string(hide_password=False)
+    )
+
+    def run_commands(connection: Connection) -> None:
+        cfg.attributes["connection"] = connection
+        try:
+            if stamp_revision is not None:
+                command.stamp(cfg, stamp_revision)
+            command.upgrade(cfg, "head")
+        finally:
+            cfg.attributes.pop("connection", None)
+
+    try:
+        await migration_database.run_alembic(run_commands)
+    finally:
+        await migration_database.dispose()
 
 
 async def _run_legacy_chain(engine: AsyncEngine) -> None:

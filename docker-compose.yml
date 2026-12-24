@@ -11,7 +11,7 @@
 # why the default host ports below are 19080/19081/19082 rather than the
 # app's usual dev ports.
 #
-# Quick start: `docker compose up --build`, then open
+# Quick start: `bash scripts/docker-compose-with-build-identity.sh up --build`, then open
 # http://localhost:19080 in a browser. ENGINE_WS_URL defaults to the
 # host-side KataGo WS shim's own default (backend/scripts/katago_ws_shim.py,
 # port 1242) — run the shim with its defaults on the Docker host and board
@@ -24,6 +24,15 @@ services:
   backend:
     build:
       context: ./backend
+      args:
+        # The backend build context intentionally omits .git and frontend/.
+        # scripts/docker-compose-with-build-identity.sh resolves these
+        # values from the complete source checkout before invoking Compose.
+        LENGYUE_BUILD_KIND: ${LENGYUE_BUILD_KIND:-unknown}
+        LENGYUE_BUILD_COMMIT: ${LENGYUE_BUILD_COMMIT:-}
+        LENGYUE_BUILD_BRANCH: ${LENGYUE_BUILD_BRANCH:-}
+        LENGYUE_BUILD_DIRTY: ${LENGYUE_BUILD_DIRTY:-unknown}
+        LENGYUE_WORKSPACE_SCHEMA_VERSION: ${LENGYUE_WORKSPACE_SCHEMA_VERSION:-}
     restart: unless-stopped
     environment:
       # Both already-supported Settings fields (backend/core/config.py) —
@@ -32,6 +41,7 @@ services:
       # `docker compose down` (and only disappear on `down -v`).
       DATABASE_URI: sqlite+aiosqlite:////app/data/cards.db
       SECRET_KEY_FILE: /app/data/.jwt_secret
+      LENGYUE_BACKUP_DIRECTORY: /app/data/backups
       # Wildcard is the app's own out-of-the-box default (main.py's CORS
       # middleware runs allow_credentials=False, so a wildcard origin is
       # spec-compliant, not a hardening gap). Override for a locked-down
@@ -117,7 +127,8 @@ services:
       - "host.docker.internal:host-gateway"
 
 volumes:
-  # Named volume for cards.db + the persisted JWT secret. `docker compose
-  # down` leaves it intact; `docker compose down -v` deletes it — see
-  # docs/docker.md "Backup" for how to snapshot it before that.
+  # Named volume for cards.db, the persisted JWT secret, and logical
+  # backup archives. `docker compose down` leaves it intact;
+  # `docker compose down -v` deletes it — copy archives outside this
+  # volume for disaster recovery (docs/backup-restore.md).
   cards_data:

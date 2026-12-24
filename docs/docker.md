@@ -53,6 +53,7 @@ lives, how to back it up, how ports are chosen — is explained below.
 - Docker Engine with the `docker compose` plugin (`docker compose
   version` should print something; this was built and verified
   against Docker 29.4 / Compose 5.3).
+- Python 3 available as `python3` on the host. The build-identity wrapper uses its standard library to read the frontend schema version through the shared parser; no host virtualenv or third-party Python packages are required.
 - The `proxy/` git submodule does **not** need to be checked out to
   build or run these images. Neither the backend nor frontend
   Dockerfile reads from `proxy/`, so an empty submodule directory is
@@ -70,7 +71,7 @@ lives, how to back it up, how ports are chosen — is explained below.
 ## Quick start
 
 ```bash
-docker compose up --build
+bash scripts/docker-compose-with-build-identity.sh up --build
 ```
 
 First run builds all three images (several minutes — Python deps for
@@ -111,7 +112,8 @@ instance, which defaults to `:41949` — on your machine. Override
 them if you like:
 
 ```bash
-FRONTEND_PORT=8080 BACKEND_PORT=8081 KATAPROXY_PORT=8082 docker compose up --build
+FRONTEND_PORT=8080 BACKEND_PORT=8081 KATAPROXY_PORT=8082 \
+  bash scripts/docker-compose-with-build-identity.sh up --build
 ```
 
 (If you change `BACKEND_PORT` or `KATAPROXY_PORT`, the frontend image
@@ -130,6 +132,9 @@ It holds:
 - `.jwt_secret` — the auto-generated signing key for login tokens.
   If this file is lost, every existing session/token is invalidated
   on next restart (same behavior as the non-Docker install).
+- `backups/` — logical `lengyue.study-backup` ZIP archives created
+  by `backend/scripts/backup_restore.py`. Keep a copy outside this
+  volume for disaster recovery; see [Versioned backup and restore](backup-restore.md).
 
 A named volume is Docker's mechanism for data that should outlive a
 container: `docker compose down` removes the *containers* but the
@@ -150,18 +155,72 @@ shipped resource out too, and the `/app/data` volume mount would have
 shadowed it even if it had been copied — see
 `backend/resources_data/README.md` for the fix.
 
-**To back up**, copy the file straight out of the volume:
+**Do not copy `cards.db` while the application is running.** SQLite is
+configured for WAL mode, so a live database may have committed state in
+its WAL sidecar rather than the main file. A file copy also omits the
+workspace documents and analysis bundles' versioned recovery contract.
+Use the logical backup archive instead; it reads all selected units
+from one database snapshot and verifies their contents on restore.
+
+The backend image deliberately excludes `.git` and the frontend source
+tree. Build it through the repository wrapper so the image receives the
+exact Git commit, dirty-state marker, and frontend workspace schema
+version:
 
 ```bash
-docker compose cp backend:/app/data/cards.db ./cards-backup-$(date +%F).db
+bash scripts/docker-compose-with-build-identity.sh up --build -d
 ```
 
-**To restore** a backup into a fresh install:
+Create a full backup (all four units are included by default):
 
 ```bash
-docker compose cp ./cards-backup-2026-08-07.db backend:/app/data/cards.db
-docker compose restart backend
+docker compose exec backend python scripts/backup_restore.py export
 ```
+
+The archive is stored inside the persistent volume at
+`/app/data/backups/`. Copy the exact filename printed by the command
+out to the host:
+
+```bash
+docker compose cp \
+  backend:/app/data/backups/lengyue-backup-YYYYMMDDTHHMMSSZ.zip \
+  ./lengyue-backup.zip
+```
+
+To restore, inspect the archive and check out the producer commit
+shown in its manifest. Build that exact backend image, copy the ZIP into
+the persistent volume, then stop the normal frontend/backend services
+before running the restore in a one-off container:
+
+```bash
+docker compose exec backend python scripts/backup_restore.py inspect \
+  /app/data/backups/lengyue-backup-YYYYMMDDTHHMMSSZ.zip
+git checkout <producer-commit>
+bash scripts/docker-compose-with-build-identity.sh up --build -d
+docker compose cp ./lengyue-backup.zip \
+  backend:/app/data/backups/lengyue-backup.zip
+docker compose stop frontend backend
+docker compose run --rm --no-deps backend \
+  python scripts/backup_restore.py restore \
+  /app/data/backups/lengyue-backup.zip
+docker compose up -d
+```
+
+The one-off container uses the same `cards_data` volume but does not run
+the application server. This prevents a live API request or a delayed
+browser autosave from racing the replacement. Keep browser tabs and
+desktop clients closed until the restored stack is ready.
+
+The restore command refuses a mismatched producer commit, backend
+Alembic revision, or (when Workspace is selected) frontend workspace
+schema version. It never runs migrations. The target database must
+already have been prepared by the matching checkout's normal startup
+migration path. The archive is tenant-scoped: it does not contain login
+credentials or the JWT signing key. Authenticate/create the target
+tenant before restoring when necessary.
+
+The complete contract, native-install commands, optional unit
+selection, and failure cases are in [Versioned backup and restore](backup-restore.md).
 
 **To inspect the volume's location on disk** (rarely needed):
 `docker volume inspect <project>_cards_data`.

@@ -11,10 +11,10 @@ adapter generates honours the same contract:
 
   - Tenancy: the WHERE-clause-fusion pattern collapses
     "doesn't exist" and "not yours" into 404-not-403.
-  - Schema invariants: the ``check_one_source`` CheckConstraint
-    enforces XOR between parent_card_id and game_source_id at the
-    database level — the adapter never produces a row that would
-    violate it.
+  - Schema invariants: the ``check_at_most_one_source`` CheckConstraint
+    rejects two simultaneous parent references while permitting an
+    explicitly detached root; SQLite foreign-key actions are active
+    in the shared production-configured test engine.
   - Dedup: ``get_or_create_position`` is content-hash-keyed;
     ``get_or_create_game_source_by_client_id`` is
     ``(user_id, client_game_id)``-keyed with first-mint-wins.
@@ -34,7 +34,7 @@ from itertools import count
 from uuid import uuid4
 
 import pytest
-from sqlalchemy import insert, select
+from sqlalchemy import delete, insert, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 # Per-user-id-enumeration design: see test_stats_repository.py's
@@ -51,6 +51,12 @@ from db.schema import (
     users,
 )
 from domain.auth import UserId
+from domain.normalizer import CanonicalPosition
+from domain.card_source import (
+    BranchCardSourceLink,
+    DetachedCardSourceLink,
+    LibraryCardSourceLink,
+)
 from repositories.card_repository import CardRepository
 
 pytestmark = pytest.mark.integration
@@ -211,7 +217,7 @@ async def test_get_or_create_position_creates_on_miss(async_session):
 
     digest = hashlib.sha256(b"content-A").digest()
     pid = await repo.get_or_create_position(
-        canonical_content="content-A", content_hash=digest,
+        position=CanonicalPosition(canonical_content="content-A", content_hash=digest),
     )
     assert pid > 0
 
@@ -231,10 +237,10 @@ async def test_get_or_create_position_returns_existing_on_hit(async_session):
 
     digest = hashlib.sha256(b"content-A").digest()
     first = await repo.get_or_create_position(
-        canonical_content="content-A", content_hash=digest,
+        position=CanonicalPosition(canonical_content="content-A", content_hash=digest),
     )
     second = await repo.get_or_create_position(
-        canonical_content="content-A", content_hash=digest,
+        position=CanonicalPosition(canonical_content="content-A", content_hash=digest),
     )
     assert first == second
 
@@ -250,11 +256,11 @@ async def test_get_or_create_position_is_global_not_tenant_scoped(async_session)
 
     digest = hashlib.sha256(b"shared-content").digest()
     pid = await repo.get_or_create_position(
-        canonical_content="shared-content", content_hash=digest,
+        position=CanonicalPosition(canonical_content="shared-content", content_hash=digest),
     )
     # Second call from a different "context" (no user binding) — same id.
     pid_again = await repo.get_or_create_position(
-        canonical_content="shared-content", content_hash=digest,
+        position=CanonicalPosition(canonical_content="shared-content", content_hash=digest),
     )
     assert pid == pid_again
 
@@ -427,7 +433,8 @@ async def test_link_source_branch_creates_card_source_row_with_parent(
 
     repo = CardRepository(session)
     await repo.link_source(
-        card_id=branch_id, parent_card_id=parent_id, game_source_id=None,
+        card_id=branch_id,
+        source=BranchCardSourceLink(kind="branch", parent_card_id=parent_id),
     )
 
     row = (await session.execute(
@@ -454,7 +461,8 @@ async def test_link_source_root_creates_card_source_row_with_game_source(
     cid = await _seed_card(session, user_id=ALICE, position_id=pos_id)
 
     await repo.link_source(
-        card_id=cid, parent_card_id=None, game_source_id=gs_id,
+        card_id=cid,
+        source=LibraryCardSourceLink(kind="library_root", game_source_id=gs_id),
     )
 
     row = (await session.execute(
@@ -466,12 +474,63 @@ async def test_link_source_root_creates_card_source_row_with_game_source(
     assert row.is_primary_source is True  # Root is primary.
 
 
+async def test_link_source_allows_detached_root(async_session):
+    """Both-null source references are the explicit detached-root state."""
+    session = async_session
+    await _seed_user(session, user_id=ALICE)
+    pos_id = await _seed_position(session, content="(;FF[4]C[detached])")
+    cid = await _seed_card(session, user_id=ALICE, position_id=pos_id)
+
+    await CardRepository(session).link_source(
+        card_id=cid,
+        source=DetachedCardSourceLink(
+            kind="detached_root", is_primary_source=False,
+        ),
+    )
+
+    row = (await session.execute(
+        select(card_source).where(card_source.c.card_id == cid)
+    )).fetchone()
+    assert row is not None
+    assert row.card_source_id is None
+    assert row.game_source_id is None
+    assert row.is_primary_source is False
+
+
+async def test_delete_library_source_executes_set_null(async_session):
+    """The shared SQLite engine must enforce the declared ON DELETE action."""
+    session = async_session
+    await _seed_user(session, user_id=ALICE)
+    pos_id = await _seed_position(session, content="(;FF[4]C[library-root])")
+    repo = CardRepository(session)
+    source_id = await repo.insert_game_source(
+        position_id=pos_id, user_id=ALICE,
+        player_white=None, player_black=None,
+        description=None, raw_content="",
+    )
+    cid = await _seed_card(session, user_id=ALICE, position_id=pos_id)
+    await repo.link_source(
+        card_id=cid,
+        source=LibraryCardSourceLink(kind="library_root", game_source_id=source_id),
+    )
+
+    await session.execute(
+        delete(game_source).where(game_source.c.id == source_id)
+    )
+
+    row = (await session.execute(
+        select(card_source).where(card_source.c.card_id == cid)
+    )).fetchone()
+    assert row is not None
+    assert row.card_source_id is None
+    assert row.game_source_id is None
+
+
 async def test_link_source_violating_xor_raises_integrity_error(async_session):
     """
-    Schema CheckConstraint ``check_one_source`` enforces XOR
-    between parent_card_id and game_source_id. The adapter doesn't
-    pre-validate — the production CardService validator does — but
-    a direct caller passing both gets an IntegrityError.
+    Schema CheckConstraint ``check_at_most_one_source`` rejects
+    two simultaneous parent references. Detached roots (neither
+    reference set) are valid; setting both remains impossible.
     """
     session = async_session
     await _seed_user(session, user_id=ALICE)
@@ -485,13 +544,16 @@ async def test_link_source_violating_xor_raises_integrity_error(async_session):
         description=None, raw_content="",
     )
 
+    # The closed repository union cannot construct the invalid two-parent
+    # state. Pin the database CHECK independently as an adapter guard.
     from sqlalchemy.exc import IntegrityError
     with pytest.raises(IntegrityError):
-        await repo.link_source(
+        await session.execute(insert(card_source).values(
             card_id=cid,
-            parent_card_id=parent_id,
-            game_source_id=gs_id,  # Both set: violates check_one_source.
-        )
+            card_source_id=parent_id,
+            game_source_id=gs_id,
+            is_primary_source=True,
+        ))
 
 
 # ─── attach_tags (write; idempotent + batched) ───────────────────────────────
@@ -511,6 +573,61 @@ async def test_attach_tags_creates_missing_tags_and_links(async_session):
         .where(card_tag.c.card_id == cid)
     )).fetchall()
     assert {r.name for r in rows} == {"attack", "opening"}
+
+
+async def test_attach_tags_keeps_all_existing_global_tags_read_only(
+    async_session: AsyncSession,
+) -> None:
+    await _seed_user(async_session, user_id=ALICE)
+    position_id = await _seed_position(async_session, content="(;FF[4]C[A])")
+    card_id = await _seed_card(
+        async_session, user_id=ALICE, position_id=position_id,
+    )
+    await async_session.execute(insert(tag).values(name="attack"))
+    await async_session.execute(text("""
+        CREATE TRIGGER reject_existing_tag_insert
+        BEFORE INSERT ON tag
+        WHEN NEW.name = 'attack'
+        BEGIN
+            SELECT RAISE(ABORT, 'existing tag must not be inserted');
+        END
+    """))
+    await async_session.execute(text("""
+        CREATE TRIGGER reject_global_tag_update
+        BEFORE UPDATE ON tag
+        BEGIN
+            SELECT RAISE(ABORT, 'existing global tag must not be updated');
+        END
+    """))
+
+    await CardRepository(async_session).attach_tags(card_id, ["attack"])
+
+    attached_names = set((await async_session.scalars(
+        select(tag.c.name)
+        .join(card_tag, card_tag.c.tag_id == tag.c.id)
+        .where(card_tag.c.card_id == card_id)
+    )).all())
+    assert attached_names == {"attack"}
+
+
+async def test_attach_tags_pages_large_name_and_link_sets(
+    async_session: AsyncSession,
+) -> None:
+    await _seed_user(async_session, user_id=ALICE)
+    position_id = await _seed_position(async_session, content="(;FF[4]C[A])")
+    card_id = await _seed_card(
+        async_session, user_id=ALICE, position_id=position_id,
+    )
+    names = tuple(f"large-tag-{index}" for index in range(1001))
+
+    await CardRepository(async_session).attach_tags(card_id, list(names))
+
+    attached_names = set((await async_session.scalars(
+        select(tag.c.name)
+        .join(card_tag, card_tag.c.tag_id == tag.c.id)
+        .where(card_tag.c.card_id == card_id)
+    )).all())
+    assert attached_names == set(names)
 
 
 async def test_attach_tags_reuses_existing_tag_rows(async_session):

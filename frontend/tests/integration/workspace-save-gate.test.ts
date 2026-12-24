@@ -108,7 +108,7 @@ function installRouter(users: Record<string, number>): {
 // 'alice', so `forceSave()` / `retrySave()` pass the identity gate in
 // `scheduleSync`/`sendSync`.
 async function hydratedSync(router: ReturnType<typeof installRouter>): Promise<SyncService> {
-  const sync = new SyncService('user_workspace_01', auth);
+  const sync = new SyncService(auth);
   withSetupAndDispose(() => sync.connect());
   await auth.login('alice', 'pw');
   await flushPromises();
@@ -185,7 +185,7 @@ describe('workspaceSaveState — write-path error surfacing (menus-ui audit M14)
     const router = installRouter({ alice: 1 });
     router.setGetResponder(() => Promise.resolve(jsonResponse(500, { detail: 'document store unavailable' })));
 
-    const sync = new SyncService('user_workspace_01', auth);
+    const sync = new SyncService(auth);
     withSetupAndDispose(() => sync.connect());
     await auth.login('alice', 'pw');
     await flushPromises();

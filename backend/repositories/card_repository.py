@@ -20,7 +20,7 @@ License: Public Domain (The Unlicense)
 """
 import logging
 from datetime import datetime, timezone
-from typing import Any, Dict, List, Optional, Tuple
+from typing import List, Optional, Tuple, TypedDict
 from uuid import UUID, uuid4
 
 from sqlalchemy import delete, insert, select, update
@@ -37,14 +37,38 @@ from db.schema import (
 )
 from domain.auth import UserId
 from domain.card import Card
+from domain.card_source import (
+    BranchCardSourceLink,
+    CardSourceLink,
+    DetachedCardSourceLink,
+    LibraryCardSourceLink,
+)
+from domain.json_types import JsonObject, validate_json_object
+from domain.normalizer import CanonicalPosition
 from repositories.display_counters import (
     next_card_display_ordinal,
     next_game_display_ordinal,
 )
+from repositories.normalized_position_repository import (
+    get_or_create_normalized_position,
+)
 from repositories.ports import CardRepositoryPort, CardWriteRepositoryPort
+from repositories.tag_repository import get_or_create_tag_ids
+from repositories.sqlite_parameter_pages import sqlite_in_parameter_pages
 from schemas.card import CardHashEntry, CardPatch
 
 logger = logging.getLogger(__name__)
+
+
+class _CardUpdateValues(TypedDict, total=False):
+    num_moves: int
+    suspended: bool
+    alpha: float
+    beta: float
+    t: float
+    last_reviewed_at: None
+    num_reviews: int
+    grading_parameter: JsonObject
 
 
 class CardRepository(CardRepositoryPort, CardWriteRepositoryPort):
@@ -238,54 +262,17 @@ class CardRepository(CardRepositoryPort, CardWriteRepositoryPort):
     # code was services/card_service.py, which conflated orchestration
     # with persistence. Moved here in 30b.
     #
-    # Item 34a: the previous adapter-boundary name mapping
-    # (Port speaks canonical_content/content_hash; schema spoke
-    # normalized_sgf/pos_hash) is gone. Schema and Port now share the
-    # generic names; the mapping that used to live inside
-    # get_or_create_position is eliminated.
+    # Content-addressed position creation delegates to the single
+    # repository owner shared with Library import and backup restore.
     # ---------------------------------------------------------------
 
     async def get_or_create_position(
         self,
         *,
-        canonical_content: str,
-        content_hash: bytes,
+        position: CanonicalPosition,
     ) -> int:
-        """
-        Get-or-create a normalized_position row by content hash.
-
-        Dialect-agnostic: uses SELECT-then-conditional-INSERT rather
-        than ON CONFLICT (Postgres) or INSERT OR IGNORE (SQLite). The
-        caller's transaction boundary keeps this atomic; between the
-        SELECT and INSERT a concurrent transaction could create the
-        same row, which would fail the UNIQUE constraint on
-        content_hash and propagate an IntegrityError — acceptable
-        given the current single-writer pattern. If concurrent
-        ingestion ever becomes a workload, switch to dialect-specific
-        upsert with a branch table by `self.session.bind.dialect.name`.
-
-        Item 34a: Port parameter names (canonical_content, content_hash)
-        and schema column names now match. The translation layer that
-        30b introduced — and that this docstring used to document — is
-        gone.
-        """
-        pos_query = select(normalized_position.c.id).where(
-            normalized_position.c.content_hash == content_hash
-        )
-        pos_id = (await self.session.execute(pos_query)).scalar()
-        if pos_id:
-            return pos_id
-
-        stmt = (
-            insert(normalized_position)
-            .values(
-                content_hash=content_hash,
-                canonical_content=canonical_content,
-            )
-            .returning(normalized_position.c.id)
-        )
-        result = await self.session.execute(stmt)
-        return result.scalar()
+        """Resolve the shared content-addressed position through its owner."""
+        return await get_or_create_normalized_position(self.session, position)
 
     async def insert_card(
         self,
@@ -293,7 +280,7 @@ class CardRepository(CardRepositoryPort, CardWriteRepositoryPort):
         num_moves: int,
         model: Tuple[float, float, float],
         user_id: int,
-        grading_parameter: Optional[Dict[str, Any]],
+        grading_parameter: Optional[JsonObject],
         position_id: int,
     ) -> int:
         """
@@ -329,7 +316,7 @@ class CardRepository(CardRepositoryPort, CardWriteRepositoryPort):
             .returning(card.c.id)
         )
         result = await self.session.execute(stmt)
-        return result.scalar()
+        return int(result.scalar_one())
 
     async def insert_game_source(
         self,
@@ -378,7 +365,7 @@ class CardRepository(CardRepositoryPort, CardWriteRepositoryPort):
             .returning(game_source.c.id)
         )
         result = await self.session.execute(stmt)
-        return result.scalar()
+        return int(result.scalar_one())
 
     async def get_or_create_game_source_by_client_id(
         self,
@@ -418,7 +405,7 @@ class CardRepository(CardRepositoryPort, CardWriteRepositoryPort):
                 "id=%s user_id=%s client_game_id=%s",
                 found_id, user_id, client_game_id,
             )
-            return found_id
+            return int(found_id)
 
         display_ordinal = await next_game_display_ordinal(
             self.session, user_id=user_id
@@ -438,39 +425,45 @@ class CardRepository(CardRepositoryPort, CardWriteRepositoryPort):
             .returning(game_source.c.id)
         )
         result = await self.session.execute(stmt)
-        new_id = result.scalar()
+        new_id = result.scalar_one()
         logger.info(
             "game_source dedup: created row "
             "id=%s user_id=%s client_game_id=%s",
             new_id, user_id, client_game_id,
         )
-        return new_id
+        return int(new_id)
 
     async def link_source(
         self,
         *,
         card_id: int,
-        parent_card_id: Optional[int],
-        game_source_id: Optional[int],
+        source: CardSourceLink,
     ) -> None:
-        """
-        Insert a card_source row linking a card to either its parent
-        (branch) or its game_source (root).
-
-        The CheckConstraint `check_one_source` on the card_source
-        table enforces XOR at the database level; a caller that
-        violates this invariant (e.g., passes both or neither) will
-        get an IntegrityError. The CardCreate validator and
-        CardService.create_card both already ensure the invariant
-        holds — the DB-level check is belt-and-braces.
-        """
-        stmt = insert(card_source).values(
-            card_id=card_id,
-            card_source_id=parent_card_id,
-            game_source_id=game_source_id,
-            is_primary_source=(game_source_id is not None),
-        )
-        await self.session.execute(stmt)
+        """Persist one member of the closed three-way source-link union."""
+        if isinstance(source, BranchCardSourceLink):
+            values = {
+                "card_id": card_id,
+                "card_source_id": source.parent_card_id,
+                "game_source_id": None,
+                "is_primary_source": False,
+            }
+        elif isinstance(source, LibraryCardSourceLink):
+            values = {
+                "card_id": card_id,
+                "card_source_id": None,
+                "game_source_id": source.game_source_id,
+                "is_primary_source": True,
+            }
+        elif isinstance(source, DetachedCardSourceLink):
+            values = {
+                "card_id": card_id,
+                "card_source_id": None,
+                "game_source_id": None,
+                "is_primary_source": source.is_primary_source,
+            }
+        else:
+            raise TypeError(f"unhandled card source link: {type(source).__name__}")
+        await self.session.execute(insert(card_source).values(**values))
 
     async def attach_tags(
         self,
@@ -478,69 +471,43 @@ class CardRepository(CardRepositoryPort, CardWriteRepositoryPort):
         tag_names: List[str],
     ) -> None:
         """
-        Dialect-agnostic, batched get-or-create for tags.
+        Resolve global tag names without rewriting existing global rows,
+        then idempotently attach the resulting IDs to this Card.
 
-        Item 21e's 4-round-trip implementation moved from CardService
-        to the repository as part of item 30b:
-            1. SELECT existing tags by name.
-            2. Bulk INSERT missing tags with RETURNING (skipped if none).
-            3. SELECT existing card_tag links for this card.
-            4. Bulk INSERT missing links (skipped if none).
-
-        Multi-row INSERT with RETURNING is supported on Postgres
-        natively and on SQLite 3.35+ via SQLAlchemy 2.0 — no
-        dialect-specific ON CONFLICT or INSERT OR IGNORE required.
-        Idempotent: calling twice with the same tag_names leaves the
-        database in the same final state.
+        The tag owner first SELECTs existing global rows and inserts only
+        missing names with ON CONFLICT DO NOTHING ... RETURNING. A follow-up
+        SELECT is issued only for a name won by a concurrent insert. Thus an
+        all-existing attachment performs no tag-table writes. Restore uses
+        its separately typed RestoreTransactionSession resolver and
+        full-transaction retry. Existing CardTag links are resolved in
+        bounded IN pages and missing links use one executemany operation.
         """
         if not tag_names:
             return
 
-        # Deduplicate input while preserving the set of distinct names.
-        unique_names = set(tag_names)
+        name_to_id = await get_or_create_tag_ids(self.session, tag_names)
+        all_tag_ids = set(name_to_id.values())
 
-        # 1. Find existing tags by name.
-        existing_rows = (await self.session.execute(
-            select(tag.c.id, tag.c.name).where(tag.c.name.in_(unique_names))
-        )).fetchall()
-        name_to_id = {row.name: row.id for row in existing_rows}
+        # Preserve idempotency for callers that attach tags to an existing Card.
+        existing_link_tag_ids: set[int] = set()
+        for page in sqlite_in_parameter_pages(tuple(sorted(all_tag_ids))):
+            existing_link_tag_ids.update(
+                (await self.session.scalars(
+                    select(card_tag.c.tag_id).where(
+                        card_tag.c.card_id == card_id,
+                        card_tag.c.tag_id.in_(page.values),
+                    )
+                )).all()
+            )
 
-        # 2. Bulk-insert any missing tags. The returned rows are
-        # mapped back to ids by name, so the database is free to return
-        # them in any order.
-        missing_names = unique_names - set(name_to_id.keys())
-        if missing_names:
-            new_rows = (await self.session.execute(
-                insert(tag)
-                .values([{"name": n} for n in missing_names])
-                .returning(tag.c.id, tag.c.name)
-            )).fetchall()
-            for row in new_rows:
-                name_to_id[row.name] = row.id
-
-        all_tag_ids = {name_to_id[n] for n in unique_names}
-
-        # 3. Find which links already exist (defensive — attach_tags
-        # is currently only called from CardService.create_card on a
-        # brand-new card, but this preserves idempotency for any
-        # future caller).
-        existing_link_tag_ids = {
-            row.tag_id for row in (await self.session.execute(
-                select(card_tag.c.tag_id).where(
-                    card_tag.c.card_id == card_id,
-                    card_tag.c.tag_id.in_(all_tag_ids),
-                )
-            )).fetchall()
-        }
-
-        # 4. Bulk-insert any missing links.
         missing_link_tag_ids = all_tag_ids - existing_link_tag_ids
         if missing_link_tag_ids:
             await self.session.execute(
-                insert(card_tag).values([
-                    {"card_id": card_id, "tag_id": tid}
-                    for tid in missing_link_tag_ids
-                ])
+                insert(card_tag),
+                [
+                    {"card_id": card_id, "tag_id": tag_id}
+                    for tag_id in sorted(missing_link_tag_ids)
+                ],
             )
 
     async def update_card_metadata(
@@ -603,10 +570,10 @@ class CardRepository(CardRepositoryPort, CardWriteRepositoryPort):
         existing_row = (await self.session.execute(existing_q)).fetchone()
         if existing_row is None:
             return None
-        existing_gp: Optional[Dict[str, Any]] = existing_row.grading_parameter
+        existing_gp: Optional[JsonObject] = existing_row.grading_parameter
 
         # Step 2: column-level mutations.
-        values: Dict[str, Any] = {}
+        values: _CardUpdateValues = {}
         if patch.num_moves is not None:
             values["num_moves"] = patch.num_moves
         if patch.suspended is not None:
@@ -625,10 +592,12 @@ class CardRepository(CardRepositoryPort, CardWriteRepositoryPort):
         # patch overwrites a stored value (the dispatch's "keys
         # present overwrite" rule).
         if patch.grading_parameter is not None:
-            patch_data = patch.grading_parameter.data.model_dump(
-                exclude_unset=True
+            patch_data = validate_json_object(
+                patch.grading_parameter.data.model_dump(exclude_unset=True)
             )
-            stored_data = (existing_gp or {}).get("data", {}) or {}
+            stored_data = validate_json_object(
+                (existing_gp or {}).get("data", {}) or {}
+            )
             merged_data = {**stored_data, **patch_data}
             new_gp = {**(existing_gp or {}), "data": merged_data}
             values["grading_parameter"] = new_gp

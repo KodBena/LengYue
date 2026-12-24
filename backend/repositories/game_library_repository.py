@@ -30,11 +30,12 @@ from collections import Counter
 from uuid import uuid4
 
 from sqlalchemy import delete, func, insert, or_, select
+from sqlalchemy.engine import CursorResult
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.sql.elements import ColumnElement
 
-from db.schema import game_source, normalized_position
+from db.schema import game_source
 from domain.auth import UserId
-from repositories.display_counters import next_game_display_ordinal
 from domain.game_library import (
     GameLibraryImportRequest,
     GameListFilter,
@@ -47,6 +48,10 @@ from domain.game_library import (
     LibraryGame,
     LibraryGameListItem,
     PlayerCount,
+)
+from repositories.display_counters import next_game_display_ordinal
+from repositories.normalized_position_repository import (
+    get_or_create_normalized_position,
 )
 from repositories.ports import GameLibraryRepositoryPort
 
@@ -68,7 +73,7 @@ _SORT_COLUMNS = {
 }
 
 
-def _is_library_entry():
+def _is_library_entry() -> ColumnElement[bool]:
     """
     SQL predicate: row was imported via the library flow.
 
@@ -80,7 +85,10 @@ def _is_library_entry():
     accessor compiles dialect-portably (``JSON_EXTRACT(...)`` on
     SQLite, ``->>`` on Postgres) via ``.as_string()``.
     """
-    return game_source.c.metadata_extra["imported_via"].as_string() == "library"
+    predicate: ColumnElement[bool] = (
+        game_source.c.metadata_extra["imported_via"].as_string() == "library"
+    )
+    return predicate
 
 
 class GameLibraryRepository(GameLibraryRepositoryPort):
@@ -90,7 +98,7 @@ class GameLibraryRepository(GameLibraryRepositoryPort):
     owns the transaction boundary via ``async with db.begin():``.
     """
 
-    def __init__(self, session: AsyncSession):
+    def __init__(self, session: AsyncSession) -> None:
         self.session = session
 
     # ─── import ─────────────────────────────────────────────────────────
@@ -111,7 +119,7 @@ class GameLibraryRepository(GameLibraryRepositoryPort):
                 logger.warning(
                     "game library import: per-file write failed "
                     "user_id=%s content_hash=%s error=%s",
-                    user_id, req.content_hash.hex()[:16], exc,
+                    user_id, req.position.content_hash.hex()[:16], exc,
                 )
                 outcomes.append(ImportOutcomeErrored(error=str(exc)))
         return outcomes
@@ -123,9 +131,9 @@ class GameLibraryRepository(GameLibraryRepositoryPort):
         req: GameLibraryImportRequest,
     ) -> ImportOutcome:
         """Per-file body, run inside a SAVEPOINT by the caller."""
-        position_id = await self._get_or_create_position(
-            canonical_content=req.canonical_content,
-            content_hash=req.content_hash,
+        position_id = await get_or_create_normalized_position(
+            self.session,
+            req.position,
         )
 
         # Per-user dedup on (user_id, position_id). Hit → return the
@@ -209,43 +217,6 @@ class GameLibraryRepository(GameLibraryRepositoryPort):
             client_game_id=new_uuid,
             display_ordinal=display_ordinal,
         )
-
-    async def _get_or_create_position(
-        self,
-        *,
-        canonical_content: str,
-        content_hash: bytes,
-    ) -> int:
-        """
-        Get-or-create a normalized_position row by content_hash.
-
-        Mirrors ``CardRepository.get_or_create_position`` — same
-        SELECT-then-conditional-INSERT pattern, same dialect-agnostic
-        race tradeoff (concurrent writers may both miss the SELECT
-        and one INSERT loses to the UNIQUE constraint; acceptable
-        under the current single-writer-per-tenant pattern). The
-        method is duplicated here rather than imported because
-        ``CardRepository`` is a sibling class and cross-class method
-        calls would couple two adapters whose only shared concern
-        is the table.
-        """
-        existing = await self.session.execute(
-            select(normalized_position.c.id)
-            .where(normalized_position.c.content_hash == content_hash)
-        )
-        pos_id = existing.scalar()
-        if pos_id:
-            return pos_id
-        stmt = (
-            insert(normalized_position)
-            .values(
-                content_hash=content_hash,
-                canonical_content=canonical_content,
-            )
-            .returning(normalized_position.c.id)
-        )
-        result = await self.session.execute(stmt)
-        return result.scalar_one()
 
     # ─── list ───────────────────────────────────────────────────────────
 
@@ -408,6 +379,8 @@ class GameLibraryRepository(GameLibraryRepositoryPort):
             .where(game_source.c.user_id == user_id)
         )
         result = await self.session.execute(stmt)
+        if not isinstance(result, CursorResult):
+            raise TypeError("delete did not return a cursor result")
         return (result.rowcount or 0) > 0
 
     # ─── players ────────────────────────────────────────────────────────
@@ -425,7 +398,7 @@ class GameLibraryRepository(GameLibraryRepositoryPort):
         # `ix_game_source_user_player_white_id` and
         # `ix_game_source_user_player_black_id` make each subquery an
         # index range scan with no table access for grouping.
-        async def _grouped(col):
+        async def _grouped(col: ColumnElement[str]) -> list[tuple[str, int]]:
             stmt = (
                 select(col, func.count())
                 .where(game_source.c.user_id == user_id)
@@ -434,7 +407,8 @@ class GameLibraryRepository(GameLibraryRepositoryPort):
                 .where(col != "")
                 .group_by(col)
             )
-            return (await self.session.execute(stmt)).all()
+            rows = (await self.session.execute(stmt)).all()
+            return [(row[0], row[1]) for row in rows]
 
         counter: Counter[str] = Counter()
         for name, cnt in await _grouped(game_source.c.player_white):

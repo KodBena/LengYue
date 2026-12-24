@@ -330,10 +330,15 @@ card_source = Table(
     Column("game_source_id", Integer, ForeignKey("game_source.id", ondelete="SET NULL"), nullable=True),
     Column("is_primary_source", Boolean, default=False, nullable=False),
     Column("created_at", DateTime(timezone=True), server_default=func.now()),
+    # A card has at most one incoming source edge. Both references NULL
+    # is the explicit detached-root state produced when its parent card
+    # or library source is deleted (ON DELETE SET NULL), and is also
+    # required for Cards-only restore. The domain/archive boundary uses
+    # a discriminated source union; this DB constraint enforces its
+    # relational cardinality without making detached roots impossible.
     CheckConstraint(
-        "(card_source_id IS NOT NULL AND game_source_id IS NULL) OR "
-        "(card_source_id IS NULL AND game_source_id IS NOT NULL)",
-        name="check_one_source"
+        "card_source_id IS NULL OR game_source_id IS NULL",
+        name="check_at_most_one_source"
     )
 )
 

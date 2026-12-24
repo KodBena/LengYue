@@ -119,8 +119,7 @@ class GameLibraryService:
             slots.append(
                 GameLibraryImportRequest(
                     raw_content=inp.raw_content,
-                    canonical_content=normalized.canonical_content,
-                    content_hash=normalized.content_hash,
+                    position=normalized,
                     metadata=metadata,
                     source_path=inp.source_path,
                 )

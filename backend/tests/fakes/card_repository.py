@@ -38,6 +38,13 @@ from uuid import UUID, uuid4
 from core.config import config
 from domain.auth import UserId
 from domain.card import Card
+from domain.normalizer import CanonicalPosition
+from domain.card_source import (
+    BranchCardSourceLink,
+    CardSourceLink,
+    DetachedCardSourceLink,
+    LibraryCardSourceLink,
+)
 from schemas.card import CardPatch
 
 
@@ -185,16 +192,14 @@ class FakeCardRepository:
 
     # ─── CardWriteRepositoryPort (write) ───────────────────────────────────
 
-    async def get_or_create_position(
-        self, *, canonical_content: str, content_hash: bytes
-    ) -> int:
-        if content_hash in self.positions:
-            return self.positions[content_hash]
+    async def get_or_create_position(self, *, position: CanonicalPosition) -> int:
+        if position.content_hash in self.positions:
+            return self.positions[position.content_hash]
         pid = self._next_position_id
         self._next_position_id += 1
-        self.positions[content_hash] = pid
-        self.canonical_by_position[pid] = canonical_content
-        self.hash_by_position[pid] = content_hash
+        self.positions[position.content_hash] = pid
+        self.canonical_by_position[pid] = position.canonical_content
+        self.hash_by_position[pid] = position.content_hash
         return pid
 
     async def insert_card(
@@ -289,20 +294,17 @@ class FakeCardRepository:
         self,
         *,
         card_id: int,
-        parent_card_id: Optional[int],
-        game_source_id: Optional[int],
+        source: CardSourceLink,
     ) -> None:
-        # Mirror the schema's CheckConstraint: exactly one of parent /
-        # game_source is set.
-        if (parent_card_id is None) == (game_source_id is None):
-            raise ValueError(
-                "link_source: exactly one of parent_card_id / "
-                "game_source_id must be set"
-            )
+        if isinstance(source, BranchCardSourceLink):
+            parent_card_id, game_source_id = source.parent_card_id, None
+        elif isinstance(source, LibraryCardSourceLink):
+            parent_card_id, game_source_id = None, source.game_source_id
+        elif isinstance(source, DetachedCardSourceLink):
+            parent_card_id, game_source_id = None, None
+        else:
+            raise TypeError(f"unhandled card source link: {type(source).__name__}")
         self.card_sources[card_id] = (parent_card_id, game_source_id)
-        # Update Card.card_source_id projection so subsequent read-Port
-        # access reflects the new lineage pointer (the production
-        # adapter's GET joins card_source).
         if parent_card_id is not None:
             existing = self.cards[card_id]
             self.cards[card_id] = existing.model_copy(

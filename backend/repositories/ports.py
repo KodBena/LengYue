@@ -47,6 +47,7 @@ from domain.analysis_bundle import (
 )
 from domain.auth import UserId
 from domain.card import Card
+from domain.card_source import CardSourceLink
 from domain.game_library import (
     GameLibraryImportRequest,
     GameListFilter,
@@ -59,7 +60,7 @@ from domain.game_library import (
     SgfMetadata,
 )
 from domain.lineage import RootedTree, RootResolution
-from domain.normalizer import NormalizedPosition
+from domain.normalizer import CanonicalPosition
 from domain.pipeline_dsl import BaseSelection
 from domain.stats import ForestMemberRow
 from domain.tree_engine import CardNode
@@ -159,8 +160,7 @@ class CardWriteRepositoryPort(Protocol):
     async def get_or_create_position(
         self,
         *,
-        canonical_content: str,
-        content_hash: bytes,
+        position: CanonicalPosition,
     ) -> int:
         ...
 
@@ -257,13 +257,13 @@ class CardWriteRepositoryPort(Protocol):
         concurrent transactions sharing a `(user_id, client_game_id)`
         can both miss the SELECT, then both attempt the INSERT, and
         the partial unique index serializes them — one succeeds, the
-        other surfaces an IntegrityError. This matches the existing
-        race window of `get_or_create_position` and is acceptable
-        for the current single-writer-per-tenant pattern; if
-        concurrent multi-tab ingestion ever becomes a workload, add
-        a dialect-specific upsert branch here. The IntegrityError
-        path bubbles to the route as a 500, which is honest:
-        a rare race condition that the database correctly refused.
+        other surfaces an IntegrityError. Unlike position get-or-create,
+        which now delegates to the shared atomic writer, this method
+        still exposes the race. It is an unresolved adjacent witness
+        under generalized-defect tracker
+        https://github.com/KodBena/LengYue/issues/682; the IntegrityError
+        path bubbles to the route as a 500 rather than silently coercing
+        the conflict.
         """
         ...
 
@@ -271,8 +271,7 @@ class CardWriteRepositoryPort(Protocol):
         self,
         *,
         card_id: int,
-        parent_card_id: Optional[int],
-        game_source_id: Optional[int],
+        source: CardSourceLink,
     ) -> None:
         ...
 

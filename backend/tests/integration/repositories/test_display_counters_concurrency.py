@@ -8,33 +8,20 @@ review, scrutinized item 3: "Concurrency here is architecturally
 plausible (row-level UPDATE...RETURNING) but currently unwitnessed by
 any test in this diff or the existing suite").
 
-The claim under test: `_increment`'s `UPDATE ... SET x = x + 1
-RETURNING x` is atomic under concurrent callers minting for the SAME
-user_id — no duplicate ordinal is ever handed out, and no ordinal is
-skipped (the sequence assigned across N concurrent mints is exactly
-`{1, ..., N}`).
+The claim under test: one `INSERT ... ON CONFLICT DO UPDATE ... RETURNING`
+statement creates the first counter row or atomically increments the chosen
+column for an existing row. Concurrent callers for the same user must never
+receive duplicate or skipped ordinals.
 
-Why the existing `async_session` fixture (`tests/integration/
-conftest.py`) can't witness this: `create_async_engine("sqlite+
-aiosqlite:///:memory:")` gets SQLAlchemy's `StaticPool` for in-memory
-SQLite, meaning every `AsyncSession` opened from that engine shares
-the SAME single DBAPI connection. Two sessions "racing" against that
-setup never actually contend for a lock — they're serialized by the
-shared connection object before either sees the other's context, which
-would make a red-then-green demonstration meaningless (a broken,
-non-atomic increment would pass too, for the wrong reason).
+Why the existing `async_session` fixture (`tests/integration/conftest.py`)
+cannot witness this: in-memory SQLite uses a `StaticPool`, so sessions share
+one DBAPI connection and do not contend at the database layer.
 
-This file uses a **temp-file-backed SQLite database with two
-independent engines** (two real DBAPI connections) instead, so the
-two coroutines' `UPDATE ... RETURNING` statements genuinely contend
-for the same `user_display_counters` row the way two request-handling
-coroutines against a shared Postgres connection pool would. SQLite's
-writer lock (not row-level like Postgres, but sufficient to prove
-mutual exclusion) plus a `busy_timeout` connect arg lets a blocked
-writer wait rather than fail outright — the same shape a Postgres row
-lock produces under contention. A duplicate or skipped ordinal here
-would mean the increment itself isn't atomic, independent of which
-engine provides the lock.
+This file uses a **temp-file-backed SQLite database with two independent
+engines** (two real DBAPI connections), so concurrent statements contend on
+the actual unique counter row. SQLite's writer lock plus a `busy_timeout`
+lets a blocked writer wait rather than fail immediately. A duplicate or
+skipped ordinal therefore falsifies the production atomic-upsert contract.
 
 Red-then-green (ADR-0021 witness-construction discipline): a
 deliberately-broken read-then-write increment (`_broken_increment`,
@@ -191,8 +178,9 @@ async def test_broken_increment_harness_sanity_produces_a_duplicate(tmp_path):
 async def test_concurrent_card_ordinal_mints_are_duplicate_and_gap_free(tmp_path):
     """
     Green half: the real `next_card_display_ordinal` (the production
-    `UPDATE ... RETURNING` atomic increment) under the SAME concurrent
-    harness that just proved it can catch a broken implementation.
+    `INSERT ... ON CONFLICT DO UPDATE ... RETURNING` atomic increment)
+    under the SAME concurrent harness that just proved it can catch a
+    broken implementation.
     Two independently-connected workers each mint 15 ordinals for the
     same user concurrently; the combined 30 results must be exactly
     {1..30} — no duplicate, no gap.
@@ -256,46 +244,18 @@ async def test_concurrent_game_ordinal_mints_are_duplicate_and_gap_free(tmp_path
     )
 
 
-async def test_concurrent_first_mint_lazy_upsert_serializes_without_duplicate(
+async def test_concurrent_first_mint_is_atomic_without_a_seeded_counter_row(
     tmp_path,
 ):
-    """
-    The disclosed, accepted race window from `display_counters.py`'s
-    module docstring: two concurrent FIRST mints for a brand-new user
-    (no `user_display_counters` row yet) could both attempt the
-    lazy-insert. Witness the documented claim directly: under real
-    concurrent connections, the pair still produces two distinct
-    ordinals (1 and 2) — either via the primary key serializing the
-    two INSERTs (one raises IntegrityError, caught and retried as a
-    plain UPDATE) or via SQLite's writer lock serializing the whole
-    read-insert-update sequence outright. This test intentiononally
-    does NOT assert on which of the two mechanisms fired — the module
-    docstring calls the fallback path acceptable but doesn't guarantee
-    which branch a given run takes; it asserts only the outward
-    guarantee: no duplicate ordinal survives.
-    """
+    """Two first mints are serialized by the one-statement counter upsert."""
     db_path = tmp_path / "concurrency_first_mint.db"
     await _setup_schema_and_user(db_path)
-    # Deliberately do NOT seed a user_display_counters row — this is
-    # the first-mint-ever case the lazy upsert in _increment exists
-    # to handle.
+    # No counter row is seeded: both workers contend on first creation.
 
     async def mint(session: AsyncSession, *, user_id: UserId) -> int:
-        try:
-            value = await next_card_display_ordinal(session, user_id=user_id)
-            await session.commit()
-            return value
-        except Exception:
-            # The disclosed race window: a concurrent first-INSERT
-            # collision surfaces as an IntegrityError on some
-            # dialect/driver combinations. A single retry after
-            # rollback is the documented recovery — the counter row
-            # now exists (the sibling coroutine created it), so the
-            # plain UPDATE path succeeds.
-            await session.rollback()
-            value = await next_card_display_ordinal(session, user_id=user_id)
-            await session.commit()
-            return value
+        value = await next_card_display_ordinal(session, user_id=user_id)
+        await session.commit()
+        return value
 
     results_a, results_b = await asyncio.gather(
         _worker(db_path, n=1, mint=mint),
@@ -303,6 +263,29 @@ async def test_concurrent_first_mint_lazy_upsert_serializes_without_duplicate(
     )
     combined = sorted(results_a + results_b)
     assert combined == [1, 2], (
-        f"two concurrent first-ever mints for one user must yield two "
-        f"distinct ordinals with no duplicate; got {combined}"
+        "two concurrent first-ever mints for one user must yield "
+        f"distinct ordinals [1, 2], got {combined}"
+    )
+
+
+async def test_concurrent_first_game_mint_is_atomic_without_a_seeded_counter_row(
+    tmp_path,
+):
+    """The first Library game ordinals are also duplicate- and gap-free."""
+    db_path = tmp_path / "concurrency_first_game_mint.db"
+    await _setup_schema_and_user(db_path)
+
+    async def mint(session: AsyncSession, *, user_id: UserId) -> int:
+        value = await next_game_display_ordinal(session, user_id=user_id)
+        await session.commit()
+        return value
+
+    results_a, results_b = await asyncio.gather(
+        _worker(db_path, n=1, mint=mint),
+        _worker(db_path, n=1, mint=mint),
+    )
+    combined = sorted(results_a + results_b)
+    assert combined == [1, 2], (
+        "two concurrent first-ever game mints for one user must yield "
+        f"distinct ordinals [1, 2], got {combined}"
     )

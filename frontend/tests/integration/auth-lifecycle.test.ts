@@ -406,7 +406,7 @@ describe('mid-session 401 on a non-auth endpoint (multi-tenant mode, dead sessio
     await auth.login('bob', 'pw');
     expect(auth.state.value).toEqual({ kind: 'authenticated', username: 'bob', userId: 7 });
 
-    const sync = new SyncService('user_workspace_01', auth);
+    const sync = new SyncService(auth);
     withSetupAndDispose(() => sync.connect());
     await flushPromises();
     // Hydration completed for bob — the precondition for the wipe branch.

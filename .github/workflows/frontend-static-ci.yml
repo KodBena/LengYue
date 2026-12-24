@@ -1,4 +1,4 @@
-# Frontend code validation only.
+# Frontend code validation and cross-language contract parity only.
 # No change-impact classifier or non-test audits are part of this workflow.
 name: frontend-static-ci
 
@@ -6,11 +6,19 @@ on:
   pull_request:
     paths:
       - 'frontend/**'
+      - 'backend/domain/workspace_document_contract.py'
+      - 'backend/domain/workspace_card_ids.py'
+      - 'backend/repositories/workspace_document_contract_repository.py'
+      - 'backend/resources_data/workspace-document-contract.json'
       - '.github/workflows/frontend-static-ci.yml'
   push:
     branches: [main]
     paths:
       - 'frontend/**'
+      - 'backend/domain/workspace_document_contract.py'
+      - 'backend/domain/workspace_card_ids.py'
+      - 'backend/repositories/workspace_document_contract_repository.py'
+      - 'backend/resources_data/workspace-document-contract.json'
       - '.github/workflows/frontend-static-ci.yml'
 
 permissions:
@@ -32,6 +40,10 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       - name: Install locked dependencies
         run: npm ci
+      - name: Verify generated Workspace document contract
+        run: npm run contract:workspace-document:check
+      - name: Typecheck (includes Workspace CardId path parity)
+        run: npx vue-tsc -b
       - name: VM User Timing regression — vmThreads
         run: >-
           npx vitest run --project integration --pool=vmThreads
@@ -51,8 +63,6 @@ jobs:
         run: npm run test:run -- --project integration-vm-teardown
       - name: Full configured Vitest suite
         run: npm run test:run
-      - name: Typecheck
-        run: npx vue-tsc -b
       - name: Lint
         run: npx eslint .
       - name: Production build

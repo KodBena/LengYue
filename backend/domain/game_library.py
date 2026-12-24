@@ -34,6 +34,8 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from domain.normalizer import CanonicalPosition
+
 
 # ─── Typed metadata ──────────────────────────────────────────────────────────
 
@@ -326,9 +328,9 @@ class GameImportInput(BaseModel):
     into ``metadata_extra`` at INSERT time.
 
     Distinct from ``GameLibraryImportRequest`` because that one
-    is the POST-normalization shape (carries
-    ``canonical_content``, ``content_hash``, ``metadata``); this
-    is the PRE-normalization shape (raw text + provenance).
+    is the POST-normalization shape (carries a validated
+    ``CanonicalPosition`` and typed metadata); this is the PRE-normalization
+    shape (raw text + provenance).
     """
     model_config = ConfigDict(frozen=True)
 
@@ -350,9 +352,8 @@ class GameLibraryImportRequest(BaseModel):
 
     - ``raw_content``: the SGF as the user supplied it, stored
       verbatim on ``game_source.raw_content``.
-    - ``canonical_content`` / ``content_hash``: the normalizer's
-      canonical projection, used to find or create the shared
-      ``normalized_position`` row.
+    - ``position``: one validated ``CanonicalPosition`` value. Its
+      canonical content and SHA-256 digest cannot be separated or disagree.
     - ``metadata``: typed metadata for the typed columns + the
       extras dict for ``metadata_extra``.
     - ``source_path``: optional filesystem-relative path captured
@@ -365,7 +366,6 @@ class GameLibraryImportRequest(BaseModel):
     model_config = ConfigDict(frozen=True)
 
     raw_content: str
-    canonical_content: str
-    content_hash: bytes
+    position: CanonicalPosition
     metadata: SgfMetadata
     source_path: Optional[str] = None

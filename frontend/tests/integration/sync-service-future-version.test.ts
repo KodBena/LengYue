@@ -210,7 +210,7 @@ let consoleErrorSpy: ReturnType<typeof vi.spyOn>;
 async function loginAndConnect(schemaVersion: number): Promise<void> {
   router = installFetchRouter({ bob: 7 }, schemaVersion);
   await auth.login('bob', 'pw');
-  sync = new SyncService('user_workspace_01', auth);
+  sync = new SyncService(auth);
   withSetupAndDispose(() => sync.connect());
   await flushPromises();
 

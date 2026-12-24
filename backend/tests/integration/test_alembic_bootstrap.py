@@ -19,6 +19,7 @@ License: Public Domain (The Unlicense)
 """
 from __future__ import annotations
 
+import asyncio
 import os
 import tempfile
 
@@ -310,12 +311,91 @@ async def test_bootstrap_on_shipped_sample_db_reaches_head(temp_db_engine):
 
     try:
         # Run create_all + bootstrap (mirroring the lifespan order).
+        # The sample is a pre-0006 database. Inject the exact legacy damage
+        # that revision 0006 promises to reconcile while FK enforcement is
+        # still disabled on this pre-upgrade connection.
         async with new_engine.begin() as conn:
             await conn.run_sync(metadata.create_all)
+            assert (await conn.exec_driver_sql("PRAGMA foreign_keys")).scalar_one() == 0
+
+            root = (await conn.execute(text(
+                "SELECT card_id, game_source_id FROM card_source "
+                "WHERE card_source_id IS NULL AND game_source_id IS NOT NULL "
+                "LIMIT 1"
+            ))).one()
+            original_valid_edges = (await conn.execute(text(
+                "SELECT COUNT(*) FROM card_source cs "
+                "JOIN card c ON c.id = cs.card_id"
+            ))).scalar_one()
+            original_valid_card_tags = (await conn.execute(text(
+                "SELECT COUNT(*) FROM card_tag ct "
+                "JOIN card c ON c.id = ct.card_id "
+                "JOIN tag t ON t.id = ct.tag_id"
+            ))).scalar_one()
+
+            dangling_game_source_id = (await conn.execute(text(
+                "SELECT COALESCE(MAX(id), 0) + 1000000 FROM game_source"
+            ))).scalar_one()
+            await conn.execute(
+                text(
+                    "UPDATE card_source SET game_source_id = :missing "
+                    "WHERE card_id = :card_id"
+                ),
+                {"missing": dangling_game_source_id, "card_id": root.card_id},
+            )
+
+            orphan_card_id = (await conn.execute(text(
+                "SELECT COALESCE(MAX(id), 0) + 1000000 FROM card"
+            ))).scalar_one()
+            dangling_parent = (await conn.execute(text(
+                "SELECT card_id FROM card_source "
+                "WHERE card_id <> :root_card_id LIMIT 1"
+            ), {"root_card_id": root.card_id})).scalar_one()
+            await conn.execute(text(
+                "UPDATE card_source SET card_source_id = :missing_parent, "
+                "game_source_id = NULL WHERE card_id = :card_id"
+            ), {
+                "missing_parent": orphan_card_id,
+                "card_id": dangling_parent,
+            })
+            tag_id = (await conn.execute(text(
+                "SELECT id FROM tag ORDER BY id LIMIT 1"
+            ))).scalar_one_or_none()
+            if tag_id is None:
+                tag_id = (await conn.execute(text(
+                    "INSERT INTO tag (name, num_observations) "
+                    "VALUES ('migration-fixture', 0) RETURNING id"
+                ))).scalar_one()
+
+            await conn.execute(text(
+                "INSERT INTO card_source "
+                "(card_id, card_source_id, game_source_id, is_primary_source) "
+                "VALUES (:card_id, NULL, :game_source_id, 1)"
+            ), {
+                "card_id": orphan_card_id,
+                "game_source_id": root.game_source_id,
+            })
+            await conn.execute(text(
+                "INSERT INTO card_tag (card_id, tag_id) "
+                "VALUES (:card_id, :tag_id)"
+            ), {"card_id": orphan_card_id, "tag_id": tag_id})
+
+            # The migration fixture intentionally begins with FK violations.
+            # The bootstrap stamp is only an intermediate stage; revision
+            # 0006 must reconcile these rows before the final audit can pass.
+            assert (
+                await conn.exec_driver_sql("PRAGMA foreign_key_check")
+            ).first() is not None
+
         await bootstrap_alembic(new_engine, BACKEND_ROOT)
 
-        # Sample content survived the chain.
+        # Sample content and every legitimate source edge survived. The
+        # deliberately dangling library edge is now detached; only the
+        # association rows whose owning card was absent were removed.
         async with new_engine.connect() as conn:
+            assert (
+                await conn.exec_driver_sql("PRAGMA foreign_key_check")
+            ).first() is None
             cards = (await conn.execute(text("SELECT COUNT(*) FROM card"))).scalar()
             game_sources = (await conn.execute(text("SELECT COUNT(*) FROM game_source"))).scalar()
             # The sample carries non-zero data; these are smoke
@@ -324,6 +404,62 @@ async def test_bootstrap_on_shipped_sample_db_reaches_head(temp_db_engine):
             # to zero).
             assert cards > 0
             assert game_sources > 0
+            assert (await conn.execute(text(
+                "SELECT COUNT(*) FROM card_source cs "
+                "JOIN card c ON c.id = cs.card_id"
+            ))).scalar_one() == original_valid_edges
+            assert (await conn.execute(text(
+                "SELECT COUNT(*) FROM card_tag ct "
+                "JOIN card c ON c.id = ct.card_id "
+                "JOIN tag t ON t.id = ct.tag_id"
+            ))).scalar_one() == original_valid_card_tags
+            detached_parent_row = (await conn.execute(text(
+                "SELECT card_source_id, game_source_id FROM card_source "
+                "WHERE card_id = :card_id"
+            ), {"card_id": dangling_parent})).one()
+            assert detached_parent_row.card_source_id is None
+            assert detached_parent_row.game_source_id is None
+            assert (await conn.execute(text(
+                "SELECT COUNT(*) FROM card_source WHERE card_id = :card_id"
+            ), {"card_id": orphan_card_id})).scalar_one() == 0
+            assert (await conn.execute(text(
+                "SELECT COUNT(*) FROM card_tag WHERE card_id = :card_id"
+            ), {"card_id": orphan_card_id})).scalar_one() == 0
+            detached_library_edge = (await conn.execute(text(
+                "SELECT card_source_id, game_source_id FROM card_source "
+                "WHERE card_id = :card_id"
+            ), {"card_id": root.card_id})).one()
+            assert detached_library_edge.card_source_id is None
+            assert detached_library_edge.game_source_id is None
+
+            # The shipped database predates the detached-root contract and
+            # carries check_one_source. Revision 0006 must replace that
+            # exact-one constraint so the documented ON DELETE SET NULL
+            # result is a representable persisted state.
+            root = await conn.execute(text(
+                "SELECT card_id FROM card_source "
+                "WHERE card_source_id IS NULL AND game_source_id IS NOT NULL "
+                "LIMIT 1"
+            ))
+            root_card_id = root.scalar_one_or_none()
+            assert root_card_id is not None
+            await conn.execute(
+                text(
+                    "UPDATE card_source SET game_source_id = NULL "
+                    "WHERE card_id = :card_id"
+                ),
+                {"card_id": root_card_id},
+            )
+            detached = await conn.execute(
+                text(
+                    "SELECT card_source_id, game_source_id FROM card_source "
+                    "WHERE card_id = :card_id"
+                ),
+                {"card_id": root_card_id},
+            )
+            detached_row = detached.one()
+            assert detached_row.card_source_id is None
+            assert detached_row.game_source_id is None
 
         # The chain reached baseline and the upgrade continued to head.
         assert await _alembic_version(new_engine) == _alembic_head()
@@ -333,5 +469,18 @@ async def test_bootstrap_on_shipped_sample_db_reaches_head(temp_db_engine):
             cols = {row[1] for row in info.fetchall()}
             assert {"created_at", "date", "result", "ruleset",
                     "board_size", "metadata_extra"} <= cols
+
+        # A schema downgrade cannot represent the detached roots materialized
+        # by this migration. Revision 0006 must refuse before changing the
+        # Alembic head or the stored data.
+        from alembic import command
+
+        cfg = Config(os.path.join(BACKEND_ROOT, "alembic.ini"))
+        cfg.set_main_option("script_location", os.path.join(BACKEND_ROOT, "alembic"))
+        with pytest.raises(RuntimeError, match="cannot downgrade check_at_most_one_source"):
+            await asyncio.to_thread(
+                command.downgrade, cfg, "0005_normalize_uuid_bind_format",
+            )
+        assert await _alembic_version(new_engine) == _alembic_head()
     finally:
         await new_engine.dispose()

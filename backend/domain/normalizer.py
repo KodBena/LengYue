@@ -10,10 +10,12 @@ CardService.create_card.
 
 This module defines:
 
-- NormalizedPosition: the DTO the normalizer produces. Domain-agnostic
-  field names (canonical_content, content_hash, metadata) — per item
-  32a's generic-names addendum, this is the first place in the codebase
-  where Go-specific naming ("sgf") is replaced by neutral naming.
+- CanonicalPosition: the domain value pairing canonical content with its
+  SHA-256 digest; the model rejects a digest that does not identify that
+  content.
+- NormalizedPosition: CanonicalPosition plus side-band metadata. Services
+  pass this complete value to the persistence boundary without unpacking
+  the two fields that define position identity.
 
 - PositionNormalizerPort: the Protocol any normalizer implementation
   must satisfy. Go's implementation (domain/sgf_normalizer.py) wraps
@@ -33,38 +35,38 @@ item 34 will formalize, Chess adoption would add a sibling
 Port. For now the flat `domain/` directory holds both — item 34
 can split if needed.
 """
+import hashlib
 from typing import Any, Dict, Protocol
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 
-class NormalizedPosition(BaseModel):
-    """
-    The result of normalizing raw content into a canonical form.
+class CanonicalPosition(BaseModel):
+    """A canonical content value paired with its validated SHA-256 identity."""
 
-    Domain-agnostic by design:
-      - canonical_content: the content string that gets stored as the
-        dedup key (e.g., the SGF with metadata stripped and main-line
-        only; a chess PGN with annotations removed; etc.).
-      - content_hash: a cryptographic digest of canonical_content,
-        used for the get-or-create upsert pattern. Bytes rather than
-        hex-string to match the normalized_position.content_hash
-        column type (BYTEA/BLOB). Column name aligned with this DTO's
-        field name in item 34a.
-      - metadata: a side-band dict of domain-specific information the
-        normalizer extracted (player names, game date, etc.) that the
-        orchestrating service may use but the canonical form does not
-        include. Type is Dict[str, Any] precisely because the contents
-        are domain-specific — the domain layer doesn't constrain what
-        a normalizer can pass up.
-
-    Frozen: once a normalizer produces a NormalizedPosition, mutation
-    is a bug.
-    """
     model_config = ConfigDict(frozen=True)
 
     canonical_content: str
-    content_hash: bytes
+    content_hash: bytes = Field(min_length=32, max_length=32)
+
+    @model_validator(mode="after")
+    def digest_matches_content(self) -> "CanonicalPosition":
+        expected = hashlib.sha256(self.canonical_content.encode("utf-8")).digest()
+        if self.content_hash != expected:
+            raise ValueError(
+                "content_hash must be the SHA-256 digest of canonical_content"
+            )
+        return self
+
+
+class NormalizedPosition(CanonicalPosition):
+    """
+    The result of normalizing raw content into a canonical form.
+
+    The canonical content and digest are inherited as one validated
+    value; metadata is the side-band domain-specific information the
+    orchestrating service may use but the canonical form does not include.
+    """
     metadata: Dict[str, Any]
 
 
@@ -81,9 +83,10 @@ class PositionNormalizerPort(Protocol):
 
         class FakePgnNormalizer:
             def normalize(self, raw_content: str) -> NormalizedPosition:
+                canonical = raw_content.strip()
                 return NormalizedPosition(
-                    canonical_content=raw_content.strip(),
-                    content_hash=hashlib.sha256(raw_content.encode()).digest(),
+                    canonical_content=canonical,
+                    content_hash=hashlib.sha256(canonical.encode("utf-8")).digest(),
                     metadata={"white": "Kasparov", "black": "Deep Blue"},
                 )
 

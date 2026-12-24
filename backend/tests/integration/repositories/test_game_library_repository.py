@@ -30,6 +30,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from db.schema import users
 from domain.auth import UserId
+from domain.normalizer import CanonicalPosition
 from domain.game_library import (
     GameLibraryImportRequest,
     GameListFilter,
@@ -69,8 +70,10 @@ def _request(
     digest = hashlib.sha256(canonical.encode()).digest()
     return GameLibraryImportRequest(
         raw_content=canonical,
-        canonical_content=canonical,
-        content_hash=digest,
+        position=CanonicalPosition(
+            canonical_content=canonical,
+            content_hash=digest,
+        ),
         metadata=SgfMetadata(
             player_white=player_white,
             player_black=player_black,
@@ -573,8 +576,10 @@ async def test_import_with_source_path_persists_in_metadata_extra(async_session)
     digest = hashlib.sha256("(;FF[4]C[A])".encode()).digest()
     req = GameLibraryImportRequest(
         raw_content="(;FF[4]C[A])",
-        canonical_content="(;FF[4]C[A])",
-        content_hash=digest,
+        position=CanonicalPosition(
+            canonical_content="(;FF[4]C[A])",
+            content_hash=digest,
+        ),
         metadata=SgfMetadata(extras={"KM": "6.5"}),
         source_path="sgf_db/1980/game-A.sgf",
     )
