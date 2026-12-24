@@ -1,18 +1,33 @@
 # Versioned, composable backup/restore — worklog
 
 - **Status:** Active
-- **Date:** 2026-12-21
-- **Branch:** feat/626-versioned-backup-restore-pr-v1-cli-roundtrip
-- **Base:** feature branch `feat/626-versioned-backup-restore-pr` at 8e78963b7dbf74f430aa8070d1d27b206ecc7e53
+- **Date:** 2026-12-24
+- **Branch:** feat/626-versioned-backup-restore-pr-v2-focused-test-selection
+- **Base:** feature branch `feat/626-versioned-backup-restore-pr` at a29a3378ef45d4e14e22576950f44ab8c385fd36
 - **Issue:** [#626 — Versioned, composable backup/restore for persisted study state](https://github.com/KodBena/LengYue/issues/626)
 
 ## Resume here
 
-**Current handoff after E/V1 (2026-12-23):** repository `KodBena/LengYue`; isolated branch `feat/626-versioned-backup-restore-pr-v1-cli-roundtrip`; direct parent feature head `8e78963b7dbf74f430aa8070d1d27b206ecc7e53`; source/test code head `e8a41d6791fc52057b158bbf00646186a0208e9d`; [PR #705](https://github.com/KodBena/LengYue/pull/705) is ready for review and targets `feat/626-versioned-backup-restore-pr`. E/V1 is complete at the code head. Its two new CLI integration tests passed in the full SQLite suite. The outer [PR #676](https://github.com/KodBena/LengYue/pull/676) remains the feature PR into `main`.
+**Current handoff for E/V2 (2026-12-24):** repository `KodBena/LengYue`; isolated branch `feat/626-versioned-backup-restore-pr-v2-focused-test-selection`; created directly from feature-branch head `a29a3378ef45d4e14e22576950f44ab8c385fd36`. Workflow implementation commit: `a6e17825d598280750feb7b2468e6b1cc5d46f88`. The branch targets `feat/626-versioned-backup-restore-pr`, not `main`. Outer [PR #676](https://github.com/KodBena/LengYue/pull/676) remains the delivery PR to `main).
 
-**Exact-head CI evidence:** [backend-tests run 51399593852](https://github.com/KodBena/LengYue/actions/runs/51399593852) passed: full SQLite suite `998 passed, 3 skipped, 1 xfailed, 4 warnings in 33.70s`; the log explicitly records both `test_public_cli_roundtrips_all_four_units_without_copying_card_ids` and `test_cli_selected_subsets_distinguish_included_empty_from_excluded` as PASSED. The PostgreSQL migration upgrade/downgrade job [158815149009](https://github.com/KodBena/LengYue/actions/runs/51399593852) passed. [backend-mypy run 51399593984](https://github.com/KodBena/LengYue/actions/runs/51399593984) passed, including generated Workspace model freshness, allowlist integrity, and `mypy --strict` (`Success: no issues found in 79 source files`). The existing `.github/workflows/backend-tests.yml` therefore satisfies V3 as well; no duplicate workflow was added.
+**E/V2 scope:** extend the existing focused backup/migration verification selection with the four transaction-policy regression tests named in the second-round concordance. The original selection retained the export repository, SQLite connection-policy, and archive-domain test files; it omitted the three batch-card route witnesses and one forest route witness that Agent 3 had reproduced under the former global SQLite BEGIN hook. The checked-in `.github/workflows/backend-tests.yml` now has one explicit, verbose focused step before the existing full SQLite suite. The PostgreSQL migration-upgrade/downgrade job and full-suite step remain intact. No second workflow was added.
 
-**Next subsection:** E/V2, the focused test-selection omission from the concordance. V1 and V3 are not outstanding. Other open F/G items remain separate and must not be silently bundled into E/V2.
+**Exact focused command (run from `backend/`):**
+
+```bash
+python -m pytest -vv \
+  tests/integration/repositories/test_backup_export_repository.py \
+  tests/integration/test_database_connection_policy.py \
+  tests/unit/domain/test_backup_archive.py \
+  tests/integration/routes/test_cards_batch_routes.py::test_mid_batch_failure_rolls_back_all_rows_and_counters \
+  tests/integration/routes/test_cards_batch_routes.py::test_mid_batch_cross_tenant_parent_rolls_back \
+  tests/integration/routes/test_cards_batch_routes.py::test_cross_tenant_parent_card_id_returns_404 \
+  tests/integration/routes/test_forests_routes.py::test_forests_query_game_source_ordinal_resolves_root_and_descendants
+```
+
+**Verification:** pending exact-head GitHub Actions on this isolated branch. The workflow's subsequent `python -m pytest` remains the full SQLite behavioral suite; the PostgreSQL migration job remains enabled. Do not claim a local test result: this authoring environment has no checkout and the historical worklog records that GitHub DNS prevented cloning. Once exact-head CI is green, review and merge this subunit normally into the feature branch, preserving both histories.
+
+E/V1 is complete and merged through [PR #705](https://github.com/KodBena/LengYue/pull/705). E/V3 is satisfied by the same existing backend workflow's full-suite and PostgreSQL migration jobs. F/G work remains separate and must not be bundled into E/V2.
 
 **V1 two-question reflection before implementation:** (a) Generalized gap: an end-to-end composition contract can remain unverified when only adapters, validators, and individual CLI helpers are tested. The existing archive types already make inclusion state explicit; the correct witness is a subprocess test of the public CLI that parses the typed manifest states and observes the resulting database, not another loosely typed test-only API. No new runtime defect class or GDC is inferred solely from missing coverage. (b) Operational lapse: existing test coverage stopped at repository adapters and unit-level selectors; it never invoked the public command against isolated source and target databases, leaving the full composition unobserved.
 
@@ -1285,3 +1300,26 @@ A subsequent intermediate head, `a91a066f545d3e40d01511afc7464df44f45e88c`, remo
 **Final PR-head verification:** at PR head `c92692ac1aec2a53649e18e50c981f2d7bfa5c52`, [backend-tests run 51460470917](https://github.com/KodBena/LengYue/actions/runs/51460470917) passed (SQLite 998 passed, 3 skipped, 1 xfailed, 4 warnings; both CLI integration tests passed; PostgreSQL migration upgrade/downgrade passed), and [backend-mypy run 51460470809](https://github.com/KodBena/LengYue/actions/runs/51460470809) passed. The intermediate failed test runs and their corrections remain in the append-only review-remediation section above; no failed evidence was overwritten.
 
 **Remaining work:** this closes E/V1 only. E/V2 and the distinct remaining F/G items remain outstanding under outer [PR #676](https://github.com/KodBena/LengYue/pull/676). No production defect class or new GDC was identified by E/V1 review remediation.
+
+
+### 2026-12-24 — E/V2 focused transaction-policy regression selection
+
+**Scope:** E/V2 only. E/V1 remains closed by the normal merge of PR #705; E/V3 remains satisfied by the existing backend workflow. F/G remain explicitly outside this subunit.
+
+**Two-question reflex before implementation:**
+
+1. **(a) Generalized verification failure:** a curated focused test selection can omit already-observed failure witnesses while still appearing to cover the corrected subsystem. No production/domain type is warranted for a test-selection omission. The appropriate contract is one checked-in focused command that names the prior-failure witnesses explicitly, with pytest node IDs rather than relying on incidental collection from a broad file or an undocumented local command. This is a verification-control correction, not evidence for a new runtime GDC.
+2. **(b) Operational lapse:** the original Section A focused command was composed around the newly added export/schema/connection-policy files, without reconciling its selection against the four route regressions independently reproduced by Agent 3 and called out by Agent 2. The corrective selection is checked against that exact four-test set.
+
+**Implementation:** on branch `feat/626-versioned-backup-restore-pr-v2-focused-test-selection`, created from exact feature head `a29a3378ef45d4e14e22576950f44ab8c385fd36`, commit `a6e17825d598280750feb7b2468e6b1cc5d46f88` adds a focused step to the existing `.github/workflows/backend-tests.yml`. It retains the original three focused files and explicitly selects:
+- `test_mid_batch_failure_rolls_back_all_rows_and_counters`;
+- `test_mid_batch_cross_tenant_parent_rolls_back`;
+- `test_cross_tenant_parent_card_id_returns_404`; and
+- `test_forests_query_game_source_ordinal_resolves_root_and_descendants`.
+
+The step uses `python -m pytest -vv` so the CI log records each selected node. The existing full SQLite suite and separate PostgreSQL migration test remain unchanged; no workflow duplication or runtime code change was introduced.
+
+**Closure statement:** invariant — every regression witness previously observed under the transaction-policy change is part of the checked-in focused verification selection. Quantification universe — the four named prior-failure tests in the two route modules, plus the original export/schema/connection-policy focused files. Denomination check — all four exact pytest node IDs are present in the workflow command, and the full suite still runs afterward. This is the concordance's enumerated V2 witness set; it does not claim that unrelated route or database behavior has been exhaustively proved.
+
+**Verification pending:** no test result is claimed at this checkpoint. The isolated branch's exact-head backend workflow must demonstrate the focused selection, full SQLite suite, and PostgreSQL migration job. Any failure remains recorded as evidence and must be corrected before E/V2 closes. The command above is also the maintainer's direct rerun command from `backend/`.
+
