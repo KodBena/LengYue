@@ -6,7 +6,7 @@ on:
       - ops/626-docgraph-f2-materialization
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   generate:
@@ -24,6 +24,18 @@ jobs:
 
       - name: Regenerate documentation graph
         run: node tools/doc-graph/generate.mjs
+
+      - name: Commit generated projections on isolated runner branch
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/doc-graph.json docs/doc-graph.md docs/doc-graph-report.md
+          if git diff --cached --quiet; then
+            echo "Generated projections are already current."
+            exit 0
+          fi
+          git commit -m "docs(doc-graph): regenerate F2 graph projections"
+          git push origin HEAD:refs/heads/ops/626-docgraph-f2-materialization
 
       - name: Upload committed graph projections
         uses: actions/upload-artifact@v4
