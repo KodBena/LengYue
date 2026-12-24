@@ -1,0 +1,27 @@
+name: Final #676 handoff graph exact-head verification
+
+on:
+  push:
+    branches:
+      - ops/626-docgraph-current-handoff-final-check-2
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: b2c4cbf1c788aed90bfc6ac920d236ebfff1945a
+          fetch-depth: 0
+
+      - name: Install Graphviz
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes graphviz
+
+      - name: Verify the final handoff graph
+        run: node tools/doc-graph/generate.mjs --check
