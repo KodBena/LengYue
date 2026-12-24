@@ -1,4 +1,5 @@
-"""Pure domain contracts for the active Workspace document.
+"""domain/workspace_document_contract.py
+Pure domain contracts for the active Workspace document.
 
 The path grammar and closed resource contract live in
 `workspace_document_path_contract.py`; CardId-bearing structural models are

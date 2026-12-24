@@ -1,4 +1,4 @@
-"""backend/repositories/normalized_position_repository.py
+"""repositories/normalized_position_repository.py
 
 The sole SQL owner for creating or resolving content-addressed positions.
 Card mint, Library import, and backup restore all share this adapter seam.

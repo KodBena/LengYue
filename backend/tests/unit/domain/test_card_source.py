@@ -1,4 +1,7 @@
-"""Validation tests for the card-source persistence Port type."""
+"""tests/unit/domain/test_card_source.py
+Validation tests for the card-source persistence Port type.
+
+License: Public Domain (The Unlicense)"""
 from __future__ import annotations
 
 import pytest

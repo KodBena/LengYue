@@ -1,4 +1,5 @@
-"""Compare old Workspace JSON projection and the typed CardId traversal.
+"""scripts/benchmark_workspace_card_id_transforms.py
+Compare old Workspace JSON projection and the typed CardId traversal.
 
 Run from backend/:
     python -m scripts.benchmark_workspace_card_id_transforms

@@ -1,4 +1,4 @@
-"""backend/tests/unit/domain/test_json_types.py
+"""tests/unit/domain/test_json_types.py
 
 Tests for recursive JSON and active Workspace document contracts.
 

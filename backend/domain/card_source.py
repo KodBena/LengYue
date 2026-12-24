@@ -1,9 +1,11 @@
-"""Closed source-link states accepted by the card persistence port.
+"""domain/card_source.py
+Closed source-link states accepted by the card persistence port.
 
 The database representation uses two nullable foreign keys, but a caller
 must never construct those independently. This discriminated union is the
 only value accepted at the repository boundary.
-"""
+
+License: Public Domain (The Unlicense)"""
 from __future__ import annotations
 
 from typing import Annotated, Literal, Union

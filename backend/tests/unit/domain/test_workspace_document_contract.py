@@ -1,4 +1,5 @@
-"""Tests for the pure Workspace document contract decoder.
+"""tests/unit/domain/test_workspace_document_contract.py
+Tests for the pure Workspace document contract decoder.
 
 License: Public Domain (The Unlicense).
 """

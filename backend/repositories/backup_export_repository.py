@@ -1,4 +1,4 @@
-"""backend/repositories/backup_export_repository.py
+"""repositories/backup_export_repository.py
 
 Read tenant-owned persistence units for a backup archive. Database-local
 integer IDs are translated to stable archive references here. The caller owns

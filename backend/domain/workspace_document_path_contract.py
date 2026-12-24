@@ -1,4 +1,4 @@
-"""backend/domain/workspace_document_path_contract.py
+"""domain/workspace_document_path_contract.py
 
 Pure path grammar and closed contract for Workspace CardId references.
 

@@ -1,4 +1,4 @@
-"""backend/tests/integration/repositories/test_backup_export_repository.py
+"""tests/integration/repositories/test_backup_export_repository.py
 
 Adapter integration tests for schema identity and coherent export snapshots.
 

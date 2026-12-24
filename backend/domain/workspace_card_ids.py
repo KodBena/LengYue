@@ -1,4 +1,4 @@
-"""backend/domain/workspace_card_ids.py
+"""domain/workspace_card_ids.py
 
 One typed traversal and transformation surface for persisted Workspace CardIds.
 
