@@ -39,7 +39,7 @@ explicit root/sub-project file list — not reference rot).
 - **Dangling from LIVE documents, retired (tombstoned) targets**: **28**.
 - **Dangling from LIVE documents, on disk but outside the node set**: **14**.
 - **Dangling from EXECUTED playbooks** (reference-only records): **26**.
-- **Dangling from FROZEN documents** (archive + worklogs; expected drift): **305**.
+- **Dangling from FROZEN documents** (archive + worklogs; expected drift): **307**.
 - **Directory references missing on disk**: **13** from live
   documents, **9** from frozen/executed
   (269 directory references scanned in total).
@@ -517,6 +517,8 @@ being un-frozen.
 - `docs/worklog/2026-06-11-persistence-board-keyed-drain.md` → `frontend/docs/notes/board-scope.md` *(path-mention)* — target `frontend/docs/notes/board-scope.md` exists on disk but is outside the doc-graph node set.
 - `docs/worklog/2026-06-11-source-file-header-lint.md` → `backend/qeubo/README.md` *(path-mention)* — target `backend/qeubo/README.md` exists on disk but is outside the doc-graph node set.
 - `docs/worklog/2026-06-12-mint-komi-calibration.md` → `frontend/docs/i18n.md` *(path-mention)* — target `frontend/docs/i18n.md` exists on disk but is outside the doc-graph node set.
+- `docs/worklog/2026-12-21-issue-612-613-tree-expansion-layout-locality.md` → `frontend/tests/CLAUDE.md` *(path-mention)* — target `frontend/tests/CLAUDE.md` exists on disk but is outside the doc-graph node set.
+- `docs/worklog/2026-12-21-pv-hover-identity-owner-lifecycle.md` → `frontend/tests/CLAUDE.md` *(path-mention)* — target `frontend/tests/CLAUDE.md` exists on disk but is outside the doc-graph node set.
 
 ## License
 
