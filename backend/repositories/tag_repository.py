@@ -10,7 +10,6 @@ from collections.abc import Iterable, Mapping
 from types import MappingProxyType
 from typing import TypedDict
 
-from sqlalchemy import select
 from sqlalchemy.dialects.postgresql.dml import Insert as PostgreSQLInsert
 from sqlalchemy.dialects.postgresql import insert as postgresql_insert
 from sqlalchemy.dialects.sqlite.dml import Insert as SQLiteInsert
@@ -18,11 +17,6 @@ from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from db.schema import tag
-
-
-# SQLite versions with the historical default variable limit accept 999
-# parameters per statement. Leave room below that limit for future predicates.
-MAX_TAG_NAME_LOOKUP_BATCH = 900
 
 
 class _TagInsertRow(TypedDict):
@@ -45,16 +39,17 @@ async def get_or_create_tag_ids(
     session: AsyncSession,
     names: Iterable[str],
 ) -> Mapping[str, int]:
-    """Resolve all requested names with one conflict-safe batch insert.
+    """Resolve all requested names with one conflict-safe batch upsert.
 
-    The INSERT is an executemany operation with ON CONFLICT DO NOTHING, so
-    names already created by another writer are harmless and no unbounded
-    multi-VALUES parameter list is constructed. A bounded set SELECT then
-    maps every requested name to its stable tag ID. Large name sets are
-    paged at the conservative SQLite-compatible lookup limit.
+    A no-op conflict update returns the winning row's ID and name in the same
+    statement. This avoids a per-tag SELECT and, importantly, avoids a
+    read-after-conflict lookup that could be invisible inside a REPEATABLE
+    READ restore snapshot. SQLAlchemy's insert-many-values support pages the
+    RETURNING operation according to the active dialect's parameter limit.
 
-    A name not visible after the insert is a failed identity resolution, not
-    an absent/optional tag; the adapter fails closed rather than dropping it.
+    The returned mapping is keyed by tag name, never by RETURNING order. Any
+    missing, duplicate, or unrequested name fails closed rather than silently
+    dropping a tag association.
     """
     unique_names = tuple(sorted(set(names)))
     if not unique_names:
@@ -63,28 +58,34 @@ async def get_or_create_tag_ids(
     insert_rows: list[_TagInsertRow] = [
         {"name": name} for name in unique_names
     ]
-    insert_statement = _insert_for_dialect(session).on_conflict_do_nothing(
-        index_elements=[tag.c.name]
+    statement = (
+        _insert_for_dialect(session)
+        .on_conflict_do_update(
+            index_elements=[tag.c.name],
+            set_={tag.c.name: tag.c.name},
+        )
+        .returning(tag.c.id, tag.c.name)
     )
-    await session.execute(insert_statement, insert_rows)
+    result = await session.execute(statement, insert_rows)
 
     name_to_id: dict[str, int] = {}
-    for offset in range(0, len(unique_names), MAX_TAG_NAME_LOOKUP_BATCH):
-        name_page = unique_names[
-            offset:offset + MAX_TAG_NAME_LOOKUP_BATCH
-        ]
-        rows = await session.execute(
-            select(tag.c.name, tag.c.id).where(tag.c.name.in_(name_page))
-        )
-        for row in rows:
-            name_to_id[row.name] = int(row.id)
+    for row in result:
+        if row.name not in unique_names:
+            raise RuntimeError(
+                "tag batch returned an unrequested tag name: "
+                f"{row.name!r}"
+            )
+        if row.name in name_to_id:
+            raise RuntimeError(
+                f"tag batch returned duplicate name {row.name!r}"
+            )
+        name_to_id[row.name] = int(row.id)
 
     missing_names = set(unique_names) - name_to_id.keys()
     if missing_names:
         sample = sorted(missing_names)[:10]
         raise RuntimeError(
-            "tag get-or-create failed to resolve requested names after "
-            f"conflict-safe insertion; missing {len(missing_names)} "
-            f"(sample: {sample!r})"
+            "tag get-or-create failed to resolve every requested name; "
+            f"missing {len(missing_names)} (sample: {sample!r})"
         )
     return MappingProxyType(name_to_id)
