@@ -20,10 +20,6 @@ type Equal<Left, Right> =
 
 type Expect<Condition extends true> = Condition;
 
-type RequiredKeys<Shape> = {
-  [Key in keyof Shape]-?: {} extends Pick<Shape, Key> ? never : Key;
-}[keyof Shape];
-
 type DefaultAnalysisEnvironment =
   typeof defaultSettings.engine.katago.analysis_env;
 type DefaultAnalysisPalette =
