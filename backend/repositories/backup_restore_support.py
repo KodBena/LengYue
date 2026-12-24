@@ -7,6 +7,7 @@ License: Public Domain (The Unlicense)
 """
 from __future__ import annotations
 
+from collections.abc import Iterable, Mapping
 from uuid import UUID
 
 from sqlalchemy import select, text
@@ -16,27 +17,48 @@ from domain.backup_archive import PositionSnapshot
 from domain.normalizer import CanonicalPosition
 from repositories.backup_restore_transaction import RestoreTransactionSession
 from repositories.normalized_position_repository import (
-    get_or_create_normalized_position,
+    get_or_create_normalized_positions,
 )
 
 
 __all__ = [
     "library_id_map",
     "position_id_for_snapshot",
+    "position_ids_for_snapshots",
     "reject_cross_tenant_card_dependants",
 ]
 
 
-async def position_id_for_snapshot(
-    session: RestoreTransactionSession, snapshot: PositionSnapshot | None,
+async def position_ids_for_snapshots(
+    session: RestoreTransactionSession,
+    snapshots: Iterable[PositionSnapshot | None],
+) -> Mapping[bytes, int]:
+    """Resolve all snapshot positions through the shared atomic batch owner."""
+    positions = tuple(
+        CanonicalPosition(
+            canonical_content=snapshot.canonical_content,
+            content_hash=bytes.fromhex(snapshot.content_hash),
+        )
+        for snapshot in snapshots
+        if snapshot is not None
+    )
+    return await get_or_create_normalized_positions(session, positions)
+
+
+def position_id_for_snapshot(
+    snapshot: PositionSnapshot | None,
+    position_ids: Mapping[bytes, int],
 ) -> int | None:
+    """Look up a snapshot's target-local position ID in the validated batch map."""
     if snapshot is None:
         return None
-    position = CanonicalPosition(
-        canonical_content=snapshot.canonical_content,
-        content_hash=bytes.fromhex(snapshot.content_hash),
-    )
-    return await get_or_create_normalized_position(session, position)
+    content_hash = bytes.fromhex(snapshot.content_hash)
+    try:
+        return position_ids[content_hash]
+    except KeyError as error:
+        raise RuntimeError(
+            "normalized-position batch did not resolve an archived position"
+        ) from error
 
 
 async def reject_cross_tenant_card_dependants(
