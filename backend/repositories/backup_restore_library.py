@@ -12,6 +12,7 @@ from typing import TypedDict
 from uuid import UUID
 
 from sqlalchemy import bindparam, delete, insert, update
+from sqlalchemy.exc import IntegrityError
 
 from db.schema import card_source, game_source
 from domain.backup_restore import ValidatedArchiveUnits
@@ -28,6 +29,7 @@ from repositories.backup_restore_roots import (
     existing_library_root_rows,
 )
 from repositories.backup_restore_support import (
+    first_integrity_error_row_index,
     position_id_for_snapshot,
     position_ids_for_snapshots,
     reject_cross_tenant_card_dependants,
@@ -123,12 +125,32 @@ async def restore_library(
     ]
     game_ids: dict[UUID, int] = {}
     if game_rows:
-        game_result = await session.execute(
-            insert(game_source).returning(
-                game_source.c.id, game_source.c.client_game_id,
-            ),
-            game_rows,
-        )
+        try:
+            async with session.begin_nested():
+                game_result = await session.execute(
+                    insert(game_source).returning(
+                        game_source.c.id, game_source.c.client_game_id,
+                    ),
+                    game_rows,
+                )
+        except IntegrityError as error:
+            failed_index = await first_integrity_error_row_index(
+                session, insert(game_source), game_rows,
+            )
+            if failed_index is None:
+                sample_ids = sorted(
+                    str(row["client_game_id"]) for row in game_rows
+                )[:5]
+                raise RuntimeError(
+                    "Library batch insert violated a database constraint; "
+                    "row-level diagnosis could not isolate one archived client_game_id "
+                    f"(sample: {sample_ids!r})"
+                ) from error
+            failed_client_game_id = game_rows[failed_index]["client_game_id"]
+            raise RuntimeError(
+                "Library batch insert rejected archived client_game_id "
+                f"{failed_client_game_id} at batch row {failed_index}"
+            ) from error
         game_ids = {
             row.client_game_id: int(row.id) for row in game_result
         }
@@ -138,7 +160,8 @@ async def restore_library(
         )
         raise RuntimeError(
             "Library batch insert did not return every archived client_game_id; "
-            f"missing {len(missing_client_game_ids)}"
+            f"missing {len(missing_client_game_ids)} "
+            f"(sample: {sorted(str(item) for item in missing_client_game_ids)[:5]!r})"
         )
 
     if isinstance(card_mode, PreserveExistingCards):

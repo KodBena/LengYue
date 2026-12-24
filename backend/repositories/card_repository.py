@@ -54,6 +54,7 @@ from repositories.normalized_position_repository import (
 )
 from repositories.ports import CardRepositoryPort, CardWriteRepositoryPort
 from repositories.tag_repository import get_or_create_tag_ids
+from repositories.sqlite_parameter_pages import sqlite_in_parameter_pages
 from schemas.card import CardHashEntry, CardPatch
 
 logger = logging.getLogger(__name__)
@@ -473,14 +474,13 @@ class CardRepository(CardRepositoryPort, CardWriteRepositoryPort):
         Resolve global tag names without rewriting existing global rows,
         then idempotently attach the resulting IDs to this Card.
 
-        The tag owner uses ON CONFLICT DO NOTHING followed by bounded,
-        paged set SELECTs. Under READ COMMITTED, a concurrent insert winner
-        is visible to the SELECT that follows the conflicting INSERT. A
-        fixed-snapshot caller that cannot observe the winner fails closed
-        with RetryableSnapshotConflict; restore uses its separately typed
-        RestoreTransactionSession resolver and full-transaction retry.
-        This method then SELECTs existing links and bulk-inserts only missing
-        CardTag associations.
+        The tag owner first SELECTs existing global rows and inserts only
+        missing names with ON CONFLICT DO NOTHING ... RETURNING. A follow-up
+        SELECT is issued only for a name won by a concurrent insert. Thus an
+        all-existing attachment performs no tag-table writes. Restore uses
+        its separately typed RestoreTransactionSession resolver and
+        full-transaction retry. Existing CardTag links are resolved in
+        bounded IN pages and missing links use one executemany operation.
         """
         if not tag_names:
             return
@@ -489,22 +489,25 @@ class CardRepository(CardRepositoryPort, CardWriteRepositoryPort):
         all_tag_ids = set(name_to_id.values())
 
         # Preserve idempotency for callers that attach tags to an existing Card.
-        existing_link_tag_ids = {
-            row.tag_id for row in (await self.session.execute(
-                select(card_tag.c.tag_id).where(
-                    card_tag.c.card_id == card_id,
-                    card_tag.c.tag_id.in_(all_tag_ids),
-                )
-            )).fetchall()
-        }
+        existing_link_tag_ids: set[int] = set()
+        for page in sqlite_in_parameter_pages(tuple(sorted(all_tag_ids))):
+            existing_link_tag_ids.update(
+                (await self.session.scalars(
+                    select(card_tag.c.tag_id).where(
+                        card_tag.c.card_id == card_id,
+                        card_tag.c.tag_id.in_(page.values),
+                    )
+                )).all()
+            )
 
         missing_link_tag_ids = all_tag_ids - existing_link_tag_ids
         if missing_link_tag_ids:
             await self.session.execute(
-                insert(card_tag).values([
+                insert(card_tag),
+                [
                     {"card_id": card_id, "tag_id": tag_id}
-                    for tag_id in missing_link_tag_ids
-                ])
+                    for tag_id in sorted(missing_link_tag_ids)
+                ],
             )
 
     async def update_card_metadata(

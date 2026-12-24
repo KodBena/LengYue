@@ -7,11 +7,13 @@ License: Public Domain (The Unlicense)
 """
 from __future__ import annotations
 
+from collections.abc import Collection
 from datetime import datetime
 from typing import TypedDict, assert_never
 from uuid import UUID
 
 from sqlalchemy import delete, insert, select, update
+from sqlalchemy.exc import IntegrityError
 
 from db.schema import card, card_source, card_tag, documents
 from domain.backup_archive import (
@@ -39,6 +41,7 @@ from repositories.backup_restore_roots import (
     archive_library_root_references,
 )
 from repositories.backup_restore_support import (
+    first_integrity_error_row_index,
     library_id_map,
     position_id_for_snapshot,
     position_ids_for_snapshots,
@@ -52,6 +55,7 @@ from repositories.display_counters import (
 from repositories.workspace_document_contract_repository import (
     load_workspace_document_contract,
 )
+from repositories.sqlite_parameter_pages import sqlite_in_parameter_pages
 from repositories.tag_repository import get_or_create_tag_ids_for_restore
 
 
@@ -82,6 +86,25 @@ class _CardSourceInsertRow(TypedDict):
 class _CardTagInsertRow(TypedDict):
     card_id: int
     tag_id: int
+
+
+async def _foreign_card_public_ids(
+    session: RestoreTransactionSession,
+    user_id: int,
+    public_ids: Collection[UUID],
+) -> set[UUID]:
+    """Find foreign owners for archive IDs without exceeding SQLite bind limits."""
+    foreign_public_ids: set[UUID] = set()
+    for page in sqlite_in_parameter_pages(tuple(sorted(public_ids))):
+        foreign_public_ids.update(
+            (await session.scalars(
+                select(card.c.public_id).where(
+                    card.c.public_id.in_(page.values),
+                    card.c.user_id != user_id,
+                )
+            )).all()
+        )
+    return foreign_public_ids
 
 
 async def restore_cards(
@@ -141,18 +164,13 @@ async def restore_cards(
     await reject_cross_tenant_card_dependants(
         session, user_id, cards=True, library=False,
     )
-    foreign_public_ids = (
-        await session.scalars(
-            select(card.c.public_id).where(
-                card.c.public_id.in_(public_ids),
-                card.c.user_id != user_id,
-            )
-        )
-    ).all()
+    foreign_public_ids = await _foreign_card_public_ids(
+        session, user_id, public_ids,
+    )
     if foreign_public_ids:
         raise ValueError(
             "Cards unit contains public_id values already owned by another tenant; "
-            f"sample IDs: {foreign_public_ids[:5]}"
+            f"sample IDs: {sorted(str(item) for item in foreign_public_ids)[:5]}"
         )
     library_ids = await library_id_map(session, user_id)
     assert_library_root_plan_matches(
@@ -187,10 +205,30 @@ async def restore_cards(
     ]
     card_ids: dict[UUID, int] = {}
     if card_rows:
-        card_result = await session.execute(
-            insert(card).returning(card.c.id, card.c.public_id),
-            card_rows,
-        )
+        try:
+            async with session.begin_nested():
+                card_result = await session.execute(
+                    insert(card).returning(card.c.id, card.c.public_id),
+                    card_rows,
+                )
+        except IntegrityError as error:
+            failed_index = await first_integrity_error_row_index(
+                session, insert(card), card_rows,
+            )
+            if failed_index is None:
+                sample_ids = sorted(
+                    str(row["public_id"]) for row in card_rows
+                )[:5]
+                raise RuntimeError(
+                    "Cards batch insert violated a database constraint; "
+                    "row-level diagnosis could not isolate one archived public_id "
+                    f"(sample: {sample_ids!r})"
+                ) from error
+            failed_public_id = card_rows[failed_index]["public_id"]
+            raise RuntimeError(
+                "Cards batch insert rejected archived public_id "
+                f"{failed_public_id} at batch row {failed_index}"
+            ) from error
         card_ids = {
             row.public_id: int(row.id) for row in card_result
         }
@@ -198,7 +236,8 @@ async def restore_cards(
         missing_public_ids = public_ids - card_ids.keys()
         raise RuntimeError(
             "Cards batch insert did not return every archived public ID; "
-            f"missing {len(missing_public_ids)}"
+            f"missing {len(missing_public_ids)} "
+            f"(sample: {sorted(str(item) for item in missing_public_ids)[:5]!r})"
         )
 
     if active_workspace_data is not None:

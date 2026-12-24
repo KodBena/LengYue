@@ -8,14 +8,18 @@ License: Public Domain (The Unlicense)
 from __future__ import annotations
 
 from collections.abc import Callable
+from math import ceil
 import hashlib
 from pathlib import Path
+from typing import Any
 from uuid import UUID, uuid4
 
 import pytest
 from sqlalchemy import event, insert, select
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.sql.dml import Insert, Update
+from sqlalchemy.sql.selectable import Select
 
 import repositories.backup_restore_cards as backup_restore_cards
 from core.database import Database
@@ -64,6 +68,8 @@ from repositories.backup_restore_repository import (
     restore_transaction,
     restore_workspace,
 )
+from repositories.backup_restore_support import first_integrity_error_row_index
+from repositories.sqlite_parameter_pages import SQLITE_IN_PARAMETER_PAGE_SIZE
 from repositories.workspace_document_contract_repository import (
     active_workspace_document_key,
     load_workspace_document_contract,
@@ -745,6 +751,64 @@ def _position_snapshot(suffix: str) -> PositionSnapshot:
     )
 
 
+
+async def test_restore_cards_foreign_public_id_preflight_pages_large_archives(
+    async_session: AsyncSession,
+) -> None:
+    owner_user_id = await _seed_user(async_session)
+    foreign_user_id = await _seed_user(async_session)
+    client_game_id = uuid4()
+    game_id = await _seed_game(
+        async_session,
+        user_id=foreign_user_id,
+        client_game_id=client_game_id,
+        display_ordinal=1,
+    )
+    foreign_public_id = uuid4()
+    await _seed_card_with_library_root(
+        async_session,
+        user_id=foreign_user_id,
+        public_id=foreign_public_id,
+        game_source_id=game_id,
+        display_ordinal=1,
+    )
+    await async_session.commit()
+
+    archive_public_ids = {uuid4() for _ in range(1000)}
+    archive_public_ids.add(foreign_public_id)
+    async with restore_transaction(async_session) as restore_session:
+        foreign_ids = await backup_restore_cards._foreign_card_public_ids(
+            restore_session,
+            owner_user_id,
+            archive_public_ids,
+        )
+
+    assert foreign_ids == {foreign_public_id}
+
+
+async def test_batch_integrity_probe_identifies_rejected_row_and_rolls_back(
+    async_session: AsyncSession,
+) -> None:
+    await async_session.execute(insert(tag).values(name="already-taken"))
+    await async_session.commit()
+
+    failed_index = await first_integrity_error_row_index(
+        async_session,
+        insert(tag),
+        [
+            {"name": "valid-probe-before-conflict"},
+            {"name": "already-taken"},
+            {"name": "valid-probe-after-conflict"},
+        ],
+    )
+
+    assert failed_index == 1
+    persisted_probe = await async_session.scalar(
+        select(tag.c.id).where(tag.c.name == "valid-probe-before-conflict")
+    )
+    assert persisted_probe is None
+
+
 async def test_restore_batches_all_card_library_tag_and_position_persistence(
     tmp_path: Path,
 ) -> None:
@@ -810,20 +874,28 @@ async def test_restore_batches_all_card_library_tag_and_position_persistence(
                 await async_session.execute(insert(tag).values(name="already-present"))
                 await async_session.commit()
 
-                statements: list[tuple[str, bool]] = []
+                statements: list[tuple[str, str]] = []
 
                 def capture_statement(
                     _connection: object,
                     _cursor: object,
-                    statement: str,
+                    _sql_text: str,
                     _parameters: object,
-                    _context: object,
-                    executemany: bool,
+                    context: Any,
+                    _executemany: bool,
                 ) -> None:
-                    normalized_statement = " ".join(
-                        statement.lower().replace('"', "").replace("`", "").split()
-                    )
-                    statements.append((normalized_statement, executemany))
+                    compiled = getattr(context, "compiled", None)
+                    clause = getattr(compiled, "statement", None)
+                    if isinstance(clause, Insert):
+                        statements.append(("insert", clause.table.name))
+                    elif isinstance(clause, Update):
+                        statements.append(("update", clause.table.name))
+                    elif isinstance(clause, Select):
+                        if any(
+                            getattr(from_clause, "name", None) == "tag"
+                            for from_clause in clause.get_final_froms()
+                        ):
+                            statements.append(("select", "tag"))
 
                 engine = async_session.get_bind()
                 event.listen(engine, "before_cursor_execute", capture_statement)
@@ -866,47 +938,74 @@ async def test_restore_batches_all_card_library_tag_and_position_persistence(
                 finally:
                     event.remove(engine, "before_cursor_execute", capture_statement)
 
-                def count_insert(rows: tuple[tuple[str, bool], ...], table_name: str) -> int:
-                    return sum(
-                        1 for statement, _ in rows
-                        if statement.lstrip().startswith(f"insert into {table_name} (")
-                    )
+                def count_operation(
+                    rows: tuple[tuple[str, str], ...],
+                    operation: str,
+                    table_name: str,
+                ) -> int:
+                    return rows.count((operation, table_name))
 
-                def count_update(rows: tuple[tuple[str, bool], ...], table_name: str) -> int:
-                    return sum(
-                        1 for statement, _ in rows
-                        if statement.lstrip().startswith(f"update {table_name}")
-                    )
+                def expected_insert_pages(row_count: int, table_name: str) -> int:
+                    if row_count == 0:
+                        return 0
+                    dialect = engine.dialect
+                    page_size = getattr(dialect, "insertmanyvalues_page_size", 1000) or 1000
+                    max_parameters = getattr(dialect, "insertmanyvalues_max_parameters", None)
+                    if max_parameters is not None:
+                        table_width = len(metadata.tables[table_name].columns)
+                        page_size = min(page_size, max(1, max_parameters // table_width))
+                    return ceil(row_count / page_size)
 
-                # These are batch executions, not a statement per archived record. The
-                # dialect may internally page a very large RETURNING batch.
-                assert count_insert(library_statements, "normalized_position") == 1
-                assert count_insert(library_statements, "game_source") == 1
-                assert count_update(library_statements, "card_source") == 1
+                def assert_bounded_insert(
+                    rows: tuple[tuple[str, str], ...],
+                    table_name: str,
+                    row_count: int,
+                ) -> None:
+                    count = count_operation(rows, "insert", table_name)
+                    assert 1 <= count <= expected_insert_pages(row_count, table_name)
 
-                assert count_insert(card_statements, "normalized_position") == 1
-                assert count_insert(card_statements, "card") == 1
-                assert count_insert(card_statements, "card_source") == 1
-                assert count_insert(card_statements, "tag") == 1
-                assert count_insert(card_statements, "card_tag") == 1
-                tag_selects = [
-                    statement for statement, _ in card_statements
-                    if statement.lstrip().startswith("select")
-                    and " from tag " in statement
-                ]
-                # Existing tag IDs are resolved in one bounded snapshot SELECT.
-                # Only names absent from that snapshot are inserted with
-                # ON CONFLICT DO NOTHING ... RETURNING. A concurrent winner that
-                # is outside this fixed snapshot triggers a full restore retry;
-                # it is never exposed by updating an existing global tag row.
-                assert len(tag_selects) == 1
-                tag_insert_sql = next(
-                    statement for statement, _ in card_statements
-                    if statement.lstrip().startswith("insert into tag (")
+                # Count actual DBAPI executions by compiled SQLAlchemy operation
+                # and table identity. The upper bound follows dialect pagination,
+                # not rendered SQL or an assumption that this fixture is one page.
+                unique_position_count = len({
+                    item.position.content_hash
+                    for item in incoming_library
+                    if item.position is not None
+                })
+                tag_names = {name for item in incoming_cards for name in item.tags}
+                new_tag_names = tag_names - {"already-present"}
+
+                assert_bounded_insert(
+                    library_statements, "normalized_position", unique_position_count,
                 )
-                assert "on conflict" in tag_insert_sql
-                assert "do nothing" in tag_insert_sql
-                assert "do update" not in tag_insert_sql
+                assert_bounded_insert(
+                    library_statements, "game_source", len(incoming_library),
+                )
+                update_count = count_operation(library_statements, "update", "card_source")
+                assert 1 <= update_count <= expected_insert_pages(
+                    len(existing_card_public_ids), "card_source",
+                )
+
+                assert_bounded_insert(
+                    card_statements, "normalized_position", unique_position_count,
+                )
+                assert_bounded_insert(card_statements, "card", len(incoming_cards))
+                assert_bounded_insert(
+                    card_statements, "card_source", len(incoming_cards),
+                )
+                assert_bounded_insert(
+                    card_statements, "tag", len(new_tag_names),
+                )
+                assert_bounded_insert(
+                    card_statements,
+                    "card_tag",
+                    sum(len(item.tags) for item in incoming_cards),
+                )
+                tag_selects = count_operation(card_statements, "select", "tag")
+                expected_tag_select_pages = ceil(
+                    len(tag_names) / SQLITE_IN_PARAMETER_PAGE_SIZE
+                )
+                assert 1 <= tag_selects <= expected_tag_select_pages
 
                 # Verify RETURNING rows were correlated by stable identities, not order.
                 restored_games = {

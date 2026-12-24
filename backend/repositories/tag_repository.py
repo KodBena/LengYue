@@ -6,9 +6,9 @@ License: Public Domain (The Unlicense)
 """
 from __future__ import annotations
 
-from collections.abc import Iterable, Iterator, Mapping
+from collections.abc import Iterable, Mapping
 from types import MappingProxyType
-from typing import Final, TypedDict
+from typing import TypedDict
 
 from sqlalchemy import select
 from sqlalchemy.dialects.postgresql.dml import Insert as PostgreSQLInsert
@@ -19,35 +19,11 @@ from sqlalchemy.engine import RowMapping
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from db.schema import tag
+from repositories.sqlite_parameter_pages import sqlite_in_parameter_pages
 from repositories.backup_restore_transaction import (
     RestoreTransactionSession,
     RetryableSnapshotConflict,
 )
-
-
-_TAG_NAME_PAGE_SIZE: Final[int] = 900
-
-
-class _TagInsertRow(TypedDict):
-    name: str
-
-
-def _insert_for_dialect(session: AsyncSession) -> SQLiteInsert | PostgreSQLInsert:
-    dialect_name = session.get_bind().dialect.name
-    if dialect_name == "sqlite":
-        return sqlite_insert(tag)
-    if dialect_name == "postgresql":
-        return postgresql_insert(tag)
-    raise RuntimeError(
-        "tag get-or-create requires SQLite or PostgreSQL ON CONFLICT support; "
-        f"got {dialect_name!r}"
-    )
-
-
-def _pages(names: tuple[str, ...]) -> Iterator[tuple[str, ...]]:
-    """Page IN-clause parameters below SQLite's historical 999-variable cap."""
-    for start in range(0, len(names), _TAG_NAME_PAGE_SIZE):
-        yield names[start:start + _TAG_NAME_PAGE_SIZE]
 
 
 def _requested_names(names: Iterable[str]) -> tuple[set[str], tuple[str, ...]]:
@@ -60,9 +36,9 @@ async def _select_tag_ids(
     unique_names: tuple[str, ...],
 ) -> dict[str, int]:
     name_to_id: dict[str, int] = {}
-    for page in _pages(unique_names):
+    for page in sqlite_in_parameter_pages(unique_names):
         result = await session.execute(
-            select(tag.c.id, tag.c.name).where(tag.c.name.in_(page))
+            select(tag.c.id, tag.c.name).where(tag.c.name.in_(page.values))
         )
         for row in result:
             if row.name in name_to_id:
@@ -97,39 +73,56 @@ async def get_or_create_tag_ids(
     session: AsyncSession,
     names: Iterable[str],
 ) -> Mapping[str, int]:
-    """Resolve ordinary tag attachments without updating existing global rows.
+    """Resolve ordinary tag attachments with a read-only existing-tag path.
 
-    The INSERT uses ON CONFLICT DO NOTHING. A following bounded set of SELECTs
-    resolves both pre-existing rows and any winner of a concurrent insert. On
-    PostgreSQL READ COMMITTED, each SELECT receives a fresh statement snapshot,
-    so a concurrent winner is visible after the conflicting INSERT completes.
+    Existing names are selected first. Only names absent from that read are
+    inserted with ON CONFLICT DO NOTHING ... RETURNING. A post-insert SELECT
+    is limited to names not returned, which are the possible winners of a
+    concurrent insert. Under PostgreSQL READ COMMITTED that statement sees
+    the committed winner without updating or locking already-existing rows.
 
-    If the caller uses a fixed-snapshot transaction and a concurrent winner is
-    outside that snapshot, the complete mapping cannot be established. In that
-    case this function raises RetryableSnapshotConflict; it never substitutes
-    an absent ID or performs an UPDATE merely to expose the winner.
+    This operation accepts the ordinary AsyncSession contract. Restore uses
+    the separately typed RestoreTransactionSession resolver because a fixed
+    snapshot cannot see a concurrent winner created after its snapshot began.
     """
     requested_names, unique_names = _requested_names(names)
     if not unique_names:
         return MappingProxyType({})
 
-    statement = _insert_for_dialect(session).on_conflict_do_nothing(
-        index_elements=[tag.c.name],
-    )
-    for page in _pages(unique_names):
-        insert_rows: list[_TagInsertRow] = [{"name": name} for name in page]
-        await session.execute(statement, insert_rows)
-
     name_to_id = await _select_tag_ids(session, unique_names)
     missing_names = requested_names - name_to_id.keys()
     if missing_names:
-        sample = sorted(missing_names)[:10]
+        statement = (
+            _insert_for_dialect(session)
+            .on_conflict_do_nothing(index_elements=[tag.c.name])
+            .returning(tag.c.id, tag.c.name)
+        )
+        missing_tuple = tuple(sorted(missing_names))
+        for page in sqlite_in_parameter_pages(missing_tuple):
+            insert_rows: list[_TagInsertRow] = [{"name": name} for name in page.values]
+            result = await session.execute(statement, insert_rows)
+            _record_returned_tag_ids(
+                result.mappings(),
+                requested_names=missing_names,
+                name_to_id=name_to_id,
+            )
+
+        unresolved_names = missing_names - name_to_id.keys()
+        if unresolved_names:
+            concurrent_winners = await _select_tag_ids(
+                session,
+                tuple(sorted(unresolved_names)),
+            )
+            name_to_id.update(concurrent_winners)
+
+    unresolved_names = requested_names - name_to_id.keys()
+    if unresolved_names:
+        sample = sorted(unresolved_names)[:10]
         raise RetryableSnapshotConflict(
             "tag identities were hidden by the caller's transaction snapshot; "
-            f"{len(missing_names)} unresolved (sample: {sample!r})"
+            f"{len(unresolved_names)} unresolved (sample: {sample!r})"
         )
     return MappingProxyType(name_to_id)
-
 
 async def get_or_create_tag_ids_for_restore(
     session: RestoreTransactionSession,
@@ -160,8 +153,8 @@ async def get_or_create_tag_ids_for_restore(
             .returning(tag.c.id, tag.c.name)
         )
         missing_tuple = tuple(sorted(missing_names))
-        for page in _pages(missing_tuple):
-            insert_rows: list[_TagInsertRow] = [{"name": name} for name in page]
+        for page in sqlite_in_parameter_pages(missing_tuple):
+            insert_rows: list[_TagInsertRow] = [{"name": name} for name in page.values]
             result = await session.execute(statement, insert_rows)
             _record_returned_tag_ids(
                 result.mappings(),

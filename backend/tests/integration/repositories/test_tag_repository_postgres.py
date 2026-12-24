@@ -15,6 +15,7 @@ import pytest
 from sqlalchemy import event, insert, select, text
 from sqlalchemy.engine.url import make_url
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+from sqlalchemy.sql.dml import Insert
 
 from core.database import Database
 from db.schema import tag
@@ -77,14 +78,12 @@ async def test_repeatable_read_restore_replays_after_concurrent_tag_creation() -
 
         def signal_reader_insert(
             _connection: object,
-            _cursor: object,
-            statement: str,
-            _parameters: object,
-            _context: object,
-            _executemany: bool,
+            clauseelement: object,
+            _multiparams: object,
+            _params: object,
+            _execution_options: object,
         ) -> None:
-            normalized = statement.lower().replace('"', "")
-            if normalized.lstrip().startswith("insert into tag"):
+            if isinstance(clauseelement, Insert) and clauseelement.table is tag:
                 insert_started.set()
 
         try:
@@ -95,7 +94,7 @@ async def test_repeatable_read_restore_replays_after_concurrent_tag_creation() -
             await reader_session.begin()
             event.listen(
                 database.engine.sync_engine,
-                "before_cursor_execute",
+                "before_execute",
                 signal_reader_insert,
             )
             listener_registered = True
@@ -120,7 +119,7 @@ async def test_repeatable_read_restore_replays_after_concurrent_tag_creation() -
             if listener_registered:
                 event.remove(
                     database.engine.sync_engine,
-                    "before_cursor_execute",
+                    "before_execute",
                     signal_reader_insert,
                 )
             if reader_session.in_transaction():

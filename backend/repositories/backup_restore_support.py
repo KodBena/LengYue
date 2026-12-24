@@ -7,10 +7,14 @@ License: Public Domain (The Unlicense)
 """
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Mapping, Sequence
+from typing import Any, TypeVar
 from uuid import UUID
 
 from sqlalchemy import select, text
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.sql.dml import Insert
 
 from db.schema import game_source
 from domain.backup_archive import PositionSnapshot
@@ -22,11 +26,41 @@ from repositories.normalized_position_repository import (
 
 
 __all__ = [
+    "first_integrity_error_row_index",
     "library_id_map",
     "position_id_for_snapshot",
     "position_ids_for_snapshots",
     "reject_cross_tenant_card_dependants",
 ]
+
+
+
+_RowMapping = TypeVar("_RowMapping", bound=Mapping[str, Any])
+
+
+async def first_integrity_error_row_index(
+    session: AsyncSession,
+    statement: Insert,
+    rows: Sequence[_RowMapping],
+) -> int | None:
+    """Locate the first row rejected by an integrity constraint, rolling back probes.
+
+    Called only after a batch statement has failed inside its own savepoint.
+    Rows are replayed in order inside one diagnostic savepoint so cross-row
+    uniqueness failures remain attributable. The complete probe is rolled
+    back whether a row fails or every individual row succeeds.
+    """
+    failed_index: int | None = None
+    try:
+        async with session.begin_nested() as probe:
+            for index, row in enumerate(rows):
+                failed_index = index
+                await session.execute(statement, [dict(row)])
+            await probe.rollback()
+    except IntegrityError:
+        return failed_index
+    return None
+
 
 
 async def position_ids_for_snapshots(
