@@ -15,6 +15,7 @@ from sqlalchemy.dialects.postgresql.dml import Insert as PostgreSQLInsert
 from sqlalchemy.dialects.postgresql import insert as postgresql_insert
 from sqlalchemy.dialects.sqlite.dml import Insert as SQLiteInsert
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
+from sqlalchemy.engine import RowMapping
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from db.schema import tag
@@ -73,20 +74,23 @@ async def _select_tag_ids(
 
 
 def _record_returned_tag_ids(
-    rows: Iterable[object],
+    rows: Iterable[RowMapping],
     *,
     requested_names: set[str],
     name_to_id: dict[str, int],
 ) -> None:
     for row in rows:
-        name = row.name
+        name = row["name"]
+        tag_id = row["id"]
+        if not isinstance(name, str) or not isinstance(tag_id, int):
+            raise RuntimeError("tag batch returned values outside its row contract")
         if name not in requested_names:
             raise RuntimeError(
                 f"tag batch returned an unrequested tag name: {name!r}"
             )
         if name in name_to_id:
             raise RuntimeError(f"tag batch returned duplicate name {name!r}")
-        name_to_id[name] = int(row.id)
+        name_to_id[name] = tag_id
 
 
 async def get_or_create_tag_ids(
@@ -160,7 +164,7 @@ async def get_or_create_tag_ids_for_restore(
             insert_rows: list[_TagInsertRow] = [{"name": name} for name in page]
             result = await session.execute(statement, insert_rows)
             _record_returned_tag_ids(
-                result,
+                result.mappings(),
                 requested_names=requested_names,
                 name_to_id=name_to_id,
             )
