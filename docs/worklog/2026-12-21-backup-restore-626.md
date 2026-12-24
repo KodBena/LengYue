@@ -3,7 +3,7 @@
 - **Status:** Active — implementation subunits merged; final delivery work remains
 - **Date:** 2026-12-24
 - **Branch:** `feat/626-versioned-backup-restore-pr`
-- **Current feature revision:** `71e1e2a903ca511d9f532db22d5ba42018555a13`
+- **Current feature revision:** `5815e56a58d5148adece6e93ba793a343bd82f94`
 - **Delivery:** [PR #676](https://github.com/KodBena/LengYue/pull/676), `feat/626-versioned-backup-restore-pr` → `main` (base `cb0e115b63add2b56a3bc933eebe51db534d48e0`)
 - **Issue:** [#626 — Versioned, composable backup/restore for persisted study state](https://github.com/KodBena/LengYue/issues/626)
 
@@ -19,7 +19,7 @@
 - [Workspace contract 51555396901](https://github.com/KodBena/LengYue/actions/runs/51555396901): **50 passed**.
 - [Frontend static CI 51555396894](https://github.com/KodBena/LengYue/actions/runs/51555396894): failed only the two known baseline tests, `BoardTab-close-guard.test.ts:204` and `engine/util.test.ts:348`; both fail at the same assertions on main in [baseline run 50906263548](https://github.com/KodBena/LengYue/actions/runs/50906263548). No frontend source change was made by this worklog update. Do not represent the frontend workflow as green.
 
-**Final full-history documentation graph:** [run 51555510618](https://github.com/KodBena/LengYue/actions/runs/51555510618) checked out this exact worklog-bearing source, regenerated with Graphviz/full history, found the tracked projections already current, and passed `node tools/doc-graph/generate.mjs --check`: **555 nodes, 2,669 edges (2,269 resolved, 400 dangling, zero ambiguous)**. This closes the F2/D2 graph-freshness obligation for the current source head.
+**Final full-history documentation graph:** [run 51556264429](https://github.com/KodBena/LengYue/actions/runs/51556264429) checked out source `5815e56a58d5148adece6e93ba793a343bd82f94`, installed Graphviz/full history, and passed `node tools/doc-graph/generate.mjs --check`: **555 nodes, 2,669 edges (2,269 resolved, 400 dangling, zero ambiguous)**. The tracked projections already matched; no generated-file commit was needed. This closes the F2/D2 graph-freshness obligation at the current source head.
 
 **Remaining concrete #676 concordance work:**
 1. [#696 — Bound decoded working-set memory during backup export and restore](https://github.com/KodBena/LengYue/issues/696) remains open. D/T5's 100 MiB single-Analysis-payload bound does not bound the full decoded Python object graph, deep copies, or export-side row/model materialization. Required work includes measuring the supported memory envelope/peak RSS and introducing bounded streaming or budgeted staging.
