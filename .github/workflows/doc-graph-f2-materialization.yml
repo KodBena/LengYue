@@ -1,4 +1,4 @@
-name: doc-graph F2 post-closeout materialization
+name: doc-graph F2 final exact-head freshness check
 
 on:
   push:
@@ -6,10 +6,10 @@ on:
       - ops/626-docgraph-f2-materialization
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
-  generate:
+  verify:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -23,27 +23,5 @@ jobs:
           sudo apt-get update
           sudo apt-get install --yes graphviz
 
-      - name: Regenerate documentation graph after F2 closeout append
-        run: node tools/doc-graph/generate.mjs
-
-      - name: Commit generated projections on isolated runner branch
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add docs/doc-graph.json docs/doc-graph.md docs/doc-graph-report.md
-          if git diff --cached --quiet; then
-            echo "Generated projections are already current."
-            exit 0
-          fi
-          git commit -m "docs(doc-graph): refresh projections after F2 closeout"
-          git push origin HEAD:refs/heads/ops/626-docgraph-f2-final-final-output
-
-      - name: Upload final generated projections
-        uses: actions/upload-artifact@v4
-        with:
-          name: doc-graph-f2-final-projections
-          if-no-files-found: error
-          path: |
-            docs/doc-graph.json
-            docs/doc-graph.md
-            docs/doc-graph-report.md
+      - name: Verify generated graph freshness after F2 closeout
+        run: node tools/doc-graph/generate.mjs --check
