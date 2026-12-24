@@ -15,7 +15,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: b2ffc30b14e6d5b43dc8961102135d4ac8aa8732
+          ref: 85658a2c1879e8635589c74f174524ab603d26aa
           fetch-depth: 0
 
       - name: Audit new backend Python source headers for F3
@@ -79,7 +79,7 @@ jobs:
             exit 0
           fi
           git commit -m "docs(doc-graph): regenerate F2 graph projections"
-          git push origin HEAD:refs/heads/ops/626-docgraph-f2-exact-output
+          git push origin HEAD:refs/heads/ops/626-docgraph-f2-postworklog-output
 
       - name: Upload committed graph projections
         uses: actions/upload-artifact@v4
