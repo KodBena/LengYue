@@ -49,6 +49,17 @@ jobs:
           python -m pytest --version
           python -m pip show pytest-asyncio
           python -c "import sqlite3; print(f'SQLite {sqlite3.sqlite_version}')"
+      - name: Run focused SQLite transaction-policy regression selection
+        run: >-
+          python -m pytest -vv
+          tests/integration/repositories/test_backup_export_repository.py
+          tests/integration/test_database_connection_policy.py
+          tests/unit/domain/test_backup_archive.py
+          tests/integration/routes/test_cards_batch_routes.py::test_mid_batch_failure_rolls_back_all_rows_and_counters
+          tests/integration/routes/test_cards_batch_routes.py::test_mid_batch_cross_tenant_parent_rolls_back
+          tests/integration/routes/test_cards_batch_routes.py::test_cross_tenant_parent_card_id_returns_404
+          tests/integration/routes/test_forests_routes.py::test_forests_query_game_source_ordinal_resolves_root_and_descendants
+
       - name: Run the complete backend behavioral suite
         run: python -m pytest
 
