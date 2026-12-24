@@ -11,10 +11,9 @@ from collections.abc import Mapping
 from uuid import uuid4
 
 import pytest
-from sqlalchemy import event, select, text
-from sqlalchemy.engine.interfaces import DBAPIConnection
+from sqlalchemy import select, text
 from sqlalchemy.engine.url import make_url
-from sqlalchemy.ext.asyncio import create_async_engine
+from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from core.database import Database
 from db.schema import tag
@@ -47,25 +46,21 @@ async def test_repeatable_read_restore_replays_after_concurrent_tag_creation() -
 
     schema_name = f"tag_resolution_{uuid4().hex}"
     admin_engine = create_async_engine(POSTGRES_TEST_DATABASE_URI)
-    database = Database.from_uri(POSTGRES_TEST_DATABASE_URI)
+    database_engine = None
+    database: Database | None = None
     try:
         async with admin_engine.begin() as connection:
             await connection.execute(text(f'CREATE SCHEMA "{schema_name}"'))
 
-        def set_search_path(
-            dbapi_connection: DBAPIConnection,
-            _connection_record: object,
-        ) -> None:
-            cursor = dbapi_connection.cursor()
-            try:
-                cursor.execute(f'SET search_path TO "{schema_name}"')
-            finally:
-                cursor.close()
-
-        event.listen(
-            database.engine.sync_engine,
-            "connect",
-            set_search_path,
+        database_engine = create_async_engine(
+            POSTGRES_TEST_DATABASE_URI,
+            connect_args={"options": f"-c search_path={schema_name}"},
+        )
+        database = Database(
+            engine=database_engine,
+            session_factory=async_sessionmaker(
+                database_engine, expire_on_commit=False,
+            ),
         )
         async with database.engine.begin() as connection:
             await connection.run_sync(lambda sync_connection: tag.create(sync_connection))
@@ -121,7 +116,8 @@ async def test_repeatable_read_restore_replays_after_concurrent_tag_creation() -
             )
             assert stored_id == resolved[tag_name]
     finally:
-        await database.dispose()
+        if database is not None:
+            await database.dispose()
         async with admin_engine.begin() as connection:
             await connection.execute(
                 text(f'DROP SCHEMA IF EXISTS "{schema_name}" CASCADE')
