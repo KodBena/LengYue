@@ -3,7 +3,8 @@
  * Pure constants — no Vue imports, no reactive state.
  */
 
-import type { AppSettings, ProfileState, UISession, ProfileId, ThumbnailSettings, CardSet, KnobId } from '../types';
+import type { AnalysisTabId, AppSettings, ProfileState, UISession, ProfileId, ThumbnailSettings, CardSet, KnobId } from '../types';
+import type { AnalysisPalette } from '../types/analysis-env';
 import { detectBrowserLocale } from '../i18n/locales';
 import { KATAGO_FIRST_REPORT_FLOOR_S } from '../lib/timing';
 import {
@@ -16,6 +17,35 @@ import {
 import { PANEL_ID } from '../components/charts/panel-ids';
 
 export const NIL_UUID = '00000000-0000-0000-0000-000000000000';
+
+// Static default-registry identities have one home. Each branded KnobId is
+// reused as both the Record key and its KnobDecl.id, so those projections
+// cannot drift independently.
+const DEFAULT_KNOB_IDS = {
+  moveFilterThreshold: 'display.move-filter-threshold' as KnobId, // KnobId brand mint: canonical static registry-key literal
+  ownershipOpacityCeiling: 'display.ownership-opacity-ceiling' as KnobId, // KnobId brand mint: canonical static registry-key literal
+  ownershipDeadbandThreshold: 'display.ownership-deadband-threshold' as KnobId, // KnobId brand mint: canonical static registry-key literal
+  ownershipDeltaThreshold: 'display.ownership-delta-threshold' as KnobId, // KnobId brand mint: canonical static registry-key literal
+  ownershipSignalOpacityGain: 'display.ownership-signal-opacity-gain' as KnobId, // KnobId brand mint: canonical static registry-key literal
+  livenessThreshold: 'display.liveness-threshold' as KnobId, // KnobId brand mint: canonical static registry-key literal
+  hueOffset: 'display.hue-offset' as KnobId, // KnobId brand mint: canonical static registry-key literal
+  moveSuggestionsFadeMs: 'display.move-suggestions-fade-ms' as KnobId, // KnobId brand mint: canonical static registry-key literal
+  mistakeFinderThreshold: 'display.mistake-finder-threshold' as KnobId, // KnobId brand mint: canonical static registry-key literal
+  watchdogAnimationMs: 'engine.watchdog-animation-ms' as KnobId, // KnobId brand mint: canonical static registry-key literal
+  watchdogLatencyThresholdMs: 'engine.watchdog-latency-threshold-ms' as KnobId, // KnobId brand mint: canonical static registry-key literal
+  reportDuringSearchEvery: 'engine.report-during-search-every' as KnobId, // KnobId brand mint: canonical static registry-key literal
+  firstReportDuringSearchAfter: 'engine.first-report-during-search-after' as KnobId, // KnobId brand mint: canonical static registry-key literal
+  stencilTruncationThreshold: 'engine.stencil-truncation-threshold' as KnobId, // KnobId brand mint: canonical static registry-key literal
+} as const;
+
+// Built-in tabs use stable reserved slugs; user-created tabs receive UUIDs
+// from AnalysisTabsEditor. These seed identities are intentionally non-random.
+const DEFAULT_ANALYSIS_TAB_IDS = {
+  basic: 'basic' as AnalysisTabId, // AnalysisTabId brand mint: reserved built-in tab identity
+  distributions: 'distributions' as AnalysisTabId, // AnalysisTabId brand mint: reserved built-in tab identity
+  stability: 'stability' as AnalysisTabId, // AnalysisTabId brand mint: reserved built-in tab identity
+  multiresolution: 'multiresolution' as AnalysisTabId, // AnalysisTabId brand mint: reserved built-in tab identity
+} as const;
 
 export const defaultSettings = {
   engine: {
@@ -432,7 +462,7 @@ export const defaultSettings = {
               'Win Probability': 'winrate',
             }
           }
-        ],
+        ] satisfies AnalysisPalette[],
         activePaletteId: 'score'
       },
     },
@@ -509,56 +539,56 @@ export const defaultSettings = {
     // toolbar-popover-quick-access ask 2026-05-14); the rest
     // follow in rough use-frequency order. Gaps of 10 allow
     // future knobs to slot between without renumbering.
-    'display.move-filter-threshold': {
-      id: 'display.move-filter-threshold',
+    [DEFAULT_KNOB_IDS.moveFilterThreshold]: {
+      id: DEFAULT_KNOB_IDS.moveFilterThreshold,
       label: 'Move-suggestion filter threshold',
       domain: 'display',
       inputs: [{ range: [0, 1] as const }],
       outputs: [{ path: 'session.ui.moveFilterThreshold' }],
       priority: 0,
     },
-    'display.ownership-opacity-ceiling': {
-      id: 'display.ownership-opacity-ceiling',
+    [DEFAULT_KNOB_IDS.ownershipOpacityCeiling]: {
+      id: DEFAULT_KNOB_IDS.ownershipOpacityCeiling,
       label: 'Ownership overlay opacity',
       domain: 'display',
       inputs: [{ range: [0, 1] as const }],
       outputs: [{ path: 'profile.settings.appearance.ownershipOpacityCeiling' }],
       priority: 10,
     },
-    'display.ownership-deadband-threshold': {
-      id: 'display.ownership-deadband-threshold',
+    [DEFAULT_KNOB_IDS.ownershipDeadbandThreshold]: {
+      id: DEFAULT_KNOB_IDS.ownershipDeadbandThreshold,
       label: 'Ownership overlay dead-band',
       domain: 'display',
       inputs: [{ range: [0, 1] as const }],
       outputs: [{ path: 'profile.settings.appearance.ownershipDeadbandThreshold' }],
       priority: 20,
     },
-    'display.ownership-delta-threshold': {
-      id: 'display.ownership-delta-threshold',
+    [DEFAULT_KNOB_IDS.ownershipDeltaThreshold]: {
+      id: DEFAULT_KNOB_IDS.ownershipDeltaThreshold,
       label: 'Smart ownership delta cutoff (L-infinity)',
       domain: 'display',
       inputs: [{ range: OWNERSHIP_DELTA_THRESHOLD_RANGE }],
       outputs: [{ path: 'session.ui.ownershipDeltaThreshold' }],
       priority: 25,
     },
-    'display.ownership-signal-opacity-gain': {
-      id: 'display.ownership-signal-opacity-gain',
+    [DEFAULT_KNOB_IDS.ownershipSignalOpacityGain]: {
+      id: DEFAULT_KNOB_IDS.ownershipSignalOpacityGain,
       label: 'Ownership signal opacity gain',
       domain: 'display',
       inputs: [{ range: OWNERSHIP_SIGNAL_OPACITY_GAIN_RANGE }],
       outputs: [{ path: 'profile.settings.appearance.ownershipSignalOpacityGain' }],
       priority: 35,
     },
-    'display.liveness-threshold': {
-      id: 'display.liveness-threshold',
+    [DEFAULT_KNOB_IDS.livenessThreshold]: {
+      id: DEFAULT_KNOB_IDS.livenessThreshold,
       label: 'Liveness marker threshold',
       domain: 'display',
       inputs: [{ range: [0, 1] as const }],
       outputs: [{ path: 'profile.settings.appearance.livenessThreshold' }],
       priority: 30,
     },
-    'display.hue-offset': {
-      id: 'display.hue-offset',
+    [DEFAULT_KNOB_IDS.hueOffset]: {
+      id: DEFAULT_KNOB_IDS.hueOffset,
       label: 'Hue offset',
       domain: 'display',
       inputs: [{ range: [-180, 180] as const }],
@@ -575,48 +605,48 @@ export const defaultSettings = {
     // transitions were banned and purged from `frontend/src`, which
     // left the knob controlling only inert JS-scheduling padding with
     // no observable effect. See `use-pv-animation.ts`'s file header.
-    'display.move-suggestions-fade-ms': {
-      id: 'display.move-suggestions-fade-ms',
+    [DEFAULT_KNOB_IDS.moveSuggestionsFadeMs]: {
+      id: DEFAULT_KNOB_IDS.moveSuggestionsFadeMs,
       label: 'Move-suggestion fade (ms)',
       domain: 'display',
       inputs: [{ range: [0, 200] as const }],
       outputs: [{ path: 'profile.settings.appearance.moveSuggestionsFadeMs' }],
       priority: 45,
     },
-    'display.mistake-finder-threshold': {
-      id: 'display.mistake-finder-threshold',
+    [DEFAULT_KNOB_IDS.mistakeFinderThreshold]: {
+      id: DEFAULT_KNOB_IDS.mistakeFinderThreshold,
       label: 'Mistake-finder threshold (worst-quantile)',
       domain: 'display',
       inputs: [{ range: [0, 1] as const }],
       outputs: [{ path: 'profile.settings.appearance.mistakeFinderThresholdQuantile' }],
       priority: 46,
     },
-    'engine.watchdog-animation-ms': {
-      id: 'engine.watchdog-animation-ms',
+    [DEFAULT_KNOB_IDS.watchdogAnimationMs]: {
+      id: DEFAULT_KNOB_IDS.watchdogAnimationMs,
       label: 'Watchdog animation duration (ms)',
       domain: 'engine',
       inputs: [{ range: [50, 5000] as const }],
       outputs: [{ path: 'profile.settings.engine.katago.watchdogAnimationMs' }],
       priority: 50,
     },
-    'engine.watchdog-latency-threshold-ms': {
-      id: 'engine.watchdog-latency-threshold-ms',
+    [DEFAULT_KNOB_IDS.watchdogLatencyThresholdMs]: {
+      id: DEFAULT_KNOB_IDS.watchdogLatencyThresholdMs,
       label: 'Watchdog latency threshold (ms)',
       domain: 'engine',
       inputs: [{ range: [50, 5000] as const }],
       outputs: [{ path: 'profile.settings.engine.katago.watchdogLatencyThresholdMs' }],
       priority: 60,
     },
-    'engine.report-during-search-every': {
-      id: 'engine.report-during-search-every',
+    [DEFAULT_KNOB_IDS.reportDuringSearchEvery]: {
+      id: DEFAULT_KNOB_IDS.reportDuringSearchEvery,
       label: 'Report cadence (s)',
       domain: 'engine',
       inputs: [{ range: [0.01, 4.0] as const }],
       outputs: [{ path: 'profile.settings.engine.katago.reportDuringSearchEvery' }],
       priority: 70,
     },
-    'engine.first-report-during-search-after': {
-      id: 'engine.first-report-during-search-after',
+    [DEFAULT_KNOB_IDS.firstReportDuringSearchAfter]: {
+      id: DEFAULT_KNOB_IDS.firstReportDuringSearchAfter,
       // Bounded above by the cadence knob via `maxFromKnob` —
       // semantically a first-report-after value larger than the
       // cadence would delay first-paint past what would have been
@@ -636,14 +666,14 @@ export const defaultSettings = {
       domain: 'engine',
       inputs: [{
         range: [0.001, 4.0] as const,
-        maxFromKnob: 'engine.report-during-search-every' as KnobId, // KnobId brand mint: static `<domain>.<name>` registry-key literal
+        maxFromKnob: DEFAULT_KNOB_IDS.reportDuringSearchEvery,
         minFloor: KATAGO_FIRST_REPORT_FLOOR_S,
       }],
       outputs: [{ path: 'profile.settings.engine.katago.firstReportDuringSearchAfter' }],
       priority: 80,
     },
-    'engine.stencil-truncation-threshold': {
-      id: 'engine.stencil-truncation-threshold',
+    [DEFAULT_KNOB_IDS.stencilTruncationThreshold]: {
+      id: DEFAULT_KNOB_IDS.stencilTruncationThreshold,
       label: 'Stencil truncation threshold',
       domain: 'engine',
       inputs: [{ range: [0, 1] as const }],
@@ -672,10 +702,10 @@ export const defaultSettings = {
   // hover surfaces today, but that panel is a separate tab and may not even
   // be enabled — this makes the same numbers visible by default without it.
   analysisTabs: [
-    { id: 'basic', label: 'Basic', panelIds: [PANEL_ID.intervalSummary, PANEL_ID.scoreLead, PANEL_ID.mergedDelta] },
-    { id: 'distributions', label: 'Distributions', panelIds: [PANEL_ID.deltaDistribution, PANEL_ID.mistakeGap] },
-    { id: 'stability', label: 'Stability', panelIds: [PANEL_ID.stability, PANEL_ID.stabilityCrossCorrelation] },
-    { id: 'multiresolution', label: 'Multiresolution', panelIds: [PANEL_ID.multiresolutionInterval] },
+    { id: DEFAULT_ANALYSIS_TAB_IDS.basic, label: 'Basic', panelIds: [PANEL_ID.intervalSummary, PANEL_ID.scoreLead, PANEL_ID.mergedDelta] },
+    { id: DEFAULT_ANALYSIS_TAB_IDS.distributions, label: 'Distributions', panelIds: [PANEL_ID.deltaDistribution, PANEL_ID.mistakeGap] },
+    { id: DEFAULT_ANALYSIS_TAB_IDS.stability, label: 'Stability', panelIds: [PANEL_ID.stability, PANEL_ID.stabilityCrossCorrelation] },
+    { id: DEFAULT_ANALYSIS_TAB_IDS.multiresolution, label: 'Multiresolution', panelIds: [PANEL_ID.multiresolutionInterval] },
   ],
   // First-run setup wizard's "has this profile been onboarded" flag
   // (ledger slug swz-setup-wizard). `false` here is the actual trigger:
