@@ -53,6 +53,7 @@ from repositories.normalized_position_repository import (
     get_or_create_normalized_position,
 )
 from repositories.ports import CardRepositoryPort, CardWriteRepositoryPort
+from repositories.tag_repository import get_or_create_tag_ids
 from schemas.card import CardHashEntry, CardPatch
 
 logger = logging.getLogger(__name__)
@@ -469,52 +470,22 @@ class CardRepository(CardRepositoryPort, CardWriteRepositoryPort):
         tag_names: List[str],
     ) -> None:
         """
-        Dialect-agnostic, batched get-or-create for tags.
+        Resolve global tag names through the shared conflict-safe batch owner,
+        then idempotently attach the resulting IDs to this Card.
 
-        Item 21e's 4-round-trip implementation moved from CardService
-        to the repository as part of item 30b:
-            1. SELECT existing tags by name.
-            2. Bulk INSERT missing tags with RETURNING (skipped if none).
-            3. SELECT existing card_tag links for this card.
-            4. Bulk INSERT missing links (skipped if none).
-
-        Multi-row INSERT with RETURNING is supported on Postgres
-        natively and on SQLite 3.35+ via SQLAlchemy 2.0 — no
-        dialect-specific ON CONFLICT or INSERT OR IGNORE required.
-        Idempotent: calling twice with the same tag_names leaves the
-        database in the same final state.
+        The shared tag owner performs one executemany INSERT with
+        ON CONFLICT DO NOTHING and one bounded set SELECT (paged only when
+        the distinct name count exceeds the SQLite-compatible bind budget).
+        This method then SELECTs existing links and bulk-inserts only missing
+        CardTag associations.
         """
         if not tag_names:
             return
 
-        # Deduplicate input while preserving the set of distinct names.
-        unique_names = set(tag_names)
+        name_to_id = await get_or_create_tag_ids(self.session, tag_names)
+        all_tag_ids = set(name_to_id.values())
 
-        # 1. Find existing tags by name.
-        existing_rows = (await self.session.execute(
-            select(tag.c.id, tag.c.name).where(tag.c.name.in_(unique_names))
-        )).fetchall()
-        name_to_id = {row.name: row.id for row in existing_rows}
-
-        # 2. Bulk-insert any missing tags. The returned rows are
-        # mapped back to ids by name, so the database is free to return
-        # them in any order.
-        missing_names = unique_names - set(name_to_id.keys())
-        if missing_names:
-            new_rows = (await self.session.execute(
-                insert(tag)
-                .values([{"name": n} for n in missing_names])
-                .returning(tag.c.id, tag.c.name)
-            )).fetchall()
-            for row in new_rows:
-                name_to_id[row.name] = row.id
-
-        all_tag_ids = {name_to_id[n] for n in unique_names}
-
-        # 3. Find which links already exist (defensive — attach_tags
-        # is currently only called from CardService.create_card on a
-        # brand-new card, but this preserves idempotency for any
-        # future caller).
+        # Preserve idempotency for callers that attach tags to an existing Card.
         existing_link_tag_ids = {
             row.tag_id for row in (await self.session.execute(
                 select(card_tag.c.tag_id).where(
@@ -524,13 +495,12 @@ class CardRepository(CardRepositoryPort, CardWriteRepositoryPort):
             )).fetchall()
         }
 
-        # 4. Bulk-insert any missing links.
         missing_link_tag_ids = all_tag_ids - existing_link_tag_ids
         if missing_link_tag_ids:
             await self.session.execute(
                 insert(card_tag).values([
-                    {"card_id": card_id, "tag_id": tid}
-                    for tid in missing_link_tag_ids
+                    {"card_id": card_id, "tag_id": tag_id}
+                    for tag_id in missing_link_tag_ids
                 ])
             )
 
