@@ -103,7 +103,11 @@ import { backendService } from '../../src/services/backend-service';
 import { analysisService } from '../../src/services/analysis-service';
 import { ledger } from '../../src/state/analysis-ledger';
 import { useReviewSession } from '../../src/composables/review/useReviewSession';
-import { publishPrefetchedReviewQueue } from '../../src/state/card-records';
+import {
+  captureCardRecordSnapshot,
+  canonicalReviewQueue,
+  publishFetchedCard,
+} from '../../src/state/card-records';
 import { createInitialBoard } from '../../src/store/board-factory';
 import {
   deriveAnalysisViewContext,
@@ -343,7 +347,21 @@ async function runScenario(opts: {
   // uses, so the curated `gradingParameter` blob (including the
   // post-rewrite `analysis_config`) is what the review session reads.
   mark('fetchCard');
-  const card: ReviewCard = await backendService.fetchCard(cardId);
+  // Capture the owner revision before the GET, then publish through the same
+  // fence used by production hydration. A prefetched ReviewCard is not queue
+  // authority and cannot replace a record changed while the request is in flight.
+  const cardSnapshot = captureCardRecordSnapshot([cardId]);
+  const fetchedCard: ReviewCard = await backendService.fetchCard(cardId);
+  const publication = publishFetchedCard(cardSnapshot, fetchedCard);
+  const card: ReviewCard = (() => {
+    switch (publication.kind) {
+      case 'committed':
+      case 'superseded':
+        return publication.card;
+      case 'workspace-reset':
+        throw new Error('Review harness card hydration crossed a workspace reset.');
+    }
+  })();
   mark(`fetchCard ok: numMoves=${card.numMoves} defaultVisits=${card.defaultVisits}`);
 
   // 6. Add a fresh board the review session will mutate. startSession
@@ -357,7 +375,7 @@ async function runScenario(opts: {
   const session = useReviewSession(boardIdRef);
 
   mark('session.startSession');
-  await session.startSession(publishPrefetchedReviewQueue([card]));
+  await session.startSession(canonicalReviewQueue([card.id]));
   mark(`session.startSession ok: state=${session.state.value}`);
 
   // 7. Mirror the configHash computation in `useReviewSession`

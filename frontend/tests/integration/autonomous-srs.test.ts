@@ -79,7 +79,12 @@ import { resetFakeAnalysisService } from '../fakes/analysis-service';
 import { resetFakeAnalysisPersistenceService } from '../fakes/analysis-persistence-service';
 import { ledger } from '../../src/state/analysis-ledger';
 import { activeAnalysisKeys } from '../../src/state/analysis-config';
-import { canonicalReviewQueue, getCardRecord } from '../../src/state/card-records';
+import {
+  canonicalReviewQueue,
+  captureCardRecordSnapshot,
+  getCardRecord,
+  publishFetchedCard,
+} from '../../src/state/card-records';
 import { publishCardFixture } from '../helpers/card-record-fixtures';
 import {
   runAutonomousDriver,
@@ -209,7 +214,7 @@ beforeEach(() => {
 // ── Tests ────────────────────────────────────────────────────────────────────
 
 describe('runAutonomousDriver — canonical queue identity', () => {
-  it('uses the owner record for queue eligibility and policy', async () => {
+  it('keeps an existing identity queue bound to the latest owner record after a stale response arrives', async () => {
     const board = createInitialBoard();
     addBoard(board);
     const canonical = makeReviewCard({
@@ -222,16 +227,25 @@ describe('runAutonomousDriver — canonical queue identity', () => {
       suspended: true,
       canonicalContent: '(;FF[4]GM[1]SZ[19];B[pd])',
     });
+
+    // The queue is minted from the current owner, not from either projection.
+    publishCardFixture(staleProjection);
+    const queue = canonicalReviewQueue([canonical.id]);
+
+    // Simulate an older in-flight GET. The newer canonical publication wins;
+    // the stale response cannot overwrite it because it carries an old revision.
+    const staleRequest = captureCardRecordSnapshot([canonical.id]);
     publishCardFixture(canonical);
-    // The driver's input type is CanonicalReviewQueue, not ReviewCard[]:
-    // staleProjection cannot cross that boundary.
-    expect(staleProjection.canonicalContent).not.toBe(canonical.canonicalContent);
+    expect(publishFetchedCard(staleRequest, staleProjection)).toEqual({
+      kind: 'superseded',
+      card: canonical,
+    });
 
     let policyCard: ReviewCard | undefined;
     const spy = makeSpyRecorder();
     const result = await runAutonomousDriver({
       boardId: board.id,
-      queue: canonicalReviewQueue([canonical.id]),
+      queue,
       policy: async (_board, card) => {
         policyCard = card;
         throw new Error('stop after canonical identity assertion');
@@ -239,6 +253,8 @@ describe('runAutonomousDriver — canonical queue identity', () => {
       recorder: spy.recorder,
     });
 
+    // The pre-built queue contains only CardId; session filtering and policy
+    // both resolve the latest canonical owner, never the older projection.
     expect(result.cardsAttempted).toBe(1);
     expect(policyCard).toEqual(canonical);
     expect(policyCard).toBe(getCardRecord(canonical.id));
