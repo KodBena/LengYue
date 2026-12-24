@@ -1,0 +1,27 @@
+name: G/R1 final handoff documentation graph check
+
+on:
+  push:
+    branches:
+      - ops/626-docgraph-gr1-final-handoff-check
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: d75b45e8d5b11acf3006aa19bbbffcdab2d91464
+          fetch-depth: 0
+
+      - name: Install Graphviz
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes graphviz
+
+      - name: Verify generated projections at the final handoff head
+        run: node tools/doc-graph/generate.mjs --check
