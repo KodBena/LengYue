@@ -470,12 +470,15 @@ class CardRepository(CardRepositoryPort, CardWriteRepositoryPort):
         tag_names: List[str],
     ) -> None:
         """
-        Resolve global tag names through the shared conflict-safe batch owner,
+        Resolve global tag names without rewriting existing global rows,
         then idempotently attach the resulting IDs to this Card.
 
-        The shared tag owner performs one executemany INSERT with
-        ON CONFLICT DO NOTHING and one bounded set SELECT (paged only when
-        the distinct name count exceeds the SQLite-compatible bind budget).
+        The tag owner uses ON CONFLICT DO NOTHING followed by bounded,
+        paged set SELECTs. Under READ COMMITTED, a concurrent insert winner
+        is visible to the SELECT that follows the conflicting INSERT. A
+        fixed-snapshot caller that cannot observe the winner fails closed
+        with RetryableSnapshotConflict; restore uses its separately typed
+        RestoreTransactionSession resolver and full-transaction retry.
         This method then SELECTs existing links and bulk-inserts only missing
         CardTag associations.
         """
