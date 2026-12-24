@@ -20,9 +20,9 @@ of truth and the picture is a projection of it.
 
 ## At a glance
 
-- **Nodes:** 546 documents.
-- **Edges:** 2653 cross-references
-  (2255 resolved, 398 dangling, 0 ambiguous).
+- **Nodes:** 555 documents.
+- **Edges:** 2668 cross-references
+  (2268 resolved, 400 dangling, 0 ambiguous).
 
 ## Staleness heatmap (buckets)
 
@@ -38,36 +38,36 @@ see the Regeneration note.)
 
 | Document | Bucket | Last touched |
 |---|---|---|
-| `CLAUDE.md` | fresh | 2026-12-08 |
-| `README.md` | fresh | 2026-12-08 |
-| `backend/CLAUDE.md` | fresh | 2026-12-08 |
-| `backend/README.md` | fresh | 2026-12-08 |
-| `backend/docs/redis-local-resource.md` | fresh | 2026-12-08 |
-| `backend/docs/tag-dsl.md` | fresh | 2026-12-08 |
-| `backend/docs/tree-dsl.md` | fresh | 2026-12-08 |
-| `docs/TODO.md` | fresh | 2026-12-08 |
-| `docs/adr-synopsis.md` | fresh | 2026-12-08 |
-| `docs/adr/0000-the-alpha-and-the-omega-type-driven-design.md` | fresh | 2026-12-08 |
-| `docs/adr/0001-immutability-and-copy-on-write.md` | fresh | 2026-12-08 |
-| `docs/adr/0001-state-mutation-and-readonly.md` | fresh | 2026-12-08 |
-| `docs/adr/0002-fail-loudly.md` | fresh | 2026-12-08 |
-| `docs/adr/0003-domain-coupling-bands.md` | fresh | 2026-12-08 |
-| `docs/adr/0003-frontend-portability-and-domain-boundaries.md` | fresh | 2026-12-08 |
-| `docs/adr/0004-minimal-touch-edits-to-partially-visible-files.md` | fresh | 2026-12-08 |
-| `docs/adr/0005-documentation-discipline.md` | fresh | 2026-12-08 |
-| `docs/adr/0006-source-file-headers.md` | fresh | 2026-12-08 |
-| `docs/adr/0007-file-size-and-information-density.md` | fresh | 2026-12-08 |
-| `docs/adr/0008-classification-discipline.md` | fresh | 2026-12-08 |
-| `docs/adr/0009-performance-investigation-discipline.md` | fresh | 2026-12-08 |
-| `docs/adr/0010-render-locality-and-canvas-for-data-dense-visuals.md` | fresh | 2026-12-08 |
-| `docs/adr/0010-render-locality-and-canvas.md` | fresh | 2026-12-08 |
-| `docs/adr/0011-mechanization-discipline.md` | fresh | 2026-12-08 |
-| `docs/adr/0012-compositional-and-structural-hygiene.md` | fresh | 2026-12-08 |
-| `docs/adr/0013-execution-integrity.md` | fresh | 2026-12-08 |
-| `docs/adr/0014-executor-second-opinion.md` | fresh | 2026-12-08 |
-| `docs/adr/0015-verification-substrate-discipline.md` | fresh | 2026-12-08 |
-| `docs/adr/0016-the-service-contract-is-an-enforcement-surface.md` | fresh | 2026-12-08 |
-| `docs/adr/0017-the-zero-context-reader.md` | fresh | 2026-12-08 |
+| `backend/docs/tree-dsl.md` | stale | 2026-04-26 |
+| `docs/archive/34b-complete-status.md` | stale | 2026-04-26 |
+| `docs/archive/34b-frontend-brief.md` | stale | 2026-04-26 |
+| `docs/archive/34b-parallel-frontend-work.md` | stale | 2026-04-26 |
+| `docs/archive/handoff-2026-04-frontend-pre-umbrella.md` | stale | 2026-04-26 |
+| `docs/playbooks/monorepo/monorepo-plan-framing.md` | stale | 2026-04-26 |
+| `docs/notes/audit-reflections.md` | stale | 2026-04-26 |
+| `docs/rfcs/README.md` | stale | 2026-04-27 |
+| `backend/docs/redis-local-resource.md` | stale | 2026-04-28 |
+| `docs/notes/tenancy.md` | stale | 2026-04-29 |
+| `docs/archive/release-scope-2026-04.md` | stale | 2026-04-30 |
+| `docs/dispatch/proxy-to-proxy-id-translation-near-miss.md` | stale | 2026-05-03 |
+| `docs/dispatch/proxy-to-proxy-post-v1.0.13-followups.md` | stale | 2026-05-06 |
+| `docs/archive/TODO-completed-2026-05-06.md` | stale | 2026-05-06 |
+| `docs/archive/dispatch/backend-to-frontend-analysis-persistence-status.md` | stale | 2026-05-08 |
+| `docs/archive/dispatch/backend-to-frontend-auth-me-status.md` | stale | 2026-05-08 |
+| `docs/archive/dispatch/backend-to-frontend-card-tree-status.md` | stale | 2026-05-08 |
+| `docs/archive/dispatch/backend-to-frontend-game-source-dedup-status.md` | stale | 2026-05-08 |
+| `docs/archive/dispatch/backend-to-frontend-openapi-title-debrand.md` | stale | 2026-05-08 |
+| `docs/archive/dispatch/backend-to-frontend-qeubo-status.md` | stale | 2026-05-08 |
+| `docs/archive/dispatch/frontend-to-audit-formalize-planned-work-logging.md` | stale | 2026-05-08 |
+| `docs/archive/dispatch/frontend-to-backend-analysis-persistence-status.md` | stale | 2026-05-08 |
+| `docs/archive/dispatch/frontend-to-backend-analysis-persistence.md` | stale | 2026-05-08 |
+| `docs/archive/dispatch/frontend-to-backend-auth-me.md` | stale | 2026-05-08 |
+| `docs/archive/dispatch/frontend-to-backend-card-tree-status.md` | stale | 2026-05-08 |
+| `docs/archive/dispatch/frontend-to-backend-game-source-dedup-status.md` | stale | 2026-05-08 |
+| `docs/archive/dispatch/frontend-to-backend-game-source-dedup.md` | stale | 2026-05-08 |
+| `docs/archive/dispatch/frontend-to-backend-qeubo-integration.md` | stale | 2026-05-08 |
+| `docs/archive/dispatch/frontend-to-frontend-auth-ux-and-dirty-board-handoff.md` | stale | 2026-05-08 |
+| `docs/archive/dispatch/frontend-to-frontend-default-palette-metrics-spec.md` | stale | 2026-05-08 |
 
 ## Pruned graph (inline)
 
@@ -472,7 +472,7 @@ flowchart LR
 
 ## Broken-reference report
 
-**53** dangling references from **live** documents in the genuine-rot classes (missing-on-disk + retired-target; 67 live total — the remainder point at on-disk files outside the node set), 331 from frozen / executed documents (expected drift), and 0 ambiguous, after the ADR-0005 Rule 4 code-block/placeholder filter. See [`docs/doc-graph-report.md`](./doc-graph-report.md) for the full list, split by origin bucket and target class — the maintainer reviews it; nothing is auto-fixed.
+**53** dangling references from **live** documents in the genuine-rot classes (missing-on-disk + retired-target; 67 live total — the remainder point at on-disk files outside the node set), 333 from frozen / executed documents (expected drift), and 0 ambiguous, after the ADR-0005 Rule 4 code-block/placeholder filter. See [`docs/doc-graph-report.md`](./doc-graph-report.md) for the full list, split by origin bucket and target class — the maintainer reviews it; nothing is auto-fixed.
 
 ## Regeneration
 
