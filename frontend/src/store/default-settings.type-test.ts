@@ -31,12 +31,12 @@ type DefaultAnalysisPalette =
 
 function __defaultSettingsTypeAssertions(): void {
   const requiredKeysMatch: Expect<
-    Equal<keyof DefaultAnalysisEnvironment, RequiredKeys<AnalysisEnvironment>>
+    Equal<keyof DefaultAnalysisEnvironment, keyof AnalysisEnvironment>
   > = true;
   void requiredKeysMatch;
 
   const paletteShapeMatches: Expect<
-    Equal<keyof DefaultAnalysisPalette, keyof AnalysisPalette>
+    DefaultAnalysisPalette extends AnalysisPalette ? true : false
   > = true;
   void paletteShapeMatches;
 }
