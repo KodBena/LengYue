@@ -1,4 +1,4 @@
-"""backend/domain/workspace_schema_version.py
+"""domain/workspace_schema_version.py
 
 The authoritative grammar and validated value for the frontend Workspace
 schema version shared by backend and deployment tooling.

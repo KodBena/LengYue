@@ -1,4 +1,5 @@
-"""Tests for legacy mypy allowlist integrity enforcement.
+"""tests/unit/domain/test_mypy_allowlist.py
+Tests for legacy mypy allowlist integrity enforcement.
 
 License: Public Domain (The Unlicense).
 """

@@ -1,4 +1,4 @@
-"""backend/scripts/backup_restore.py
+"""scripts/backup_restore.py
 
 Command-line entrypoint for creating, inspecting, and restoring version-matched
 study archives. Business orchestration is implemented in dedicated modules.

@@ -1,4 +1,4 @@
-"""backend/tests/unit/domain/test_workspace_card_ids.py
+"""tests/unit/domain/test_workspace_card_ids.py
 
 One-table Workspace CardId path traversal and transformation tests.
 

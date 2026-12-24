@@ -1,4 +1,4 @@
-"""backend/tests/unit/test_backup_restore_cli.py
+"""tests/unit/test_backup_restore_cli.py
 
 Runtime validation for the backup CLI's closed persistence-unit selector.
 

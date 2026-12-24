@@ -1,4 +1,4 @@
-"""backend/tests/integration/repositories/test_display_counters_restore.py
+"""tests/integration/repositories/test_display_counters_restore.py
 
 Restore-counter regressions: one owner, unselected sibling preservation,
 and derivation from surviving target rows when no counter record exists.

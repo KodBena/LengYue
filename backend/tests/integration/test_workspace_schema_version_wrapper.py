@@ -1,4 +1,4 @@
-"""backend/tests/integration/test_workspace_schema_version_wrapper.py
+"""tests/integration/test_workspace_schema_version_wrapper.py
 
 Exercise the Docker wrapper's hand-off through the shared schema parser.
 

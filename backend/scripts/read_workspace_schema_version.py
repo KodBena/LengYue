@@ -1,4 +1,4 @@
-"""backend/scripts/read_workspace_schema_version.py
+"""scripts/read_workspace_schema_version.py
 
 Read the frontend Workspace schema version through its shared domain parser.
 This standard-library-only entrypoint is used by the Docker shell wrapper.

@@ -1,4 +1,5 @@
-"""Repository adapter for the shipped Workspace document contract.
+"""repositories/workspace_document_contract_repository.py
+Repository adapter for the shipped Workspace document contract.
 
 This module owns resource-file I/O and delegates all shape validation to the
 pure domain contract.

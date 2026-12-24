@@ -1,4 +1,5 @@
-"""Tests for generated Workspace document model freshness.
+"""tests/unit/domain/test_workspace_document_model_generation.py
+Tests for generated Workspace document model freshness.
 
 License: Public Domain (The Unlicense).
 """

@@ -1,4 +1,4 @@
-"""backend/tests/integration/test_database_connection_policy.py
+"""tests/integration/test_database_connection_policy.py
 
 SQLite connection-policy tests for application and Alembic boundaries.
 
