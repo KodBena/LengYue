@@ -7,18 +7,22 @@ License: Public Domain (The Unlicense)
 """
 from __future__ import annotations
 
-from typing import assert_never
+from collections.abc import Collection
+from datetime import datetime
+from typing import TypedDict, assert_never
 from uuid import UUID
 
 from sqlalchemy import delete, insert, select, update
+from sqlalchemy.exc import IntegrityError
 
-from db.schema import card, card_source, card_tag, documents, tag
+from db.schema import card, card_source, card_tag, documents
 from domain.backup_archive import (
     BranchSource,
     DetachedRootSource,
     LibraryRootSource,
 )
 from domain.backup_restore import ValidatedArchiveUnits
+from domain.json_types import JsonObject
 from domain.workspace_document_contract import (
     RuntimeWorkspaceDocument,
     decode_runtime_workspace_document,
@@ -37,8 +41,11 @@ from repositories.backup_restore_roots import (
     archive_library_root_references,
 )
 from repositories.backup_restore_support import (
+    IsolatedBatchIntegrityFailure,
+    diagnose_batch_integrity_failure,
     library_id_map,
     position_id_for_snapshot,
+    position_ids_for_snapshots,
     reject_cross_tenant_card_dependants,
 )
 from repositories.backup_restore_transaction import RestoreTransactionSession
@@ -49,6 +56,56 @@ from repositories.display_counters import (
 from repositories.workspace_document_contract_repository import (
     load_workspace_document_contract,
 )
+from repositories.sqlite_parameter_pages import sqlite_in_parameter_pages
+from repositories.tag_repository import get_or_create_tag_ids_for_restore
+
+
+class _CardInsertRow(TypedDict):
+    num_moves: int
+    alpha: float
+    beta: float
+    t: float
+    last_reviewed_at: datetime | None
+    num_reviews: int | None
+    suspended: bool | None
+    user_id: int
+    creation_date: datetime | None
+    grading_parameter: JsonObject | None
+    normalized_position_id: int | None
+    public_id: UUID
+    display_ordinal: int
+
+
+class _CardSourceInsertRow(TypedDict):
+    card_id: int
+    card_source_id: int | None
+    game_source_id: int | None
+    is_primary_source: bool
+    created_at: datetime | None
+
+
+class _CardTagInsertRow(TypedDict):
+    card_id: int
+    tag_id: int
+
+
+async def _foreign_card_public_ids(
+    session: RestoreTransactionSession,
+    user_id: int,
+    public_ids: Collection[UUID],
+) -> set[UUID]:
+    """Find foreign owners for archive IDs without exceeding SQLite bind limits."""
+    foreign_public_ids: set[UUID] = set()
+    for page in sqlite_in_parameter_pages(tuple(sorted(public_ids))):
+        foreign_public_ids.update(
+            (await session.scalars(
+                select(card.c.public_id).where(
+                    card.c.public_id.in_(page.values),
+                    card.c.user_id != user_id,
+                )
+            )).all()
+        )
+    return foreign_public_ids
 
 
 async def restore_cards(
@@ -108,18 +165,13 @@ async def restore_cards(
     await reject_cross_tenant_card_dependants(
         session, user_id, cards=True, library=False,
     )
-    foreign_public_ids = (
-        await session.scalars(
-            select(card.c.public_id).where(
-                card.c.public_id.in_(public_ids),
-                card.c.user_id != user_id,
-            )
-        )
-    ).all()
+    foreign_public_ids = await _foreign_card_public_ids(
+        session, user_id, public_ids,
+    )
     if foreign_public_ids:
         raise ValueError(
             "Cards unit contains public_id values already owned by another tenant; "
-            f"sample IDs: {foreign_public_ids[:5]}"
+            f"sample IDs: {sorted(str(item) for item in foreign_public_ids)[:5]}"
         )
     library_ids = await library_id_map(session, user_id)
     assert_library_root_plan_matches(
@@ -129,21 +181,65 @@ async def restore_cards(
 
     await session.execute(delete(card).where(card.c.user_id == user_id))
 
+    position_ids = await position_ids_for_snapshots(
+        session, (item.position for item in snapshots),
+    )
+    card_rows: list[_CardInsertRow] = [
+        {
+            "num_moves": item.num_moves,
+            "alpha": item.alpha,
+            "beta": item.beta,
+            "t": item.t,
+            "last_reviewed_at": item.last_reviewed_at,
+            "num_reviews": item.num_reviews,
+            "suspended": item.suspended,
+            "user_id": user_id,
+            "creation_date": item.creation_date,
+            "grading_parameter": item.grading_parameter,
+            "normalized_position_id": position_id_for_snapshot(
+                item.position, position_ids,
+            ),
+            "public_id": item.public_id,
+            "display_ordinal": item.display_ordinal,
+        }
+        for item in snapshots
+    ]
     card_ids: dict[UUID, int] = {}
-    for item in snapshots:
-        position_id = await position_id_for_snapshot(session, item.position)
-        result = await session.execute(
-            insert(card).values(
-                num_moves=item.num_moves, alpha=item.alpha, beta=item.beta,
-                t=item.t, last_reviewed_at=item.last_reviewed_at,
-                num_reviews=item.num_reviews, suspended=item.suspended,
-                user_id=user_id, creation_date=item.creation_date,
-                grading_parameter=item.grading_parameter,
-                normalized_position_id=position_id,
-                public_id=item.public_id, display_ordinal=item.display_ordinal,
-            ).returning(card.c.id)
+    if card_rows:
+        try:
+            async with session.begin_nested():
+                card_result = await session.execute(
+                    insert(card).returning(card.c.id, card.c.public_id),
+                    card_rows,
+                )
+        except IntegrityError as error:
+            diagnosis = await diagnose_batch_integrity_failure(
+                session,
+                insert(card),
+                card_rows,
+                identity_of=lambda row: row["public_id"],
+            )
+            if isinstance(diagnosis, IsolatedBatchIntegrityFailure):
+                raise RuntimeError(
+                    "Cards batch insert rejected archived public_id "
+                    f"{diagnosis.identity} at batch row {diagnosis.row_index}"
+                ) from error
+            sample_ids = sorted(str(item) for item in diagnosis.sample_identities)
+            raise RuntimeError(
+                "Cards batch insert violated a database constraint; "
+                "row-level diagnosis could not isolate one archived public_id "
+                f"(sample: {sample_ids!r})"
+            ) from error
+        card_ids = {
+            row.public_id: int(row.id) for row in card_result
+        }
+    if card_ids.keys() != public_ids:
+        missing_public_ids = public_ids - card_ids.keys()
+        raise RuntimeError(
+            "Cards batch insert did not return every archived public ID; "
+            f"missing {len(missing_public_ids)} "
+            f"(sample: {sorted(str(item) for item in missing_public_ids)[:5]!r})"
         )
-        card_ids[item.public_id] = int(result.scalar_one())
 
     if active_workspace_data is not None:
         remapped_workspace = remap_workspace_card_ids(
@@ -161,6 +257,7 @@ async def restore_cards(
             .values(data=workspace_document_to_json_object(remapped_workspace))
         )
 
+    source_rows: list[_CardSourceInsertRow] = []
     for item in snapshots:
         source = item.source
         parent_id = None
@@ -179,29 +276,28 @@ async def restore_cards(
                 )
         elif not isinstance(source, DetachedRootSource):
             assert_never(source)
-        await session.execute(insert(card_source).values(
-            card_id=card_ids[item.public_id],
-            card_source_id=parent_id,
-            game_source_id=game_id,
-            is_primary_source=source.is_primary_source,
-            created_at=source.created_at,
-        ))
+        source_rows.append({
+            "card_id": card_ids[item.public_id],
+            "card_source_id": parent_id,
+            "game_source_id": game_id,
+            "is_primary_source": source.is_primary_source,
+            "created_at": source.created_at,
+        })
+    if source_rows:
+        await session.execute(insert(card_source), source_rows)
 
-    for item in snapshots:
-        card_id = card_ids[item.public_id]
-        for name in item.tags:
-            tag_id = await session.scalar(
-                select(tag.c.id).where(tag.c.name == name)
-            )
-            if tag_id is None:
-                tag_id = (
-                    await session.execute(
-                        insert(tag).values(name=name).returning(tag.c.id)
-                    )
-                ).scalar_one()
-            await session.execute(insert(card_tag).values(
-                card_id=card_id, tag_id=int(tag_id),
-            ))
+    tag_names = {name for item in snapshots for name in item.tags}
+    tag_ids = await get_or_create_tag_ids_for_restore(session, tag_names)
+    card_tag_rows: list[_CardTagInsertRow] = [
+        {
+            "card_id": card_ids[item.public_id],
+            "tag_id": tag_ids[name],
+        }
+        for item in snapshots
+        for name in item.tags
+    ]
+    if card_tag_rows:
+        await session.execute(insert(card_tag), card_tag_rows)
 
     await restore_display_counters(
         session,

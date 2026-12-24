@@ -34,7 +34,7 @@ from itertools import count
 from uuid import uuid4
 
 import pytest
-from sqlalchemy import delete, insert, select
+from sqlalchemy import delete, insert, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 # Per-user-id-enumeration design: see test_stats_repository.py's
@@ -573,6 +573,61 @@ async def test_attach_tags_creates_missing_tags_and_links(async_session):
         .where(card_tag.c.card_id == cid)
     )).fetchall()
     assert {r.name for r in rows} == {"attack", "opening"}
+
+
+async def test_attach_tags_keeps_all_existing_global_tags_read_only(
+    async_session: AsyncSession,
+) -> None:
+    await _seed_user(async_session, user_id=ALICE)
+    position_id = await _seed_position(async_session, content="(;FF[4]C[A])")
+    card_id = await _seed_card(
+        async_session, user_id=ALICE, position_id=position_id,
+    )
+    await async_session.execute(insert(tag).values(name="attack"))
+    await async_session.execute(text("""
+        CREATE TRIGGER reject_existing_tag_insert
+        BEFORE INSERT ON tag
+        WHEN NEW.name = 'attack'
+        BEGIN
+            SELECT RAISE(ABORT, 'existing tag must not be inserted');
+        END
+    """))
+    await async_session.execute(text("""
+        CREATE TRIGGER reject_global_tag_update
+        BEFORE UPDATE ON tag
+        BEGIN
+            SELECT RAISE(ABORT, 'existing global tag must not be updated');
+        END
+    """))
+
+    await CardRepository(async_session).attach_tags(card_id, ["attack"])
+
+    attached_names = set((await async_session.scalars(
+        select(tag.c.name)
+        .join(card_tag, card_tag.c.tag_id == tag.c.id)
+        .where(card_tag.c.card_id == card_id)
+    )).all())
+    assert attached_names == {"attack"}
+
+
+async def test_attach_tags_pages_large_name_and_link_sets(
+    async_session: AsyncSession,
+) -> None:
+    await _seed_user(async_session, user_id=ALICE)
+    position_id = await _seed_position(async_session, content="(;FF[4]C[A])")
+    card_id = await _seed_card(
+        async_session, user_id=ALICE, position_id=position_id,
+    )
+    names = tuple(f"large-tag-{index}" for index in range(1001))
+
+    await CardRepository(async_session).attach_tags(card_id, list(names))
+
+    attached_names = set((await async_session.scalars(
+        select(tag.c.name)
+        .join(card_tag, card_tag.c.tag_id == tag.c.id)
+        .where(card_tag.c.card_id == card_id)
+    )).all())
+    assert attached_names == set(names)
 
 
 async def test_attach_tags_reuses_existing_tag_rows(async_session):

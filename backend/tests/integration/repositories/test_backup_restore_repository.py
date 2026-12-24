@@ -8,17 +8,32 @@ License: Public Domain (The Unlicense)
 from __future__ import annotations
 
 from collections.abc import Callable
+from math import ceil
+import hashlib
 from pathlib import Path
+from typing import Any
 from uuid import UUID, uuid4
 
 import pytest
-from sqlalchemy import insert, select
+from sqlalchemy import event, insert, select
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.sql.dml import Insert, Update
+from sqlalchemy.sql.selectable import Select
 
 import repositories.backup_restore_cards as backup_restore_cards
 from core.database import Database
-from db.schema import card, card_source, documents, game_source, metadata, users
+from db.schema import (
+    card,
+    card_source,
+    card_tag,
+    documents,
+    game_source,
+    metadata,
+    normalized_position,
+    tag,
+    users,
+)
 from domain.backup_archive import (
     CardSnapshot,
     CardsUnitMetadata,
@@ -26,6 +41,7 @@ from domain.backup_archive import (
     LibraryRootSource,
     LibrarySnapshot,
     LibraryUnitMetadata,
+    PositionSnapshot,
     WorkspaceDocumentSnapshot,
     WorkspaceUnitMetadata,
 )
@@ -52,6 +68,11 @@ from repositories.backup_restore_repository import (
     restore_transaction,
     restore_workspace,
 )
+from repositories.backup_restore_support import (
+    IsolatedBatchIntegrityFailure,
+    diagnose_batch_integrity_failure,
+)
+from repositories.sqlite_parameter_pages import SQLITE_IN_PARAMETER_PAGE_SIZE
 from repositories.workspace_document_contract_repository import (
     active_workspace_document_key,
     load_workspace_document_contract,
@@ -125,6 +146,8 @@ def _card_snapshot(
     public_id: UUID,
     client_game_id: UUID,
     display_ordinal: int = 1,
+    position: PositionSnapshot | None = None,
+    tags: tuple[str, ...] = (),
 ) -> CardSnapshot:
     return CardSnapshot(
         public_id=public_id,
@@ -137,7 +160,7 @@ def _card_snapshot(
         suspended=False,
         creation_date=None,
         grading_parameter=None,
-        position=None,
+        position=position,
         display_ordinal=display_ordinal,
         source=LibraryRootSource(
             kind="library_root",
@@ -145,7 +168,7 @@ def _card_snapshot(
             is_primary_source=True,
             created_at=None,
         ),
-        tags=(),
+        tags=tags,
     )
 
 
@@ -173,11 +196,14 @@ def _detached_card_snapshot(*, public_id: UUID) -> CardSnapshot:
 
 
 def _library_snapshot(
-    *, client_game_id: UUID, display_ordinal: int = 1,
+    *,
+    client_game_id: UUID,
+    display_ordinal: int = 1,
+    position: PositionSnapshot | None = None,
 ) -> LibrarySnapshot:
     return LibrarySnapshot(
         client_game_id=client_game_id,
-        position=None,
+        position=position,
         player_white=None,
         player_black=None,
         raw_content=None,
@@ -209,13 +235,23 @@ def _validated_cards_and_library(
     cards: list[CardSnapshot],
     library: list[LibrarySnapshot],
 ) -> ValidatedArchiveUnits:
+    next_card_ordinal = max(
+        (item.display_ordinal for item in cards),
+        default=0,
+    ) + 1
+    next_game_ordinal = max(
+        (item.display_ordinal for item in library),
+        default=0,
+    ) + 1
     return validate_archive_units(
         LoadedArchiveUnits(
             cards=LoadedCardsUnit(
-                tuple(cards), CardsUnitMetadata(next_card_ordinal=1),
+                tuple(cards),
+                CardsUnitMetadata(next_card_ordinal=next_card_ordinal),
             ),
             library=LoadedLibraryUnit(
-                tuple(library), LibraryUnitMetadata(next_game_ordinal=1),
+                tuple(library),
+                LibraryUnitMetadata(next_game_ordinal=next_game_ordinal),
             ),
         ),
         workspace_contract=load_workspace_document_contract(),
@@ -707,3 +743,327 @@ async def test_restore_snapshot_rejects_cross_tenant_dependant_created_after_pre
         await reader_database.dispose()
 
 
+
+
+
+def _position_snapshot(suffix: str) -> PositionSnapshot:
+    canonical_content = f"(;GM[1]FF[4]SZ[19]C[{suffix}])"
+    return PositionSnapshot(
+        content_hash=hashlib.sha256(canonical_content.encode("utf-8")).hexdigest(),
+        canonical_content=canonical_content,
+    )
+
+
+
+async def test_restore_cards_foreign_public_id_preflight_pages_large_archives(
+    async_session: AsyncSession,
+) -> None:
+    owner_user_id = await _seed_user(async_session)
+    foreign_user_id = await _seed_user(async_session)
+    client_game_id = uuid4()
+    game_id = await _seed_game(
+        async_session,
+        user_id=foreign_user_id,
+        client_game_id=client_game_id,
+        display_ordinal=1,
+    )
+    foreign_public_id = uuid4()
+    await _seed_card_with_library_root(
+        async_session,
+        user_id=foreign_user_id,
+        public_id=foreign_public_id,
+        game_source_id=game_id,
+        display_ordinal=1,
+    )
+    await async_session.commit()
+
+    archive_public_ids = {uuid4() for _ in range(1000)}
+    archive_public_ids.add(foreign_public_id)
+    async with restore_transaction(async_session) as restore_session:
+        foreign_ids = await backup_restore_cards._foreign_card_public_ids(
+            restore_session,
+            owner_user_id,
+            archive_public_ids,
+        )
+
+    assert foreign_ids == {foreign_public_id}
+
+
+async def test_batch_integrity_probe_identifies_rejected_row_and_rolls_back(
+    async_session: AsyncSession,
+) -> None:
+    await async_session.execute(insert(tag).values(name="already-taken"))
+    await async_session.commit()
+
+    diagnosis = await diagnose_batch_integrity_failure(
+        async_session,
+        insert(tag),
+        [
+            {"name": "valid-probe-before-conflict"},
+            {"name": "already-taken"},
+            {"name": "valid-probe-after-conflict"},
+        ],
+        identity_of=lambda row: row["name"],
+    )
+
+    assert isinstance(diagnosis, IsolatedBatchIntegrityFailure)
+    assert diagnosis.row_index == 1
+    assert diagnosis.identity == "already-taken"
+    persisted_probe = await async_session.scalar(
+        select(tag.c.id).where(tag.c.name == "valid-probe-before-conflict")
+    )
+    assert persisted_probe is None
+
+
+async def test_restore_batches_all_card_library_tag_and_position_persistence(
+    tmp_path: Path,
+) -> None:
+    database = Database.from_uri(
+        f"sqlite+aiosqlite:///{tmp_path / 'restore-batch.db'}"
+    )
+    try:
+        async with database.engine.begin() as connection:
+            await connection.run_sync(metadata.create_all)
+
+        async with database.session() as async_session:
+                user_id = await _seed_user(async_session)
+                client_game_ids = tuple(uuid4() for _ in range(12))
+                existing_card_public_ids = tuple(uuid4() for _ in client_game_ids)
+                old_game_ids: dict[UUID, int] = {}
+                for ordinal, (client_game_id, public_id) in enumerate(
+                    zip(client_game_ids, existing_card_public_ids, strict=True),
+                    start=1,
+                ):
+                    old_game_ids[client_game_id] = await _seed_game(
+                        async_session,
+                        user_id=user_id,
+                        client_game_id=client_game_id,
+                        display_ordinal=ordinal,
+                    )
+                    await _seed_card_with_library_root(
+                        async_session,
+                        user_id=user_id,
+                        public_id=public_id,
+                        game_source_id=old_game_ids[client_game_id],
+                        display_ordinal=ordinal,
+                    )
+
+                positions = tuple(_position_snapshot(f"batch-position-{index}") for index in range(5))
+                incoming_library = [
+                    _library_snapshot(
+                        client_game_id=client_game_id,
+                        display_ordinal=ordinal,
+                        position=positions[ordinal % len(positions)],
+                    )
+                    for ordinal, client_game_id in enumerate(client_game_ids, start=1)
+                ]
+                card_client_ids: dict[UUID, UUID] = {}
+                incoming_cards: list[CardSnapshot] = []
+                for index in range(24):
+                    public_id = uuid4()
+                    client_game_id = client_game_ids[index % len(client_game_ids)]
+                    card_client_ids[public_id] = client_game_id
+                    incoming_cards.append(_card_snapshot(
+                        public_id=public_id,
+                        client_game_id=client_game_id,
+                        display_ordinal=index + 1,
+                        position=positions[index % len(positions)],
+                        tags=(
+                            "already-present",
+                            "shared-tag",
+                            f"card-tag-{index % 4}",
+                        ),
+                    ))
+                validated_archive = _validated_cards_and_library(
+                    incoming_cards, incoming_library,
+                )
+                await async_session.execute(insert(tag).values(name="already-present"))
+                await async_session.commit()
+
+                statements: list[tuple[str, str]] = []
+
+                def capture_statement(
+                    _connection: object,
+                    _cursor: object,
+                    _sql_text: str,
+                    _parameters: object,
+                    context: Any,
+                    _executemany: bool,
+                ) -> None:
+                    compiled = getattr(context, "compiled", None)
+                    clause = getattr(compiled, "statement", None)
+                    if isinstance(clause, Insert):
+                        statements.append(("insert", clause.table.name))
+                    elif isinstance(clause, Update):
+                        statements.append(("update", clause.table.name))
+                    elif isinstance(clause, Select):
+                        if any(
+                            getattr(from_clause, "name", None) == "tag"
+                            for from_clause in clause.get_final_froms()
+                        ):
+                            statements.append(("select", "tag"))
+
+                engine = async_session.get_bind()
+                event.listen(engine, "before_cursor_execute", capture_statement)
+                try:
+                    # Library-only replacement preserves existing Card rows and rebases
+                    # their source links onto the new game_source identity map in one batch.
+                    async with restore_transaction(async_session) as restore_session:
+                        library_plan = await preflight_existing_library_roots(
+                            restore_session,
+                            user_id,
+                            validated_archive,
+                            policy=LibraryRootRestorePolicy.REQUIRE_MATCHING_LIBRARY,
+                        )
+                        await restore_library(
+                            restore_session,
+                            user_id,
+                            validated_archive,
+                            card_mode=PreserveExistingCards(library_plan),
+                        )
+
+                    library_statements = tuple(statements)
+                    statements.clear()
+
+                    # Cards replacement inserts Card, source and association rows as
+                    # batches and resolves tag/position IDs by stable keys.
+                    async with restore_transaction(async_session) as restore_session:
+                        card_plan = await preflight_archived_library_roots(
+                            restore_session,
+                            user_id,
+                            validated_archive,
+                            policy=LibraryRootRestorePolicy.REQUIRE_MATCHING_LIBRARY,
+                        )
+                        await restore_cards(
+                            restore_session,
+                            user_id,
+                            validated_archive,
+                            library_root_plan=card_plan,
+                        )
+                    card_statements = tuple(statements)
+                finally:
+                    event.remove(engine, "before_cursor_execute", capture_statement)
+
+                def count_operation(
+                    rows: tuple[tuple[str, str], ...],
+                    operation: str,
+                    table_name: str,
+                ) -> int:
+                    return rows.count((operation, table_name))
+
+                def expected_insert_pages(row_count: int, table_name: str) -> int:
+                    if row_count == 0:
+                        return 0
+                    dialect = engine.dialect
+                    page_size = getattr(dialect, "insertmanyvalues_page_size", 1000) or 1000
+                    max_parameters = getattr(dialect, "insertmanyvalues_max_parameters", None)
+                    if max_parameters is not None:
+                        table_width = len(metadata.tables[table_name].columns)
+                        page_size = min(page_size, max(1, max_parameters // table_width))
+                    return ceil(row_count / page_size)
+
+                def assert_bounded_insert(
+                    rows: tuple[tuple[str, str], ...],
+                    table_name: str,
+                    row_count: int,
+                ) -> None:
+                    count = count_operation(rows, "insert", table_name)
+                    assert 1 <= count <= expected_insert_pages(row_count, table_name)
+
+                # Count actual DBAPI executions by compiled SQLAlchemy operation
+                # and table identity. The upper bound follows dialect pagination,
+                # not rendered SQL or an assumption that this fixture is one page.
+                unique_position_count = len({
+                    item.position.content_hash
+                    for item in incoming_library
+                    if item.position is not None
+                })
+                tag_names = {name for item in incoming_cards for name in item.tags}
+                new_tag_names = tag_names - {"already-present"}
+
+                assert_bounded_insert(
+                    library_statements, "normalized_position", unique_position_count,
+                )
+                assert_bounded_insert(
+                    library_statements, "game_source", len(incoming_library),
+                )
+                update_count = count_operation(library_statements, "update", "card_source")
+                assert 1 <= update_count <= expected_insert_pages(
+                    len(existing_card_public_ids), "card_source",
+                )
+
+                assert_bounded_insert(
+                    card_statements, "normalized_position", unique_position_count,
+                )
+                assert_bounded_insert(card_statements, "card", len(incoming_cards))
+                assert_bounded_insert(
+                    card_statements, "card_source", len(incoming_cards),
+                )
+                assert_bounded_insert(
+                    card_statements, "tag", len(new_tag_names),
+                )
+                assert_bounded_insert(
+                    card_statements,
+                    "card_tag",
+                    sum(len(item.tags) for item in incoming_cards),
+                )
+                tag_selects = count_operation(card_statements, "select", "tag")
+                expected_tag_select_pages = ceil(
+                    len(tag_names) / SQLITE_IN_PARAMETER_PAGE_SIZE
+                )
+                assert 1 <= tag_selects <= expected_tag_select_pages
+
+                # Verify RETURNING rows were correlated by stable identities, not order.
+                restored_games = {
+                    row.client_game_id: int(row.id)
+                    for row in (
+                        await async_session.execute(
+                            select(game_source.c.client_game_id, game_source.c.id)
+                            .where(game_source.c.user_id == user_id)
+                        )
+                    )
+                }
+                assert set(restored_games) == set(client_game_ids)
+                for item in incoming_cards:
+                    assert await _source_state(async_session, item.public_id) == (
+                        None,
+                        restored_games[card_client_ids[item.public_id]],
+                    )
+
+                restored_tag_pairs = (
+                    await async_session.execute(
+                        select(card.c.public_id, tag.c.name)
+                        .select_from(
+                            card.join(card_tag, card_tag.c.card_id == card.c.id)
+                            .join(tag, tag.c.id == card_tag.c.tag_id)
+                        )
+                        .where(card.c.user_id == user_id)
+                    )
+                ).all()
+                tags_by_public_id: dict[UUID, set[str]] = {}
+                for row in restored_tag_pairs:
+                    tags_by_public_id.setdefault(row.public_id, set()).add(row.name)
+                for item in incoming_cards:
+                    assert tags_by_public_id[item.public_id] == set(item.tags)
+
+                restored_position_rows = (
+                    await async_session.execute(
+                        select(card.c.public_id, normalized_position.c.canonical_content)
+                        .select_from(
+                            card.join(
+                                normalized_position,
+                                card.c.normalized_position_id == normalized_position.c.id,
+                            )
+                        )
+                        .where(card.c.user_id == user_id)
+                    )
+                ).all()
+                contents_by_public_id = {
+                    row.public_id: row.canonical_content for row in restored_position_rows
+                }
+                for item in incoming_cards:
+                    assert item.position is not None
+                    assert contents_by_public_id[item.public_id] == item.position.canonical_content
+
+    finally:
+        await database.dispose()

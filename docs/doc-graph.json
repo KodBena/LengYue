@@ -1,6 +1,6 @@
 {
   "node_count": 555,
-  "edge_count": 2670,
+  "edge_count": 2669,
   "age_buckets": [
     {
       "name": "fresh",
@@ -4426,7 +4426,7 @@
       "is_hub": false,
       "first_committed": "2026-12-23",
       "last_committed": "2026-12-23",
-      "age_bucket": "recent"
+      "age_bucket": "aging"
     },
     {
       "path": "frontend/CLAUDE.md",
@@ -22685,13 +22685,6 @@
     },
     {
       "from": "docs/worklog/2026-12-21-backup-restore-626.md",
-      "to": "docs/adr/0006-source-file-headers.md",
-      "kind": "adr-related",
-      "site": "ADR-0006",
-      "resolved": "resolved"
-    },
-    {
-      "from": "docs/worklog/2026-12-21-backup-restore-626.md",
       "to": "docs/adr/0000-the-alpha-and-the-omega-type-driven-design.md",
       "kind": "adr-related",
       "site": "ADR-0000",
@@ -22706,16 +22699,16 @@
     },
     {
       "from": "docs/worklog/2026-12-21-backup-restore-626.md",
-      "to": "docs/backup-restore.md",
-      "kind": "path-mention",
-      "site": "`docs/backup-restore.md`",
+      "to": "docs/adr/0006-source-file-headers.md",
+      "kind": "adr-related",
+      "site": "ADR-0006",
       "resolved": "resolved"
     },
     {
       "from": "docs/worklog/2026-12-21-backup-restore-626.md",
-      "to": "docs/adr/0006-source-file-headers.md",
+      "to": "docs/backup-restore.md",
       "kind": "path-mention",
-      "site": "`docs/adr/0006-source-file-headers.md`",
+      "site": "`docs/backup-restore.md`",
       "resolved": "resolved"
     },
     {
