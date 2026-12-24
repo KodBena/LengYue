@@ -8,26 +8,15 @@
 
 ## Resume here
 
-**Current handoff after E/V2 (2026-12-24):** repository `KodBena/LengYue`; feature/delivery branch `feat/626-versioned-backup-restore-pr`; current feature HEAD `6bf474d072ece1bc918db54a5d666706cb92e03c`; base `main` at `cb0e115b63add2b56a3bc933eebe51db534d48e0`; outer [PR #676](https://github.com/KodBena/LengYue/pull/676) remains open/draft and targets `main`.
+**Current handoff after E/V2 and F1 (2026-12-24):** repository `KodBena/LengYue`; current F1 isolated branch `docs/626-backup-restore-f1-pr-description-links`, based on feature head `6f0b74c4f6d58ef3aa48e20b51bc21b60d77244f`; outer feature/delivery branch `feat/626-versioned-backup-restore-pr` remains at that base until F1's normal merge; outer [PR #676](https://github.com/KodBena/LengYue/pull/676) remains the open/draft delivery PR into `main`.
 
-**Completed most recently:** E/V2 merged from isolated [PR #706](https://github.com/KodBena/LengYue/pull/706) via normal two-parent merge commit `6bf474d072ece1bc918db54a5d666706cb92e03c`. First parent is the prior feature HEAD `a29a3378ef45d4e14e22576950f44ab8c385fd36`; second parent is reviewed subunit head `0c377605de38c8f479d192a448a921659a3524e4`. Its two commits remain intact. Exact-head [backend workflow run 51524402544](https://github.com/KodBena/LengYue/actions/runs/51524402544) passed both jobs: the SQLite job executed the new focused selection, the full SQLite behavioral suite, and the PostgreSQL job completed migration upgrade/downgrade. No review finding was returned; the reviewer submitted a null/empty review, so no review disposition was needed.
+**Completed:** E/V1 and E/V2 are merged into the feature branch; E/V3 is satisfied by the existing backend workflow. E/V2 merge commit is `6bf474d072ece1bc918db54a5d666706cb92e03c`; its exact-head backend workflow [51524402544](https://github.com/KodBena/LengYue/actions/runs/51524402544) passed focused SQLite regressions, full SQLite suite, and PostgreSQL migration upgrade/downgrade.
 
-**Next work:** Section F (F1–F5) and Section G/R1 remain. E/V1 is complete via merged PR #705; E/V2 is complete via merged PR #706; E/V3 is satisfied by the existing backend workflow. R2's V3/V1/B2 components are complete; its D2/doc-graph component remains part of F2 and must not be double-counted. Work each remediation in its own reviewable branch/PR against this exact current feature HEAD, preserving a normal merge commit and appending the worklog after material steps. Do not bundle F/G items into unrelated changes.
+**Current F1 scope:** fix only the broken documentation URLs in the PR #676 description. The two repository-local markdown targets are now absolute, immutable GitHub blob URLs pinned to feature base `6f0b74c4f6d58ef3aa48e20b51bc21b60d77244f`: `docs/backup-restore.md` and `docs/worklog/2026-12-21-backup-restore-626.md`. This is a PR-metadata correction; it does not change repository source or docs content. The metadata mutation is direct on #676 because that is where the description lives; this branch carries the reviewable, append-only execution record.
 
-**E/V2 focused selection:** from `backend/`, run:
+**Next items after F1:** F2/D2 doc-graph regeneration; F3 required headers on the new backend Python files; F4 current execution handoff hygiene; F5 canonical GDC records/outward surveys; G/R1 per-row restore query batching. Keep each independently reviewable; do not claim R2's D2 portion complete until F2 is complete.
 
-```bash
-python -m pytest -vv \
-  tests/integration/repositories/test_backup_export_repository.py \
-  tests/integration/test_database_connection_policy.py \
-  tests/unit/domain/test_backup_archive.py \
-  tests/integration/routes/test_cards_batch_routes.py::test_mid_batch_failure_rolls_back_all_rows_and_counters \
-  tests/integration/routes/test_cards_batch_routes.py::test_mid_batch_cross_tenant_parent_rolls_back \
-  tests/integration/routes/test_cards_batch_routes.py::test_cross_tenant_parent_card_id_returns_404 \
-  tests/integration/routes/test_forests_routes.py::test_forests_query_game_source_ordinal_resolves_root_and_descendants
-```
-
-**Verification and limitations:** E/V2 exact-head workflow 51524402544 is green. This environment authors through the GitHub API and has no local checkout; do not claim local test execution. Preserve all failed CI evidence and append corrections rather than rewriting the ledger.
+**Verification discipline:** for F1, re-read #676's live description and confirm both targets are complete commit-pinned repository URLs. No code tests are pertinent to this PR-metadata-only correction. The local checkout limitation remains: edits are performed through GitHub APIs and no local pytest run is claimed.
 
 **V1 two-question reflection before implementation:** (a) Generalized gap: an end-to-end composition contract can remain unverified when only adapters, validators, and individual CLI helpers are tested. The existing archive types already make inclusion state explicit; the correct witness is a subprocess test of the public CLI that parses the typed manifest states and observes the resulting database, not another loosely typed test-only API. No new runtime defect class or GDC is inferred solely from missing coverage. (b) Operational lapse: existing test coverage stopped at repository adapters and unit-level selectors; it never invoked the public command against isolated source and target databases, leaving the full composition unobserved.
 
@@ -1336,3 +1325,17 @@ The step uses `python -m pytest -vv` so the CI log records each selected node. T
 **Closure statement:** invariant — every previously observed regression witness from the old SQLite transaction-policy failure is selected explicitly in the checked-in focused backend gate. Quantification universe — the four named route test IDs and three pre-existing focused test files. Denomination check — exact-head workflow passed the focused step, complete SQLite suite, and PostgreSQL migration job. E/V2 is complete.
 
 **Remaining concordance work:** F1–F5 and G/R1 remain outstanding. G/R2's V3, V1 and B2 overlaps are complete; D2 remains coupled to F2 and is not considered done until the generated graph artifacts are refreshed and verified. The outer PR #676 remains open and draft as delivery to `main`.
+
+
+### 2026-12-24 — F1: repair PR description repository links
+
+**Two-question reflex:**
+
+1. **(a) Generalized contract failure:** a repository-relative document path copied into a PR-description Markdown link can resolve relative to the GitHub host rather than the intended repository. The correct representation at this boundary is a canonical, fully qualified repository URL. Pinning the URL to a commit also makes the referenced operator procedure and worklog immutable for the life of this review record. This is a metadata-boundary contract, not a production-code defect, so no GDC is inferred.
+2. **(b) Operational lapse:** the PR description was authored with relative link targets even though the review expressly required full repository URLs. The rendered destination was not checked in the actual PR context.
+
+**Correction:** updated the live [PR #676](https://github.com/KodBena/LengYue/pull/676) description in place. Both operator-guide occurrences now target `https://github.com/KodBena/LengYue/blob/6f0b74c4f6d58ef3aa48e20b51bc21b60d77244f/docs/backup-restore.md`; the worklog link now targets `https://github.com/KodBena/LengYue/blob/6f0b74c4f6d58ef3aa48e20b51bc21b60d77244f/docs/worklog/2026-12-21-backup-restore-626.md`. The chosen ref is the then-current immutable feature-branch HEAD, not a moving branch name.
+
+**Closure statement:** invariant — every repository document link in the PR description resolves to a fully qualified repository-and-commit URL. Quantification universe — the two operator-guide links and one worklog link cited by the concordance. Denomination check — all three link occurrences were replaced and re-read from the updated PR description; the two distinct destinations include the correct owner, repository, commit, and path. F1 is complete.
+
+**Scope boundary:** no workflow, source, operator guide, worklog historical entry, or unrelated PR description content was changed. F2/D2, F3, F4, F5 and G/R1 remain separate.
