@@ -4,8 +4,8 @@
  * Shared chrome classes consumed by multiple SFCs — the rules that
  * used to live in App.vue's unscoped <style> block while styling
  * other components (SettingsPane's disclosure sections and registry
- * containers, ForestDirectory's deck selector, ReviewSessionPanel's
- * visits-override row and action buttons, the dark-input family used
+ * containers, ForestDirectory's action buttons, ReviewSessionPanel's
+ * action buttons, and the dark-input family used
  * across the editors and modals, KeybindingsView's tab padding and
  * sub-headers). Relocated 2026-06-11 (work-status item
  * app-vue-style-and-wiring-extraction) so style ownership is explicit
@@ -19,8 +19,7 @@
  * file is a pure relocation, not a restyle.
  *
  * Several of these classes are ALSO declared by scoped component
- * styles (ForestDirectory's .deck-selector-box / .deck-dropdown /
- * .action-btn-large, ReviewSessionPanel's .visits-override-row,
+ * styles (ForestDirectory's .action-btn-large,
  * AnalysisControls' .tab-padding / .toolbar-btn-sm, the per-editor
  * .dark-input variants). Those scoped declarations compose with —
  * and, at equal property, win over — these globals exactly as they
@@ -60,10 +59,6 @@
 .settings-section > summary > .toolbar-btn-sm { margin-left: var(--space-tight); }
 .settings-section > summary:hover > h3 { color: var(--text-0); }
 
-.deck-selector-box { background: var(--surface-2); padding: var(--space-tight); border-radius: var(--radius-default); border: 1px solid var(--surface-3); margin-bottom: var(--space-loose); text-align: left; }
-.deck-selector-box label { font-size: var(--text-emphasis); color: var(--text-0); display: block; margin-bottom: var(--space-tight); }
-.deck-dropdown { width: 100%; padding: var(--space-tight); font-size: var(--text-emphasis); margin-bottom: var(--space-tight); background: var(--surface-0); color: var(--text-0); border: 1px solid var(--border-2); border-radius: var(--radius-default); outline: none; }
-.deck-dropdown:focus { border-color: var(--accent-primary); }
 
 .action-btn-large {
 	background: var(--accent-primary);
@@ -101,35 +96,9 @@
    narrowing to touch it too was out of this pass's charter. */
 .registry-container { margin-top: 0; background: var(--surface-2); border: 1px solid var(--surface-3); border-radius: var(--radius-default); flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden; }
 
-/* Visits override row in the SR tab during an active review */
-.visits-override-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-tight);
-  padding: var(--space-tight) var(--space-tight);
-  background: var(--surface-2);
-  border: 1px solid var(--surface-3);
-  border-radius: var(--radius-default);
-  margin-bottom: var(--space-tight);
-  text-align: left;
-}
-.visits-override-row label {
-  font-size: var(--text-emphasis);
-  color: var(--text-0);
-  text-transform: uppercase;
-}
 .dark-input {
   background: var(--surface-0);
   border: 1px solid var(--border-2);
   color: var(--text-0);
   font-size: var(--text-emphasis);
 }
-.visits-input {
-  width: 100px;
-  padding: var(--space-tight) var(--space-tight);
-  font-family: var(--font-mono);
-  outline: none;
-  border-radius: var(--radius-default);
-}
-.visits-input:focus { border-color: var(--accent-primary); }
