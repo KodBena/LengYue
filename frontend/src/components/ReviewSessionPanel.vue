@@ -422,9 +422,10 @@ async function handleCardMetadataPatch(patch: CardMetadataPatch): Promise<void> 
   border-radius: var(--radius-default);
 }
 .moves-made { margin-bottom: var(--space-tight); }
-.visits-override-row { display: flex; align-items: center; gap: var(--space-tight); margin-bottom: var(--space-tight); }
-.visits-override-row label { font-size: var(--text-body); color: var(--text-0); white-space: nowrap; }
-.visits-input { width: 100%; }
+.visits-override-row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-tight); padding: var(--space-tight) var(--space-tight); background: var(--surface-2); border: 1px solid var(--surface-3); border-radius: var(--radius-default); margin-bottom: var(--space-tight); text-align: left; }
+.visits-override-row label { font-size: var(--text-body); color: var(--text-0); text-transform: uppercase; white-space: nowrap; }
+.visits-input { width: 100%; padding: var(--space-tight) var(--space-tight); font-family: var(--font-mono); outline: none; border-radius: var(--radius-default); }
+.visits-input:focus { border-color: var(--accent-primary); }
 .advance-btn { margin-bottom: var(--space-tight); margin-top: var(--space-tight); }
 /* End-session affordance — de-emphasised against Skip/Next so the
    user doesn't accidentally end mid-card. Inherits the
