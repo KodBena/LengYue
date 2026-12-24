@@ -1,4 +1,4 @@
-name: doc-graph F2 materialization
+name: doc-graph F2 exact-head freshness check
 
 on:
   push:
@@ -6,87 +6,22 @@ on:
       - ops/626-docgraph-f2-materialization
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
-  generate:
+  verify:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: 85658a2c1879e8635589c74f174524ab603d26aa
+          ref: 7d27e9d3c3cc585368ff999a190e0387a67c2e8f
           fetch-depth: 0
-
-      - name: Audit new backend Python source headers for F3
-        run: |
-          python - <<'PY'
-          import ast
-          import subprocess
-          from pathlib import Path
-
-          base = subprocess.run(
-              ["git", "merge-base", "origin/main", "HEAD"],
-              check=True, capture_output=True, text=True,
-          ).stdout.strip()
-          added = subprocess.run(
-              ["git", "diff", "--name-only", "--diff-filter=A", f"{base}...HEAD", "--", "backend"],
-              check=True, capture_output=True, text=True,
-          ).stdout.splitlines()
-          files = [
-              path for path in added
-              if path.endswith(".py")
-              and not path.startswith("backend/qeubo/")
-              and not path.startswith("backend/alembic/versions/")
-              and Path(path).name != "__init__.py"
-          ]
-          missing = []
-          for name in files:
-              source = Path(name).read_text(encoding="utf-8")
-              try:
-                  module = ast.parse(source, filename=name)
-                  doc = ast.get_docstring(module, clean=False) or ""
-              except SyntaxError as exc:
-                  missing.append((name, f"syntax-error: {exc}"))
-                  continue
-              expected = name.removeprefix("backend/")
-              first = next((line.strip() for line in doc.splitlines() if line.strip()), "")
-              has_path = first == expected
-              has_license = "License: Public Domain (The Unlicense)" in doc
-              if not has_path or not has_license:
-                  missing.append((name, f"path={has_path}, license={has_license}, first={first!r}"))
-          print(f"F3 audit: {len(files)} new non-exempt Python source files")
-          print(f"F3 missing/inaccurate headers: {len(missing)}")
-          for name, reason in missing:
-              print(f"  {name}: {reason}")
-          PY
 
       - name: Install Graphviz
         run: |
           sudo apt-get update
           sudo apt-get install --yes graphviz
 
-      - name: Regenerate documentation graph
-        run: node tools/doc-graph/generate.mjs
-
-      - name: Commit generated projections on isolated runner branch
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add docs/doc-graph.json docs/doc-graph.md docs/doc-graph-report.md
-          if git diff --cached --quiet; then
-            echo "Generated projections are already current."
-            exit 0
-          fi
-          git commit -m "docs(doc-graph): regenerate F2 graph projections"
-          git push origin HEAD:refs/heads/ops/626-docgraph-f2-postworklog-output
-
-      - name: Upload committed graph projections
-        uses: actions/upload-artifact@v4
-        with:
-          name: doc-graph-f2-projections
-          if-no-files-found: error
-          path: |
-            docs/doc-graph.json
-            docs/doc-graph.md
-            docs/doc-graph-report.md
+      - name: Verify generated graph freshness at exact artifact HEAD
+        run: node tools/doc-graph/generate.mjs --check
