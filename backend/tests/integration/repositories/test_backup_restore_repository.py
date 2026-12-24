@@ -883,7 +883,10 @@ async def test_restore_batches_all_card_library_tag_and_position_persistence(
         if statement.lstrip().startswith("select")
         and " from tag " in statement
     ]
-    assert len(tag_selects) == 1
+    # Tag IDs are returned by the conflict-safe upsert itself. A follow-up
+    # SELECT would be both an extra query and unsafe for a repeatable-read
+    # snapshot when a concurrent transaction wins the unique-name conflict.
+    assert tag_selects == []
 
     # Verify RETURNING rows were correlated by stable identities, not order.
     restored_games = {
