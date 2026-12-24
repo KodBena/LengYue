@@ -18,6 +18,49 @@ jobs:
           ref: b2ffc30b14e6d5b43dc8961102135d4ac8aa8732
           fetch-depth: 0
 
+      - name: Audit new backend Python source headers for F3
+        run: |
+          python - <<'PY'
+          import ast
+          import subprocess
+          from pathlib import Path
+
+          base = subprocess.run(
+              ["git", "merge-base", "origin/main", "HEAD"],
+              check=True, capture_output=True, text=True,
+          ).stdout.strip()
+          added = subprocess.run(
+              ["git", "diff", "--name-only", "--diff-filter=A", f"{base}...HEAD", "--", "backend"],
+              check=True, capture_output=True, text=True,
+          ).stdout.splitlines()
+          files = [
+              path for path in added
+              if path.endswith(".py")
+              and not path.startswith("backend/qeubo/")
+              and not path.startswith("backend/alembic/versions/")
+              and Path(path).name != "__init__.py"
+          ]
+          missing = []
+          for name in files:
+              source = Path(name).read_text(encoding="utf-8")
+              try:
+                  module = ast.parse(source, filename=name)
+                  doc = ast.get_docstring(module, clean=False) or ""
+              except SyntaxError as exc:
+                  missing.append((name, f"syntax-error: {exc}"))
+                  continue
+              expected = name.removeprefix("backend/")
+              first = next((line.strip() for line in doc.splitlines() if line.strip()), "")
+              has_path = first == expected
+              has_license = "License: Public Domain (The Unlicense)" in doc
+              if not has_path or not has_license:
+                  missing.append((name, f"path={has_path}, license={has_license}, first={first!r}"))
+          print(f"F3 audit: {len(files)} new non-exempt Python source files")
+          print(f"F3 missing/inaccurate headers: {len(missing)}")
+          for name, reason in missing:
+              print(f"  {name}: {reason}")
+          PY
+
       - name: Install Graphviz
         run: |
           sudo apt-get update
