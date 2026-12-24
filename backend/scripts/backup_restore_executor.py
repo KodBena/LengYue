@@ -36,6 +36,7 @@ from domain.backup_restore import (
 from repositories.backup_export_repository import schema_identity
 from repositories.backup_restore_roots import (
     LibraryRestoreCardMode,
+    LibraryRootRestorePlan,
     LibraryRootRestorePolicy,
     PreserveExistingCards,
     ReplaceCardsFromArchive,
@@ -44,7 +45,10 @@ from repositories.backup_restore_roots import (
     preflight_archived_library_roots,
     preflight_existing_library_roots,
 )
-from repositories.backup_restore_transaction import restore_transaction
+from repositories.backup_restore_transaction import (
+    RestoreTransactionSession,
+    run_restore_transaction,
+)
 from repositories.backup_restore_cards import restore_cards
 from repositories.backup_restore_library import restore_library
 from repositories.backup_restore_workspace import restore_workspace
@@ -270,84 +274,96 @@ async def restore_archive(
                 "refusing an unverifiable restore"
             )
 
+        async def apply_restore(
+            restore_session: RestoreTransactionSession,
+        ) -> tuple[
+            LibraryRootRestorePlan | None,
+            LibraryRootRestorePlan | None,
+        ]:
+            attempt_card_root_plan = card_root_plan
+            library_root_plan: LibraryRootRestorePlan | None = None
+
+            user_id = await user_id_for_username(restore_session, username)
+            target_schema = await schema_identity(restore_session)
+            if target_schema.model_dump() != manifest.backend_schema.model_dump():
+                raise ValueError(
+                    "backend schema revision mismatch: archive has "
+                    f"{manifest.backend_schema.model_dump()}, target has "
+                    f"{target_schema.model_dump()}. Restore into a database "
+                    "prepared by the matching checkout; this command never migrates."
+                )
+
+            if card_unit is not None and attempt_card_root_plan is None:
+                attempt_card_root_plan = await preflight_archived_library_roots(
+                    restore_session, user_id, archive_units,
+                    policy=library_root_policy,
+                )
+            # Replace Library first when Cards are also selected. Cards then
+            # bind directly to the new stable identity map; no intermediate
+            # NULL source relationship is persisted.
+            if library_unit is not None:
+                card_mode: LibraryRestoreCardMode
+                if card_unit is not None:
+                    card_mode = ReplaceCardsFromArchive()
+                else:
+                    library_root_plan = await preflight_existing_library_roots(
+                        restore_session, user_id, archive_units,
+                        policy=library_root_policy,
+                    )
+                    card_mode = PreserveExistingCards(library_root_plan)
+                await restore_library(
+                    restore_session, user_id, archive_units,
+                    card_mode=card_mode,
+                )
+            if card_unit is not None:
+                if attempt_card_root_plan is None:
+                    raise ValueError(
+                        "Cards restore has no Library-root preflight plan"
+                    )
+                await restore_cards(
+                    restore_session, user_id, archive_units,
+                    library_root_plan=attempt_card_root_plan,
+                )
+            if workspace_unit is not None:
+                await restore_workspace(
+                    restore_session, user_id, archive_units,
+                )
+            if analysis_unit is not None:
+                await restore_analysis(
+                    restore_session, user_id, archive_units, archive.read,
+                )
+            return attempt_card_root_plan, library_root_plan
+
         database = Database.from_uri(config.DATABASE_URI)
         try:
-            async with database.session() as session:
-                async with restore_transaction(session) as restore_session:
-                    user_id = await user_id_for_username(restore_session, username)
-                    target_schema = await schema_identity(restore_session)
-                    if target_schema.model_dump() != manifest.backend_schema.model_dump():
-                        raise ValueError(
-                            "backend schema revision mismatch: archive has "
-                            f"{manifest.backend_schema.model_dump()}, target has "
-                            f"{target_schema.model_dump()}. Restore into a database "
-                            "prepared by the matching checkout; this command never migrates."
-                        )
-
-                    if card_unit is not None and card_root_plan is None:
-                        card_root_plan = await preflight_archived_library_roots(
-                            restore_session, user_id, archive_units,
-                            policy=library_root_policy,
-                        )
-                    library_root_plan = None
-                    # Replace Library first when Cards are also selected. Cards
-                    # then bind directly to the new stable identity map; no
-                    # intermediate NULL source relationship is persisted.
-                    if library_unit is not None:
-                        card_mode: LibraryRestoreCardMode
-                        if card_unit is not None:
-                            card_mode = ReplaceCardsFromArchive()
-                        else:
-                            library_root_plan = await preflight_existing_library_roots(
-                                restore_session, user_id, archive_units,
-                                policy=library_root_policy,
-                            )
-                            card_mode = PreserveExistingCards(library_root_plan)
-                        await restore_library(
-                            restore_session, user_id, archive_units,
-                            card_mode=card_mode,
-                        )
-                    if card_unit is not None:
-                        if card_root_plan is None:
-                            raise ValueError(
-                                "Cards restore has no Library-root preflight plan"
-                            )
-                        await restore_cards(
-                            restore_session, user_id, archive_units,
-                            library_root_plan=card_root_plan,
-                        )
-                    if workspace_unit is not None:
-                        await restore_workspace(
-                            restore_session, user_id, archive_units,
-                        )
-                    if analysis_unit is not None:
-                        await restore_analysis(
-                            restore_session, user_id, archive_units, archive.read,
-                        )
-            print(
-                "Restored units transactionally: "
-                + ", ".join(sorted(selected))
+            card_root_plan, library_root_plan = await run_restore_transaction(
+                database, apply_restore,
             )
-            print(f"Target tenant: {username!r}")
-            permitted_detachments = (
-                card_root_plan.permitted_detachments
-                if card_root_plan is not None
-                else (
-                    library_root_plan.permitted_detachments
-                    if library_root_plan is not None
-                    else ()
-                )
-            )
-            if permitted_detachments:
-                samples = [
-                    f"{item.card_public_id} -> {item.client_game_id}"
-                    for item in permitted_detachments[:10]
-                ]
-                print(
-                    "WARNING: explicitly detached "
-                    f"{len(permitted_detachments)} card Library root(s) "
-                    "under --allow-detached-library-roots; "
-                    f"sample card -> game identities: {samples}"
-                )
         finally:
             await database.dispose()
+
+        print(
+            "Restored units transactionally: "
+            + ", ".join(sorted(selected))
+        )
+        print(f"Target tenant: {username!r}")
+        permitted_detachments = (
+            card_root_plan.permitted_detachments
+            if card_root_plan is not None
+            else (
+                library_root_plan.permitted_detachments
+                if library_root_plan is not None
+                else ()
+            )
+        )
+        if permitted_detachments:
+            samples = [
+                f"{item.card_public_id} -> {item.client_game_id}"
+                for item in permitted_detachments[:10]
+            ]
+            print(
+                "WARNING: explicitly detached "
+                f"{len(permitted_detachments)} card Library root(s) "
+                "under --allow-detached-library-roots; "
+                f"sample card -> game identities: {samples}"
+            )
