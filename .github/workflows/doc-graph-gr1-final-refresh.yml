@@ -1,0 +1,40 @@
+name: G/R1 final documentation graph materialization
+
+on:
+  push:
+    branches:
+      - ops/626-docgraph-gr1-final-refresh-2026-12-24
+
+permissions:
+  contents: write
+
+jobs:
+  regenerate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: 42f1f865b19b6c5c3583693f9d36c1f28a5a8909
+          fetch-depth: 0
+
+      - name: Install Graphviz
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes graphviz
+
+      - name: Regenerate documentation graph with full history
+        run: node tools/doc-graph/generate.mjs
+
+      - name: Commit generated projections to the G/R1 branch
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git diff --quiet -- docs/doc-graph.json docs/doc-graph.md docs/doc-graph-report.md; then
+            echo "Documentation graph projections are already fresh."
+            exit 0
+          fi
+          git add docs/doc-graph.json docs/doc-graph.md docs/doc-graph-report.md
+          git commit -m "docs(doc-graph): refresh after G/R1 worklog"
+          git push origin HEAD:refs/heads/perf/626-backup-restore-gr1-batched-persistence
