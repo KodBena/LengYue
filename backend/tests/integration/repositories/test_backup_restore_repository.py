@@ -752,7 +752,6 @@ async def test_restore_batches_all_card_library_tag_and_position_persistence(
     client_game_ids = tuple(uuid4() for _ in range(12))
     existing_card_public_ids = tuple(uuid4() for _ in client_game_ids)
     old_game_ids: dict[UUID, int] = {}
-    existing_card_ids: dict[UUID, int] = {}
     for ordinal, (client_game_id, public_id) in enumerate(
         zip(client_game_ids, existing_card_public_ids, strict=True),
         start=1,
@@ -763,7 +762,7 @@ async def test_restore_batches_all_card_library_tag_and_position_persistence(
             client_game_id=client_game_id,
             display_ordinal=ordinal,
         )
-        existing_card_ids[public_id] = await _seed_card_with_library_root(
+        await _seed_card_with_library_root(
             async_session,
             user_id=user_id,
             public_id=public_id,
@@ -780,10 +779,15 @@ async def test_restore_batches_all_card_library_tag_and_position_persistence(
         )
         for ordinal, client_game_id in enumerate(client_game_ids, start=1)
     ]
-    incoming_cards = [
-        _card_snapshot(
-            public_id=uuid4(),
-            client_game_id=client_game_ids[index % len(client_game_ids)],
+    card_client_ids: dict[UUID, UUID] = {}
+    incoming_cards: list[CardSnapshot] = []
+    for index in range(24):
+        public_id = uuid4()
+        client_game_id = client_game_ids[index % len(client_game_ids)]
+        card_client_ids[public_id] = client_game_id
+        incoming_cards.append(_card_snapshot(
+            public_id=public_id,
+            client_game_id=client_game_id,
             display_ordinal=index + 1,
             position=positions[index % len(positions)],
             tags=(
@@ -791,9 +795,7 @@ async def test_restore_batches_all_card_library_tag_and_position_persistence(
                 "shared-tag",
                 f"card-tag-{index % 4}",
             ),
-        )
-        for index in range(24)
-    ]
+        ))
     validated_archive = _validated_cards_and_library(
         incoming_cards, incoming_library,
     )
@@ -894,14 +896,10 @@ async def test_restore_batches_all_card_library_tag_and_position_persistence(
         )
     }
     assert set(restored_games) == set(client_game_ids)
-    for public_id, client_game_id in zip(
-        (item.public_id for item in incoming_cards),
-        (item.source.client_game_id for item in incoming_cards),
-        strict=True,
-    ):
-        assert await _source_state(async_session, public_id) == (
+    for item in incoming_cards:
+        assert await _source_state(async_session, item.public_id) == (
             None,
-            restored_games[client_game_id],
+            restored_games[card_client_ids[item.public_id]],
         )
 
     restored_tag_pairs = (
@@ -936,4 +934,5 @@ async def test_restore_batches_all_card_library_tag_and_position_persistence(
         row.public_id: row.canonical_content for row in restored_position_rows
     }
     for item in incoming_cards:
+        assert item.position is not None
         assert contents_by_public_id[item.public_id] == item.position.canonical_content
