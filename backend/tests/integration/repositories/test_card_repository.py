@@ -34,7 +34,7 @@ from itertools import count
 from uuid import uuid4
 
 import pytest
-from sqlalchemy import delete, insert, select
+from sqlalchemy import delete, event, insert, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 # Per-user-id-enumeration design: see test_stats_repository.py's
@@ -573,6 +573,48 @@ async def test_attach_tags_creates_missing_tags_and_links(async_session):
         .where(card_tag.c.card_id == cid)
     )).fetchall()
     assert {r.name for r in rows} == {"attack", "opening"}
+
+
+async def test_attach_tags_does_not_update_existing_global_tag_rows(
+    async_session: AsyncSession,
+) -> None:
+    await _seed_user(async_session, user_id=ALICE)
+    position_id = await _seed_position(async_session, content="(;FF[4]C[A])")
+    card_id = await _seed_card(
+        async_session, user_id=ALICE, position_id=position_id,
+    )
+    await async_session.execute(insert(tag).values(name="attack"))
+
+    statements: list[str] = []
+
+    def capture_statement(
+        _connection: object,
+        _cursor: object,
+        statement: str,
+        _parameters: object,
+        _context: object,
+        _executemany: bool,
+    ) -> None:
+        statements.append(statement)
+
+    engine = async_session.get_bind()
+    event.listen(engine, "before_cursor_execute", capture_statement)
+    try:
+        await CardRepository(async_session).attach_tags(
+            card_id, ["attack", "opening"],
+        )
+    finally:
+        event.remove(engine, "before_cursor_execute", capture_statement)
+
+    tag_inserts = [
+        statement.lower()
+        for statement in statements
+        if statement.lstrip().lower().startswith("insert into tag")
+    ]
+    assert len(tag_inserts) == 1
+    assert "on conflict" in tag_inserts[0]
+    assert "do nothing" in tag_inserts[0]
+    assert "do update" not in tag_inserts[0]
 
 
 async def test_attach_tags_reuses_existing_tag_rows(async_session):
