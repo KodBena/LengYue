@@ -1,4 +1,6 @@
-"""Bounded value pages for SQLite IN predicates.
+"""repositories/sqlite_parameter_pages.py
+
+Bounded value pages for SQLite IN predicates.
 
 SQLite builds commonly retain the historical 999-variable ceiling. A 900-value
 page leaves room for other predicates in the same statement while keeping the
