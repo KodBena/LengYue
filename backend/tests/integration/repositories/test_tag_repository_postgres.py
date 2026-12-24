@@ -6,12 +6,13 @@ License: Public Domain (The Unlicense)
 """
 from __future__ import annotations
 
+import asyncio
 import os
 from collections.abc import Mapping
 from uuid import uuid4
 
 import pytest
-from sqlalchemy import select, text
+from sqlalchemy import event, insert, select, text
 from sqlalchemy.engine.url import make_url
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
@@ -63,6 +64,60 @@ async def test_repeatable_read_restore_replays_after_concurrent_tag_creation() -
         )
         async with database.engine.begin() as connection:
             await connection.run_sync(lambda sync_connection: tag.create(sync_connection))
+
+        # Ordinary READ COMMITTED attachment must resolve a concurrent
+        # winner without updating the global tag row. Hold the writer's
+        # uncommitted unique insert until the reader's INSERT reaches PostgreSQL.
+        ordinary_tag_name = f"ordinary-race-{uuid4().hex}"
+        writer_session = database.session_factory()
+        reader_session = database.session_factory()
+        insert_started = asyncio.Event()
+
+        def signal_reader_insert(
+            _connection: object,
+            _cursor: object,
+            statement: str,
+            _parameters: object,
+            _context: object,
+            _executemany: bool,
+        ) -> None:
+            normalized = statement.lower().replace('"', "")
+            if normalized.lstrip().startswith("insert into tag"):
+                insert_started.set()
+
+        try:
+            await writer_session.begin()
+            await writer_session.execute(
+                insert(tag).values(name=ordinary_tag_name)
+            )
+            await reader_session.begin()
+            event.listen(
+                database.engine.sync_engine,
+                "before_cursor_execute",
+                signal_reader_insert,
+            )
+            reader_task = asyncio.create_task(
+                get_or_create_tag_ids(reader_session, (ordinary_tag_name,))
+            )
+            await asyncio.wait_for(insert_started.wait(), timeout=10)
+            await writer_session.commit()
+            ordinary_resolved = await reader_task
+            assert ordinary_tag_name in ordinary_resolved
+            assert await reader_session.scalar(
+                select(tag.c.id).where(tag.c.name == ordinary_tag_name)
+            ) == ordinary_resolved[ordinary_tag_name]
+        finally:
+            event.remove(
+                database.engine.sync_engine,
+                "before_cursor_execute",
+                signal_reader_insert,
+            )
+            if reader_session.in_transaction():
+                await reader_session.rollback()
+            if writer_session.in_transaction():
+                await writer_session.rollback()
+            await reader_session.close()
+            await writer_session.close()
 
         tag_name = f"snapshot-race-{uuid4().hex}"
         attempts = 0
