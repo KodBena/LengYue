@@ -866,7 +866,7 @@ async def test_restore_batches_all_card_library_tag_and_position_persistence(
                 def count_insert(rows: tuple[tuple[str, bool], ...], table_name: str) -> int:
                     return sum(
                         1 for statement, _ in rows
-                        if statement.lstrip().startswith(f"insert into {table_name}")
+                        if statement.lstrip().startswith(f"insert into {table_name} (")
                     )
 
                 def count_update(rows: tuple[tuple[str, bool], ...], table_name: str) -> int:
@@ -882,12 +882,7 @@ async def test_restore_batches_all_card_library_tag_and_position_persistence(
                 assert count_update(library_statements, "card_source") == 1
 
                 assert count_insert(card_statements, "normalized_position") == 1
-                # SQLite's insert-many-values RETURNING path pages by parameter
-                # budget. Require each page to carry at least eight Cards on
-                # average; this permits dialect paging but rejects N per-row
-                # executions.
-                card_insert_pages = count_insert(card_statements, "card")
-                assert 0 < card_insert_pages <= (len(incoming_cards) + 7) // 8
+                assert count_insert(card_statements, "card") == 1
                 assert count_insert(card_statements, "card_source") == 1
                 assert count_insert(card_statements, "tag") == 1
                 assert count_insert(card_statements, "card_tag") == 1
