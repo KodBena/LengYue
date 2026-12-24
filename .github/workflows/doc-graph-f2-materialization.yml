@@ -15,6 +15,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
+          ref: b2ffc30b14e6d5b43dc8961102135d4ac8aa8732
           fetch-depth: 0
 
       - name: Install Graphviz
@@ -35,7 +36,7 @@ jobs:
             exit 0
           fi
           git commit -m "docs(doc-graph): regenerate F2 graph projections"
-          git push origin HEAD:refs/heads/ops/626-docgraph-f2-materialization
+          git push origin HEAD:refs/heads/ops/626-docgraph-f2-exact-output
 
       - name: Upload committed graph projections
         uses: actions/upload-artifact@v4
