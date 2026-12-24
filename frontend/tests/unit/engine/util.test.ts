@@ -339,6 +339,10 @@ describe('resolveGameTabMetadata', () => {
 
   it('omits absent and whitespace-only metadata rather than manufacturing labels', () => {
     const board = createInitialBoard();
+    // Fresh boards author valid KM/RU defaults. Remove them here because this
+    // case specifically witnesses omission when those SGF fields are absent.
+    delete board.nodes[board.rootNodeId].properties['KM'];
+    delete board.nodes[board.rootNodeId].properties['RU'];
     Object.assign(board.nodes[board.rootNodeId].properties, {
       PB: ['   '],
       PW: ['Cho'],

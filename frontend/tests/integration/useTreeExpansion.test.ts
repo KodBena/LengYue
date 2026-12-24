@@ -9,6 +9,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import type { GameNode, NodeId } from '../../src/types';
+import { getPath } from '../../src/engine/navigator';
 import { useTreeExpansion } from '../../src/composables/forest/useTreeExpansion';
 
 function nodeId(value: string): NodeId {
@@ -74,12 +75,25 @@ describe('useTreeExpansion', () => {
     expansion.ensureVisible(nodes, nodeId('path-leaf'));
 
     // A partly open fork is completed by the explicit user toggle.
-    expansion.toggle(nodes, nodeId('branch-a'));
+    const expanded = expansion.toggle(
+      nodes,
+      nodeId('branch-a'),
+      getPath(nodes, nodeId('path-leaf')),
+    );
+    expect(expanded).toEqual({ kind: 'expanded' });
     expect(expansion.isBranchExpanded(nodes, nodeId('branch-a'))).toBe(true);
     expect(expansion.isBranchRevealed(nodeId('branch-a'), nodeId('branch-path'))).toBe(true);
     expect(expansion.isBranchRevealed(nodeId('branch-a'), nodeId('branch-other'))).toBe(true);
 
-    expansion.toggle(nodes, nodeId('branch-a'));
+    const collapsed = expansion.toggle(
+      nodes,
+      nodeId('branch-a'),
+      getPath(nodes, nodeId('path-leaf')),
+    );
+    expect(collapsed).toEqual({
+      kind: 'collapsed',
+      cursor: { kind: 'relocated-to-fork', nodeId: nodeId('branch-a') },
+    });
     expect(expansion.isBranchExpanded(nodes, nodeId('branch-a'))).toBe(false);
     expect(expansion.isBranchRevealed(nodeId('branch-a'), nodeId('branch-path'))).toBe(false);
     expect(expansion.isBranchRevealed(nodeId('branch-a'), nodeId('branch-other'))).toBe(false);
@@ -90,10 +104,73 @@ describe('useTreeExpansion', () => {
     expect(expansion.isBranchRevealed(nodeId('branch-a'), nodeId('branch-other'))).toBe(false);
   });
 
+  it('preserves a cursor whose path leaves the collapsed fork through its mainline child', () => {
+    const nodes = makeNodes();
+    const expansion = useTreeExpansion();
+
+    const expanded = expansion.toggle(
+      nodes,
+      nodeId('branch-a'),
+      getPath(nodes, nodeId('branch-main')),
+    );
+    expect(expanded).toEqual({ kind: 'expanded' });
+
+    const collapsed = expansion.toggle(
+      nodes,
+      nodeId('branch-a'),
+      getPath(nodes, nodeId('branch-main')),
+    );
+    expect(collapsed).toEqual({
+      kind: 'collapsed',
+      cursor: { kind: 'preserved' },
+    });
+    expect(expansion.isBranchExpanded(nodes, nodeId('branch-a'))).toBe(false);
+  });
+
+  it('preserves a cursor whose path is outside the collapsed fork', () => {
+    const nodes = makeNodes();
+    const expansion = useTreeExpansion();
+    const currentPath = getPath(nodes, nodeId('main-leaf'));
+
+    expect(expansion.toggle(nodes, nodeId('branch-a'), currentPath)).toEqual({
+      kind: 'expanded',
+    });
+    expect(expansion.toggle(nodes, nodeId('branch-a'), currentPath)).toEqual({
+      kind: 'collapsed',
+      cursor: { kind: 'preserved' },
+    });
+    expect(expansion.isBranchExpanded(nodes, nodeId('branch-a'))).toBe(false);
+  });
+
+  it('preserves a cursor positioned on the fork being collapsed', () => {
+    const nodes = makeNodes();
+    const expansion = useTreeExpansion();
+    const currentPath = getPath(nodes, nodeId('branch-a'));
+
+    expect(expansion.toggle(nodes, nodeId('branch-a'), currentPath)).toEqual({
+      kind: 'expanded',
+    });
+    expect(expansion.toggle(nodes, nodeId('branch-a'), currentPath)).toEqual({
+      kind: 'collapsed',
+      cursor: { kind: 'preserved' },
+    });
+    expect(expansion.isBranchExpanded(nodes, nodeId('branch-a'))).toBe(false);
+  });
+
+  it('reports a typed no-op when the target is not a fork', () => {
+    const nodes = makeNodes();
+    const expansion = useTreeExpansion();
+
+    expect(expansion.toggle(nodes, nodeId('main'), null)).toEqual({
+      kind: 'no-op',
+      reason: 'not-a-fork',
+    });
+  });
+
   it('rebuilds only the toggled fork set from its current graph children', () => {
     const nodes = makeNodes();
     const expansion = useTreeExpansion();
-    expansion.toggle(nodes, nodeId('branch-a'));
+    expansion.toggle(nodes, nodeId('branch-a'), null);
 
     const replacementNode = makeNode('branch-new', 'branch-a');
     const changedNodes: Record<NodeId, GameNode> = {
@@ -107,7 +184,7 @@ describe('useTreeExpansion', () => {
 
     // The old branch-other edge is no longer in the graph. The aggregate
     // expand action must retain current children and discard that stale id.
-    expansion.toggle(changedNodes, nodeId('branch-a'));
+    expansion.toggle(changedNodes, nodeId('branch-a'), null);
     expect(expansion.isBranchRevealed(nodeId('branch-a'), nodeId('branch-path'))).toBe(true);
     expect(expansion.isBranchRevealed(nodeId('branch-a'), nodeId('branch-new'))).toBe(true);
     expect(expansion.isBranchRevealed(nodeId('branch-a'), nodeId('branch-other'))).toBe(false);
@@ -128,14 +205,14 @@ describe('useTreeExpansion', () => {
     for (const item of all) nodes[item.id] = item;
 
     const expansion = useTreeExpansion();
-    expansion.toggle(nodes, nodeId('a:b'));
+    expansion.toggle(nodes, nodeId('a:b'), null);
 
     expect(expansion.isBranchRevealed(nodeId('a:b'), nodeId('c'))).toBe(true);
     expect(expansion.isBranchRevealed(nodeId('a'), nodeId('b:c'))).toBe(false);
     expect(expansion.isBranchExpanded(nodes, nodeId('a:b'))).toBe(true);
     expect(expansion.isBranchExpanded(nodes, nodeId('a'))).toBe(false);
 
-    expansion.toggle(nodes, nodeId('a'));
+    expansion.toggle(nodes, nodeId('a'), null);
     expect(expansion.isBranchRevealed(nodeId('a'), nodeId('b:c'))).toBe(true);
   });
 });

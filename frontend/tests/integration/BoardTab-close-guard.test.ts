@@ -36,7 +36,7 @@ import { addBoard, resetWorkspace, store } from '../../src/store';
 import { i18n } from '../../src/i18n';
 import BoardTab from '../../src/components/board/BoardTab.vue';
 import { installRenderEnvStubs, removeRenderEnvStubs } from './render-count/jsdom-stubs';
-import type { BoardState } from '../../src/types';
+import type { BoardId, BoardState } from '../../src/types';
 
 const NAMED_GAME_SGF = '(;FF[4]GM[1]SZ[19]GN[Kobayashi vs Cho]PB[Kobayashi]BR[9p]PW[Cho]WR[9p]EV[Kisei]DT[2006-07-14]RE[B+R]KM[6.5]RU[Japanese];B[pd])';
 const BLANK_SGF = '(;FF[4]GM[1]SZ[19])';
@@ -189,8 +189,13 @@ describe('BoardTab — keyboard-operable selection + accessible naming (ADR-0019
 
   it('releases this tab instance\'s hover lease before unmount, even without mouseleave', async () => {
     const board = loadBoardIntoStore(BLANK_SGF);
+    const released: Array<[BoardId, symbol]> = [];
     wrapper = mount(BoardTab, {
-      props: { state: board, isActive: false },
+      props: {
+        state: board,
+        isActive: false,
+        onHoverLeave: (id, ownerToken) => released.push([id, ownerToken]),
+      },
       global: { plugins: [i18n] },
     });
     await wrapper.find('.thumb-container').trigger('mouseenter');
@@ -201,7 +206,9 @@ describe('BoardTab — keyboard-operable selection + accessible naming (ADR-0019
 
     const mounted = wrapper;
     mounted.unmount();
-    expect(mounted.emitted('hover-leave')).toEqual([entered]);
+    // Vue Test Utils drops a component wrapper's emitted-event recorder on
+    // unmount. Observe the actual event through the parent listener instead.
+    expect(released).toEqual([[board.id, entered?.[1] as symbol]]);
     wrapper = null;
   });
 

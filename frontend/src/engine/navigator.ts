@@ -118,6 +118,38 @@ export function navigateTo(state: BoardState, targetNodeId: NodeId): void {
 }
 
 /**
+ * Outcome of relocating a cursor to a fork's mainline position.
+ * Missing nodes and non-forks are explicit refusals, not accidental
+ * navigation into another board's NodeId namespace.
+ */
+export type MainlineForkNavigationResult =
+  | { readonly kind: 'relocated'; readonly forkNodeId: NodeId }
+  | { readonly kind: 'missing-node'; readonly forkNodeId: NodeId }
+  | { readonly kind: 'not-a-fork'; readonly forkNodeId: NodeId };
+
+/**
+ * Relocate to a fork and select its mainline continuation as one engine
+ * operation. navigateTo updates ancestor selections, but deliberately
+ * leaves the destination node's own activeChildIndex alone; doing both here
+ * closes the collapse -> Next/End -> hidden-variation re-open sequence.
+ *
+ * The supplied BoardState is the ownership boundary. Callers must select it
+ * by BoardId before invoking this operation; NodeIds are board-local.
+ */
+export function navigateToMainlineAtFork(
+  state: BoardState,
+  forkNodeId: NodeId,
+): MainlineForkNavigationResult {
+  const fork = state.nodes[forkNodeId];
+  if (!fork) return { kind: 'missing-node', forkNodeId };
+  if (fork.children.length < 2) return { kind: 'not-a-fork', forkNodeId };
+
+  fork.activeChildIndex = 0;
+  navigateTo(state, forkNodeId);
+  return { kind: 'relocated', forkNodeId };
+}
+
+/**
  * Walk from `nodeId` upward via `parent` — starting the fork test at
  * `nodeId`'s PARENT, never at `nodeId` itself — to the nearest ANCESTOR
  * with more than one child: the fork `navigateVariation` and

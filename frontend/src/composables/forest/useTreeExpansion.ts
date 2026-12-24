@@ -18,7 +18,17 @@
  * License: Public Domain (The Unlicense)
  */
 import { shallowRef, triggerRef, type ShallowRef } from 'vue';
-import type { GameNodeMap, NodeId } from '../../types';
+import type { GameNodeMap, NodeId, RootToCurrentPath } from '../../types';
+
+export type TreeExpansionToggleResult =
+  | { readonly kind: 'no-op'; readonly reason: 'not-a-fork' }
+  | { readonly kind: 'expanded' }
+  | {
+      readonly kind: 'collapsed';
+      readonly cursor:
+        | { readonly kind: 'preserved' }
+        | { readonly kind: 'relocated-to-fork'; readonly nodeId: NodeId };
+    };
 
 export interface TreeExpansionState {
   /** Variation child identities grouped under their parent node identity. */
@@ -28,11 +38,24 @@ export interface TreeExpansionState {
   /** True only when the parent has variation children and every one is revealed. */
   readonly isBranchExpanded: (nodes: GameNodeMap, parentId: NodeId) => boolean;
   /**
-   * Toggle all variation edges at a branch point as one explicit user action.
-   * The graph is an input because the operation must enumerate the fork's
-   * children; no second child registry is maintained.
+   * Toggle every variation edge at a fork. On collapse, the root-to-current
+   * path determines whether the cursor would be hidden; if it enters through
+   * a non-mainline child, the caller receives a typed relocation to the fork.
+   * A branded RootToCurrentPath prevents confusing the active root-to-leaf
+   * line with the explicitly selected cursor path.
    */
-  readonly toggle: (nodes: GameNodeMap, parentId: NodeId) => void;
+  readonly toggle: (
+    nodes: GameNodeMap,
+    parentId: NodeId,
+    currentPath: RootToCurrentPath | null,
+  ) => TreeExpansionToggleResult;
+  /**
+   * Low-level reset of local reveal state only; it does not inspect or move
+   * the board cursor. It is not a user-facing collapse-all command. Any
+   * future caller that exposes this as an action must accept the selected
+   * RootToCurrentPath and apply the same board-scoped relocation contract
+   * as toggle. There is currently no production call site.
+   */
   readonly collapseAll: () => void;
   /** Reveal only the non-mainline edges along the path to nodeId. */
   readonly ensureVisible: (nodes: GameNodeMap, nodeId: NodeId) => void;
@@ -58,9 +81,15 @@ export function useTreeExpansion(): TreeExpansionState {
     return true;
   };
 
-  const toggle = (nodes: GameNodeMap, parentId: NodeId): void => {
+  const toggle = (
+    nodes: GameNodeMap,
+    parentId: NodeId,
+    currentPath: RootToCurrentPath | null,
+  ): TreeExpansionToggleResult => {
     const children = nodes[parentId]?.children;
-    if (!children || children.length <= 1) return;
+    if (!children || children.length <= 1) {
+      return { kind: 'no-op', reason: 'not-a-fork' };
+    }
 
     const expandedChildren = mutableExpandedBranches.get(parentId);
     let collapse = true;
@@ -72,20 +101,36 @@ export function useTreeExpansion(): TreeExpansionState {
     }
 
     if (collapse) {
+      // Resolve the first edge below this fork on the selected cursor path.
+      // A cursor on the mainline or outside this fork remains visible after
+      // collapse; a cursor entering through any variation edge must move to
+      // the fork itself so the explicit collapse is not undone by ensureVisible.
+      const pathIndex = currentPath?.indexOf(parentId) ?? -1;
+      const childOnPath = pathIndex >= 0 ? currentPath?.[pathIndex + 1] : undefined;
+      const childIndex = childOnPath === undefined ? -1 : children.indexOf(childOnPath);
+
       // Removing the parent entry also discards any stale child ids left by
       // a deleted variation under this same fork.
       mutableExpandedBranches.delete(parentId);
-    } else {
-      // This operation is an explicit user action, so rebuilding only this
-      // fork's set is cheap and also prunes deleted/replaced child ids.
-      const next = new Set<NodeId>();
-      for (let index = 1; index < children.length; index++) {
-        next.add(children[index]);
-      }
-      mutableExpandedBranches.set(parentId, next);
+      triggerRef(expandedBranches);
+
+      return {
+        kind: 'collapsed',
+        cursor: childIndex > 0
+          ? { kind: 'relocated-to-fork', nodeId: parentId }
+          : { kind: 'preserved' },
+      };
     }
 
+    // This operation is an explicit user action, so rebuilding only this
+    // fork's set is cheap and also prunes deleted/replaced child ids.
+    const next = new Set<NodeId>();
+    for (let index = 1; index < children.length; index++) {
+      next.add(children[index]);
+    }
+    mutableExpandedBranches.set(parentId, next);
     triggerRef(expandedBranches);
+    return { kind: 'expanded' };
   };
 
   const collapseAll = (): void => {
