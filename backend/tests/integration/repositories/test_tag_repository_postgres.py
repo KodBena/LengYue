@@ -72,6 +72,7 @@ async def test_repeatable_read_restore_replays_after_concurrent_tag_creation() -
             restore_session: RestoreTransactionSession,
         ) -> Mapping[str, int]:
             nonlocal attempts
+            assert database is not None
             attempts += 1
 
             # This SELECT establishes the PostgreSQL REPEATABLE READ snapshot
