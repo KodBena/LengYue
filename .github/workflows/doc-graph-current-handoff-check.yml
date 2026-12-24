@@ -1,0 +1,27 @@
+name: Current #676 handoff documentation graph check
+
+on:
+  push:
+    branches:
+      - ops/626-docgraph-current-handoff-final-check
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: 5815e56a58d5148adece6e93ba793a343bd82f94
+          fetch-depth: 0
+
+      - name: Install Graphviz
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes graphviz
+
+      - name: Verify graph projections at the current handoff head
+        run: node tools/doc-graph/generate.mjs --check
