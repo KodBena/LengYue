@@ -2,40 +2,39 @@
 
 - **Status:** Active
 - **Date:** 2026-12-24
-- **Branch:** `docs/626-backup-restore-f4-worklog-handoff`
-- **Starting revision:** F3 branch `docs/626-backup-restore-f3-source-file-headers` at `97978a891e9e1428b61b05d938b3a07bdc2be9fa`
-- **Delivery:** feature branch `feat/626-versioned-backup-restore-pr` → `main` (base `cb0e115b63add2b56a3bc933eebe51db534d48e0)); outer [PR #676](https://github.com/KodBena/LengYue/pull/676)
+- **Branch:** `docs/626-backup-restore-f5-generalized-defect-ledger`
+- **Starting revision:** F4 branch `docs/626-backup-restore-f4-worklog-handoff` at `11c5664f715b5899d4e39b866f92089f69023926`
+- **Delivery:** feature branch `feat/626-versioned-backup-restore-pr` → `main` (base `cb0e115b63add2b56a3bc933eebe51db534d48e0`); outer [PR #676](https://github.com/KodBena/LengYue/pull/676)
 - **Issue:** [#626 — Versioned, composable backup/restore for persisted study state](https://github.com/KodBena/LengYue/issues/626)
 
 ## Resume here
 
-**Current handoff (F4, 2026-12-24):** repository `KodBena/LengYue`; current isolated branch `docs/626-backup-restore-f4-worklog-handoff`; starting/base branch `docs/626-backup-restore-f3-source-file-headers` at exact starting revision `97978a891e9e1428b61b05d938b3a07bdc2be9fa`; this branch makes only the F4 worklog handoff correction. The delivery branch remains `feat/626-versioned-backup-restore-pr`, targeting `main` at `cb0e115b63add2b56a3bc933eebe51db534d48e0`; outer [PR #676](https://github.com/KodBena/LengYue/pull/676) is open and draft.
+**Current handoff (F5, 2026-12-24):** repository `KodBena/LengYue`; current isolated branch `docs/626-backup-restore-f5-generalized-defect-ledger`; starting/base branch `docs/626-backup-restore-f4-worklog-handoff` at exact starting revision `11c5664f715b5899d4e39b866f92089f69023926`. The delivery branch remains `feat/626-versioned-backup-restore-pr`, targeting `main` at `cb0e115b63add2b56a3bc933eebe51db534d48e0`; outer [PR #676](https://github.com/KodBena/LengYue/pull/676) is open and draft.
 
-**Latest feature implementation and evidence:**
-- E/V1 is merged through [PR #705](https://github.com/KodBena/LengYue/pull/705); E/V2 through [PR #706](https://github.com/KodBena/LengYue/pull/706) at merge commit `6bf474d072ece1bc918db54a5d666706cb92e03c`; E/V3 is satisfied by the existing backend workflow.
-- F1 is merged through [PR #707](https://github.com/KodBena/LengYue/pull/707) at `a2e9acaa0f7889ffa549be9714770f4baea0c1e9); #676's guide and worklog links are absolute and commit-pinned.
-- F2 is isolated in [PR #709](https://github.com/KodBena/LengYue/pull/709), branch `docs/626-backup-restore-f2-doc-graph-final`, head `0a724d0cc04f56428a21627c7083465fdbf4151f). Its exact-source post-closeout generator [51528105926](https://github.com/KodBena/LengYue/actions/runs/51528105926) and exact-head `node tools/doc-graph/generate.mjs --check` [51528403912](https://github.com/KodBena/LengYue/actions/runs/51528403912) passed. The generated outputs report 555 nodes and 2,669 edges (2,269 resolved, 400 dangling, zero ambiguous); report classifications are advisory.
-- F3 is isolated in [PR #710](https://github.com/KodBena/LengYue/pull/710), branch `docs/626-backup-restore-f3-source-file-headers`, head `97978a891e9e1428b61b05d938b3a07bdc2be9fa). It corrected 33 module headers; exact post-edit audit [51528917814](https://github.com/KodBena/LengYue/actions/runs/51528917814) checked 56 hand-authored, non-exempt new Python files and found zero incomplete headers. Exact-head backend tests [51529180164](https://github.com/KodBena/LengYue/actions/runs/51529180164) passed: SQLite 998 passed, 3 skipped, 1 xfailed, 4 warnings; PostgreSQL 16 migration upgrade/downgrade passed. Strict mypy [51529180142](https://github.com/KodBena/LengYue/actions/runs/51529180142) and Workspace contract [51529181356](https://github.com/KodBena/LengYue/actions/runs/51529181356) passed.
-- F3's unrelated frontend static run [51529180279](https://github.com/KodBena/LengYue/actions/runs/51529180279) fails two full-Vitest tests: `BoardTab-close-guard.test.ts` and `tests/unit/engine/util.test.ts`. Both fail at the same assertions on the #676 main base, [run 50906263548](https://github.com/KodBena/LengYue/actions/runs/50906263548), head `cb0e115b63add2b56a3bc933eebe51db534d48e0`. The targeted frontend contract/typecheck steps passed. These inherited failures are not suppressed or modified by F3.
+**Completed / review PRs:**
+- E/V1 merged via [PR #705](https://github.com/KodBena/LengYue/pull/705).
+- E/V2 merged via [PR #706](https://github.com/KodBena/LengYue/pull/706) at `6bf474d072ece1bc918db54a5d666706cb92e03c`; exact-head backend workflow [51524402544](https://github.com/KodBena/LengYue/actions/runs/51524402544) passed focused SQLite tests, full SQLite suite and PostgreSQL migration upgrade/downgrade.
+- F1 merged via [PR #707](https://github.com/KodBena/LengYue/pull/707) at `a2e9acaa0f7889ffa549be9714770f4baea0c1e9`; #676's guide and worklog links are complete, immutable repository URLs.
+- F2 open in [PR #709](https://github.com/KodBena/LengYue/pull/709), branch `docs/626-backup-restore-f2-doc-graph-final`, head `0a724d0cc04f56428a21627c7083465fdbf4151f`. Generator run [51528105926](https://github.com/KodBena/LengYue/actions/runs/51528105926) and exact-head `--check` [51528403912](https://github.com/KodBena/LengYue/actions/runs/51528403912) passed at that F2 head: 555 nodes, 2,669 edges (2,269 resolved, 400 dangling, zero ambiguous).
+- F3 open in [PR #710](https://github.com/KodBena/LengYue/pull/710), branch `docs/626-backup-restore-f3-source-file-headers`, head `97978a891e9e1428b61b05d938b3a07bdc2be9fa`. It corrected 33 source headers; audit [51528917814](https://github.com/KodBena/LengYue/actions/runs/51528917814) checked 56 hand-authored files and found zero incomplete headers. Backend tests [51529180164](https://github.com/KodBena/LengYue/actions/runs/51529180164) passed: SQLite 998 passed, 3 skipped, 1 xfailed, 4 warnings; PostgreSQL migration upgrade/downgrade passed. Strict mypy [51529180142](https://github.com/KodBena/LengYue/actions/runs/51529180142) and Workspace contract [51529181356](https://github.com/KodBena/LengYue/actions/runs/51529181356) passed. Frontend full Vitest [51529180279](https://github.com/KodBena/LengYue/actions/runs/51529180279) failed the same two tests at the same assertions as main [50906263548](https://github.com/KodBena/LengYue/actions/runs/50906263548); these are inherited baseline failures, not suppressed or modified.
+- F4 open in [PR #711](https://github.com/KodBena/LengYue/pull/711), branch `docs/626-backup-restore-f4-worklog-handoff`, head `11c5664f715b5899d4e39b866f92089f69023926`; it fixes stale top-level branch metadata versus Resume. Its doc-graph `--check` [51529789419](https://github.com/KodBena/LengYue/actions/runs/51529789419) failed because the F4 handoff added new graph edges in the worklog; do not claim graph freshness at or after this head.
 
-**Current scope / design contract:** F4 corrects the worklog's own resume metadata and handoff fields. The product contract remains the four-unit tenant-scoped versioned archive (Cards, Library, Workspace, Analysis), stable public UUID identities across restore, explicit included/excluded unit states, validated aggregate capabilities before destructive restore, one transaction for selected-unit replacement, and fail-closed relationship preflights. Restore never runs application migrations. See `docs/backup-restore.md` and the concordance comment [7935378257](https://github.com/KodBena/LengYue/pull/676#issuecomment-7935378257).
+**F5 canonical mapping:** the five minimum classes in D5 now have canonical trackers:
+- dirty legacy-state migration ordering — new [#712](https://github.com/KodBena/LengYue/issues/712);
+- operation-scoped transaction semantics — new [#713](https://github.com/KodBena/LengYue/issues/713);
+- portable stable identity versus database-local surrogate keys — new [#714](https://github.com/KodBena/LengYue/issues/714);
+- required relationship lookup miss / silent detachment — existing [#679](https://github.com/KodBena/LengYue/issues/679);
+- hand-mirrored Workspace document shape / repeated traversals — new [#715](https://github.com/KodBena/LengYue/issues/715).
 
-**Remaining proof obligations / risks:** F2 and F3 are open review PRs, not yet merged. F3's frontend full-suite failure matches the current `main` baseline, while all F3 backend, mypy and Workspace-specific checks passed. F5 canonical defect-class inventory/outward surveys and G/R1 per-row restore query batching remain. Additional worklog changes may change the document-graph input; after the final documentation append, rerun `node tools/doc-graph/generate.mjs` and `node tools/doc-graph/generate.mjs --check` with full history and Graphviz, then refresh only the generated projections if needed.
+Existing related records remain distinct: [#675](https://github.com/KodBena/LengYue/issues/675) SQLite referential integrity; [#677](https://github.com/KodBena/LengYue/issues/677) exportable load-bearing literals; [#678](https://github.com/KodBena/LengYue/issues/678) union discriminators; [#680](https://github.com/KodBena/LengYue/issues/680) typed restore-validation capabilities; [#681](https://github.com/KodBena/LengYue/issues/681) shared source parser; [#682](https://github.com/KodBena/LengYue/issues/682) atomic keyed writes; [#683](https://github.com/KodBena/LengYue/issues/683) closed literal validation; [#684](https://github.com/KodBena/LengYue/issues/684) archive resource budget; [#699](https://github.com/KodBena/LengYue/issues/699) dialect-portable migrations; [#703](https://github.com/KodBena/LengYue/issues/703) module responsibilities. Umbrella tracker: [#571](https://github.com/KodBena/LengYue/issues/571).
 
-**Next concrete steps:**
-1. Obtain review/merge disposition for #709 and #710; merge each with a normal two-parent merge, preserving its branch history.
-2. Complete F5's one-canonical-GDC-per-confirmed-class inventory and outward surveys; reuse #675 and #679 where they are already canonical, and create records only for uncovered classes.
-3. Isolate G/R1's per-row restore writes and per-tag SELECTs as its own type-first remediation branch/PR.
-4. After the last worklog/doc change, regenerate and verify the graph projections at the final feature head.
-5. Update this Resume section and the chronological ledger at each material branch/merge/test checkpoint; preserve every historical failure and correction.
+**Remaining proof obligations / risks:** F2–F4 are open review PRs. F5 issue records are created and cross-linked; the F5 worklog/PR is pending. G/R1 per-row restore inserts and per-tag SELECTs remain. The document graph is known stale after F4's worklog changes; regenerate and check after the last worklog/documentation append, transferring only the three generated projections.
 
-**Exact verification commands / paths:**
-- From `backend/`, run the full backend suite: `python -m pytest`.
-- From `backend/`, strict mypy uses the existing workflow's command: `mypy --strict --config-file mypy.ini domain scripts repositories`.
-- From repository root, graph freshness is `node tools/doc-graph/generate.mjs --check`; regeneration is `node tools/doc-graph/generate.mjs`. The generator requires Graphviz and complete Git history to produce accurate history-derived fields.
-- Main implementation guide: `docs/backup-restore.md`; chronological execution record: `docs/worklog/2026-12-21-backup-restore-626.md`; ADR-0006: `docs/adr/0006-source-file-headers.md`; repository instructions: `AGENTS.md`.
+**Next steps:** review/merge stacked F2, F3, F4 and F5 PRs in order with normal merge commits; complete G/R1 on its own type-first branch/PR; after the final worklog append, regenerate the doc graph with full history and Graphviz and pass `node tools/doc-graph/generate.mjs --check` at the artifact-bearing head; refresh this handoff after each material checkpoint.
 
-**Execution boundary:** GitHub files and refs are being changed through the GitHub API in this environment; a local checkout, local working-tree status, and local pytest execution are unavailable. All test evidence above is tied to immutable Actions run IDs and exact commit heads. Do not infer a local clean worktree or local test result.
+**Exact commands / paths:** from `backend/`, run `python -m pytest` and `mypy --strict --config-file mypy.ini domain scripts repositories`. From repository root, run `node tools/doc-graph/generate.mjs`, then `node tools/doc-graph/generate.mjs --check` (requires Graphviz and complete Git history). Primary paths: `docs/backup-restore.md`, `docs/worklog/2026-12-21-backup-restore-626.md`, `docs/adr/0006-source-file-headers.md`, `AGENTS.md`.
+
+**Execution boundary:** this session uses GitHub API and Actions runners; no local checkout, local worktree status, or local pytest run is available. All verification claims are tied to the exact commit/run links above.
 
 **V1 two-question reflection before implementation:** (a) Generalized gap: an end-to-end composition contract can remain unverified when only adapters, validators, and individual CLI helpers are tested. The existing archive types already make inclusion state explicit; the correct witness is a subprocess test of the public CLI that parses the typed manifest states and observes the resulting database, not another loosely typed test-only API. No new runtime defect class or GDC is inferred solely from missing coverage. (b) Operational lapse: existing test coverage stopped at repository adapters and unit-level selectors; it never invoked the public command against isolated source and target databases, leaving the full composition unobserved.
 
@@ -1436,4 +1435,40 @@ This worklog closeout checkpoint itself changes a Markdown document in the graph
 **Correction:** refreshed the top matter and Resume block together. The top matter now records the exact F4 branch and F3 starting revision, plus the outer delivery target `main` and its exact base. The Resume names all current PRs, implementation heads, exact verification runs, measured test baseline, inherited frontend failure and its matching mainline evidence, product invariants, unresolved obligations, commands and paths, and next concrete steps. Historical entries remain append-only; only the designated current Resume and top metadata were refreshed.
 
 **Closure statement:** invariant — top-level provenance and Resume describe the same current execution branch and exact starting revision, while preserving the outer delivery branch/base. Quantification universe — the worklog's two current metadata locations and all Resume fields required by AGENTS.md §Session continuity worklogs. Denomination check — repository, active branch, exact branch base/start SHA, outer target/main base, latest implementation and verification heads, relevant PRs, contracts, evidence, unresolved risks, next steps, commands and paths are now present and internally consistent. F4 is complete on this branch; no production code or new GDC was created.
+
+
+
+### 2026-12-24 — F5 generalized-defect records and outward-survey graph
+
+**Finding:** D5 required one canonical GDC record for each confirmed generalized class, with an outward survey. The first filing pass had created #675 for SQLite referential integrity and #677 for the exported literal, but it had not represented every minimum class as a distinct institutional record. Later #679 had already become the canonical silent-detachment tracker. Reusing #675 or #677 for unrelated classes would collapse distinct invariants and produce ambiguous closure criteria.
+
+**Two-question reflex for the F5 omission:**
+
+1. **(a) Type/contract:** a confirmed generalized class needs one canonical, independently falsifiable GDC record with an invariant, triggering witness, typed contract that forecloses the class, the two-question reflex, scoped outward survey, and closure statement. A concrete PR or a comment in a neighboring tracker is not a substitute for that canonical artifact.
+2. **(b) Operational lapse:** the initial filing pass created only the then-recognized SQLite referential-integrity tracker and exported-literal tracker. Review comments and later remediation established further classes, but the coordinator pass did not reconcile every concordance finding against the canonical GDC inventory before claiming the issue-recording work complete.
+
+**Canonical mapping for the minimum F5 set:**
+
+| Concordance class | Canonical GDC | Relationship |
+| --- | --- | --- |
+| Repair migration against dirty legacy data | [#712](https://github.com/KodBena/LengYue/issues/712) | New: migration source-state/reconciliation/destination ordering; related to #675 and #699, distinct invariant. |
+| Global transaction policy | [#713](https://github.com/KodBena/LengYue/issues/713) | New: operation-owned snapshot transaction semantics; related to #675 connection policy, distinct invariant. |
+| Rebinding by database-local ID | [#714](https://github.com/KodBena/LengYue/issues/714) | New: portable identity must differ from target-local surrogate keys; distinct from #679 missing-target handling. |
+| Silent detachment on required target miss | [#679](https://github.com/KodBena/LengYue/issues/679) | Existing canonical GDC retained open; not duplicated. |
+| Hand-mirrored Workspace document shape | [#715](https://github.com/KodBena/LengYue/issues/715) | New: one structural contract and derived traversals; distinct from #677 exported literal and #681 parser duplication. |
+
+**Additional canonical records preserved:** #675 (SQLite referential integrity), #677 (exported load-bearing literal), #678 (union discriminators), #680 (validated archive capability), #681 (shared parser), #682 (atomic keyed persistence), #683 (closed literal boundary), #684 (archive resource budget), #699 (dialect DDL semantics), and #703 (module responsibility). #571 remains the umbrella structural audit. None is closed or repurposed by F5.
+
+**New issue records:** [#712](https://github.com/KodBena/LengYue/issues/712), [#713](https://github.com/KodBena/LengYue/issues/713), [#714](https://github.com/KodBena/LengYue/issues/714), and [#715](https://github.com/KodBena/LengYue/issues/715). Each has the generalized-defect-class label and records its invariant, generalized failure class, triggering witness, type/contract answer, operational lapse, outward survey, explicit unexamined scope, closure statement, and permanent-tracker lifecycle.
+
+**Cross-links appended:** comments were added to existing #675, #677 and #679 and to each new issue. The comments connect the new records to umbrella audit #571, concrete PR #676, and related but distinct records (#699, #680, #681, etc.). Earlier issue bodies were not rewritten; the graph is extended through append-only comments.
+
+**Outward-survey limits:** the four new issue bodies distinguish confirmed surfaces, disconfirmed candidates in the current #676 implementation, and unexamined adjacent surfaces:
+- #712 does not claim the seven pre-Alembic direct-engine bootstrap scripts identified under #675 have been surveyed for legacy repair semantics.
+- #713 does not claim every SQLAlchemy engine or direct DBAPI construction path in every subproject was audited.
+- #714 does not claim every import/export format outside the #626 archive was surveyed.
+- #715 does not claim every persisted JSON or cross-language document contract outside the active GlobalStore Workspace was surveyed.
+No candidate outside these quantified surfaces is silently counted as clean.
+
+**Closure statement:** invariant — every minimum confirmed F5 generalized class has one canonical, labeled GDC record with a scoped outward survey, and related records are cross-linked without collapsing their distinct invariants. Quantification universe — the five minimum concordance classes and their current repository surfaces, plus the already-existing #675/#677 records and later C/D GDCs relevant to #676. Denomination check — four new issues were created (#712–#715); the fifth minimum class reuses existing #679; issue comments connect all four new records to #571 and #676 and connect the new classes to #675/#677/#679 where relevant. F5 issue creation and cross-linking are complete; the permanent GDCs remain open.
 
