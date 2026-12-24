@@ -1,4 +1,4 @@
-"""backend/tests/unit/test_backup_archive_io.py
+"""tests/unit/test_backup_archive_io.py
 
 Archive-integrity tests for the versioned backup ZIP boundary.
 

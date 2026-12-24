@@ -1,4 +1,4 @@
-"""backend/tests/integration/repositories/test_normalized_position_repository.py
+"""tests/integration/repositories/test_normalized_position_repository.py
 
 File-backed concurrent regression tests for the shared content-addressed
 position writer.

@@ -1,4 +1,7 @@
-"""Pure tests for cross-record backup archive validation."""
+"""tests/unit/domain/test_backup_restore.py
+Pure tests for cross-record backup archive validation.
+
+License: Public Domain (The Unlicense)"""
 
 from __future__ import annotations
 

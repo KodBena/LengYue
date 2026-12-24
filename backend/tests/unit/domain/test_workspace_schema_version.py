@@ -1,4 +1,4 @@
-"""backend/tests/unit/domain/test_workspace_schema_version.py
+"""tests/unit/domain/test_workspace_schema_version.py
 
 Pure parser and value-contract tests for the shared Workspace schema version.
 

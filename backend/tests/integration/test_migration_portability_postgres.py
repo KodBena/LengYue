@@ -1,4 +1,7 @@
-"""PostgreSQL witness for Alembic revisions 0004 and 0005."""
+"""tests/integration/test_migration_portability_postgres.py
+PostgreSQL witness for Alembic revisions 0004 and 0005.
+
+License: Public Domain (The Unlicense)"""
 from __future__ import annotations
 
 import asyncio

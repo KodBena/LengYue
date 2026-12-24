@@ -1,4 +1,4 @@
-"""backend/scripts/check_mypy_allowlist.py
+"""scripts/check_mypy_allowlist.py
 
 Check that the legacy mypy allowlist cannot grow silently during a PR.
 

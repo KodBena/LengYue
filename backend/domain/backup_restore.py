@@ -1,10 +1,12 @@
-"""Pure cross-record validation for loaded backup archive units.
+"""domain/backup_restore.py
+Pure cross-record validation for loaded backup archive units.
 
 Record decoding and target-database preflight live at their respective
 boundaries. This module owns only invariants over the archive's typed,
 already-decoded records and returns per-unit capabilities that restore
 adapters require.
-"""
+
+License: Public Domain (The Unlicense)"""
 from __future__ import annotations
 
 from copy import deepcopy

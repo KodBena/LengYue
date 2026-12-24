@@ -1,4 +1,5 @@
-"""Tests for the shipped Workspace document contract repository.
+"""tests/unit/repositories/test_workspace_document_contract_repository.py
+Tests for the shipped Workspace document contract repository.
 
 License: Public Domain (The Unlicense).
 """

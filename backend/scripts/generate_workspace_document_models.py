@@ -1,4 +1,4 @@
-"""backend/scripts/generate_workspace_document_models.py
+"""scripts/generate_workspace_document_models.py
 
 Generate the backend's CardId-bearing Workspace structural models from the
 canonical cross-language path table.

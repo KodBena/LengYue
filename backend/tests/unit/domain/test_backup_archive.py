@@ -1,4 +1,4 @@
-"""backend/tests/unit/domain/test_backup_archive.py
+"""tests/unit/domain/test_backup_archive.py
 
 Pure validation tests for the versioned study-backup contract.
 

@@ -1,4 +1,4 @@
-"""backend/tests/integration/repositories/test_backup_restore_repository.py
+"""tests/integration/repositories/test_backup_restore_repository.py
 
 Restore adapter integration tests for stable Library-root lineage.
 
