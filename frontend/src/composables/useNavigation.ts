@@ -5,19 +5,28 @@
  */
 
 import { computed } from 'vue';
-import { activeBoard, mutateBoard, pushSystemMessage } from '../store';
+import { activeBoard, mutateBoard, pushSystemMessage, store } from '../store';
 import { registerBoardCloseHandler, registerWorkspaceResetHandler } from '../store/teardown-registry';
 import {
   navigateNext,
   navigatePrev,
   navigateVariation,
   navigateTo,
+  navigateToMainlineAtFork,
   navigateToggleMainLine,
 } from '../engine/navigator';
-import type { BranchSwitchOutcome } from '../engine/navigator';
+import type {
+  BranchSwitchOutcome,
+  MainlineForkNavigationResult,
+} from '../engine/navigator';
 import { getActiveVariationPath } from '../engine/util';
 import { i18n } from '../i18n';
 import type { BoardId, NodeId } from '../types';
+
+/** Result of a cursor relocation addressed to an explicit board identity. */
+export type BoardScopedMainlineForkNavigationResult =
+  | { readonly kind: 'board-missing'; readonly boardId: BoardId }
+  | MainlineForkNavigationResult;
 
 /**
  * Surfaces a `BranchSwitchOutcome`'s `false` case through the existing
@@ -170,6 +179,28 @@ export function useNavigation() {
     mutateBoard(activeBoard.value.id, draft => navigateTo(draft, nodeId));
   };
 
+  /**
+   * Cursor relocation from a board-parametric widget. This command carries
+   * the BoardId alongside its board-local NodeId; it must not use activeBoard,
+   * because the widget may legitimately be rendering a non-active board.
+   */
+  const goToMainlineAtFork = (
+    boardId: BoardId,
+    forkNodeId: NodeId,
+  ): BoardScopedMainlineForkNavigationResult => {
+    if (!store.boards.some(board => board.id === boardId)) {
+      return { kind: 'board-missing', boardId };
+    }
+
+    let result: BoardScopedMainlineForkNavigationResult = {
+      kind: 'board-missing',
+      boardId,
+    };
+    mutateBoard(boardId, draft => {
+      result = navigateToMainlineAtFork(draft, forkNodeId);
+    });
+    return result;
+  };
   // "Toggle main line variation" — switch the active line at the
   // nearest ancestor fork between the two most recent choices there,
   // and back. See `navigateToggleMainLine`'s docstring (`engine/navigator.ts`)
@@ -209,5 +240,16 @@ export function useNavigation() {
     return !!curr && !!curr.parent;
   });
 
-  return { next, prev, variation, home, end, goTo, toggleMainLine, canGoNext, canGoPrev };
+  return {
+    next,
+    prev,
+    variation,
+    home,
+    end,
+    goTo,
+    goToMainlineAtFork,
+    toggleMainLine,
+    canGoNext,
+    canGoPrev,
+  };
 }

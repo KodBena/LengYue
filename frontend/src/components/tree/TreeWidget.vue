@@ -281,7 +281,16 @@ function onToggleClick(parentId: NodeId): void {
     : null;
   const outcome = expansion.toggle(props.nodes, parentId, cursorPath);
   if (outcome.kind === 'collapsed' && outcome.cursor.kind === 'relocated-to-fork') {
-    nav.goTo(outcome.cursor.nodeId);
+    // NodeId is board-local. The BoardId must travel with it; using the
+    // active-board navigation shortcut here would mutate a different board
+    // if this widget is ever mounted for a non-active board.
+    const navigation = nav.goToMainlineAtFork(props.boardId, outcome.cursor.nodeId);
+    if (navigation.kind !== 'relocated') {
+      throw new Error(
+        'TreeWidget could not relocate board ' + props.boardId + ' to fork ' +
+        outcome.cursor.nodeId + ': ' + navigation.kind,
+      );
+    }
   }
 }
 

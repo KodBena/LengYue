@@ -127,6 +127,46 @@ describe('useTreeExpansion', () => {
     expect(expansion.isBranchExpanded(nodes, nodeId('branch-a'))).toBe(false);
   });
 
+  it('preserves a cursor whose path is outside the collapsed fork', () => {
+    const nodes = makeNodes();
+    const expansion = useTreeExpansion();
+    const currentPath = getPath(nodes, nodeId('main-leaf'));
+
+    expect(expansion.toggle(nodes, nodeId('branch-a'), currentPath)).toEqual({
+      kind: 'expanded',
+    });
+    expect(expansion.toggle(nodes, nodeId('branch-a'), currentPath)).toEqual({
+      kind: 'collapsed',
+      cursor: { kind: 'preserved' },
+    });
+    expect(expansion.isBranchExpanded(nodes, nodeId('branch-a'))).toBe(false);
+  });
+
+  it('preserves a cursor positioned on the fork being collapsed', () => {
+    const nodes = makeNodes();
+    const expansion = useTreeExpansion();
+    const currentPath = getPath(nodes, nodeId('branch-a'));
+
+    expect(expansion.toggle(nodes, nodeId('branch-a'), currentPath)).toEqual({
+      kind: 'expanded',
+    });
+    expect(expansion.toggle(nodes, nodeId('branch-a'), currentPath)).toEqual({
+      kind: 'collapsed',
+      cursor: { kind: 'preserved' },
+    });
+    expect(expansion.isBranchExpanded(nodes, nodeId('branch-a'))).toBe(false);
+  });
+
+  it('reports a typed no-op when the target is not a fork', () => {
+    const nodes = makeNodes();
+    const expansion = useTreeExpansion();
+
+    expect(expansion.toggle(nodes, nodeId('main'), null)).toEqual({
+      kind: 'no-op',
+      reason: 'not-a-fork',
+    });
+  });
+
   it('rebuilds only the toggled fork set from its current graph children', () => {
     const nodes = makeNodes();
     const expansion = useTreeExpansion();

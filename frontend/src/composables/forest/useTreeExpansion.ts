@@ -49,6 +49,13 @@ export interface TreeExpansionState {
     parentId: NodeId,
     currentPath: RootToCurrentPath | null,
   ) => TreeExpansionToggleResult;
+  /**
+   * Low-level reset of local reveal state only; it does not inspect or move
+   * the board cursor. It is not a user-facing collapse-all command. Any
+   * future caller that exposes this as an action must accept the selected
+   * RootToCurrentPath and apply the same board-scoped relocation contract
+   * as toggle. There is currently no production call site.
+   */
   readonly collapseAll: () => void;
   /** Reveal only the non-mainline edges along the path to nodeId. */
   readonly ensureVisible: (nodes: GameNodeMap, nodeId: NodeId) => void;
