@@ -684,7 +684,7 @@ export const defaultSettings = {
   // for every pre-existing persisted blob, so the wizard never surprises
   // a returning user. See `composables/useSetupWizard.ts`.
   onboarding: { completed: false },
-} as const;
+} satisfies AppSettings;
 
 export const defaultThumbnailSettings: ThumbnailSettings = {
   showOnHover: true,
@@ -786,10 +786,7 @@ export const defaultCardSets: Record<string, CardSet> = {
 export const defaultProfile: ProfileState = {
   id: NIL_UUID as ProfileId, // NIL-UUID brand mint (pre-auth sentinel identity)
   username: 'Guest',
-  // defaultSettings is an inferred object literal whose narrow literal types
-  // (string-literal enums, tuple ranges) don't structurally match AppSettings'
-  // wider field types without the unknown hop; the literal IS the seed shape.
-  settings: defaultSettings as unknown as AppSettings,
+  settings: defaultSettings,
   thumbnailSettings: defaultThumbnailSettings,
   cardSets: defaultCardSets,
   qeuboPinnedBookmarks: [],
