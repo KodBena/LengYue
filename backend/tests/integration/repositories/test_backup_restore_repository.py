@@ -891,10 +891,19 @@ async def test_restore_batches_all_card_library_tag_and_position_persistence(
                     if statement.lstrip().startswith("select")
                     and " from tag " in statement
                 ]
-                # Tag IDs are returned by the conflict-safe upsert itself. A follow-up
-                # SELECT would be both an extra query and unsafe for a repeatable-read
-                # snapshot when a concurrent transaction wins the unique-name conflict.
-                assert tag_selects == []
+                # Existing tag IDs are resolved in one bounded snapshot SELECT.
+                # Only names absent from that snapshot are inserted with
+                # ON CONFLICT DO NOTHING ... RETURNING. A concurrent winner that
+                # is outside this fixed snapshot triggers a full restore retry;
+                # it is never exposed by updating an existing global tag row.
+                assert len(tag_selects) == 1
+                tag_insert_sql = next(
+                    statement for statement, _ in card_statements
+                    if statement.lstrip().startswith("insert into tag (")
+                )
+                assert "on conflict" in tag_insert_sql
+                assert "do nothing" in tag_insert_sql
+                assert "do update" not in tag_insert_sql
 
                 # Verify RETURNING rows were correlated by stable identities, not order.
                 restored_games = {
