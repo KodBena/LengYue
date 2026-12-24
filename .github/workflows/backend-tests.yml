@@ -63,6 +63,33 @@ jobs:
       - name: Run the complete backend behavioral suite
         run: python -m pytest
 
+  documentation-graph-materialization:
+    name: Generate documentation graph projections (temporary F2 runner)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Install Graphviz
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes graphviz
+
+      - name: Regenerate documentation graph
+        run: node tools/doc-graph/generate.mjs
+
+      - name: Upload graph projections
+        uses: actions/upload-artifact@v4
+        with:
+          name: doc-graph-f2-projections
+          if-no-files-found: error
+          path: |
+            docs/doc-graph.json
+            docs/doc-graph.md
+            docs/doc-graph-report.md
+
   backend-migrations-postgresql:
     name: Migration upgrade/downgrade (PostgreSQL test environment)
     runs-on: ubuntu-latest
