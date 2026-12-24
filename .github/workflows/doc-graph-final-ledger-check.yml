@@ -1,0 +1,43 @@
+name: Final #676 documentation graph refresh and check
+
+on:
+  push:
+    branches:
+      - ops/626-docgraph-final-ledger-check
+
+permissions:
+  contents: write
+
+jobs:
+  regenerate_and_verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: 71e1e2a903ca511d9f532db22d5ba42018555a13
+          fetch-depth: 0
+
+      - name: Install Graphviz
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes graphviz
+
+      - name: Regenerate documentation graph with full history
+        run: node tools/doc-graph/generate.mjs
+
+      - name: Commit changed projections to delivery branch
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git diff --quiet -- docs/doc-graph.json docs/doc-graph.md docs/doc-graph-report.md; then
+            echo "Generated projections already match the latest #676 ledger."
+          else
+            git add docs/doc-graph.json docs/doc-graph.md docs/doc-graph-report.md
+            git commit -m "docs(doc-graph): refresh final #676 ledger graph"
+            git push origin HEAD:refs/heads/feat/626-versioned-backup-restore-pr
+          fi
+
+      - name: Verify the exact generated tree
+        run: node tools/doc-graph/generate.mjs --check
