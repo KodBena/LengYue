@@ -1,0 +1,27 @@
+name: G/R1 final documentation graph exact-head check
+
+on:
+  push:
+    branches:
+      - ops/626-docgraph-gr1-final-check-2026-12-24
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: cb49bcf10aa8cea49e6fea2194cd26c2e2a71d9f
+          fetch-depth: 0
+
+      - name: Install Graphviz
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes graphviz
+
+      - name: Verify generated projections at the exact G/R1 head
+        run: node tools/doc-graph/generate.mjs --check
