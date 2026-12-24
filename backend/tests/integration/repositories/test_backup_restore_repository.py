@@ -820,7 +820,10 @@ async def test_restore_batches_all_card_library_tag_and_position_persistence(
                     _context: object,
                     executemany: bool,
                 ) -> None:
-                    statements.append((statement.lower().replace('"', "").replace("`", ""), executemany))
+                    normalized_statement = " ".join(
+                        statement.lower().replace('"', "").replace("`", "").split()
+                    )
+                    statements.append((normalized_statement, executemany))
 
                 engine = async_session.get_bind()
                 event.listen(engine, "before_cursor_execute", capture_statement)
