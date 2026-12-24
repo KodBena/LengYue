@@ -6,6 +6,7 @@ License: Public Domain (The Unlicense)
 """
 from __future__ import annotations
 
+import sqlite3
 from collections.abc import Awaitable, Callable
 from contextlib import asynccontextmanager
 from typing import AsyncIterator, Final, NewType, TypeVar
@@ -31,11 +32,14 @@ class RetryableSnapshotConflict(RuntimeError):
 _ResultT = TypeVar("_ResultT")
 
 
-def _is_postgresql_serialization_failure(error: DBAPIError) -> bool:
+def _is_retryable_database_snapshot_failure(error: DBAPIError) -> bool:
     sqlstate = getattr(error.orig, "sqlstate", None)
     if sqlstate is None:
         sqlstate = getattr(error.orig, "pgcode", None)
-    return sqlstate == "40001"
+    if sqlstate == "40001":
+        return True
+    sqlite_error_code = getattr(error.orig, "sqlite_errorcode", None)
+    return sqlite_error_code == sqlite3.SQLITE_BUSY_SNAPSHOT
 
 
 @asynccontextmanager
@@ -75,7 +79,7 @@ async def run_restore_transaction(
         except DBAPIError as error:
             if (
                 attempt == RESTORE_TRANSACTION_MAX_ATTEMPTS
-                or not _is_postgresql_serialization_failure(error)
+                or not _is_retryable_database_snapshot_failure(error)
             ):
                 raise
 
