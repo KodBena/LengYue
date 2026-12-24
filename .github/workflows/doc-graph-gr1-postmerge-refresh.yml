@@ -1,0 +1,43 @@
+name: G/R1 post-integration documentation graph refresh and check
+
+on:
+  push:
+    branches:
+      - ops/626-docgraph-gr1-postmerge-refresh
+
+permissions:
+  contents: write
+
+jobs:
+  regenerate_and_verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: e0928b9e9e6367a96f81995b5e0460243edfe2ad
+          fetch-depth: 0
+
+      - name: Install Graphviz
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes graphviz
+
+      - name: Regenerate documentation graph with full history
+        run: node tools/doc-graph/generate.mjs
+
+      - name: Commit changed projections to G/R1
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git diff --quiet -- docs/doc-graph.json docs/doc-graph.md docs/doc-graph-report.md; then
+            echo "Generated projections already match the merged tree."
+          else
+            git add docs/doc-graph.json docs/doc-graph.md docs/doc-graph-report.md
+            git commit -m "docs(doc-graph): refresh after G/R1 branch integration"
+            git push origin HEAD:refs/heads/perf/626-backup-restore-gr1-batched-persistence
+          fi
+
+      - name: Verify the exact generated tree
+        run: node tools/doc-graph/generate.mjs --check
