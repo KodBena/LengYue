@@ -1,17 +1,34 @@
 # Versioned, composable backup/restore — worklog
 
-- **Status:** Active
+- **Status:** Active — implementation subunits merged; final delivery work remains
 - **Date:** 2026-12-24
 - **Branch:** `feat/626-versioned-backup-restore-pr`
-- **Current feature revision:** `56acb952c288788a9ff1fa4ab80aa0e5ff087c3b` (normal merge commit for PR #717)
-- **Delivery:** feature branch `feat/626-versioned-backup-restore-pr` → `main` (base `cb0e115b63add2b56a3bc933eebe51db534d48e0`); outer [PR #676](https://github.com/KodBena/LengYue/pull/676)
+- **Current feature revision:** `71e1e2a903ca511d9f532db22d5ba42018555a13`
+- **Delivery:** [PR #676](https://github.com/KodBena/LengYue/pull/676), `feat/626-versioned-backup-restore-pr` → `main` (base `cb0e115b63add2b56a3bc933eebe51db534d48e0`)
 - **Issue:** [#626 — Versioned, composable backup/restore for persisted study state](https://github.com/KodBena/LengYue/issues/626)
 
 ## Resume here
 
-**Current handoff (post-G/R1 merge, 2026-12-24):** repository `KodBena/LengYue`; delivery branch `feat/626-versioned-backup-restore-pr`; current feature head `56acb952c288788a9ff1fa4ab80aa0e5ff087c3b`; outer [PR #676](https://github.com/KodBena/LengYue/pull/676) remains open/draft to `main` at `cb0e115b63add2b56a3bc933eebe51db534d48e0`. G/R1 [PR #717](https://github.com/KodBena/LengYue/pull/717) merged normally at `56acb952c288788a9ff1fa4ab80aa0e5ff087c3b), with parents `cc30826e9b2d419b05ac82b0eddf55e92015fea0` (prior delivery head) and `1f1ca26cdc3372e2dafb626552be0ae14a1d7f1a` (review-remediated PR head). No history was rewritten.
+**Current handoff (post-G/R1 and final graph verification, 2026-12-24):** G/R1 [PR #717](https://github.com/KodBena/LengYue/pull/717) merged normally at `56acb952c288788a9ff1fa4ab80aa0e5ff087c3b`; the current delivery branch head is `71e1e2a903ca511d9f532db22d5ba42018555a13`. Outer [PR #676](https://github.com/KodBena/LengYue/pull/676) remains open/draft against main. No history was rewritten.
 
-**Completed / review PRs:** D/T1–D/T7 are complete (D/T2 and D/T6 are satisfied by C6); E/V1 #705 and E/V2 #706 merged, and E/V3 is satisfied by the existing backend workflow; F1 #707, F2 #709, F3 #710, F4 #711, F4 graph sync #719, F3–F5 integration #716, and G/R1 #717 are all merged normally. The F5 canonical GDC inventory includes #712–#715 plus existing #679; the second G/R1 review added #720–#722. These and related trackers #675/#677/#678/#680/#681/#682/#683/#684/#699/#703/#713 remain permanent/open by design. The previously checked graph at `cb49bcf10aa8cea49e6fea2194cd26c2e2a71d9f` is superseded: the later seven-finding remediation added a worklog entry and new GDC references, so F2/D2 graph freshness remains outstanding until a full-history regeneration and exact-head `--check` pass.
+**Completed concordance/subunit work:** D/T1–D/T7 are complete (D/T2 and D/T6 are satisfied by C6); E/V1 #705 and E/V2 #706 are merged, and E/V3 is satisfied by the existing backend workflow; F1 #707, F2 #709, F3 #710, F4 #711, F4 graph sync #719, F3–F5 integration #716, and G/R1 #717 are merged. There is no remaining open subunit PR in that sequence.
+
+**Exact current feature-head verification (`71e1e2a9`):**
+- [Backend tests 51555396943](https://github.com/KodBena/LengYue/actions/runs/51555396943): passed — SQLite **1,007 passed, 4 skipped, 1 xfailed, 4 warnings**; PostgreSQL migration/portability **3 passed**.
+- [Strict mypy 51555397003](https://github.com/KodBena/LengYue/actions/runs/51555397003): passed.
+- [Workspace contract 51555396901](https://github.com/KodBena/LengYue/actions/runs/51555396901): **50 passed**.
+- [Frontend static CI 51555396894](https://github.com/KodBena/LengYue/actions/runs/51555396894): failed only the two known baseline tests, `BoardTab-close-guard.test.ts:204` and `engine/util.test.ts:348`; both fail at the same assertions on main in [baseline run 50906263548](https://github.com/KodBena/LengYue/actions/runs/50906263548). No frontend source change was made by this worklog update. Do not represent the frontend workflow as green.
+
+**Final full-history documentation graph:** [run 51555510618](https://github.com/KodBena/LengYue/actions/runs/51555510618) checked out this exact worklog-bearing source, regenerated with Graphviz/full history, found the tracked projections already current, and passed `node tools/doc-graph/generate.mjs --check`: **555 nodes, 2,669 edges (2,269 resolved, 400 dangling, zero ambiguous)**. This closes the F2/D2 graph-freshness obligation for the current source head.
+
+**Remaining concrete #676 concordance work:**
+1. [#696 — Bound decoded working-set memory during backup export and restore](https://github.com/KodBena/LengYue/issues/696) remains open. D/T5's 100 MiB single-Analysis-payload bound does not bound the full decoded Python object graph, deep copies, or export-side row/model materialization. Required work includes measuring the supported memory envelope/peak RSS and introducing bounded streaming or budgeted staging.
+2. [#698 — Enforce request-body byte budgets before FastAPI decoding](https://github.com/KodBena/LengYue/issues/698) remains open. The existing Analysis size check happens after FastAPI decoding; the required work is a typed ASGI receive-boundary budget before JSON/form/Pydantic decoding, covering the body-bearing routes with adversarial tests and deployment documentation.
+3. The mandated `./autoharn led` work-ledger query has not been run. This execution environment has GitHub API/Actions access but no local repository worktree or executable; run it locally and append the actual output/provenance before final delivery review.
+
+**Broader permanent GDC/outward-survey obligations (not additional unmerged subunits):** #675 still has seven pre-Alembic direct-engine migration scripts unexamined; #699 still requires the declared database dialect/version matrix. The #717 materializations under #720 (other repository/service collection predicates), #721 (other bulk-persistence failure diagnostics), and #722 (other SQL-capture tests) are complete in their named universe, but their issues remain open as permanent trackers for the wider explicitly unexamined surfaces. The same permanent/open lifecycle applies to #712–#715 and the existing #679, #680, #681, #682, #683, #684, and #713.
+
+**Next steps:** complete #696 and #698 under their typed resource contracts, run and record `./autoharn led` in the local repository, then update #676's delivery description/review disposition. Keep #626 and #676 open/draft until those obligations and final review are discharged. Do not close GDC trackers when concrete instances merge.
 
 **G/R1 implementation:** restore persistence is now batched by resource, with stable identity-keyed return maps:
 - Cards: typed batch projection, one insert-many-values/RETURNING operation per dialect page, returned local IDs keyed by archived `public_id`.
