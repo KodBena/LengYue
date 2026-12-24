@@ -8,11 +8,13 @@
 
 ## Resume here
 
-**Current handoff for E/V2 (2026-12-24):** repository `KodBena/LengYue`; isolated branch `feat/626-versioned-backup-restore-pr-v2-focused-test-selection`; created directly from feature-branch head `a29a3378ef45d4e14e22576950f44ab8c385fd36`. Workflow implementation commit: `a6e17825d598280750feb7b2468e6b1cc5d46f88`. The branch targets `feat/626-versioned-backup-restore-pr`, not `main`. Outer [PR #676](https://github.com/KodBena/LengYue/pull/676) remains the delivery PR to `main).
+**Current handoff after E/V2 (2026-12-24):** repository `KodBena/LengYue`; feature/delivery branch `feat/626-versioned-backup-restore-pr`; current feature HEAD `6bf474d072ece1bc918db54a5d666706cb92e03c`; base `main` at `cb0e115b63add2b56a3bc933eebe51db534d48e0`; outer [PR #676](https://github.com/KodBena/LengYue/pull/676) remains open/draft and targets `main`.
 
-**E/V2 scope:** extend the existing focused backup/migration verification selection with the four transaction-policy regression tests named in the second-round concordance. The original selection retained the export repository, SQLite connection-policy, and archive-domain test files; it omitted the three batch-card route witnesses and one forest route witness that Agent 3 had reproduced under the former global SQLite BEGIN hook. The checked-in `.github/workflows/backend-tests.yml` now has one explicit, verbose focused step before the existing full SQLite suite. The PostgreSQL migration-upgrade/downgrade job and full-suite step remain intact. No second workflow was added.
+**Completed most recently:** E/V2 merged from isolated [PR #706](https://github.com/KodBena/LengYue/pull/706) via normal two-parent merge commit `6bf474d072ece1bc918db54a5d666706cb92e03c`. First parent is the prior feature HEAD `a29a3378ef45d4e14e22576950f44ab8c385fd36`; second parent is reviewed subunit head `0c377605de38c8f479d192a448a921659a3524e4`. Its two commits remain intact. Exact-head [backend workflow run 51524402544](https://github.com/KodBena/LengYue/actions/runs/51524402544) passed both jobs: the SQLite job executed the new focused selection, the full SQLite behavioral suite, and the PostgreSQL job completed migration upgrade/downgrade. No review finding was returned; the reviewer submitted a null/empty review, so no review disposition was needed.
 
-**Exact focused command (run from `backend/`):**
+**Next work:** Section F (F1–F5) and Section G/R1 remain. E/V1 is complete via merged PR #705; E/V2 is complete via merged PR #706; E/V3 is satisfied by the existing backend workflow. R2's V3/V1/B2 components are complete; its D2/doc-graph component remains part of F2 and must not be double-counted. Work each remediation in its own reviewable branch/PR against this exact current feature HEAD, preserving a normal merge commit and appending the worklog after material steps. Do not bundle F/G items into unrelated changes.
+
+**E/V2 focused selection:** from `backend/`, run:
 
 ```bash
 python -m pytest -vv \
@@ -25,9 +27,7 @@ python -m pytest -vv \
   tests/integration/routes/test_forests_routes.py::test_forests_query_game_source_ordinal_resolves_root_and_descendants
 ```
 
-**Verification:** pending exact-head GitHub Actions on this isolated branch. The workflow's subsequent `python -m pytest` remains the full SQLite behavioral suite; the PostgreSQL migration job remains enabled. Do not claim a local test result: this authoring environment has no checkout and the historical worklog records that GitHub DNS prevented cloning. Once exact-head CI is green, review and merge this subunit normally into the feature branch, preserving both histories.
-
-E/V1 is complete and merged through [PR #705](https://github.com/KodBena/LengYue/pull/705). E/V3 is satisfied by the same existing backend workflow's full-suite and PostgreSQL migration jobs. F/G work remains separate and must not be bundled into E/V2.
+**Verification and limitations:** E/V2 exact-head workflow 51524402544 is green. This environment authors through the GitHub API and has no local checkout; do not claim local test execution. Preserve all failed CI evidence and append corrections rather than rewriting the ledger.
 
 **V1 two-question reflection before implementation:** (a) Generalized gap: an end-to-end composition contract can remain unverified when only adapters, validators, and individual CLI helpers are tested. The existing archive types already make inclusion state explicit; the correct witness is a subprocess test of the public CLI that parses the typed manifest states and observes the resulting database, not another loosely typed test-only API. No new runtime defect class or GDC is inferred solely from missing coverage. (b) Operational lapse: existing test coverage stopped at repository adapters and unit-level selectors; it never invoked the public command against isolated source and target databases, leaving the full composition unobserved.
 
@@ -1323,3 +1323,16 @@ The step uses `python -m pytest -vv` so the CI log records each selected node. T
 
 **Verification pending:** no test result is claimed at this checkpoint. The isolated branch's exact-head backend workflow must demonstrate the focused selection, full SQLite suite, and PostgreSQL migration job. Any failure remains recorded as evidence and must be corrected before E/V2 closes. The command above is also the maintainer's direct rerun command from `backend/`.
 
+
+
+### 2026-12-24 — E/V2 isolated subunit merged
+
+**Merge:** [PR #706](https://github.com/KodBena/LengYue/pull/706) merged normally into `feat/626-versioned-backup-restore-pr` at merge commit `6bf474d072ece1bc918db54a5d666706cb92e03c`. First parent: prior feature HEAD `a29a3378ef45d4e14e22576950f44ab8c385fd36`. Second parent: subunit PR head `0c377605de38c8f479d192a448a921659a3524e4`. The two-commit subunit history was retained; no squash, rebase, or force update was used.
+
+**Verification:** exact-head [backend workflow 51524402544](https://github.com/KodBena/LengYue/actions/runs/51524402544) passed. The SQLite job's dependency setup, focused transaction-policy regression selection, and full backend behavioral suite all completed successfully. The independent PostgreSQL migration upgrade/downgrade job also passed. All four concordance node IDs were explicitly included in the focused selection and executed by this run. No local run is claimed.
+
+**Review disposition:** the reviewer returned a null/empty review with no actionable findings. There was no substantive review comment or thread to address; this is not recorded as an approval or as an independent technical verification.
+
+**Closure statement:** invariant — every previously observed regression witness from the old SQLite transaction-policy failure is selected explicitly in the checked-in focused backend gate. Quantification universe — the four named route test IDs and three pre-existing focused test files. Denomination check — exact-head workflow passed the focused step, complete SQLite suite, and PostgreSQL migration job. E/V2 is complete.
+
+**Remaining concordance work:** F1–F5 and G/R1 remain outstanding. G/R2's V3, V1 and B2 overlaps are complete; D2 remains coupled to F2 and is not considered done until the generated graph artifacts are refreshed and verified. The outer PR #676 remains open and draft as delivery to `main`.
