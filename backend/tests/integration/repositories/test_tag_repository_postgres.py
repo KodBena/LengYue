@@ -72,6 +72,8 @@ async def test_repeatable_read_restore_replays_after_concurrent_tag_creation() -
         writer_session = database.session_factory()
         reader_session = database.session_factory()
         insert_started = asyncio.Event()
+        reader_task: asyncio.Task[Mapping[str, int]] | None = None
+        listener_registered = False
 
         def signal_reader_insert(
             _connection: object,
@@ -96,6 +98,7 @@ async def test_repeatable_read_restore_replays_after_concurrent_tag_creation() -
                 "before_cursor_execute",
                 signal_reader_insert,
             )
+            listener_registered = True
             reader_task = asyncio.create_task(
                 get_or_create_tag_ids(reader_session, (ordinary_tag_name,))
             )
@@ -107,15 +110,21 @@ async def test_repeatable_read_restore_replays_after_concurrent_tag_creation() -
                 select(tag.c.id).where(tag.c.name == ordinary_tag_name)
             ) == ordinary_resolved[ordinary_tag_name]
         finally:
-            event.remove(
-                database.engine.sync_engine,
-                "before_cursor_execute",
-                signal_reader_insert,
-            )
-            if reader_session.in_transaction():
-                await reader_session.rollback()
             if writer_session.in_transaction():
                 await writer_session.rollback()
+            if reader_task is not None and not reader_task.done():
+                try:
+                    await reader_task
+                except Exception:
+                    pass
+            if listener_registered:
+                event.remove(
+                    database.engine.sync_engine,
+                    "before_cursor_execute",
+                    signal_reader_insert,
+                )
+            if reader_session.in_transaction():
+                await reader_session.rollback()
             await reader_session.close()
             await writer_session.close()
 
