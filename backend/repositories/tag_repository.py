@@ -26,6 +26,23 @@ from repositories.backup_restore_transaction import (
 )
 
 
+
+class _TagInsertRow(TypedDict):
+    name: str
+
+
+def _insert_for_dialect(session: AsyncSession) -> SQLiteInsert | PostgreSQLInsert:
+    dialect_name = session.get_bind().dialect.name
+    if dialect_name == "sqlite":
+        return sqlite_insert(tag)
+    if dialect_name == "postgresql":
+        return postgresql_insert(tag)
+    raise RuntimeError(
+        "tag get-or-create requires SQLite or PostgreSQL ON CONFLICT support; "
+        f"got {dialect_name!r}"
+    )
+
+
 def _requested_names(names: Iterable[str]) -> tuple[set[str], tuple[str, ...]]:
     requested_names = set(names)
     return requested_names, tuple(sorted(requested_names))
