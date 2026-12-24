@@ -46,7 +46,6 @@ async def test_repeatable_read_restore_replays_after_concurrent_tag_creation() -
 
     schema_name = f"tag_resolution_{uuid4().hex}"
     admin_engine = create_async_engine(POSTGRES_TEST_DATABASE_URI)
-    database_engine = None
     database: Database | None = None
     try:
         async with admin_engine.begin() as connection:
