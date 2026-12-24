@@ -21,8 +21,8 @@ of truth and the picture is a projection of it.
 ## At a glance
 
 - **Nodes:** 555 documents.
-- **Edges:** 2668 cross-references
-  (2268 resolved, 400 dangling, 0 ambiguous).
+- **Edges:** 2669 cross-references
+  (2269 resolved, 400 dangling, 0 ambiguous).
 
 ## Staleness heatmap (buckets)
 

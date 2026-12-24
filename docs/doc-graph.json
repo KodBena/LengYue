@@ -1,6 +1,6 @@
 {
   "node_count": 555,
-  "edge_count": 2668,
+  "edge_count": 2669,
   "age_buckets": [
     {
       "name": "fresh",
@@ -34,7 +34,7 @@
       "is_hub": false,
       "first_committed": "2026-05-12",
       "last_committed": "2026-12-22",
-      "age_bucket": "aging"
+      "age_bucket": "stale"
     },
     {
       "path": "README.md",
@@ -22681,6 +22681,13 @@
       "to": "frontend/FILES.md",
       "kind": "path-mention",
       "site": "`frontend/FILES.md`",
+      "resolved": "resolved"
+    },
+    {
+      "from": "docs/worklog/2026-12-21-backup-restore-626.md",
+      "to": "docs/adr/0006-source-file-headers.md",
+      "kind": "adr-related",
+      "site": "ADR-0006",
       "resolved": "resolved"
     },
     {
