@@ -1,6 +1,6 @@
 {
   "node_count": 555,
-  "edge_count": 2669,
+  "edge_count": 2670,
   "age_buckets": [
     {
       "name": "fresh",
@@ -22709,6 +22709,13 @@
       "to": "docs/backup-restore.md",
       "kind": "path-mention",
       "site": "`docs/backup-restore.md`",
+      "resolved": "resolved"
+    },
+    {
+      "from": "docs/worklog/2026-12-21-backup-restore-626.md",
+      "to": "docs/adr/0006-source-file-headers.md",
+      "kind": "path-mention",
+      "site": "`docs/adr/0006-source-file-headers.md`",
       "resolved": "resolved"
     },
     {
