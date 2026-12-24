@@ -12,6 +12,7 @@
 -->
 <script setup lang="ts">
 import { computed, ref, toRef, watch, nextTick, onMounted } from 'vue';
+import { getPath }          from '../../engine/navigator';
 import { useTreeLayout }    from '../../composables/forest/useTreeLayout';
 import { useTreeExpansion } from '../../composables/forest/useTreeExpansion';
 import { useScopedScroll }  from '../../composables/useScopedScroll';
@@ -267,6 +268,21 @@ function onToggleEnter(e: MouseEvent, nodeId: NodeId) {
 
 function onToggleLeave() {
   thumbRef.value?.hide();
+}
+
+// An explicit collapse must not leave the active cursor inside a hidden
+// variation. The expansion owner returns a typed relocation only when the
+// selected RootToCurrentPath enters this fork through a non-mainline edge;
+// navigation and the visibility change are both committed in this event,
+// before Vue's next render/observer flush.
+function onToggleClick(parentId: NodeId): void {
+  const cursorPath = currentNodeId.value
+    ? getPath(props.nodes, currentNodeId.value)
+    : null;
+  const outcome = expansion.toggle(props.nodes, parentId, cursorPath);
+  if (outcome.kind === 'collapsed' && outcome.cursor.kind === 'relocated-to-fork') {
+    nav.goTo(outcome.cursor.nodeId);
+  }
 }
 
 // ── Node-circle click: navigate, or ctrl/cmd+click to toggle batch-mint
@@ -673,7 +689,7 @@ defineExpose({ contentDemandPx });
                No `item.move?.type === 'pass'` branch here by design. -->
           <circle :cx="item.px" :cy="item.py" :r="NODE_R" :fill="nodeFill(item)" :stroke="nodeStroke(item)" stroke-width="1" class="node-circle" @click="onNodeClick($event, item.id)" />
 
-          <g v-if="item.isBranching" class="toggle-group" @click.stop="expansion.toggle(props.nodes, item.parentIdForToggle as NodeId /* layout item's parent id is a NodeId */)" @mouseenter="e => onToggleEnter(e, item.parentIdForToggle as NodeId /* layout item's parent id is a NodeId */)" @mouseleave="onToggleLeave">
+          <g v-if="item.isBranching" class="toggle-group" @click.stop="onToggleClick(item.parentIdForToggle as NodeId /* layout item's parent id is a NodeId */)" @mouseenter="e => onToggleEnter(e, item.parentIdForToggle as NodeId /* layout item's parent id is a NodeId */)" @mouseleave="onToggleLeave">
             <line :x1="item.px" :y1="item.py" :x2="item.ix" :y2="item.iy" class="toggle-leader" stroke-width="1" stroke-dasharray="2,1" />
             <rect :x="item.ix - BOX_SIZE/2" :y="item.iy - BOX_SIZE/2" :width="BOX_SIZE" :height="BOX_SIZE" class="toggle-box" stroke-width="1" rx="1" />
             <line :x1="item.ix - 2.5" :y1="item.iy" :x2="item.ix + 2.5" :y2="item.iy" class="toggle-mark" stroke-width="1" />
