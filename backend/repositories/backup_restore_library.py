@@ -29,7 +29,8 @@ from repositories.backup_restore_roots import (
     existing_library_root_rows,
 )
 from repositories.backup_restore_support import (
-    first_integrity_error_row_index,
+    IsolatedBatchIntegrityFailure,
+    diagnose_batch_integrity_failure,
     position_id_for_snapshot,
     position_ids_for_snapshots,
     reject_cross_tenant_card_dependants,
@@ -134,22 +135,22 @@ async def restore_library(
                     game_rows,
                 )
         except IntegrityError as error:
-            failed_index = await first_integrity_error_row_index(
-                session, insert(game_source), game_rows,
+            diagnosis = await diagnose_batch_integrity_failure(
+                session,
+                insert(game_source),
+                game_rows,
+                identity_of=lambda row: row["client_game_id"],
             )
-            if failed_index is None:
-                sample_ids = sorted(
-                    str(row["client_game_id"]) for row in game_rows
-                )[:5]
+            if isinstance(diagnosis, IsolatedBatchIntegrityFailure):
                 raise RuntimeError(
-                    "Library batch insert violated a database constraint; "
-                    "row-level diagnosis could not isolate one archived client_game_id "
-                    f"(sample: {sample_ids!r})"
+                    "Library batch insert rejected archived client_game_id "
+                    f"{diagnosis.identity} at batch row {diagnosis.row_index}"
                 ) from error
-            failed_client_game_id = game_rows[failed_index]["client_game_id"]
+            sample_ids = sorted(str(item) for item in diagnosis.sample_identities)
             raise RuntimeError(
-                "Library batch insert rejected archived client_game_id "
-                f"{failed_client_game_id} at batch row {failed_index}"
+                "Library batch insert violated a database constraint; "
+                "row-level diagnosis could not isolate one archived client_game_id "
+                f"(sample: {sample_ids!r})"
             ) from error
         game_ids = {
             row.client_game_id: int(row.id) for row in game_result

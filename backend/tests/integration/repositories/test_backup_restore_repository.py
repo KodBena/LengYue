@@ -68,7 +68,10 @@ from repositories.backup_restore_repository import (
     restore_transaction,
     restore_workspace,
 )
-from repositories.backup_restore_support import first_integrity_error_row_index
+from repositories.backup_restore_support import (
+    IsolatedBatchIntegrityFailure,
+    diagnose_batch_integrity_failure,
+)
 from repositories.sqlite_parameter_pages import SQLITE_IN_PARAMETER_PAGE_SIZE
 from repositories.workspace_document_contract_repository import (
     active_workspace_document_key,
@@ -792,7 +795,7 @@ async def test_batch_integrity_probe_identifies_rejected_row_and_rolls_back(
     await async_session.execute(insert(tag).values(name="already-taken"))
     await async_session.commit()
 
-    failed_index = await first_integrity_error_row_index(
+    diagnosis = await diagnose_batch_integrity_failure(
         async_session,
         insert(tag),
         [
@@ -800,9 +803,12 @@ async def test_batch_integrity_probe_identifies_rejected_row_and_rolls_back(
             {"name": "already-taken"},
             {"name": "valid-probe-after-conflict"},
         ],
+        identity_of=lambda row: row["name"],
     )
 
-    assert failed_index == 1
+    assert isinstance(diagnosis, IsolatedBatchIntegrityFailure)
+    assert diagnosis.row_index == 1
+    assert diagnosis.identity == "already-taken"
     persisted_probe = await async_session.scalar(
         select(tag.c.id).where(tag.c.name == "valid-probe-before-conflict")
     )

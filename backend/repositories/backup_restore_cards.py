@@ -41,7 +41,8 @@ from repositories.backup_restore_roots import (
     archive_library_root_references,
 )
 from repositories.backup_restore_support import (
-    first_integrity_error_row_index,
+    IsolatedBatchIntegrityFailure,
+    diagnose_batch_integrity_failure,
     library_id_map,
     position_id_for_snapshot,
     position_ids_for_snapshots,
@@ -212,22 +213,22 @@ async def restore_cards(
                     card_rows,
                 )
         except IntegrityError as error:
-            failed_index = await first_integrity_error_row_index(
-                session, insert(card), card_rows,
+            diagnosis = await diagnose_batch_integrity_failure(
+                session,
+                insert(card),
+                card_rows,
+                identity_of=lambda row: row["public_id"],
             )
-            if failed_index is None:
-                sample_ids = sorted(
-                    str(row["public_id"]) for row in card_rows
-                )[:5]
+            if isinstance(diagnosis, IsolatedBatchIntegrityFailure):
                 raise RuntimeError(
-                    "Cards batch insert violated a database constraint; "
-                    "row-level diagnosis could not isolate one archived public_id "
-                    f"(sample: {sample_ids!r})"
+                    "Cards batch insert rejected archived public_id "
+                    f"{diagnosis.identity} at batch row {diagnosis.row_index}"
                 ) from error
-            failed_public_id = card_rows[failed_index]["public_id"]
+            sample_ids = sorted(str(item) for item in diagnosis.sample_identities)
             raise RuntimeError(
-                "Cards batch insert rejected archived public_id "
-                f"{failed_public_id} at batch row {failed_index}"
+                "Cards batch insert violated a database constraint; "
+                "row-level diagnosis could not isolate one archived public_id "
+                f"(sample: {sample_ids!r})"
             ) from error
         card_ids = {
             row.public_id: int(row.id) for row in card_result

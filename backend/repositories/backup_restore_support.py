@@ -7,8 +7,9 @@ License: Public Domain (The Unlicense)
 """
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping, Sequence
-from typing import Any, TypeVar
+from collections.abc import Callable, Iterable, Mapping, Sequence
+from dataclasses import dataclass
+from typing import Any, Generic, TypeVar
 from uuid import UUID
 
 from sqlalchemy import select, text
@@ -26,7 +27,9 @@ from repositories.normalized_position_repository import (
 
 
 __all__ = [
-    "first_integrity_error_row_index",
+    "IsolatedBatchIntegrityFailure",
+    "UnisolatedBatchIntegrityFailure",
+    "diagnose_batch_integrity_failure",
     "library_id_map",
     "position_id_for_snapshot",
     "position_ids_for_snapshots",
@@ -36,31 +39,83 @@ __all__ = [
 
 
 _RowMapping = TypeVar("_RowMapping", bound=Mapping[str, Any])
+_IdentityT = TypeVar("_IdentityT")
 
 
-async def first_integrity_error_row_index(
+@dataclass(frozen=True, slots=True)
+class IsolatedBatchIntegrityFailure(Generic[_IdentityT]):
+    """A rejected batch row, identified by its stable archive identity."""
+
+    row_index: int
+    identity: _IdentityT
+
+
+@dataclass(frozen=True, slots=True)
+class UnisolatedBatchIntegrityFailure(Generic[_IdentityT]):
+    """The batch failed, but the same failure did not reproduce by prefix."""
+
+    sample_identities: tuple[_IdentityT, ...]
+
+
+async def _batch_prefix_has_integrity_failure(
     session: AsyncSession,
     statement: Insert,
     rows: Sequence[_RowMapping],
-) -> int | None:
-    """Locate the first row rejected by an integrity constraint, rolling back probes.
-
-    Called only after a batch statement has failed inside its own savepoint.
-    Rows are replayed in order inside one diagnostic savepoint so cross-row
-    uniqueness failures remain attributable. The complete probe is rolled
-    back whether a row fails or every individual row succeeds.
-    """
-    failed_index: int | None = None
+) -> bool:
+    """Probe one prefix and roll back every row, including successful ones."""
     try:
         async with session.begin_nested() as probe:
-            for index, row in enumerate(rows):
-                failed_index = index
-                await session.execute(statement, [dict(row)])
+            await session.execute(statement, [dict(row) for row in rows])
             await probe.rollback()
     except IntegrityError:
-        return failed_index
-    return None
+        return True
+    return False
 
+
+async def diagnose_batch_integrity_failure(
+    session: AsyncSession,
+    statement: Insert,
+    rows: Sequence[_RowMapping],
+    *,
+    identity_of: Callable[[_RowMapping], _IdentityT],
+) -> IsolatedBatchIntegrityFailure[_IdentityT] | UnisolatedBatchIntegrityFailure[_IdentityT]:
+    """Recover a stable failing row identity after a batched INSERT fails.
+
+    This path is invoked only after the normal batch INSERT has failed and its
+    savepoint has rolled back. Prefix failure is monotonic for ordinary SQL
+    integrity constraints: once a prefix contains the rejected row or
+    cross-row conflict, every longer prefix also fails. A binary search thus
+    locates the first failing archive row in O(log N) rolled-back probe
+    executions rather than N individual INSERT round-trips.
+
+    Each probe runs in its own savepoint and rolls back before the next one.
+    If the original batch failure no longer reproduces, the result is an
+    explicit unisolated variant with a bounded sample of stable identities.
+    """
+    if not rows:
+        raise ValueError("cannot diagnose an empty batch")
+
+    if not await _batch_prefix_has_integrity_failure(session, statement, rows):
+        return UnisolatedBatchIntegrityFailure(
+            tuple(identity_of(row) for row in rows[:5])
+        )
+
+    low = 1
+    high = len(rows)
+    while low < high:
+        midpoint = (low + high) // 2
+        if await _batch_prefix_has_integrity_failure(
+            session, statement, rows[:midpoint],
+        ):
+            high = midpoint
+        else:
+            low = midpoint + 1
+
+    failed_index = low - 1
+    return IsolatedBatchIntegrityFailure(
+        row_index=failed_index,
+        identity=identity_of(rows[failed_index]),
+    )
 
 
 async def position_ids_for_snapshots(
