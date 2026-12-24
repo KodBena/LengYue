@@ -52,7 +52,7 @@ from repositories.display_counters import (
 from repositories.workspace_document_contract_repository import (
     load_workspace_document_contract,
 )
-from repositories.tag_repository import get_or_create_tag_ids
+from repositories.tag_repository import get_or_create_tag_ids_for_restore
 
 
 class _CardInsertRow(TypedDict):
@@ -247,7 +247,7 @@ async def restore_cards(
         await session.execute(insert(card_source), source_rows)
 
     tag_names = {name for item in snapshots for name in item.tags}
-    tag_ids = await get_or_create_tag_ids(session, tag_names)
+    tag_ids = await get_or_create_tag_ids_for_restore(session, tag_names)
     card_tag_rows: list[_CardTagInsertRow] = [
         {
             "card_id": card_ids[item.public_id],
