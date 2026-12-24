@@ -1,15 +1,16 @@
 """repositories/tag_repository.py
 
-The shared SQL owner for resolving globally unique tag names to tag IDs.
+Own global tag-name identity resolution for ordinary and restore transactions.
 
 License: Public Domain (The Unlicense)
 """
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Iterator, Mapping
 from types import MappingProxyType
-from typing import TypedDict
+from typing import Final, TypedDict
 
+from sqlalchemy import select
 from sqlalchemy.dialects.postgresql.dml import Insert as PostgreSQLInsert
 from sqlalchemy.dialects.postgresql import insert as postgresql_insert
 from sqlalchemy.dialects.sqlite.dml import Insert as SQLiteInsert
@@ -17,6 +18,13 @@ from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from db.schema import tag
+from repositories.backup_restore_transaction import (
+    RestoreTransactionSession,
+    RetryableSnapshotConflict,
+)
+
+
+_TAG_NAME_PAGE_SIZE: Final[int] = 900
 
 
 class _TagInsertRow(TypedDict):
@@ -35,57 +43,133 @@ def _insert_for_dialect(session: AsyncSession) -> SQLiteInsert | PostgreSQLInser
     )
 
 
+def _pages(names: tuple[str, ...]) -> Iterator[tuple[str, ...]]:
+    """Page IN-clause parameters below SQLite's historical 999-variable cap."""
+    for start in range(0, len(names), _TAG_NAME_PAGE_SIZE):
+        yield names[start:start + _TAG_NAME_PAGE_SIZE]
+
+
+def _requested_names(names: Iterable[str]) -> tuple[set[str], tuple[str, ...]]:
+    requested_names = set(names)
+    return requested_names, tuple(sorted(requested_names))
+
+
+async def _select_tag_ids(
+    session: AsyncSession,
+    unique_names: tuple[str, ...],
+) -> dict[str, int]:
+    name_to_id: dict[str, int] = {}
+    for page in _pages(unique_names):
+        result = await session.execute(
+            select(tag.c.id, tag.c.name).where(tag.c.name.in_(page))
+        )
+        for row in result:
+            if row.name in name_to_id:
+                raise RuntimeError(
+                    f"tag lookup returned duplicate name {row.name!r}"
+                )
+            name_to_id[row.name] = int(row.id)
+    return name_to_id
+
+
+def _record_returned_tag_ids(
+    rows: Iterable[object],
+    *,
+    requested_names: set[str],
+    name_to_id: dict[str, int],
+) -> None:
+    for row in rows:
+        name = row.name
+        if name not in requested_names:
+            raise RuntimeError(
+                f"tag batch returned an unrequested tag name: {name!r}"
+            )
+        if name in name_to_id:
+            raise RuntimeError(f"tag batch returned duplicate name {name!r}")
+        name_to_id[name] = int(row.id)
+
+
 async def get_or_create_tag_ids(
     session: AsyncSession,
     names: Iterable[str],
 ) -> Mapping[str, int]:
-    """Resolve all requested names with one conflict-safe batch upsert.
+    """Resolve ordinary tag attachments without updating existing global rows.
 
-    A no-op conflict update returns the winning row's ID and name in the same
-    statement. This avoids a per-tag SELECT and, importantly, avoids a
-    read-after-conflict lookup that could be invisible inside a REPEATABLE
-    READ restore snapshot. SQLAlchemy's insert-many-values support pages the
-    RETURNING operation according to the active dialect's parameter limit.
+    The INSERT uses ON CONFLICT DO NOTHING. A following bounded set of SELECTs
+    resolves both pre-existing rows and any winner of a concurrent insert. On
+    PostgreSQL READ COMMITTED, each SELECT receives a fresh statement snapshot,
+    so a concurrent winner is visible after the conflicting INSERT completes.
 
-    The returned mapping is keyed by tag name, never by RETURNING order. Any
-    missing, duplicate, or unrequested name fails closed rather than silently
-    dropping a tag association.
+    If the caller uses a fixed-snapshot transaction and a concurrent winner is
+    outside that snapshot, the complete mapping cannot be established. In that
+    case this function raises RetryableSnapshotConflict; it never substitutes
+    an absent ID or performs an UPDATE merely to expose the winner.
     """
-    unique_names = tuple(sorted(set(names)))
+    requested_names, unique_names = _requested_names(names)
     if not unique_names:
         return MappingProxyType({})
 
-    insert_rows: list[_TagInsertRow] = [
-        {"name": name} for name in unique_names
-    ]
-    statement = (
-        _insert_for_dialect(session)
-        .on_conflict_do_update(
-            index_elements=[tag.c.name],
-            set_={tag.c.name: tag.c.name},
-        )
-        .returning(tag.c.id, tag.c.name)
+    statement = _insert_for_dialect(session).on_conflict_do_nothing(
+        index_elements=[tag.c.name],
     )
-    result = await session.execute(statement, insert_rows)
+    for page in _pages(unique_names):
+        insert_rows: list[_TagInsertRow] = [{"name": name} for name in page]
+        await session.execute(statement, insert_rows)
 
-    name_to_id: dict[str, int] = {}
-    for row in result:
-        if row.name not in unique_names:
-            raise RuntimeError(
-                "tag batch returned an unrequested tag name: "
-                f"{row.name!r}"
-            )
-        if row.name in name_to_id:
-            raise RuntimeError(
-                f"tag batch returned duplicate name {row.name!r}"
-            )
-        name_to_id[row.name] = int(row.id)
-
-    missing_names = set(unique_names) - name_to_id.keys()
+    name_to_id = await _select_tag_ids(session, unique_names)
+    missing_names = requested_names - name_to_id.keys()
     if missing_names:
         sample = sorted(missing_names)[:10]
-        raise RuntimeError(
-            "tag get-or-create failed to resolve every requested name; "
-            f"missing {len(missing_names)} (sample: {sample!r})"
+        raise RetryableSnapshotConflict(
+            "tag identities were hidden by the caller's transaction snapshot; "
+            f"{len(missing_names)} unresolved (sample: {sample!r})"
+        )
+    return MappingProxyType(name_to_id)
+
+
+async def get_or_create_tag_ids_for_restore(
+    session: RestoreTransactionSession,
+    names: Iterable[str],
+) -> Mapping[str, int]:
+    """Resolve tags within the stable snapshot owned by a restore transaction.
+
+    Existing IDs are read from the restore snapshot. Only names absent from
+    that snapshot are inserted, using ON CONFLICT DO NOTHING ... RETURNING.
+    If a concurrent transaction wins the same unique name after this restore
+    snapshot was established, the row is not visible here; the incomplete
+    mapping raises RetryableSnapshotConflict so the *whole restore transaction*
+    is rolled back and replayed against a fresh snapshot.
+
+    This operation requires RestoreTransactionSession rather than generic
+    AsyncSession: its retry contract is owned by run_restore_transaction.
+    """
+    requested_names, unique_names = _requested_names(names)
+    if not unique_names:
+        return MappingProxyType({})
+
+    name_to_id = await _select_tag_ids(session, unique_names)
+    missing_names = requested_names - name_to_id.keys()
+    if missing_names:
+        statement = (
+            _insert_for_dialect(session)
+            .on_conflict_do_nothing(index_elements=[tag.c.name])
+            .returning(tag.c.id, tag.c.name)
+        )
+        missing_tuple = tuple(sorted(missing_names))
+        for page in _pages(missing_tuple):
+            insert_rows: list[_TagInsertRow] = [{"name": name} for name in page]
+            result = await session.execute(statement, insert_rows)
+            _record_returned_tag_ids(
+                result,
+                requested_names=requested_names,
+                name_to_id=name_to_id,
+            )
+
+    unresolved_names = requested_names - name_to_id.keys()
+    if unresolved_names:
+        sample = sorted(unresolved_names)[:10]
+        raise RetryableSnapshotConflict(
+            "concurrent tag creation is not visible in the restore snapshot; "
+            f"{len(unresolved_names)} unresolved (sample: {sample!r})"
         )
     return MappingProxyType(name_to_id)
