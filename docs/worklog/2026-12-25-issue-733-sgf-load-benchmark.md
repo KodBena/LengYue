@@ -124,3 +124,13 @@ The known production mint sites are now consolidated. Remaining 'as NodeId' uses
 
 - A dedicated allocator test exercises 10,000 sequential allocations across both identity kinds and multiple allocator call boundaries; the result set must have cardinality 10,000.
 - The large SGF fixture continues to assert 9,303 parsed AST nodes, 9,302 engine nodes, 9,000 variation nodes, 300 branching points, exact fan-out/depth, and identical main-line moves in the stripped control.
+
+
+## 2026-12-25 — Keep deterministic NodeId branding out of production modules
+
+The unrestricted `asNodeId(string)` adapter had no production callsites, but it remained exported from `src/store/board-factory.ts`, leaving an unnecessary production-accessible bypass around the allocator invariant.
+
+- **Type/discipline:** production code must obtain fresh NodeIds from `allocateNodeId`; deterministic literal branding belongs in a test-only module. This makes the fixture-only conversion unavailable to the production dependency graph while preserving the explicit ACL re-branding of identifiers received from storage.
+- **Operational lapse:** the fixture adapter was initially left in a production module because it had been colocated with the board factory and its test consumers. The outward source search showed all consumers were tests; relocating the adapter closes that avoidable construction surface without changing fixture semantics.
+- Moved the helper to `frontend/tests/helpers/node-id.ts` as `nodeIdForTest`, removed `asNodeId` from `board-factory.ts`, and updated every discovered test consumer.
+- Updated `IDENTIFIERS.md` to distinguish production allocation from test-only deterministic branding.

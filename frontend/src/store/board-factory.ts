@@ -19,7 +19,6 @@ import { allocateNodeId } from '../engine/node-id';
 // type system — preventing BoardId and NodeId from being interchanged.
 
 export const asBoardId = (s: string): BoardId => s as BoardId; // brand factory: sole BoardId mint
-export const asNodeId  = (s: string): NodeId  => s as NodeId; // explicit identity adapter for deterministic fixtures
 
 // ── Factory ───────────────────────────────────────────────────────────────────
 
