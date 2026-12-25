@@ -12,7 +12,7 @@ import { addBoard } from '../../store';
 import { getActiveVariationPath } from '../../engine/util';
 import { navigateTo } from '../../engine/navigator';
 import { parseAndLoadSgf } from '../../engine/sgf-load';
-import { measureSgfLoadPhase, type SgfLoadObserver } from '../../engine/sgf-load-observer';
+import { measureSgfLoadPhase, measureSgfLoadPhaseAsync, type SgfLoadObserver } from '../../engine/sgf-load-observer';
 import { registerSgfLoadObserver, unregisterSgfLoadObserver } from './sgfLoadObserverRegistry';
 import type { BoardState } from '../../types';
 
@@ -35,7 +35,7 @@ export async function loadSgfFile(
   options: SgfFileLoadOptions = {},
 ): Promise<SgfFileLoadResult> {
   const { observer, navigateToLastNode = false } = options;
-  const content = await measureSgfLoadPhase(observer, 'file-read', () => file.text());
+  const content = await measureSgfLoadPhaseAsync(observer, 'file-read', () => file.text());
   const { board, parsedAstNodeCount } = parseAndLoadSgf(content, observer);
   board.sourceFileName = file.name;
 

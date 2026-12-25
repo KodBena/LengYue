@@ -16,6 +16,10 @@ describe('shared SGF parse/load instrumentation', () => {
         phases.push(phase);
         return operation();
       },
+      async measureAsync<T>(phase: SgfLoadPhase, operation: () => Promise<T>): Promise<T> {
+        phases.push(phase);
+        return operation();
+      },
       record(): void {},
     };
 

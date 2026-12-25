@@ -85,3 +85,13 @@ Reports are written under `.benchmarks/`, which is ignored by Git.
 
 The fixture consistency and small-graph pipeline tests are added. The benchmark runners and browser path require execution in the repository's Node 26 / frontend environment; no runtime timings are asserted in this worklog. A real benchmark report must be captured before drawing conclusions about whether the 9k-node case is bounded or which stage merits follow-up. If layout is dominant, #670 remains the separate tree-layout allocator work item.
 
+
+
+## Validation addendum — 2026-12-25
+
+The first CI pass exposed two implementation-level defect classes before merge:
+
+- **Unrepresentable async/sync phase mismatch:** the observer originally accepted an unconstrained generic callback and detected promises by structural casts. The contract now has separate typed `measure` and `measureAsync` operations; the File API and stable-frame phase use the asynchronous signature.
+- **Unproven external-data and phase-report assertions:** parser output now crosses the engine boundary through string-list/array type guards, and browser report structures are exhaustive object literals keyed by the phase union. Non-standard browser memory fields are capability-checked rather than asserted.
+
+The operational lapse was opening the draft before running the repository lint gate. CI caught the missing cast justifications and shared unknown-to-message conversions; those are corrected through the existing shared `errorToMessage` boundary, not suppressed. After this addendum, the required static gates are rerun on the new head.

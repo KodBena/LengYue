@@ -96,19 +96,28 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 /** Refine the external parser's untyped output at the engine trust boundary. */
+function isStringListRecord(value: unknown): value is Record<string, string[]> {
+  if (!isRecord(value)) return false;
+  return Object.values(value).every(
+    values => Array.isArray(values) && values.every(item => typeof item === 'string'),
+  );
+}
+
+function isUnknownArray(value: unknown): value is readonly unknown[] {
+  return Array.isArray(value);
+}
+
+/** Refine the external parser's untyped output at the engine trust boundary. */
 function requireParsedSgfNode(value: unknown): ParsedSgfNode {
-  if (!isRecord(value) || !isRecord(value.data)) {
-    throw new TypeError('Malformed SGF parser output: expected a node with a data object.');
+  if (!isRecord(value) || !isStringListRecord(value.data)) {
+    throw new TypeError('Malformed SGF parser output: expected a node with string-list data.');
   }
-  for (const [property, values] of Object.entries(value.data)) {
-    if (!Array.isArray(values) || !values.every(item => typeof item === 'string')) {
-      throw new TypeError(`Malformed SGF parser output: property ${property} is not a string list.`);
-    }
-  }
-  if (value.children !== undefined && !Array.isArray(value.children)) {
+  if (value.children !== undefined && !isUnknownArray(value.children)) {
     throw new TypeError('Malformed SGF parser output: node children must be an array.');
   }
-  return value as unknown as ParsedSgfNode;
+  return value.children === undefined
+    ? { data: value.data }
+    : { data: value.data, children: value.children };
 }
 
 function requireParsedSgfRoot(value: unknown): ParsedSgfNode {

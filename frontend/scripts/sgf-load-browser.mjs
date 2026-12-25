@@ -243,7 +243,7 @@ try {
   }
   console.log(`[sgf-load-browser] wrote JSON report: ${outputPath}`);
 } catch (error) {
-  console.error(`[sgf-load-browser] FAILED: ${error instanceof Error ? error.message : String(error)}`);
+  console.error(`[sgf-load-browser] FAILED: ${errorToMessage(error)}`);
   process.exitCode = 1;
 } finally {
   if (cdp) {

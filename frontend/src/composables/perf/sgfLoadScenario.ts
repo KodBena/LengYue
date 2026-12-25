@@ -73,11 +73,25 @@ export interface SgfLoadBrowserReport {
   };
 }
 
+function hasUsedHeapSize(value: unknown): value is { readonly usedJSHeapSize: number } {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    'usedJSHeapSize' in value &&
+    typeof value.usedJSHeapSize === 'number'
+  );
+}
+
 function memoryUsed(): number | null {
-  const performanceWithMemory = performance as Performance & {
-    memory?: { readonly usedJSHeapSize: number };
-  };
-  return performanceWithMemory.memory?.usedJSHeapSize ?? null;
+  if (!('memory' in performance)) return null;
+  const memory = performance.memory;
+  return hasUsedHeapSize(memory) ? memory.usedJSHeapSize : null;
+}
+
+function deviceMemoryGiB(): number | null {
+  if (!('deviceMemory' in navigator)) return null;
+  const value = navigator.deviceMemory;
+  return typeof value === 'number' && Number.isFinite(value) ? value : null;
 }
 
 function percentile(values: readonly number[], fraction: number): number | null {
@@ -105,24 +119,43 @@ class BrowserSgfLoadObserver implements SgfLoadObserver {
       });
     };
 
-    let result: T;
     try {
-      result = operation();
+      const result = operation();
+      finish();
+      return result;
     } catch (error) {
       finish();
       throw error;
     }
+  }
 
-    const maybePromise = result as unknown as { then?: unknown } | null;
-    if (maybePromise && typeof maybePromise.then === 'function') {
-      return (Promise.resolve(result).then(
-        value => { finish(); return value; },
-        error => { finish(); throw error; },
-      ) as unknown) as T;
+  async measureAsync<T>(
+    phase: SgfLoadPhase,
+    operation: () => Promise<T>,
+  ): Promise<T> {
+    const memoryBefore = memoryUsed();
+    const startedAt = performance.now();
+    const finish = (): void => {
+      const endedAt = performance.now();
+      const memoryAfter = memoryUsed();
+      this.recordSample({
+        phase,
+        durationMs: endedAt - startedAt,
+        heapUsedBeforeBytes: memoryBefore,
+        heapUsedAfterBytes: memoryAfter,
+        heapUsedDeltaBytes:
+          memoryBefore === null || memoryAfter === null ? null : memoryAfter - memoryBefore,
+      });
+    };
+
+    try {
+      const result = await operation();
+      finish();
+      return result;
+    } catch (error) {
+      finish();
+      throw error;
     }
-
-    finish();
-    return result;
   }
 
   record(phase: SgfLoadPhase, durationMs: number): void {
@@ -162,29 +195,39 @@ class BrowserSgfLoadObserver implements SgfLoadObserver {
     }
   }
 
-  report(): Readonly<Record<SgfLoadPhase, BrowserPhaseReport>> {
-    const reports: Record<SgfLoadPhase, BrowserPhaseReport> = {} as Record<
-      SgfLoadPhase,
-      BrowserPhaseReport
-    >;
-    for (const phase of SGF_LOAD_PHASES) {
-      const samples = this.samples.get(phase) ?? [];
-      reports[phase] = {
-        status: samples.length > 0 ? 'measured' : 'not-observed',
-        samples,
-        medianMs: percentile(samples.map(sample => sample.durationMs), 0.5),
-        p90Ms: percentile(samples.map(sample => sample.durationMs), 0.9),
-        medianHeapDeltaBytes: percentile(
-          samples.flatMap(sample =>
-            sample.heapUsedDeltaBytes === null ? [] : [sample.heapUsedDeltaBytes],
-          ),
-          0.5,
+  private reportFor(phase: SgfLoadPhase): BrowserPhaseReport {
+    const samples = this.samples.get(phase) ?? [];
+    return {
+      status: samples.length > 0 ? 'measured' : 'not-observed',
+      samples,
+      medianMs: percentile(samples.map(sample => sample.durationMs), 0.5),
+      p90Ms: percentile(samples.map(sample => sample.durationMs), 0.9),
+      medianHeapDeltaBytes: percentile(
+        samples.flatMap(sample =>
+          sample.heapUsedDeltaBytes === null ? [] : [sample.heapUsedDeltaBytes],
         ),
-      };
-    }
-    return reports;
+        0.5,
+      ),
+    };
   }
-}
+
+  report(): Readonly<Record<SgfLoadPhase, BrowserPhaseReport>> {
+    return {
+      'file-read': this.reportFor('file-read'),
+      'sgf-parse': this.reportFor('sgf-parse'),
+      'ast-to-engine-transform': this.reportFor('ast-to-engine-transform'),
+      'leading-setup-normalization': this.reportFor('leading-setup-normalization'),
+      'full-graph-hydration': this.reportFor('full-graph-hydration'),
+      'active-path-selection': this.reportFor('active-path-selection'),
+      'board-publication': this.reportFor('board-publication'),
+      'visible-subtree-filter': this.reportFor('visible-subtree-filter'),
+      'tree-layout': this.reportFor('tree-layout'),
+      'node-edge-projection': this.reportFor('node-edge-projection'),
+      'vue-render-patch': this.reportFor('vue-render-patch'),
+      'first-stable-frame': this.reportFor('first-stable-frame'),
+      'delayed-node-position-hash-fill': this.reportFor('delayed-node-position-hash-fill'),
+    };
+  }}
 
 function frame(): Promise<void> {
   return new Promise(resolve => requestAnimationFrame(() => resolve()));
@@ -197,7 +240,6 @@ async function runOne(
   const observer = new BrowserSgfLoadObserver();
   const memoryBefore = memoryUsed();
   const startedAt = performance.now();
-  let boardId: string | null = null;
   let boardForClose: Awaited<ReturnType<typeof loadSgfFile>>['board'] | null = null;
   try {
     const file = new File([content], `synthetic-${fixture}.sgf`, {
@@ -205,9 +247,8 @@ async function runOne(
     });
     const receipt = await loadSgfFile(file, { observer });
     boardForClose = receipt.board;
-    boardId = receipt.board.id;
 
-    await observer.measure('first-stable-frame', async () => {
+    await observer.measureAsync('first-stable-frame', async () => {
       await nextTick();
       await frame();
       await frame();
@@ -239,8 +280,8 @@ async function runOne(
       memoryAfter: memoryUsed(),
     };
   } finally {
-    if (boardId !== null) unregisterSgfLoadObserver(boardForClose!.id, observer);
     if (boardForClose) {
+      unregisterSgfLoadObserver(boardForClose.id, observer);
       closeBoard(boardForClose.id);
       await nextTick();
       await frame();
@@ -248,26 +289,37 @@ async function runOne(
   }
 }
 
+function summarizePhase(phase: SgfLoadPhase, runs: readonly SgfLoadBrowserRun[]): SgfLoadPhaseSummary {
+  const repetitionSamplesMs = runs.flatMap(run => {
+    const value = run.phases[phase].medianMs;
+    return value === null ? [] : [value];
+  });
+  return {
+    status: repetitionSamplesMs.length > 0 ? 'measured' : 'not-observed',
+    repetitionSamplesMs,
+    medianMs: percentile(repetitionSamplesMs, 0.5),
+    p90Ms: percentile(repetitionSamplesMs, 0.9),
+  };
+}
+
 function summaryForRuns(
   runs: readonly SgfLoadBrowserRun[],
 ): Readonly<Record<SgfLoadPhase, SgfLoadPhaseSummary>> {
-  const summaries: Record<SgfLoadPhase, SgfLoadPhaseSummary> = {} as Record<
-    SgfLoadPhase,
-    SgfLoadPhaseSummary
-  >;
-  for (const phase of SGF_LOAD_PHASES) {
-    const repetitionSamplesMs = runs.flatMap(run => {
-      const value = run.phases[phase].medianMs;
-      return value === null ? [] : [value];
-    });
-    summaries[phase] = {
-      status: repetitionSamplesMs.length > 0 ? 'measured' : 'not-observed',
-      repetitionSamplesMs,
-      medianMs: percentile(repetitionSamplesMs, 0.5),
-      p90Ms: percentile(repetitionSamplesMs, 0.9),
-    };
-  }
-  return summaries;
+  return {
+    'file-read': summarizePhase('file-read', runs),
+    'sgf-parse': summarizePhase('sgf-parse', runs),
+    'ast-to-engine-transform': summarizePhase('ast-to-engine-transform', runs),
+    'leading-setup-normalization': summarizePhase('leading-setup-normalization', runs),
+    'full-graph-hydration': summarizePhase('full-graph-hydration', runs),
+    'active-path-selection': summarizePhase('active-path-selection', runs),
+    'board-publication': summarizePhase('board-publication', runs),
+    'visible-subtree-filter': summarizePhase('visible-subtree-filter', runs),
+    'tree-layout': summarizePhase('tree-layout', runs),
+    'node-edge-projection': summarizePhase('node-edge-projection', runs),
+    'vue-render-patch': summarizePhase('vue-render-patch', runs),
+    'first-stable-frame': summarizePhase('first-stable-frame', runs),
+    'delayed-node-position-hash-fill': summarizePhase('delayed-node-position-hash-fill', runs),
+  };
 }
 
 export async function runSgfLoadBrowserBenchmark(
@@ -328,7 +380,7 @@ export async function runSgfLoadBrowserBenchmark(
       userAgent: navigator.userAgent,
       platform: navigator.platform,
       hardwareConcurrency: navigator.hardwareConcurrency || null,
-      deviceMemoryGiB: (navigator as Navigator & { deviceMemory?: number }).deviceMemory ?? null,
+      deviceMemoryGiB: deviceMemoryGiB(),
     },
     isolation: {
       fileContentIncluded: false,

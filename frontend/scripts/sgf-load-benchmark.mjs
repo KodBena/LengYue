@@ -14,6 +14,7 @@ import { readFile, readdir, mkdir, writeFile, stat } from 'node:fs/promises';
 import { resolve, relative, dirname, extname, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import inspector from 'node:inspector';
+import { errorToMessage } from '../src/lib/error-message.ts';
 
 const frontendRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const args = process.argv.slice(2);
@@ -110,6 +111,31 @@ function createObserver() {
     samples.set(phase, values);
   }
   return {
+    async measureAsync(phase, operation) {
+      const before = memorySnapshot();
+      const startedAt = performance.now();
+      const finish = () => {
+        const endedAt = performance.now();
+        const after = memorySnapshot();
+        add(phase, {
+          durationMs: endedAt - startedAt,
+          heapUsedBeforeBytes: before.heapUsedBytes,
+          heapUsedAfterBytes: after.heapUsedBytes,
+          heapUsedDeltaBytes: after.heapUsedBytes - before.heapUsedBytes,
+          rssBeforeBytes: before.rssBytes,
+          rssAfterBytes: after.rssBytes,
+          rssDeltaBytes: after.rssBytes - before.rssBytes,
+        });
+      };
+      try {
+        const result = await operation();
+        finish();
+        return result;
+      } catch (error) {
+        finish();
+        throw error;
+      }
+    },
     measure(phase, operation) {
       const before = memorySnapshot();
       const startedAt = performance.now();
@@ -257,7 +283,7 @@ async function runOnce(filePath, parseAndLoadSgf, getSgfGraphWitness, getActiveV
   const observer = createObserver();
   const memoryBefore = memorySnapshot();
   const startedAt = performance.now();
-  const content = await observer.measure('file-read', () => readFile(filePath, 'utf8'));
+  const content = await observer.measureAsync('file-read', () => readFile(filePath, 'utf8'));
   const loaded = parseAndLoadSgf(content, observer);
   observer.measure('active-path-selection', () => getActiveVariationPath(loaded.board));
   const graphWitness = getSgfGraphWitness(loaded.board, loaded.parsedAstNodeCount);
@@ -386,7 +412,7 @@ try {
   await writeFile(outputPath, JSON.stringify(report, null, 2) + '\n', 'utf8');
   console.log(`[sgf-load] wrote JSON report: ${outputPath}`);
 } catch (error) {
-  console.error(`[sgf-load] FAILED: ${error instanceof Error ? error.message : String(error)}`);
+  console.error(`[sgf-load] FAILED: ${errorToMessage(error)}`);
   process.exitCode = 1;
 } finally {
   if (vite) await vite.close();
