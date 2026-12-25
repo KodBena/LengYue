@@ -486,7 +486,7 @@ frontend/src/
 ├── store/                                   Single GlobalStore singleton + mutators + migrations.
 │   ├── archived-migrations.ts         [B1]  Aged-out schema migrations (1→2 .. 73→74, per the file's own scope header) lifted out under the rolling-archive cadence to keep migrations.ts scoped to the latest two; preserved for the framework's contiguity invariant. Post-retrofit bodies call witnessedContainer (imported from migration-witness.ts).
 │   ├── board-factory.ts               [B3]  Pure factory functions for board state construction.
-│   ├── default-settings.type-test.ts  [B3]  Compile-time regression witness for the fresh settings seed: pins the complete analysis_env key set and checks default palette conformance to the persisted AnalysisPalette contract; checked by vue-tsc -b, no runtime caller.
+│   ├── default-settings.type-test.ts  [B3]  Compile-time regression witness for the fresh settings seed: pins the complete analysis_env key set; default palettes are checked against AnalysisPalette at their declaration; checked by vue-tsc -b, no runtime caller.
 │   ├── defaults.ts                    [B3]  Initial GlobalStore constants (board defaults dominate; some B1 too).
 │   ├── index.ts                       [B3]  Central reactive store; createBoard / closeBoard / resetWorkspace.
 │   ├── migration-witness.ts           [B1]  The witnessedContainer leaf-assertion helper + its runtime-shape witness (imports defaults), homed in a leaf module so both migrations.ts and archived-migrations.ts call it without a module cycle.
