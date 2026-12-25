@@ -144,6 +144,8 @@ import { cacheNodeHash, hasCachedNodeHash } from '../../state/node-position-hash
 import { registerBoardCloseHandler } from '../../store/teardown-registry';
 import type { BoardId, BoardState, NodeId } from '../../types';
 import { i18n } from '../../i18n';
+import { getSgfLoadObserver } from '../sgf/sgfLoadObserverRegistry';
+import { measureSgfLoadPhase } from '../../engine/sgf-load-observer';
 
 const DEBOUNCE_MS = 150; // ledger assumption row 535
 
@@ -198,7 +200,13 @@ function requestHashFill(nodeIds: readonly NodeId[], state: BoardState): void {
   if (!scheduledAny) return;
 
   if (s.timer !== null) clearTimeout(s.timer);
-  s.timer = setTimeout(() => { void flush(state); }, DEBOUNCE_MS);
+  s.timer = setTimeout(() => {
+    void measureSgfLoadPhase(
+      getSgfLoadObserver(state.id),
+      'delayed-node-position-hash-fill',
+      () => flush(state),
+    );
+  }, DEBOUNCE_MS);
 }
 
 // Splits `ids` into consecutive chunks of at most `HASH_BATCH_MAX_ITEMS`

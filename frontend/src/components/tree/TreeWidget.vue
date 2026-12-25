@@ -11,7 +11,7 @@
   License: Public Domain (The Unlicense)
 -->
 <script setup lang="ts">
-import { computed, ref, toRef, watch, nextTick, onMounted } from 'vue';
+import { computed, ref, toRef, watch, nextTick, onMounted, onBeforeMount, onBeforeUpdate, onUpdated } from 'vue';
 import { getPath }          from '../../engine/navigator';
 import { useTreeLayout }    from '../../composables/forest/useTreeLayout';
 import { useTreeExpansion } from '../../composables/forest/useTreeExpansion';
@@ -21,6 +21,8 @@ import { useNavigation }    from '../../composables/useNavigation';
 import { useThumbnailCache } from '../../composables/cards/useThumbnailCache';
 import { warmSnapshotAccessor } from '../../composables/cards/usePreviewSnapshot';
 import { useNodePositionHashes } from '../../composables/cards/useNodePositionHashes';
+import { getSgfLoadObserver } from '../../composables/sgf/sgfLoadObserverRegistry';
+import { measureSgfLoadPhase, recordSgfLoadPhase } from '../../engine/sgf-load-observer';
 import { toggleNodeSelection } from '../../composables/cards/mint-selection';
 import { isReviewStartNode } from '../../composables/forest/tree-review-marker';
 import { themeColor }        from '../../utils/theme-color';
@@ -229,7 +231,29 @@ const { variationMarkerLabels } = useThumbnailCache();
 const { requestHashFill } = useNodePositionHashes();
 
 const nodesRef  = toRef(props, 'nodes');
-const { layout } = useTreeLayout(nodesRef, undefined, expansion);
+const sgfLoadObserver = computed(() => getSgfLoadObserver(props.boardId));
+const { layout } = useTreeLayout(nodesRef, undefined, expansion, sgfLoadObserver);
+
+// Measure the actual Vue component render+patch interval only for a board
+// carrying the optional SGF benchmark observer. Normal boards incur no marks.
+let treeRenderPatchStartedAt: number | null = null;
+function startTreeRenderPatchMeasurement(): void {
+  if (sgfLoadObserver.value) treeRenderPatchStartedAt = performance.now();
+}
+function finishTreeRenderPatchMeasurement(): void {
+  const startedAt = treeRenderPatchStartedAt;
+  treeRenderPatchStartedAt = null;
+  if (startedAt === null) return;
+  recordSgfLoadPhase(
+    sgfLoadObserver.value,
+    'vue-render-patch',
+    performance.now() - startedAt,
+  );
+}
+onBeforeMount(startTreeRenderPatchMeasurement);
+onMounted(finishTreeRenderPatchMeasurement);
+onBeforeUpdate(startTreeRenderPatchMeasurement);
+onUpdated(finishTreeRenderPatchMeasurement);
 
 // Self-sourced current node (Arc 2 / App-decouple). Reads the cursor
 // off the store's O(1) `boardsById` index keyed by the `boardId` prop
@@ -450,7 +474,7 @@ watch(currentNodeId, async (newId, _oldId) => {
 
 // ── Derived display lists ─────────────────────────────────────────────────────
 
-const nodeList = computed(() => {
+const nodeList = computed(() => measureSgfLoadPhase(sgfLoadObserver.value, 'node-edge-projection', () => {
   // `parentIdForToggle` is added to the type literal because the loop
   // unconditionally assigns it (line below). The previous omission was
   // a partial type that the strict-mode typecheck flagged as a missing
@@ -503,18 +527,8 @@ const nodeList = computed(() => {
     });
   });
   return items;
-});
+}));
 
-// card-position-annotations Stage B: viewport-driven hash-fill trigger.
-// Reads only `nodeList`'s id set (already bounded to laid-out/expanded
-// nodes — collapsed variations never appear there) and the board state
-// needed to serialize each node's root->node path. This is a `watch`
-// side effect, not a template read, so it does not add to TreeWidget's
-// render cost (ADR-0010) — it fires once per genuine nodeList change
-// (tree structure / expansion change), not per render, and
-// `useNodePositionHashes` itself dedupes against already-cached and
-// already-pending NodeIds so a nav-only nodeList re-identity (same ids,
-// new array) is a cheap no-op past the first pass.
 watch(nodeList, (items) => {
   const board = boardsById.value[props.boardId];
   if (!board || items.length === 0) return;
@@ -525,7 +539,7 @@ watch(nodeList, (items) => {
 // until the tree structure changes again (found via the Stage B live
 // witness: the marker never appeared on a fresh board's root).
 
-const edges = computed(() => {
+const edges = computed(() => measureSgfLoadPhase(sgfLoadObserver.value, 'node-edge-projection', () => {
   const result: Array<{ d: string; id: string }> = [];
   layout.value.positions.forEach((pos, nodeId) => {
     const node = props.nodes[nodeId];
@@ -542,7 +556,7 @@ const edges = computed(() => {
     }
   });
   return result;
-});
+}));
 
 // Dispatch L2b: exposes the tree's own live content demand (see
 // `contentDemandPx`'s own declaration above) — the established

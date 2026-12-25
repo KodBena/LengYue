@@ -22,6 +22,7 @@ import {
   type LayoutResult,
 } from '../../engine/tree';
 import type { TreeExpansionState } from './useTreeExpansion';
+import { measureSgfLoadPhase, type SgfLoadObserver } from '../../engine/sgf-load-observer';
 
 /**
  * A pure function from a (filtered) node graph to a LayoutResult.
@@ -59,11 +60,13 @@ export function useTreeLayout(
   nodesRef: Ref<Record<NodeId, GameNode>>,
   algorithm: TreeLayoutAlgorithm = gridTreeLayout,
   expansion?: TreeExpansionState,
+  observerRef?: Readonly<Ref<SgfLoadObserver | undefined>>,
 ): TreeLayoutState {
   const layout = shallowRef<LayoutResult>(markRaw({ ...EMPTY_LAYOUT }));
 
   watchEffect(() => {
     const nodes = nodesRef.value;
+    const observer = observerRef?.value;
 
     // Read the shallow visibility-map ref to register the dependency.
     // The composable mutates only affected parent sets, then triggerRef
@@ -77,10 +80,14 @@ export function useTreeLayout(
     }
 
     const nodesToLayout = expansion
-      ? filterToExpandedSubtree(nodes, expansion.isBranchRevealed, rootId)
+      ? measureSgfLoadPhase(observer, 'visible-subtree-filter', () =>
+          filterToExpandedSubtree(nodes, expansion.isBranchRevealed, rootId),
+        )
       : nodes;
 
-    layout.value = markRaw(algorithm(nodesToLayout, rootId));
+    layout.value = markRaw(
+      measureSgfLoadPhase(observer, 'tree-layout', () => algorithm(nodesToLayout, rootId)),
+    );
   });
 
   return { layout };
