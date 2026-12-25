@@ -11,10 +11,10 @@ not be conflated:
 
 | Surface | What it measures | Main entry point |
 | --- | --- | --- |
-| Browser runtime trace | SPA work while a controlled scenario runs in Chromium | **frontend/scripts/perf-capture.mjs** and **perf-trace-parse.mjs** |
-| Retained heap | Whether repeated scenario execution leaves objects retained after GC | **frontend/scripts/perf-heap.mjs** |
-| Test-suite diagnostics | Time and worker/lifecycle costs of running the configured Vitest suite | **npm run perf:test-suite** |
-| Manual browser profiling | Per-component and per-frame work in a manually recorded Firefox profile | Firefox DevTools Performance + **@firefox-devtools/profiler-cli** |
+| Browser runtime trace | SPA work while a controlled scenario runs in Chromium | `frontend/scripts/perf-capture.mjs` and `perf-trace-parse.mjs` |
+| Retained heap | Whether repeated scenario execution leaves objects retained after GC | `frontend/scripts/perf-heap.mjs` |
+| Test-suite diagnostics | Time and worker/lifecycle costs of running the configured Vitest suite | `npm run perf:test-suite` |
+| Manual browser profiling | Per-component and per-frame work in a manually recorded Firefox profile | Firefox DevTools Performance + `@firefox-devtools/profiler-cli` |
 
 The browser runtime trace is the primary workflow for interactive SPA
 performance. The Vitest runner is useful for test-suite execution cost; it is
@@ -22,22 +22,22 @@ not a substitute for measuring the application in a real browser.
 
 ## Chromium scenario capture
 
-All commands in this section are run from **frontend/**.
+All commands in this section are run from `frontend/`.
 
 ### Prerequisites
 
-- Node.js 26.x and installed frontend dependencies (**npm ci**).
-- The frontend development server, started with **npm run dev**. The harness
+- Node.js 26.x and installed frontend dependencies (`npm ci`).
+- The frontend development server, started with `npm run dev`. The harness
   is installed only in a DEV build; the default URL is
-  **http://localhost:5173**.
+  `http://localhost:5173`.
 - A working backend for the application's bootstrap and library-backed
   scenarios. The real-game scenario also needs the Shusaku game in the
-  authenticated **local_user** library.
+  authenticated `local_user` library.
 - For analysis scenarios, a running KataGo proxy reachable at
-  **ws://127.0.0.1:1235** (the local SELECTOR endpoint), and a model name that
+  `ws://127.0.0.1:1235` (the local SELECTOR endpoint), and a model name that
   uniquely identifies one advertised model.
-- For the launch modes, system Chromium at **/usr/bin/chromium**. The capture
-  scripts use **playwright-core** and that executable path; they do not
+- For the launch modes, system Chromium at `/usr/bin/chromium`. The capture
+  scripts use `playwright-core` and that executable path; they do not
   download a browser for you.
 
 Start the dev server in one terminal:
@@ -71,7 +71,7 @@ under:
 
     $HOME/w/vdc/chromium_profiles/
 
-Use **--out DIR** to choose a different directory. The filename includes the
+Use `--out DIR` to choose a different directory. The filename includes the
 scenario name and a timestamp.
 
 Parse one or more captures with the dedicated Chrome-trace parser:
@@ -86,7 +86,7 @@ Or use its npm alias:
 npm run perf:trace -- "$HOME"/w/vdc/chromium_profiles/*.json
 ~~~
 
-Use the **.json** or **.json.gz** pattern, not a wildcard that also includes
+Use the `.json` or `.json.gz` pattern, not a wildcard that also includes
 .heapsnapshot files. The parser accepts plain or gzip-compressed Chrome traces.
 Its main outputs include:
 
@@ -98,9 +98,9 @@ Its main outputs include:
   counts remain the strict cross-run comparable.
 - The selected measurement window. By default, the parser clips to the
   scenario's start/end marks when they exist; otherwise it reports the whole
-  trace. Use **--no-window** for the complete trace or **--window PREFIX** to
+  trace. Use `--no-window` for the complete trace or `--window PREFIX` to
   select another explicit mark pair, such as
-  **--window scenario:nav-range:drive**.
+  `--window scenario:nav-range:drive`.
 
 The parser is intentionally separate from profiler-cli: profiler-cli reads
 Firefox profiler JSON, not Chrome DevTools trace JSON.
@@ -111,9 +111,9 @@ The capture script has three browser modes:
 
 - Default: launch a new headless Chromium. This is convenient for repeatable
   automation, but does not include a real X11 compositor or display vsync.
-- **--headed**: launch a separate Chromium window on X11. This includes real
+- `--headed`: launch a separate Chromium window on X11. This includes real
   paint/vsync behavior and is more representative of perceived latency.
-- **--connect http://localhost:9222**: attach to a Chromium session you launched
+- `--connect http://localhost:9222`: attach to a Chromium session you launched
   with remote debugging enabled, for example:
 
   ~~~sh
@@ -127,16 +127,16 @@ Other useful capture options:
 
 | Option | Meaning |
 | --- | --- |
-| **--sgf FILE** | Use the contents of a real SGF file instead of the default generated fixture, where the scenario supports it. |
-| **--visits N** | Set the per-turn visit budget for range-analysis scenarios. |
-| **--model SUBSTR** | Select the uniquely matching advertised engine model. |
-| **--proxy-url WS** | Override the analysis proxy WebSocket URL. |
-| **--popover-target queue or sliders** | Select the popover used by the popover stress stimulus. |
-| **--adapt** | Opt into adaptive reevaluation; the default is off for the capture protocol. |
-| **--headed / --connect URL** | Select a headed launch or attach to an existing Chromium session. |
-| **--wait-engine-ms N** | Best-effort pre-wait that logs whether the engine connected; it does not itself fail the capture. |
-| **--cpu-profile** | Include V8 sampling-profiler events in the trace. This makes the trace larger and is off by default. |
-| **--out DIR** | Change the trace output directory. |
+| `--sgf FILE` | Use the contents of a real SGF file instead of the default generated fixture, where the scenario supports it. |
+| `--visits N` | Set the per-turn visit budget for range-analysis scenarios. |
+| `--model SUBSTR` | Select the uniquely matching advertised engine model. |
+| `--proxy-url WS` | Override the analysis proxy WebSocket URL. |
+| `--popover-target queue or sliders` | Select the popover used by the popover stress stimulus. |
+| `--adapt` | Opt into adaptive reevaluation; the default is off for the capture protocol. |
+| `--headed / --connect URL` | Select a headed launch or attach to an existing Chromium session. |
+| `--wait-engine-ms N` | Best-effort pre-wait that logs whether the engine connected; it does not itself fail the capture. |
+| `--cpu-profile` | Include V8 sampling-profiler events in the trace. This makes the trace larger and is off by default. |
+| `--out DIR` | Change the trace output directory. |
 
 The default output location is shared with the heap tool. Keep trace JSON and
 heap snapshots distinguishable when collecting multiple artefact types.
@@ -151,14 +151,14 @@ without depending on a library fetch.
 
 | Scenario | Workload | Analysis / dependencies |
 | --- | --- | --- |
-| **nav-only** | Auto-navigate the generated 100-move game from root to leaf. | No engine query. Baseline navigation workload. |
-| **nav-range** | Same generated game and deterministic navigation, while a full-game range query streams. Pins the Analysis / Basic panel. | Connects to the proxy, selects the requested model, clears cache; default 1,000 visits per turn. Useful for the core analysis/navigation interleaving case. |
-| **full-stress** | **nav-range** plus a popover forced open/closed on a fixed cadence while the query streams. | Defaults to the queue popover; **--popover-target sliders** selects the toolbar slider popover. |
-| **jank-extended** | Realistic docked-board workload described below: a real long game, a board rail, streaming analysis, overlays, navigation, hover-scrub, and popover stress. | Requires the local library game and a working analysis proxy/model. |
-| **close-at-scale** | Build roughly 230 boards, each parked at move 50, then close the front/active board once per frame. Measures close-path scaling and the persistence drain. | No engine analysis. **--boards N** changes the target board count. |
-| **workspace-reset** | Load a fixture and reset the workspace; when **--model** is supplied, leave a range query in flight for reset cleanup to terminate. | **--model**, **--proxy-url**, and **--visits** enable the in-flight-analysis variant. |
-| **distribution-nav-range** | **nav-range** with a request to select the Distributions sub-tab. | Diagnostic only: the source explicitly says panel activation and chart rendering have not been verified. Do not treat it as evidence that the Distributions panel was measured. |
-| **stability-nav-range** | **nav-range** with a request to select the Stability sub-tab. | Diagnostic only: the request is a stimulus, not proof that the panel mounted or its metrics ran under packet load. |
+| `nav-only` | Auto-navigate the generated 100-move game from root to leaf. | No engine query. Baseline navigation workload. |
+| `nav-range` | Same generated game and deterministic navigation, while a full-game range query streams. Pins the Analysis / Basic panel. | Connects to the proxy, selects the requested model, clears cache; default 1,000 visits per turn. Useful for the core analysis/navigation interleaving case. |
+| `full-stress` | `nav-range` plus a popover forced open/closed on a fixed cadence while the query streams. | Defaults to the queue popover; `--popover-target sliders` selects the toolbar slider popover. |
+| `jank-extended` | Realistic docked-board workload described below: a real long game, a board rail, streaming analysis, overlays, navigation, hover-scrub, and popover stress. | Requires the local library game and a working analysis proxy/model. |
+| `close-at-scale` | Build roughly 230 boards, each parked at move 50, then close the front/active board once per frame. Measures close-path scaling and the persistence drain. | No engine analysis. `--boards N` changes the target board count. |
+| `workspace-reset` | Load a fixture and reset the workspace; when `--model` is supplied, leave a range query in flight for reset cleanup to terminate. | `--model`, `--proxy-url`, and `--visits` enable the in-flight-analysis variant. |
+| `distribution-nav-range` | `nav-range` with a request to select the Distributions sub-tab. | Diagnostic only: the source explicitly says panel activation and chart rendering have not been verified. Do not treat it as evidence that the Distributions panel was measured. |
+| `stability-nav-range` | `nav-range` with a request to select the Stability sub-tab. | Diagnostic only: the request is a stimulus, not proof that the panel mounted or its metrics ran under packet load. |
 
 #### The real-game workload: jank-extended
 
@@ -184,7 +184,7 @@ synthetic default fixture:
    rail.
 
 The fixed Shusaku lookup fails loudly rather than substituting another game.
-The scenario expects the game to be present in the authenticated **local_user**
+The scenario expects the game to be present in the authenticated `local_user`
 library. The additional games are sampled randomly from the library; the selection
 is not seeded, so the exact rail composition can differ between runs. A game
 body fetch that returns 404 is skipped, and a short sample only warns. The
@@ -200,7 +200,7 @@ continuous in-flight-query workload.
 
 The driver waits for the dev-only scenario harness to appear and lets the
 application's bootstrap network activity settle on a best-effort basis before
-starting the trace. Its optional **--wait-engine-ms** pre-wait also only logs
+starting the trace. Its optional `--wait-engine-ms` pre-wait also only logs
 its outcome. The analysis scenarios separately connect and await the engine
 connection before querying, and the scenario context refuses a missing board,
 unready analysis view, or query dispatch that cannot be started.
@@ -211,14 +211,14 @@ CI-grade end-to-end performance test. In particular:
 - Browser page errors are logged by the capture driver but are not currently
   promoted to a failed scenario.
 - The bootstrap network-idle wait is best-effort.
-- **distribution-nav-range** and **stability-nav-range** do not establish that
+- `distribution-nav-range` and `stability-nav-range` do not establish that
   their requested panels actually became active and rendered.
-- **jank-extended** has an unseeded random board sample; it may proceed with
+- `jank-extended` has an unseeded random board sample; it may proceed with
   fewer than 16 boards, and it warns rather than fails on a Shusaku move-count
   mismatch or if its long-running query does not stay in flight.
 - The capture driver does not block workspace-document writes. Scenarios that
-  call resetWorkspace during cleanup (**jank-extended**, **close-at-scale**, and
-  **workspace-reset**) can therefore change the shared **local_user** workspace.
+  call resetWorkspace during cleanup (`jank-extended`, `close-at-scale`, and
+  `workspace-reset`) can therefore change the shared `local_user` workspace.
   Do not run these scenarios against valuable workspace state until the capture
   path has an isolation/no-persist mode; use a disposable workspace.
 
@@ -234,23 +234,23 @@ forces garbage collection between cycles, and reads retained V8 heap after GC.
 The discriminating measure is the steady-state tail slope (the last third of
 the retained-heap series), not the initial warm-up growth.
 
-From **frontend/**:
+From `frontend/`:
 
 ~~~sh
 node scripts/perf-heap.mjs nav-only --cycles 30
 node scripts/perf-heap.mjs full-stress --model trf --cycles 10 --snapshot
 ~~~
 
-The equivalent npm entry point is **npm run perf:heap -- ...**.
+The equivalent npm entry point is `npm run perf:heap -- ...`.
 
-The tool supports **--cycles**, **--warmup**, **--model**, **--visits**,
-**--proxy-url**, **--sgf**, **--headed**, **--connect**, **--snapshot**, and
-**--out**. It performs one warm-up cycle by default. A heap snapshot is written
-only when **--snapshot** is supplied and can be inspected in DevTools → Memory.
+The tool supports `--cycles`, `--warmup`, `--model`, `--visits`,
+`--proxy-url`, `--sgf`, `--headed`, `--connect`, `--snapshot`, and
+`--out`. It performs one warm-up cycle by default. A heap snapshot is written
+only when `--snapshot` is supplied and can be inspected in DevTools → Memory.
 
 Workspace document writes are blocked by default during heap runs so that a
 repeated scenario does not persist its temporary workspace mutations;
-**--persist** opts out. Prefer launch mode rather than **--connect** for a
+`--persist` opts out. Prefer launch mode rather than `--connect` for a
 no-persist run, because a connected browser context is the user's live session.
 
 Use this path for resource-retention questions (boards, subscriptions,
@@ -262,12 +262,12 @@ tests whether repeated runs leave memory behind.
 
 There are two different reasons to run the test suite:
 
-- **npm run test:run** runs the configured suite for correctness. Its assertions
+- `npm run test:run` runs the configured suite for correctness. Its assertions
   and regression guards are not a browser-runtime performance measurement.
-- **npm run perf:test-suite** runs that same configured suite with an additional
+- `npm run perf:test-suite` runs that same configured suite with an additional
   diagnostics reporter and writes a machine-readable performance report.
 
-Run the commands from **frontend/**:
+Run the commands from `frontend/`:
 
 ~~~sh
 npm run test:run
@@ -293,12 +293,12 @@ environment/setup/module-collection/test-and-hook timings, individual test
 durations, and slowest files/tests.
 
 Reports are machine-local under
-**frontend/.vitest/test-suite-benchmark/** (git-ignored). Phase totals are
+`frontend/.vitest/test-suite-benchmark/` (git-ignored). Phase totals are
 summed across parallel workers and are not process wall-clock durations. The
 wrapper uses the existing Vitest configuration and adds a reporter; it does
 not change test selection, assertions, hooks, per-file environments, pool, or
 isolation. Project-specific execution policy remains in
-**frontend/vite.config.ts**.
+`frontend/vite.config.ts`.
 
 This benchmark is not run in hosted CI. Attach the generated report when
 investigating suite execution cost. A project-specific benchmark is a
@@ -318,9 +318,9 @@ For manual investigation of the user's Firefox rendering path:
 1. Run the frontend development server.
 2. Record a profile with Firefox DevTools → Performance.
 3. Inspect the Vue User Timing markers emitted by the DEV-gated
-   **app.config.performance = true** setting in **frontend/src/main.ts**.
+   `app.config.performance = true` setting in `frontend/src/main.ts`.
 
-The Firefox profile parser is **@firefox-devtools/profiler-cli**. It is not a
+The Firefox profile parser is `@firefox-devtools/profiler-cli`. It is not a
 frontend dependency; invoke it ad hoc with npx:
 
 ~~~sh
@@ -329,10 +329,10 @@ npx -y @firefox-devtools/profiler-cli thread markers --auto-group --top-n 20
 npx -y @firefox-devtools/profiler-cli marker info m-1192
 ~~~
 
-Multiple profiles can be loaded in one CLI session; use **session use <id>** to
+Multiple profiles can be loaded in one CLI session; use `session use <id>` to
 switch the active profile. This is the manual Firefox path. Do not feed Chrome
-trace JSON from **perf-capture.mjs** to this parser; use
-**perf-trace-parse.mjs** for those files.
+trace JSON from `perf-capture.mjs` to this parser; use
+`perf-trace-parse.mjs` for those files.
 
 ## Comparing captures and making claims
 
@@ -346,7 +346,7 @@ whole-trace totals:
   analysis scenarios clear the engine cache before their measured pass;
   adaptive reevaluation is off unless explicitly enabled.
 - Assert comparable workload proxies before comparing costs. For navigation,
-  use the **autonav:step** / scenario marks; for analysis, account for the query
+  use the `autonav:step` / scenario marks; for analysis, account for the query
   and packet workload. A faster trace with less work is not evidence of an
   optimization.
 - Treat render/patch operation counts as the strict automated Chromium
