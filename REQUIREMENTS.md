@@ -163,14 +163,29 @@ composition paths:
   path used by standalone online `alembic upgrade` commands and applies
   the same actual-connection check.
 
-The historical `backend/scripts/migrate_*.py` modules are internal steps of
-the pre-Alembic startup chain, not a standalone operator migration
-interface. They create their own low-level engines, but are only invoked by
-the supported startup path after its initial validated SQLite connection.
-Do not invoke those modules directly; the backend README now states this
-explicitly. Offline `alembic upgrade --sql` only renders SQL and has no
-database connection to validate; the generated SQL is a preview, not an
-online execution path.
+The pre-Alembic startup chain invokes seven historical modules:
+`migrate_23_add_user_id_to_documents.py`,
+`migrate_24_add_user_id_to_game_source.py`, `migrate_34a_rename_columns.py`,
+`migrate_34b_drop_default_visits_column.py`,
+`migrate_34b_relocate_default_visits.py`,
+`migrate_add_client_game_id_to_game_source.py`, and
+`migrate_create_analysis_bundles.py`. They construct their own low-level
+engines, but the supported application startup path calls the chain only
+after its primary `Database.from_uri` connection has passed the SQLite
+runtime check. These modules are bootstrap internals, not a standalone
+operator migration interface; the backend README explicitly says not to
+invoke them directly.
+
+`migrate_stamp_library_imports.py` and `migrate_to_sqlite.py` are older
+one-off utilities outside the current bootstrap chain. They are not
+supported migration entry points and do not establish additional database
+compatibility promises. Other direct-engine scripts under `backend/scripts/`
+are developer probes/utilities, not application serving or migration
+composition paths.
+
+Offline `alembic upgrade --sql` only renders SQL and has no database
+connection to validate; the generated SQL is a preview, not an online
+execution path.
 
 ### PostgreSQL — supported separately
 
