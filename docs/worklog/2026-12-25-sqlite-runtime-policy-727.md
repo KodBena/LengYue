@@ -8,7 +8,7 @@
 - **Latest verified branch commit at this checkpoint:** `d0cbf59434ec6bf518c81d6a9ddf0f07bd150f3d`.
 - **Scope:** Implement #727's database runtime policy and its provenance documentation only. Retain SQLite and PostgreSQL. Do not remove historical SQLite query forms, change migration semantics, or rewrite database migration history.
 - **Ratified contract implemented:** SQLite `>=3.35.0` is the hard compatibility floor because production DML uses `RETURNING`. `SupportedSQLiteRuntime` is minted only from the actual DBAPI connection version. `SupportedDatabaseDialect` admits only SQLite and PostgreSQL; other dialects fail during engine composition.
-- **Current changes:** Typed version parser and compatibility errors in `backend/core/database.py`; shared connection-hook validation for application and Alembic engines; closed dialect boundary; pure and integration tests; `backend/scripts/check_database_runtime.py`; migration-comment corrections in revisions 0002/0004; root `REQUIREMENTS.md` with provenance for all specific version statements; root/backend README links; CI current-runtime diagnostic and test-only full-suite witness against SQLite 3.35.5; doc-graph registration pending in this checkpoint.
+- **Current changes:** Typed version parser and compatibility errors in `backend/core/database.py`; shared connection-hook validation for application and Alembic engines; closed dialect boundary; pure and integration tests; `backend/scripts/check_database_runtime.py`; migration-comment corrections in revisions 0002/0004; root `REQUIREMENTS.md` with provenance for all specific version statements; root/backend README links; CI current-runtime diagnostic and test-only full-suite witness against SQLite 3.35.5; doc-graph registration complete: `REQUIREMENTS.md` and this worklog are in `tools/doc-graph/generate.mjs` / `docs/doc-graph.json`, and `docs/doc-graph.md` reports 557 nodes / 2,669 edges.
 - **CI minimum witness:** Compiles the SQLite 3.35.5 amalgamation into a test-only pysqlite3 DB-API driver. The source distribution and amalgamation are checksum-verified; pysqlite3 is not a production dependency.
 - **Unresolved proof obligations:** GitHub CI has not yet been observed on this branch. Docker/Tauri runtime versions remain unknown because those paths are not currently in use. The 0004 correlated-subquery / UPDATE-FROM partial-state semantics remain a separate proof obligation and are deliberately unchanged. No inventory of external installations below 3.35 is available.
 - **Verification boundary:** No local test run has been possible in this session's remote-only GitHub editing environment. Use the PR's GitHub Actions results as the execution witness; do not describe the tests as passing until those runs are green.
@@ -137,3 +137,12 @@ As of 2026-12-25, SQLite's official chronology lists 3.55.0 (2026-12-07) as the 
 ### Correction — SQLite 3.53 nullability support (2026-12-25)
 
 The initial investigation text correctly records that SQLite 3.53.0 added native `ALTER COLUMN SET/DROP NOT NULL`; the prior pre-amendment worklog claim that SQLite has no such operation is stale. Batch operations remain for the declared 3.35.0–3.52.x supported range. This correction does not change migration behavior.
+
+
+### 2026-12-25 — documentation graph registration
+
+- Added `REQUIREMENTS.md` to `tools/doc-graph/generate.mjs`'s explicit root-document node set.
+- The new worklog is already discovered by the generator's recursive `docs/` scan. Inspected both new files using the generator's fence-stripping and backtick/ADR-token rules; neither introduces an outgoing documentation edge.
+- Added the two nodes to `docs/doc-graph.json` with root/worklog genres, current first/last commit dates, and the fresh age bucket. Node count is now 557; edge count remains 2,669.
+- Updated the generated index count in `docs/doc-graph.md`. The top-30 stale table and Mermaid projection do not need new entries: the added nodes are not among the stale set and the pruned Mermaid graph contains only ADRs and hubs.
+- This graph update was assembled from the committed generator rules and current manifest; the generator itself could not be executed without a local repository checkout. CI's graph freshness gate remains the authoritative check.
