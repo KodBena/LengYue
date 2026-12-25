@@ -145,7 +145,6 @@ import { registerBoardCloseHandler } from '../../store/teardown-registry';
 import type { BoardId, BoardState, NodeId } from '../../types';
 import { i18n } from '../../i18n';
 import { getSgfLoadObserver } from '../sgf/sgfLoadObserverRegistry';
-import { measureSgfLoadPhase } from '../../engine/sgf-load-observer';
 
 const DEBOUNCE_MS = 150; // ledger assumption row 535
 
@@ -159,6 +158,7 @@ interface PerBoardFillState {
   pending: Set<NodeId>;
   timer: ReturnType<typeof setTimeout> | null;
   notifiedThisEpisode: boolean;
+  scheduledAt: number | null;
 }
 
 export interface NodePositionHashFillHandle {
@@ -183,7 +183,7 @@ const perBoard = new Map<BoardId, PerBoardFillState>();
 function stateFor(boardId: BoardId): PerBoardFillState {
   let s = perBoard.get(boardId);
   if (!s) {
-    s = { pending: new Set<NodeId>(), timer: null, notifiedThisEpisode: false };
+    s = { pending: new Set<NodeId>(), timer: null, notifiedThisEpisode: false, scheduledAt: null };
     perBoard.set(boardId, s);
   }
   return s;
@@ -199,13 +199,28 @@ function requestHashFill(nodeIds: readonly NodeId[], state: BoardState): void {
   }
   if (!scheduledAny) return;
 
+  if (getSgfLoadObserver(state.id) && s.scheduledAt === null) {
+    // Start at the first new request in this debounce window, so the
+    // benchmark's delayed-fill phase includes the debounce latency as well
+    // as the batch flush itself.
+    s.scheduledAt = performance.now();
+  }
   if (s.timer !== null) clearTimeout(s.timer);
   s.timer = setTimeout(() => {
-    void measureSgfLoadPhase(
-      getSgfLoadObserver(state.id),
-      'delayed-node-position-hash-fill',
-      () => flush(state),
-    );
+    const observer = getSgfLoadObserver(state.id);
+    const scheduledAt = s.scheduledAt;
+    s.scheduledAt = null;
+    const pendingFlush = flush(state);
+    if (observer && scheduledAt !== null) {
+      void pendingFlush.finally(() => {
+        observer.record(
+          'delayed-node-position-hash-fill',
+          performance.now() - scheduledAt,
+        );
+      });
+    } else {
+      void pendingFlush;
+    }
   }, DEBOUNCE_MS);
 }
 
