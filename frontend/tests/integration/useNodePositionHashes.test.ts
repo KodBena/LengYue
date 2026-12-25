@@ -70,7 +70,7 @@ import {
   cacheNodeHash,
 } from '../../src/state/node-position-hashes';
 import { store, closeBoard, addBoard } from '../../src/store';
-import { createInitialBoard, asNodeId, uuid } from '../../src/store/board-factory';
+import { createInitialBoard, asNodeId } from '../../src/store/board-factory';
 import type { BoardState, ContentHash, NodeId } from '../../src/types';
 
 const HASH_ROOT = 'a'.repeat(64) as ContentHash;
@@ -89,7 +89,7 @@ function addSiblingNodes(board: BoardState, count: number): NodeId[] {
   const ids: NodeId[] = [board.rootNodeId];
   const root = board.nodes[board.rootNodeId];
   for (let i = 0; i < count; i++) {
-    const id = asNodeId('sib-' + uuid());
+    const id = asNodeId(`sib-${i.toString(36)}`);
     board.nodes[id] = {
       id,
       parent: board.rootNodeId,

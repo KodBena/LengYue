@@ -97,3 +97,30 @@ The first CI pass exposed two implementation-level defect classes before merge:
 The operational lapse was opening the draft before running the repository lint gate. CI caught the missing cast justifications and shared unknown-to-message conversions; those are corrected through the existing shared `errorToMessage` boundary, not suppressed. After this addendum, the required static gates are rerun on the new head.
 
 - The subsequent suite run found the parser-boundary test was coupled to the former error sentence. Its contract now checks the typed rejection (`TypeError`) rather than incidental diagnostic wording. The operational lapse was not rerunning the focused suite after changing that diagnostic.
+
+
+## 2026-12-25 — NodeId collision defect exposed by the 9k fixture
+
+### Generalized defect class
+
+**Collision-prone identity generation used as a unique graph key silently corrupts identity-indexed structures.** The failure class is not specific to a 9,300-node SGF: any unbounded or high-cardinality producer that chooses short random strings and writes them into a Record<NodeId, GameNode> can overwrite an earlier node. Multiple parent edges may then resolve to the same entry, making an intended tree appear to have shared children or cycles. The same collision can alias cross-board analysis stores because those stores key directly by NodeId.
+
+### Required design questions
+
+1. **What type/typing discipline would make this class unrepresentable?** A NodeId brand alone is insufficient: it distinguishes identity from arbitrary strings but says nothing about uniqueness. Production minting now has one typed owner, allocateNodeId(kind, isOccupied?), with a session namespace and monotonic sequence. The sequence is shared across every board and every production creation path, and the optional occupancy predicate refuses an identity already present in the target graph. The only production 'as NodeId' mint is inside this allocator. Consumer code receives a NodeId, not a random string or a local ad hoc generator.
+2. **What operational lapse let this happen?** The identifier catalogue explicitly documented short random node IDs, but the loader's 5-character and logic's 5-character generators were not subjected to cardinality stress tests. Existing coverage used graph sizes far below the collision-sensitive regime. The 9k benchmark fixture made the latent class observable; the first failing graph witness exposed overwritten IDs as duplicate child references.
+
+### Outward survey
+
+- frontend/src/engine/sgf-loader.ts: all recursive parser-node transformation now consumes the session allocator; root and child identifiers share its monotonic sequence.
+- frontend/src/logic.ts: interactive pass and placed-move creation now use the same allocator, with an occupied-key check against the existing BoardState.nodes.
+- frontend/src/store/board-factory.ts: initial root nodes now use the allocator; the former seven-character root generator was removed.
+- frontend/src/state/analysis-ledger.ts and frontend/src/state/stability-trajectory-store.ts: confirmed that NodeId participates in process-wide stores/composite keys without always carrying BoardId, so board-local allocation would not establish the needed namespace guarantee.
+- frontend/tests/integration/useNodePositionHashes.test.ts: removed its dependency on the board factory's old short-random helper; synthetic test IDs are deterministic.
+
+The known production mint sites are now consolidated. Remaining 'as NodeId' uses that adapt externally validated identity values or typed key enumeration are not minting sites and remain a separate cast-hygiene concern catalogued in frontend/IDENTIFIERS.md.
+
+### Regression evidence
+
+- A dedicated allocator test exercises 10,000 sequential allocations across both identity kinds and multiple allocator call boundaries; the result set must have cardinality 10,000.
+- The large SGF fixture continues to assert 9,303 parsed AST nodes, 9,302 engine nodes, 9,000 variation nodes, 300 branching points, exact fan-out/depth, and identical main-line moves in the stripped control.

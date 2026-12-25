@@ -13,35 +13,21 @@
 import type { BoardState, GameNode, BoardId, NodeId } from '../types';
 import { generateUUID } from '../lib/utils';
 import { normalizeKomiForRuleset } from '../engine/katago/komi-calibration';
+import { allocateNodeId } from '../engine/node-id';
 
 // ── Newtype constructors ───────────────────────────────────────────────────────
 // These are identity functions at runtime; their value is purely in the
 // type system — preventing BoardId and NodeId from being interchanged.
 
 export const asBoardId = (s: string): BoardId => s as BoardId; // brand factory: sole BoardId mint
-export const asNodeId  = (s: string): NodeId  => s as NodeId; // brand factory: sole NodeId mint
-
-// ── Internal helpers ──────────────────────────────────────────────────────────
-
-// Short id generator for NodeId. Distinct from
-// `lib/utils.ts::generateUUID` (RFC4122 v4) — the short form is
-// fine for board-scoped node identifiers where collision risk is
-// per-session and human-readable hashes are friendlier in DevTools.
-//
-// BoardId no longer uses this — it uses `generateUUID` instead, since
-// it crosses the wire to backend's UUID-typed `analysis_bundles.board_id`
-// column. The cutover happened in migration 24 → 25 (see
-// `migrations.ts`); `clientGameId` adopted `generateUUID` earlier in
-// migration 22 → 23.
-export const uuid = (): string => Math.random().toString(36).substring(2, 9);
+export const asNodeId  = (s: string): NodeId  => s as NodeId; // explicit identity adapter for deterministic fixtures
 
 // ── Factory ───────────────────────────────────────────────────────────────────
 
 /**
  * Produces a blank 19×19 board with a single root node.
  *
- * Pure function: every call returns a fresh object graph with no shared
- * references. The root node contains the minimal set of SGF properties
+ * Every call returns a fresh object graph with no shared references. The root node contains the minimal set of SGF properties
  * needed for downstream consumers (SZ, GM, FF). `clientGameId` gets a
  * fresh RFC4122 v4 UUID — that's the dedup handle the mint flow sends
  * to the backend so subsequent mints from this board's lifetime resolve
@@ -58,7 +44,7 @@ export const uuid = (): string => Math.random().toString(36).substring(2, 9);
  * conventional Tromp-Taylor komi of 7.
  */
 export function createInitialBoard(): BoardState {
-  const rootId = asNodeId('root-' + uuid());
+  const rootId = allocateNodeId('root');
 
   const rootNode: GameNode = {
     id: rootId,
