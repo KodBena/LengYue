@@ -317,6 +317,7 @@ try {
 
     const contentForProfile = await readFile(filePath, 'utf8');
     const allocationProfile = await captureAllocationProfile(contentForProfile, parseAndLoadSgf);
+    const warmupPhaseSummary = summarizePhaseSamples(warmups);
     const phases = summarizePhaseSamples(measuredRuns);
     for (const phase of browserOnlyPhases) {
       phases[phase] = { status: 'browser-only', sampleCount: 0, medianMs: null, p90Ms: null };
@@ -329,6 +330,7 @@ try {
       warmupCount,
       repetitionCount,
       warmups: warmups.map(run => ({ elapsedMs: run.elapsedMs, phases: run.phases })),
+      warmupPhaseSummary,
       measuredRuns,
       phaseSummary: phases,
       allocationProfile,

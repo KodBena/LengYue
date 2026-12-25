@@ -57,7 +57,7 @@ function mainline(decision) {
 
 function makeRoot(mainlineBody) {
   // The leading AB/PL node intentionally exercises loader normalisation.
-  return `(;FF[4]GM[1]CA[UTF-8]SZ[${BOARD_SIZE}]KM[6.5]RU[Japanese];AB[ss]PL[B]${mainlineBody})`;
+  return `(;FF[4]GM[1]CA[UTF-8]SZ[${BOARD_SIZE}]KM[6.5]RU[Japanese];AB[sa]PL[B]${mainlineBody})`;
 }
 
 const variationRich = makeRoot(mainline(1));

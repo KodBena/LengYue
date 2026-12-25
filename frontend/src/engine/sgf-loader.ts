@@ -127,15 +127,20 @@ export function loadSgfDetailed(
   sabakiOutput: unknown,
   observer?: SgfLoadObserver,
 ): SgfLoadResult {
-  const sabakiRoot = requireParsedSgfRoot(sabakiOutput);
   const nodes: Record<NodeId, GameNode> = {};
-
-  const size = parseBoardSize(sabakiRoot.data['SZ']?.[0]);
-
   let parsedAstNodeCount = 0;
-  const rootId = measureSgfLoadPhase(observer, 'ast-to-engine-transform', () =>
-    transform(sabakiRoot, null, nodes, size, () => { parsedAstNodeCount += 1; }),
-  );
+  const { rootId, size } = measureSgfLoadPhase(observer, 'ast-to-engine-transform', () => {
+    const sabakiRoot = requireParsedSgfRoot(sabakiOutput);
+    const boardSize = parseBoardSize(sabakiRoot.data['SZ']?.[0]);
+    const transformedRootId = transform(
+      sabakiRoot,
+      null,
+      nodes,
+      boardSize,
+      () => { parsedAstNodeCount += 1; },
+    );
+    return { rootId: transformedRootId, size: boardSize };
+  });
 
   // 0. Make the root the single home of the initial position (ADR-0000
   // display/analysis-divergence class — see `sgf-normalize.ts`). Must

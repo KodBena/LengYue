@@ -50,6 +50,7 @@ export interface SgfLoadBrowserReport {
   readonly warmupCount: number;
   readonly repetitionCount: number;
   readonly warmups: readonly SgfLoadBrowserRun[];
+  readonly warmupSummary: Readonly<Record<SgfLoadPhase, SgfLoadBrowserReport['summary'][SgfLoadPhase]>>;
   readonly measuredRuns: readonly SgfLoadBrowserRun[];
   readonly summary: Readonly<Record<SgfLoadPhase, {
     readonly status: 'measured' | 'not-observed';
@@ -306,6 +307,7 @@ export async function runSgfLoadBrowserBenchmark(
     warmupCount,
     repetitionCount,
     warmups,
+    warmupSummary: summaryForRuns(warmups),
     measuredRuns,
     summary: summaryForRuns(measuredRuns),
     environment: {
