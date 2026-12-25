@@ -230,3 +230,65 @@ No implementation change is proposed by this document. In particular, no allocat
 - Tree expansion/layout: `frontend/src/composables/forest/useTreeLayout.ts`; `frontend/src/composables/forest/useTreeExpansion.ts`; `frontend/src/engine/tree.ts:36-244`; `frontend/src/components/tree/TreeWidget.vue:232-311,453-544,577-708`.
 - Deferred hash fill: `frontend/src/composables/cards/useNodePositionHashes.ts:25-45,190-294`.
 - Existing blocked allocator follow-up: [#670](https://github.com/KodBena/LengYue/issues/670). Existing performance operations guide: [PERFORMANCE.md](PERFORMANCE.md).
+
+
+---
+
+## Maintainer clarification and bounded work decomposition (2026-12-25)
+
+This section supersedes earlier proposed stimuli/fixtures in this document wherever they differ.
+
+### 1. Browser discrepancy: keyboard autorepeat, not wheel scrolling
+
+The navigation observation in [#607 comment 7925936019](https://github.com/KodBena/LengYue/issues/607#issuecomment-7925936019) concerns **keyboard autorepeat**. The maintainer's X11 setting is `xset r rate 195 62` (195 ms initial delay and 62 repeats/second). The initial hypothesis is a difference in JavaScript execution substrates (for example V8 versus SpiderMonkey), including allocation/GC—not an expected browser-specific branch.
+
+Therefore the navigation workload must be a deterministic keyboard-driven sequence with that repeat cadence represented explicitly. A human key hold and OS event scheduling are not benchmark inputs. A supplementary manual check under the actual X11 setting may be useful, but the comparable test must produce the same keydown/command sequence and timing in both browsers. Expansion is a separate workload. This correction supersedes the earlier wheel/scroll stimulus above.
+
+The browser comparison belongs in [#734 — Discriminate Chrome/Firefox JavaScript and rendering costs on keyboard navigation and tree expansion](https://github.com/KodBena/LengYue/issues/734), and is explicitly held until #732 and #733 are complete.
+
+### 2. Import path: shared importer, distinct effect timing
+
+Source verification shows the Library UI and setup wizard do **not** have separate SGF parsers or separate backend-import implementations:
+
+- Both reuse `filesToInputs` from `useLibraryImport.ts`.
+- Both call the same `libraryService.importGames` transport.
+- The wizard's distinct staging state is intentional: it must not write to the database until Finish; cancel/clear must discard the staged operation without a write.
+
+The defect is shared whole-corpus retention, not divergent parser/import code. The Library path retains every `rawContent` string before upload. The wizard retains every string in its staged plan until Finish. The service additionally pre-constructs all 1,000-item chunk arrays and accumulates every per-file outcome before returning. Therefore the 1,000-file chunk cap does not bound the browser's full live object graph.
+
+[ #732 — Bound memory for large SGF imports across Library and setup wizard](https://github.com/KodBena/LengYue/issues/732) owns the bounded-memory correction. It preserves the wizard's no-write-before-Finish contract and requires one shared typed producer/consumer path with count **and byte** limits. No separate SSOT-consolidation issue is justified by the current code.
+
+The issue's verification is synthetic: 20,000 generated files / about 200 MB logical payload, lazily generated under a constrained Node heap, plus in-browser synthetic `File` inputs. The SPA fixture drives both Library import and wizard stage/Finish/cancel with a deterministic intercepted API stub. No GoGoD corpus, real backend writes, real account, human file selection, or random network latency is permitted. It must observe all corpus-scaled retained structures, not merely request size.
+
+This also keeps the failure attribution disciplined: JavaScript heap measures are not RSS; browser-process memory and server-process memory are distinct. The synthetic browser test establishes the frontend's working-set behavior without risking another OOM.
+
+### 3. Single-file SGF load: synthetic 9,000-node fixture and phase runner
+
+[ #733 — Instrument and benchmark the complete single-file SGF load path](https://github.com/KodBena/LengYue/issues/733) owns the single-file loader investigation.
+
+The runner takes a directory, recursively discovers `.sgf` files, sorts paths deterministically, fails on an invalid/empty fixture root, and processes files one at a time through the same parser and engine-loader phases used by the SPA. It reports graph shape as well as file bytes: parsed/engine node counts, mainline length, branch count/fan-out, depth, and move/setup node counts. It measures read, `@sabaki/sgf.parse`, transform, leading-setup normalization, full-tree hydration, then the browser-only board/layout/render/frame/hash stages separately.
+
+Both fixture families are mandatory:
+
+- Pure Node: deterministic generated SGF with roughly 3 × 10 × 300 = 9,000 variation nodes, a variation-stripped control preserving the mainline, and a small harness self-test fixture.
+- In-browser: the equivalent synthetic graph through the actual SPA file-load path, with matching graph witnesses/checksum and no KataGo, real-user data, backend write, or human timing.
+
+The earlier suggestion to use the actual FoxWQ file or another real corpus as the benchmark fixture is superseded. No third-party game file is required or to be committed. Measure `@sabaki/sgf.parse` independently; if that stage dominates, document the dependency as the current bottleneck rather than silently expanding this issue into a parser rewrite or a new lazy-SGF library. If hydration dominates, use its own allocation/profile evidence. If layout dominates, link to #670 rather than duplicating that work.
+
+### 4. Browser fixture and profiling isolation
+
+The existing Chrome harness launches Chromium and creates a fresh Playwright `BrowserContext`; that is the required path. Do not use its `--connect` mode for these fixtures because that can attach to an existing browser context and its local storage. The scenario must use a disposable test identity or API stub, and it must not mutate the maintainer's browser data.
+
+The June automation survey established that Playwright can drive Firefox but its protocol does not expose Chromium's CDP `Tracing` domain or Gecko's native profiler. Mozilla now documents a Firefox MCP profiler start/stop path. #734 must first verify whether that can be used reliably with a fresh disposable Firefox profile. If not, it must provide a dev-only in-SPA run button in Firefox that runs the same deterministic workload and emits the same User Timing marks/checksums; the maintainer can then capture a native Firefox DevTools profile manually. Human interaction is permitted to start that deterministic test/profile, never to determine its measured stimulus cadence.
+
+### 5. Tracker decomposition and sequencing
+
+The three bounded work units under #607 are:
+
+1. [#732 — Bound memory for large SGF imports across Library and setup wizard](https://github.com/KodBena/LengYue/issues/732).
+2. [#733 — Instrument and benchmark the complete single-file SGF load path](https://github.com/KodBena/LengYue/issues/733).
+3. [#734 — Discriminate Chrome/Firefox JavaScript and rendering costs on keyboard navigation and tree expansion](https://github.com/KodBena/LengYue/issues/734), **held until #732 and #733 are complete**.
+
+#670 remains the separate tree-layout allocator benchmark, currently blocked by #607. This decomposition adds no fourth SSOT issue because the two import entry points already share the same parser/helper and transport.
+
+These issues specify the work and synthetic witnesses; no timing, heap, RSS, or comparative browser measurements have yet been run. The code-level observations above remain static-inspection findings, not experimental attribution.
