@@ -3,7 +3,8 @@
  *
  * Compile-time regression witness for the fresh profile settings seed.
  * The seed itself is checked against AppSettings; this file pins the
- * required analysis_env keys and palette record shape to their schema.
+ * complete analysis_env key set and each default palette's conformance
+ * to the persisted AnalysisPalette contract.
  * Value-level defaults remain covered by the runtime defaults suite.
  *
  * License: Public Domain (The Unlicense)
@@ -26,10 +27,10 @@ type DefaultAnalysisPalette =
   (typeof defaultSettings.engine.katago.analysis_env.palettes)[number];
 
 function __defaultSettingsTypeAssertions(): void {
-  const requiredKeysMatch: Expect<
+  const keySetMatches: Expect<
     Equal<keyof DefaultAnalysisEnvironment, keyof AnalysisEnvironment>
   > = true;
-  void requiredKeysMatch;
+  void keySetMatches;
 
   const paletteShapeMatches: Expect<
     DefaultAnalysisPalette extends AnalysisPalette ? true : false
