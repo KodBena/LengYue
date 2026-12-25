@@ -10,7 +10,8 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { withSetup } from './with-setup';
 import { addBoard, resetWorkspace, store } from '../../src/store';
-import { asNodeId, createInitialBoard } from '../../src/store/board-factory';
+import { createInitialBoard } from '../../src/store/board-factory';
+import { nodeIdForTest } from '../helpers/node-id';
 import { useOwnershipProjection } from '../../src/composables/board/useOwnershipProjection';
 import { projectCurrentOwnershipMarkers } from '../../src/composables/board/ownership-display-projection';
 import {
@@ -134,7 +135,7 @@ describe('useOwnershipProjection — independent marker channel', () => {
     const current = addAnalyzedBoard(0.75);
     setReferenceNode({
       boardId: current.boardId,
-      nodeId: asNodeId('missing-reference-node'),
+      nodeId: nodeIdForTest('missing-reference-node'),
     });
 
     const currentBoard = store.boards.find(board => board.id === current.boardId);
