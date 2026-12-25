@@ -216,6 +216,11 @@ CI-grade end-to-end performance test. In particular:
 - **jank-extended** has an unseeded random board sample; it may proceed with
   fewer than 16 boards, and it warns rather than fails on a Shusaku move-count
   mismatch or if its long-running query does not stay in flight.
+- The capture driver does not block workspace-document writes. Scenarios that
+  call resetWorkspace during cleanup (**jank-extended**, **close-at-scale**, and
+  **workspace-reset**) can therefore change the shared **local_user** workspace.
+  Do not run these scenarios against valuable workspace state until the capture
+  path has an isolation/no-persist mode; use a disposable workspace.
 
 These are relevant gaps for #607's reliability work: a capture should only be
 accepted when its fixture, browser state, active panel, analysis state, and
