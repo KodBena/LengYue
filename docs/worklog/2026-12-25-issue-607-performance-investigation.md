@@ -57,7 +57,7 @@ Use the same real FoxWQ SGF in both browsers, on the same machine and fixed view
 
 Run two independent cases:
 
-1. **Mainline navigation:** navigate a fixed number of mainline steps (e.g. 165/200), starting from the same node each time. Assert that the expansion map and layout reference remain stable for mainline-only steps. Record per-step latency and TreeWidget render/patch counts.
+1. **Mainline navigation:** send the same wheel/scroll gestures over the same navigation surface that produced the reported symptom (fixed delta and cadence, e.g. 165/200 steps), starting from the same node each time. Assert that the expansion map and layout reference remain stable for mainline-only steps. Record input-to-cursor latency and TreeWidget render/patch counts. Run a second, programmatic `nav.next()` pass as a control: if only wheel-driven navigation diverges, the event/input path is implicated rather than the tree update itself.
 2. **One explicit expansion:** reset to a known collapsed state, expand the same high-fan-out fork, wait for the UI to settle, collapse it, and repeat. Use a warm-up block followed by at least 10 measured expansion/collapse pairs. Record the visible-node delta, edge delta, changed-position count, layout rows/columns, and final SVG node/path counts.
 
 Add User Timing marks around these stages:
@@ -99,7 +99,7 @@ Consequently, 1,000 is **not** a bound on SPA memory. All 20,000 raw SGF strings
 
 The setup-wizard path has a separate, intentional retention shape: `useWizardImportStaging.stageFiles` stores every staged `rawContent` in the wizard's `plan` until commit/clear. If GoGoD was imported through that path, the same full-corpus retention applies even before commit.
 
-This is a code-established unbounded-by-chunk client working set. It is sufficient to make the browser renderer a credible OOM candidate, regardless of whether the eventual kernel victim was the browser, API process, database, or another process.
+This is a code-established unbounded-by-chunk client working set. It makes the browser renderer a credible OOM candidate **only on the host where that browser process is running**. If the SPA browser and API server are on different machines, the browser's working set cannot directly trigger the API server's Linux OOM killer; in that deployment the server-host OOM record must point to an API, database, or other server-side process. Establish which host produced the kernel record before treating the SPA path as the cause.
 
 ### What the backend does
 
