@@ -119,7 +119,9 @@ details on what the sample contains and
 
 ## Documentation
 
-System-level documentation lives in `docs/`:
+System-level requirements and their version provenance live in
+[REQUIREMENTS.md](REQUIREMENTS.md). System-level design and project
+orientation documentation lives in `docs/`:
 
 - **`docs/adr/`** — Architectural Decision Records and tenets.
   Read these first; they describe the codebase's posture, not just
