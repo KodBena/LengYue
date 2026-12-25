@@ -111,12 +111,13 @@ function createObserver() {
   }
   return {
     measure(phase, operation) {
-      const startedAt = performance.now();
       const before = memorySnapshot();
+      const startedAt = performance.now();
       const finish = () => {
+        const endedAt = performance.now();
         const after = memorySnapshot();
         add(phase, {
-          durationMs: performance.now() - startedAt,
+          durationMs: endedAt - startedAt,
           heapUsedBeforeBytes: before.heapUsedBytes,
           heapUsedAfterBytes: after.heapUsedBytes,
           heapUsedDeltaBytes: after.heapUsedBytes - before.heapUsedBytes,

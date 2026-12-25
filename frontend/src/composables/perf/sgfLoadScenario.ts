@@ -90,13 +90,14 @@ class BrowserSgfLoadObserver implements SgfLoadObserver {
   private readonly samples = new Map<SgfLoadPhase, BrowserPhaseSample[]>();
 
   measure<T>(phase: SgfLoadPhase, operation: () => T): T {
-    const startedAt = performance.now();
     const memoryBefore = memoryUsed();
+    const startedAt = performance.now();
     const finish = (): void => {
+      const endedAt = performance.now();
       const memoryAfter = memoryUsed();
       this.recordSample({
         phase,
-        durationMs: performance.now() - startedAt,
+        durationMs: endedAt - startedAt,
         heapUsedBeforeBytes: memoryBefore,
         heapUsedAfterBytes: memoryAfter,
         heapUsedDeltaBytes:
