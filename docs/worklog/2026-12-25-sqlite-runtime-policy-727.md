@@ -4,15 +4,18 @@
 
 - **Repository:** `KodBena/LengYue`
 - **Active branch:** `fix/727-sqlite-runtime-compatibility`
-- **Base:** `main` at `fb7326f7e9d96b3304080bf2d2e23c06c2a69ce3`; main has not been changed during this implementation.
-- **Latest verified branch commit at this checkpoint:** `d0cbf59434ec6bf518c81d6a9ddf0f07bd150f3d`.
-- **Scope:** Implement #727's database runtime policy and its provenance documentation only. Retain SQLite and PostgreSQL. Do not remove historical SQLite query forms, change migration semantics, or rewrite database migration history.
+- **Base:** `main` at `fb7326f7e9d96b3304080bf2d2e23c06c2a69ce3`; main remained at this SHA throughout the implementation.
+- **Latest verified implementation and CI head:** `c20716f0d05e61bf13341d1a92869bd443cccab4`. The current checkpoint commit updates this worklog and does not alter application behavior.
+- **PR:** [#730](https://github.com/KodBena/LengYue/pull/730), open and mergeable, deliberately not merged.
+- **Scope:** Implement #727's database runtime policy and provenance documentation only. Retain SQLite and PostgreSQL. Do not remove historical SQLite query forms, change migration semantics, or rewrite database migration history.
 - **Ratified contract implemented:** SQLite `>=3.35.0` is the hard compatibility floor because production DML uses `RETURNING`. `SupportedSQLiteRuntime` is minted only from the actual DBAPI connection version. `SupportedDatabaseDialect` admits only SQLite and PostgreSQL; other dialects fail during engine composition.
-- **Current changes:** Typed version parser and compatibility errors in `backend/core/database.py`; shared connection-hook validation for application and Alembic engines; closed dialect boundary; pure and integration tests; `backend/scripts/check_database_runtime.py`; migration-comment corrections in revisions 0002/0004; root `REQUIREMENTS.md` with provenance for all specific version statements; root/backend README links; CI current-runtime diagnostic and test-only full-suite witness against SQLite 3.35.5; doc-graph registration complete: `REQUIREMENTS.md` and this worklog are in `tools/doc-graph/generate.mjs` / `docs/doc-graph.json`, and `docs/doc-graph.md` reports 557 nodes / 2,669 edges.
-- **CI minimum witness:** Compiles the SQLite 3.35.5 amalgamation into a test-only pysqlite3 DB-API driver. The source distribution and amalgamation are checksum-verified; pysqlite3 is not a production dependency.
-- **Unresolved proof obligations:** GitHub CI has not yet been observed on this branch. Docker/Tauri runtime versions remain unknown because those paths are not currently in use. The 0004 correlated-subquery / UPDATE-FROM partial-state semantics remain a separate proof obligation and are deliberately unchanged. No inventory of external installations below 3.35 is available.
-- **Verification boundary:** No local test run has been possible in this session's remote-only GitHub editing environment. Use the PR's GitHub Actions results as the execution witness; do not describe the tests as passing until those runs are green.
-- **Prior investigation:** Original read-only evidence and its issue comment remain on `audit/727-sqlite-runtime-compatibility` at `57c4055ebe49c6b134f566d6847ced861478db0f`; the original branch history was not rewritten or cherry-picked.
+- **Current changes:** Typed version parser and compatibility errors in `backend/core/database.py`; shared connection-hook validation for application and online Alembic engines; closed dialect boundary; pure and integration tests including the Alembic path; `backend/scripts/check_database_runtime.py`; migration-comment corrections in revisions 0002/0004; root `REQUIREMENTS.md` with provenance for all specific version statements; root/backend README links; CI current-runtime diagnostic and test-only full-suite witness against SQLite 3.35.5; documentation graph registration and metadata refresh (557 nodes / 2,669 edges).
+- **Verified CI:** [backend-tests run 51758352481](https://github.com/KodBena/LengYue/actions/runs/51758352481) passed: ordinary SQLite full suite **1,040 passed, 4 skipped, 1 xfailed**; minimum SQLite 3.35.5 full suite **1,040 passed, 4 skipped, 1 xfailed**; PostgreSQL 16.16 migration/concurrency **3 passed**. [backend-mypy run 51758352496](https://github.com/KodBena/LengYue/actions/runs/51758352496) passed, including generated model verification and legacy mypy allowlist integrity.
+- **Minimum CI mechanism:** Compiles the SQLite 3.35.5 amalgamation into a test-only pysqlite3 DB-API driver. The source distribution and amalgamation are checksum-verified; the driver is not an application dependency.
+- **Outstanding proof obligations:** Docker/Tauri runtime versions remain unknown because those paths are not currently in use. No inventory of external installations below 3.35 exists. The 0004 correlated-subquery / UPDATE-FROM partial-state semantics remain a separate proof obligation and are deliberately unchanged.
+- **Verification boundary:** No local tests were run in this remote-only GitHub editing session. The latest GitHub Actions results are the test witnesses linked above. No application requirement for pysqlite3 was added.
+- **Issue record:** #727 has the implementation/CI summary in [comment 8061598716](https://github.com/KodBena/LengYue/issues/727#issuecomment-8061598716). The original read-only investigation and comment remain on `audit/727-sqlite-runtime-compatibility` at `57c4055ebe49c6b134f566d6847ced861478db0f`; no history was rewritten or cherry-picked.
+
 
 
 ## Evidence and findings
@@ -156,3 +159,18 @@ The initial investigation text correctly records that SQLite 3.53.0 added native
 - An outward source survey confirmed that the online Alembic CLI path already uses `AlembicDatabase.from_uri`; the normal app startup opens and validates its `Database.from_uri` connection before `metadata.create_all` and before invoking the legacy pre-Alembic chain. Added an integration witness for a live Alembic connection as a distinct composition path.
 - The seven migration modules actually used by the bootstrap chain were identified by reading `db/alembic_bootstrap.py`. Other similarly-named files (`migrate_stamp_library_imports.py`, `migrate_to_sqlite.py`) are outside that chain. The backend README now states that the seven are bootstrap internals and not to be invoked directly; the requirements doc enumerates exactly those paths and classifies older one-off utilities as unsupported rather than claiming the startup gate covers every script in the directory.
 - No migration SQL, schema, persisted database, or migration history was changed.
+
+
+### 2026-12-25 — final CI verification and handoff
+
+- Latest workflow set on implementation head `c20716f0d05e61bf13341d1a92869bd443cccab4`:
+  - Backend tests [run 51758352481](https://github.com/KodBena/LengYue/actions/runs/51758352481) completed successfully.
+  - Normal SQLite runtime was reported by the live connection as SQLite 3.46.1; the full backend suite completed with 1,040 passed, 4 skipped, and 1 xfailed.
+  - Minimum-runtime witness built successfully from the hash-verified SQLite 3.35.5 amalgamation; the live backend connection reported SQLite 3.35.5; the full backend suite also completed with 1,040 passed, 4 skipped, and 1 xfailed.
+  - PostgreSQL test service reported PostgreSQL 16.16; migration upgrade/downgrade and concurrency tests completed with 3 passed.
+  - Strict backend typecheck [run 51758352496](https://github.com/KodBena/LengYue/actions/runs/51758352496) completed successfully. Generated Workspace models check and mypy legacy allowlist integrity also passed.
+- The initial pre-fix run's four new unit-test assertion failures are retained in the chronology above by the earlier issue/CI record: they exposed that unsupported-dialect diagnostics rendered lowercase SQLAlchemy identifiers while the test expected operator-facing labels. The enum now owns the display mapping (`SQLite`, `PostgreSQL`); subsequent latest-head runs are green.
+- Added an issue #727 comment with the PR and immutable CI evidence: [comment 8061598716](https://github.com/KodBena/LengYue/issues/727#issuecomment-8061598716).
+- Final state check: `main` remains `fb7326f7e9d96b3304080bf2d2e23c06c2a69ce3`; compare `main...fix/727-sqlite-runtime-compatibility` was `ahead`, 26 commits, `behind_by=0`. PR #730 is open and mergeable but was not merged.
+- No local tests, Docker image, Tauri sidecar, user-install inventory, or external database were run/inspected. No migration SQL, persisted database, schema, or migration history was changed.
+- Resume: inspect PR #730 for review; do not merge without maintainer approval. If another edit is made, rerun the documentation graph freshness and the PR CI suite. The remaining 0004 partial-state SQL equivalence question is intentionally out of scope for this compatibility-policy delivery.
