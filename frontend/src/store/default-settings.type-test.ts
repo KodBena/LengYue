@@ -3,15 +3,15 @@
  *
  * Compile-time regression witness for the fresh profile settings seed.
  * The seed itself is checked against AppSettings; this file pins the
- * complete analysis_env key set and each default palette's conformance
- * to the persisted AnalysisPalette contract.
+ * complete analysis_env key set. The default palette collection is
+ * checked against AnalysisPalette at its declaration in defaults.ts.
  * Value-level defaults remain covered by the runtime defaults suite.
  *
  * License: Public Domain (The Unlicense)
  */
 
 import type { defaultSettings } from './defaults';
-import type { AnalysisEnvironment, AnalysisPalette } from '../types/analysis-env';
+import type { AnalysisEnvironment } from '../types/analysis-env';
 
 type Equal<Left, Right> =
   (<Value>() => Value extends Left ? 1 : 2) extends
@@ -23,19 +23,12 @@ type Expect<Condition extends true> = Condition;
 
 type DefaultAnalysisEnvironment =
   typeof defaultSettings.engine.katago.analysis_env;
-type DefaultAnalysisPalette =
-  (typeof defaultSettings.engine.katago.analysis_env.palettes)[number];
-
 function __defaultSettingsTypeAssertions(): void {
   const keySetMatches: Expect<
     Equal<keyof DefaultAnalysisEnvironment, keyof AnalysisEnvironment>
   > = true;
   void keySetMatches;
 
-  const paletteShapeMatches: Expect<
-    DefaultAnalysisPalette extends AnalysisPalette ? true : false
-  > = true;
-  void paletteShapeMatches;
 }
 
 // This source-only artifact is checked by vue-tsc -b. It has no runtime caller.
