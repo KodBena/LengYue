@@ -156,13 +156,22 @@ class SupportedDatabaseDialect(str, Enum):
     SQLITE = "sqlite"
     POSTGRESQL = "postgresql"
 
+    @property
+    def display_name(self) -> str:
+        """Return the operator-facing label, distinct from the SQLAlchemy key."""
+        if self is SupportedDatabaseDialect.SQLITE:
+            return "SQLite"
+        return "PostgreSQL"
+
 
 def supported_database_dialect(name: str) -> SupportedDatabaseDialect:
     """Translate a SQLAlchemy backend name into the closed supported set."""
     try:
         return SupportedDatabaseDialect(name)
     except ValueError as exc:
-        supported = ", ".join(dialect.value for dialect in SupportedDatabaseDialect)
+        supported = ", ".join(
+            dialect.display_name for dialect in SupportedDatabaseDialect
+        )
         raise UnsupportedDatabaseDialectError(
             f"Database dialect {name!r} is not supported; this backend supports "
             f"{supported}. See REQUIREMENTS.md before adding another dialect."
