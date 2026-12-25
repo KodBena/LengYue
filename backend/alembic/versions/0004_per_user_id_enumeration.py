@@ -45,10 +45,13 @@ Backfill order
    codebase targets (see the design's "Large-table note").
 3. Backfill ``display_ordinal`` on both tables via a per-user
    ``ROW_NUMBER() OVER (PARTITION BY user_id ORDER BY <col>, id)``
-   window function — portable across SQLite ≥3.25 and Postgres.
-   ``card`` orders by ``creation_date, id``; ``game_source`` orders
-   by ``created_at, id`` — ``id`` as tiebreak, never primary sort
-   key, so two rows created in the same instant still get a
+   window function — the window-function feature itself is available
+   from SQLite 3.25.0, but that is not the application's compatibility
+   floor. Production DML uses SQLite RETURNING, so the declared
+   application floor is 3.35.0. ``card`` orders by
+   ``creation_date, id``; ``game_source`` orders by
+   ``created_at, id`` — ``id`` is a tiebreak, never the primary
+   sort key, so rows created in the same instant still receive a
    deterministic order.
 4. Seed ``user_display_counters`` from the post-backfill MAX(
    display_ordinal) per user, for every user who owns at least one
@@ -58,8 +61,10 @@ Backfill order
    unique indexes (declared in ``db/schema.py`` — fresh installs get
    them via ``create_all``; this revision adds them for upgrading
    installs) and the ``card.public_id`` unique index. Nullability
-   transitions use Alembic batch operations because SQLite requires a
-   table rebuild rather than ALTER COLUMN SET NOT NULL.
+   transitions use Alembic batch operations so this migration remains
+   valid across the declared SQLite >=3.35.0 range. SQLite added native
+   ALTER COLUMN SET/DROP NOT NULL in 3.53.0; that later capability does
+   not cover the full supported range.
 
 Idempotency: every ``add_column`` / ``create_index`` call is guarded
 by a presence check, following ``0003``'s pattern — a fresh install's
@@ -179,8 +184,12 @@ def upgrade() -> None:
     # ─── Step 3: per-user display_ordinal backfill (window function) ──
     # `id` is the tiebreak, never the primary sort key, so two rows
     # created in the same instant still get a deterministic order.
-    # Portable across SQLite >=3.25 and Postgres (both already assumed
-    # live minimums per card_repository.py's RETURNING note).
+    # ROW_NUMBER() itself needs SQLite >=3.25, but the application floor
+    # is SQLite >=3.35 because production DML uses RETURNING. The two
+    # dialect query forms below are retained: their ranked subqueries
+    # differ for partially-populated display_ordinal state, so replacing
+    # the SQLite correlated form with UPDATE FROM needs a separate
+    # semantic-equivalence proof and regression witness.
     bind.execute(text("""
         UPDATE card
         SET display_ordinal = ranked.rn
@@ -263,8 +272,10 @@ def upgrade() -> None:
         )
 
     # ─── Step 5: NOT NULL + unique indexes ───────────────────────────
-    # SQLite cannot alter nullability in place. Apply all changes for
-    # each table in one batch so SQLite rebuilds each table only once.
+    # The declared SQLite floor (3.35.0) predates native ALTER COLUMN
+    # SET/DROP NOT NULL (added in SQLite 3.53.0). Alembic batch mode
+    # keeps this transition valid across the whole supported range;
+    # group each table's changes so it is rebuilt only once.
     card_nullability_changes: list[_ColumnNullabilityChange] = []
     if not _is_not_null("card", "display_ordinal"):
         card_nullability_changes.append(_ColumnNullabilityChange(
