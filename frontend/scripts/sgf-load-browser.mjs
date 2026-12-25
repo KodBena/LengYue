@@ -1,0 +1,213 @@
+#!/usr/bin/env node
+/**
+ * Isolated SPA benchmark driver for issue #733.
+ *
+ * Optional live mode:
+ *   node scripts/sgf-load-browser.mjs --fixture variation-rich --connect http://127.0.0.1:9222
+ *
+ * A new non-persistent BrowserContext is ALWAYS created. In CDP mode this
+ * never borrows the connected browser's default/user context or pre-existing
+ * pages, and teardown closes only the new context.
+ */
+import { chromium } from 'playwright-core';
+import { mkdir, writeFile } from 'node:fs/promises';
+import { resolve, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const frontendRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const argv = process.argv.slice(2);
+
+function flag(name, fallback) {
+  const index = argv.indexOf(`--${name}`);
+  return index < 0 ? fallback : argv[index + 1];
+}
+function integerFlag(name, fallback, minimum) {
+  const raw = flag(name, String(fallback));
+  const value = Number(raw);
+  if (!Number.isInteger(value) || value < minimum) {
+    throw new RangeError(`--${name} must be an integer >= ${minimum}; received ${raw}.`);
+  }
+  return value;
+}
+
+const fixture = flag('fixture', 'variation-rich');
+const url = flag('url', 'http://localhost:5173');
+const connectUrl = flag('connect', undefined);
+const headed = argv.includes('--headed');
+const warmups = integerFlag('warmups', 2, 0);
+const repetitions = integerFlag('repetitions', 5, 5);
+const outputPath = resolve(process.cwd(), flag(
+  'out',
+  `.benchmarks/sgf-load/browser-${fixture}-benchmark.json`,
+));
+
+if (!['variation-rich', 'mainline-control'].includes(fixture)) {
+  throw new TypeError(`Unknown fixture "${fixture}".`);
+}
+
+const browser = connectUrl
+  ? await chromium.connectOverCDP(connectUrl)
+  : await chromium.launch({ executablePath: '/usr/bin/chromium', headless: !headed });
+
+let context;
+let page;
+let cdp;
+const blockedMutations = [];
+let cpuProfile;
+let heapProfile;
+const profileErrors = [];
+
+function frameName(node) {
+  const frame = node.callFrame ?? {};
+  return {
+    functionName: frame.functionName || '(anonymous)',
+    url: frame.url || null,
+    lineNumber: frame.lineNumber ?? null,
+    columnNumber: frame.columnNumber ?? null,
+  };
+}
+
+function summarizeCpuProfile(profile) {
+  if (!profile?.nodes) return [];
+  return [...profile.nodes]
+    .filter(node => (node.hitCount ?? 0) > 0)
+    .sort((left, right) => (right.hitCount ?? 0) - (left.hitCount ?? 0))
+    .slice(0, 30)
+    .map(node => ({ ...frameName(node), hitCount: node.hitCount ?? 0 }));
+}
+
+function summarizeHeapProfile(profile) {
+  if (!profile?.head) return [];
+  const totals = new Map();
+  const stack = [profile.head];
+  while (stack.length > 0) {
+    const node = stack.pop();
+    if (!node) continue;
+    const frame = frameName(node);
+    const key = `${frame.functionName}|${frame.url}|${frame.lineNumber}|${frame.columnNumber}`;
+    const current = totals.get(key) ?? { ...frame, sampledBytes: 0 };
+    current.sampledBytes += node.selfSize ?? 0;
+    totals.set(key, current);
+    for (const child of node.children ?? []) stack.push(child);
+  }
+  return [...totals.values()]
+    .sort((left, right) => right.sampledBytes - left.sampledBytes)
+    .slice(0, 30);
+}
+
+try {
+  // Critical isolation invariant: even when connected over CDP, never use
+  // browser.contexts()[0]. All benchmark requests/pages belong to this context.
+  context = await browser.newContext();
+  page = await context.newPage();
+
+  page.on('console', message => {
+    if (message.type() === 'error') console.error(`[browser:console] ${message.text()}`);
+  });
+  page.on('pageerror', error => console.error(`[browser:pageerror] ${error.message}`));
+
+  await page.route('**/*', async route => {
+    const request = route.request();
+    const method = request.method().toUpperCase();
+    if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(method)) {
+      const requestUrl = new URL(request.url());
+      if (method === 'POST' && requestUrl.pathname.endsWith('/positions/hash-batch')) {
+        let body = {};
+        try { body = request.postDataJSON() ?? {}; } catch { /* invalid body is returned empty */ }
+        const rawContents = Array.isArray(body.raw_contents) ? body.raw_contents : [];
+        const contentHashes = rawContents.map((_, index) =>
+          (index + 1).toString(16).padStart(64, '0'),
+        );
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({ content_hashes: contentHashes }),
+        });
+        return;
+      }
+      blockedMutations.push({ method, pathname: requestUrl.pathname });
+      await route.abort('blockedbyclient');
+      return;
+    }
+    await route.continue();
+  });
+
+  console.log(
+    `[sgf-load-browser] url=${url} fixture=${fixture} ${connectUrl ? `connect=${connectUrl}` : `headed=${headed}`}`,
+  );
+  await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 30_000 });
+  await page.waitForFunction(() => !!window.__sgfLoadBenchmark, null, { timeout: 30_000 });
+
+  cdp = await context.newCDPSession(page);
+  try {
+    await cdp.send('Profiler.enable');
+    await cdp.send('Profiler.start');
+    await cdp.send('HeapProfiler.enable');
+    await cdp.send('HeapProfiler.startSampling', { samplingInterval: 16384 });
+  } catch (error) {
+    profileErrors.push(String(error));
+  }
+
+  const report = await page.evaluate(
+    ({ fixtureId, warmupCount, repetitionCount }) =>
+      window.__sgfLoadBenchmark.run(fixtureId, warmupCount, repetitionCount),
+    { fixtureId: fixture, warmupCount: warmups, repetitionCount: repetitions },
+  );
+
+  try {
+    if (profileErrors.length === 0) {
+      const stoppedHeap = await cdp.send('HeapProfiler.stopSampling');
+      heapProfile = summarizeHeapProfile(stoppedHeap.profile);
+      const stoppedCpu = await cdp.send('Profiler.stop');
+      cpuProfile = summarizeCpuProfile(stoppedCpu.profile);
+    }
+  } catch (error) {
+    profileErrors.push(String(error));
+  }
+
+  const completed = {
+    ...report,
+    profiling: {
+      available: profileErrors.length === 0,
+      errors: profileErrors,
+      cpuHotFrames: cpuProfile ?? [],
+      allocationHotFrames: heapProfile ?? [],
+    },
+    transportSafety: {
+      freshNonPersistentContext: true,
+      connectedDefaultContextUsed: false,
+      preExistingPagesTouched: false,
+      blockedMutatingRequests: blockedMutations,
+      hashBatchRequests: 'satisfied locally by deterministic stub; no backend request was sent',
+    },
+  };
+
+  await mkdir(dirname(outputPath), { recursive: true });
+  await writeFile(outputPath, JSON.stringify(completed, null, 2) + '\n', 'utf8');
+
+  console.log(
+    `[sgf-load-browser] fixture=${fixture} graphNodes=${report.measuredRuns[0].graphWitness.engineNodeCount}` +
+    ` repetitions=${report.repetitionCount} checksum=${report.measuredRuns[0].graphWitness.structuralChecksum}`,
+  );
+  for (const [phase, summary] of Object.entries(report.summary)) {
+    if (summary.status !== 'measured') continue;
+    console.log(
+      `  ${phase.padEnd(36)} median=${summary.medianMs?.toFixed(3) ?? 'n/a'}ms` +
+      ` p90=${summary.p90Ms?.toFixed(3) ?? 'n/a'}ms`,
+    );
+  }
+  console.log(`[sgf-load-browser] wrote JSON report: ${outputPath}`);
+} catch (error) {
+  console.error(`[sgf-load-browser] FAILED: ${error instanceof Error ? error.message : String(error)}`);
+  process.exitCode = 1;
+} finally {
+  if (cdp) {
+    try { await cdp.detach(); } catch { /* page/context may have ended */ }
+  }
+  if (context) {
+    try { await context.close(); } catch { /* page/context may have ended */ }
+  }
+  // With connectOverCDP Playwright closes only its connection. The remote
+  // Chromium process and all contexts/pages not created here remain untouched.
+  await browser.close();
+}
