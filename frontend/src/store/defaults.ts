@@ -47,9 +47,9 @@ const DEFAULT_ANALYSIS_TAB_IDS = {
   multiresolution: 'multiresolution' as AnalysisTabId, // AnalysisTabId brand mint: reserved built-in tab identity
 } as const;
 
-// The explicit array type widens each palette to the persisted mutable
-// AnalysisPalette contract, rather than retaining a union of per-palette keys.
-const DEFAULT_ANALYSIS_PALETTES: AnalysisPalette[] = [
+// Validate every default palette against the persisted palette contract while
+// retaining the inferred element type for the independent type-test witness.
+const DEFAULT_ANALYSIS_PALETTES = [
   // 'default' kept for compat with users who customised this
   // palette away from the broken seed. The composition is
   // restored to a working shape (the renamed `decisiveness`
@@ -115,7 +115,7 @@ const DEFAULT_ANALYSIS_PALETTES: AnalysisPalette[] = [
       'Win Probability': 'winrate',
     }
   }
-];
+] satisfies AnalysisPalette[];
 
 export const defaultSettings = {
   engine: {
