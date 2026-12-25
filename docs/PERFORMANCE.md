@@ -359,3 +359,11 @@ whole-trace totals:
 
 A trace is an observation, not a verdict. The user-facing experience remains
 part of the acceptance evidence for a change that claims an improvement.
+
+## Follow-up investigations
+
+The source-level analyses and proposed diagnostic tests for the current performance
+work are recorded in
+[Issue #607 performance investigation](worklog/2026-12-25-issue-607-performance-investigation.md).
+It covers cross-browser tree expansion, the 20,000-file GoGoD import OOM, and
+the multi-variation FoxWQ SGF load path.
