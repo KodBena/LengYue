@@ -177,27 +177,36 @@ try {
     const expectedRelativePath = `shared/${fixture}.sgf`;
     const nodeFixture = nodeReport.files?.find(item => item.relativePath === expectedRelativePath);
     const browserRun = report.measuredRuns[0];
-    if (!nodeFixture || !browserRun) {
-      throw new Error(`Node report is missing the expected fixture ${expectedRelativePath}.`);
+    if (!browserRun) throw new Error('The browser report has no measured run.');
+    if (!nodeFixture) {
+      // The Node runner also accepts one explicit .sgf path, in which case
+      // its report's relativePath is just that filename. Preserve that useful
+      // single-file mode without pretending a cross-runtime comparison ran.
+      nodeComparison = {
+        status: 'fixture-not-in-node-report',
+        reportPath: nodeReportPath,
+        expectedRelativePath,
+      };
+    } else {
+      const graphMatches =
+        JSON.stringify(nodeFixture.graphWitness) === JSON.stringify(browserRun.graphWitness);
+      const sizeMatches = nodeFixture.fileSizeBytes === browserRun.sourceBytes;
+      if (!graphMatches || !sizeMatches) {
+        throw new Error(
+          `Node/browser fixture mismatch for ${expectedRelativePath}: ` +
+          `Node checksum=${nodeFixture.graphWitness?.structuralChecksum}, ` +
+          `browser checksum=${browserRun.graphWitness.structuralChecksum}, ` +
+          `Node bytes=${nodeFixture.fileSizeBytes}, browser bytes=${browserRun.sourceBytes}.`,
+        );
+      }
+      nodeComparison = {
+        status: 'matched',
+        reportPath: nodeReportPath,
+        relativePath: expectedRelativePath,
+        structuralChecksum: browserRun.graphWitness.structuralChecksum,
+        sourceBytes: browserRun.sourceBytes,
+      };
     }
-    const graphMatches =
-      JSON.stringify(nodeFixture.graphWitness) === JSON.stringify(browserRun.graphWitness);
-    const sizeMatches = nodeFixture.fileSizeBytes === browserRun.sourceBytes;
-    if (!graphMatches || !sizeMatches) {
-      throw new Error(
-        `Node/browser fixture mismatch for ${expectedRelativePath}: ` +
-        `Node checksum=${nodeFixture.graphWitness?.structuralChecksum}, ` +
-        `browser checksum=${browserRun.graphWitness.structuralChecksum}, ` +
-        `Node bytes=${nodeFixture.fileSizeBytes}, browser bytes=${browserRun.sourceBytes}.`,
-      );
-    }
-    nodeComparison = {
-      status: 'matched',
-      reportPath: nodeReportPath,
-      relativePath: expectedRelativePath,
-      structuralChecksum: browserRun.graphWitness.structuralChecksum,
-      sourceBytes: browserRun.sourceBytes,
-    };
   }
 
   const completed = {

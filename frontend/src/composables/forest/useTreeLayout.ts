@@ -73,20 +73,25 @@ export function useTreeLayout(
     // publishes one invalidation per logical toggle/path-reveal operation.
     void expansion?.expandedBranches.value;
 
-    const rootId = Object.values(nodes).find(n => n.parent === null)?.id;
-    if (!rootId) {
+    const prepared = measureSgfLoadPhase(observer, 'visible-subtree-filter', () => {
+      const rootId = Object.values(nodes).find(n => n.parent === null)?.id;
+      if (!rootId) return null;
+      const nodesToLayout = expansion
+        ? filterToExpandedSubtree(nodes, expansion.isBranchRevealed, rootId)
+        : nodes;
+      return { rootId, nodesToLayout };
+    });
+    if (!prepared) {
       layout.value = markRaw({ ...EMPTY_LAYOUT });
       return;
     }
 
-    const nodesToLayout = expansion
-      ? measureSgfLoadPhase(observer, 'visible-subtree-filter', () =>
-          filterToExpandedSubtree(nodes, expansion.isBranchRevealed, rootId),
-        )
-      : nodes;
-
     layout.value = markRaw(
-      measureSgfLoadPhase(observer, 'tree-layout', () => algorithm(nodesToLayout, rootId)),
+      measureSgfLoadPhase(
+        observer,
+        'tree-layout',
+        () => algorithm(prepared.nodesToLayout, prepared.rootId),
+      ),
     );
   });
 
