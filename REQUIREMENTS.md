@@ -148,6 +148,30 @@ DATABASE_URI='sqlite+aiosqlite:///:memory:' \
 An unsupported SQLite runtime fails with the same typed compatibility
 error used at application startup.
 
+#### Which execution paths are covered
+
+The compatibility check is on the two supported **online** database
+composition paths:
+
+- **Application startup:** `main.py` constructs `Database.from_uri`.
+  Its first connection is opened for `metadata.create_all`, so the
+  connection hook validates SQLite before schema creation. The pre-Alembic
+  migration chain is only called later in that same startup sequence, after
+  this check has passed.
+- **Online Alembic CLI:** `backend/alembic/env.py` uses
+  `AlembicDatabase.from_uri` when it opens its own connection. This is the
+  path used by standalone online `alembic upgrade` commands and applies
+  the same actual-connection check.
+
+The historical `backend/scripts/migrate_*.py` modules are internal steps of
+the pre-Alembic startup chain, not a standalone operator migration
+interface. They create their own low-level engines, but are only invoked by
+the supported startup path after its initial validated SQLite connection.
+Do not invoke those modules directly; the backend README now states this
+explicitly. Offline `alembic upgrade --sql` only renders SQL and has no
+database connection to validate; the generated SQL is a preview, not an
+online execution path.
+
 ### PostgreSQL — supported separately
 
 PostgreSQL is a supported dialect and has its own migration and integration
