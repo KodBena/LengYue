@@ -1,5 +1,5 @@
 {
-  "node_count": 555,
+  "node_count": 557,
   "edge_count": 2669,
   "age_buckets": [
     {
@@ -43,6 +43,14 @@
       "first_committed": "2026-04-26",
       "last_committed": "2026-08-08",
       "age_bucket": "stale"
+    },
+    {
+      "path": "REQUIREMENTS.md",
+      "genre": "umbrella-root",
+      "is_hub": false,
+      "first_committed": "2026-12-25",
+      "last_committed": "2026-12-25",
+      "age_bucket": "fresh"
     },
     {
       "path": "backend/CLAUDE.md",
@@ -4427,6 +4435,14 @@
       "first_committed": "2026-12-23",
       "last_committed": "2026-12-23",
       "age_bucket": "aging"
+    },
+    {
+      "path": "docs/worklog/2026-12-25-sqlite-runtime-policy-727.md",
+      "genre": "worklog",
+      "is_hub": false,
+      "first_committed": "2026-12-25",
+      "last_committed": "2026-12-25",
+      "age_bucket": "fresh"
     },
     {
       "path": "frontend/CLAUDE.md",
