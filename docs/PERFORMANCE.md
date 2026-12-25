@@ -166,12 +166,17 @@ This is the scenario that exercises the realistic workload rather than the
 synthetic default fixture:
 
 1. It looks up the fixed Honinbo Shusaku (Black) vs Ito Showa (White) game,
-   dated 1850-12-20/21, and checks that the game has 342 moves.
-2. It builds a 16-board rail: that Shusaku game plus 15 randomly sampled
-   library games, with the other boards parked at move 50.
-3. It completes a 200-visit full-line warm-up analysis, enables and asserts
-   the move-suggestion, liveness, ownership-map, and transposition overlays,
-   then starts a 100,000-visit-per-node query intended to remain in flight.
+   dated 1850-12-20/21, and compares its parsed main-line length with the
+   expected 342 moves. A mismatch currently produces a warning; it does not
+   reject the game or fail the scenario.
+2. It targets a 16-board rail: the Shusaku game plus up to 15 randomly sampled
+   library games, with the other boards parked at move 50. A short sample or
+   a game-body GET returning 404 is warned about/skipped; the scenario proceeds
+   with fewer boards rather than failing the capture.
+3. It enables the move-suggestion, liveness, ownership-map, and transposition
+   overlays, completes a 200-visit full-line warm-up analysis, and asserts the
+   overlay state before starting a 100,000-visit-per-node query intended to
+   remain in flight.
 4. During one root-to-leaf auto-navigation pass, it toggles the queue popover
    and hover-scrubs the docked 16-board rail.
 5. It disconnects from the proxy to terminate the intentionally in-flight
@@ -180,10 +185,11 @@ synthetic default fixture:
 
 The fixed Shusaku lookup fails loudly rather than substituting another game.
 The scenario expects the game to be present in the authenticated **local_user**
-library. The 15 additional games are sampled randomly from the library; the
-selection is not seeded, so the exact rail composition can differ between
-runs. That is a known comparability limitation when treating this scenario as
-a deterministic fixture.
+library. The additional games are sampled randomly from the library; the selection
+is not seeded, so the exact rail composition can differ between runs. A game
+body fetch that returns 404 is skipped, and a short sample only warns. The
+Shusaku move-count mismatch also only warns. These are known comparability and
+readiness limitations when treating this workload as a deterministic fixture.
 
 There is one further readiness caveat: if the 100,000-visit query finishes
 before the navigation pass ends, the current scenario emits a warning rather
@@ -207,8 +213,9 @@ CI-grade end-to-end performance test. In particular:
 - The bootstrap network-idle wait is best-effort.
 - **distribution-nav-range** and **stability-nav-range** do not establish that
   their requested panels actually became active and rendered.
-- **jank-extended** has an unseeded random board sample and currently warns,
-  rather than fails, if its long-running query does not stay in flight.
+- **jank-extended** has an unseeded random board sample; it may proceed with
+  fewer than 16 boards, and it warns rather than fails on a Shusaku move-count
+  mismatch or if its long-running query does not stay in flight.
 
 These are relevant gaps for #607's reliability work: a capture should only be
 accepted when its fixture, browser state, active panel, analysis state, and
