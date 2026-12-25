@@ -49,6 +49,7 @@ import { popoverStress, DEFAULT_POPOVER_TARGET } from './stimuli';
 import { DEFAULT_FIXTURE_SGF } from './fixtures';
 import { jankExtendedScenario } from './jankExtended';
 import { closeAtScaleScenario } from './closeAtScale';
+import { installSgfLoadBrowserBenchmark } from './sgfLoadScenario';
 import type { BoardId } from '../../types';
 import type { PerfScenario, ScenarioContext } from './types';
 
@@ -277,6 +278,7 @@ declare global {
  */
 export function installPerfScenarios(): void {
   if (!import.meta.env.DEV) return;
+  installSgfLoadBrowserBenchmark();
   window.__perfScenario = {
     run: (name, cfg) => runScenarioByName(name, cfg),
     list: () => listScenarios(),

@@ -16,6 +16,11 @@ import { measureSgfLoadPhase, type SgfLoadObserver } from '../../engine/sgf-load
 import { registerSgfLoadObserver } from './sgfLoadObserverRegistry';
 import type { BoardState } from '../../types';
 
+export interface SgfFileLoadResult {
+  readonly board: BoardState;
+  readonly parsedAstNodeCount: number;
+}
+
 export interface SgfFileLoadOptions {
   readonly observer?: SgfLoadObserver;
   readonly navigateToLastNode?: boolean;
@@ -28,10 +33,10 @@ export interface SgfFileLoadOptions {
 export async function loadSgfFile(
   file: File,
   options: SgfFileLoadOptions = {},
-): Promise<BoardState> {
+): Promise<SgfFileLoadResult> {
   const { observer, navigateToLastNode = false } = options;
   const content = await measureSgfLoadPhase(observer, 'file-read', () => file.text());
-  const { board } = parseAndLoadSgf(content, observer);
+  const { board, parsedAstNodeCount } = parseAndLoadSgf(content, observer);
   board.sourceFileName = file.name;
 
   if (navigateToLastNode || observer) {
@@ -44,6 +49,11 @@ export async function loadSgfFile(
   }
 
   if (observer) registerSgfLoadObserver(board.id, observer);
-  measureSgfLoadPhase(observer, 'board-publication', () => addBoard(board));
-  return board;
+  try {
+    measureSgfLoadPhase(observer, 'board-publication', () => addBoard(board));
+  } catch (error) {
+    if (observer) unregisterSgfLoadObserver(board.id, observer);
+    throw error;
+  }
+  return { board, parsedAstNodeCount };
 }
