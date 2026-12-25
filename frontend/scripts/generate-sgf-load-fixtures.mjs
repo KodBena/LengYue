@@ -32,7 +32,7 @@ function move(color, index) {
 }
 
 function variation(decision, branch) {
-  const firstColor = decision % 2 === 0 ? 'W' : 'B';
+  const firstColor = decision % 2 === 1 ? 'W' : 'B';
   let result = '';
   for (let offset = 0; offset < VARIATION_LENGTH; offset += 1) {
     const color = (offset % 2 === 0) ? firstColor : (firstColor === 'B' ? 'W' : 'B');
