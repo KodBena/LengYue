@@ -97,11 +97,22 @@ pip install -r requirements.txt
 # Point at SQLite (default) or Postgres:
 export DATABASE_URI="sqlite+aiosqlite:///./cards.db"
 # or
-export DATABASE_URI="postgresql+asyncpg://user@host/db"
+export DATABASE_URI="postgresql+psycopg://user:password@host/db"
+
+# Check the actual connected database runtime (SQLite is checked against
+# the minimum declared in ../REQUIREMENTS.md):
+python -m scripts.check_database_runtime
 
 # Run the server:
 fastapi dev main.py --host 127.0.0.1 --port 8764
 ```
+
+The operator-facing runtime policy, database support boundary, and
+provenance for each version requirement are in
+[../REQUIREMENTS.md](../REQUIREMENTS.md). The diagnostic command above
+reports the version returned by the actual database connection; for
+SQLite it refuses versions below 3.35.0 before migrations or application
+queries can run.
 
 Schema is bootstrapped on every backend start via two phases in
 the FastAPI lifespan:
