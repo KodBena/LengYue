@@ -247,6 +247,7 @@ const SCAN_DIRS = ["docs"];
 /** Explicit single-file nodes outside the scanned dirs (root + sub-project). */
 const EXTRA_NODE_FILES = [
   "README.md",
+  "REQUIREMENTS.md",
   "CLAUDE.md",
   "FEATURES.md",
   "frontend/README.md",

@@ -11,14 +11,13 @@ indexes:
 Columns
 -------
 - ``created_at`` (``DateTime(timezone=True)``) — row creation
-  timestamp. ``server_default=func.now()`` so the upgrade's
-  ``op.add_column`` emits a DEFAULT clause that backfills existing
-  rows at ADD COLUMN time. (SQLite accepts ``CURRENT_TIMESTAMP``
-  as a constant default on ADD COLUMN — the ``func.now()`` →
-  ``CURRENT_TIMESTAMP`` compilation that SQLAlchemy emits for
-  SQLite lands on the permitted form. Postgres ADD COLUMN with
-  ``DEFAULT NOW()`` is a fast catalog-only operation on Postgres
-  11+.)
+  timestamp. For PostgreSQL the upgrade uses ``server_default=func.now()``
+  so the ADD COLUMN can backfill existing rows at DDL time. SQLite
+  forbids ``CURRENT_TIMESTAMP`` as an ADD COLUMN default (the
+  restriction applies to all supported SQLite releases), so the SQLite
+  branch adds the column nullable and explicitly backfills it in a
+  separate UPDATE. Postgres ADD COLUMN with ``DEFAULT NOW()`` is a
+  fast catalog-only operation on Postgres 11+.)
 - ``date`` (``String``, nullable) — SGF ``DT`` property.
 - ``result`` (``String``, nullable) — SGF ``RE`` property.
 - ``ruleset`` (``String``, nullable) — SGF ``RU`` property.
@@ -71,12 +70,11 @@ def upgrade() -> None:
     """Add the six SGF-library columns + eight compound indexes."""
     # `created_at` is dialect-split:
     #
-    # - SQLite versions older than 3.31.0 reject CURRENT_TIMESTAMP as
-    #   an ADD COLUMN default ("Cannot add a column with non-constant
-    #   default"). The portable form adds the column nullable + no
-    #   default, then explicitly backfills existing rows via UPDATE.
-    #   Future INSERTs land via the schema's Python-side `default=`
-    #   binding (`db/schema.py` declares it).
+    # - SQLite prohibits CURRENT_TIMESTAMP as an ADD COLUMN default
+    #   across the supported version range. Add the column nullable
+    #   without a server default, then explicitly backfill existing
+    #   rows via UPDATE. Future INSERTs land via the schema's
+    #   Python-side `default=` binding (`db/schema.py` declares it).
     # - Postgres has no such restriction; `DEFAULT NOW()` on ADD
     #   COLUMN is fast (catalog-only on 11+) and populates existing
     #   rows at the ALTER itself.

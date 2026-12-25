@@ -11,7 +11,13 @@ import pytest
 from sqlalchemy import text
 from sqlalchemy.engine import Connection
 
-from core.database import AlembicDatabase, Database
+from core.database import (
+    MINIMUM_SQLITE_RUNTIME_VERSION,
+    AlembicDatabase,
+    Database,
+    SupportedDatabaseDialect,
+    SupportedSQLiteRuntime,
+)
 
 pytestmark = pytest.mark.integration
 
@@ -23,12 +29,49 @@ async def _foreign_keys_enabled(database: Database) -> int:
     return int(value)
 
 
+async def test_application_connection_reports_a_supported_sqlite_runtime():
+    database = Database.from_uri("sqlite+aiosqlite:///:memory:")
+    try:
+        assert database.dialect is SupportedDatabaseDialect.SQLITE
+        async with database.engine.connect() as connection:
+            raw_version = await connection.scalar(text("SELECT sqlite_version()"))
+        assert isinstance(raw_version, str)
+        runtime = SupportedSQLiteRuntime.from_version_string(raw_version)
+        assert runtime.version >= MINIMUM_SQLITE_RUNTIME_VERSION
+    finally:
+        await database.dispose()
+
+
 async def test_application_sqlite_connections_enforce_foreign_keys():
     database = Database.from_uri("sqlite+aiosqlite:///:memory:")
     try:
         assert await _foreign_keys_enabled(database) == 1
     finally:
         await database.dispose()
+
+
+async def test_alembic_connection_reports_a_supported_sqlite_runtime():
+    migration_database = AlembicDatabase.from_uri(
+        "sqlite+aiosqlite:///:memory:"
+    )
+    observed_version: str | None = None
+
+    def inspect_runtime(connection: Connection) -> None:
+        nonlocal observed_version
+        value = connection.exec_driver_sql(
+            "SELECT sqlite_version()"
+        ).scalar_one()
+        assert isinstance(value, str)
+        observed_version = value
+
+    try:
+        await migration_database.run_alembic(inspect_runtime)
+    finally:
+        await migration_database.dispose()
+
+    assert observed_version is not None
+    runtime = SupportedSQLiteRuntime.from_version_string(observed_version)
+    assert runtime.version >= MINIMUM_SQLITE_RUNTIME_VERSION
 
 
 async def test_alembic_fk_exemption_commits_a_valid_migration_sequence(tmp_path):

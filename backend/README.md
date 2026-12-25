@@ -97,11 +97,22 @@ pip install -r requirements.txt
 # Point at SQLite (default) or Postgres:
 export DATABASE_URI="sqlite+aiosqlite:///./cards.db"
 # or
-export DATABASE_URI="postgresql+asyncpg://user@host/db"
+export DATABASE_URI="postgresql+psycopg://user:password@host/db"
+
+# Check the actual connected database runtime (SQLite is checked against
+# the minimum declared in ../REQUIREMENTS.md):
+python -m scripts.check_database_runtime
 
 # Run the server:
 fastapi dev main.py --host 127.0.0.1 --port 8764
 ```
+
+The operator-facing runtime policy, database support boundary, and
+provenance for each version requirement are in
+[../REQUIREMENTS.md](../REQUIREMENTS.md). The diagnostic command above
+reports the version returned by the actual database connection; for
+SQLite it refuses versions below 3.35.0 before migrations or application
+queries can run.
 
 Schema is bootstrapped on every backend start via two phases in
 the FastAPI lifespan:
@@ -134,12 +145,23 @@ upgrading from any pre-Alembic shape just restart the backend;
 no manual `scripts/` invocation needed regardless of how old the
 install is.
 
-The legacy `scripts/migrate_*.py` files remain in the tree as the
-mechanism the legacy-chain calls into; they're no longer the
-human-invoked surface for end-users (though running them by hand
-is still safe — idempotency holds). Schema changes from this PR
-onwards land as Alembic revisions under `alembic/versions/`,
-applied by `alembic upgrade head` on top of the baseline.
+Seven legacy migration modules remain in the tree as the
+pre-Alembic bootstrap chain: `migrate_23_add_user_id_to_documents.py`,
+`migrate_24_add_user_id_to_game_source.py`, `migrate_34a_rename_columns.py`,
+`migrate_34b_drop_default_visits_column.py`,
+`migrate_34b_relocate_default_visits.py`,
+`migrate_add_client_game_id_to_game_source.py`, and
+`migrate_create_analysis_bundles.py`. They are called only from the
+automatic startup bootstrap, after the application has opened a connection
+through `Database.from_uri` and validated the actual SQLite runtime.
+They are not a standalone operator migration interface and must not be
+invoked by hand.
+
+`migrate_stamp_library_imports.py` and `migrate_to_sqlite.py` are older
+one-off utilities outside the current bootstrap chain; they are not supported
+migration entry points. New schema changes land as Alembic revisions under
+`alembic/versions/`, applied online through the runtime-validated Alembic
+boundary or automatically at backend startup.
 
 ### Loading a populated sample workspace (optional)
 
