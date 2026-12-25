@@ -270,126 +270,25 @@ whole point.
 
 ---
 
+## Test resource lifetimes
+
+Service fixtures must also own non-Vue resources explicitly. **withSetup**
+provides a Vue component/effect-scope lifetime; it does not automatically
+cancel an external timer or service subscription. Use **withSetupAndDispose**
+from **tests/integration/with-setup.ts** when the resource exposes a
+**dispose()** contract. Production owners retain and dispose their own
+connection handles.
+
+---
+
 ## Performance investigation tooling
 
-ADR-0009 (`docs/adr/0009-performance-investigation-discipline.md`)
-names two canonical tools for perf investigations. The
-substantiating side-by-side comparison lives at
-`docs/archive/notes/perf-investigation-tooling-comparison-2026-05-27.md`;
-the discipline lives in the ADR. This section is the
-contributor-side how-to.
-
-### `app.config.performance = true`
-
-Wired in `src/main.ts`, DEV-gated. When the dev server is
-running, Vue emits `performance.mark()` and `performance.measure()`
-points for component setup, render, patch, and unmount — these
-surface as `UserTiming` markers in any Firefox DevTools Performance
-profile captured against the dev build, and let the profile
-attribute per-frame work to specific components / composables.
-
-Zero cost in production: `import.meta.env.DEV` is statically false
-in `vite build`, so the flag-set is dead-code-eliminated.
-
-### Vitest suite diagnostics (npm run perf:test-suite)
-
-For the aggregate performance baseline, run the full configured suite once
-with the existing Vitest configuration and an additional diagnostics
-reporter:
-
-```sh
-npm run perf:test-suite
-```
-
-To measure a single configured test project independently, pass exactly one
-project selector:
-
-```sh
-npm run perf:test-suite -- --project unit-node
-npm run perf:test-suite -- --project integration
-npm run perf:test-suite -- --project integration-vm-teardown
-npm run perf:test-suite -- --project e2e-node
-```
-
-The runner rejects unknown or multiple project selectors. Run each project as
-a separate process when comparing its wall time; do not add project wall times
-and treat the sum as the full-suite wall time. Every JSON report records the
-selection explicitly, alongside the process wall time and runtime/machine
-metadata.
-
-Reports are machine-local under `.vitest/test-suite-benchmark/`
-(git-ignored). They retain per-file effective environment / setup / module
-collection / test-and-hook timings, worker placement, individual test
-durations, and the slowest files and tests. Phase totals are summed across
-parallel workers and therefore are not wall-clock durations.
-
-This is measurement-only: it does not change test assertions, test hooks,
-per-file environment directives, pool, or isolation. A project-specific
-invocation intentionally narrows test selection to the named project; the
-no-argument invocation retains the complete configured suite. The benchmark
-is not run in hosted CI. Attach the generated report when investigating suite
-performance.
-
-#### Project-scoped pool and isolation policy
-
-The root Vitest configuration uses `pool: 'threads'` and `isolate: true`.
-Execution is overridden only where a project-scoped experiment supports it:
-
-- `unit-node` overrides isolation to `false`. Doctor measured 9.63 s
-  isolated vs 4.74 s shared-state, and both shuffled-order validation runs
-  passed. The override does not apply to other projects.
-- `integration` uses `pool: 'vmThreads'` and inherits `isolate: true`.
-  Doctor measured 11.93 s vs 48.45 s for isolated threads after the
-  User Timing capability correction. The focused DebugMenu reproducer passed
-  under both `vmThreads` and `vmForks` with zero reported errors; `vmThreads`
-  is the selected candidate. VM execution creates a fresh VM context per file
-  while reusing the environment per worker. It has cross-realm and memory
-  trade-offs, so the complete configured suite remains the acceptance gate
-  for this project-pool change.
-- `e2e-node` inherits the root `threads` pool and `isolate: true`.
-- `integration-vm-teardown` is a dedicated two-file `vmThreads` witness. Its custom sequencer fixes the arm/reject order, and `fileParallelism: false` keeps both files in one worker so the second file can trigger a continuation from the first file's already-torn-down VM. Run the pair together; selecting either witness file alone is not a valid test of the cross-file lifecycle contract.
-
-Do not generalize a project's Doctor result to another project, and do not
-replace per-file isolation with shared state on the integration project.
-
-Service fixtures must also own non-Vue resources explicitly. `withSetup`
-provides a Vue component/effect-scope lifetime; it does not automatically
-cancel an external timer or service subscription. Use
-`withSetupAndDispose` from `tests/integration/with-setup.ts` when the
-resource exposes a `dispose()` contract. Production owners retain and
-dispose their own connection handles.
-
-The reproducible measurements and investigation history live in
-`ephemera/test-suite-performance-worklog.md` and
-`ephemera/test-suite-benchmark-baseline-2026-12-03.md`, not in this
-contributor guide.
-
-### `@firefox-devtools/profiler-cli`
-
-The canonical CLI parser for the Firefox profile JSON format.
-Not added to `package.json` — invoke ad-hoc via `npx`:
-
-```sh
-# Load a profile (starts a session; returns a session id).
-npx -y @firefox-devtools/profiler-cli load ~/path/to/profile.json.gz
-
-# Per-component patch/render breakdown (auto-grouped UserTiming).
-npx -y @firefox-devtools/profiler-cli thread markers --auto-group --top-n 20
-
-# Drill into a specific marker outlier.
-npx -y @firefox-devtools/profiler-cli marker info m-1192
-```
-
-Multiple profiles can be loaded simultaneously; `session use <id>`
-switches the active session for side-by-side comparison.
-
-### When to reach for these
-
-Per ADR-0009: before claiming a perf improvement landed, when
-investigating user-reported feel issues, and before/after
-structural refactors that touch hot paths (keydown dispatcher,
-reactivity graph, per-frame paint cadence). Profile artefacts
-are user-local; the project does not version them.
+The canonical operational guide is
+[docs/PERFORMANCE.md](../docs/PERFORMANCE.md). It documents browser scenario
+captures and parsing, retained-heap investigation, manual Firefox profiling,
+and Vitest suite diagnostics. ADR-0009 remains the governing performance
+investigation discipline; the guide is the single contributor how-to for
+running the tools.
 
 ---
 
