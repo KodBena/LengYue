@@ -229,11 +229,10 @@ function transform(
 ): NodeId {
   const sabakiNode = requireParsedSgfNode(sabakiNodeInput);
   visit();
-  // Justified brand mint (ADR-0002 Rule 2): this Band-3 SGF loader is the
-  // sole construction site for loader-minted node ids, branding the fresh
-  // `node-` string into the Band-2 NodeId vocabulary (ADR-0003 band
-  // boundary — Band 3 loader minting a Band 2 branded id). Safe by
-  // construction: the id is created here and registered in `nodes` below.
+  // ADR-0003 band boundary: this Band-3 transform asks the sole production
+  // NodeId allocator for a root/child identity. The session-wide sequence
+  // prevents cross-board aliasing; the occupied-key guard protects retained
+  // legacy graph entries before insertion into this board's node map.
   const id = allocateNodeId(parentId === null ? 'root' : 'node', candidate =>
     Object.hasOwn(nodes, candidate),
   );

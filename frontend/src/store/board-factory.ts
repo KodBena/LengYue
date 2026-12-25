@@ -1,11 +1,10 @@
 /**
  * src/store/board-factory.ts
- * Pure factory functions for board state construction.
+ * Board-state construction functions.
  *
- * All exports are pure functions — no side effects, no reactive state,
- * no Vue imports. This module can be tested in isolation with plain
- * TypeScript and has no runtime dependencies beyond the domain types
- * and the engine's pure helpers.
+ * No I/O, reactive state, or Vue imports. NodeId allocation is deliberately
+ * session-stateful and delegated to the engine's one typed allocator;
+ * BoardId and clientGameId continue to use RFC4122 UUIDs.
  *
  * License: Public Domain (The Unlicense)
  */
