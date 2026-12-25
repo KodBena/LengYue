@@ -9,7 +9,7 @@
  * License: Public Domain (The Unlicense)
  */
 
-import type { BoardState, GameNode, BoardId, NodeId } from '../types';
+import type { BoardState, GameNode, BoardId } from '../types';
 import { generateUUID } from '../lib/utils';
 import { normalizeKomiForRuleset } from '../engine/katago/komi-calibration';
 import { allocateNodeId } from '../engine/node-id';
