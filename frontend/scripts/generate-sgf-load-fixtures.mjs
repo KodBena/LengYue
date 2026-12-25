@@ -6,6 +6,7 @@
  *   node scripts/generate-sgf-load-fixtures.mjs --check
  *
  * The generated games contain no third-party or user game content.
+ * License: Public Domain (The Unlicense).
  */
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
