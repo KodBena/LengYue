@@ -10,11 +10,10 @@
  * pages, and teardown closes only the new context.
  */
 import { chromium } from 'playwright-core';
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const frontendRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const argv = process.argv.slice(2);
 
 function flag(name, fallback) {
@@ -39,6 +38,10 @@ const repetitions = integerFlag('repetitions', 5, 5);
 const outputPath = resolve(process.cwd(), flag(
   'out',
   `.benchmarks/sgf-load/browser-${fixture}-benchmark.json`,
+));
+const nodeReportPath = resolve(process.cwd(), flag(
+  'node-report',
+  '.benchmarks/sgf-load/node-benchmark.json',
 ));
 
 if (!['variation-rich', 'mainline-control'].includes(fixture)) {
@@ -165,8 +168,42 @@ try {
     profileErrors.push(String(error));
   }
 
+  const nodeReportContent = await readFile(nodeReportPath, 'utf8').catch(error => {
+    if (error?.code === 'ENOENT') return null;
+    throw error;
+  });
+  let nodeComparison = { status: 'not-provided', reportPath: nodeReportPath };
+  if (nodeReportContent !== null) {
+    const nodeReport = JSON.parse(nodeReportContent);
+    const expectedRelativePath = `shared/${fixture}.sgf`;
+    const nodeFixture = nodeReport.files?.find(item => item.relativePath === expectedRelativePath);
+    const browserRun = report.measuredRuns[0];
+    if (!nodeFixture || !browserRun) {
+      throw new Error(`Node report is missing the expected fixture ${expectedRelativePath}.`);
+    }
+    const graphMatches =
+      JSON.stringify(nodeFixture.graphWitness) === JSON.stringify(browserRun.graphWitness);
+    const sizeMatches = nodeFixture.fileSizeBytes === browserRun.sourceBytes;
+    if (!graphMatches || !sizeMatches) {
+      throw new Error(
+        `Node/browser fixture mismatch for ${expectedRelativePath}: ` +
+        `Node checksum=${nodeFixture.graphWitness?.structuralChecksum}, ` +
+        `browser checksum=${browserRun.graphWitness.structuralChecksum}, ` +
+        `Node bytes=${nodeFixture.fileSizeBytes}, browser bytes=${browserRun.sourceBytes}.`,
+      );
+    }
+    nodeComparison = {
+      status: 'matched',
+      reportPath: nodeReportPath,
+      relativePath: expectedRelativePath,
+      structuralChecksum: browserRun.graphWitness.structuralChecksum,
+      sourceBytes: browserRun.sourceBytes,
+    };
+  }
+
   const completed = {
     ...report,
+    nodeComparison,
     profiling: {
       available: profileErrors.length === 0,
       errors: profileErrors,

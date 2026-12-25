@@ -80,7 +80,7 @@ for (const [relativePath, content] of fixtures) {
   const path = resolve(fixtureRoot, relativePath);
   if (checkOnly) {
     const existing = await readFile(path, 'utf8').catch(() => null);
-    if (existing !== content) {
+    if (existing !== content + '\n') {
       console.error(`[sgf-fixtures] mismatch: ${relativePath}`);
       failed = true;
     } else {
