@@ -95,3 +95,5 @@ The first CI pass exposed two implementation-level defect classes before merge:
 - **Unproven external-data and phase-report assertions:** parser output now crosses the engine boundary through string-list/array type guards, and browser report structures are exhaustive object literals keyed by the phase union. Non-standard browser memory fields are capability-checked rather than asserted.
 
 The operational lapse was opening the draft before running the repository lint gate. CI caught the missing cast justifications and shared unknown-to-message conversions; those are corrected through the existing shared `errorToMessage` boundary, not suppressed. After this addendum, the required static gates are rerun on the new head.
+
+- The subsequent suite run found the parser-boundary test was coupled to the former error sentence. Its contract now checks the typed rejection (`TypeError`) rather than incidental diagnostic wording. The operational lapse was not rerunning the focused suite after changing that diagnostic.

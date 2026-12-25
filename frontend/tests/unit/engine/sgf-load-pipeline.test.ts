@@ -58,8 +58,7 @@ describe('shared SGF parse/load instrumentation', () => {
   });
 
   it('rejects malformed parser output at the engine boundary', () => {
-    expect(() => loadSgfDetailed([])).toThrow(/non-empty collection/);
-    expect(() => loadSgfDetailed([{ data: { B: 'aa' }, children: [] }]))
-      .toThrow(/not a string list/);
+    expect(() => loadSgfDetailed([])).toThrow(TypeError);
+    expect(() => loadSgfDetailed([{ data: { B: 'aa' }, children: [] }])).toThrow(TypeError);
   });
 });
