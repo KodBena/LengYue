@@ -50,6 +50,30 @@ async def test_application_sqlite_connections_enforce_foreign_keys():
         await database.dispose()
 
 
+async def test_alembic_connection_reports_a_supported_sqlite_runtime():
+    migration_database = AlembicDatabase.from_uri(
+        "sqlite+aiosqlite:///:memory:"
+    )
+    observed_version: str | None = None
+
+    def inspect_runtime(connection: Connection) -> None:
+        nonlocal observed_version
+        value = connection.exec_driver_sql(
+            "SELECT sqlite_version()"
+        ).scalar_one()
+        assert isinstance(value, str)
+        observed_version = value
+
+    try:
+        await migration_database.run_alembic(inspect_runtime)
+    finally:
+        await migration_database.dispose()
+
+    assert observed_version is not None
+    runtime = SupportedSQLiteRuntime.from_version_string(observed_version)
+    assert runtime.version >= MINIMUM_SQLITE_RUNTIME_VERSION
+
+
 async def test_alembic_fk_exemption_commits_a_valid_migration_sequence(tmp_path):
     uri = f"sqlite+aiosqlite:///{tmp_path / 'migration-fk-valid.db'}"
     migration_database = AlembicDatabase.from_uri(uri)
