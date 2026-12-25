@@ -1,0 +1,49 @@
+/**
+ * src/composables/sgf/loadSgfFile.ts
+ *
+ * The single File -> SGF -> BoardState -> workspace publication path.
+ * Both the file picker and the isolated SGF-load benchmark use this function,
+ * so measurements cannot drift onto a second implementation.
+ *
+ * License: Public Domain (The Unlicense)
+ */
+
+import { addBoard } from '../../store';
+import { getActiveVariationPath } from '../../engine/util';
+import { navigateTo } from '../../engine/navigator';
+import { parseAndLoadSgf } from '../../engine/sgf-load';
+import { measureSgfLoadPhase, type SgfLoadObserver } from '../../engine/sgf-load-observer';
+import { registerSgfLoadObserver } from './sgfLoadObserverRegistry';
+import type { BoardState } from '../../types';
+
+export interface SgfFileLoadOptions {
+  readonly observer?: SgfLoadObserver;
+  readonly navigateToLastNode?: boolean;
+}
+
+/**
+ * Read and load one File, then publish its board to the workspace.
+ * The observer is optional and has no effect on ordinary file loads.
+ */
+export async function loadSgfFile(
+  file: File,
+  options: SgfFileLoadOptions = {},
+): Promise<BoardState> {
+  const { observer, navigateToLastNode = false } = options;
+  const content = await measureSgfLoadPhase(observer, 'file-read', () => file.text());
+  const { board } = parseAndLoadSgf(content, observer);
+  board.sourceFileName = file.name;
+
+  if (navigateToLastNode || observer) {
+    const path = measureSgfLoadPhase(observer, 'active-path-selection', () =>
+      getActiveVariationPath(board),
+    );
+    if (navigateToLastNode && path.length > 0) {
+      navigateTo(board, path[path.length - 1]);
+    }
+  }
+
+  if (observer) registerSgfLoadObserver(board.id, observer);
+  measureSgfLoadPhase(observer, 'board-publication', () => addBoard(board));
+  return board;
+}

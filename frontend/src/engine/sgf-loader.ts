@@ -30,6 +30,7 @@ import { generateUUID } from '../lib/utils';
 import { validateMove } from './rules';
 import { normalizeLeadingSetup } from './sgf-normalize';
 import type { BoardState, GameNode, NodeId, StoneColor, Point } from '../types';
+import { measureSgfLoadPhase, type SgfLoadObserver } from './sgf-load-observer';
 
 const uuid = () => Math.random().toString(36).substring(2, 7);
 
@@ -85,25 +86,75 @@ function parseBoardSize(raw: string | undefined): number {
   return size;
 }
 
-export function loadSgf(sabakiOutput: any): BoardState {
-  const sabakiRoot = sabakiOutput[0];
+interface ParsedSgfNode {
+  readonly data: Record<string, string[]>;
+  readonly children?: readonly unknown[];
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+/** Refine the external parser's untyped output at the engine trust boundary. */
+function requireParsedSgfNode(value: unknown): ParsedSgfNode {
+  if (!isRecord(value) || !isRecord(value.data)) {
+    throw new TypeError('Malformed SGF parser output: expected a node with a data object.');
+  }
+  for (const [property, values] of Object.entries(value.data)) {
+    if (!Array.isArray(values) || !values.every(item => typeof item === 'string')) {
+      throw new TypeError(`Malformed SGF parser output: property ${property} is not a string list.`);
+    }
+  }
+  if (value.children !== undefined && !Array.isArray(value.children)) {
+    throw new TypeError('Malformed SGF parser output: node children must be an array.');
+  }
+  return value as unknown as ParsedSgfNode;
+}
+
+function requireParsedSgfRoot(value: unknown): ParsedSgfNode {
+  if (!Array.isArray(value) || value.length === 0) {
+    throw new TypeError('Malformed SGF parser output: expected a non-empty collection.');
+  }
+  return requireParsedSgfNode(value[0]);
+}
+
+export interface SgfLoadResult {
+  readonly board: BoardState;
+  readonly parsedAstNodeCount: number;
+}
+
+export function loadSgfDetailed(
+  sabakiOutput: unknown,
+  observer?: SgfLoadObserver,
+): SgfLoadResult {
+  const sabakiRoot = requireParsedSgfRoot(sabakiOutput);
   const nodes: Record<NodeId, GameNode> = {};
 
   const size = parseBoardSize(sabakiRoot.data['SZ']?.[0]);
 
-  const rootId = transform(sabakiRoot, null, nodes, size);
+  let parsedAstNodeCount = 0;
+  const rootId = measureSgfLoadPhase(observer, 'ast-to-engine-transform', () =>
+    transform(sabakiRoot, null, nodes, size, () => { parsedAstNodeCount += 1; }),
+  );
 
   // 0. Make the root the single home of the initial position (ADR-0000
   // display/analysis-divergence class — see `sgf-normalize.ts`). Must
   // run before `hydrate` and before `getInitialPlayer` below, so the
   // projection and every root-only engine reader see the same data.
   // Each data-changing step is recorded prod-visibly (ADR-0002 level 5).
-  for (const notice of normalizeLeadingSetup(nodes, rootId)) {
+  const normalizationNotices = measureSgfLoadPhase(
+    observer,
+    'leading-setup-normalization',
+    () => normalizeLeadingSetup(nodes, rootId),
+  );
+  for (const notice of normalizationNotices) {
     console.info(`[SgfLoader] normalised (${notice.kind}): ${notice.detail}`);
   }
 
   // 1. Calculate the entire tree's deltas
-  hydrate(rootId, nodes, {}, null, size);
+  measureSgfLoadPhase(observer, 'full-graph-hydration', () =>
+    hydrate(rootId, nodes, {}, null, size),
+  );
 
   // 2. Create the base state. Each loadSgf call mints a fresh
   // clientGameId — two loads of the same SGF produce two distinct
@@ -149,15 +200,23 @@ export function loadSgf(sabakiOutput: any): BoardState {
     }
   }
 
-  return state;
+  return { board: state, parsedAstNodeCount };
+}
+
+/** Backwards-compatible board-only projection for existing engine consumers. */
+export function loadSgf(sabakiOutput: unknown, observer?: SgfLoadObserver): BoardState {
+  return loadSgfDetailed(sabakiOutput, observer).board;
 }
 
 function transform(
-  sabakiNode: any,
+  sabakiNodeInput: unknown,
   parentId: NodeId | null,
   nodes: Record<NodeId, GameNode>,
-  size: number
+  size: number,
+  visit: () => void,
 ): NodeId {
+  const sabakiNode = requireParsedSgfNode(sabakiNodeInput);
+  visit();
   // Justified brand mint (ADR-0002 Rule 2): this Band-3 SGF loader is the
   // sole construction site for loader-minted node ids, branding the fresh
   // `node-` string into the Band-2 NodeId vocabulary (ADR-0003 band
@@ -183,7 +242,7 @@ function transform(
 
   if (sabakiNode.children) {
     for (const child of sabakiNode.children) {
-      const childId = transform(child, id, nodes, size);
+      const childId = transform(child, id, nodes, size, visit);
       node.children.push(childId);
     }
   }
