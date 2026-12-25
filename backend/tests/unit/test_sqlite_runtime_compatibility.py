@@ -10,6 +10,7 @@ import pytest
 
 from core.database import (
     MINIMUM_SQLITE_RUNTIME_VERSION,
+    Database,
     InvalidSQLiteRuntimeVersion,
     SQLiteVersion,
     SupportedDatabaseDialect,
@@ -136,3 +137,8 @@ class TestSupportedDatabaseDialect:
         assert name in str(error.value)
         assert "SQLite" in str(error.value)
         assert "PostgreSQL" in str(error.value)
+
+
+def test_database_factory_refuses_mysql_before_engine_construction():
+    with pytest.raises(UnsupportedDatabaseDialectError, match="mysql"):
+        Database.from_uri("mysql+aiomysql://user:password@localhost/lengyue")
