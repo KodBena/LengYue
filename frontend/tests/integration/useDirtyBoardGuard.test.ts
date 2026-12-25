@@ -18,7 +18,8 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { mount, flushPromises, type VueWrapper } from '@vue/test-utils';
 
 import { store, addBoard, resetWorkspace, mutateBoard } from '../../src/store';
-import { createInitialBoard, asNodeId } from '../../src/store/board-factory';
+import { createInitialBoard } from '../../src/store/board-factory';
+import { nodeIdForTest } from '../helpers/node-id';
 import { i18n } from '../../src/i18n';
 import { useDirtyBoardGuard } from '../../src/composables/board/useDirtyBoardGuard';
 import { PromiseModalAlreadyPendingError } from '../../src/lib/promise-modal-lifecycle';
@@ -82,8 +83,8 @@ describe('useDirtyBoardGuard — open-path modal "meaningful state" policy', () 
     // Simulate organic play: a move added outside the load path, so no
     // loadedNodeCountByBoard stamp exists for this board.
     mutateBoard(blank.id as BoardId, draft => {
-      draft.nodes[asNodeId('extra-node')] = {
-        id: asNodeId('extra-node'),
+      draft.nodes[nodeIdForTest('extra-node')] = {
+        id: nodeIdForTest('extra-node'),
         parent: draft.rootNodeId,
         children: [],
         activeChildIndex: 0,
@@ -147,8 +148,8 @@ describe('useDirtyBoardGuard — open-path modal "meaningful state" policy', () 
 
     // The user adds a move on top of the loaded game.
     mutateBoard(boardId, draft => {
-      draft.nodes[asNodeId('user-added-node')] = {
-        id: asNodeId('user-added-node'),
+      draft.nodes[nodeIdForTest('user-added-node')] = {
+        id: nodeIdForTest('user-added-node'),
         parent: draft.currentNodeId,
         children: [],
         activeChildIndex: 0,
@@ -192,8 +193,8 @@ describe('useDirtyBoardGuard — open-path modal "meaningful state" policy', () 
     const blank = createInitialBoard();
     addBoard(blank);
     mutateBoard(blank.id as BoardId, draft => {
-      draft.nodes[asNodeId('extra-node')] = {
-        id: asNodeId('extra-node'),
+      draft.nodes[nodeIdForTest('extra-node')] = {
+        id: nodeIdForTest('extra-node'),
         parent: draft.rootNodeId,
         children: [],
         activeChildIndex: 0,
