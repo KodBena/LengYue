@@ -28,7 +28,7 @@ License: Public Domain (The Unlicense)
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from enum import Enum
-from typing import AsyncIterator, Callable
+from typing import AsyncIterator, Callable, Protocol, Sequence
 
 from sqlalchemy import event, text
 from sqlalchemy.engine import Connection
@@ -79,7 +79,11 @@ class SQLiteVersion:
                 f"SQLite runtime returned malformed version {raw!r}; "
                 "expected three dot-separated decimal components"
             )
-        return cls(*(int(component) for component in components))
+        return cls(
+            int(components[0]),
+            int(components[1]),
+            int(components[2]),
+        )
 
     def __str__(self) -> str:
         return f"{self.major}.{self.minor}.{self.patch}"
@@ -94,6 +98,22 @@ class InvalidSQLiteRuntimeVersion(SQLiteRuntimeCompatibilityError):
 
 
 MINIMUM_SQLITE_RUNTIME_VERSION = SQLiteVersion(3, 35, 0)
+
+
+class _SQLiteVersionCursor(Protocol):
+    """The narrow cursor capability needed to read the SQLite library version."""
+
+    def execute(self, statement: str) -> object: ...
+
+    def fetchone(self) -> Sequence[object] | None: ...
+
+    def close(self) -> None: ...
+
+
+class _SQLiteVersionConnection(Protocol):
+    """The narrow DBAPI connection capability used by the runtime boundary."""
+
+    def cursor(self) -> _SQLiteVersionCursor: ...
 
 
 class UnsupportedSQLiteRuntimeVersion(SQLiteRuntimeCompatibilityError):
@@ -130,17 +150,19 @@ class UnsupportedDatabaseDialectError(RuntimeError):
     """A SQLAlchemy dialect for which this backend has no declared contract."""
 
 
-class _SupportedDatabaseDialect(str, Enum):
+class SupportedDatabaseDialect(str, Enum):
+    """The closed set of SQLAlchemy dialects this backend currently supports."""
+
     SQLITE = "sqlite"
     POSTGRESQL = "postgresql"
 
 
-def _parse_supported_database_dialect(name: str) -> _SupportedDatabaseDialect:
+def supported_database_dialect(name: str) -> SupportedDatabaseDialect:
     """Translate a SQLAlchemy backend name into the closed supported set."""
     try:
-        return _SupportedDatabaseDialect(name)
+        return SupportedDatabaseDialect(name)
     except ValueError as exc:
-        supported = ", ".join(dialect.value for dialect in _SupportedDatabaseDialect)
+        supported = ", ".join(dialect.value for dialect in SupportedDatabaseDialect)
         raise UnsupportedDatabaseDialectError(
             f"Database dialect {name!r} is not supported; this backend supports "
             f"{supported}. See REQUIREMENTS.md before adding another dialect."
@@ -148,7 +170,7 @@ def _parse_supported_database_dialect(name: str) -> _SupportedDatabaseDialect:
 
 
 def _validate_sqlite_connection_runtime(
-    dbapi_connection: DBAPIConnection,
+    dbapi_connection: _SQLiteVersionConnection,
 ) -> SupportedSQLiteRuntime:
     """Mint a supported-runtime capability from this exact DBAPI connection."""
     cursor = dbapi_connection.cursor()
@@ -158,7 +180,7 @@ def _validate_sqlite_connection_runtime(
     finally:
         cursor.close()
 
-    if row is None or not isinstance(row[0], str):
+    if not row or not isinstance(row[0], str):
         raise InvalidSQLiteRuntimeVersion(
             "SQLite connection did not return a textual value from sqlite_version()"
         )
@@ -234,10 +256,10 @@ async def database_snapshot_transaction(
         raise RuntimeError(
             "consistent database snapshots require a session bound to one database"
         )
-    dialect = _parse_supported_database_dialect(bind.dialect.name)
+    dialect = supported_database_dialect(bind.dialect.name)
 
     async with session.begin():
-        if dialect is _SupportedDatabaseDialect.SQLITE:
+        if dialect is SupportedDatabaseDialect.SQLITE:
             await session.execute(text("BEGIN"))
         else:
             await session.connection(
@@ -261,10 +283,10 @@ def _create_database_engine(
     *,
     echo: bool,
     sqlite_profile: _SQLiteConnectionProfile,
-) -> tuple[AsyncEngine, _SupportedDatabaseDialect]:
+) -> tuple[AsyncEngine, SupportedDatabaseDialect]:
     """Build the shared engine substrate for one closed dialect and profile."""
-    dialect = _parse_supported_database_dialect(make_url(uri).get_backend_name())
-    is_sqlite = dialect is _SupportedDatabaseDialect.SQLITE
+    dialect = supported_database_dialect(make_url(uri).get_backend_name())
+    is_sqlite = dialect is SupportedDatabaseDialect.SQLITE
 
     connect_args: dict[str, int] = {}
     if is_sqlite:
@@ -358,6 +380,11 @@ class Database:
         session_factory = async_sessionmaker(engine, expire_on_commit=False)
         return cls(engine=engine, session_factory=session_factory)
 
+    @property
+    def dialect(self) -> SupportedDatabaseDialect:
+        """Return the closed dialect value validated at engine construction."""
+        return supported_database_dialect(self.engine.dialect.name)
+
     @asynccontextmanager
     async def session(self) -> AsyncIterator[AsyncSession]:
         """
@@ -377,7 +404,7 @@ class AlembicDatabase:
     """Isolated Alembic runner whose SQLite FK exemption cannot skip its audit."""
 
     _engine: AsyncEngine
-    _dialect: _SupportedDatabaseDialect
+    _dialect: SupportedDatabaseDialect
 
     @classmethod
     def from_uri(
@@ -407,7 +434,7 @@ class AlembicDatabase:
         async with self._engine.connect() as connection:
             async with connection.begin():
                 await connection.run_sync(migration)
-                if self._dialect is _SupportedDatabaseDialect.SQLITE:
+                if self._dialect is SupportedDatabaseDialect.SQLITE:
                     await connection.run_sync(
                         _assert_sqlite_foreign_key_integrity
                     )
