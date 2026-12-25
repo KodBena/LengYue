@@ -1,0 +1,2440 @@
+{
+  "schemaVersion": 1,
+  "fixture": "variation-rich",
+  "warmupCount": 2,
+  "repetitionCount": 5,
+  "warmups": [
+    {
+      "elapsedMs": 1036.6999998092651,
+      "sourceBytes": 58266,
+      "graphWitness": {
+        "parsedAstNodeCount": 9303,
+        "engineNodeCount": 9302,
+        "mainLineMoveCount": 301,
+        "mainLineNodeCount": 302,
+        "variationNodeCount": 9000,
+        "branchingNodeCount": 300,
+        "fanOutDistribution": {
+          "0": 901,
+          "1": 8101,
+          "4": 300
+        },
+        "maximumDepth": 310,
+        "moveNodeCount": 9301,
+        "setupOnlyNodeCount": 1,
+        "otherNodeCount": 0,
+        "structuralChecksum": "1e9bebb69d1490bb"
+      },
+      "phases": {
+        "file-read": {
+          "status": "measured",
+          "samples": [
+            {
+              "durationMs": 0.40000009536743164,
+              "heapUsedBeforeBytes": 69198230,
+              "heapUsedAfterBytes": 69198230,
+              "heapUsedDeltaBytes": 0
+            }
+          ],
+          "medianMs": 0.40000009536743164,
+          "p90Ms": 0.40000009536743164,
+          "medianHeapDeltaBytes": 0
+        },
+        "sgf-parse": {
+          "status": "measured",
+          "samples": [
+            {
+              "durationMs": 73.70000004768372,
+              "heapUsedBeforeBytes": 69198230,
+              "heapUsedAfterBytes": 70168222,
+              "heapUsedDeltaBytes": 969992
+            }
+          ],
+          "medianMs": 73.70000004768372,
+          "p90Ms": 73.70000004768372,
+          "medianHeapDeltaBytes": 969992
+        },
+        "ast-to-engine-transform": {
+          "status": "measured",
+          "samples": [
+            {
+              "durationMs": 21.90000009536743,
+              "heapUsedBeforeBytes": 70168222,
+              "heapUsedAfterBytes": 70168222,
+              "heapUsedDeltaBytes": 0
+            }
+          ],
+          "medianMs": 21.90000009536743,
+          "p90Ms": 21.90000009536743,
+          "medianHeapDeltaBytes": 0
+        },
+        "leading-setup-normalization": {
+          "status": "measured",
+          "samples": [
+            {
+              "durationMs": 0.40000009536743164,
+              "heapUsedBeforeBytes": 70168222,
+              "heapUsedAfterBytes": 70168222,
+              "heapUsedDeltaBytes": 0
+            }
+          ],
+          "medianMs": 0.40000009536743164,
+          "p90Ms": 0.40000009536743164,
+          "medianHeapDeltaBytes": 0
+        },
+        "full-graph-hydration": {
+          "status": "measured",
+          "samples": [
+            {
+              "durationMs": 449.40000009536743,
+              "heapUsedBeforeBytes": 70168222,
+              "heapUsedAfterBytes": 88183298,
+              "heapUsedDeltaBytes": 18015076
+            }
+          ],
+          "medianMs": 449.40000009536743,
+          "p90Ms": 449.40000009536743,
+          "medianHeapDeltaBytes": 18015076
+        },
+        "active-path-selection": {
+          "status": "measured",
+          "samples": [
+            {
+              "durationMs": 0.5,
+              "heapUsedBeforeBytes": 88183298,
+              "heapUsedAfterBytes": 88183298,
+              "heapUsedDeltaBytes": 0
+            }
+          ],
+          "medianMs": 0.5,
+          "p90Ms": 0.5,
+          "medianHeapDeltaBytes": 0
+        },
+        "board-publication": {
+          "status": "measured",
+          "samples": [
+            {
+              "durationMs": 0.20000004768371582,
+              "heapUsedBeforeBytes": 88183298,
+              "heapUsedAfterBytes": 88183298,
+              "heapUsedDeltaBytes": 0
+            }
+          ],
+          "medianMs": 0.20000004768371582,
+          "p90Ms": 0.20000004768371582,
+          "medianHeapDeltaBytes": 0
+        },
+        "visible-subtree-filter": {
+          "status": "measured",
+          "samples": [
+            {
+              "durationMs": 27.799999952316284,
+              "heapUsedBeforeBytes": 88183298,
+              "heapUsedAfterBytes": 77342358,
+              "heapUsedDeltaBytes": -10840940
+            }
+          ],
+          "medianMs": 27.799999952316284,
+          "p90Ms": 27.799999952316284,
+          "medianHeapDeltaBytes": -10840940
+        },
+        "tree-layout": {
+          "status": "measured",
+          "samples": [
+            {
+              "durationMs": 1.3999998569488525,
+              "heapUsedBeforeBytes": 77342358,
+              "heapUsedAfterBytes": 77342358,
+              "heapUsedDeltaBytes": 0
+            }
+          ],
+          "medianMs": 1.3999998569488525,
+          "p90Ms": 1.3999998569488525,
+          "medianHeapDeltaBytes": 0
+        },
+        "node-edge-projection": {
+          "status": "measured",
+          "samples": [
+            {
+              "durationMs": 3.3999998569488525,
+              "heapUsedBeforeBytes": 77342358,
+              "heapUsedAfterBytes": 77342358,
+              "heapUsedDeltaBytes": 0
+            },
+            {
+              "durationMs": 2.299999952316284,
+              "heapUsedBeforeBytes": 77342358,
+              "heapUsedAfterBytes": 77342358,
+              "heapUsedDeltaBytes": 0
+            },
+            {
+              "durationMs": 3.4000000953674316,
+              "heapUsedBeforeBytes": 88506022,
+              "heapUsedAfterBytes": 88506022,
+              "heapUsedDeltaBytes": 0
+            },
+            {
+              "durationMs": 3.3999998569488525,
+              "heapUsedBeforeBytes": 88506022,
+              "heapUsedAfterBytes": 88506022,
+              "heapUsedDeltaBytes": 0
+            }
+          ],
+          "medianMs": 3.3999998569488525,
+          "p90Ms": 3.4000000953674316,
+          "medianHeapDeltaBytes": 0
+        },
+        "vue-render-patch": {
+          "status": "measured",
+          "samples": [
+            {
+              "durationMs": 41.89999985694885,
+              "heapUsedBeforeBytes": null,
+              "heapUsedAfterBytes": 77342358,
+              "heapUsedDeltaBytes": null
+            },
+            {
+              "durationMs": 1.7000000476837158,
+              "heapUsedBeforeBytes": null,
+              "heapUsedAfterBytes": 88506022,
+              "heapUsedDeltaBytes": null
+            },
+            {
+              "durationMs": 1.5999999046325684,
+              "heapUsedBeforeBytes": null,
+              "heapUsedAfterBytes": 88506022,
+              "heapUsedDeltaBytes": null
+            }
+          ],
+          "medianMs": 1.7000000476837158,
+          "p90Ms": 41.89999985694885,
+          "medianHeapDeltaBytes": null
+        },
+        "first-stable-frame": {
+          "status": "measured",
+          "samples": [
+            {
+              "durationMs": 38.69999980926514,
+              "heapUsedBeforeBytes": 77342358,
+              "heapUsedAfterBytes": 80112613,
+              "heapUsedDeltaBytes": 2770255
+            }
+          ],
+          "medianMs": 38.69999980926514,
+          "p90Ms": 38.69999980926514,
+          "medianHeapDeltaBytes": 2770255
+        },
+        "delayed-node-position-hash-fill": {
+          "status": "measured",
+          "samples": [
+            {
+              "durationMs": 407.2999999523163,
+              "heapUsedBeforeBytes": null,
+              "heapUsedAfterBytes": 88506022,
+              "heapUsedDeltaBytes": null
+            }
+          ],
+          "medianMs": 407.2999999523163,
+          "p90Ms": 407.2999999523163,
+          "medianHeapDeltaBytes": null
+        }
+      },
+      "memoryBefore": 69198230,
+      "memoryAfter": 83330954
+    },
+    {
+      "elapsedMs": 986.3999998569489,
+      "sourceBytes": 58266,
+      "graphWitness": {
+        "parsedAstNodeCount": 9303,
+        "engineNodeCount": 9302,
+        "mainLineMoveCount": 301,
+        "mainLineNodeCount": 302,
+        "variationNodeCount": 9000,
+        "branchingNodeCount": 300,
+        "fanOutDistribution": {
+          "0": 901,
+          "1": 8101,
+          "4": 300
+        },
+        "maximumDepth": 310,
+        "moveNodeCount": 9301,
+        "setupOnlyNodeCount": 1,
+        "otherNodeCount": 0,
+        "structuralChecksum": "1e9bebb69d1490bb"
+      },
+      "phases": {
+        "file-read": {
+          "status": "measured",
+          "samples": [
+            {
+              "durationMs": 4.5,
+              "heapUsedBeforeBytes": 89308378,
+              "heapUsedAfterBytes": 89308378,
+              "heapUsedDeltaBytes": 0
+            }
+          ],
+          "medianMs": 4.5,
+          "p90Ms": 4.5,
+          "medianHeapDeltaBytes": 0
+        },
+        "sgf-parse": {
+          "status": "measured",
+          "samples": [
+            {
+              "durationMs": 66.20000004768372,
+              "heapUsedBeforeBytes": 89308378,
+              "heapUsedAfterBytes": 92065028,
+              "heapUsedDeltaBytes": 2756650
+            }
+          ],
+          "medianMs": 66.20000004768372,
+          "p90Ms": 66.20000004768372,
+          "medianHeapDeltaBytes": 2756650
+        },
+        "ast-to-engine-transform": {
+          "status": "measured",
+          "samples": [
+            {
+              "durationMs": 28.5,
+              "heapUsedBeforeBytes": 92065028,
+              "heapUsedAfterBytes": 92065028,
+              "heapUsedDeltaBytes": 0
+            }
+          ],
+          "medianMs": 28.5,
+          "p90Ms": 28.5,
+          "medianHeapDeltaBytes": 0
+        },
+        "leading-setup-normalization": {
+          "status": "measured",
+          "samples": [
+            {
+              "durationMs": 0,
+              "heapUsedBeforeBytes": 92065028,
+              "heapUsedAfterBytes": 92065028,
+              "heapUsedDeltaBytes": 0
+            }
+          ],
+          "medianMs": 0,
+          "p90Ms": 0,
+          "medianHeapDeltaBytes": 0
+        },
+        "full-graph-hydration": {
+          "status": "measured",
+          "samples": [
+            {
+              "durationMs": 439.5,
+              "heapUsedBeforeBytes": 92065028,
+              "heapUsedAfterBytes": 91122592,
+              "heapUsedDeltaBytes": -942436
+            }
+          ],
+          "medianMs": 439.5,
+          "p90Ms": 439.5,
+          "medianHeapDeltaBytes": -942436
+        },
+        "active-path-selection": {
+          "status": "measured",
+          "samples": [
+            {
+              "durationMs": 0,
+              "heapUsedBeforeBytes": 91122592,
+              "heapUsedAfterBytes": 91122592,
+              "heapUsedDeltaBytes": 0
+            }
+          ],
+          "medianMs": 0,
+          "p90Ms": 0,
+          "medianHeapDeltaBytes": 0
+        },
+        "board-publication": {
+          "status": "measured",
+          "samples": [
+            {
+              "durationMs": 0.20000004768371582,
+              "heapUsedBeforeBytes": 91122592,
+              "heapUsedAfterBytes": 91122592,
+              "heapUsedDeltaBytes": 0
+            }
+          ],
+          "medianMs": 0.20000004768371582,
+          "p90Ms": 0.20000004768371582,
+          "medianHeapDeltaBytes": 0
+        },
+        "visible-subtree-filter": {
+          "status": "measured",
+          "samples": [
+            {
+              "durationMs": 22.300000190734863,
+              "heapUsedBeforeBytes": 91122592,
+              "heapUsedAfterBytes": 91122592,
+              "heapUsedDeltaBytes": 0
+            }
+          ],
+          "medianMs": 22.300000190734863,
+          "p90Ms": 22.300000190734863,
+          "medianHeapDeltaBytes": 0
+        },
+        "tree-layout": {
+          "status": "measured",
+          "samples": [
+            {
+              "durationMs": 0.5999999046325684,
+              "heapUsedBeforeBytes": 91122592,
+              "heapUsedAfterBytes": 91122592,
+              "heapUsedDeltaBytes": 0
+            }
+          ],
+          "medianMs": 0.5999999046325684,
+          "p90Ms": 0.5999999046325684,
+          "medianHeapDeltaBytes": 0
+        },
+        "node-edge-projection": {
+          "status": "measured",
+          "samples": [
+            {
+              "durationMs": 3.3999998569488525,
+              "heapUsedBeforeBytes": 91122592,
+              "heapUsedAfterBytes": 91122592,
+              "heapUsedDeltaBytes": 0
+            },
+            {
+              "durationMs": 1.8999998569488525,
+              "heapUsedBeforeBytes": 91122592,
+              "heapUsedAfterBytes": 91122592,
+              "heapUsedDeltaBytes": 0
+            },
+            {
+              "durationMs": 3.3999998569488525,
+              "heapUsedBeforeBytes": 93667456,
+              "heapUsedAfterBytes": 93667456,
+              "heapUsedDeltaBytes": 0
+            },
+            {
+              "durationMs": 3.3999998569488525,
+              "heapUsedBeforeBytes": 93667456,
+              "heapUsedAfterBytes": 93667456,
+              "heapUsedDeltaBytes": 0
+            }
+          ],
+          "medianMs": 3.3999998569488525,
+          "p90Ms": 3.3999998569488525,
+          "medianHeapDeltaBytes": 0
+        },
+        "vue-render-patch": {
+          "status": "measured",
+          "samples": [
+            {
+              "durationMs": 40.30000019073486,
+              "heapUsedBeforeBytes": null,
+              "heapUsedAfterBytes": 100797383,
+              "heapUsedDeltaBytes": null
+            },
+            {
+              "durationMs": 2.4000000953674316,
+              "heapUsedBeforeBytes": null,
+              "heapUsedAfterBytes": 93667456,
+              "heapUsedDeltaBytes": null
+            },
+            {
+              "durationMs": 1.2000000476837158,
+              "heapUsedBeforeBytes": null,
+              "heapUsedAfterBytes": 93667456,
+              "heapUsedDeltaBytes": null
+            }
+          ],
+          "medianMs": 2.4000000953674316,
+          "p90Ms": 40.30000019073486,
+          "medianHeapDeltaBytes": null
+        },
+        "first-stable-frame": {
+          "status": "measured",
+          "samples": [
+            {
+              "durationMs": 23.09999990463257,
+              "heapUsedBeforeBytes": 100797383,
+              "heapUsedAfterBytes": 100797383,
+              "heapUsedDeltaBytes": 0
+            }
+          ],
+          "medianMs": 23.09999990463257,
+          "p90Ms": 23.09999990463257,
+          "medianHeapDeltaBytes": 0
+        },
+        "delayed-node-position-hash-fill": {
+          "status": "measured",
+          "samples": [
+            {
+              "durationMs": 387.90000009536743,
+              "heapUsedBeforeBytes": null,
+              "heapUsedAfterBytes": 93667456,
+              "heapUsedDeltaBytes": null
+            }
+          ],
+          "medianMs": 387.90000009536743,
+          "p90Ms": 387.90000009536743,
+          "medianHeapDeltaBytes": null
+        }
+      },
+      "memoryBefore": 89308378,
+      "memoryAfter": 93667456
+    }
+  ],
+  "warmupSummary": {
+    "file-read": {
+      "status": "measured",
+      "repetitionSamplesMs": [
+        0.40000009536743164,
+        4.5
+      ],
+      "medianMs": 0.40000009536743164,
+      "p90Ms": 4.5
+    },
+    "sgf-parse": {
+      "status": "measured",
+      "repetitionSamplesMs": [
+        73.70000004768372,
+        66.20000004768372
+      ],
+      "medianMs": 66.20000004768372,
+      "p90Ms": 73.70000004768372
+    },
+    "ast-to-engine-transform": {
+      "status": "measured",
+      "repetitionSamplesMs": [
+        21.90000009536743,
+        28.5
+      ],
+      "medianMs": 21.90000009536743,
+      "p90Ms": 28.5
+    },
+    "leading-setup-normalization": {
+      "status": "measured",
+      "repetitionSamplesMs": [
+        0.40000009536743164,
+        0
+      ],
+      "medianMs": 0,
+      "p90Ms": 0.40000009536743164
+    },
+    "full-graph-hydration": {
+      "status": "measured",
+      "repetitionSamplesMs": [
+        449.40000009536743,
+        439.5
+      ],
+      "medianMs": 439.5,
+      "p90Ms": 449.40000009536743
+    },
+    "active-path-selection": {
+      "status": "measured",
+      "repetitionSamplesMs": [
+        0.5,
+        0
+      ],
+      "medianMs": 0,
+      "p90Ms": 0.5
+    },
+    "board-publication": {
+      "status": "measured",
+      "repetitionSamplesMs": [
+        0.20000004768371582,
+        0.20000004768371582
+      ],
+      "medianMs": 0.20000004768371582,
+      "p90Ms": 0.20000004768371582
+    },
+    "visible-subtree-filter": {
+      "status": "measured",
+      "repetitionSamplesMs": [
+        27.799999952316284,
+        22.300000190734863
+      ],
+      "medianMs": 22.300000190734863,
+      "p90Ms": 27.799999952316284
+    },
+    "tree-layout": {
+      "status": "measured",
+      "repetitionSamplesMs": [
+        1.3999998569488525,
+        0.5999999046325684
+      ],
+      "medianMs": 0.5999999046325684,
+      "p90Ms": 1.3999998569488525
+    },
+    "node-edge-projection": {
+      "status": "measured",
+      "repetitionSamplesMs": [
+        3.3999998569488525,
+        3.3999998569488525
+      ],
+      "medianMs": 3.3999998569488525,
+      "p90Ms": 3.3999998569488525
+    },
+    "vue-render-patch": {
+      "status": "measured",
+      "repetitionSamplesMs": [
+        1.7000000476837158,
+        2.4000000953674316
+      ],
+      "medianMs": 1.7000000476837158,
+      "p90Ms": 2.4000000953674316
+    },
+    "first-stable-frame": {
+      "status": "measured",
+      "repetitionSamplesMs": [
+        38.69999980926514,
+        23.09999990463257
+      ],
+      "medianMs": 23.09999990463257,
+      "p90Ms": 38.69999980926514
+    },
+    "delayed-node-position-hash-fill": {
+      "status": "measured",
+      "repetitionSamplesMs": [
+        407.2999999523163,
+        387.90000009536743
+      ],
+      "medianMs": 387.90000009536743,
+      "p90Ms": 407.2999999523163
+    }
+  },
+  "measuredRuns": [
+    {
+      "elapsedMs": 960.8999998569489,
+      "sourceBytes": 58266,
+      "graphWitness": {
+        "parsedAstNodeCount": 9303,
+        "engineNodeCount": 9302,
+        "mainLineMoveCount": 301,
+        "mainLineNodeCount": 302,
+        "variationNodeCount": 9000,
+        "branchingNodeCount": 300,
+        "fanOutDistribution": {
+          "0": 901,
+          "1": 8101,
+          "4": 300
+        },
+        "maximumDepth": 310,
+        "moveNodeCount": 9301,
+        "setupOnlyNodeCount": 1,
+        "otherNodeCount": 0,
+        "structuralChecksum": "1e9bebb69d1490bb"
+      },
+      "phases": {
+        "file-read": {
+          "status": "measured",
+          "samples": [
+            {
+              "durationMs": 8.899999856948853,
+              "heapUsedBeforeBytes": 112105336,
+              "heapUsedAfterBytes": 112105336,
+              "heapUsedDeltaBytes": 0
+            }
+          ],
+          "medianMs": 8.899999856948853,
+          "p90Ms": 8.899999856948853,
+          "medianHeapDeltaBytes": 0
+        },
+        "sgf-parse": {
+          "status": "measured",
+          "samples": [
+            {
+              "durationMs": 70.60000014305115,
+              "heapUsedBeforeBytes": 112105336,
+              "heapUsedAfterBytes": 97015678,
+              "heapUsedDeltaBytes": -15089658
+            }
+          ],
+          "medianMs": 70.60000014305115,
+          "p90Ms": 70.60000014305115,
+          "medianHeapDeltaBytes": -15089658
+        },
+        "ast-to-engine-transform": {
+          "status": "measured",
+          "samples": [
+            {
+              "durationMs": 21.5,
+              "heapUsedBeforeBytes": 97015678,
+              "heapUsedAfterBytes": 97015678,
+              "heapUsedDeltaBytes": 0
+            }
+          ],
+          "medianMs": 21.5,
+          "p90Ms": 21.5,
+          "medianHeapDeltaBytes": 0
+        },
+        "leading-setup-normalization": {
+          "status": "measured",
+          "samples": [
+            {
+              "durationMs": 0,
+              "heapUsedBeforeBytes": 97015678,
+              "heapUsedAfterBytes": 97015678,
+              "heapUsedDeltaBytes": 0
+            }
+          ],
+          "medianMs": 0,
+          "p90Ms": 0,
+          "medianHeapDeltaBytes": 0
+        },
+        "full-graph-hydration": {
+          "status": "measured",
+          "samples": [
+            {
+              "durationMs": 419.7999999523163,
+              "heapUsedBeforeBytes": 97015678,
+              "heapUsedAfterBytes": 96965982,
+              "heapUsedDeltaBytes": -49696
+            }
+          ],
+          "medianMs": 419.7999999523163,
+          "p90Ms": 419.7999999523163,
+          "medianHeapDeltaBytes": -49696
+        },
+        "active-path-selection": {
+          "status": "measured",
+          "samples": [
+            {
+              "durationMs": 0.10000014305114746,
+              "heapUsedBeforeBytes": 96965982,
+              "heapUsedAfterBytes": 96965982,
+              "heapUsedDeltaBytes": 0
+            }
+          ],
+          "medianMs": 0.10000014305114746,
+          "p90Ms": 0.10000014305114746,
+          "medianHeapDeltaBytes": 0
+        },
+        "board-publication": {
+          "status": "measured",
+          "samples": [
+            {
+              "durationMs": 0.09999990463256836,
+              "heapUsedBeforeBytes": 96965982,
+              "heapUsedAfterBytes": 96965982,
+              "heapUsedDeltaBytes": 0
+            }
+          ],
+          "medianMs": 0.09999990463256836,
+          "p90Ms": 0.09999990463256836,
+          "medianHeapDeltaBytes": 0
+        },
+        "visible-subtree-filter": {
+          "status": "measured",
+          "samples": [
+            {
+              "durationMs": 21.100000143051147,
+              "heapUsedBeforeBytes": 96965982,
+              "heapUsedAfterBytes": 96965982,
+              "heapUsedDeltaBytes": 0
+            }
+          ],
+          "medianMs": 21.100000143051147,
+          "p90Ms": 21.100000143051147,
+          "medianHeapDeltaBytes": 0
+        },
+        "tree-layout": {
+          "status": "measured",
+          "samples": [
+            {
+              "durationMs": 0.5,
+              "heapUsedBeforeBytes": 96965982,
+              "heapUsedAfterBytes": 96965982,
+              "heapUsedDeltaBytes": 0
+            }
+          ],
+          "medianMs": 0.5,
+          "p90Ms": 0.5,
+          "medianHeapDeltaBytes": 0
+        },
+        "node-edge-projection": {
+          "status": "measured",
+          "samples": [
+            {
+              "durationMs": 3.200000047683716,
+              "heapUsedBeforeBytes": 96965982,
+              "heapUsedAfterBytes": 96965982,
+              "heapUsedDeltaBytes": 0
+            },
+            {
+              "durationMs": 1.5,
+              "heapUsedBeforeBytes": 96965982,
+              "heapUsedAfterBytes": 96965982,
+              "heapUsedDeltaBytes": 0
+            },
+            {
+              "durationMs": 3,
+              "heapUsedBeforeBytes": 123403121,
+              "heapUsedAfterBytes": 123403121,
+              "heapUsedDeltaBytes": 0
+            },
+            {
+              "durationMs": 3,
+              "heapUsedBeforeBytes": 123403121,
+              "heapUsedAfterBytes": 123403121,
+              "heapUsedDeltaBytes": 0
+            }
+          ],
+          "medianMs": 3,
+          "p90Ms": 3.200000047683716,
+          "medianHeapDeltaBytes": 0
+        },
+        "vue-render-patch": {
+          "status": "measured",
+          "samples": [
+            {
+              "durationMs": 34.59999990463257,
+              "heapUsedBeforeBytes": null,
+              "heapUsedAfterBytes": 106533037,
+              "heapUsedDeltaBytes": null
+            },
+            {
+              "durationMs": 1.2000000476837158,
+              "heapUsedBeforeBytes": null,
+              "heapUsedAfterBytes": 123403121,
+              "heapUsedDeltaBytes": null
+            },
+            {
+              "durationMs": 0.8999998569488525,
+              "heapUsedBeforeBytes": null,
+              "heapUsedAfterBytes": 123403121,
+              "heapUsedDeltaBytes": null
+            }
+          ],
+          "medianMs": 1.2000000476837158,
+          "p90Ms": 34.59999990463257,
+          "medianHeapDeltaBytes": null
+        },
+        "first-stable-frame": {
+          "status": "measured",
+          "samples": [
+            {
+              "durationMs": 31.399999856948853,
+              "heapUsedBeforeBytes": 106533037,
+              "heapUsedAfterBytes": 106533037,
+              "heapUsedDeltaBytes": 0
+            }
+          ],
+          "medianMs": 31.399999856948853,
+          "p90Ms": 31.399999856948853,
+          "medianHeapDeltaBytes": 0
+        },
+        "delayed-node-position-hash-fill": {
+          "status": "measured",
+          "samples": [
+            {
+              "durationMs": 383.89999985694885,
+              "heapUsedBeforeBytes": null,
+              "heapUsedAfterBytes": 123403121,
+              "heapUsedDeltaBytes": null
+            }
+          ],
+          "medianMs": 383.89999985694885,
+          "p90Ms": 383.89999985694885,
+          "medianHeapDeltaBytes": null
+        }
+      },
+      "memoryBefore": 112105336,
+      "memoryAfter": 123403121
+    },
+    {
+      "elapsedMs": 915.4000000953674,
+      "sourceBytes": 58266,
+      "graphWitness": {
+        "parsedAstNodeCount": 9303,
+        "engineNodeCount": 9302,
+        "mainLineMoveCount": 301,
+        "mainLineNodeCount": 302,
+        "variationNodeCount": 9000,
+        "branchingNodeCount": 300,
+        "fanOutDistribution": {
+          "0": 901,
+          "1": 8101,
+          "4": 300
+        },
+        "maximumDepth": 310,
+        "moveNodeCount": 9301,
+        "setupOnlyNodeCount": 1,
+        "otherNodeCount": 0,
+        "structuralChecksum": "1e9bebb69d1490bb"
+      },
+      "phases": {
+        "file-read": {
+          "status": "measured",
+          "samples": [
+            {
+              "durationMs": 6.900000095367432,
+              "heapUsedBeforeBytes": 112520482,
+              "heapUsedAfterBytes": 112520482,
+              "heapUsedDeltaBytes": 0
+            }
+          ],
+          "medianMs": 6.900000095367432,
+          "p90Ms": 6.900000095367432,
+          "medianHeapDeltaBytes": 0
+        },
+        "sgf-parse": {
+          "status": "measured",
+          "samples": [
+            {
+              "durationMs": 52.59999990463257,
+              "heapUsedBeforeBytes": 112520482,
+              "heapUsedAfterBytes": 131139876,
+              "heapUsedDeltaBytes": 18619394
+            }
+          ],
+          "medianMs": 52.59999990463257,
+          "p90Ms": 52.59999990463257,
+          "medianHeapDeltaBytes": 18619394
+        },
+        "ast-to-engine-transform": {
+          "status": "measured",
+          "samples": [
+            {
+              "durationMs": 22.5,
+              "heapUsedBeforeBytes": 131139876,
+              "heapUsedAfterBytes": 131139876,
+              "heapUsedDeltaBytes": 0
+            }
+          ],
+          "medianMs": 22.5,
+          "p90Ms": 22.5,
+          "medianHeapDeltaBytes": 0
+        },
+        "leading-setup-normalization": {
+          "status": "measured",
+          "samples": [
+            {
+              "durationMs": 0.10000014305114746,
+              "heapUsedBeforeBytes": 131139876,
+              "heapUsedAfterBytes": 131139876,
+              "heapUsedDeltaBytes": 0
+            }
+          ],
+          "medianMs": 0.10000014305114746,
+          "p90Ms": 0.10000014305114746,
+          "medianHeapDeltaBytes": 0
+        },
+        "full-graph-hydration": {
+          "status": "measured",
+          "samples": [
+            {
+              "durationMs": 378.40000009536743,
+              "heapUsedBeforeBytes": 131139876,
+              "heapUsedAfterBytes": 120286840,
+              "heapUsedDeltaBytes": -10853036
+            }
+          ],
+          "medianMs": 378.40000009536743,
+          "p90Ms": 378.40000009536743,
+          "medianHeapDeltaBytes": -10853036
+        },
+        "active-path-selection": {
+          "status": "measured",
+          "samples": [
+            {
+              "durationMs": 0.10000014305114746,
+              "heapUsedBeforeBytes": 120286840,
+              "heapUsedAfterBytes": 120286840,
+              "heapUsedDeltaBytes": 0
+            }
+          ],
+          "medianMs": 0.10000014305114746,
+          "p90Ms": 0.10000014305114746,
+          "medianHeapDeltaBytes": 0
+        },
+        "board-publication": {
+          "status": "measured",
+          "samples": [
+            {
+              "durationMs": 0.09999990463256836,
+              "heapUsedBeforeBytes": 120286840,
+              "heapUsedAfterBytes": 120286840,
+              "heapUsedDeltaBytes": 0
+            }
+          ],
+          "medianMs": 0.09999990463256836,
+          "p90Ms": 0.09999990463256836,
+          "medianHeapDeltaBytes": 0
+        },
+        "visible-subtree-filter": {
+          "status": "measured",
+          "samples": [
+            {
+              "durationMs": 21.600000143051147,
+              "heapUsedBeforeBytes": 120286840,
+              "heapUsedAfterBytes": 120286840,
+              "heapUsedDeltaBytes": 0
+            }
+          ],
+          "medianMs": 21.600000143051147,
+          "p90Ms": 21.600000143051147,
+          "medianHeapDeltaBytes": 0
+        },
+        "tree-layout": {
+          "status": "measured",
+          "samples": [
+            {
+              "durationMs": 0.39999985694885254,
+              "heapUsedBeforeBytes": 120286840,
+              "heapUsedAfterBytes": 120286840,
+              "heapUsedDeltaBytes": 0
+            }
+          ],
+          "medianMs": 0.39999985694885254,
+          "p90Ms": 0.39999985694885254,
+          "medianHeapDeltaBytes": 0
+        },
+        "node-edge-projection": {
+          "status": "measured",
+          "samples": [
+            {
+              "durationMs": 3,
+              "heapUsedBeforeBytes": 120286840,
+              "heapUsedAfterBytes": 120286840,
+              "heapUsedDeltaBytes": 0
+            },
+            {
+              "durationMs": 1.7999999523162842,
+              "heapUsedBeforeBytes": 120286840,
+              "heapUsedAfterBytes": 120286840,
+              "heapUsedDeltaBytes": 0
+            },
+            {
+              "durationMs": 2.9000000953674316,
+              "heapUsedBeforeBytes": 88601544,
+              "heapUsedAfterBytes": 88601544,
+              "heapUsedDeltaBytes": 0
+            },
+            {
+              "durationMs": 3,
+              "heapUsedBeforeBytes": 88601544,
+              "heapUsedAfterBytes": 88601544,
+              "heapUsedDeltaBytes": 0
+            }
+          ],
+          "medianMs": 2.9000000953674316,
+          "p90Ms": 3,
+          "medianHeapDeltaBytes": 0
+        },
+        "vue-render-patch": {
+          "status": "measured",
+          "samples": [
+            {
+              "durationMs": 35.200000047683716,
+              "heapUsedBeforeBytes": null,
+              "heapUsedAfterBytes": 129730488,
+              "heapUsedDeltaBytes": null
+            },
+            {
+              "durationMs": 0.8999998569488525,
+              "heapUsedBeforeBytes": null,
+              "heapUsedAfterBytes": 88601544,
+              "heapUsedDeltaBytes": null
+            },
+            {
+              "durationMs": 1,
+              "heapUsedBeforeBytes": null,
+              "heapUsedAfterBytes": 88601544,
+              "heapUsedDeltaBytes": null
+            }
+          ],
+          "medianMs": 1,
+          "p90Ms": 35.200000047683716,
+          "medianHeapDeltaBytes": null
+        },
+        "first-stable-frame": {
+          "status": "measured",
+          "samples": [
+            {
+              "durationMs": 23.899999856948853,
+              "heapUsedBeforeBytes": 129730488,
+              "heapUsedAfterBytes": 129730488,
+              "heapUsedDeltaBytes": 0
+            }
+          ],
+          "medianMs": 23.899999856948853,
+          "p90Ms": 23.899999856948853,
+          "medianHeapDeltaBytes": 0
+        },
+        "delayed-node-position-hash-fill": {
+          "status": "measured",
+          "samples": [
+            {
+              "durationMs": 383.60000014305115,
+              "heapUsedBeforeBytes": null,
+              "heapUsedAfterBytes": 88601544,
+              "heapUsedDeltaBytes": null
+            }
+          ],
+          "medianMs": 383.60000014305115,
+          "p90Ms": 383.60000014305115,
+          "medianHeapDeltaBytes": null
+        }
+      },
+      "memoryBefore": 112520482,
+      "memoryAfter": 109842235
+    },
+    {
+      "elapsedMs": 966.2999999523163,
+      "sourceBytes": 58266,
+      "graphWitness": {
+        "parsedAstNodeCount": 9303,
+        "engineNodeCount": 9302,
+        "mainLineMoveCount": 301,
+        "mainLineNodeCount": 302,
+        "variationNodeCount": 9000,
+        "branchingNodeCount": 300,
+        "fanOutDistribution": {
+          "0": 901,
+          "1": 8101,
+          "4": 300
+        },
+        "maximumDepth": 310,
+        "moveNodeCount": 9301,
+        "setupOnlyNodeCount": 1,
+        "otherNodeCount": 0,
+        "structuralChecksum": "1e9bebb69d1490bb"
+      },
+      "phases": {
+        "file-read": {
+          "status": "measured",
+          "samples": [
+            {
+              "durationMs": 6.8999998569488525,
+              "heapUsedBeforeBytes": 109842235,
+              "heapUsedAfterBytes": 80330842,
+              "heapUsedDeltaBytes": -29511393
+            }
+          ],
+          "medianMs": 6.8999998569488525,
+          "p90Ms": 6.8999998569488525,
+          "medianHeapDeltaBytes": -29511393
+        },
+        "sgf-parse": {
+          "status": "measured",
+          "samples": [
+            {
+              "durationMs": 63.700000047683716,
+              "heapUsedBeforeBytes": 80330842,
+              "heapUsedAfterBytes": 100994122,
+              "heapUsedDeltaBytes": 20663280
+            }
+          ],
+          "medianMs": 63.700000047683716,
+          "p90Ms": 63.700000047683716,
+          "medianHeapDeltaBytes": 20663280
+        },
+        "ast-to-engine-transform": {
+          "status": "measured",
+          "samples": [
+            {
+              "durationMs": 19.5,
+              "heapUsedBeforeBytes": 100994122,
+              "heapUsedAfterBytes": 100994122,
+              "heapUsedDeltaBytes": 0
+            }
+          ],
+          "medianMs": 19.5,
+          "p90Ms": 19.5,
+          "medianHeapDeltaBytes": 0
+        },
+        "leading-setup-normalization": {
+          "status": "measured",
+          "samples": [
+            {
+              "durationMs": 0.09999990463256836,
+              "heapUsedBeforeBytes": 100994122,
+              "heapUsedAfterBytes": 100994122,
+              "heapUsedDeltaBytes": 0
+            }
+          ],
+          "medianMs": 0.09999990463256836,
+          "p90Ms": 0.09999990463256836,
+          "medianHeapDeltaBytes": 0
+        },
+        "full-graph-hydration": {
+          "status": "measured",
+          "samples": [
+            {
+              "durationMs": 423.10000014305115,
+              "heapUsedBeforeBytes": 100994122,
+              "heapUsedAfterBytes": 97993510,
+              "heapUsedDeltaBytes": -3000612
+            }
+          ],
+          "medianMs": 423.10000014305115,
+          "p90Ms": 423.10000014305115,
+          "medianHeapDeltaBytes": -3000612
+        },
+        "active-path-selection": {
+          "status": "measured",
+          "samples": [
+            {
+              "durationMs": 0.10000014305114746,
+              "heapUsedBeforeBytes": 97993510,
+              "heapUsedAfterBytes": 97993510,
+              "heapUsedDeltaBytes": 0
+            }
+          ],
+          "medianMs": 0.10000014305114746,
+          "p90Ms": 0.10000014305114746,
+          "medianHeapDeltaBytes": 0
+        },
+        "board-publication": {
+          "status": "measured",
+          "samples": [
+            {
+              "durationMs": 0.09999990463256836,
+              "heapUsedBeforeBytes": 97993510,
+              "heapUsedAfterBytes": 97993510,
+              "heapUsedDeltaBytes": 0
+            }
+          ],
+          "medianMs": 0.09999990463256836,
+          "p90Ms": 0.09999990463256836,
+          "medianHeapDeltaBytes": 0
+        },
+        "visible-subtree-filter": {
+          "status": "measured",
+          "samples": [
+            {
+              "durationMs": 20.699999809265137,
+              "heapUsedBeforeBytes": 97993510,
+              "heapUsedAfterBytes": 97993510,
+              "heapUsedDeltaBytes": 0
+            }
+          ],
+          "medianMs": 20.699999809265137,
+          "p90Ms": 20.699999809265137,
+          "medianHeapDeltaBytes": 0
+        },
+        "tree-layout": {
+          "status": "measured",
+          "samples": [
+            {
+              "durationMs": 0.20000004768371582,
+              "heapUsedBeforeBytes": 97993510,
+              "heapUsedAfterBytes": 97993510,
+              "heapUsedDeltaBytes": 0
+            }
+          ],
+          "medianMs": 0.20000004768371582,
+          "p90Ms": 0.20000004768371582,
+          "medianHeapDeltaBytes": 0
+        },
+        "node-edge-projection": {
+          "status": "measured",
+          "samples": [
+            {
+              "durationMs": 3.1000001430511475,
+              "heapUsedBeforeBytes": 97993510,
+              "heapUsedAfterBytes": 97993510,
+              "heapUsedDeltaBytes": 0
+            },
+            {
+              "durationMs": 1.7000000476837158,
+              "heapUsedBeforeBytes": 97993510,
+              "heapUsedAfterBytes": 97993510,
+              "heapUsedDeltaBytes": 0
+            },
+            {
+              "durationMs": 3.200000047683716,
+              "heapUsedBeforeBytes": 96344669,
+              "heapUsedAfterBytes": 96344669,
+              "heapUsedDeltaBytes": 0
+            },
+            {
+              "durationMs": 3.200000047683716,
+              "heapUsedBeforeBytes": 96344669,
+              "heapUsedAfterBytes": 96344669,
+              "heapUsedDeltaBytes": 0
+            }
+          ],
+          "medianMs": 3.1000001430511475,
+          "p90Ms": 3.200000047683716,
+          "medianHeapDeltaBytes": 0
+        },
+        "vue-render-patch": {
+          "status": "measured",
+          "samples": [
+            {
+              "durationMs": 32.40000009536743,
+              "heapUsedBeforeBytes": null,
+              "heapUsedAfterBytes": 107400573,
+              "heapUsedDeltaBytes": null
+            },
+            {
+              "durationMs": 0.8999998569488525,
+              "heapUsedBeforeBytes": null,
+              "heapUsedAfterBytes": 96344669,
+              "heapUsedDeltaBytes": null
+            },
+            {
+              "durationMs": 1.1000001430511475,
+              "heapUsedBeforeBytes": null,
+              "heapUsedAfterBytes": 96344669,
+              "heapUsedDeltaBytes": null
+            }
+          ],
+          "medianMs": 1.1000001430511475,
+          "p90Ms": 32.40000009536743,
+          "medianHeapDeltaBytes": null
+        },
+        "first-stable-frame": {
+          "status": "measured",
+          "samples": [
+            {
+              "durationMs": 30.300000190734863,
+              "heapUsedBeforeBytes": 107400573,
+              "heapUsedAfterBytes": 107400573,
+              "heapUsedDeltaBytes": 0
+            }
+          ],
+          "medianMs": 30.300000190734863,
+          "p90Ms": 30.300000190734863,
+          "medianHeapDeltaBytes": 0
+        },
+        "delayed-node-position-hash-fill": {
+          "status": "measured",
+          "samples": [
+            {
+              "durationMs": 383.39999985694885,
+              "heapUsedBeforeBytes": null,
+              "heapUsedAfterBytes": 96344669,
+              "heapUsedDeltaBytes": null
+            }
+          ],
+          "medianMs": 383.39999985694885,
+          "p90Ms": 383.39999985694885,
+          "medianHeapDeltaBytes": null
+        }
+      },
+      "memoryBefore": 109842235,
+      "memoryAfter": 117431175
+    },
+    {
+      "elapsedMs": 880.6999998092651,
+      "sourceBytes": 58266,
+      "graphWitness": {
+        "parsedAstNodeCount": 9303,
+        "engineNodeCount": 9302,
+        "mainLineMoveCount": 301,
+        "mainLineNodeCount": 302,
+        "variationNodeCount": 9000,
+        "branchingNodeCount": 300,
+        "fanOutDistribution": {
+          "0": 901,
+          "1": 8101,
+          "4": 300
+        },
+        "maximumDepth": 310,
+        "moveNodeCount": 9301,
+        "setupOnlyNodeCount": 1,
+        "otherNodeCount": 0,
+        "structuralChecksum": "1e9bebb69d1490bb"
+      },
+      "phases": {
+        "file-read": {
+          "status": "measured",
+          "samples": [
+            {
+              "durationMs": 5.5,
+              "heapUsedBeforeBytes": 117431175,
+              "heapUsedAfterBytes": 117431175,
+              "heapUsedDeltaBytes": 0
+            }
+          ],
+          "medianMs": 5.5,
+          "p90Ms": 5.5,
+          "medianHeapDeltaBytes": 0
+        },
+        "sgf-parse": {
+          "status": "measured",
+          "samples": [
+            {
+              "durationMs": 54.90000009536743,
+              "heapUsedBeforeBytes": 117431175,
+              "heapUsedAfterBytes": 105183132,
+              "heapUsedDeltaBytes": -12248043
+            }
+          ],
+          "medianMs": 54.90000009536743,
+          "p90Ms": 54.90000009536743,
+          "medianHeapDeltaBytes": -12248043
+        },
+        "ast-to-engine-transform": {
+          "status": "measured",
+          "samples": [
+            {
+              "durationMs": 16.699999809265137,
+              "heapUsedBeforeBytes": 105183132,
+              "heapUsedAfterBytes": 105183132,
+              "heapUsedDeltaBytes": 0
+            }
+          ],
+          "medianMs": 16.699999809265137,
+          "p90Ms": 16.699999809265137,
+          "medianHeapDeltaBytes": 0
+        },
+        "leading-setup-normalization": {
+          "status": "measured",
+          "samples": [
+            {
+              "durationMs": 0.10000014305114746,
+              "heapUsedBeforeBytes": 105183132,
+              "heapUsedAfterBytes": 105183132,
+              "heapUsedDeltaBytes": 0
+            }
+          ],
+          "medianMs": 0.10000014305114746,
+          "p90Ms": 0.10000014305114746,
+          "medianHeapDeltaBytes": 0
+        },
+        "full-graph-hydration": {
+          "status": "measured",
+          "samples": [
+            {
+              "durationMs": 374.59999990463257,
+              "heapUsedBeforeBytes": 105183132,
+              "heapUsedAfterBytes": 128729036,
+              "heapUsedDeltaBytes": 23545904
+            }
+          ],
+          "medianMs": 374.59999990463257,
+          "p90Ms": 374.59999990463257,
+          "medianHeapDeltaBytes": 23545904
+        },
+        "active-path-selection": {
+          "status": "measured",
+          "samples": [
+            {
+              "durationMs": 0.10000014305114746,
+              "heapUsedBeforeBytes": 128729036,
+              "heapUsedAfterBytes": 128729036,
+              "heapUsedDeltaBytes": 0
+            }
+          ],
+          "medianMs": 0.10000014305114746,
+          "p90Ms": 0.10000014305114746,
+          "medianHeapDeltaBytes": 0
+        },
+        "board-publication": {
+          "status": "measured",
+          "samples": [
+            {
+              "durationMs": 0.09999990463256836,
+              "heapUsedBeforeBytes": 128729036,
+              "heapUsedAfterBytes": 128729036,
+              "heapUsedDeltaBytes": 0
+            }
+          ],
+          "medianMs": 0.09999990463256836,
+          "p90Ms": 0.09999990463256836,
+          "medianHeapDeltaBytes": 0
+        },
+        "visible-subtree-filter": {
+          "status": "measured",
+          "samples": [
+            {
+              "durationMs": 22.5,
+              "heapUsedBeforeBytes": 128729036,
+              "heapUsedAfterBytes": 128729036,
+              "heapUsedDeltaBytes": 0
+            }
+          ],
+          "medianMs": 22.5,
+          "p90Ms": 22.5,
+          "medianHeapDeltaBytes": 0
+        },
+        "tree-layout": {
+          "status": "measured",
+          "samples": [
+            {
+              "durationMs": 0.19999980926513672,
+              "heapUsedBeforeBytes": 128729036,
+              "heapUsedAfterBytes": 128729036,
+              "heapUsedDeltaBytes": 0
+            }
+          ],
+          "medianMs": 0.19999980926513672,
+          "p90Ms": 0.19999980926513672,
+          "medianHeapDeltaBytes": 0
+        },
+        "node-edge-projection": {
+          "status": "measured",
+          "samples": [
+            {
+              "durationMs": 2.9000000953674316,
+              "heapUsedBeforeBytes": 128729036,
+              "heapUsedAfterBytes": 128729036,
+              "heapUsedDeltaBytes": 0
+            },
+            {
+              "durationMs": 1.4000000953674316,
+              "heapUsedBeforeBytes": 128729036,
+              "heapUsedAfterBytes": 128729036,
+              "heapUsedDeltaBytes": 0
+            },
+            {
+              "durationMs": 3.0999999046325684,
+              "heapUsedBeforeBytes": 121609139,
+              "heapUsedAfterBytes": 121609139,
+              "heapUsedDeltaBytes": 0
+            },
+            {
+              "durationMs": 3.1000001430511475,
+              "heapUsedBeforeBytes": 121609139,
+              "heapUsedAfterBytes": 121609139,
+              "heapUsedDeltaBytes": 0
+            }
+          ],
+          "medianMs": 2.9000000953674316,
+          "p90Ms": 3.1000001430511475,
+          "medianHeapDeltaBytes": 0
+        },
+        "vue-render-patch": {
+          "status": "measured",
+          "samples": [
+            {
+              "durationMs": 30.799999952316284,
+              "heapUsedBeforeBytes": null,
+              "heapUsedAfterBytes": 105185112,
+              "heapUsedDeltaBytes": null
+            },
+            {
+              "durationMs": 1.3000001907348633,
+              "heapUsedBeforeBytes": null,
+              "heapUsedAfterBytes": 121609139,
+              "heapUsedDeltaBytes": null
+            },
+            {
+              "durationMs": 0.9000000953674316,
+              "heapUsedBeforeBytes": null,
+              "heapUsedAfterBytes": 121609139,
+              "heapUsedDeltaBytes": null
+            }
+          ],
+          "medianMs": 1.3000001907348633,
+          "p90Ms": 30.799999952316284,
+          "medianHeapDeltaBytes": null
+        },
+        "first-stable-frame": {
+          "status": "measured",
+          "samples": [
+            {
+              "durationMs": 22.399999856948853,
+              "heapUsedBeforeBytes": 105185112,
+              "heapUsedAfterBytes": 105185112,
+              "heapUsedDeltaBytes": 0
+            }
+          ],
+          "medianMs": 22.399999856948853,
+          "p90Ms": 22.399999856948853,
+          "medianHeapDeltaBytes": 0
+        },
+        "delayed-node-position-hash-fill": {
+          "status": "measured",
+          "samples": [
+            {
+              "durationMs": 378.2999999523163,
+              "heapUsedBeforeBytes": null,
+              "heapUsedAfterBytes": 121609139,
+              "heapUsedDeltaBytes": null
+            }
+          ],
+          "medianMs": 378.2999999523163,
+          "p90Ms": 378.2999999523163,
+          "medianHeapDeltaBytes": null
+        }
+      },
+      "memoryBefore": 117431175,
+      "memoryAfter": 121609139
+    },
+    {
+      "elapsedMs": 887,
+      "sourceBytes": 58266,
+      "graphWitness": {
+        "parsedAstNodeCount": 9303,
+        "engineNodeCount": 9302,
+        "mainLineMoveCount": 301,
+        "mainLineNodeCount": 302,
+        "variationNodeCount": 9000,
+        "branchingNodeCount": 300,
+        "fanOutDistribution": {
+          "0": 901,
+          "1": 8101,
+          "4": 300
+        },
+        "maximumDepth": 310,
+        "moveNodeCount": 9301,
+        "setupOnlyNodeCount": 1,
+        "otherNodeCount": 0,
+        "structuralChecksum": "1e9bebb69d1490bb"
+      },
+      "phases": {
+        "file-read": {
+          "status": "measured",
+          "samples": [
+            {
+              "durationMs": 5.300000190734863,
+              "heapUsedBeforeBytes": 106541052,
+              "heapUsedAfterBytes": 106541052,
+              "heapUsedDeltaBytes": 0
+            }
+          ],
+          "medianMs": 5.300000190734863,
+          "p90Ms": 5.300000190734863,
+          "medianHeapDeltaBytes": 0
+        },
+        "sgf-parse": {
+          "status": "measured",
+          "samples": [
+            {
+              "durationMs": 64.5,
+              "heapUsedBeforeBytes": 106541052,
+              "heapUsedAfterBytes": 125113046,
+              "heapUsedDeltaBytes": 18571994
+            }
+          ],
+          "medianMs": 64.5,
+          "p90Ms": 64.5,
+          "medianHeapDeltaBytes": 18571994
+        },
+        "ast-to-engine-transform": {
+          "status": "measured",
+          "samples": [
+            {
+              "durationMs": 18.199999809265137,
+              "heapUsedBeforeBytes": 125113046,
+              "heapUsedAfterBytes": 125113046,
+              "heapUsedDeltaBytes": 0
+            }
+          ],
+          "medianMs": 18.199999809265137,
+          "p90Ms": 18.199999809265137,
+          "medianHeapDeltaBytes": 0
+        },
+        "leading-setup-normalization": {
+          "status": "measured",
+          "samples": [
+            {
+              "durationMs": 0.10000014305114746,
+              "heapUsedBeforeBytes": 125113046,
+              "heapUsedAfterBytes": 125113046,
+              "heapUsedDeltaBytes": 0
+            }
+          ],
+          "medianMs": 0.10000014305114746,
+          "p90Ms": 0.10000014305114746,
+          "medianHeapDeltaBytes": 0
+        },
+        "full-graph-hydration": {
+          "status": "measured",
+          "samples": [
+            {
+              "durationMs": 377.5,
+              "heapUsedBeforeBytes": 125113046,
+              "heapUsedAfterBytes": 115410138,
+              "heapUsedDeltaBytes": -9702908
+            }
+          ],
+          "medianMs": 377.5,
+          "p90Ms": 377.5,
+          "medianHeapDeltaBytes": -9702908
+        },
+        "active-path-selection": {
+          "status": "measured",
+          "samples": [
+            {
+              "durationMs": 0.10000014305114746,
+              "heapUsedBeforeBytes": 115410138,
+              "heapUsedAfterBytes": 115410138,
+              "heapUsedDeltaBytes": 0
+            }
+          ],
+          "medianMs": 0.10000014305114746,
+          "p90Ms": 0.10000014305114746,
+          "medianHeapDeltaBytes": 0
+        },
+        "board-publication": {
+          "status": "measured",
+          "samples": [
+            {
+              "durationMs": 0.09999990463256836,
+              "heapUsedBeforeBytes": 115410138,
+              "heapUsedAfterBytes": 115410138,
+              "heapUsedDeltaBytes": 0
+            }
+          ],
+          "medianMs": 0.09999990463256836,
+          "p90Ms": 0.09999990463256836,
+          "medianHeapDeltaBytes": 0
+        },
+        "visible-subtree-filter": {
+          "status": "measured",
+          "samples": [
+            {
+              "durationMs": 20.299999952316284,
+              "heapUsedBeforeBytes": 115410138,
+              "heapUsedAfterBytes": 115410138,
+              "heapUsedDeltaBytes": 0
+            }
+          ],
+          "medianMs": 20.299999952316284,
+          "p90Ms": 20.299999952316284,
+          "medianHeapDeltaBytes": 0
+        },
+        "tree-layout": {
+          "status": "measured",
+          "samples": [
+            {
+              "durationMs": 0.39999985694885254,
+              "heapUsedBeforeBytes": 115410138,
+              "heapUsedAfterBytes": 115410138,
+              "heapUsedDeltaBytes": 0
+            }
+          ],
+          "medianMs": 0.39999985694885254,
+          "p90Ms": 0.39999985694885254,
+          "medianHeapDeltaBytes": 0
+        },
+        "node-edge-projection": {
+          "status": "measured",
+          "samples": [
+            {
+              "durationMs": 3.1000001430511475,
+              "heapUsedBeforeBytes": 115410138,
+              "heapUsedAfterBytes": 115410138,
+              "heapUsedDeltaBytes": 0
+            },
+            {
+              "durationMs": 1.5,
+              "heapUsedBeforeBytes": 115410138,
+              "heapUsedAfterBytes": 115410138,
+              "heapUsedDeltaBytes": 0
+            },
+            {
+              "durationMs": 3,
+              "heapUsedBeforeBytes": 88644610,
+              "heapUsedAfterBytes": 88644610,
+              "heapUsedDeltaBytes": 0
+            },
+            {
+              "durationMs": 3.1000001430511475,
+              "heapUsedBeforeBytes": 88644610,
+              "heapUsedAfterBytes": 88644610,
+              "heapUsedDeltaBytes": 0
+            }
+          ],
+          "medianMs": 3,
+          "p90Ms": 3.1000001430511475,
+          "medianHeapDeltaBytes": 0
+        },
+        "vue-render-patch": {
+          "status": "measured",
+          "samples": [
+            {
+              "durationMs": 35.40000009536743,
+              "heapUsedBeforeBytes": null,
+              "heapUsedAfterBytes": 124465198,
+              "heapUsedDeltaBytes": null
+            },
+            {
+              "durationMs": 0.9000000953674316,
+              "heapUsedBeforeBytes": null,
+              "heapUsedAfterBytes": 88644610,
+              "heapUsedDeltaBytes": null
+            },
+            {
+              "durationMs": 0.8999998569488525,
+              "heapUsedBeforeBytes": null,
+              "heapUsedAfterBytes": 88644610,
+              "heapUsedDeltaBytes": null
+            }
+          ],
+          "medianMs": 0.9000000953674316,
+          "p90Ms": 35.40000009536743,
+          "medianHeapDeltaBytes": null
+        },
+        "first-stable-frame": {
+          "status": "measured",
+          "samples": [
+            {
+              "durationMs": 23.09999990463257,
+              "heapUsedBeforeBytes": 124465198,
+              "heapUsedAfterBytes": 124465198,
+              "heapUsedDeltaBytes": 0
+            }
+          ],
+          "medianMs": 23.09999990463257,
+          "p90Ms": 23.09999990463257,
+          "medianHeapDeltaBytes": 0
+        },
+        "delayed-node-position-hash-fill": {
+          "status": "measured",
+          "samples": [
+            {
+              "durationMs": 372.89999985694885,
+              "heapUsedBeforeBytes": null,
+              "heapUsedAfterBytes": 88644610,
+              "heapUsedDeltaBytes": null
+            }
+          ],
+          "medianMs": 372.89999985694885,
+          "p90Ms": 372.89999985694885,
+          "medianHeapDeltaBytes": null
+        }
+      },
+      "memoryBefore": 106541052,
+      "memoryAfter": 88644610
+    }
+  ],
+  "summary": {
+    "file-read": {
+      "status": "measured",
+      "repetitionSamplesMs": [
+        8.899999856948853,
+        6.900000095367432,
+        6.8999998569488525,
+        5.5,
+        5.300000190734863
+      ],
+      "medianMs": 6.8999998569488525,
+      "p90Ms": 8.899999856948853
+    },
+    "sgf-parse": {
+      "status": "measured",
+      "repetitionSamplesMs": [
+        70.60000014305115,
+        52.59999990463257,
+        63.700000047683716,
+        54.90000009536743,
+        64.5
+      ],
+      "medianMs": 63.700000047683716,
+      "p90Ms": 70.60000014305115
+    },
+    "ast-to-engine-transform": {
+      "status": "measured",
+      "repetitionSamplesMs": [
+        21.5,
+        22.5,
+        19.5,
+        16.699999809265137,
+        18.199999809265137
+      ],
+      "medianMs": 19.5,
+      "p90Ms": 22.5
+    },
+    "leading-setup-normalization": {
+      "status": "measured",
+      "repetitionSamplesMs": [
+        0,
+        0.10000014305114746,
+        0.09999990463256836,
+        0.10000014305114746,
+        0.10000014305114746
+      ],
+      "medianMs": 0.10000014305114746,
+      "p90Ms": 0.10000014305114746
+    },
+    "full-graph-hydration": {
+      "status": "measured",
+      "repetitionSamplesMs": [
+        419.7999999523163,
+        378.40000009536743,
+        423.10000014305115,
+        374.59999990463257,
+        377.5
+      ],
+      "medianMs": 378.40000009536743,
+      "p90Ms": 423.10000014305115
+    },
+    "active-path-selection": {
+      "status": "measured",
+      "repetitionSamplesMs": [
+        0.10000014305114746,
+        0.10000014305114746,
+        0.10000014305114746,
+        0.10000014305114746,
+        0.10000014305114746
+      ],
+      "medianMs": 0.10000014305114746,
+      "p90Ms": 0.10000014305114746
+    },
+    "board-publication": {
+      "status": "measured",
+      "repetitionSamplesMs": [
+        0.09999990463256836,
+        0.09999990463256836,
+        0.09999990463256836,
+        0.09999990463256836,
+        0.09999990463256836
+      ],
+      "medianMs": 0.09999990463256836,
+      "p90Ms": 0.09999990463256836
+    },
+    "visible-subtree-filter": {
+      "status": "measured",
+      "repetitionSamplesMs": [
+        21.100000143051147,
+        21.600000143051147,
+        20.699999809265137,
+        22.5,
+        20.299999952316284
+      ],
+      "medianMs": 21.100000143051147,
+      "p90Ms": 22.5
+    },
+    "tree-layout": {
+      "status": "measured",
+      "repetitionSamplesMs": [
+        0.5,
+        0.39999985694885254,
+        0.20000004768371582,
+        0.19999980926513672,
+        0.39999985694885254
+      ],
+      "medianMs": 0.39999985694885254,
+      "p90Ms": 0.5
+    },
+    "node-edge-projection": {
+      "status": "measured",
+      "repetitionSamplesMs": [
+        3,
+        2.9000000953674316,
+        3.1000001430511475,
+        2.9000000953674316,
+        3
+      ],
+      "medianMs": 3,
+      "p90Ms": 3.1000001430511475
+    },
+    "vue-render-patch": {
+      "status": "measured",
+      "repetitionSamplesMs": [
+        1.2000000476837158,
+        1,
+        1.1000001430511475,
+        1.3000001907348633,
+        0.9000000953674316
+      ],
+      "medianMs": 1.1000001430511475,
+      "p90Ms": 1.3000001907348633
+    },
+    "first-stable-frame": {
+      "status": "measured",
+      "repetitionSamplesMs": [
+        31.399999856948853,
+        23.899999856948853,
+        30.300000190734863,
+        22.399999856948853,
+        23.09999990463257
+      ],
+      "medianMs": 23.899999856948853,
+      "p90Ms": 31.399999856948853
+    },
+    "delayed-node-position-hash-fill": {
+      "status": "measured",
+      "repetitionSamplesMs": [
+        383.89999985694885,
+        383.60000014305115,
+        383.39999985694885,
+        378.2999999523163,
+        372.89999985694885
+      ],
+      "medianMs": 383.39999985694885,
+      "p90Ms": 383.89999985694885
+    }
+  },
+  "environment": {
+    "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/148.0.0.0 Safari/537.36",
+    "platform": "Linux x86_64",
+    "hardwareConcurrency": 4,
+    "deviceMemoryGiB": 8
+  },
+  "isolation": {
+    "fileContentIncluded": false,
+    "backendWrites": "blocked by browser driver",
+    "engineQueries": "not used"
+  },
+  "nodeComparison": {
+    "status": "not-provided",
+    "reportPath": "/home/bork/wt2/123/LengYue/frontend/.benchmarks/sgf-load/node-benchmark-browser.json"
+  },
+  "profiling": {
+    "available": true,
+    "errors": [],
+    "cpuHotFrames": [
+      {
+        "functionName": "(idle)",
+        "url": null,
+        "lineNumber": -1,
+        "columnNumber": -1,
+        "hitCount": 479
+      },
+      {
+        "functionName": "hydrate",
+        "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+        "lineNumber": 218,
+        "columnNumber": 16,
+        "hitCount": 330
+      },
+      {
+        "functionName": "(garbage collector)",
+        "url": null,
+        "lineNumber": -1,
+        "columnNumber": -1,
+        "hitCount": 325
+      },
+      {
+        "functionName": "serializeProperties",
+        "url": "http://localhost:5173/src/engine/sgf-writer.ts",
+        "lineNumber": 4,
+        "columnNumber": 28,
+        "hitCount": 306
+      },
+      {
+        "functionName": "validateMove",
+        "url": "http://localhost:5173/src/engine/rules.ts",
+        "lineNumber": 42,
+        "columnNumber": 28,
+        "hitCount": 272
+      },
+      {
+        "functionName": "serializeProperties",
+        "url": "http://localhost:5173/src/engine/sgf-writer.ts",
+        "lineNumber": 4,
+        "columnNumber": 28,
+        "hitCount": 229
+      },
+      {
+        "functionName": "scrollTo",
+        "url": null,
+        "lineNumber": -1,
+        "columnNumber": -1,
+        "hitCount": 144
+      },
+      {
+        "functionName": "hydrate",
+        "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+        "lineNumber": 218,
+        "columnNumber": 16,
+        "hitCount": 128
+      },
+      {
+        "functionName": "validateMove",
+        "url": "http://localhost:5173/src/engine/rules.ts",
+        "lineNumber": 42,
+        "columnNumber": 28,
+        "hitCount": 127
+      },
+      {
+        "functionName": "(program)",
+        "url": null,
+        "lineNumber": -1,
+        "columnNumber": -1,
+        "hitCount": 115
+      },
+      {
+        "functionName": "(anonymous)",
+        "url": "http://localhost:5173/src/composables/board/useKnownPositionNodes.ts",
+        "lineNumber": 42,
+        "columnNumber": 50,
+        "hitCount": 63
+      },
+      {
+        "functionName": "getPropertyValue",
+        "url": null,
+        "lineNumber": -1,
+        "columnNumber": -1,
+        "hitCount": 56
+      },
+      {
+        "functionName": "(anonymous)",
+        "url": "http://localhost:5173/src/composables/forest/useTreeLayout.ts",
+        "lineNumber": 37,
+        "columnNumber": 75,
+        "hitCount": 52
+      },
+      {
+        "functionName": "fnv1a64",
+        "url": "http://localhost:5173/src/engine/sgf-load-witness.ts",
+        "lineNumber": 14,
+        "columnNumber": 16,
+        "hitCount": 52
+      },
+      {
+        "functionName": "serializeActivePath",
+        "url": "http://localhost:5173/src/engine/sgf-writer.ts",
+        "lineNumber": 120,
+        "columnNumber": 35,
+        "hitCount": 40
+      },
+      {
+        "functionName": "serializeActivePath",
+        "url": "http://localhost:5173/src/engine/sgf-writer.ts",
+        "lineNumber": 120,
+        "columnNumber": 35,
+        "hitCount": 38
+      },
+      {
+        "functionName": "purgeBoardNodeHashes",
+        "url": "http://localhost:5173/src/state/node-position-hashes.ts",
+        "lineNumber": 74,
+        "columnNumber": 36,
+        "hitCount": 36
+      },
+      {
+        "functionName": "(anonymous)",
+        "url": "http://localhost:5173/src/composables/board/useKnownPositionNodes.ts",
+        "lineNumber": 42,
+        "columnNumber": 50,
+        "hitCount": 35
+      },
+      {
+        "functionName": "ownKeys",
+        "url": "http://localhost:5173/node_modules/.vite/deps/reactivity.esm-bundler-XrkCbMrH.js?v=3ce52acf",
+        "lineNumber": 1174,
+        "columnNumber": 8,
+        "hitCount": 35
+      },
+      {
+        "functionName": "closeBoard",
+        "url": "http://localhost:5173/src/store/index.ts",
+        "lineNumber": 659,
+        "columnNumber": 26,
+        "hitCount": 33
+      },
+      {
+        "functionName": "purgeBoardThumbnails",
+        "url": "http://localhost:5173/src/composables/cards/thumbnail-render-resources.ts",
+        "lineNumber": 129,
+        "columnNumber": 36,
+        "hitCount": 33
+      },
+      {
+        "functionName": "ownKeys",
+        "url": "http://localhost:5173/node_modules/.vite/deps/reactivity.esm-bundler-XrkCbMrH.js?v=3ce52acf",
+        "lineNumber": 1174,
+        "columnNumber": 8,
+        "hitCount": 31
+      },
+      {
+        "functionName": "getSgfGraphWitness",
+        "url": "http://localhost:5173/src/engine/sgf-load-witness.ts",
+        "lineNumber": 23,
+        "columnNumber": 34,
+        "hitCount": 31
+      },
+      {
+        "functionName": "getPath",
+        "url": "http://localhost:5173/src/engine/navigator.ts",
+        "lineNumber": 13,
+        "columnNumber": 23,
+        "hitCount": 28
+      },
+      {
+        "functionName": "escapeSgf",
+        "url": "http://localhost:5173/src/engine/sgf-writer.ts",
+        "lineNumber": 1,
+        "columnNumber": 18,
+        "hitCount": 27
+      },
+      {
+        "functionName": "setAttribute",
+        "url": null,
+        "lineNumber": -1,
+        "columnNumber": -1,
+        "hitCount": 26
+      },
+      {
+        "functionName": "createReactiveObject",
+        "url": "http://localhost:5173/node_modules/.vite/deps/reactivity.esm-bundler-XrkCbMrH.js?v=3ce52acf",
+        "lineNumber": 1388,
+        "columnNumber": 29,
+        "hitCount": 26
+      },
+      {
+        "functionName": "exports.tokenizeIter",
+        "url": "http://localhost:5173/node_modules/.vite/deps/@sabaki_sgf.js?v=3ce52acf",
+        "lineNumber": 94379,
+        "columnNumber": 34,
+        "hitCount": 24
+      },
+      {
+        "functionName": "getChain",
+        "url": "http://localhost:5173/src/engine/rules.ts",
+        "lineNumber": 10,
+        "columnNumber": 17,
+        "hitCount": 23
+      },
+      {
+        "functionName": "createReactiveObject",
+        "url": "http://localhost:5173/node_modules/.vite/deps/reactivity.esm-bundler-XrkCbMrH.js?v=3ce52acf",
+        "lineNumber": 1388,
+        "columnNumber": 29,
+        "hitCount": 23
+      }
+    ],
+    "allocationHotFrames": [
+      {
+        "functionName": "set",
+        "url": null,
+        "lineNumber": -1,
+        "columnNumber": -1,
+        "sampledBytes": 589864
+      },
+      {
+        "functionName": "createBaseVNode",
+        "url": "http://localhost:5173/node_modules/.vite/deps/vue.js?v=3ce52acf",
+        "lineNumber": 5066,
+        "columnNumber": 24,
+        "sampledBytes": 115200
+      },
+      {
+        "functionName": "validateMove",
+        "url": "http://localhost:5173/src/engine/rules.ts",
+        "lineNumber": 42,
+        "columnNumber": 28,
+        "sampledBytes": 103464
+      },
+      {
+        "functionName": "patch",
+        "url": "http://localhost:5173/node_modules/.vite/deps/vue.js?v=3ce52acf",
+        "lineNumber": 3807,
+        "columnNumber": 15,
+        "sampledBytes": 69988
+      },
+      {
+        "functionName": "orderOf",
+        "url": "http://localhost:5173/src/store/teardown-registry.ts",
+        "lineNumber": 19,
+        "columnNumber": 16,
+        "sampledBytes": 62556
+      },
+      {
+        "functionName": "next",
+        "url": null,
+        "lineNumber": -1,
+        "columnNumber": -1,
+        "sampledBytes": 56928
+      },
+      {
+        "functionName": "get",
+        "url": "http://localhost:5173/node_modules/.vite/deps/reactivity.esm-bundler-XrkCbMrH.js?v=3ce52acf",
+        "lineNumber": 1103,
+        "columnNumber": 4,
+        "sampledBytes": 55216
+      },
+      {
+        "functionName": "(anonymous)",
+        "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+        "lineNumber": 87,
+        "columnNumber": 35,
+        "sampledBytes": 52376
+      },
+      {
+        "functionName": "patchProp",
+        "url": "http://localhost:5173/node_modules/.vite/deps/vue.js?v=3ce52acf",
+        "lineNumber": 6460,
+        "columnNumber": 16,
+        "sampledBytes": 50584
+      },
+      {
+        "functionName": "forEach",
+        "url": null,
+        "lineNumber": -1,
+        "columnNumber": -1,
+        "sampledBytes": 34472
+      },
+      {
+        "functionName": "add",
+        "url": null,
+        "lineNumber": -1,
+        "columnNumber": -1,
+        "sampledBytes": 33060
+      },
+      {
+        "functionName": "computed",
+        "url": "http://localhost:5173/node_modules/.vite/deps/reactivity.esm-bundler-XrkCbMrH.js?v=3ce52acf",
+        "lineNumber": 1655,
+        "columnNumber": 17,
+        "sampledBytes": 32864
+      },
+      {
+        "functionName": "(anonymous)",
+        "url": "http://localhost:5173/src/components/tree/TreeWidget.vue",
+        "lineNumber": 419,
+        "columnNumber": 34,
+        "sampledBytes": 32860
+      },
+      {
+        "functionName": "(anonymous)",
+        "url": "http://localhost:5173/src/composables/perf/sgfLoadScenario.ts",
+        "lineNumber": 151,
+        "columnNumber": 52,
+        "sampledBytes": 27392
+      },
+      {
+        "functionName": "invalidateNodeSnapshots",
+        "url": "http://localhost:5173/src/composables/cards/thumbnail-render-resources.ts",
+        "lineNumber": 108,
+        "columnNumber": 39,
+        "sampledBytes": 21248
+      },
+      {
+        "functionName": "(anonymous)",
+        "url": null,
+        "lineNumber": -1,
+        "columnNumber": -1,
+        "sampledBytes": 19456
+      },
+      {
+        "functionName": "unmountComponent",
+        "url": "http://localhost:5173/node_modules/.vite/deps/vue.js?v=3ce52acf",
+        "lineNumber": 4454,
+        "columnNumber": 26,
+        "sampledBytes": 17632
+      },
+      {
+        "functionName": "hasUsedHeapSize",
+        "url": "http://localhost:5173/src/composables/perf/sgfLoadScenario.ts",
+        "lineNumber": 14,
+        "columnNumber": 24,
+        "sampledBytes": 17496
+      },
+      {
+        "functionName": "fnv1a64",
+        "url": "http://localhost:5173/src/engine/sgf-load-witness.ts",
+        "lineNumber": 14,
+        "columnNumber": 16,
+        "sampledBytes": 16848
+      },
+      {
+        "functionName": "innerSerialize",
+        "url": null,
+        "lineNumber": 220,
+        "columnNumber": 23,
+        "sampledBytes": 16800
+      },
+      {
+        "functionName": "(V8 API)",
+        "url": null,
+        "lineNumber": -1,
+        "columnNumber": -1,
+        "sampledBytes": 16644
+      },
+      {
+        "functionName": "run",
+        "url": "http://localhost:5173/src/state/node-position-hashes.ts",
+        "lineNumber": 101,
+        "columnNumber": 6,
+        "sampledBytes": 16592
+      },
+      {
+        "functionName": "runOne",
+        "url": "http://localhost:5173/src/composables/perf/sgfLoadScenario.ts",
+        "lineNumber": 142,
+        "columnNumber": 21,
+        "sampledBytes": 16536
+      },
+      {
+        "functionName": "usePvAnimation",
+        "url": "http://localhost:5173/src/composables/board/use-pv-animation.ts",
+        "lineNumber": 88,
+        "columnNumber": 30,
+        "sampledBytes": 16520
+      },
+      {
+        "functionName": "watch.immediate",
+        "url": "http://localhost:5173/src/composables/auth-app/useAppBootstrap.ts",
+        "lineNumber": 387,
+        "columnNumber": 25,
+        "sampledBytes": 16512
+      },
+      {
+        "functionName": "queueEffectWithSuspense",
+        "url": "http://localhost:5173/node_modules/.vite/deps/vue.js?v=3ce52acf",
+        "lineNumber": 4981,
+        "columnNumber": 32,
+        "sampledBytes": 16432
+      },
+      {
+        "functionName": "exports.parseTokens",
+        "url": "http://localhost:5173/node_modules/.vite/deps/@sabaki_sgf.js?v=3ce52acf",
+        "lineNumber": 94577,
+        "columnNumber": 31,
+        "sampledBytes": 16416
+      },
+      {
+        "functionName": "_sfc_render",
+        "url": "http://localhost:5173/src/components/board/StatusBar.vue",
+        "lineNumber": 356,
+        "columnNumber": 20,
+        "sampledBytes": 16412
+      },
+      {
+        "functionName": "track",
+        "url": "http://localhost:5173/node_modules/.vite/deps/reactivity.esm-bundler-XrkCbMrH.js?v=3ce52acf",
+        "lineNumber": 823,
+        "columnNumber": 14,
+        "sampledBytes": 16412
+      },
+      {
+        "functionName": "(anonymous)",
+        "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+        "lineNumber": 135,
+        "columnNumber": 55,
+        "sampledBytes": 16408
+      }
+    ]
+  },
+  "transportSafety": {
+    "freshNonPersistentContext": true,
+    "connectedDefaultContextUsed": false,
+    "preExistingPagesTouched": false,
+    "blockedMutatingRequests": [
+      {
+        "method": "POST",
+        "pathname": "/auth/token"
+      },
+      {
+        "method": "POST",
+        "pathname": "/auth/register"
+      },
+      {
+        "method": "DELETE",
+        "pathname": "/analysis-bundles/177fbf28-3e3c-4391-b0fd-673865e8b894"
+      },
+      {
+        "method": "DELETE",
+        "pathname": "/analysis-bundles/c2a0c4d1-f7ca-4538-bc97-47620f54b89c"
+      },
+      {
+        "method": "DELETE",
+        "pathname": "/analysis-bundles/27b55e0a-a7d8-4628-8825-c123ca6225d2"
+      },
+      {
+        "method": "DELETE",
+        "pathname": "/analysis-bundles/5e773ca5-d7fb-4e05-b322-6f82a2bc6db5"
+      },
+      {
+        "method": "DELETE",
+        "pathname": "/analysis-bundles/f8013f70-7dd1-44e0-8f21-746c76ba82a5"
+      },
+      {
+        "method": "DELETE",
+        "pathname": "/analysis-bundles/3932c7f5-5608-43f3-83f1-f549ab6de874"
+      },
+      {
+        "method": "DELETE",
+        "pathname": "/analysis-bundles/25d08531-971f-4893-b76c-c31ca2d9be4a"
+      }
+    ],
+    "hashBatchRequests": "satisfied locally by deterministic stub; no backend request was sent"
+  }
+}

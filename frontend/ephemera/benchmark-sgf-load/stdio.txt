@@ -1,0 +1,121 @@
+bork@fastapi ~/wt2/123/LengYue/frontend (feat/733-sgf-load-benchmark) % npm run perf:sgf-load:browser -- --fixture variation-rich \
+  --warmups 2 --repetitions 5 \
+  --node-report .benchmarks/sgf-load/node-benchmark-browser.json
+
+> gogui@0.0.0 perf:sgf-load:browser
+> node scripts/sgf-load-browser.mjs --fixture variation-rich --warmups 2 --repetitions 5 --node-report .benchmarks/sgf-load/node-benchmark-browser.json
+
+[sgf-load-browser] url=http://localhost:5173 fixture=variation-rich headed=false
+[browser:console] Failed to load resource: net::ERR_BLOCKED_BY_CLIENT.Inspector
+[browser:console] [API] Network error on POST /auth/token: Failed to fetch TypeError: Failed to fetch
+    at ApiClient.request (http://localhost:5173/src/services/api-client.ts:163:21)
+    at ApiClient.login (http://localhost:5173/src/services/api-client.ts:251:26)
+    at ApiClient.ensureAuthenticated (http://localhost:5173/src/services/api-client.ts:346:15)
+    at Object.tryAutoLogin (http://localhost:5173/src/composables/auth-app/useAuth.ts:230:13)
+    at Object.authenticate (http://localhost:5173/src/composables/auth-app/useAppBootstrap.ts:69:28)
+    at Object.start (http://localhost:5173/src/composables/auth-app/app-bootstrap-lifecycle.ts:21:16)
+    at http://localhost:5173/src/composables/auth-app/useAppBootstrap.ts:405:37
+    at http://localhost:5173/node_modules/.vite/deps/vue.js?v=3ce52acf:2283:87
+    at callWithErrorHandling (http://localhost:5173/node_modules/.vite/deps/vue.js?v=3ce52acf:173:17)
+    at callWithAsyncErrorHandling (http://localhost:5173/node_modules/.vite/deps/vue.js?v=3ce52acf:180:15)
+[browser:console] Failed to load resource: net::ERR_BLOCKED_BY_CLIENT.Inspector
+[browser:console] [API] Network error on POST /auth/register: Failed to fetch TypeError: Failed to fetch
+    at ApiClient.request (http://localhost:5173/src/services/api-client.ts:163:21)
+    at ApiClient.register (http://localhost:5173/src/services/api-client.ts:262:14)
+    at ApiClient.ensureAuthenticated (http://localhost:5173/src/services/api-client.ts:349:16)
+    at async Object.tryAutoLogin (http://localhost:5173/src/composables/auth-app/useAuth.ts:230:3)
+    at async Object.start (http://localhost:5173/src/composables/auth-app/app-bootstrap-lifecycle.ts:21:4)
+[browser:console] [API] Fatal: Could not ensure local_user authentication. TypeError: Failed to fetch
+    at ApiClient.request (http://localhost:5173/src/services/api-client.ts:163:21)
+    at ApiClient.register (http://localhost:5173/src/services/api-client.ts:262:14)
+    at ApiClient.ensureAuthenticated (http://localhost:5173/src/services/api-client.ts:349:16)
+    at async Object.tryAutoLogin (http://localhost:5173/src/composables/auth-app/useAuth.ts:230:3)
+    at async Object.start (http://localhost:5173/src/composables/auth-app/app-bootstrap-lifecycle.ts:21:4)
+[browser:console] Failed to load resource: the server responded with a status of 401 (Unauthorized)
+[browser:console] [API] API GET /stats/tags → 401: {"detail":"Not authenticated"}
+[browser:console] Failed to load resource: net::ERR_BLOCKED_BY_CLIENT.Inspector
+[browser:console] [API] Network error on DELETE /analysis-bundles/177fbf28-3e3c-4391-b0fd-673865e8b894: Failed to fetch TypeError: Failed to fetch
+    at ApiClient.request (http://localhost:5173/src/services/api-client.ts:163:21)
+    at AnalysisPersistenceService.discard (http://localhost:5173/src/services/analysis-persistence-service.ts:328:13)
+    at Object.run (http://localhost:5173/src/services/analysis-persistence-service.ts:490:47)
+    at runBoardCloseHandlers (http://localhost:5173/src/store/teardown-registry.ts:46:29)
+    at closeBoard (http://localhost:5173/src/store/index.ts:721:2)
+    at runOne (http://localhost:5173/src/composables/perf/sgfLoadScenario.ts:183:4)
+    at async Object.runSgfLoadBrowserBenchmark [as run] (http://localhost:5173/src/composables/perf/sgfLoadScenario.ts:235:16)
+    at async <anonymous>:388:23
+[browser:console] Failed to load resource: net::ERR_BLOCKED_BY_CLIENT.Inspector
+[browser:console] [API] Network error on DELETE /analysis-bundles/c2a0c4d1-f7ca-4538-bc97-47620f54b89c: Failed to fetch TypeError: Failed to fetch
+    at ApiClient.request (http://localhost:5173/src/services/api-client.ts:163:21)
+    at AnalysisPersistenceService.discard (http://localhost:5173/src/services/analysis-persistence-service.ts:328:13)
+    at Object.run (http://localhost:5173/src/services/analysis-persistence-service.ts:490:47)
+    at runBoardCloseHandlers (http://localhost:5173/src/store/teardown-registry.ts:46:29)
+    at closeBoard (http://localhost:5173/src/store/index.ts:721:2)
+    at runOne (http://localhost:5173/src/composables/perf/sgfLoadScenario.ts:183:4)
+    at async Object.runSgfLoadBrowserBenchmark [as run] (http://localhost:5173/src/composables/perf/sgfLoadScenario.ts:235:16)
+    at async <anonymous>:388:23
+[browser:console] Failed to load resource: net::ERR_BLOCKED_BY_CLIENT.Inspector
+[browser:console] [API] Network error on DELETE /analysis-bundles/27b55e0a-a7d8-4628-8825-c123ca6225d2: Failed to fetch TypeError: Failed to fetch
+    at ApiClient.request (http://localhost:5173/src/services/api-client.ts:163:21)
+    at AnalysisPersistenceService.discard (http://localhost:5173/src/services/analysis-persistence-service.ts:328:13)
+    at Object.run (http://localhost:5173/src/services/analysis-persistence-service.ts:490:47)
+    at runBoardCloseHandlers (http://localhost:5173/src/store/teardown-registry.ts:46:29)
+    at closeBoard (http://localhost:5173/src/store/index.ts:721:2)
+    at runOne (http://localhost:5173/src/composables/perf/sgfLoadScenario.ts:183:4)
+    at async Object.runSgfLoadBrowserBenchmark [as run] (http://localhost:5173/src/composables/perf/sgfLoadScenario.ts:239:21)
+    at async <anonymous>:388:23
+[browser:console] Failed to load resource: net::ERR_BLOCKED_BY_CLIENT.Inspector
+[browser:console] [API] Network error on DELETE /analysis-bundles/5e773ca5-d7fb-4e05-b322-6f82a2bc6db5: Failed to fetch TypeError: Failed to fetch
+    at ApiClient.request (http://localhost:5173/src/services/api-client.ts:163:21)
+    at AnalysisPersistenceService.discard (http://localhost:5173/src/services/analysis-persistence-service.ts:328:13)
+    at Object.run (http://localhost:5173/src/services/analysis-persistence-service.ts:490:47)
+    at runBoardCloseHandlers (http://localhost:5173/src/store/teardown-registry.ts:46:29)
+    at closeBoard (http://localhost:5173/src/store/index.ts:721:2)
+    at runOne (http://localhost:5173/src/composables/perf/sgfLoadScenario.ts:183:4)
+    at async Object.runSgfLoadBrowserBenchmark [as run] (http://localhost:5173/src/composables/perf/sgfLoadScenario.ts:239:21)
+    at async <anonymous>:388:23
+[browser:console] Failed to load resource: net::ERR_BLOCKED_BY_CLIENT.Inspector
+[browser:console] [API] Network error on DELETE /analysis-bundles/f8013f70-7dd1-44e0-8f21-746c76ba82a5: Failed to fetch TypeError: Failed to fetch
+    at ApiClient.request (http://localhost:5173/src/services/api-client.ts:163:21)
+    at AnalysisPersistenceService.discard (http://localhost:5173/src/services/analysis-persistence-service.ts:328:13)
+    at Object.run (http://localhost:5173/src/services/analysis-persistence-service.ts:490:47)
+    at runBoardCloseHandlers (http://localhost:5173/src/store/teardown-registry.ts:46:29)
+    at closeBoard (http://localhost:5173/src/store/index.ts:721:2)
+    at runOne (http://localhost:5173/src/composables/perf/sgfLoadScenario.ts:183:4)
+    at async Object.runSgfLoadBrowserBenchmark [as run] (http://localhost:5173/src/composables/perf/sgfLoadScenario.ts:239:21)
+    at async <anonymous>:388:23
+[browser:console] Failed to load resource: net::ERR_BLOCKED_BY_CLIENT.Inspector
+[browser:console] [API] Network error on DELETE /analysis-bundles/3932c7f5-5608-43f3-83f1-f549ab6de874: Failed to fetch TypeError: Failed to fetch
+    at ApiClient.request (http://localhost:5173/src/services/api-client.ts:163:21)
+    at AnalysisPersistenceService.discard (http://localhost:5173/src/services/analysis-persistence-service.ts:328:13)
+    at Object.run (http://localhost:5173/src/services/analysis-persistence-service.ts:490:47)
+    at runBoardCloseHandlers (http://localhost:5173/src/store/teardown-registry.ts:46:29)
+    at closeBoard (http://localhost:5173/src/store/index.ts:721:2)
+    at runOne (http://localhost:5173/src/composables/perf/sgfLoadScenario.ts:183:4)
+    at async Object.runSgfLoadBrowserBenchmark [as run] (http://localhost:5173/src/composables/perf/sgfLoadScenario.ts:239:21)
+    at async <anonymous>:388:23
+[browser:console] Failed to load resource: net::ERR_BLOCKED_BY_CLIENT.Inspector
+[browser:console] [API] Network error on DELETE /analysis-bundles/25d08531-971f-4893-b76c-c31ca2d9be4a: Failed to fetch TypeError: Failed to fetch
+    at ApiClient.request (http://localhost:5173/src/services/api-client.ts:163:21)
+    at AnalysisPersistenceService.discard (http://localhost:5173/src/services/analysis-persistence-service.ts:328:13)
+    at Object.run (http://localhost:5173/src/services/analysis-persistence-service.ts:490:47)
+    at runBoardCloseHandlers (http://localhost:5173/src/store/teardown-registry.ts:46:29)
+    at closeBoard (http://localhost:5173/src/store/index.ts:721:2)
+    at runOne (http://localhost:5173/src/composables/perf/sgfLoadScenario.ts:183:4)
+    at async Object.runSgfLoadBrowserBenchmark [as run] (http://localhost:5173/src/composables/perf/sgfLoadScenario.ts:239:21)
+    at async <anonymous>:388:23
+[sgf-load-browser] fixture=variation-rich graphNodes=9302 repetitions=5 checksum=1e9bebb69d1490bb
+  file-read                            median=6.900ms p90=8.900ms
+  sgf-parse                            median=63.700ms p90=70.600ms
+  ast-to-engine-transform              median=19.500ms p90=22.500ms
+  leading-setup-normalization          median=0.100ms p90=0.100ms
+  full-graph-hydration                 median=378.400ms p90=423.100ms
+  active-path-selection                median=0.100ms p90=0.100ms
+  board-publication                    median=0.100ms p90=0.100ms
+  visible-subtree-filter               median=21.100ms p90=22.500ms
+  tree-layout                          median=0.400ms p90=0.500ms
+  node-edge-projection                 median=3.000ms p90=3.100ms
+  vue-render-patch                     median=1.100ms p90=1.300ms
+  first-stable-frame                   median=23.900ms p90=31.400ms
+  delayed-node-position-hash-fill      median=383.400ms p90=383.900ms
+[sgf-load-browser] wrote JSON report: /home/bork/wt2/123/LengYue/frontend/.benchmarks/sgf-load/browser-variation-rich-benchmark.json
+
