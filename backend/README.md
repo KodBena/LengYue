@@ -145,12 +145,16 @@ upgrading from any pre-Alembic shape just restart the backend;
 no manual `scripts/` invocation needed regardless of how old the
 install is.
 
-The legacy `scripts/migrate_*.py` files remain in the tree as the
-mechanism the legacy-chain calls into; they're no longer the
-human-invoked surface for end-users (though running them by hand
-is still safe — idempotency holds). Schema changes from this PR
-onwards land as Alembic revisions under `alembic/versions/`,
-applied by `alembic upgrade head` on top of the baseline.
+The legacy `scripts/migrate_*.py` files remain in the tree as
+the mechanism the pre-Alembic bootstrap chain calls into. They are
+not a standalone operator interface and should not be invoked by
+hand: those scripts construct their own low-level engines, whereas
+the supported application startup path first opens a connection
+through `Database.from_uri` and validates the actual SQLite runtime
+before schema creation or the legacy migration chain. New schema
+changes land as Alembic revisions under `alembic/versions/`,
+applied online through the runtime-validated Alembic boundary or
+automatically at backend startup.
 
 ### Loading a populated sample workspace (optional)
 
