@@ -292,3 +292,19 @@ The three bounded work units under #607 are:
 #670 remains the separate tree-layout allocator benchmark, currently blocked by #607. This decomposition adds no fourth SSOT issue because the two import entry points already share the same parser/helper and transport.
 
 These issues specify the work and synthetic witnesses; no timing, heap, RSS, or comparative browser measurements have yet been run. The code-level observations above remain static-inspection findings, not experimental attribution.
+
+
+### Addendum: optional live browser observation (2026-12-25)
+
+The benchmark harness must support optional live observation. A maintainer may connect to a visible Chromium process using the existing `--connect CDP_URL` facility and watch the benchmark page while it runs. This must not reuse the connected browser's default/user context.
+
+The safe ownership sequence is:
+
+1. Attach to the visible Chromium process over CDP.
+2. Create a fresh, non-persistent Playwright BrowserContext with `browser.newContext()`.
+3. Create and run the benchmark page only inside that new context.
+4. Close only the benchmark context when the run finishes; never close the connected browser or touch pre-existing pages.
+
+Playwright documents BrowserContexts as isolated browser sessions: a new context does not share cookies/cache with other contexts and non-persistent contexts do not write browsing data to disk. `connectOverCDP` exposes the existing default context, so the harness must deliberately avoid `browser.contexts()[0]` and create its own isolated context instead. See [Browser.newContext](https://playwright.dev/docs/api/class-browser) and [connectOverCDP](https://playwright.dev/docs/api/class-browsertype).
+
+This corrects the earlier wording that excluded `--connect` outright. The prohibition is specifically against borrowing the user's existing default context—not against connecting to the visible browser process. Fresh headless/visible launch remains supported for unattended runs; attached live mode is optional and must have the same storage-isolation guarantee.
