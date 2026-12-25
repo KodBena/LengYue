@@ -227,7 +227,8 @@ class BrowserSgfLoadObserver implements SgfLoadObserver {
       'first-stable-frame': this.reportFor('first-stable-frame'),
       'delayed-node-position-hash-fill': this.reportFor('delayed-node-position-hash-fill'),
     };
-  }}
+  }
+}
 
 function frame(): Promise<void> {
   return new Promise(resolve => requestAnimationFrame(() => resolve()));

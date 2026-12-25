@@ -95,7 +95,6 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-/** Refine the external parser's untyped output at the engine trust boundary. */
 function isStringListRecord(value: unknown): value is Record<string, string[]> {
   if (!isRecord(value)) return false;
   return Object.values(value).every(
