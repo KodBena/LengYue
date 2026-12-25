@@ -3,17 +3,17 @@
 ## Resume here
 
 - **Repository:** `KodBena/LengYue`
-- **Branch:** `audit/727-sqlite-runtime-compatibility`
-- **Base:** `main` at `0a1afd2879ec6d0dc1a063705f695bb84ac57d88` (2026-12-24; current main when this investigation began).
-- **Scope:** Read-only investigation of #727. No application, migration, CI, packaging, database, or runtime changes are made on this branch. This worklog records evidence and a policy recommendation only.
-- **Current disposition:** SQLite remains a supported backend dialect. The code's minimum feature requirement is SQLite 3.35.0 because production DML uses `RETURNING`. The historical 3.25/3.31 references do not establish an intended support range below that floor. Recommend an explicit `SQLite >= 3.35.0` compatibility floor, tested at the floor and at the current supported deployment/runtime line, plus a fail-closed runtime check. 3.35.0 is a feature floor, not a recommendation to deploy that unpatched historical release.
-- **Implementation branch:** `fix/727-sqlite-runtime-compatibility`
-- **Base:** `main` at `fb7326f7e9d96b3304080bf2d2e23c06c2a69ce3` (current main when the implementation branch was created).
-- **Scope:** Implement #727's ratified policy on this branch only. Preserve SQLite and PostgreSQL; validate the actual SQLite DBAPI runtime before any SQLite DDL or application SQL; refuse unsupported SQLAlchemy dialects at the database composition boundary; publish version provenance in root `REQUIREMENTS.md`; add a real SQLite 3.35-series CI witness and retain current SQLite/PostgreSQL conformance.
-- **Policy:** SQLite `>=3.35.0` is the hard compatibility floor because production DML uses `RETURNING`. This is a feature floor, not deployment advice to use unpatched 3.35.0. CI will run the full backend suite against SQLite 3.35.5 (last patch in the 3.35 series) and the existing current Python runtime. A 3.35.5 witness is a patched-series witness, while SQLite's own documented first feature support remains 3.35.0.
-- **Type/contract:** A `SupportedSQLiteRuntime` capability will only be constructible from a parsed actual-connection version at or above the single typed minimum. A closed database-dialect type will express SQLite/PostgreSQL support; other dialects fail at URI composition, not later inside a transaction helper.
-- **Outstanding proof obligations:** The exact minimum runtime and full suite await CI execution; Docker/Tauri build-path versions remain unmeasured because those paths are not currently in use; the 0004 SQLite/other-dialect partial-state query semantics remain a separate unresolved proof obligation and will not be modified here. Consumer installations below 3.35 have not been inventoried.
-- **Prior investigation checkpoint:** Original read-only evidence and comments remain on `audit/727-sqlite-runtime-compatibility` at `57c4055ebe49c6b134f566d6847ced861478db0f`; the investigation was carried forward as a file, not cherry-picked or rebased.
+- **Active branch:** `fix/727-sqlite-runtime-compatibility`
+- **Base:** `main` at `fb7326f7e9d96b3304080bf2d2e23c06c2a69ce3`; main has not been changed during this implementation.
+- **Latest verified branch commit at this checkpoint:** `d0cbf59434ec6bf518c81d6a9ddf0f07bd150f3d`.
+- **Scope:** Implement #727's database runtime policy and its provenance documentation only. Retain SQLite and PostgreSQL. Do not remove historical SQLite query forms, change migration semantics, or rewrite database migration history.
+- **Ratified contract implemented:** SQLite `>=3.35.0` is the hard compatibility floor because production DML uses `RETURNING`. `SupportedSQLiteRuntime` is minted only from the actual DBAPI connection version. `SupportedDatabaseDialect` admits only SQLite and PostgreSQL; other dialects fail during engine composition.
+- **Current changes:** Typed version parser and compatibility errors in `backend/core/database.py`; shared connection-hook validation for application and Alembic engines; closed dialect boundary; pure and integration tests; `backend/scripts/check_database_runtime.py`; migration-comment corrections in revisions 0002/0004; root `REQUIREMENTS.md` with provenance for all specific version statements; root/backend README links; CI current-runtime diagnostic and test-only full-suite witness against SQLite 3.35.5; doc-graph registration pending in this checkpoint.
+- **CI minimum witness:** Compiles the SQLite 3.35.5 amalgamation into a test-only pysqlite3 DB-API driver. The source distribution and amalgamation are checksum-verified; pysqlite3 is not a production dependency.
+- **Unresolved proof obligations:** GitHub CI has not yet been observed on this branch. Docker/Tauri runtime versions remain unknown because those paths are not currently in use. The 0004 correlated-subquery / UPDATE-FROM partial-state semantics remain a separate proof obligation and are deliberately unchanged. No inventory of external installations below 3.35 is available.
+- **Verification boundary:** No local test run has been possible in this session's remote-only GitHub editing environment. Use the PR's GitHub Actions results as the execution witness; do not describe the tests as passing until those runs are green.
+- **Prior investigation:** Original read-only evidence and its issue comment remain on `audit/727-sqlite-runtime-compatibility` at `57c4055ebe49c6b134f566d6847ced861478db0f`; the original branch history was not rewritten or cherry-picked.
+
 
 ## Evidence and findings
 
@@ -120,3 +120,20 @@ As of 2026-12-25, SQLite's official chronology lists 3.55.0 (2026-12-07) as the 
 - The user requested explicit provenance per requirement. Root `REQUIREMENTS.md` will distinguish a hard compatibility floor from a tested CI point and a build-only toolchain target, and name each requirement's technical cause, repository witness, and the change required to alter it.
 - Verification planned: unit tests for version parsing/capability construction and dialect classification; an actual connection-path witness; a CI-only Python DBAPI build linked to the SQLite 3.35.5 amalgamation, followed by the full backend integration suite. No application requirement will be added for pysqlite3; it is a test harness only.
 - No application or migration file has been changed yet at this log entry.
+
+
+### 2026-12-25 — implementation checkpoint: contracts, requirements, CI
+
+- Implemented `SQLiteVersion`, `SupportedSQLiteRuntime`, the single `MINIMUM_SQLITE_RUNTIME_VERSION = 3.35.0`, typed failure classes, and a closed `SupportedDatabaseDialect` in `backend/core/database.py`.
+- The shared engine factory rejects undeclared dialects before creating an engine. The SQLite connect hook asks the specific DBAPI connection for `SELECT sqlite_version()` and validates it before PRAGMAs, DDL, migrations, or application SQL. Both application and Alembic engines go through the same gate; PostgreSQL does not.
+- Added pure tests for strict version parsing, numeric ordering, exact floor behavior, runtime capability construction, DBAPI capability probing, dialect classification, and early MySQL URI refusal. Extended the integration connection-policy tests to inspect the actual SQLite connection version.
+- Added `backend/scripts/check_database_runtime.py`; it reports the live connection's runtime (SQLite with minimum, or PostgreSQL's actual server version without inventing a server minimum).
+- Corrected the 0002 `CURRENT_TIMESTAMP` / `ADD COLUMN` comments and the 0004 window-function / batch-nullability rationale. No migration SQL or stored migration history was changed.
+- Created root `REQUIREMENTS.md` with explicit provenance for SQLite, PostgreSQL, Python and Node requirements, distinguishing hard floor, CI witness, observed version, and build-only toolchain. Added README links; corrected backend README's PostgreSQL URI from undeclared `asyncpg` to installed `psycopg`.
+- Extended backend CI with a live runtime diagnostic and a minimum-line job that builds a test-only DB-API driver statically linked to SQLite 3.35.5 from hash-verified source, then runs the full backend suite. The test driver is not added to application requirements.
+- No local tests were run: this session could edit via GitHub API but had no checked-out working tree or local dependency environment. CI evidence is pending.
+- The root requirements file and this worklog are new documentation graph nodes. Registration in `tools/doc-graph/generate.mjs`, `docs/doc-graph.json`, and the generated index is the remaining structural-doc step before PR creation.
+
+### Correction — SQLite 3.53 nullability support (2026-12-25)
+
+The initial investigation text correctly records that SQLite 3.53.0 added native `ALTER COLUMN SET/DROP NOT NULL`; the prior pre-amendment worklog claim that SQLite has no such operation is stale. Batch operations remain for the declared 3.35.0–3.52.x supported range. This correction does not change migration behavior.
