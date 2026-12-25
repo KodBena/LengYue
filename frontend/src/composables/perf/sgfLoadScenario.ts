@@ -163,9 +163,13 @@ class BrowserSgfLoadObserver implements SgfLoadObserver {
   }
 
   report(): Readonly<Record<SgfLoadPhase, BrowserPhaseReport>> {
-    return Object.fromEntries(SGF_LOAD_PHASES.map(phase => {
+    const reports: Record<SgfLoadPhase, BrowserPhaseReport> = {} as Record<
+      SgfLoadPhase,
+      BrowserPhaseReport
+    >;
+    for (const phase of SGF_LOAD_PHASES) {
       const samples = this.samples.get(phase) ?? [];
-      return [phase, {
+      reports[phase] = {
         status: samples.length > 0 ? 'measured' : 'not-observed',
         samples,
         medianMs: percentile(samples.map(sample => sample.durationMs), 0.5),
@@ -176,8 +180,9 @@ class BrowserSgfLoadObserver implements SgfLoadObserver {
           ),
           0.5,
         ),
-      }];
-    })) as Readonly<Record<SgfLoadPhase, BrowserPhaseReport>>;
+      };
+    }
+    return reports;
   }
 }
 
@@ -243,20 +248,26 @@ async function runOne(
   }
 }
 
-function summaryForRuns(runs: readonly SgfLoadBrowserRun[]):
-  Readonly<Record<SgfLoadPhase, SgfLoadPhaseSummary>> {
-  return Object.fromEntries(SGF_LOAD_PHASES.map(phase => {
+function summaryForRuns(
+  runs: readonly SgfLoadBrowserRun[],
+): Readonly<Record<SgfLoadPhase, SgfLoadPhaseSummary>> {
+  const summaries: Record<SgfLoadPhase, SgfLoadPhaseSummary> = {} as Record<
+    SgfLoadPhase,
+    SgfLoadPhaseSummary
+  >;
+  for (const phase of SGF_LOAD_PHASES) {
     const repetitionSamplesMs = runs.flatMap(run => {
       const value = run.phases[phase].medianMs;
       return value === null ? [] : [value];
     });
-    return [phase, {
+    summaries[phase] = {
       status: repetitionSamplesMs.length > 0 ? 'measured' : 'not-observed',
       repetitionSamplesMs,
       medianMs: percentile(repetitionSamplesMs, 0.5),
       p90Ms: percentile(repetitionSamplesMs, 0.9),
-    }];
-  })) as Readonly<Record<SgfLoadPhase, SgfLoadPhaseSummary>>;
+    };
+  }
+  return summaries;
 }
 
 export async function runSgfLoadBrowserBenchmark(

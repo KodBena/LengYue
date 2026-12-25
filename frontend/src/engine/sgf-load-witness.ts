@@ -104,8 +104,8 @@ export function getSgfGraphWitness(
   while (mainLineNode) {
     mainLineNodeCount += 1;
     if (mainLineNode.move) mainLineMoveCount += 1;
-    const nextId = mainLineNode.children[0];
-    mainLineNode = nextId ? board.nodes[nextId] : undefined;
+    const nextId: NodeId | undefined = mainLineNode.children[0];
+    mainLineNode = nextId === undefined ? undefined : board.nodes[nextId];
   }
 
   const fanOutDistribution = Object.fromEntries(
