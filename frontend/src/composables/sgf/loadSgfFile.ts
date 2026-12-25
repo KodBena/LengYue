@@ -13,7 +13,7 @@ import { getActiveVariationPath } from '../../engine/util';
 import { navigateTo } from '../../engine/navigator';
 import { parseAndLoadSgf } from '../../engine/sgf-load';
 import { measureSgfLoadPhase, type SgfLoadObserver } from '../../engine/sgf-load-observer';
-import { registerSgfLoadObserver } from './sgfLoadObserverRegistry';
+import { registerSgfLoadObserver, unregisterSgfLoadObserver } from './sgfLoadObserverRegistry';
 import type { BoardState } from '../../types';
 
 export interface SgfFileLoadResult {

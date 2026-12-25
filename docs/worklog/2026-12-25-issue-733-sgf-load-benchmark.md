@@ -69,7 +69,7 @@ npm run perf:sgf-load:browser -- --fixture mainline-control \
   --warmups 2 --repetitions 5 --node-report .benchmarks/sgf-load/node-benchmark.json
 ```
 
-The Node runner recursively discovers `.sgf` files, sorts their relative paths deterministically, and processes one file at a time. An invalid root or a root containing no SGF files fails explicitly. Warm-up samples remain separate from the measured repetitions, with their own phase summaries. Each measured phase reports raw samples, median, p90, and heap/RSS deltas; the report also records Node/V8 versions and absolute process-memory snapshots.
+The Node runner accepts either a root directory (recursively discovering `.sgf` files and sorting relative paths deterministically) or one explicit `.sgf` file path. It processes one file at a time. An invalid root or a root containing no SGF files fails explicitly. Warm-up samples remain separate from the measured repetitions, with their own phase summaries. Each measured phase reports raw samples, median, p90, and heap/RSS deltas; the report also records Node/V8 versions and absolute process-memory snapshots.
 
 A separate V8 heap-sampling pass records allocation hot frames with function, URL, and source line. This pass is excluded from timed repetitions. The browser driver records CPU and allocation hot frames through CDP. When the Node report exists (or is supplied with `--node-report`), it compares the matching fixture's source byte count and complete graph witness with the browser run and fails on any mismatch; this establishes that the two runtimes loaded the same structural workload.
 

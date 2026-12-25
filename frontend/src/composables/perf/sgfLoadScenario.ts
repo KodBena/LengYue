@@ -44,20 +44,22 @@ export interface SgfLoadBrowserRun {
   readonly memoryAfter: number | null;
 }
 
+export interface SgfLoadPhaseSummary {
+  readonly status: 'measured' | 'not-observed';
+  readonly repetitionSamplesMs: readonly number[];
+  readonly medianMs: number | null;
+  readonly p90Ms: number | null;
+}
+
 export interface SgfLoadBrowserReport {
   readonly schemaVersion: 1;
   readonly fixture: SgfLoadFixtureId;
   readonly warmupCount: number;
   readonly repetitionCount: number;
   readonly warmups: readonly SgfLoadBrowserRun[];
-  readonly warmupSummary: Readonly<Record<SgfLoadPhase, SgfLoadBrowserReport['summary'][SgfLoadPhase]>>;
+  readonly warmupSummary: Readonly<Record<SgfLoadPhase, SgfLoadPhaseSummary>>;
   readonly measuredRuns: readonly SgfLoadBrowserRun[];
-  readonly summary: Readonly<Record<SgfLoadPhase, {
-    readonly status: 'measured' | 'not-observed';
-    readonly repetitionSamplesMs: readonly number[];
-    readonly medianMs: number | null;
-    readonly p90Ms: number | null;
-  }>>;
+  readonly summary: Readonly<Record<SgfLoadPhase, SgfLoadPhaseSummary>>;
   readonly environment: {
     readonly userAgent: string;
     readonly platform: string;
@@ -241,7 +243,7 @@ async function runOne(
 }
 
 function summaryForRuns(runs: readonly SgfLoadBrowserRun[]):
-  Readonly<Record<SgfLoadPhase, SgfLoadBrowserReport['summary'][SgfLoadPhase]>> {
+  Readonly<Record<SgfLoadPhase, SgfLoadPhaseSummary>> {
   return Object.fromEntries(SGF_LOAD_PHASES.map(phase => {
     const repetitionSamplesMs = runs.flatMap(run => {
       const value = run.phases[phase].medianMs;
@@ -253,7 +255,7 @@ function summaryForRuns(runs: readonly SgfLoadBrowserRun[]):
       medianMs: percentile(repetitionSamplesMs, 0.5),
       p90Ms: percentile(repetitionSamplesMs, 0.9),
     }];
-  })) as Readonly<Record<SgfLoadPhase, SgfLoadBrowserReport['summary'][SgfLoadPhase]>>;
+  })) as Readonly<Record<SgfLoadPhase, SgfLoadPhaseSummary>>;
 }
 
 export async function runSgfLoadBrowserBenchmark(

@@ -57,8 +57,17 @@ const outputPath = resolve(process.cwd(), option(
 
 async function discoverSgfFiles(root) {
   const rootStat = await stat(root).catch(() => null);
-  if (!rootStat || !rootStat.isDirectory()) {
-    throw new Error(`Fixture root is not an accessible directory: ${root}`);
+  if (!rootStat) {
+    throw new Error(`Fixture path is not accessible: ${root}`);
+  }
+  if (rootStat.isFile()) {
+    if (extname(root).toLowerCase() !== '.sgf') {
+      throw new Error(`Explicit fixture path must name an .sgf file: ${root}`);
+    }
+    return { sourceRoot: dirname(root), files: [root] };
+  }
+  if (!rootStat.isDirectory()) {
+    throw new Error(`Fixture path is neither a directory nor a regular file: ${root}`);
   }
   const found = [];
   async function visit(directory) {
@@ -79,7 +88,7 @@ async function discoverSgfFiles(root) {
     return a < b ? -1 : a > b ? 1 : 0;
   });
   if (found.length === 0) throw new Error(`No .sgf fixtures found recursively under ${root}`);
-  return found;
+  return { sourceRoot: root, files: found };
 }
 
 function memorySnapshot() {
@@ -273,7 +282,7 @@ const browserOnlyPhases = [
 
 let vite;
 try {
-  const files = await discoverSgfFiles(fixtureRoot);
+  const { sourceRoot, files } = await discoverSgfFiles(fixtureRoot);
   vite = await createServer({
     root: frontendRoot,
     configFile: resolve(frontendRoot, 'vite.config.ts'),
@@ -290,7 +299,7 @@ try {
 
   const reports = [];
   for (const filePath of files) {
-    const relativePath = relative(fixtureRoot, filePath).split(sep).join('/');
+    const relativePath = relative(sourceRoot, filePath).split(sep).join('/');
     console.log(`[sgf-load] ${relativePath}`);
 
     const warmups = [];

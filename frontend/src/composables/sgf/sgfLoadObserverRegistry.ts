@@ -24,6 +24,7 @@ export function registerSgfLoadObserver(
 }
 
 export function getSgfLoadObserver(boardId: BoardId): SgfLoadObserver | undefined {
+  if (!import.meta.env.DEV) return undefined;
   return observers.get(boardId);
 }
 
