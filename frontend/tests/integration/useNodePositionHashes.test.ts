@@ -143,6 +143,24 @@ describe('useNodePositionHashes — debounce / coalesce', () => {
     expect(fakeBackendService.hashPositionsBatch).not.toHaveBeenCalled();
   });
 
+  it('does not sample performance time when no SGF observer is registered', async () => {
+    const board = createInitialBoard();
+    fakeBackendService.hashPositionsBatch.mockResolvedValue([HASH_ROOT]);
+
+    const now = vi.spyOn(performance, 'now');
+    try {
+      const { requestHashFill } = useNodePositionHashes();
+      requestHashFill([board.rootNodeId], board);
+      await vi.advanceTimersByTimeAsync(150);
+      await flushPromises();
+
+      expect(fakeBackendService.hashPositionsBatch).toHaveBeenCalledTimes(1);
+      expect(now).not.toHaveBeenCalled();
+    } finally {
+      now.mockRestore();
+    }
+  });
+
   it('reports debounce and flush separately while preserving the combined duration', async () => {
     const board = createInitialBoard();
     fakeBackendService.hashPositionsBatch.mockResolvedValue([HASH_ROOT]);
