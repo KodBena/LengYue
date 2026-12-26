@@ -181,13 +181,6 @@ const { open, toggle: toggleMenu } = useDismissiblePopover({ outsideClick: false
         title="Run repeated expansion/collapse of the same high-fan-out variation fork and verify rendered layout witnesses."
         @click="runIssue734Scenario('tree-expand-collapse')"
       >{{ issue734RunState === 'running' ? 'tree benchmark (running)' : 'tree benchmark' }}</button>
-      <output
-        v-if="issue734RunState !== 'idle'"
-        class="issue734-status"
-        data-testid="issue734-benchmark-status"
-        :data-state="issue734RunState"
-        aria-live="polite"
-      >{{ issue734RunMessage }}</output>
       <button
         type="button"
         class="debug-item"
@@ -196,6 +189,13 @@ const { open, toggle: toggleMenu } = useDismissiblePopover({ outsideClick: false
         @click="jankTest.toggle()"
       >{{ jankTest.isRunning.value ? 'jank test (stop)' : 'jank test' }}</button>
     </div>
+    <output
+      v-if="issue734RunState !== 'idle'"
+      class="issue734-status"
+      data-testid="issue734-benchmark-status"
+      :data-state="issue734RunState"
+      aria-live="polite"
+    >{{ issue734RunMessage }}</output>
   </div>
 </template>
 
