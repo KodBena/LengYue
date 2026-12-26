@@ -128,7 +128,8 @@ try {
       .map(nodeId => path.indexOf(nodeId));
     if (
       resultingCursorPathIndices.some(index => index < 0) ||
-      resultingCursorPathIndices.length !== path.length
+      resultingCursorPathIndices.length !== path.length ||
+      resultingCursorPathIndices.some((index, cursorIndex) => index !== cursorIndex)
     ) {
       throw new Error('Pure navigation baseline did not produce the expected root-to-leaf cursor path.');
     }
