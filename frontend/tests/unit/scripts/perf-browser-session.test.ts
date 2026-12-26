@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * tests/unit/scripts/perf-browser-session.test.ts
  *
@@ -6,6 +7,7 @@
  *
  * License: Public Domain (The Unlicense)
  */
+
 // @vitest-environment node
 import type { BrowserContext } from 'playwright-core';
 import { readFile } from 'node:fs/promises';
