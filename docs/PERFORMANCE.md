@@ -14,7 +14,7 @@ not be conflated:
 | Browser runtime trace | SPA work while a controlled scenario runs in Chromium | `frontend/scripts/perf-capture.mjs` and `perf-trace-parse.mjs` |
 | Retained heap | Whether repeated scenario execution leaves objects retained after GC | `frontend/scripts/perf-heap.mjs` |
 | Test-suite diagnostics | Time and worker/lifecycle costs of running the configured Vitest suite | `npm run perf:test-suite` |
-| Manual browser profiling | Per-component and per-frame work in a manually recorded Firefox profile | `frontend/scripts/perf-capture-firefox.mjs` + Firefox DevTools Performance |
+| Firefox native profile capture | In-SPA #734 workload plus Gecko startup/shutdown profiler JSON | `frontend/scripts/perf-capture-firefox.mjs` |
 
 The browser runtime trace is the primary workflow for interactive SPA
 performance. The Vitest runner is useful for test-suite execution cost; it is

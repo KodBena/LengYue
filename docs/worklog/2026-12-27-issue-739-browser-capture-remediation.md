@@ -108,3 +108,13 @@ and the sidecar is written only after process shutdown and file inspection.
   registry, and DEBUG status instrumentation sites and states the production
   bundle proof still required. No zero-overhead or bundle-elimination claim
   is made before inspecting the generated artifact.
+
+
+### 2026-12-27 — capture completion is fail-closed
+
+- The Chromium runner evaluates the aggregate capture result after the
+  browser/context owner is closed. A trace, isolation, scenario, finalization,
+  or sidecar failure cannot leave a zero exit status merely because the
+  primary scenario promise resolved.
+- The capture-tool summary now names the automated Gecko export path rather
+  than the retired manual Firefox DevTools recording.
