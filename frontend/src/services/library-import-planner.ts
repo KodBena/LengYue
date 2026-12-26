@@ -82,6 +82,7 @@ function estimateItemRequestBytes(
 export type LibraryImportSourceAdmission =
   | {
       readonly kind: 'admitted';
+      readonly sourceSizeBytes: number;
       readonly sourcePath: string | null;
       readonly itemRequestBytes: number;
       readonly estimatedRequestBytes: number;
@@ -89,11 +90,13 @@ export type LibraryImportSourceAdmission =
   | {
       readonly kind: 'rejected';
       readonly reason: 'invalid-source-path';
+      readonly sourceSizeBytes: number;
       readonly message: string;
     }
   | {
       readonly kind: 'rejected';
       readonly reason: 'request-byte-budget';
+      readonly sourceSizeBytes: number;
       readonly message: string;
       readonly estimatedRequestBytes: number;
       readonly maxRequestBodyBytes: number;
@@ -106,13 +109,12 @@ export type LibraryImportSourceAdmission =
  * admission.
  */
 export function classifyLibraryImportSourceAdmission(
-  sourceSizeBytes: number,
   source: LibraryImportSource,
   budget: LibraryImportBudget,
 ): LibraryImportSourceAdmission {
-  if (!Number.isSafeInteger(sourceSizeBytes) || sourceSizeBytes < 0) {
-    throw new RangeError('Library import source size must be a non-negative safe integer.');
-  }
+  // Derive byte size from the same File handle whose metadata is classified;
+  // callers cannot supply a size that disagrees with that handle.
+  const sourceSizeBytes = assertSourceContract(source);
 
   let sourcePath: string | null;
   try {
@@ -121,6 +123,7 @@ export function classifyLibraryImportSourceAdmission(
     return {
       kind: 'rejected',
       reason: 'invalid-source-path',
+      sourceSizeBytes,
       message: errorToMessage(error),
     };
   }
@@ -131,6 +134,7 @@ export function classifyLibraryImportSourceAdmission(
     return {
       kind: 'rejected',
       reason: 'request-byte-budget',
+      sourceSizeBytes,
       message: 'File cannot fit within the serialized import request byte budget of ' +
         budget.maxRequestBodyBytes + ' bytes.',
       estimatedRequestBytes,
@@ -140,6 +144,7 @@ export function classifyLibraryImportSourceAdmission(
 
   return {
     kind: 'admitted',
+    sourceSizeBytes,
     sourcePath,
     itemRequestBytes,
     estimatedRequestBytes,
@@ -155,11 +160,10 @@ export function* planLibraryImportBatches(
   let currentRequestBytes = requestEnvelopeBytes();
 
   for (const source of sources) {
-    // The source's File handle is the typed input contract. A violated
-    // handle contract is refused here; optional path metadata is separately
-    // translated into this file's RejectedSource below.
-    const sourceSizeBytes = assertSourceContract(source);
-    const admission = classifyLibraryImportSourceAdmission(sourceSizeBytes, source, budget);
+    // The source's File handle is the typed input contract. The classifier
+    // validates it and derives size from that same handle; optional path
+    // metadata is translated into this file's RejectedSource below.
+    const admission = classifyLibraryImportSourceAdmission(source, budget);
     if (admission.kind === 'rejected') {
       // Invalid source metadata and an unfit singleton are file-local
       // admission failures. Flush earlier accepted sources first so order is
@@ -182,6 +186,7 @@ export function* planLibraryImportBatches(
       };
       continue;
     }
+    const sourceSizeBytes = admission.sourceSizeBytes;
     const itemBytes = admission.itemRequestBytes;
 
     const nextSourceBytes = currentSourceBytes + sourceSizeBytes;

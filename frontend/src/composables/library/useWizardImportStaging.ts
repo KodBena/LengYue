@@ -80,7 +80,6 @@ export function useWizardImportStaging(): WizardImportStaging {
       omittedPreviewCount: staged.length - preview.length,
       requestBudgetRejectedFileCount: staged.filter(source => {
         const admission = classifyLibraryImportSourceAdmission(
-          source.file.size,
           source,
           LIBRARY_IMPORT_BUDGET,
         );
