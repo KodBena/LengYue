@@ -172,3 +172,18 @@ and the sidecar is written only after process shutdown and file inspection.
 - Operational lapse: this test file was not parsed/executed before the branch
   update. Hosted Vitest caught the error before test collection; corrected the
   literal and will rerun the suite.
+
+### 2026-12-27 — split independent #734 scenario owners
+
+- ADR-0007's file budget was triggered by the substantive change to the original
+  1,000-line `keyboardTreeInteraction.ts`. ADR-0012 P3 also rejects one object
+  owning two orthogonal workload axes. The module combined keyboard input and
+  rendered tree expansion, with only fixture/timing infrastructure genuinely
+  shared.
+- Split it into shared fixture/timing/lease support, a keyboard dispatch pass,
+  keyboard scenario orchestration, tree expansion orchestration, and DOM
+  screen-witness geometry. The original module remains a narrow compatibility
+  barrel so the scenario registry and existing test imports preserve their
+  contract.
+- No workload behavior was changed by this extraction; both scenarios still
+  consume the same variation-rich fixture and existing scenario registry.
