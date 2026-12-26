@@ -263,6 +263,9 @@ try {
     if (isolationFailure !== null) throw new Error(isolationFailure);
   }
   console.log(`[perf-capture] analyze: node scripts/perf-trace-parse.mjs ${outPath}`);
+} catch (error) {
+  issue734CaptureFailure = error instanceof Error ? error.message : String(error);
+  throw error;
 } finally {
   // Terminate any in-flight query before tearing down: disconnect implicitly
   // terminates every query on the WS, so a heavy range analysis (e.g. 1000
@@ -302,7 +305,4 @@ try {
   } finally {
     await browser.close();
   }
-} catch (error) {
-  issue734CaptureFailure = error instanceof Error ? error.message : String(error);
-  throw error;
 }
