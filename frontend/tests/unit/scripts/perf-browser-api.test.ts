@@ -175,6 +175,7 @@ describe('issue 734 isolated API policy', () => {
     expect(source).toContain("context.routeWebSocket('**/*'");
     expect(source).toContain("if (method === 'OPTIONS')");
     expect(source).toContain('access-control-allow-origin');
+    expect(source).toContain('CORS preflight for an unmodelled API method/route was refused');
     expect(source).toContain("await context.route('**/*'");
     expect(source).toContain('socket.connectToServer()');
     expect(source).toContain("socket.close({");
