@@ -297,8 +297,9 @@ describe('useSetupWizard — staged SGF import is atomic with the wizard', () =>
     expect(mockImport).toHaveBeenCalledTimes(1);
     const sources = mockImport.mock.calls[0][0];
     expect(sources.map(source => source.file.name)).toEqual(['a.sgf']);
-    expect(sources[0].file.webkitRelativePath).toBe('');
+    expect(sources[0].file.webkitRelativePath ?? null).toBeNull();
     expect(await sources[0].file.text()).toBe('(;FF[4])');
+    expect(wizard.importStaging.plan.value).toEqual([]);
   });
 
   it('an empty plan never calls libraryService.importGames, even on finish()', async () => {
@@ -336,6 +337,7 @@ describe('useSetupWizard — staged SGF import is atomic with the wizard', () =>
     expect(store.profile.settings.onboarding.completed).toBe(true);
     const errorMsg = store.engine.messages.find(m => m.type === 'error' && m.text.includes('network down'));
     expect(errorMsg).toBeDefined();
+    expect(wizard.importStaging.plan.value).toEqual([]);
   });
 
   // Re-entrancy guard (fresh-context review finding): a double-click

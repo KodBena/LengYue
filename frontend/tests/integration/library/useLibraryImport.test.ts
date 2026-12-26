@@ -205,7 +205,7 @@ describe('useLibraryImport — file filtering', () => {
     expect(mockImport).toHaveBeenCalledTimes(1);
     const sources = mockImport.mock.calls[0][0];
     expect(await Promise.all(sources.map(source => source.file.text()))).toEqual(['PGN sample']);
-    expect(sources[0].file.webkitRelativePath).toBe('root/nested/accepted.pgn');
+    expect(sources[0].file.webkitRelativePath ?? null).toBe('root/nested/accepted.pgn');
   });
 
   it('no-ops on empty/all-filtered input — no service call', async () => {
@@ -225,8 +225,8 @@ describe('useLibraryImport — sourcePath capture', () => {
       makeFile('y.sgf', '(;FF[4])'),  // no relPath
     ]);
     const sources = mockImport.mock.calls[0][0];
-    expect(sources[0].file.webkitRelativePath).toBe('sgf_db/1996/x.sgf');
-    expect(sources[1].file.webkitRelativePath).toBe('');
+    expect(sources[0].file.webkitRelativePath ?? null).toBe('sgf_db/1996/x.sgf');
+    expect(sources[1].file.webkitRelativePath ?? null).toBeNull();
     expect(await Promise.all(sources.map(source => source.file.text()))).toEqual([
       '(;FF[4])',
       '(;FF[4])',

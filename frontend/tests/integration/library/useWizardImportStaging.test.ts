@@ -134,8 +134,8 @@ describe('useWizardImportStaging — sourcePath capture', () => {
       makeFile('x.sgf', '(;FF[4])', 'sgf_db/1996/x.sgf'),
       makeFile('y.sgf', '(;FF[4])'),
     ]);
-    expect(s.plan.value[0].file.webkitRelativePath).toBe('sgf_db/1996/x.sgf');
-    expect(s.plan.value[1].file.webkitRelativePath).toBe('');
+    expect(s.plan.value[0].file.webkitRelativePath ?? null).toBe('sgf_db/1996/x.sgf');
+    expect(s.plan.value[1].file.webkitRelativePath ?? null).toBeNull();
   });
 });
 
@@ -158,7 +158,7 @@ describe('useWizardImportStaging — commit() is the sole imperative-shell verb'
     expect(mockImport).toHaveBeenCalledTimes(1);
     const sources = mockImport.mock.calls[0][0];
     expect(sources.map(source => source.file.name)).toEqual(['a.sgf', 'b.sgf']);
-    expect(sources.map(source => source.file.webkitRelativePath)).toEqual(['', '']);
+    expect(sources.map(source => source.file.webkitRelativePath ?? null)).toEqual([null, null]);
     expect(await Promise.all(sources.map(source => source.file.text()))).toEqual([
       '(;FF[4])',
       '(;FF[4])',
