@@ -61,6 +61,9 @@ frontend/src/
 │   └── css/
 │       └── shared-chrome.css          [B1]  Shared chrome classes consumed across SFCs (settings disclosures, deck selector, SR-tab inputs, dark-input family, small toolbar buttons) — relocated 2026-06-11 from App.vue's unscoped style block so style ownership is explicit. (theme.css / style.css / palettes.css are substrate sheets predating this map's css coverage; rows accrue on touch per the normal cadence.)
 │
+├── benchmarks/                             Browser-only workloads served by Vite; TypeScript checked so benchmark consumers remain aligned with production contracts.
+│   └── sgf-import-browser-scenario.ts [B3]  Browser-executed SGF import stress witness for scripts/sgf-load-browser.mjs; verifies Library/wizard import, cancellation, and the 100-item staged-view DOM bound.
+│
 ├── components/                              Vue SFCs. Thin renderers, minimum wiring to composables.
 │   ├── CardMetadataPanel.vue          [B1]  Shared card metadata editor (tags / suspension); domain-specific fields are supplied via its named slot.
 │   ├── GoCardMetadataFields.vue       [B3]  Go/SRS-specific move-count, gamma, visits, analysis-config and reset-prior editor.
