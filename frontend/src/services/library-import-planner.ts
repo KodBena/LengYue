@@ -9,7 +9,7 @@
  */
 
 import type { LibraryImportSource } from '../types';
-import { LIBRARY_IMPORT_BUDGET, type LibraryImportBudget } from './library-import-budget';
+import type { LibraryImportBudget } from './library-import-budget';
 
 export interface PlannedBatch {
   readonly kind: 'batch';
@@ -69,6 +69,9 @@ function assertSourceContract(source: LibraryImportSource): number {
   }
   if (typeof source.file.text !== 'function') {
     throw new TypeError('LibraryImportSource.file.text must be callable.');
+  }
+  if (typeof source.file.webkitRelativePath !== 'string') {
+    throw new TypeError('LibraryImportSource.file.webkitRelativePath must be a string.');
   }
   const sizeBytes = source.file.size;
   if (!Number.isSafeInteger(sizeBytes) || sizeBytes < 0) {
