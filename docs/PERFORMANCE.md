@@ -597,7 +597,7 @@ Start the Vite dev server in another terminal. Then run one scenario at a time:
 
 ~~~sh
 npm run perf:capture:firefox -- keyboard-autorepeat --warmups 1 --repetitions 5
-npm run perf:capture:firefox -- tree-expand-collapse --expansion-cycles 10 \\
+npm run perf:capture:firefox -- tree-expand-collapse --expansion-cycles 10 \
   --warmups 1 --repetitions 5
 ~~~
 
@@ -628,6 +628,7 @@ bootstrap or the scenario fails before completion. Firefox's user-timing,
 JavaScript, GC, style/layout, paint, and frame tracks can then be compared
 against the equivalent Chromium trace; compare the recorded environment and
 structural witnesses before attributing a difference to the browser engine.
+
 ## Comparing captures and making claims
 
 Follow ADR-0009 and the normalization protocol rather than comparing raw
