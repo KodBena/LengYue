@@ -11,7 +11,7 @@
  * Usage (from frontend/):
  *   node scripts/keyboard-tree-baseline.mjs
  *     [--fixture public/performance/sgf-load/fixtures/shared/variation-rich.sgf]
- *     [--warmups 1] [--repetitions 5] [--cycles 10]
+ *     [--navigation-steps N] [--warmups 1] [--repetitions 5] [--cycles 10]
  *     [--json-out .benchmarks/keyboard-tree/node-baseline.json]
  *
  * License: Public Domain (The Unlicense)
@@ -71,6 +71,11 @@ const fixturePath = resolve(process.cwd(), option(
 const warmupCount = integerOption('warmups', 1, 0);
 const repetitionCount = integerOption('repetitions', 5, 5);
 const cycles = integerOption('cycles', 10, 1);
+const requestedNavigationSteps = integerOption(
+  'navigation-steps',
+  Number.MAX_SAFE_INTEGER,
+  0,
+);
 const outputPath = resolve(process.cwd(), option(
   'json-out',
   '.benchmarks/keyboard-tree/node-baseline.json',
@@ -114,28 +119,36 @@ try {
     const path = getActiveVariationPath(board);
     if (path.length < 2) throw new Error('Issue #734 fixture has no navigable mainline.');
 
-    const expectedNavigationSteps = path.length - 1;
+    const availableNavigationSteps = path.length - 1;
+    const navigationSteps = requestedNavigationSteps === Number.MAX_SAFE_INTEGER
+      ? availableNavigationSteps
+      : requestedNavigationSteps;
+    if (navigationSteps > availableNavigationSteps) {
+      throw new RangeError(
+        `--navigation-steps (${navigationSteps}) exceeds the fixture mainline (${availableNavigationSteps}).`,
+      );
+    }
     navigateTo(board, path[0]);
     const navigationStepDurationsMs = [];
     const navigationStartedAt = performance.now();
-    for (let step = 0; step < expectedNavigationSteps; step += 1) {
+    for (let step = 0; step < navigationSteps; step += 1) {
       const stepStartedAt = performance.now();
       navigateNext(board);
       navigationStepDurationsMs.push(performance.now() - stepStartedAt);
     }
     const navigationMs = performance.now() - navigationStartedAt;
-    const finalCursorMatchesLeaf = board.currentNodeId === path[path.length - 1];
+    const finalCursorMatchesExpectedPath = board.currentNodeId === path[navigationSteps];
     const resultingCursorPathIndices = getPath(board.nodes, board.currentNodeId)
       .map(nodeId => path.indexOf(nodeId));
     if (
       resultingCursorPathIndices.some(index => index < 0) ||
-      resultingCursorPathIndices.length !== path.length ||
+      resultingCursorPathIndices.length !== navigationSteps + 1 ||
       resultingCursorPathIndices.some((index, cursorIndex) => index !== cursorIndex)
     ) {
       throw new Error('Pure navigation baseline did not produce the expected root-to-leaf cursor path.');
     }
-    if (!finalCursorMatchesLeaf) {
-      throw new Error('Pure navigation baseline did not reach the active mainline leaf.');
+    if (!finalCursorMatchesExpectedPath) {
+      throw new Error('Pure navigation baseline did not reach the requested active-mainline prefix.');
     }
 
     // Expansion starts at the root, so a collapse cannot relocate the cursor
@@ -222,11 +235,12 @@ try {
       fixtureLoadMs,
       graphWitness,
       mainlineNodeCount: path.length,
-      expectedNavigationSteps,
+      availableNavigationSteps,
+      navigationSteps,
       navigationMs,
       navigationStepDurationsMs,
       resultingCursorPathIndices,
-      finalCursorMatchesLeaf,
+      finalCursorMatchesExpectedPath,
       forkId,
       forkChildCount: fork.children.length,
       variationChildCount: fork.children.length - 1,
@@ -261,7 +275,7 @@ try {
       run.collapsedWitness.layoutChecksum !== reference.collapsedWitness.layoutChecksum ||
       run.expandedWitness.layoutChecksum !== reference.expandedWitness.layoutChecksum ||
       run.forkChildCount !== reference.forkChildCount ||
-      run.expectedNavigationSteps !== reference.expectedNavigationSteps
+      run.navigationSteps !== reference.navigationSteps
     ) {
       throw new Error('Pure Node structural witness changed between measured repetitions.');
     }
@@ -290,14 +304,15 @@ try {
       frontendGitStatus: gitObservation(['status', '--porcelain=v2', '--', 'frontend']),
     },
     comparability: {
-      navigation: 'production navigateNext operations over the same active mainline; excludes keyboard dispatch and Vue/browser work',
+      navigation: 'exactly navigationSteps production navigateNext operations over the same active-mainline prefix; pass the processed keyboard command count observed in the browser; excludes keyboard dispatch and Vue/browser work',
       expansion: 'production useTreeExpansion.toggle + filterToExpandedSubtree + computeLayout; excludes Vue rendering, DOM, style/layout, and paint',
       layoutWitness: 'NodeId-independent visible grid coordinates and edge/node counts',
     },
     structuralWitness: {
       graph: reference.graphWitness,
       mainlineNodeCount: reference.mainlineNodeCount,
-      navigationSteps: reference.expectedNavigationSteps,
+      availableNavigationSteps: reference.availableNavigationSteps,
+      navigationSteps: reference.navigationSteps,
       resultingCursorPathIndices: reference.resultingCursorPathIndices,
       forkId: reference.forkId,
       forkChildCount: reference.forkChildCount,
@@ -335,7 +350,7 @@ try {
   await writeFile(outputPath, JSON.stringify(report, null, 2) + '\n', 'utf8');
   console.log(
     `[perf:#734:node] nodes=${reference.graphWitness.engineNodeCount} ` +
-    `mainlineSteps=${reference.expectedNavigationSteps} ` +
+    `mainlineSteps=${reference.navigationSteps} ` +
     `forkChildren=${reference.forkChildCount} cycles=${cycles} ` +
     `checksum=${reference.graphWitness.structuralChecksum}`,
   );
