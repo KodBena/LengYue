@@ -247,9 +247,13 @@ reported because the production rAF coalescer may intentionally collapse
 multiple repeated keydowns into one navigation operation.
 
 The browser trace's scripting, GC, style/layout, paint, and frame tracks are
-the attribution evidence. Handler dispatch time alone does not measure work
-deferred into an animation-frame callback; LongTasks must not be relabelled as
-GC, and aggregate trace duration must not be presented as handler time. These
+the attribution evidence. Enable the Memory track in Firefox DevTools when
+available and preserve its allocation/heap observations alongside GC markers;
+in Chromium, retain the V8 CPU profile and use the existing heap capture path
+for allocation/retained-object evidence rather than inferring allocations from
+CPU samples. Handler dispatch time alone does not measure work deferred into
+an animation-frame callback; LongTasks must not be relabelled as GC, and
+aggregate trace duration must not be presented as handler time. These
 scenarios are DEV-only and the production app does not ship their registry.
 
 #### #734 API and identity isolation
