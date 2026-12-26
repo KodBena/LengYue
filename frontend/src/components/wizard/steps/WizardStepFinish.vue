@@ -28,7 +28,7 @@
  * — is what keeps this step's description ("Everything is saved…")
  * honest for the one step whose effect genuinely hasn't happened yet.
  * `stagedImportCount` is passed in by `SetupWizardModal.vue`, sourced
- * from `wizard.importStaging.plan.value.length`.
+ * from `wizard.importStaging.view.value.totalFiles`.
  */
 import { computed } from 'vue';
 import { store } from '../../../store';
