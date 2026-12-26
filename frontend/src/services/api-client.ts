@@ -48,10 +48,9 @@ interface SerializedJsonBody {
 }
 
 function isSerializedJsonBody(value: unknown): value is SerializedJsonBody {
-  return typeof value === 'object' &&
-    value !== null &&
-    SERIALIZED_JSON_BODY in value &&
-    typeof value[SERIALIZED_JSON_BODY] === 'string';
+  if (typeof value !== 'object' || value === null) return false;
+  const descriptor = Object.getOwnPropertyDescriptor(value, SERIALIZED_JSON_BODY);
+  return descriptor !== undefined && typeof descriptor.value === 'string';
 }
 
 // Counts UTF-8 bytes without allocating a second body-sized Uint8Array.
@@ -131,6 +130,42 @@ export class ApiClient {
   private isReauthInFlight = false;
 
   /**
+   * Serializes a JSON request body once, enforces its exact UTF-8 byte
+   * budget before fetch, and passes the same serialized string through
+   * the normal request path (including the identity-honest 401 retry).
+   * This is a client-side construction ceiling, not a server pre-decode
+   * request-body guarantee.
+   */
+  public async requestJson<T>(
+    method: string,
+    path: string,
+    body: unknown,
+    maxBodyBytes: number,
+    onSerializedBodyBytes?: (byteLength: number) => void,
+    options?: { silentStatuses?: readonly number[] },
+  ): Promise<T> {
+    if (!Number.isSafeInteger(maxBodyBytes) || maxBodyBytes <= 0) {
+      throw new RangeError('maxBodyBytes must be a positive safe integer.');
+    }
+    const serialized = JSON.stringify(body);
+    if (typeof serialized !== 'string') {
+      throw new TypeError('JSON request body did not serialize to a string.');
+    }
+    const byteLength = utf8ByteLength(serialized);
+    onSerializedBodyBytes?.(byteLength);
+    if (byteLength > maxBodyBytes) {
+      throw new RangeError(
+        'Serialized JSON request exceeds its byte budget: ' +
+          byteLength + ' > ' + maxBodyBytes + '.',
+      );
+    }
+    const serializedBody: SerializedJsonBody = {
+      [SERIALIZED_JSON_BODY]: serialized,
+    };
+    return this.request<T>(method, path, serializedBody, options);
+  }
+
+  /**
    * Generic request wrapper that automatically injects the JWT.
    *
    * Error surfacing:
@@ -183,42 +218,6 @@ export class ApiClient {
    *     simply isn't there. The route's spec says "404 means no
    *     experiment"; treating that as an error is the bug.
    */
-  /**
-   * Serializes a JSON request body once, enforces its exact UTF-8 byte
-   * budget before fetch, and passes the same serialized string through
-   * the normal request path (including the identity-honest 401 retry).
-   * This is a client-side construction ceiling, not a server pre-decode
-   * request-body guarantee.
-   */
-  public async requestJson<T>(
-    method: string,
-    path: string,
-    body: unknown,
-    maxBodyBytes: number,
-    onSerializedBodyBytes?: (byteLength: number) => void,
-    options?: { silentStatuses?: readonly number[] },
-  ): Promise<T> {
-    if (!Number.isSafeInteger(maxBodyBytes) || maxBodyBytes <= 0) {
-      throw new RangeError('maxBodyBytes must be a positive safe integer.');
-    }
-    const serialized = JSON.stringify(body);
-    if (typeof serialized !== 'string') {
-      throw new TypeError('JSON request body did not serialize to a string.');
-    }
-    const byteLength = utf8ByteLength(serialized);
-    onSerializedBodyBytes?.(byteLength);
-    if (byteLength > maxBodyBytes) {
-      throw new RangeError(
-        'Serialized JSON request exceeds its byte budget: ' +
-          byteLength + ' > ' + maxBodyBytes + '.',
-      );
-    }
-    const serializedBody: SerializedJsonBody = {
-      [SERIALIZED_JSON_BODY]: serialized,
-    };
-    return this.request<T>(method, path, serializedBody, options);
-  }
-
   public async request<T>(
     method: string,
     path: string,
