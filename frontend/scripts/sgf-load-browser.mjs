@@ -137,7 +137,7 @@ try {
     : await chromium.launch(chromiumLaunchOptions(process.env.SGF_BENCH_CHROMIUM, !headed));
 
   // Critical isolation invariant: even when connected over CDP, never use
-  // browser.contexts()[0]. All benchmark requests/pages belong to this context.
+  // ambient browser contexts. All benchmark requests/pages belong to this context.
   context = await browser.newContext();
   page = await context.newPage();
 
