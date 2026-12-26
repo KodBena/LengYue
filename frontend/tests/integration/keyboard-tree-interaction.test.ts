@@ -10,8 +10,29 @@
  * License: Public Domain (The Unlicense)
  */
 import { readFile } from 'node:fs/promises';
+import { defineComponent } from 'vue';
+import { mount, type VueWrapper } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+vi.mock('../../src/services/analysis-service', async () => {
+  const { fakeAnalysisService } = await import('../fakes/analysis-service');
+  return { analysisService: fakeAnalysisService };
+});
+
+import { useUserIORegistry } from '../../src/composables/useUserIORegistry';
 import { resetWorkspace } from '../../src/store';
+import {
+  fakeAnalysisService,
+  resetFakeAnalysisService,
+} from '../fakes/analysis-service';
+
+const Harness = defineComponent({
+  setup() {
+    useUserIORegistry();
+    return () => null;
+  },
+});
+
+let wrapper: VueWrapper | null = null;
 import { runScenario } from '../../src/composables/perf/scenarioContext';
 import { createKeyboardAutorepeatScenario } from '../../src/composables/perf/keyboardTreeInteraction';
 
@@ -65,10 +86,15 @@ function isKeyboardSummaryEvidence(value: unknown): value is KeyboardSummaryEvid
 describe('#739 keyboard observer lifetime and independent workload evidence', () => {
   beforeEach(() => {
     resetWorkspace();
+    resetFakeAnalysisService();
+    wrapper = mount(Harness);
   });
 
   afterEach(() => {
+    wrapper?.unmount();
+    wrapper = null;
     vi.unstubAllGlobals();
+    vi.restoreAllMocks();
     resetWorkspace();
   });
 
