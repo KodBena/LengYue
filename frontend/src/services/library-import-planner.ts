@@ -8,6 +8,8 @@
  * License: Public Domain (The Unlicense)
  */
 
+import { errorToMessage } from '../lib/error-message';
+import { utf8ByteLength } from '../lib/utf8-byte-length';
 import type { LibraryImportSource } from '../types';
 import type { LibraryImportBudget } from './library-import-budget';
 
@@ -15,6 +17,8 @@ export interface PlannedBatch {
   readonly kind: 'batch';
   readonly sources: readonly LibraryImportSource[];
   readonly sourceBytes: number;
+  /** Conservative UTF-8 upper bound used for admission. */
+  readonly estimatedRequestBytes: number;
 }
 
 export interface RejectedSource {
@@ -27,29 +31,6 @@ export type PlannedWork = PlannedBatch | RejectedSource;
 
 const REQUEST_PREFIX = '{"games":[';
 const REQUEST_SUFFIX = ']}';
-
-function utf8ByteLength(value: string): number {
-  let bytes = 0;
-  for (let index = 0; index < value.length; index += 1) {
-    const code = value.charCodeAt(index);
-    if (code <= 0x7f) {
-      bytes += 1;
-    } else if (code <= 0x7ff) {
-      bytes += 2;
-    } else if (code >= 0xd800 && code <= 0xdbff) {
-      const next = value.charCodeAt(index + 1);
-      if (next >= 0xdc00 && next <= 0xdfff) {
-        bytes += 4;
-        index += 1;
-      } else {
-        bytes += 3;
-      }
-    } else {
-      bytes += 3;
-    }
-  }
-  return bytes;
-}
 
 function requestEnvelopeBytes(): number {
   return utf8ByteLength(REQUEST_PREFIX) + utf8ByteLength(REQUEST_SUFFIX);
@@ -104,7 +85,32 @@ export function* planLibraryImportBatches(
   let currentRequestBytes = requestEnvelopeBytes();
 
   for (const source of sources) {
-    const sourceSizeBytes = assertSourceContract(source);
+    let sourceSizeBytes: number;
+    let itemBytes: number;
+    try {
+      sourceSizeBytes = assertSourceContract(source);
+      itemBytes = estimateItemRequestBytes(source, sourceSizeBytes);
+    } catch (error) {
+      // A malformed source is one file's failure, not a failure of the
+      // whole ordered import plan. Flush earlier accepted sources first.
+      if (current.length > 0) {
+        yield {
+          kind: 'batch',
+          sources: current,
+          sourceBytes: currentSourceBytes,
+          estimatedRequestBytes: currentRequestBytes,
+        };
+        current = [];
+        currentSourceBytes = 0;
+        currentRequestBytes = requestEnvelopeBytes();
+      }
+      yield {
+        kind: 'rejected',
+        source,
+        message: errorToMessage(error),
+      };
+      continue;
+    }
 
     if (sourceSizeBytes > budget.maxSourceBytesPerBatch) {
       if (current.length > 0) {
@@ -112,6 +118,7 @@ export function* planLibraryImportBatches(
           kind: 'batch',
           sources: current,
           sourceBytes: currentSourceBytes,
+        estimatedRequestBytes: currentRequestBytes,
         };
         current = [];
         currentSourceBytes = 0;
@@ -126,13 +133,13 @@ export function* planLibraryImportBatches(
       continue;
     }
 
-    const itemBytes = estimateItemRequestBytes(source, sourceSizeBytes);
     if (requestEnvelopeBytes() + itemBytes > budget.maxRequestBodyBytes) {
       if (current.length > 0) {
         yield {
           kind: 'batch',
           sources: current,
           sourceBytes: currentSourceBytes,
+        estimatedRequestBytes: currentRequestBytes,
         };
         current = [];
         currentSourceBytes = 0;
@@ -161,6 +168,7 @@ export function* planLibraryImportBatches(
         kind: 'batch',
         sources: current,
         sourceBytes: currentSourceBytes,
+      estimatedRequestBytes: currentRequestBytes,
       };
       current = [];
       currentSourceBytes = 0;
@@ -177,6 +185,7 @@ export function* planLibraryImportBatches(
       kind: 'batch',
       sources: current,
       sourceBytes: currentSourceBytes,
+    estimatedRequestBytes: currentRequestBytes,
     };
   }
 }

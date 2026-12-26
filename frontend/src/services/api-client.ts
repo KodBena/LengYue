@@ -9,6 +9,7 @@
  */
 
 import { errorToMessage } from '../lib/error-message';
+import { utf8ByteLength } from '../lib/utf8-byte-length';
 import { ref, readonly } from 'vue';
 import { API_BASE_URL } from '../config/env';
 import { pushSystemMessage } from './system-message-sink';
@@ -51,26 +52,6 @@ function isSerializedJsonBody(value: unknown): value is SerializedJsonBody {
   if (typeof value !== 'object' || value === null) return false;
   const descriptor = Object.getOwnPropertyDescriptor(value, SERIALIZED_JSON_BODY);
   return descriptor !== undefined && typeof descriptor.value === 'string';
-}
-
-// Counts UTF-8 bytes without allocating a second body-sized Uint8Array.
-function utf8ByteLength(value: string): number {
-  let bytes = 0;
-  for (let index = 0; index < value.length; index += 1) {
-    const code = value.charCodeAt(index);
-    if (code <= 0x7f) bytes += 1;
-    else if (code <= 0x7ff) bytes += 2;
-    else if (code >= 0xd800 && code <= 0xdbff) {
-      const next = value.charCodeAt(index + 1);
-      if (next >= 0xdc00 && next <= 0xdfff) {
-        bytes += 4;
-        index += 1;
-      } else {
-        bytes += 3;
-      }
-    } else bytes += 3;
-  }
-  return bytes;
 }
 
 const TOKEN_KEY = 'auth_token';

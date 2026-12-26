@@ -271,6 +271,62 @@ describe('importLibrarySources', () => {
     expect(result.errorSamples).toEqual([]);
   });
 
+  it('converts malformed per-file metadata into an ordered rejection and continues', async () => {
+    const malformed = source('bad-path.sgf', 1);
+    Object.defineProperty(malformed.file, 'webkitRelativePath', {
+      value: 42,
+      configurable: true,
+    });
+    const sent: string[] = [];
+    const result = await importLibrarySources(
+      [malformed, source('valid.sgf', 1, async () => 'v')],
+      {
+        async sendBatch(inputs: readonly LibraryImportInput[]): Promise<readonly LibraryImportOutcome[]> {
+          sent.push(...inputs.map(input => input.rawContent));
+          return inputs.map((_, index) => created(index));
+        },
+      },
+      undefined,
+      budget(),
+    );
+
+    expect(sent).toEqual(['v']);
+    expect(result.counts).toEqual({ created: 1, deduplicated: 0, errored: 1 });
+    expect(result.filesCompleted).toBe(2);
+    expect(result.errorSamples[0].fileName).toBe('bad-path.sgf');
+    expect(result.errorSamples[0].message).toContain('webkitRelativePath');
+  });
+
+  it('publishes progress when each read finishes, not only after the batch settles', async () => {
+    let finishSecondRead!: (value: string) => void;
+    let finishFirstReadPublished!: () => void;
+    const secondRead = new Promise<string>(resolve => { finishSecondRead = resolve; });
+    const firstReadPublished = new Promise<void>(resolve => { finishFirstReadPublished = resolve; });
+    const events: Array<{ stage: string; filesRead: number }> = [];
+    const run = importLibrarySources(
+      [
+        source('first.sgf', 1, async () => 'a'),
+        source('second.sgf', 1, () => secondRead),
+      ],
+      {
+        async sendBatch(inputs: readonly LibraryImportInput[]): Promise<readonly LibraryImportOutcome[]> {
+          return inputs.map((_, index) => created(index));
+        },
+      },
+      event => {
+        events.push({ stage: event.stage, filesRead: event.filesRead });
+        if (event.stage === 'reading' && event.filesRead === 1) finishFirstReadPublished();
+      },
+      budget({ maxFilesPerBatch: 2, maxSourceBytesPerBatch: 8, maxConcurrentReads: 2 }),
+    );
+
+    await firstReadPublished;
+    expect(events).toContainEqual({ stage: 'reading', filesRead: 1 });
+    expect(events).not.toContainEqual({ stage: 'reading', filesRead: 2 });
+    finishSecondRead('b');
+    await run;
+  });
+
   it('refuses a transport that reports a request beyond the declared byte budget', async () => {
     const transport = {
       async sendBatch(

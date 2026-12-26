@@ -184,6 +184,8 @@ export async function importLibrarySources(
           }
           filesRead += 1;
           batchRawStringBytes += content.length * 2;
+          // Preserve the Library UI's per-file read-progress contract.
+          publish('reading');
           inputs[index] = {
             rawContent: content,
             sourcePath: sourcePathOf(source),
