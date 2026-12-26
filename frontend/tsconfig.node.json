@@ -32,7 +32,9 @@
     "scripts/sgf-import-memory-contract.ts",
     "scripts/run-sgf-import-memory-benchmark.ts",
     "scripts/perf-browser-session.ts",
+    "scripts/perf-browser-api.ts",
     "tests/unit/scripts/sgf-import-memory-contract.test.ts",
-    "tests/unit/scripts/perf-browser-session.test.ts"
+    "tests/unit/scripts/perf-browser-session.test.ts",
+    "tests/unit/scripts/perf-browser-api.test.ts"
   ]
 }
