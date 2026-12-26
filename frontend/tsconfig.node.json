@@ -31,6 +31,8 @@
     "tests/unit/scripts/vitest-benchmark-selection.test.ts",
     "scripts/sgf-import-memory-contract.ts",
     "scripts/run-sgf-import-memory-benchmark.ts",
-    "tests/unit/scripts/sgf-import-memory-contract.test.ts"
+    "scripts/perf-browser-session.ts",
+    "tests/unit/scripts/sgf-import-memory-contract.test.ts",
+    "tests/unit/scripts/perf-browser-session.test.ts"
   ]
 }
