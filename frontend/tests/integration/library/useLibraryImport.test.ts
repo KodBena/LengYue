@@ -24,6 +24,7 @@ vi.mock('../../../src/services/library-service', async () => {
 
 import { libraryService } from '../../../src/services/library-service';
 import { collectDroppedFiles, useLibraryImport } from '../../../src/composables/library/useLibraryImport';
+import type { LibraryImportProgress } from '../../../src/types';
 import { nextTick } from 'vue';
 
 const mockImport = vi.mocked(libraryService.importGames);
@@ -315,7 +316,11 @@ describe('useLibraryImport — progress + counts aggregation', () => {
 describe('useLibraryImport — serialized submissions and partial completion', () => {
   it('refuses a second feed while an import is active without starting another request', async () => {
     let finish!: (value: ReturnType<typeof summary>) => void;
-    mockImport.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+    let reportProgress: ((event: LibraryImportProgress) => void) | undefined;
+    mockImport.mockImplementationOnce((_sources, onProgress) => new Promise(resolve => {
+      finish = resolve;
+      reportProgress = onProgress;
+    }));
     const imp = useLibraryImport();
     const first = imp.importFiles([makeFile('first.sgf', '(;FF[4])')]);
     await imp.importFiles([makeFile('second.sgf', '(;FF[4])')]);
@@ -331,6 +336,16 @@ describe('useLibraryImport — serialized submissions and partial completion', (
     expect(imp.phase.value).toBe('reading');
     expect(imp.busyNotice.value).toContain('additional selection was not started');
 
+    reportProgress?.({
+      stage: 'uploading',
+      totalFiles: 1,
+      filesRead: 1,
+      filesCompleted: 1,
+      requestCount: 1,
+      counts: { created: 1, deduplicated: 0, errored: 0 },
+      errorSamples: [],
+      omittedErrorSamples: 0,
+    });
     finish(summary(1, { created: 1, deduplicated: 0, errored: 0 }));
     await first;
     expect(imp.progress.counts.created).toBe(1);

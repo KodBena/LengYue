@@ -352,6 +352,7 @@ export function useLibraryImport(
       }
     } finally {
       importInFlight = false;
+      busyNotice.value = null;
     }
   }
 
