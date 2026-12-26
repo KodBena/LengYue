@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * frontend/scripts/keyboard-tree-baseline.mjs
+ * scripts/keyboard-tree-baseline.mjs
  *
  * Pure Node baseline for issue #734. It loads the same variation-rich SGF
  * through the production parser, measures production tree navigation and
