@@ -1,0 +1,95 @@
+# Issue #739 — browser capture remediation attempt 1
+
+**Issue:** [#739](https://github.com/KodBena/LengYue/issues/739)  
+**Parent:** [#734](https://github.com/KodBena/LengYue/issues/734)  
+**Branch:** `fix/739-browser-capture-remediation-attempt-1`  
+**Base:** `feat/734-browser-js-rendering-discrimination` at `7717d8a88062abd49e72351f65b7a15b037dc396`
+
+## Objective
+
+Repair capture validity and failure observability without changing the production
+keyboard dispatch policy, weakening workload assertions, or allowing the
+benchmark page external network access. The PR target remains
+`feat/734-browser-js-rendering-discrimination`; the later merge from that
+branch to `docs/607-performance` remains a separate maintainer action.
+
+## Generalized defect and corrective design
+
+**(a) Type/contract question.** The generalized defect is an observation lease
+whose lifetime ends before the asynchronous operation it is obligated to
+witness has settled. The lease's disposer is callable while work is still
+pending, so an incomplete observation can be mistaken for a completed one.
+The corrective shape keeps the watcher and invocation observer alive through
+the frame barriers that drain the final rAF callback, and gives each actual
+handler invocation an identity-preserving reference to the source keydown.
+The sample now distinguishes delivered keydowns, claimed keydowns, actual
+`nav.next` handler invocations, cursor transitions, and the resulting path.
+A coalesced keydown is not silently reclassified as a command.
+
+**(b) Operational lapse.** The harness's observer was stopped in a synchronous
+`finally` immediately after the final `dispatchEvent`, while the production
+dispatcher intentionally deferred repeat-key handling through requestAnimationFrame.
+The two frame waits were outside the observer's lifetime. The test only compared
+the incomplete observer sequence with final cursor state; no independent handler
+invocation observation or capture regression test existed.
+
+Firefox had two related evidence-boundary failures. The driver wrote its sidecar
+before the browser was closed and before any raw profile file existed, and it
+read only a status enum rather than preserving the in-SPA error payload. The
+Profiler viewer's own HTTP origin was blocked by the application context's
+closed route policy. The chosen design avoids adding that origin to the allow
+list: Gecko's native startup/shutdown variables export the raw profile locally,
+and the sidecar is written only after process shutdown and file inspection.
+
+## Changes committed
+
+- Added an opt-in, single-owner keybinding invocation observer. The real
+  dispatcher reports only immediately before an actual handler call; for
+  coalesced events it carries the originating KeyboardEvent through the
+  latest-wins rAF slot. Dispatcher reporting call sites are guarded by
+  `import.meta.env.DEV`.
+- Kept the keyboard cursor watcher and handler observer alive until the final
+  scheduled rAF and the subsequent frame barrier have completed.
+- Replaced the non-independent `handledEventCount` field with separate
+  delivered, claimed, invoked, transitioned and coalesced counts, plus the
+  source event indices, dispatch-to-cursor latency, and handler-to-cursor
+  latency. `navigationWorkloadEquivalent` still reports false when browser
+  cadence produces different command sequences; no count is forced or
+  normalized to manufacture equivalence.
+- Added a typed, versioned #734 failure payload with a strict decoder. In-SPA
+  controls preserve scenario, kind, message, error name and an optional
+  machine-readable workload witness.
+- Replaced Firefox's manual Profiler-viewer dependency with direct Gecko
+  startup/shutdown JSON export. The app context's external-network policy is
+  unchanged. Firefox sidecars are written after browser shutdown and profile
+  file checks.
+- Updated the operational performance instructions. The historical first-run
+  evidence table remains as a record of the 2026-12-26 attempt; the active
+  Firefox procedure now describes the local export route.
+
+## Verification
+
+- Added an integration regression exercising the real variation-rich fixture,
+  production keyboard registry, dispatcher, navigation and observer.
+- Added a dispatcher test proving only the most-recent rAF source event is
+  observed as an actual handler invocation.
+- Added unit coverage for typed failure decoding and the Firefox profiler
+  environment builder.
+- No local `npm run test:run`, `npm run build`, or real-browser capture is
+  claimed in this connector-only execution environment. The Gecko environment
+  variables are documented by Mozilla, but this Playwright Firefox build has
+  not been executed here. Hosted PR CI and an operator smoke run remain
+  required before treating the captures as verified.
+
+## Chronological record
+
+### 2026-12-27 — implementation
+
+- Created the isolated attempt branch from the verified #734 branch head
+  `7717d8a88062abd49e72351f65b7a15b037dc396`; no existing branch history was
+  rewritten.
+- Landed the keyboard evidence contract and its regression tests.
+- Landed typed failure propagation and the local Gecko profile-export path.
+- Next: verify the source diff and PR CI; then run the Chromium and Firefox
+  keyboard/tree smoke captures on a Node 26 host and inspect both raw profiles
+  and their sidecars before the full ABBA campaign.

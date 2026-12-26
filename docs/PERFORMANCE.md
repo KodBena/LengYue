@@ -173,7 +173,7 @@ graph and structural witness without a Library fetch.
 
 | Scenario | Workload | Analysis / dependencies |
 | --- | --- | --- |
-| `keyboard-autorepeat` | Dispatch one ArrowDown keydown followed by synthetic repeat keydowns at 195 ms initial delay / 62 Hz through the production keybinding registry. No `autonav`, wheel input, or human-held key. | Uses the #733 variation-rich fixture. Records delivered/claimed events, actual inter-arrival cadence, synchronous dispatch cost, and resulting cursor advance; repeat actions coalesced by the real rAF handler are included in browser traces. |
+| `keyboard-autorepeat` | Dispatch one ArrowDown keydown followed by synthetic repeat keydowns at 195 ms initial delay / 62 Hz through the production keybinding registry. No `autonav`, wheel input, or human-held key. | Uses the #733 variation-rich fixture. Records delivered and claimed keydowns, actual `nav.next` handler invocations after latest-wins rAF coalescing, cursor transitions, source event indices, coalesced count/ratio, dispatch latency, and handler-to-cursor latency. |
 | `tree-expand-collapse` | Repeatedly click the same rendered toggle for the first mainline fork (four children in the checked-in fixture), expanding and collapsing all its variation edges. | Uses the #733 variation-rich fixture. Every phase verifies the same SVG target, expected visible node/edge counts, and a NodeId-independent layout checksum against the pure engine witness. |
 | `nav-only` | Auto-navigate the generated 100-move game from root to leaf. | No engine query. Baseline navigation workload. |
 | `nav-range` | Same generated game and deterministic navigation, while a full-game range query streams. Pins the Analysis / Basic panel. | Connects to the proxy, selects the requested model, clears cache; default 1,000 visits per turn. Useful for the core analysis/navigation interleaving case. |
@@ -191,17 +191,20 @@ The two workloads deliberately separate different cost boundaries:
 - `keyboard-autorepeat` sends a non-repeat ArrowDown keydown immediately, then
   repeat keydowns after 195 ms at 62 Hz. Each event is dispatched on
   `window`, so the actual `useUserIORegistry` listener and keybinding
-  contract handle it. The capture records the time spent synchronously in
-  `dispatchEvent`, actual event inter-arrival times, claimed event count, and
-  the final mainline cursor index and normalized root-to-cursor path. The
-  summary includes `navigationWorkloadEquivalent`, which is false if measured
-  repetitions differ in claimed keydowns, processed commands, or cursor path.
-  A sync Vue observer emits `keyboard-navigation-processed` marks for each actual
-  cursor update and records dispatch-to-update latency; the Node baseline
-  records each pure `navigateNext` call separately. The latest-wins rAF
-  coalescing for repeat events is not bypassed. The browser profile is needed
-  to attribute the later rAF callback work and GC separately from synchronous
-  event dispatch.
+  contract handle it. The capture reports three independent axes: delivered
+  keydowns (and which were claimed), actual `nav.next` handler invocations,
+  and observed cursor transitions. The dispatcher observer fires immediately
+  before the real handler and carries the source KeyboardEvent identity through
+  the pending rAF slot, so a replaced keydown is counted as coalesced rather
+  than mistaken for a command. The sample records source event indices,
+  coalesced keydown count/ratio, dispatch-to-cursor and handler-to-cursor
+  latency, and the final mainline cursor path. The observer remains active
+  through the two frame barriers that drain the final queued action.
+  `navigationWorkloadEquivalent` is true only when measured repetitions agree
+  on the offered/claimed events, actual handler invocation count and event
+  indices, cursor transitions, and resulting path; a mismatch is reported, not
+  normalized away. Do not compare timing aggregates as equivalent when it is
+  false. The latest-wins rAF coalescing is not bypassed.
 - `tree-expand-collapse` resets the cursor to the root and resolves one
   specific mainline fork to the actual rendered SVG toggle. It keeps that
   same DOM element for each cycle, waits for Vue's flush and two animation
@@ -213,17 +216,19 @@ Run the pure Node baseline from `frontend/` using the number
 of navigation commands actually processed by the browser workload:
 
 ~~~sh
-# First run the browser keyboard workload and read actualNavigationSteps from
-# every measured sample. All samples in a capture must have the same count.
+# Use a single N only when every sample in the browser capture has the same
+# actual navigationHandlerInvocationCount and identical cursor path.
 npm run perf:keyboard-tree -- --navigation-steps N --warmups 1 --repetitions 5 --cycles 10 \
   --json-out .benchmarks/keyboard-tree/node-baseline.json
 ~~~
 
-Replace `N` with that observed command count (not the number of dispatched
-keydown events). This is necessary because the real repeat-key handler
-coalesces repeated events into animation-frame navigation operations. The
-Node baseline then executes exactly `N` production `navigateNext` operations
-from the same root and verifies the resulting root-to-cursor path prefix.
+Replace `N` with the measured handler-invocation count, not the delivered
+keydown count or requested repeats. If a browser capture has multiple command
+counts across repetitions, run one Node baseline for each distinct count and
+retain the association with its source browser sample. Do not collapse those
+samples into one timing aggregate. The Node baseline executes exactly `N`
+production `navigateNext` operations from the same root and verifies the
+resulting root-to-cursor path prefix.
 It also uses the production SGF parser, `useTreeExpansion`,
 `filterToExpandedSubtree`, and `computeLayout`. It intentionally excludes
 keyboard event dispatch, Vue, DOM, style/layout, and paint: it measures the
@@ -319,11 +324,9 @@ BrowserContext; it does not use or close the temporary profile's existing
 tabs. Keep the same Chromium process and dev-server configuration across the
 paired captures.
 
-For Firefox, use the commands in [Manual Firefox profiling](#manual-firefox-profiling)
-only after the profiler-viewer isolation blocker documented there is resolved.
-Do not treat a Firefox DevTools recording as a saved artefact merely because
-the DevTools recording completed: the raw profile must be exported to a local
-file and retained alongside the isolation audit and terminal output.
+For Firefox, use the same commands in [Firefox native profile capture](#firefox-native-profile-capture).
+The runner writes a Gecko profile JSON directly to disk at process shutdown;
+the matching sidecar is written only after that file has been checked.
 
 After a successful browser keyboard capture, read `actualNavigationSteps`
 from every measured sample and pass that exact processed-command count to the
@@ -761,12 +764,12 @@ Those checks complement this benchmark. They do not replace the real-browser
 scenario capture, just as capture normalization in [#308](https://github.com/KodBena/LengYue/issues/308)
 does not itself perform an end-to-end run.
 
-## Manual Firefox profiling
+## Firefox native profile capture
 
 Firefox uses the same #734 scenario implementation and closed API policy as
-Chromium, but the current manual-profiler path has an integration blocker.
-The browser page itself runs in a fresh Playwright-managed context; the
-capture's HTTP route policy is installed on that entire context.
+Chromium. It does not use CDP; instead, the runner starts Gecko's native
+profiler at process startup and asks it to write the raw profile JSON to a
+local file at process shutdown.
 
 Install the Playwright Firefox build once, from `frontend/`:
 
@@ -774,7 +777,7 @@ Install the Playwright Firefox build once, from `frontend/`:
 npx playwright-core install firefox
 ~~~
 
-Start the Vite dev server in another terminal. The scenario commands are:
+Start the Vite dev server in another terminal. Run both scenarios:
 
 ~~~sh
 npm run perf:capture:firefox -- keyboard-autorepeat \
@@ -788,64 +791,45 @@ npm run perf:capture:firefox -- tree-expand-collapse \
 
 The script launches a separate Playwright-managed Firefox process with a
 fresh, non-persistent BrowserContext, a 1280×720 viewport, device scale factor
-1, blocked service workers, cleared storage, and the same API stubs described
-above. It does not reuse the user's Firefox profile or connect to a real
-backend. Set `FIREFOX_EXECUTABLE` or pass `--executable PATH` to select a
-system Firefox binary instead of the Playwright-managed build. The API origin
-can be overridden with `--api-origin URL`, which must match the
+1, blocked service workers, cleared storage, and the same closed API stubs
+described above. It does not reuse the user's Firefox profile or connect to a
+real backend. Set `FIREFOX_EXECUTABLE` or pass `--executable PATH` to select
+a system Firefox binary instead of the Playwright-managed build. The API
+origin can be overridden with `--api-origin URL`, which must match the
 `VITE_API_BASE_URL` used by the dev server.
 
-When the script reports that the isolated page is ready, open Firefox
-DevTools → Performance for that page, start recording, and return to the
-terminal to press Enter. The script runs the in-SPA DEBUG control. When it
-reports completion, stop the recording. The intended final step is to capture
-the profile and save the raw profile file locally before pressing Enter in
-the terminal to close Firefox.
+The driver supplies `MOZ_PROFILER_STARTUP=1` and an absolute
+`MOZ_PROFILER_SHUTDOWN=<profile-path>` in the Firefox process environment.
+This starts Gecko profiling from process startup and writes the profile JSON
+when the browser process exits. The driver owns shutdown; there is no manual
+DevTools stop/save step and no navigation to `profiler.firefox.com`. It
+preserves the application page's closed network policy: no external-origin
+exception is added, and the Profiler viewer is not part of this capture path.
 
-**Known blocker (2026-12-26): the final profile-viewer step cannot currently
-complete inside this isolated context.** Firefox DevTools' **Capture profile**
-action opens a new tab at `profiler.firefox.com`. That is the expected
-Firefox Profiler viewer, not a second application workload and not a
-navigation initiated by the #734 driver. However,
-`installIssue734BrowserIsolation()` installs a context-wide
-`context.route('**/*')` handler. It permits the app origin and the stubbed API
-origin, then aborts requests to every other origin. The Profiler viewer is
-therefore blocked by our own isolation boundary and appears as a blank page.
-The Firefox DevTools recording may have stopped, but no profile has been
-exported to a file; it is not an admissible capture.
+Because startup profiling includes process/bootstrap work before the SPA
+scenario, select the workload interval by the User Timing scenario marks when
+analysing the profile. The profile path, byte size, Firefox version, scenario
+completion, typed failure (if any), and final request/WebSocket audit are
+recorded in the matching `.isolation.json` sidecar. The sidecar is written
+after Firefox exits, so it cannot claim a profile exists before Gecko has
+written it. A run is admissible only when the scenario completed, the profile
+file exists and is non-empty, the audit is clean, and the sidecar says
+`valid: true`.
 
-Do not work around this by disabling the closed API policy, removing the
-context-wide route, using the ordinary Firefox profile, or allowing arbitrary
-external requests. The harness needs a narrowly typed exception for the
-browser-owned Profiler viewer (without granting the application page external
-egress), or a local export path that does not require that viewer. Until that
-boundary is implemented and verified, the Firefox manual-profile workflow is
-blocked and must not be used to claim cross-browser timings.
+The environment helper clears inherited `MOZ_PROFILER_STARTUP_*` settings
+before setting the two capture variables, so a developer shell's stale
+feature/filter settings do not silently change the requested profiler setup.
+The exact behavior of the Playwright-bundled Gecko executable must still be
+smoke-tested on the target machine; a missing or empty output file is a typed
+`profile-export` failure and keeps the sidecar invalid. Do not weaken the
+closed API policy or use the ordinary Firefox profile as a workaround.
 
-For clarity, opening `profiler.firefox.com` is normal Firefox behavior:
-Firefox's Profiler UI is a web application, and its first use may require
-network access to load/cache that UI. The captured profile remains local until
-the user explicitly uploads it. Once the viewer loads, save the profile to a
-local file (do not use an upload/share action for this experiment). See the
-[Firefox Profiler getting-started guide](https://github.com/firefox-devtools/profiler/blob/main/docs-user/guide-getting-started.md)
-for the viewer's capture and local-save behavior. A blank viewer tab in the
-current #734 context is instead explained by the isolation route above.
+Failures are carried as versioned data from the in-SPA status control to the
+capture driver: scenario name, failure kind, message, error name, and the
+workload witness when available. The driver validates this payload before
+recording it. If the payload is absent or malformed, the status text is retained
+as an explicit fallback failure; it is never promoted to success.
 
-There is a second, independent Firefox diagnostic limitation: the current
-driver reads only the DEBUG control's `data-state` and reports a generic
-`in-SPA #734 control reported a failed workload` when it is `failed`. The
-page console may emit the thrown value, but the driver does not currently
-surface a structured failure payload from the status element. Do not infer the
-underlying workload defect from a generic `Error` line; the driver must
-preserve the actual failure message and scenario witness before that failure
-can be diagnosed.
-
-The script writes an `.isolation.json` sidecar even when setup or the
-scenario fails. A failed sidecar or missing raw Firefox profile is a failed
-capture, not a slower sample. Preserve the browser version, console output,
-sidecar, and raw profile together once the viewer boundary is fixed. Enable
-the Memory track when available; allocation/heap observations and GC markers
-must remain distinct from CPU samples and LongTasks.
 
 ## Comparing captures and making claims
 
