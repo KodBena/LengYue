@@ -8,7 +8,7 @@
  *
  * License: Public Domain (The Unlicense)
  */
-import { nextTick } from 'vue';
+import { nextTick, watch } from 'vue';
 import { boardsById, closeBoard } from '../../store';
 import { getActiveVariationPath } from '../../engine/util';
 import { getPath } from '../../engine/navigator';
@@ -64,6 +64,9 @@ interface KeyboardSample {
   readonly expectedNavigationSteps: number;
   readonly actualNavigationSteps: number;
   readonly finalCursorIndex: number;
+  readonly resultingCursorPathIndices: readonly number[];
+  readonly navigationUpdateCount: number;
+  readonly dispatchToCursorUpdateMs: NumericSummary;
   readonly dispatchDurationMs: NumericSummary;
   readonly interArrivalMs: NumericSummary;
   readonly initialDelayObservedMs: number | null;
@@ -238,8 +241,33 @@ async function runKeyboardPass(
 
   const timestamps: number[] = [];
   const dispatchDurations: number[] = [];
+  const dispatchToCursorUpdates: number[] = [];
+  const navigationCursorIndices: number[] = [];
   const startedAt = performance.now();
   const intervalMs = 1000 / repeatHz;
+  let latestDispatchedEventIndex = -1;
+  let latestDispatchedAt = startedAt;
+  const stopNavigationObserver = watch(
+    () => board.currentNodeId,
+    currentNodeId => {
+      const updatedAt = performance.now();
+      const cursorIndex = path.indexOf(currentNodeId);
+      const dispatchToCursorUpdateMs = updatedAt - latestDispatchedAt;
+      if (cursorIndex < 0) {
+        throw new Error('#734 navigation command moved outside the active mainline.');
+      }
+      navigationCursorIndices.push(cursorIndex);
+      dispatchToCursorUpdates.push(dispatchToCursorUpdateMs);
+      ctx.mark('keyboard-navigation-processed', {
+        sampleIndex,
+        eventIndex: latestDispatchedEventIndex,
+        cursorIndex,
+        dispatchToCursorUpdateMs,
+        processedAtMs: updatedAt - startedAt,
+      });
+    },
+    { flush: 'sync' },
+  );
 
   try {
     for (let eventIndex = 0; eventIndex <= repeats; eventIndex += 1) {
@@ -249,6 +277,8 @@ async function runKeyboardPass(
       await waitUntil(scheduledAt);
 
       const dispatchStartedAt = performance.now();
+      latestDispatchedEventIndex = eventIndex;
+      latestDispatchedAt = dispatchStartedAt;
       const event = new KeyboardEvent('keydown', {
         key: 'ArrowDown',
         bubbles: true,
@@ -276,6 +306,7 @@ async function runKeyboardPass(
       });
     }
   } finally {
+    stopNavigationObserver();
     window.dispatchEvent(new KeyboardEvent('keyup', {
       key: 'ArrowDown',
       bubbles: true,
@@ -290,6 +321,14 @@ async function runKeyboardPass(
   if (finalCursorIndex < 0) {
     throw new Error('#734 keyboard dispatch moved the cursor outside the active mainline.');
   }
+  const resultingCursorPathIndices = getPath(board.nodes, board.currentNodeId)
+    .map(nodeId => path.indexOf(nodeId));
+  if (
+    resultingCursorPathIndices.some(index => index < 0) ||
+    resultingCursorPathIndices.length !== finalCursorIndex + 1
+  ) {
+    throw new Error('#734 resulting cursor path is not a prefix of the active mainline.');
+  }
   const intervals = timestamps.slice(1).map((timestamp, index) =>
     timestamp - (timestamps[index] ?? timestamp),
   );
@@ -302,6 +341,9 @@ async function runKeyboardPass(
     expectedNavigationSteps,
     actualNavigationSteps: finalCursorIndex - initialCursorIndex,
     finalCursorIndex,
+    resultingCursorPathIndices,
+    navigationUpdateCount: navigationCursorIndices.length,
+    dispatchToCursorUpdateMs: summarize(dispatchToCursorUpdates),
     dispatchDurationMs: summarize(dispatchDurations),
     interArrivalMs: summarize(intervals),
     initialDelayObservedMs,
