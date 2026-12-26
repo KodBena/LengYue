@@ -7,15 +7,19 @@
 
 ## Resume here
 
-- Branch: feat/732-bounded-sgf-import.
-- Base: docs/607-performance at bd28f33911f91262365472ddb1e7b482914fb598.
-- Latest verified HEAD: a5f4e6dc242864fb3bf0de182f8faaa517b22f521 (worklog-only checkpoint; no implementation changes yet).
-- No local checkout is available in this execution environment; edits are committed through the GitHub repository interface.
-- Scope: one shared frontend Library import pipeline, used by Library and wizard. Backend pre-decode body protection is separate and tracked by #697/#698.
-- Invariants: count- and byte-bounded transient source materialization; bounded concurrent reads; no corpus-wide raw-content or chunk arrays; preserve per-file order/outcomes; bounded result retention; wizard stage/cancel performs zero writes; Finish alone invokes the shared import effect once.
-- Type direction: stage source descriptors (name, source path, byte length, deferred read capability), not LibraryImportInput values containing raw content. One bounded consumer admits batches by source count, aggregate source bytes and conservative serialized-request estimate, then enforces the exact UTF-8 request byte cap at the HTTP adapter. Reduce outcomes into aggregate counts and a capped error sample.
-- Verification: pure pipeline tests; 20,000 lazy 10 KiB source Node workload under a modest heap; browser synthetic File workload through real Library and wizard surfaces with local POST interception; focused tests plus typecheck/lint/build and hosted CI. RSS must be reported independently from JS heap.
-- Next: settle the shared budget constants and exact typed signatures; implement the pipeline and pre-fetch serialized JSON budget; then wire both UIs and add the Node/browser stress witnesses.
+- **Branch:** `feat/732-bounded-sgf-import`
+- **Base:** `docs/607-performance` at `bd28f33911f91262365472ddb1e7b482914fb598`
+- **Latest verified HEAD:** `67a41e7f3bcb77fd804890b1a8bc17899c2d405b`
+- **Git state:** 24 append-only commits ahead of the requested base; no history was rewritten. Updates were made via GitHub commits because no local checkout is available in this execution environment.
+- **Scope:** one shared frontend Library import pipeline used by both Library import and setup-wizard Finish. Backend pre-decode request-body protection remains separate under #697/#698.
+- **Source contract:** `LibraryImportSource` contains one native immutable `File` handle. The same object owns the filename, byte length, optional `webkitRelativePath`, and deferred `text()` reader. The wizard plan stores only these handles; it never stores `LibraryImportInput.rawContent`.
+- **Single pipeline:** `library-import-planner.ts` admits ordered batches by file count, `File.size`, and a conservative JSON expansion estimate. `library-import-pipeline.ts` owns at most four concurrent reads, materializes only the current admitted batch, sends it, reduces outcomes, and proceeds to the next batch.
+- **Budget SSOT:** `library-import-budget.ts`: 1,000 files, 8 MiB source bytes per batch, 64 MiB exact serialized JSON bytes per request, four concurrent reads, 20 retained error samples, 512 characters per message. The API adapter serializes once, counts exact UTF-8 bytes, and refuses an over-budget body before `fetch`.
+- **Bounded result:** callers receive aggregate created/deduplicated/errored counts, a capped error sample, completed/read counts, and peak working-set metrics; the complete corpus-wide outcome list is no longer retained. Read errors are clipped before entering the per-batch failure array.
+- **Wizard lifecycle:** stage/cancel does not call `File.text()` or the import service. Finish is the only import trigger and clears staged File handles in `finally`, including on a failed request.
+- **Stress witnesses:** `npm run perf:sgf-import` creates 20,000 lazy native File handles of 10 KiB each under a 192 MiB V8 heap cap; it verifies source order, per-file error counts, response cardinality, capped samples, batch/request/read limits, and reports heap and RSS separately. `npm run perf:sgf-import:browser` mounts the production Library and wizard SFCs in the existing isolated Playwright context and locally stubs the import endpoint.
+- **Verification status:** static source review is complete for the changed production paths and tests, but no test, build, lint, Node stress run, or browser run has been executed in this environment. No performance result is claimed. Hosted CI and the two explicit stress commands remain required evidence.
+- **Next:** create a PR targeting `docs/607-performance`, inspect hosted CI, then run the Node and browser stress commands in a real frontend runtime and record the reports before treating #732 as complete.
 
 **Scope and invariants**
 
@@ -57,6 +61,25 @@ The precise outcome/result types, batch budgets, oversized-file disposition, and
 - Establish how a partially completed import is represented when a later request fails, without pretending unattempted files were processed.
 - Make the browser fixture exercise production entry points rather than a parallel benchmark-only importer.
 
+## Implemented contract
+
+The implementation is no longer provisional design. The source handle is a native `File` value, not separate size/read/path fields; missing or empty `webkitRelativePath` is normalized to `null` at the planner boundary. The planner, budget and execution state machine are separate modules (183, 34 and 296 source lines respectively, within the frontend's soft size budgets). The service adapter maps only one bounded batch to the wire and the API client checks the serialized UTF-8 request size before transport. The wizard retains handles until Finish/Cancel, and Finish drops them after the one commit attempt. The browser stress witness mounts both production SFCs rather than only calling their underlying composables.
+
+## Verification plan
+
+Run from `frontend/` in a real checkout:
+
+```sh
+npm run test:run -- tests/unit/services/library-import-pipeline.test.ts tests/unit/services/library-service.test.ts tests/integration/api-client-isolation.test.ts tests/integration/library/useLibraryImport.test.ts tests/integration/library/useWizardImportStaging.test.ts tests/integration/useSetupWizard.test.ts
+npm run build
+npm run lint
+npm run perf:sgf-import
+# With the Vite development server available at http://localhost:5173:
+npm run perf:sgf-import:browser
+```
+
+The browser command accepts the existing harness options, including `--connect CDP_URL`; it always creates its own non-persistent BrowserContext and closes only that context. Both import endpoint responses are local synthetic responses. The Node runner reports V8 heap, RSS, external and ArrayBuffer observations separately; do not treat heap as a substitute for RSS.
+
 ## Chronological record
 
 ### 2026-12-26 — branch creation and initial source survey
@@ -83,3 +106,19 @@ The precise outcome/result types, batch budgets, oversized-file disposition, and
 - Result-retention disposition: reduce per-file outcomes in input order into counts plus a bounded error sample; no production consumer needs the complete flattened outcome array. Preserve exact per-file created/deduplicated/error accounting and no-retry stop-on-request-failure behavior.
 - No implementation code changed in this survey checkpoint. Runtime tests and benchmarks remain unrun because this environment has no checkout or frontend runtime; no performance result is claimed.
 - Next: finalize count/byte/concurrency budgets and exact source/summary/transport types, then implement the shared pipeline and exact pre-fetch JSON byte check before wiring the two import surfaces.
+
+
+### 2026-12-26 — shared bounded contract and implementation
+
+- Replaced eager content-bearing import input at the producer boundary with `LibraryImportSource`, which contains one native `File` handle. This prevents a caller from supplying a small declared byte count alongside an unrelated, larger content reader. `webkitRelativePath` is read from the same File handle and missing/empty values map to null.
+- Added the single budget registry: maximum 1,000 files, 8 MiB of source bytes, 64 MiB of exact JSON request bytes, four concurrent reads, 20 error samples and 512 characters per retained error message.
+- Added a pure ordered batch planner. It uses `File.size` and a conservative six-by source-byte JSON expansion ceiling plus exact serialized metadata. Oversized files are rejected before reading; a pending earlier batch is flushed before an oversized-file outcome so input order is preserved.
+- Added the shared pipeline. It reads through a fixed worker pool, preserves source order despite concurrent completion, submits one batch, reduces per-file outcomes into counts plus a bounded error sample, and stops on request-level failure without retrying or claiming unconfirmed items completed.
+- The API adapter serializes the request body once, computes its exact UTF-8 length without a second body-sized byte array, and rejects an over-budget request before `fetch`. The library service is the single transport adapter for both UI paths.
+- The Library UI now supplies deferred File handles and displays request/file-confirmation progress. Wizard staging stores those same handles without reading; only Finish calls the shared import service, and Finish clears the plan in `finally`. Cancel clears the plan without reads or import calls.
+- Added focused tests for batch count/byte admission, concurrent read limits, source ordering, request-level failure, oversize refusal before read, exact request serialization, capped per-file errors, Library import, wizard stage/commit/cancel and Finish handle release.
+- Added the standalone 20,000 × 10 KiB lazy-file Node witness. Its transport injects deterministic per-file errors every 997th source, verifies strict ordering/cardinality, checks aggregate error counts and capped/omitted samples, and reports observed memory channels separately. The package script caps V8 heap at 192 MiB.
+- Extended the existing isolated Playwright driver. It locally fulfills only the import endpoint, mounts the real `LibraryImportPanel` and `WizardStepSgfImport`, drives Library import, wizard Finish and wizard Cancel, and checks their rendered/ownership behavior plus actual request counts and body sizes. The existing fresh-context and CDP isolation rules are retained.
+- Split planner, budget and execution into separate files to meet the frontend file-size posture; added all three to `frontend/FILES.md`.
+- Outward survey/disposition remains as recorded above: the only other frontend `File.text()` caller is the single-file board loader, which is not an aggregate import instance; backend pre-decode request-body limits remain #697/#698 and are not solved by this change.
+- No local tests, build, lint or stress workloads were run: this execution environment has no checkout or frontend runtime. The branch's code has been inspected through the repository interface, but executable verification remains outstanding. Do not mark the work complete or close #732 until hosted CI and both stress witnesses have been inspected.
