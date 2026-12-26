@@ -30,6 +30,7 @@ import { flushPromises } from '@vue/test-utils';
 
 import {
   activeBoard,
+  addBoard,
   addEphemeralBoard,
   acquireActiveBoardLease,
   buildPersistencePayload,
@@ -171,6 +172,58 @@ describe('ephemeral benchmark board ownership', () => {
     expect(activeBoard.value?.id).toBe(durableBoard.id);
     closeBoard(fixture.id);
   });
+
+  it('falls back to the latest still-existing deferred selection when a later target closes', () => {
+    const fixture = createInitialBoard();
+    addEphemeralBoard(fixture);
+    const first = createInitialBoard();
+    addBoard(first);
+    const second = createInitialBoard();
+    addBoard(second);
+
+    const release = acquireActiveBoardLease(fixture.id);
+    try {
+      setActiveBoard(store.boards.findIndex(board => board.id === first.id));
+      setActiveBoard(store.boards.findIndex(board => board.id === second.id));
+      expect(activeBoard.value?.id).toBe(fixture.id);
+      expect(closeBoard(second.id)).toEqual({ kind: 'closed', boardId: second.id });
+    } finally {
+      release();
+    }
+
+    expect(activeBoard.value?.id).toBe(first.id);
+    expect(closeBoard(fixture.id)).toEqual({ kind: 'closed', boardId: fixture.id });
+    expect(closeBoard(first.id)).toEqual({ kind: 'closed', boardId: first.id });
+  });
+
+  it('returns an explicit refusal when a caller tries to close the leased fixture', () => {
+    const fixture = createInitialBoard();
+    addEphemeralBoard(fixture);
+    const release = acquireActiveBoardLease(fixture.id);
+    try {
+      expect(closeBoard(fixture.id)).toEqual({
+        kind: 'lease-protected',
+        boardId: fixture.id,
+      });
+      expect(store.boards.some(board => board.id === fixture.id)).toBe(true);
+    } finally {
+      release();
+    }
+
+    expect(closeBoard(fixture.id)).toEqual({ kind: 'closed', boardId: fixture.id });
+  });
+
+  it('does not run teardown or replace the workspace for a missing board id', () => {
+    const onlyBoardId = store.boards[0].id;
+    const missingBoardId = createInitialBoard().id;
+
+    expect(closeBoard(missingBoardId)).toEqual({
+      kind: 'not-found',
+      boardId: missingBoardId,
+    });
+    expect(store.boards.map(board => board.id)).toEqual([onlyBoardId]);
+  });
+
 });
 
 describe('workspaceSaveState — write-path error surfacing (menus-ui audit M14)', () => {

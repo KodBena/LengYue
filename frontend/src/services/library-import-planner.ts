@@ -79,6 +79,73 @@ function estimateItemRequestBytes(
   return utf8ByteLength(metadata) - 2 + sourceSizeBytes * 6;
 }
 
+export type LibraryImportSourceAdmission =
+  | {
+      readonly kind: 'admitted';
+      readonly sourcePath: string | null;
+      readonly itemRequestBytes: number;
+      readonly estimatedRequestBytes: number;
+    }
+  | {
+      readonly kind: 'rejected';
+      readonly reason: 'invalid-source-path';
+      readonly message: string;
+    }
+  | {
+      readonly kind: 'rejected';
+      readonly reason: 'request-byte-budget';
+      readonly message: string;
+      readonly estimatedRequestBytes: number;
+      readonly maxRequestBodyBytes: number;
+    };
+
+/**
+ * Classify one source using the exact singleton request envelope and escaping
+ * estimate used by batch planning. The 8 MiB source budget is intentionally
+ * absent here: it constrains aggregate multi-file batches, not singleton
+ * admission.
+ */
+export function classifyLibraryImportSourceAdmission(
+  sourceSizeBytes: number,
+  source: LibraryImportSource,
+  budget: LibraryImportBudget,
+): LibraryImportSourceAdmission {
+  if (!Number.isSafeInteger(sourceSizeBytes) || sourceSizeBytes < 0) {
+    throw new RangeError('Library import source size must be a non-negative safe integer.');
+  }
+
+  let sourcePath: string | null;
+  try {
+    sourcePath = sourcePathOf(source);
+  } catch (error) {
+    return {
+      kind: 'rejected',
+      reason: 'invalid-source-path',
+      message: errorToMessage(error),
+    };
+  }
+
+  const itemRequestBytes = estimateItemRequestBytes(sourceSizeBytes, sourcePath);
+  const estimatedRequestBytes = requestEnvelopeBytes() + itemRequestBytes;
+  if (estimatedRequestBytes > budget.maxRequestBodyBytes) {
+    return {
+      kind: 'rejected',
+      reason: 'request-byte-budget',
+      message: 'File cannot fit within the serialized import request byte budget of ' +
+        budget.maxRequestBodyBytes + ' bytes.',
+      estimatedRequestBytes,
+      maxRequestBodyBytes: budget.maxRequestBodyBytes,
+    };
+  }
+
+  return {
+    kind: 'admitted',
+    sourcePath,
+    itemRequestBytes,
+    estimatedRequestBytes,
+  };
+}
+
 export function* planLibraryImportBatches(
   sources: readonly LibraryImportSource[],
   budget: LibraryImportBudget,
@@ -92,12 +159,11 @@ export function* planLibraryImportBatches(
     // handle contract is refused here; optional path metadata is separately
     // translated into this file's RejectedSource below.
     const sourceSizeBytes = assertSourceContract(source);
-    let itemBytes: number;
-    try {
-      itemBytes = estimateItemRequestBytes(sourceSizeBytes, sourcePathOf(source));
-    } catch (error) {
-      // A malformed relative path is one file's failure, not a failure of
-      // the whole ordered import plan. Flush earlier accepted sources first.
+    const admission = classifyLibraryImportSourceAdmission(sourceSizeBytes, source, budget);
+    if (admission.kind === 'rejected') {
+      // Invalid source metadata and an unfit singleton are file-local
+      // admission failures. Flush earlier accepted sources first so order is
+      // preserved and the failure cannot poison the rest of the plan.
       if (current.length > 0) {
         yield {
           kind: 'batch',
@@ -112,31 +178,11 @@ export function* planLibraryImportBatches(
       yield {
         kind: 'rejected',
         source,
-        message: errorToMessage(error),
+        message: admission.message,
       };
       continue;
     }
-
-    if (requestEnvelopeBytes() + itemBytes > budget.maxRequestBodyBytes) {
-      if (current.length > 0) {
-        yield {
-          kind: 'batch',
-          sources: current,
-          sourceBytes: currentSourceBytes,
-          estimatedRequestBytes: currentRequestBytes,
-        };
-        current = [];
-        currentSourceBytes = 0;
-        currentRequestBytes = requestEnvelopeBytes();
-      }
-      yield {
-        kind: 'rejected',
-        source,
-        message: 'File cannot fit within the serialized import request byte budget of ' +
-          budget.maxRequestBodyBytes + ' bytes.',
-      };
-      continue;
-    }
+    const itemBytes = admission.itemRequestBytes;
 
     const nextSourceBytes = currentSourceBytes + sourceSizeBytes;
     const nextRequestBytes = currentRequestBytes +

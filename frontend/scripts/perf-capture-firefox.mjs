@@ -26,7 +26,6 @@ import {
 } from './perf-browser-api.ts';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
-import { homedir } from 'node:os';
 import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
 import { errorToMessage } from '../src/lib/error-message.ts';
@@ -68,7 +67,7 @@ const apiBaseUrl = flag(
   viteEnvironment.VITE_API_BASE_URL ?? 'http://localhost:8764',
 );
 const executablePath = flag('executable', process.env.FIREFOX_EXECUTABLE);
-const outDir = resolve(flag('out', join(homedir(), 'w', 'vdc', 'firefox_profiles')));
+const outDir = resolve(flag('out', join(frontendRoot, '.benchmarks', 'firefox_profiles')));
 const cfg = {};
 for (const [option, property] of [
   ['warmups', 'warmups'],

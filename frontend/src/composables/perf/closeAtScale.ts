@@ -136,7 +136,13 @@ export function closeAtScaleScenario(opts: { readonly targetBoards?: number } = 
             // `remaining` lets the analysis bucket cost against open-board count
             // (early closes at ~230 remaining vs late closes near 1).
             ctx.mark('close', { i, remaining, boardId });
-            closeBoard(boardId);
+            const result = closeBoard(boardId);
+            if (result.kind !== 'closed') {
+              throw new Error(
+                'close-at-scale expected board close to succeed; received ' + result.kind +
+                  ' for ' + boardId,
+              );
+            }
             i++;
             await yieldFrame();
           }

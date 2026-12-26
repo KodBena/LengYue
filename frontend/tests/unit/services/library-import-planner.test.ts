@@ -14,13 +14,18 @@ import {
   isWithinLibraryImportSourceByteBudget,
   LIBRARY_IMPORT_BUDGET,
 } from '../../../src/services/library-import-budget';
-import { planLibraryImportBatches } from '../../../src/services/library-import-planner';
+import {
+  classifyLibraryImportSourceAdmission,
+  planLibraryImportBatches,
+} from '../../../src/services/library-import-planner';
 
 describe('library import request-byte planning', () => {
   it('applies the 8 MiB source ceiling to multi-file batches, not singleton files', () => {
     const budget = { ...LIBRARY_IMPORT_BUDGET, maxSourceBytesPerBatch: 8 };
 
     expect(isWithinLibraryImportSourceByteBudget(1, 9, budget)).toBe(true);
+    const singleton = { file: new File(['x'.repeat(9)], 'large-singleton.sgf') };
+    expect(classifyLibraryImportSourceAdmission(9, singleton, budget).kind).toBe('admitted');
     expect(isWithinLibraryImportSourceByteBudget(2, 8, budget)).toBe(true);
     expect(isWithinLibraryImportSourceByteBudget(2, 9, budget)).toBe(false);
     expect(isWithinLibraryImportSourceByteBudget(1, Number.MAX_SAFE_INTEGER + 1, budget)).toBe(false);
