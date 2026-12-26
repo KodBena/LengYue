@@ -1,0 +1,104 @@
+// @vitest-environment node
+/**
+ * tests/unit/scripts/perf-browser-api.test.ts
+ *
+ * Contract tests for #734's closed synthetic identity, workspace and resource
+ * API policy. They ensure the benchmark cannot register a real local_user or
+ * let unmodelled backend traffic escape the BrowserContext stub.
+ *
+ * License: Public Domain (The Unlicense)
+ */
+import { describe, expect, it } from 'vitest';
+import { resolveIssue734ApiPolicy } from '../../../scripts/perf-browser-api';
+
+describe('issue 734 isolated API policy', () => {
+  it('uses a synthetic local_user identity without a registration endpoint', () => {
+    const token = resolveIssue734ApiPolicy('POST', '/auth/token');
+    const identity = resolveIssue734ApiPolicy('GET', '/auth/me');
+    const registration = resolveIssue734ApiPolicy('POST', '/auth/register');
+
+    expect(token).toMatchObject({
+      kind: 'stub',
+      status: 200,
+      reason: expect.stringContaining('no authentication backend request'),
+    });
+    if (token.kind !== 'stub') throw new Error('Expected the token route to be stubbed.');
+    expect(JSON.parse(token.body)).toEqual({
+      access_token: 'issue-734-in-memory-token',
+      token_type: 'bearer',
+    });
+
+    expect(identity).toMatchObject({
+      kind: 'stub',
+      status: 200,
+      reason: expect.stringContaining('no user database lookup'),
+    });
+    if (identity.kind !== 'stub') throw new Error('Expected the identity route to be stubbed.');
+    expect(JSON.parse(identity.body)).toEqual({
+      id: 734000734,
+      username: 'local_user',
+      has_password: false,
+    });
+    expect(registration.kind).toBe('refuse-mutation');
+  });
+
+  it('returns only empty or deterministic workspace bootstrap data', () => {
+    const document = resolveIssue734ApiPolicy('GET', '/documents/user_workspace_01');
+    const tags = resolveIssue734ApiPolicy('GET', '/stats/tags');
+    const hashes = resolveIssue734ApiPolicy('GET', '/cards/hashes');
+    const distribution = resolveIssue734ApiPolicy('GET', '/resources/visit-distribution');
+    const save = resolveIssue734ApiPolicy('PUT', '/documents/user_workspace_01');
+
+    for (const response of [document, tags, hashes, distribution]) {
+      expect(response.kind).toBe('stub');
+      if (response.kind !== 'stub') throw new Error('Expected an isolated API response.');
+      expect(response.status).toBe(200);
+    }
+
+    if (document.kind !== 'stub' || tags.kind !== 'stub' ||
+        hashes.kind !== 'stub' || distribution.kind !== 'stub') {
+      throw new Error('Expected every known bootstrap read to have a typed stub.');
+    }
+    expect(JSON.parse(document.body)).toEqual({ data: {} });
+    expect(JSON.parse(tags.body)).toEqual([]);
+    expect(JSON.parse(hashes.body)).toEqual([]);
+    expect(JSON.parse(distribution.body)).toEqual({
+      name: 'visit-distribution',
+      content: { quantiles: [0, 0.25, 0.5, 0.75, 1] },
+    });
+    expect(save).toMatchObject({
+      kind: 'stub',
+      status: 204,
+      reason: expect.stringContaining('discard synthetic workspace save'),
+    });
+  });
+
+  it('locally acknowledges only the exact analysis-bundle teardown route', () => {
+    expect(resolveIssue734ApiPolicy('DELETE', '/analysis-bundles/board_123').kind)
+      .toBe('stub');
+    expect(resolveIssue734ApiPolicy('DELETE', '/analysis-bundles').kind)
+      .toBe('refuse-mutation');
+    expect(resolveIssue734ApiPolicy('DELETE', '/documents/user_workspace_01').kind)
+      .toBe('refuse-mutation');
+  });
+
+  it('refuses every unmodelled backend read and mutation', () => {
+    expect(resolveIssue734ApiPolicy('GET', '/cards').kind).toBe('refuse-read');
+    expect(resolveIssue734ApiPolicy('POST', '/cards').kind).toBe('refuse-mutation');
+    expect(resolveIssue734ApiPolicy('PATCH', '/documents/user_workspace_01').kind)
+      .toBe('refuse-mutation');
+  });
+
+  it('does not make the real local-user database registration path representable', async () => {
+    const source = await (await import('node:fs/promises')).readFile(
+      new URL('../../../scripts/perf-browser-api.ts', import.meta.url),
+      'utf8',
+    );
+    expect(source).toContain("context.addInitScript");
+    expect(source).toContain('window.localStorage.clear()');
+    expect(source).toContain("context.routeWebSocket('**/*'");
+    expect(source).toContain("await context.route('**/*'");
+    expect(source).toContain('socket.connectToServer()');
+    expect(source).toContain("socket.close({");
+  });
+});
