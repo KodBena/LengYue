@@ -198,7 +198,7 @@ The two workloads deliberately separate different cost boundaries:
 Run the pure Node baseline first (from `frontend/`):
 
 ~~~sh
-npm run perf:keyboard-tree -- --warmups 1 --repetitions 5 --cycles 10 \\
+npm run perf:keyboard-tree -- --warmups 1 --repetitions 5 --cycles 10 \
   --json-out .benchmarks/keyboard-tree/node-baseline.json
 ~~~
 
@@ -212,7 +212,7 @@ Capture the browser workloads with the same warmup/repetition/cycle values:
 
 ~~~sh
 npm run perf:capture -- keyboard-autorepeat --headed --warmups 1 --repetitions 5
-npm run perf:capture -- tree-expand-collapse --headed --expansion-cycles 10 \\
+npm run perf:capture -- tree-expand-collapse --headed --expansion-cycles 10 \
   --warmups 1 --repetitions 5
 ~~~
 
