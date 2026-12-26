@@ -44,15 +44,15 @@ describe('SGF load benchmark fixtures', () => {
     const controlLoaded = parseAndLoadSgf(controlText);
     const variation = getSgfGraphWitness(
       variationLoaded.board,
-      variationLoaded.parsedAstNodeCount,
+      variationLoaded.firstGameTreeAstNodeCount,
     );
     const control = getSgfGraphWitness(
       controlLoaded.board,
-      controlLoaded.parsedAstNodeCount,
+      controlLoaded.firstGameTreeAstNodeCount,
     );
 
     expect(variation).toMatchObject({
-      parsedAstNodeCount: 9303,
+      firstGameTreeAstNodeCount: 9303,
       engineNodeCount: 9302,
       mainLineMoveCount: 301,
       mainLineNodeCount: 302,
@@ -65,7 +65,7 @@ describe('SGF load benchmark fixtures', () => {
       fanOutDistribution: { '0': 901, '1': 8101, '4': 300 },
     });
     expect(control).toMatchObject({
-      parsedAstNodeCount: 303,
+      firstGameTreeAstNodeCount: 303,
       engineNodeCount: 302,
       mainLineMoveCount: 301,
       mainLineNodeCount: 302,

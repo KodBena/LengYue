@@ -7,6 +7,8 @@ import type { SgfLoadObserver, SgfLoadPhase } from '../../../src/engine/sgf-load
 
 const SMALL_BRANCHING_SGF =
   '(;FF[4]GM[1]CA[UTF-8]SZ[9]KM[6.5]RU[Japanese];AB[ee]PL[B];B[aa](;W[bb];B[cc])(;W[bc];B[cb]))';
+const MULTI_GAME_SGF =
+  '(;FF[4]GM[1]SZ[9];B[aa])(;FF[4]GM[1]SZ[9];B[bb];W[cc])';
 
 describe('shared SGF parse/load instrumentation', () => {
   it('records parser, transform, normalisation, and full-hydration as separate phases', () => {
@@ -24,7 +26,7 @@ describe('shared SGF parse/load instrumentation', () => {
     };
 
     const loaded = parseAndLoadSgf(SMALL_BRANCHING_SGF, observer);
-    const witness = getSgfGraphWitness(loaded.board, loaded.parsedAstNodeCount);
+    const witness = getSgfGraphWitness(loaded.board, loaded.firstGameTreeAstNodeCount);
 
     expect(phases).toEqual([
       'sgf-parse',
@@ -32,9 +34,9 @@ describe('shared SGF parse/load instrumentation', () => {
       'leading-setup-normalization',
       'full-graph-hydration',
     ]);
-    expect(loaded.parsedAstNodeCount).toBe(7);
+    expect(loaded.firstGameTreeAstNodeCount).toBe(7);
     expect(witness).toMatchObject({
-      parsedAstNodeCount: 7,
+      firstGameTreeAstNodeCount: 7,
       engineNodeCount: 6,
       mainLineMoveCount: 3,
       mainLineNodeCount: 4,
@@ -53,8 +55,23 @@ describe('shared SGF parse/load instrumentation', () => {
     const second = parseAndLoadSgf(SMALL_BRANCHING_SGF);
 
     expect(first.board.id).not.toBe(second.board.id);
-    expect(getSgfGraphWitness(first.board, first.parsedAstNodeCount).structuralChecksum)
-      .toBe(getSgfGraphWitness(second.board, second.parsedAstNodeCount).structuralChecksum);
+    expect(getSgfGraphWitness(first.board, first.firstGameTreeAstNodeCount).structuralChecksum)
+      .toBe(getSgfGraphWitness(second.board, second.firstGameTreeAstNodeCount).structuralChecksum);
+  });
+
+  it('names the AST count as the first game tree count for multi-game collections', () => {
+    const loaded = parseAndLoadSgf(MULTI_GAME_SGF);
+    const witness = getSgfGraphWitness(
+      loaded.board,
+      loaded.firstGameTreeAstNodeCount,
+    );
+
+    expect(loaded.firstGameTreeAstNodeCount).toBe(2);
+    expect(witness).toMatchObject({
+      firstGameTreeAstNodeCount: 2,
+      engineNodeCount: 2,
+      mainLineMoveCount: 1,
+    });
   });
 
   it('rejects malformed parser output at the engine boundary', () => {

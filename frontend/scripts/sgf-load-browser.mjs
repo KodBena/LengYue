@@ -5,6 +5,9 @@
  * Optional live mode:
  *   node scripts/sgf-load-browser.mjs --fixture variation-rich --connect http://127.0.0.1:9222
  *
+ * Local launch uses Playwright's managed Chromium by default. Set
+ * SGF_BENCH_CHROMIUM=/path/to/chromium to select a system executable.
+ *
  * A new non-persistent BrowserContext is ALWAYS created. In CDP mode this
  * never borrows the connected browser's default/user context or pre-existing
  * pages, and teardown closes only the new context.
@@ -13,7 +16,7 @@ import { chromium } from 'playwright-core';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { resolve, dirname } from 'node:path';
 import { errorToMessage } from '../src/lib/error-message.ts';
-import { readFlagValue } from './sgf-load-cli.mjs';
+import { chromiumLaunchOptions, readFlagValue } from './sgf-load-cli.mjs';
 import {
   readNodeReportInput,
   selectNodeReportFixture,
@@ -112,7 +115,7 @@ try {
 
   browser = connectUrl
     ? await chromium.connectOverCDP(connectUrl)
-    : await chromium.launch({ executablePath: '/usr/bin/chromium', headless: !headed });
+    : await chromium.launch(chromiumLaunchOptions(process.env.SGF_BENCH_CHROMIUM, !headed));
 
   // Critical isolation invariant: even when connected over CDP, never use
   // browser.contexts()[0]. All benchmark requests/pages belong to this context.

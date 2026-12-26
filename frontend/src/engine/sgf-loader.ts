@@ -127,7 +127,7 @@ function requireParsedSgfRoot(value: unknown): ParsedSgfNode {
 
 export interface SgfLoadResult {
   readonly board: BoardState;
-  readonly parsedAstNodeCount: number;
+  readonly firstGameTreeAstNodeCount: number;
 }
 
 export function loadSgfDetailed(
@@ -135,7 +135,7 @@ export function loadSgfDetailed(
   observer?: SgfLoadObserver,
 ): SgfLoadResult {
   const nodes: Record<NodeId, GameNode> = {};
-  let parsedAstNodeCount = 0;
+  let firstGameTreeAstNodeCount = 0;
   const { rootId, size } = measureSgfLoadPhase(observer, 'ast-to-engine-transform', () => {
     const sabakiRoot = requireParsedSgfRoot(sabakiOutput);
     const boardSize = parseBoardSize(sabakiRoot.data['SZ']?.[0]);
@@ -144,7 +144,7 @@ export function loadSgfDetailed(
       null,
       nodes,
       boardSize,
-      () => { parsedAstNodeCount += 1; },
+      () => { firstGameTreeAstNodeCount += 1; },
     );
     return { rootId: transformedRootId, size: boardSize };
   });
@@ -212,7 +212,7 @@ export function loadSgfDetailed(
     }
   }
 
-  return { board: state, parsedAstNodeCount };
+  return { board: state, firstGameTreeAstNodeCount };
 }
 
 /** Backwards-compatible board-only projection for existing engine consumers. */

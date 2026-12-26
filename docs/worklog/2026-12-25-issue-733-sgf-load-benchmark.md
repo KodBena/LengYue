@@ -283,3 +283,13 @@ The witnesses were compared directly and match exactly. For a future run, both b
 `--node-report .benchmarks/sgf-load/node-benchmark_c1.json`.
 
 This exposed a CLI contract defect: a missing explicitly supplied report path was silently collapsed into the same state as an omitted optional default. The input is now a tagged selection (`optional-default` versus `required`): only the implicit default may be absent; an explicit `--node-report` path that does not exist fails before browser launch. A focused regression covers the omitted default, an explicit missing path, a valid explicit report, and a missing option value.
+
+
+## 2026-12-26 — First-game AST count semantics
+
+The SGF parser accepts collections containing more than one game tree, while the
+existing engine loader deliberately transforms only the first tree. The loader
+result and graph witness now name this measurement
+`firstGameTreeAstNodeCount`; it is not a file-wide AST-node count. A multi-game
+regression verifies the first-tree contract without changing the established
+single-tree loading behavior.

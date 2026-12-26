@@ -36,6 +36,8 @@ function integerOption(name, fallback, minimum) {
 
 function usage() {
   console.log('Usage: node scripts/sgf-load-benchmark.mjs ROOT [--warmups 2] [--repetitions 7] [--json-out FILE]');
+  console.log('Pass --expose-gc to Node before this script to force a full GC before each sample.');
+  console.log('Without --expose-gc, garbage collection remains V8-managed.');
 }
 
 if (args.includes('--help') || args.includes('-h')) {
@@ -280,7 +282,7 @@ async function runOnce(filePath, parseAndLoadSgf, getSgfGraphWitness, getActiveV
   const content = await observer.measureAsync('file-read', () => readFile(filePath, 'utf8'));
   const loaded = parseAndLoadSgf(content, observer);
   observer.measure('active-path-selection', () => getActiveVariationPath(loaded.board));
-  const graphWitness = getSgfGraphWitness(loaded.board, loaded.parsedAstNodeCount);
+  const graphWitness = getSgfGraphWitness(loaded.board, loaded.firstGameTreeAstNodeCount);
   return {
     elapsedMs: performance.now() - startedAt,
     fileSizeBytes: Buffer.byteLength(content, 'utf8'),
@@ -341,7 +343,7 @@ try {
       if (
         run.graphWitness.structuralChecksum !== expectedWitness.structuralChecksum ||
         run.graphWitness.engineNodeCount !== expectedWitness.engineNodeCount ||
-        run.graphWitness.parsedAstNodeCount !== expectedWitness.parsedAstNodeCount
+        run.graphWitness.firstGameTreeAstNodeCount !== expectedWitness.firstGameTreeAstNodeCount
       ) {
         throw new Error(`Graph witness changed between repetitions for ${relativePath}`);
       }
@@ -370,7 +372,7 @@ try {
     reports.push(report);
 
     console.log(
-      `  bytes=${report.fileSizeBytes} parsedAST=${expectedWitness.parsedAstNodeCount}` +
+      `  bytes=${report.fileSizeBytes} parsedAST=${expectedWitness.firstGameTreeAstNodeCount}` +
       ` engineNodes=${expectedWitness.engineNodeCount} branches=${expectedWitness.branchingNodeCount}` +
       ` mainlineMoves=${expectedWitness.mainLineMoveCount} checksum=${expectedWitness.structuralChecksum}`,
     );

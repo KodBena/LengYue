@@ -10,7 +10,7 @@
 import type { BoardState, GameNode, NodeId } from '../types';
 
 export interface SgfGraphWitness {
-  readonly parsedAstNodeCount: number;
+  readonly firstGameTreeAstNodeCount: number;
   readonly engineNodeCount: number;
   readonly mainLineMoveCount: number;
   readonly mainLineNodeCount: number;
@@ -50,7 +50,7 @@ function fnv1a64(value: string): string {
 
 export function getSgfGraphWitness(
   board: BoardState,
-  parsedAstNodeCount: number,
+  firstGameTreeAstNodeCount: number,
 ): SgfGraphWitness {
   const root = board.nodes[board.rootNodeId];
   if (!root) throw new Error('SGF graph witness: BoardState root node is missing.');
@@ -113,7 +113,7 @@ export function getSgfGraphWitness(
   );
 
   return {
-    parsedAstNodeCount,
+    firstGameTreeAstNodeCount,
     engineNodeCount,
     mainLineMoveCount,
     mainLineNodeCount,

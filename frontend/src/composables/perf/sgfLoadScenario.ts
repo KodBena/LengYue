@@ -268,7 +268,7 @@ async function runOne(
     await observer.waitFor('node-position-hash-fill-flush', 1, 10_000);
     await observer.waitFor('delayed-node-position-hash-fill', 1, 10_000);
 
-    const graphWitness = getSgfGraphWitness(receipt.board, receipt.parsedAstNodeCount);
+    const graphWitness = getSgfGraphWitness(receipt.board, receipt.firstGameTreeAstNodeCount);
     const phases = observer.report();
     for (const phase of SGF_LOAD_PHASES) {
       if (phases[phase].status === 'not-observed') {
@@ -368,7 +368,7 @@ export async function runSgfLoadBrowserBenchmark(
     if (
       run.graphWitness.structuralChecksum !== firstWitness.structuralChecksum ||
       run.graphWitness.engineNodeCount !== firstWitness.engineNodeCount ||
-      run.graphWitness.parsedAstNodeCount !== firstWitness.parsedAstNodeCount
+      run.graphWitness.firstGameTreeAstNodeCount !== firstWitness.firstGameTreeAstNodeCount
     ) {
       throw new Error('Browser SGF graph witness changed between measured repetitions.');
     }

@@ -3,7 +3,7 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { readFlagValue } from '../../../scripts/sgf-load-cli.mjs';
+import { chromiumLaunchOptions, readFlagValue } from '../../../scripts/sgf-load-cli.mjs';
 import {
   readNodeReportInput,
   selectNodeReportFixture,
@@ -124,5 +124,17 @@ describe('SGF browser benchmark Node report fixture selection', () => {
   it('rejects a malformed report instead of silently treating it as comparable', () => {
     expect(() => selectNodeReportFixture({ files: [{ relativePath: 'variation-rich.sgf' }] },
       required, 'variation-rich')).toThrow('Node report contains a file entry');
+  });
+});
+
+
+describe('SGF browser benchmark Chromium launch selection', () => {
+  it('uses Playwright-managed Chromium unless an explicit executable override is supplied', () => {
+    expect(chromiumLaunchOptions(undefined, true)).toEqual({ headless: true });
+    expect(chromiumLaunchOptions('  ', false)).toEqual({ headless: false });
+    expect(chromiumLaunchOptions('/opt/chromium/chrome', true)).toEqual({
+      executablePath: '/opt/chromium/chrome',
+      headless: true,
+    });
   });
 });
