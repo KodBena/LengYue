@@ -13,17 +13,16 @@ import { readFile } from 'node:fs/promises';
 import { defineComponent } from 'vue';
 import { mount, type VueWrapper } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { useUserIORegistry } from '../../src/composables/useUserIORegistry';
+import { runScenario } from '../../src/composables/perf/scenarioContext';
+import { createKeyboardAutorepeatScenario } from '../../src/composables/perf/keyboardTreeInteraction';
+import { resetWorkspace } from '../../src/store';
+import { resetFakeAnalysisService } from '../fakes/analysis-service';
+
 vi.mock('../../src/services/analysis-service', async () => {
   const { fakeAnalysisService } = await import('../fakes/analysis-service');
   return { analysisService: fakeAnalysisService };
 });
-
-import { useUserIORegistry } from '../../src/composables/useUserIORegistry';
-import { resetWorkspace } from '../../src/store';
-import {
-  fakeAnalysisService,
-  resetFakeAnalysisService,
-} from '../fakes/analysis-service';
 
 const Harness = defineComponent({
   setup() {
@@ -33,8 +32,6 @@ const Harness = defineComponent({
 });
 
 let wrapper: VueWrapper | null = null;
-import { runScenario } from '../../src/composables/perf/scenarioContext';
-import { createKeyboardAutorepeatScenario } from '../../src/composables/perf/keyboardTreeInteraction';
 
 interface KeyboardSampleEvidence {
   readonly deliveredKeydownCount: number;
@@ -148,6 +145,5 @@ describe('#739 keyboard observer lifetime and independent workload evidence', ()
       expect(sample.coalescingRatio).toBeGreaterThanOrEqual(0);
       expect(sample.coalescingRatio).toBeLessThanOrEqual(1);
     }
-    consoleInfo.mockRestore();
   });
 });

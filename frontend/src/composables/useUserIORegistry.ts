@@ -82,15 +82,12 @@ export function useUserIORegistry() {
     return map;
   });
 
-  // rAF coalesce state for repeat keydowns of coalesced actions. Retain the
-  // source KeyboardEvent for one frame so the opt-in dev observer can identify
-  // which offered keydown survived latest-wins coalescing. Unmount releases it.
-  interface PendingAction {
-    readonly action: KeybindingActionDecl;
-    readonly event: KeyboardEvent;
-  }
+  // rAF coalesce state for repeat keydowns of coalesced actions.
+  // The pending KeyboardEvent is retained only in DEV builds for the opt-in
+  // observer; production keeps the original action-only pending payload.
   let rafId: number | null = null;
-  let pendingAction: PendingAction | null = null;
+  let pendingAction: KeybindingActionDecl | null = null;
+  let pendingEvent: KeyboardEvent | null = null;
 
   const handleKeyDown = (e: KeyboardEvent) => {
     // Capture-mode guard: when a KeybindingRow is mid-edit
@@ -194,26 +191,29 @@ export function useUserIORegistry() {
     // work can't back-pressure the input queue (perf Fix #1's
     // original intent, preserved for the case it actually targets).
     if (action.dispatchMode === 'coalesced' && e.repeat) {
-      pendingAction = { action, event: e };
+      pendingAction = action;
+      if (import.meta.env.DEV) pendingEvent = e;
       if (rafId !== null) cancelAnimationFrame(rafId);
       rafId = requestAnimationFrame(() => {
-        const pending = pendingAction;
+        const act = pendingAction;
+        const sourceEvent = pendingEvent;
         pendingAction = null;
+        pendingEvent = null;
         rafId = null;
         // The schedule-time `enabledWhen` check above remains the gate.
         // Report only when a handler is actually invoked: events replaced in
         // the latest-wins slot are delivered and claimed, but not commands.
-        if (pending !== null) {
-          if (import.meta.env.DEV) {
+        if (act !== null) {
+          if (import.meta.env.DEV && sourceEvent !== null) {
             recordKeybindingHandlerInvocation(
-              pending.action.id,
-              pending.event.key,
-              pending.event.repeat,
-              pending.action.dispatchMode,
-              pending.event,
+              act.id,
+              sourceEvent.key,
+              sourceEvent.repeat,
+              act.dispatchMode,
+              sourceEvent,
             );
           }
-          pending.action.handler();
+          act.handler();
         }
       });
     } else {
@@ -241,6 +241,7 @@ export function useUserIORegistry() {
       cancelAnimationFrame(rafId);
       rafId = null;
       pendingAction = null;
+      pendingEvent = null;
     }
   });
 }

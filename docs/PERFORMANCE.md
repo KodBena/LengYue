@@ -284,6 +284,38 @@ aggregate trace duration must not be presented as handler time. These
 scenarios are DEV-only and the production app does not ship their registry.
 
 
+
+#### #734 instrumentation exposure and production footprint
+
+The keyboard invocation witness adds a narrowly-scoped instrumentation seam at
+these source sites:
+
+- `src/composables/useUserIORegistry.ts`: immediately before the synchronous
+  action handler and immediately before the rAF-deferred handler. The deferred
+  callback carries the originating `KeyboardEvent` only when
+  `import.meta.env.DEV` is true; in a production build the pending state
+  remains the action declaration only.
+- `src/lib/keybinding-dispatch-observation.ts`: owns one optional observer
+  lease. With no lease, the recorder returns without constructing an invocation
+  record. The dispatcher calls it only inside its compile-time DEV branch.
+- `src/composables/perf/keyboardTreeInteraction.ts`: acquires and releases the
+  lease around the synthetic capture window; it owns the event-to-command and
+  command-to-cursor evidence.
+- `src/composables/perf/scenarios.ts` and `src/components/chrome/DebugMenu.vue`:
+  install/expose the scenario registry and failure payload only for a DEV
+  build. The scenario registry is not an ordinary runtime service.
+
+The `import.meta.env.DEV` conditions are compile-time Vite defines, not
+runtime feature flags. This describes the source-level contract, not a
+verified bundle-size or instruction-elimination claim. On a production build,
+inspect the emitted dispatcher chunk and source map to confirm the observer
+import/calls, observer module, and DEV-only registry are absent; inspect the
+remaining production dispatch path for any residual branch, allocation, or
+retained event reference. The benchmark has not yet been run against the
+generated production bundle in this remediation, so no zero-overhead claim is
+made. The workload and its observer run only in a DEV build.
+
+
 #### Capture campaign commands and artefacts
 
 Run the commands from `frontend/`. Keep the captures outside the checkout and

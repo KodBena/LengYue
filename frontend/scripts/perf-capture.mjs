@@ -171,6 +171,7 @@ async function writeIssue734IsolationAudit() {
   const failure =
     issue734ScenarioFailure ?? issue734IsolationFailure ?? issue734CaptureFailure;
   const valid =
+    issue734ApiAudit !== null &&
     issue734ScenarioCompleted &&
     issue734TraceWritten &&
     issue734ScenarioFailure === null &&
@@ -181,8 +182,6 @@ async function writeIssue734IsolationAudit() {
     schemaVersion: 2,
     benchmark: 'issue-734-browser-isolation',
     browser: 'chromium',
-    browserVersion,
-    scenario: issue734ScenarioName,
     browserVersion,
     scenario: issue734ScenarioName,
     apiOrigin: issue734ApiAudit?.apiOrigin ?? null,
@@ -326,14 +325,16 @@ try {
   console.log(`[perf-capture] wrote ${mb} MB → ${outPath}`);
   console.log(`[perf-capture] analyze: node scripts/perf-trace-parse.mjs ${outPath}`);
 } catch (error) {
-  if (issue734ScenarioName !== null && issue734ScenarioFailure === null) {
-    const kind = captureStage === 'trace-finalization' ? 'capture-finalization' : 'capture-setup';
-    issue734CaptureFailure = createIssue734Failure(
-      issue734ScenarioName,
-      kind,
-      errorToMessage(error),
-      error instanceof Error ? error.name : 'NonErrorThrown',
-    );
+  if (issue734ScenarioName !== null) {
+    if (issue734ScenarioFailure === null) {
+      const kind = captureStage === 'trace-finalization' ? 'capture-finalization' : 'capture-setup';
+      issue734CaptureFailure = createIssue734Failure(
+        issue734ScenarioName,
+        kind,
+        errorToMessage(error),
+        error instanceof Error ? error.name : 'NonErrorThrown',
+      );
+    }
   } else {
     issue734CaptureFailure = errorToMessage(error);
   }
@@ -366,7 +367,7 @@ try {
     }
   }
   try {
-    await browser.close();
+    await browser?.close();
   } catch (error) {
     if (issue734CaptureFailure === null && issue734ScenarioName !== null) {
       issue734CaptureFailure = createIssue734Failure(
