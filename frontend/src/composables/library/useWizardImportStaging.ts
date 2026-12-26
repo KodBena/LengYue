@@ -19,6 +19,7 @@ import { errorToMessage } from '../../lib/error-message';
 import { ref, shallowReadonly } from 'vue';
 import type { Ref } from 'vue';
 import { libraryService } from '../../services/library-service';
+import { emptyLibraryImportSummary } from '../../services/library-import-pipeline';
 import type {
   LibraryImportProgress,
   LibraryImportSummary,
@@ -55,24 +56,6 @@ export interface WizardImportStaging {
   ) => Promise<LibraryImportSummary>;
 }
 
-function emptySummary(): LibraryImportSummary {
-  return {
-    totalFiles: 0,
-    filesRead: 0,
-    filesCompleted: 0,
-    counts: { created: 0, deduplicated: 0, errored: 0 },
-    errorSamples: [],
-    omittedErrorSamples: 0,
-    metrics: {
-      requestCount: 0,
-      peakBatchFiles: 0,
-      peakBatchSourceBytes: 0,
-      peakRawStringBytes: 0,
-      peakRequestBodyBytes: 0,
-      peakConcurrentReads: 0,
-    },
-  };
-}
 
 export function useWizardImportStaging(): WizardImportStaging {
   const phase = ref<StagingPhase>('idle');
@@ -115,7 +98,7 @@ export function useWizardImportStaging(): WizardImportStaging {
   async function commit(
     onProgress?: (event: LibraryImportProgress) => void,
   ): Promise<LibraryImportSummary> {
-    if (plan.value.length === 0) return emptySummary();
+    if (plan.value.length === 0) return emptyLibraryImportSummary();
     return libraryService.importGames(plan.value, onProgress);
   }
 

@@ -50,6 +50,7 @@ import { reactive, ref, shallowReadonly } from 'vue';
 import type { Ref } from 'vue';
 import { libraryService } from '../../services/library-service';
 import type {
+  LibraryImportCounts,
   LibraryImportProgress,
   LibraryImportSource,
   LibraryImportSummary,
@@ -60,11 +61,7 @@ export type ImportPhase = 'idle' | 'reading' | 'uploading' | 'done' | 'errored';
 /** File-admission policy shared by all library-import ingress paths. */
 export type LibraryImportFileFilter = (fileName: string) => boolean;
 
-export interface ImportCounts {
-  created: number;
-  deduplicated: number;
-  errored: number;
-}
+export type ImportCounts = LibraryImportCounts;
 
 export interface ImportProgressState {
   filesRead: number;

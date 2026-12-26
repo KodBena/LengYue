@@ -189,6 +189,30 @@ describe('importLibrarySources', () => {
     expect(result.errorSamples[0].fileName).toBe('broken.sgf');
   });
 
+  it('rejects a request-byte estimate before reading any oversized source', async () => {
+    const read = vi.fn(async () => 'x'.repeat(40));
+    const transport = {
+      async sendBatch(inputs: readonly LibraryImportInput[]): Promise<readonly LibraryImportOutcome[]> {
+        return inputs.map((_, index) => created(index));
+      },
+    };
+
+    const result = await importLibrarySources(
+      [source('metadata-heavy.sgf', 40, read)],
+      transport,
+      undefined,
+      budget({
+        maxSourceBytesPerBatch: 100,
+        maxRequestBodyBytes: 128,
+      }),
+    );
+
+    expect(read).not.toHaveBeenCalled();
+    expect(result.counts).toEqual({ created: 0, deduplicated: 0, errored: 1 });
+    expect(result.errorSamples[0].fileName).toBe('metadata-heavy.sgf');
+    expect(result.metrics.requestCount).toBe(0);
+  });
+
   it('does not let an oversized source overtake a pending earlier batch', async () => {
     const sent: string[] = [];
     const transport = {

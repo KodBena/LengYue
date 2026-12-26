@@ -27,6 +27,26 @@ import { planLibraryImportBatches, sourcePathOf } from './library-import-planner
 export { LIBRARY_IMPORT_BUDGET } from './library-import-budget';
 export type { LibraryImportBudget } from './library-import-budget';
 
+/** One home for the summary of an import with no accepted sources. */
+export function emptyLibraryImportSummary(): LibraryImportSummary {
+  return {
+    totalFiles: 0,
+    filesRead: 0,
+    filesCompleted: 0,
+    counts: { created: 0, deduplicated: 0, errored: 0 },
+    errorSamples: [],
+    omittedErrorSamples: 0,
+    metrics: {
+      requestCount: 0,
+      peakBatchFiles: 0,
+      peakBatchSourceBytes: 0,
+      peakRawStringBytes: 0,
+      peakRequestBodyBytes: 0,
+      peakConcurrentReads: 0,
+    },
+  };
+}
+
 export interface LibraryImportBatchTransport {
   sendBatch: (
     inputs: readonly LibraryImportInput[],
@@ -64,6 +84,7 @@ export async function importLibrarySources(
       throw new RangeError('Invalid Library import budget ' + name + ': ' + value);
     }
   }
+  if (sources.length === 0) return emptyLibraryImportSummary();
 
   const counts: MutableCounts = { created: 0, deduplicated: 0, errored: 0 };
   const metrics: MutableMetrics = {
