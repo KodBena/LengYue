@@ -156,6 +156,15 @@ describe('issue 734 isolated API policy', () => {
     })).toThrow('unexpected network activity');
   });
 
+  it('refuses a same-origin API configuration before installing routes', async () => {
+    const source = await (await import('node:fs/promises')).readFile(
+      new URL('../../../scripts/perf-browser-api.ts', import.meta.url),
+      'utf8',
+    );
+    expect(source).toContain('api.origin === app.origin');
+    expect(source).toContain('dedicated API origin separate from the Vite app origin');
+  });
+
   it('does not make the real local-user database registration path representable', async () => {
     const source = await (await import('node:fs/promises')).readFile(
       new URL('../../../scripts/perf-browser-api.ts', import.meta.url),
