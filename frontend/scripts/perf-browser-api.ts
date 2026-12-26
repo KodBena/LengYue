@@ -359,11 +359,23 @@ export async function installIssue734BrowserIsolation(
 
 /** Refuse to treat a trace as valid when any required fixture endpoint was unknown. */
 export function assertIssue734ApiAuditClean(audit: Issue734BrowserApiAudit): void {
-  const refused = audit.requests.filter(request => request.disposition === 'refused');
-  if (refused.length > 0) {
+  const refusedApiRequests = audit.requests.filter(
+    request => request.disposition === 'refused',
+  );
+  const externalReads = audit.externalReadsRefused;
+  const externalSockets = audit.webSockets.filter(
+    socket => socket.disposition === 'blocked-external',
+  );
+
+  const failures = [
+    ...refusedApiRequests.map(request => `${request.method} ${request.pathname}`),
+    ...externalReads,
+    ...externalSockets.map(socket => socket.url),
+  ];
+  if (failures.length > 0) {
     throw new Error(
-      'Issue-734 API isolation refused unmodelled backend traffic: ' +
-      refused.map(request => `${request.method} ${request.pathname}`).join(', '),
+      'Issue-734 isolation refused unexpected network activity: ' +
+      failures.join(', '),
     );
   }
 }
