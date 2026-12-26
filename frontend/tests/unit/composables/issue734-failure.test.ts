@@ -14,7 +14,7 @@ import {
 } from '../../../src/composables/perf/issue734Failure';
 
 describe('Issue-734 failure contract', () => {
-  it('preserves a workload invariant's typed witness', () => {
+  it("preserves a workload invariant's typed witness", () => {
     const witness = {
       deliveredKeydownCount: 5,
       claimedKeydownCount: 5,

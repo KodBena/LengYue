@@ -157,3 +157,18 @@ and the sidecar is written only after process shutdown and file inspection.
 - The Chromium sidecar's `persistentStorageClearedBeforeBootstrap` now depends
   on successful installation of the isolation policy; whether the SPA page
   subsequently loaded remains a separate observation.
+
+
+### 2026-12-27 — hosted Vitest parse failure
+
+- The next hosted suite reached 370 passing test files / 4,408 passing tests,
+  then failed to parse the new failure-contract test: its single-quoted test
+  description contained the unescaped apostrophe in `invariant's`.
+- Generalized source defect: a delimiter-bearing character in a quoted source
+  literal terminates the lexical token and makes the enclosing module
+  unparseable. No runtime type can repair a malformed source token; choosing
+  a delimiter that does not occur in the literal (double quotes here) gives a
+  valid source representation.
+- Operational lapse: this test file was not parsed/executed before the branch
+  update. Hosted Vitest caught the error before test collection; corrected the
+  literal and will rerun the suite.
