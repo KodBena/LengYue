@@ -22,7 +22,7 @@
  * Usage:
  *   node scripts/perf-capture.mjs <scenario> [--url U] [--out DIR]
  *        [--visits N] [--model SUBSTR] [--proxy-url WS] [--adapt] [--sgf FILE]
- *        [--popover-target queue|sliders] [--headed] [--connect CDP_URL]
+ *        [--popover-target queue|sliders] [--key-repeats N] [--key-initial-delay-ms N] [--key-repeat-hz N] [--expansion-cycles N] [--warmups N] [--repetitions N] [--headed] [--connect CDP_URL]
  *        [--wait-engine-ms N]
  *
  * Faithfulness modes (rendering path):
@@ -78,6 +78,14 @@ if (flag('visits', undefined) !== undefined) cfg.visits = Number(flag('visits'))
 // close-at-scale: target board count (default 230 in the scenario). Ignored by
 // the other scenarios.
 if (flag('boards', undefined) !== undefined) cfg.boards = Number(flag('boards'));
+if (flag('key-repeats', undefined) !== undefined) cfg.keyboardRepeats = Number(flag('key-repeats'));
+if (flag('key-initial-delay-ms', undefined) !== undefined) {
+  cfg.keyboardInitialDelayMs = Number(flag('key-initial-delay-ms'));
+}
+if (flag('key-repeat-hz', undefined) !== undefined) cfg.keyboardRepeatHz = Number(flag('key-repeat-hz'));
+if (flag('expansion-cycles', undefined) !== undefined) cfg.expansionCycles = Number(flag('expansion-cycles'));
+if (flag('warmups', undefined) !== undefined) cfg.warmups = Number(flag('warmups'));
+if (flag('repetitions', undefined) !== undefined) cfg.repetitions = Number(flag('repetitions'));
 if (flag('popover-target', undefined) !== undefined) cfg.popoverTarget = flag('popover-target');
 if (flag('proxy-url', undefined) !== undefined) cfg.proxyUrl = flag('proxy-url');
 if (flag('model', undefined) !== undefined) cfg.model = flag('model');
@@ -130,6 +138,9 @@ try {
   benchmarkSession = await createOwnedBenchmarkBrowserSession(browser);
   const context = benchmarkSession.context;
   page = await context.newPage();
+  // Bring only the fresh benchmark page forward. The context is session-owned,
+  // so this does not change focus or state inside any pre-existing user tab.
+  await page.bringToFront();
   page.on('console', (m) => console.log(`  [page:${m.type()}] ${m.text()}`));
   page.on('pageerror', (e) => console.error(`  [page:error] ${e.message}`));
 
