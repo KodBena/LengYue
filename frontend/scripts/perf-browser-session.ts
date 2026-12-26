@@ -9,7 +9,7 @@
  */
 import type { Browser, BrowserContext } from 'playwright-core';
 
-declare const ownedBenchmarkBrowserSessionBrand: unique symbol;
+const ownedBenchmarkBrowserSessionBrand: unique symbol = Symbol('owned-benchmark-browser-session');
 
 /** Capability to create a fresh, isolated context; existing contexts are not addressable. */
 export type BrowserContextFactory = Pick<Browser, 'newContext'>;
