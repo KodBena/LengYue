@@ -90,6 +90,8 @@ let isolationFailure = null;
 let profileFailure = null;
 let profileBytes = 0;
 let profileExists = false;
+let appPageLoaded = false;
+let profilerEnvironmentConfigured = false;
 let phase = 'capture-setup';
 
 function typedFailure(kind, message, errorName = 'Error') {
@@ -131,13 +133,16 @@ async function writeAudit() {
     requests: audit?.requests ?? [],
     webSockets: audit?.webSockets ?? [],
     externalReadsRefused: audit?.externalReadsRefused ?? [],
+    auditInstalled: audit !== null,
     profile: {
       mode: 'MOZ_PROFILER_STARTUP + MOZ_PROFILER_SHUTDOWN',
+      environmentConfigured: profilerEnvironmentConfigured,
       path: profilePath,
       exists: profileExists,
       bytes: profileBytes,
-      writtenAtBrowserShutdown: true,
+      writtenAtBrowserShutdown: profileExists && profileBytes > 0,
     },
+    applicationPageLoaded: appPageLoaded,
     scenarioCompleted,
     scenarioFailure,
     isolationFailure,
@@ -153,9 +158,11 @@ async function writeAudit() {
 
 try {
   await mkdir(outDir, { recursive: true });
+  const profilerEnvironment = createIssue734FirefoxProfilerEnvironment(process.env, profilePath);
+  profilerEnvironmentConfigured = true;
   const launchOptions = {
     headless: false,
-    env: createIssue734FirefoxProfilerEnvironment(process.env, profilePath),
+    env: profilerEnvironment,
     ...(executablePath === undefined ? {} : { executablePath }),
   };
   browser = await firefox.launch(launchOptions);
@@ -170,6 +177,7 @@ try {
 
   console.log(`[perf:#734:firefox] loading ${url}`);
   await page.goto(url, { waitUntil: 'load', timeout: 30_000 });
+  appPageLoaded = true;
   await page.waitForFunction(() => !!window.__perfScenario, null, { timeout: 30_000 });
   const scenarios = await page.evaluate(() => window.__perfScenario.list());
   if (!scenarios.includes(scenario)) {

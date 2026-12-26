@@ -118,3 +118,16 @@ and the sidecar is written only after process shutdown and file inspection.
   primary scenario promise resolved.
 - The capture-tool summary now names the automated Gecko export path rather
   than the retired manual Firefox DevTools recording.
+
+
+### 2026-12-27 — script boundary and sidecar truthfulness
+
+- The shared typed failure module now uses an explicit `.ts` relative specifier,
+  because the Firefox driver imports it through Node ESM with native TypeScript
+  stripping; bundler-only extensionless resolution would not satisfy that
+  boundary.
+- Both browser sidecars now distinguish policy installation from an application
+  page actually reaching `page.goto` completion. The Firefox sidecar also
+  distinguishes profiler environment configuration from an observed file
+  written at shutdown; a launch failure no longer implies that shutdown export
+  occurred.

@@ -162,6 +162,7 @@ let issue734IsolationFailure = null;
 let issue734ScenarioCompleted = false;
 let issue734TraceWritten = false;
 let issue734TraceBytes = 0;
+let appPageLoaded = false;
 let captureStage = 'capture-setup';
 let page = null;
 
@@ -188,7 +189,7 @@ async function writeIssue734IsolationAudit() {
     appOrigin: issue734ApiAudit?.appOrigin ?? null,
     auditInstalled: issue734ApiAudit !== null,
     syntheticIdentity: 'local_user (in-memory API stub only)',
-    persistentStorageClearedBeforeBootstrap: true,
+    persistentStorageClearedBeforeBootstrap: issue734ApiAudit !== null && appPageLoaded,
     realBackendRequests: 0,
     requests: issue734ApiAudit?.requests ?? [],
     webSockets: issue734ApiAudit?.webSockets ?? [],
@@ -228,6 +229,7 @@ try {
 
   console.log('[perf-capture] loading app…');
   await page.goto(url, { waitUntil: 'load', timeout: 30_000 });
+  appPageLoaded = true;
 
   // The DEV gate installs window.__perfScenario at bootstrap.
   await page.waitForFunction(() => !!window.__perfScenario, null, { timeout: 30_000 });
