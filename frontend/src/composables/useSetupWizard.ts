@@ -160,8 +160,8 @@ export function useSetupWizard(): SetupWizard {
    * The sole imperative-shell trigger for the staged SGF import
    * (file header). No-op — zero `libraryService` calls — when
    * nothing is staged, mirroring `WizardImportStaging.commit()`'s own
-   * empty-plan short-circuit. Per-file `errored` outcomes and a
-   * chunk-level throw are both reported via `pushSystemMessage`
+   * empty-plan short-circuit. Per-file error counts and a
+   * request-level throw are both reported via `pushSystemMessage`
    * (ADR-0002 fail-loudly: a partial or total import failure must be
    * visible, never swallowed) rather than blocking wizard completion
    * — this step is explicitly optional.
@@ -183,6 +183,11 @@ export function useSetupWizard(): SetupWizard {
     } catch (err) {
       const detail = errorToMessage(err);
       pushSystemMessage('error', t('wizard.sgfImport.result.failed', { detail }));
+    } finally {
+      // The wizard closes after Finish regardless of an optional import
+      // failure; release the staged File handles rather than retaining
+      // the selected corpus on the wizard owner.
+      importStaging.clear();
     }
   }
 

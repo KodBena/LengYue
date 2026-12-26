@@ -4,9 +4,8 @@
  * Drives the SGF library's import surface: file picker,
  * directory picker, drag-and-drop, recursive directory walk via
  * `webkitGetAsEntry`, default `.sgf` admission policy, `webkitRelativePath`
- * capture into `LibraryImportInput.sourcePath`, then chunked
- * upload via `libraryService.importGames` with progressive
- * status emission.
+ * capture on deferred File handles, then bounded upload via the shared
+ * `libraryService.importGames` pipeline with progressive status emission.
  *
  * Three entry points:
  *
@@ -31,7 +30,7 @@
  *
  * Phase state machine: `idle → reading → uploading → done`
  * (or `errored`). `reset()` returns to `idle`. The component
- * renders progress + a final summary off this state.
+ * renders progress + a bounded aggregate summary off this state.
  *
  * Exported helpers (`isSgfFile`, `filesToSources`,
  * `collectDroppedFiles`, `openNativeFilePicker`) give both import

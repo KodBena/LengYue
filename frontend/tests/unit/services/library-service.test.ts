@@ -327,10 +327,11 @@ describe('LibraryService.importGames', () => {
       }),
     );
 
-    expect(events.map(event => event.stage)).toEqual(['reading', 'uploading']);
+    expect(events.map(event => event.stage)).toEqual(['reading', 'uploading', 'uploading']);
     expect(events[0].filesRead).toBe(1);
     expect(events[0].filesCompleted).toBe(0);
-    expect(events[1].filesCompleted).toBe(1);
+    expect(events[1].filesCompleted).toBe(0);
+    expect(events[2].filesCompleted).toBe(1);
     expect(result.metrics.requestCount).toBe(1);
   });
 
