@@ -193,7 +193,10 @@ try {
   try {
     await benchmarkSession?.close();
   } finally {
-    await browser?.close();
-    readline.close();
+    try {
+      await browser?.close();
+    } finally {
+      readline.close();
+    }
   }
 }
