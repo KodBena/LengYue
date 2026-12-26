@@ -140,7 +140,32 @@ const browser = connectUrl
 
 let benchmarkSession = null;
 let issue734ApiAudit = null;
+let issue734AuditWritten = false;
+let issue734CaptureFailure = null;
 let page = null;
+
+async function writeIssue734IsolationAudit(failure) {
+  if (!issue734ApiAudit || issue734AuditWritten) return;
+  const auditPath = outPath.replace(/\.json$/u, '.isolation.json');
+  await mkdir(outDir, { recursive: true });
+  await writeFile(auditPath, JSON.stringify({
+    schemaVersion: 1,
+    benchmark: 'issue-734-browser-isolation',
+    apiOrigin: issue734ApiAudit.apiOrigin,
+    appOrigin: issue734ApiAudit.appOrigin,
+    syntheticIdentity: 'local_user (in-memory API stub only)',
+    persistentStorageClearedBeforeBootstrap: true,
+    realBackendRequests: 0,
+    requests: issue734ApiAudit.requests,
+    webSockets: issue734ApiAudit.webSockets,
+    externalReadsRefused: issue734ApiAudit.externalReadsRefused,
+    valid: failure === null,
+    failure,
+  }, null, 2) + '\n', 'utf8');
+  issue734AuditWritten = true;
+  console.log(`[perf-capture] wrote isolation audit → ${auditPath}`);
+}
+
 try {
   benchmarkSession = await createOwnedBenchmarkBrowserSession(browser);
   const context = benchmarkSession.context;
@@ -234,25 +259,8 @@ try {
     } catch (error) {
       isolationFailure = error instanceof Error ? error.message : String(error);
     }
-    const auditPath = outPath.replace(/\.json$/u, '.isolation.json');
-    await writeFile(auditPath, JSON.stringify({
-      schemaVersion: 1,
-      benchmark: 'issue-734-browser-isolation',
-      apiOrigin: issue734ApiAudit.apiOrigin,
-      appOrigin: issue734ApiAudit.appOrigin,
-      syntheticIdentity: 'local_user (in-memory API stub only)',
-      persistentStorageClearedBeforeBootstrap: true,
-      realBackendRequests: 0,
-      requests: issue734ApiAudit.requests,
-      webSockets: issue734ApiAudit.webSockets,
-      externalReadsRefused: issue734ApiAudit.externalReadsRefused,
-      valid: isolationFailure === null,
-      failure: isolationFailure,
-    }, null, 2) + '\n', 'utf8');
-    console.log(`[perf-capture] wrote isolation audit → ${auditPath}`);
-    if (isolationFailure !== null) {
-      throw new Error(isolationFailure);
-    }
+    await writeIssue734IsolationAudit(isolationFailure);
+    if (isolationFailure !== null) throw new Error(isolationFailure);
   }
   console.log(`[perf-capture] analyze: node scripts/perf-trace-parse.mjs ${outPath}`);
 } finally {
@@ -270,9 +278,31 @@ try {
   }
   // Close the exact isolated context acquired above. This also closes its
   // page; browser.close() then disconnects in CDP mode or stops our own launch.
+  if (issue734ApiAudit && !issue734AuditWritten) {
+    let auditFailure = issue734CaptureFailure ??
+      'capture did not complete before trace finalization';
+    try {
+      assertIssue734ApiAuditClean(issue734ApiAudit);
+    } catch (error) {
+      const policyFailure = error instanceof Error ? error.message : String(error);
+      auditFailure = `${auditFailure}; ${policyFailure}`;
+    }
+    try {
+      await writeIssue734IsolationAudit(auditFailure);
+    } catch (error) {
+      console.error(
+        `[perf-capture] failed to write isolation audit: ${error instanceof Error ? error.message : String(error)}`,
+      );
+      if (issue734CaptureFailure === null) throw error;
+    }
+  }
+
   try {
     await benchmarkSession?.close();
   } finally {
     await browser.close();
   }
+} catch (error) {
+  issue734CaptureFailure = error instanceof Error ? error.message : String(error);
+  throw error;
 }
