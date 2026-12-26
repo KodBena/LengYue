@@ -36,6 +36,5 @@
     "tests/unit/scripts/sgf-import-memory-contract.test.ts",
     "tests/unit/scripts/perf-browser-session.test.ts",
     "tests/unit/scripts/perf-browser-api.test.ts",
-    "tests/unit/engine/tree-layout-witness.test.ts"
   ]
 }
