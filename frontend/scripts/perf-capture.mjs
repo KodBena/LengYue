@@ -162,6 +162,17 @@ try {
   // the network from ever going fully idle).
   await page.waitForLoadState('networkidle', { timeout: 15_000 }).catch(() => {});
 
+  // Issue #734 uses the real window keyboard listener and mounted TreeWidget.
+  // Wait for the workspace hydration gate explicitly; network-idle alone is
+  // not proof that the keyboard registry is active or the render tree exists.
+  if (scenario === 'keyboard-autorepeat' || scenario === 'tree-expand-collapse') {
+    await page.waitForFunction(
+      () => window.store?.workspaceLoadState?.kind === 'loaded',
+      null,
+      { timeout: 30_000 },
+    );
+  }
+
   // Best-effort wait for the engine to connect (nav-range / full-stress need
   // it; nav-only does not). Log the outcome rather than aborting — the
   // scenario itself fail-louds if it tries to analyze while disconnected.
