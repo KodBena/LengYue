@@ -214,3 +214,72 @@ The browser harness changes and Node allocation-profile correction are on this i
 
 
 The split is also covered by a fake-timer integration test: one real hash-batch flush must emit debounce, flush, and combined samples in order, and the combined duration must equal the sum of its two non-overlapping components.
+
+
+## 2026-12-26 — revised Node/browser capture and report-input contract
+
+### Data provenance and graph equivalence
+
+The revised capture is on the data-only branch `eph-bench-1`, commit [`88f119b6526ed6aab6e2b60a0f0a45fe7c2a4dad`](https://github.com/KodBena/LengYue/commit/88f119b6526ed6aab6e2b60a0f0a45fe7c2a4dad), parent `2021d787650dadb1496794ae6d4eb7a1f6e7805d`. The branch remains a posting channel and is not modified by implementation work.
+
+- Variation-rich: 58,266 source bytes; 9,303 parsed AST nodes; 9,302 engine nodes; 301 main-line moves / 302 main-line nodes; 9,000 variation nodes; 300 branching nodes; maximum depth 310; checksum `1e9bebb69d1490bb`.
+- Main-line control: 1,866 source bytes; 303 parsed AST nodes; 302 engine nodes; the same 301 main-line moves; zero variation nodes and zero branching nodes; maximum depth 301; checksum `366796e0e046e95d`.
+
+I compared the Node and browser report values directly. Every graph-witness field and source byte count matches for both fixtures.
+
+### Node measurements
+
+Environment: Node 26.13.1 / V8 14.6.202.34-node.40, Linux x64, 4 reported CPUs. Seven measured repetitions after two warmups.
+
+| Fixture | Total median / p90 | Parse median / p90 | Transform median / p90 | Hydration median / p90 |
+|---|---:|---:|---:|---:|
+| Variation-rich | 233.712 / 267.035 ms | 30.233 / 38.636 ms | 15.702 / 18.272 ms | 176.550 / 203.615 ms |
+| Main-line control | 13.221 / 14.036 ms | 1.505 / 1.527 ms | 0.651 / 0.817 ms | 9.471 / 9.749 ms |
+
+For the large fixture, the retained V8 allocation profile is now available: 9,717,496 sampled bytes at a 16 KiB sampling interval. Its largest sampled frames are `transform` (3,603,064 bytes), `hydrate` (2,005,408), SGF `_parseTokens` (1,874,288), `push` (1,348,240), and `validateMove` (705,920). The 302-node control also produced a positive 501,352-byte sample. The 6-node self-test returned no positive samples and is explicitly marked unavailable; no allocation claim is made for that small fixture.
+
+### Browser measurements
+
+Environment: HeadlessChrome 148 on Linux x86_64, 4 hardware threads, 8 GiB reported device memory. Five measured repetitions after two warmups. The complete measured run includes the delayed node-position hash-fill interval.
+
+| Phase | Variation-rich median / p90 | Main-line control median / p90 |
+|---|---:|---:|
+| Complete measured run | 911.5 / 932.7 ms | 410.8 / 424.7 ms |
+| File read | 4.7 / 13.1 ms | 2.7 / 4.1 ms |
+| SGF parse | 57.0 / 61.7 ms | 2.6 / 2.8 ms |
+| AST transform | 19.8 / 23.3 ms | 1.0 / 2.2 ms |
+| Leading setup normalisation | 0.1 / 0.1 ms | 0.0 / 0.1 ms |
+| Full-graph hydration | 382.2 / 415.2 ms | 18.3 / 21.7 ms |
+| Active-path selection | 0.1 / 0.2 ms | 0.1 / 0.2 ms |
+| Board publication | 0.1 / 0.2 ms | 0.1 / 0.1 ms |
+| Visible-subtree filtering | 21.5 / 24.3 ms | 1.8 / 2.1 ms |
+| Tree layout | 0.4 / 0.4 ms | 1.0 / 1.6 ms |
+| Node/edge projection | 3.0 / 3.0 ms | 2.1 / 2.1 ms |
+| Vue render/patch | 0.9 / 1.4 ms | 1.0 / 1.2 ms |
+| First stable frame | 25.1 / 35.2 ms | 10.2 / 11.0 ms |
+| Hash-fill debounce | 150.1 / 156.9 ms | 155.6 / 157.7 ms |
+| Hash-fill flush | 226.5 / 239.4 ms | 212.0 / 218.9 ms |
+| Combined delayed hash fill | 379.3 / 389.5 ms | 362.3 / 374.5 ms |
+
+The 9,000 additional variation nodes increase the complete browser-run median by approximately 500.7 ms. Hydration accounts for approximately 363.9 ms of that difference; parsing, transform, and visible-subtree filtering account for most of the remainder. Tree layout and Vue render/patch remain negligible at this graph size.
+
+The stripped control retains the same main line, so its post-load hash-fill interval is nearly the same as the variation-rich graph. The combined interval is approximately 0.36–0.38 seconds, consisting of the configured ~150 ms debounce plus ~212–227 ms of flush work. This is a material post-load cost but not a variation-node scaling cost.
+
+The CPU and allocation profiles remain aggregated across warmups and measured repetitions, not exclusive per-phase profiles. The browser CPU profile's hot frames include `hydrate`, `validateMove`, garbage collection, and `serializeProperties`; `serializeProperties` belongs to the later hash-fill path and must not be attributed to initial SGF parsing/hydration.
+
+### `stdio.txt` disposition
+
+The revised reports confirm:
+- The only blocked mutating requests are `POST /auth/token` and `POST /auth/register`; the application-level fetch failures at `api-client.ts:173` and the fatal authentication log at `api-client.ts:351` are the expected consequences of that deliberate block.
+- The paired `ERR_BLOCKED_BY_CLIENT.Inspector` diagnostics identify those same auth URLs (`http://192.168.122.68:8764/auth/token` and `/auth/register`) with no JavaScript source line. They correlate with the route-aborted network requests, not a separate SGF-load failure.
+- `GET /stats/tags` is fulfilled locally with an empty dictionary; hash-batch requests are fulfilled locally with deterministic responses; synthetic-board analysis-bundle DELETEs receive a local 204 so local teardown/forgetBoard cleanup runs.
+- The reports record a fresh non-persistent BrowserContext, no default-context use, no pre-existing pages touched, and no engine queries. No backend mutation was sent.
+
+### Report-path semantics and correction
+
+The browser report output name is fixture-derived by default (`.benchmarks/sgf-load/browser-${fixture}-benchmark.json`); `--out` overrides that output path. `--node-report` is a separate **input** path used to compare against the Node report. The Node run wrote `node-benchmark_c1.json`, while the two browser commands named `node-benchmark_c2.json` and `node-benchmark_c3.json` as their input paths. Those paths were absent, which explains the reports' `nodeComparison: not-provided`; the browser output files were still written to their fixture-derived names and copied into the data branch.
+
+The witnesses were compared directly and match exactly. For a future run, both browser commands should read the same Node input:
+`--node-report .benchmarks/sgf-load/node-benchmark_c1.json`.
+
+This exposed a CLI contract defect: a missing explicitly supplied report path was silently collapsed into the same state as an omitted optional default. The input is now a tagged selection (`optional-default` versus `required`): only the implicit default may be absent; an explicit `--node-report` path that does not exist fails before browser launch. A focused regression covers the omitted default, an explicit missing path, a valid explicit report, and a missing option value.
