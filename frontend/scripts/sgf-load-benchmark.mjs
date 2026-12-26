@@ -372,7 +372,7 @@ try {
     reports.push(report);
 
     console.log(
-      `  bytes=${report.fileSizeBytes} parsedAST=${expectedWitness.firstGameTreeAstNodeCount}` +
+      `  bytes=${report.fileSizeBytes} firstGameTreeAST=${expectedWitness.firstGameTreeAstNodeCount}` +
       ` engineNodes=${expectedWitness.engineNodeCount} branches=${expectedWitness.branchingNodeCount}` +
       ` mainlineMoves=${expectedWitness.mainLineMoveCount} checksum=${expectedWitness.structuralChecksum}`,
     );

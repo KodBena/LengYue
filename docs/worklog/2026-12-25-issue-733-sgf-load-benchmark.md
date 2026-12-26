@@ -293,3 +293,9 @@ result and graph witness now name this measurement
 `firstGameTreeAstNodeCount`; it is not a file-wide AST-node count. A multi-game
 regression verifies the first-tree contract without changing the established
 single-tree loading behavior.
+
+
+The historical fixture counts above (9,303 for variation-rich and 303 for the
+main-line control) are counts for the first game tree loaded from each SGF
+collection. They are retained as captured evidence; the public field and CLI
+label now make that scope explicit.
