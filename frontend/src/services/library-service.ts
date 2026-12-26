@@ -12,12 +12,10 @@
  * `get_or_create_game_source_by_client_id` dedup.
  *
  * `importGames` is the only verb with non-trivial orchestration:
- * client-side chunking at IMPORT_CHUNK_SIZE keeps each request
- * fit-for-purpose under the backend's per-request cap
- * (`SGF_LIBRARY_IMPORT_BATCH_MAX`), and an optional
- * `onProgress` callback lets the SPA render "imported N / M"
- * progress during a long upload (the project author's case:
- * 24,729 SGFs from ~/w/vdc/sgf_db = 25 chunks).
+ * the shared import pipeline admits one batch at a time under count,
+ * source-byte, concurrent-read and serialized-request-byte budgets.
+ * The service is its transport adapter; it never materializes the
+ * corpus-wide raw-content collection or flattened outcome list.
  *
  * No reactive state owned here. The library list buffer, the
  * player-suggest cache, and the import-progress observable
@@ -28,6 +26,7 @@
  */
 
 import { api, ApiError } from './api-client';
+import { importLibrarySources, LIBRARY_IMPORT_BUDGET } from './library-import-pipeline';
 import { asBoardId } from '../store/board-factory';
 import type {
   GameSourceId,
@@ -36,7 +35,10 @@ import type {
   LibraryGame,
   LibraryGameListItem,
   LibraryImportInput,
+  LibraryImportSource,
   LibraryImportOutcome,
+  LibraryImportProgress,
+  LibraryImportSummary,
   LibrarySortColumn,
   LibrarySortDirection,
   PlayerCount,
@@ -66,17 +68,6 @@ type LibrarySortWire =
   | 'board_size';
 
 // ── Constants ────────────────────────────────────────────────────────────────
-
-/**
- * Client-side import chunk size. Mirrors the backend's
- * `SGF_LIBRARY_IMPORT_BATCH_MAX` (1000) so each chunk fits in
- * one request without triggering 413 batch_too_large. Tracked
- * alongside the backend constant rather than fetched at runtime
- * — the wire contract is the gate, and the SPA bundle is the
- * artifact users build against the backend version they're
- * consuming.
- */
-export const IMPORT_CHUNK_SIZE = 1000;
 
 // ── Wire ↔ domain projections ────────────────────────────────────────────────
 
@@ -181,12 +172,6 @@ export interface ListGamesResult {
   readonly totalCount: number;
 }
 
-export interface ImportProgress {
-  readonly chunkIndex: number;
-  readonly totalChunks: number;
-  readonly chunkOutcomes: readonly LibraryImportOutcome[];
-}
-
 // 404 on GET /library/games/{id} is the routine "no such row OR
 // cross-tenant" case — the 404-not-403 invariant. Silenced from
 // the system-log push (the api-client still throws so `getGame`
@@ -285,55 +270,40 @@ export class LibraryService {
   }
 
   /**
-   * Batch import. Chunks `inputs` at `IMPORT_CHUNK_SIZE` so each
-   * request fits the backend's per-request cap. Returns the
-   * flattened outcomes in input order; the optional `onProgress`
-   * callback fires once per chunk so a UI surface can render
-   * progressive "imported N / M" feedback during a multi-chunk
-   * upload.
-   *
-   * The per-file outcomes (`created` / `deduplicated` /
-   * `errored`) are the backend's contract — a malformed SGF in
-   * one position produces an `errored` outcome at that index
-   * without failing the chunk. Chunk-level failure (network
-   * error, 4xx other than the per-file errors) throws from the
-   * underlying `api.request` and abandons the remainder of the
-   * batch; outcomes from chunks that already completed remain
-   * in the returned list up to the failure point.
-   *
-   * Empty `inputs` returns an empty list (the natural no-op).
+   * Import deferred file sources through the shared bounded pipeline.
+   * Each transport call receives only one admitted batch; the pipeline
+   * retains aggregate counts and a capped error sample, not all outcomes.
+   * A request-level failure throws and stops later batches without retry.
    */
   public async importGames(
-    inputs: readonly LibraryImportInput[],
-    onProgress?: (progress: ImportProgress) => void,
-  ): Promise<readonly LibraryImportOutcome[]> {
-    if (inputs.length === 0) return [];
-
-    const chunks: LibraryImportInput[][] = [];
-    for (let i = 0; i < inputs.length; i += IMPORT_CHUNK_SIZE) {
-      chunks.push(inputs.slice(i, i + IMPORT_CHUNK_SIZE));
-    }
-
-    const all: LibraryImportOutcome[] = [];
-    for (let chunkIndex = 0; chunkIndex < chunks.length; chunkIndex++) {
-      const chunk = chunks[chunkIndex];
-      const body: ImportGamesRequestWire = {
-        games: chunk.map(toWireImportItem),
-      };
-      const wire = await api.request<ImportGamesResponseWire>(
-        'POST',
-        '/library/games/import',
-        body,
-      );
-      const outcomes = wire.outcomes.map(fromWireImportOutcome);
-      all.push(...outcomes);
-      onProgress?.({
-        chunkIndex,
-        totalChunks: chunks.length,
-        chunkOutcomes: outcomes,
-      });
-    }
-    return all;
+    sources: readonly LibraryImportSource[],
+    onProgress?: (progress: LibraryImportProgress) => void,
+  ): Promise<LibraryImportSummary> {
+    return importLibrarySources(sources, {
+      sendBatch: async (
+        inputs: readonly LibraryImportInput[],
+        onRequestBodyBytes: (byteLength: number) => void,
+      ): Promise<readonly LibraryImportOutcome[]> => {
+        const body: ImportGamesRequestWire = {
+          games: inputs.map(toWireImportItem),
+        };
+        const wire = await api.requestJson<ImportGamesResponseWire>(
+          'POST',
+          '/library/games/import',
+          body,
+          LIBRARY_IMPORT_BUDGET.maxRequestBodyBytes,
+          onRequestBodyBytes,
+        );
+        const outcomes = wire.outcomes.map(fromWireImportOutcome);
+        if (outcomes.length !== inputs.length) {
+          throw new Error(
+            'Library import response cardinality mismatch: sent ' +
+              inputs.length + ' files but received ' + outcomes.length + ' outcomes.',
+          );
+        }
+        return outcomes;
+      },
+    }, onProgress);
   }
 }
 

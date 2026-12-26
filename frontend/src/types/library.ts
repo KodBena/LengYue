@@ -129,11 +129,25 @@ export interface LibraryFilter {
   boardSizeEq: number | null;
 }
 
-// Per-file input to the batch-import endpoint. `sourcePath` carries
-// the directory-upload `File.webkitRelativePath` so the user's
-// on-disk layout (`sgf_db/1996/cho-vs-lee.sgf`) survives into
-// `metadataExtra.source_path` at the backend. `null` for single-file
-// uploads and curl clients.
+// One deferred native source handle. Content is not read until the
+// bounded import pipeline admits this File into a batch.
+/**
+ * Deferred source accepted by the shared Library import pipeline.
+ * The native File owns its size, name, optional relative path and
+ * deferred text() reader; staging keeps the handle, never rawContent.
+ */
+export interface LibraryImportSource {
+  /**
+   * Native immutable handle. The same object owns the size, identity,
+   * relative path and deferred reader; callers cannot pair a small
+   * declared size with a different content producer.
+   */
+  readonly file: File;
+}
+
+// Per-file payload passed to the batch-import transport. `sourcePath`
+// carries a directory upload's relative path into
+// `metadataExtra.source_path`; null for individual-file uploads.
 export interface LibraryImportInput {
   readonly rawContent: string;
   readonly sourcePath: string | null;
@@ -148,24 +162,53 @@ export interface LibraryImportInput {
 // Per-user-id-enumeration design: `deduplicated.clientGameId` is no
 // longer `BoardId | null` — the legacy exception is closed the same
 // way as `LibraryGameListItem.clientGameId` above.
+export interface LibraryImportCounts {
+  readonly created: number;
+  readonly deduplicated: number;
+  readonly errored: number;
+}
+
+export interface LibraryImportErrorSample {
+  readonly fileName: string;
+  readonly message: string;
+}
+
+export interface LibraryImportMetrics {
+  readonly requestCount: number;
+  readonly peakBatchFiles: number;
+  readonly peakBatchSourceBytes: number;
+  readonly peakRawStringBytes: number;
+  readonly peakRequestBodyBytes: number;
+  readonly peakConcurrentReads: number;
+}
+
+export type LibraryImportStage = 'reading' | 'uploading';
+
+export interface LibraryImportProgress {
+  readonly stage: LibraryImportStage;
+  readonly totalFiles: number;
+  readonly filesRead: number;
+  readonly filesCompleted: number;
+  readonly requestCount: number;
+  readonly counts: LibraryImportCounts;
+}
+
+export interface LibraryImportSummary {
+  readonly totalFiles: number;
+  readonly filesRead: number;
+  readonly filesCompleted: number;
+  readonly counts: LibraryImportCounts;
+  readonly errorSamples: readonly LibraryImportErrorSample[];
+  readonly omittedErrorSamples: number;
+  readonly metrics: LibraryImportMetrics;
+}
+
 export type LibraryImportOutcome =
   | { readonly status: 'created'; readonly gameId: GameSourceId; readonly clientGameId: BoardId; readonly displayOrdinal: GameDisplayOrdinal }
   | { readonly status: 'deduplicated'; readonly gameId: GameSourceId; readonly clientGameId: BoardId; readonly displayOrdinal: GameDisplayOrdinal }
   | { readonly status: 'errored'; readonly error: string };
 
-// A parsed SGF file staged by the setup wizard's optional import step,
-// not yet sent to the backend (commission rows 1404/1407/1464/1468:
-// the wizard's import step is a PURE STAGING core — no backend/DB
-// mutation before wizard finish — with the actual upload living in an
-// imperative shell that commits only when the wizard finishes;
-// cancelling/closing the wizard simply never calls that shell, so the
-// staged plan evaporates with zero externally-visible effect). Owned
-// by the wizard session (`useSetupWizard.ts`), not by
-// `useLibraryImport.ts` — that composable stays the EFFECTFUL path the
-// Library tab's own import UI uses unchanged. `fileName` is
-// display-only (progress/list rendering); `input` is the exact wire
-// payload `LibraryService.importGames` sends when the plan commits.
-export interface StagedImportFile {
-  readonly fileName: string;
-  readonly input: LibraryImportInput;
-}
+// The wizard's plan is the same deferred source contract consumed by
+// LibraryService.importGames. Keeping the alias makes the wizard ownership
+// visible without introducing a second representation.
+export type StagedImportFile = LibraryImportSource;
