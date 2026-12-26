@@ -141,16 +141,29 @@ try {
     { timeout: 30_000 },
   );
 
+  await page.evaluate(config => {
+    window.__issue734BenchmarkConfig = config;
+  }, cfg);
   console.log('[perf:#734:firefox] fresh isolated page is ready.');
   console.log('[perf:#734:firefox] open DevTools → Performance and start recording this page.');
   await pause('Press ENTER here to start the scenario… ');
 
-  console.log(`[perf:#734:firefox] running ${scenario}`);
+  console.log(`[perf:#734:firefox] running ${scenario} through the in-SPA DEBUG control`);
   try {
-    await page.evaluate(
-      ({ name, config }) => window.__perfScenario.run(name, config),
-      { name: scenario, config: cfg },
-    );
+    await page.getByRole('button', { name: 'DEBUG' }).click();
+    await page.getByTestId(`issue734-run-${scenario}`).click();
+    await page.waitForFunction(() => {
+      const state = document
+        .querySelector('[data-testid="issue734-benchmark-status"]')
+        ?.getAttribute('data-state');
+      return state === 'complete' || state === 'failed';
+    }, null, { timeout: 10 * 60_000 });
+    const runState = await page
+      .getByTestId('issue734-benchmark-status')
+      .getAttribute('data-state');
+    if (runState !== 'complete') {
+      throw new Error('in-SPA #734 control reported a failed workload');
+    }
     scenarioCompleted = true;
   } catch (error) {
     scenarioFailure = error instanceof Error ? error.message : String(error);
