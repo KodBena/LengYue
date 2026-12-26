@@ -56,7 +56,7 @@ function onDragOver(ev: DragEvent): void {
     </div>
 
     <div v-else-if="imp.phase.value === 'uploading'" class="import-progress">
-      <p>Uploading chunk {{ imp.progress.chunksUploaded }} / {{ imp.progress.chunksTotal }}</p>
+      <p>Imported {{ imp.progress.filesCompleted }} / {{ imp.progress.filesTotal }} files</p>
       <p class="import-counts">
         <span class="ok">{{ imp.progress.counts.created }} new</span>
         ·

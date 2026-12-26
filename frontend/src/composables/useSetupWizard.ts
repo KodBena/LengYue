@@ -170,12 +170,14 @@ export function useSetupWizard(): SetupWizard {
     if (importStaging.plan.value.length === 0) return;
     const t = i18n.global.t;
     try {
-      const outcomes = await importStaging.commit();
-      const erroredCount = outcomes.filter(o => o.status === 'errored').length;
-      if (erroredCount > 0) {
+      const summary = await importStaging.commit();
+      if (summary.counts.errored > 0) {
         pushSystemMessage(
           'error',
-          t('wizard.sgfImport.result.errored', { count: erroredCount, total: outcomes.length }),
+          t('wizard.sgfImport.result.errored', {
+            count: summary.counts.errored,
+            total: summary.totalFiles,
+          }),
         );
       }
     } catch (err) {
