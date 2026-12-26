@@ -302,20 +302,72 @@ set of board coordinates. Use it to compare parser/transform/hydration cost at
 the specified graph shape, not to claim that its move sequence is a valid
 game or that every real SGF has the same cost.
 
-### Production instrumentation boundary
+### Production-build instrumentation residency
 
-The SGF load observer registry refuses registration outside development
-builds and returns no observer there. Timing is intended for explicit
-benchmark runs only. The hash-fill scheduling/flush path itself remains
-normal production functionality; measurement clocks and `observer.record`
-calls must only execute when an active observer and its debounce-window
-start are both present. The hash-fill timer previously sampled
-`performance.now()` unconditionally despite having no observer in ordinary
-production use. That unnecessary clock read is now guarded by a typed
-measurement value (observer + start + flush timestamp), with an integration
-regression asserting that a hash fill without an observer does not sample the
-clock. Preserve this boundary when changing the hash-fill path: a benchmark
-must not impose measurement work on ordinary users.
+An absent `SgfLoadObserver` is **not** the same as absent instrumentation
+code. The benchmark deliberately observes the application's real parser,
+loader, tree, and hash-fill implementations rather than a parallel
+benchmark-only implementation. That gives the measurement workload fidelity,
+but it leaves optional-observer plumbing on ordinary application paths. The
+registry prevents a normal production load from attaching an observer; it
+does not by itself prove that every instrumentation helper, lookup, callback,
+or harness module is absent from the deployed JavaScript.
+
+The following is the source-level inventory of the SGF benchmark and related
+profiling seams. “Production-reachable” describes the ordinary application
+call path in source. It does **not** assert that every listed expression
+survives Vite's production transforms: the emitted production chunks have not
+yet been inspected for this work.
+
+| Source surface | What a non-dev application can encounter | What is actually gated |
+| --- | --- | --- |
+| `engine/sgf-load-observer.ts`, `engine/sgf-load.ts`, `engine/sgf-loader.ts` | Normal SGF parsing calls `measureSgfLoadPhase` around parser execution, AST transformation, leading-setup normalisation, and full-graph hydration. The helper is shared with the Node and browser benchmarks. With no observer it invokes the operation directly, but the helper call and callback argument are still in the ordinary source path. | With no observer, `observer.measure`, `observer.measureAsync`, and `observer.record` are not called. These wrappers do not themselves sample a clock or emit User Timing marks. The wrapper/closure overhead has not been measured. |
+| `composables/sgf/loadSgfFile.ts`, `useSgfLoader.ts`, `loadIntoBoard.ts` | The normal file picker uses `loadSgfFile`, which wraps `File.text()` and board publication even when its options contain no observer. The parser/loader wrappers above also run for SGFs loaded into an existing board. Active-path selection is wrapped only when last-node navigation is requested or an observer is supplied. | The ordinary file picker supplies no observer. Observer registration and unregistration are conditional on an observer; production registration throws. The existing-board loader does not pass an observer. |
+| `composables/sgf/sgfLoadObserverRegistry.ts` | The module is imported by ordinary application modules. It declares a module-scope `Map`; `TreeWidget` and the hash-fill owner call its lookup function from normal UI paths. | `getSgfLoadObserver` immediately returns `undefined` when `import.meta.env.DEV` is false. `registerSgfLoadObserver` throws outside DEV. The production bundle's treatment of the map and its callers has not been verified. |
+| `composables/forest/useTreeLayout.ts`, `components/tree/TreeWidget.vue` | The normal tree layout effect performs an observer lookup and passes the result through wrappers for visible-subtree filtering and tree layout. The `nodeList` and `edges` computed projections are also wrapped. The component registers before-mount/mounted and before-update/updated callbacks for its render/patch measurement. These hooks and lookup paths therefore exist in the ordinary component source. | With no observer, the phase wrappers execute their operations directly. The render/patch callbacks return without sampling `performance.now()`; no render/patch sample is recorded. The layout observer lookup is deliberately non-reactive, so registering an observer does not itself invalidate layout. |
+| `composables/cards/useNodePositionHashes.ts` | The ordinary debounced hash-fill path looks up the observer when scheduling new hashes and again when its timer fires. This is part of the production hash-fill owner, not a benchmark replacement. | The typed measurement value is created only when both an observer and a debounce-window start exist. Only that value enables the timestamp reads and the debounce/flush records. The regression test verifies that a no-observer hash fill does not call `performance.now()`. Observer lookups and conditional branches remain in source. |
+| `composables/perf/sgfLoadScenario.ts`, `composables/perf/scenarios.ts`, `main.ts` | The browser observer implementation contains its own clocks, heap sampling, and report accumulation. `main.ts` statically imports the scenario installer, and the scenario module imports the SGF browser benchmark. | `installPerfScenarios` and `installSgfLoadBrowserBenchmark` return without installing their window globals outside DEV; the call from `main.ts` is also DEV-guarded. The benchmark observer is created only by an explicit benchmark run. Source-level DEV guards are not evidence that the related module bytes are absent from production chunks. |
+| `main.ts`, `composables/useAutoNavigatePerf.ts`, `useAutoPopoverPerf.ts`, `composables/perf/autonav.ts`, `perf/scenarioContext.ts` | These are the older manual capture harnesses and their User Timing marker paths. | The Vue `app.config.performance = true` assignment is DEV-only. The dev scenario installer/global and toolbar harness are DEV-only; marker calls happen only when those harnesses run. |
+| `services/analysis-service.ts`, `state/analysis-ledger.ts` | There is a separate residual: query entries currently receive `startedAt: performance.now()` at query creation. The field is used by the per-packet `DEBUG_PACKETS` console diagnostic, while `DEBUG_PACKETS` is currently hard-coded to `false`. The initial timestamp expression itself has no `import.meta.env.DEV` guard in source. | The per-packet log/read is behind `DEBUG_PACKETS`. RB-3 packet-handler timing in `analysis-service.ts` and the `rb3:firstBump` mark in `analysis-ledger.ts` are explicitly DEV-guarded. Whether the unused query timestamp is removed by production optimisation has not been checked in the emitted bundle; until checked, it must be treated as a source-level production-path measurement candidate, not claimed absent. |
+
+The ordinary no-observer SGF path therefore has a narrower guarantee than
+“no instrumentation is present”: it does not create an SGF observer, invoke
+observer measurement/record methods, collect benchmark samples, or take the
+observer-driven clocks in the tree-render and hash-fill paths. It still
+traverses the optional-observer wrappers and registry lookups shown above.
+The unguarded query-start timestamp in `analysis-service.ts` is a separate
+source-level timing read and is not covered by the SGF observer guarantee.
+
+There are also `performance.now()` calls used for ordinary functional timing
+(for example watchdog round-trip measurement, animation scheduling, retry
+deadlines, and chart-update throttling). Those are not profiler marks or
+benchmark samples: they determine application scheduling or operational
+metrics and are intentionally distinguished from the diagnostic surfaces
+above. Likewise, `normalizeLeadingSetup` can emit its existing
+`console.info` notices when it changes SGF setup data; those are data
+normalisation notices, not benchmark telemetry.
+
+**Deployment-evidence limitation:** no production `dist/` chunk inspection
+or deployed-origin request inspection is recorded here. Consequently this
+document does not claim that Vite retains or removes any particular DEV-only
+module, module-scope registry, callback, or constant-false diagnostic field.
+The source audit identifies the possible surfaces; an artifact audit is
+required before making a stronger statement about shipped bytes or executed
+production instructions. Nor has the no-observer wrapper/lookup cost been
+quantified in a production build.
+
+This is a deliberate engineering trade-off, not an established limitation of
+JavaScript or TypeScript. Passing a typed observer through the real code path
+avoids measuring a parallel implementation, but it does not make the
+instrumentation free or absent. A future design can evaluate compile-time
+instrumented builds or another mechanism that removes the measurement seam
+from ordinary production artifacts while preserving the same measured
+implementation. Until then, treat every new measurement hook as a production
+surface that must be disclosed: document its source call sites, what code is
+retained or removed by the production build, what an observer-free user still
+executes, and every clock read, allocation, branch, or telemetry operation.
+Do not describe the current design as “zero overhead” or as the only possible
+JS/TS approach.
 
 The captured synthetic workload found the 9k-variation graph comfortably
 below one second for the complete measured browser path on the recorded
