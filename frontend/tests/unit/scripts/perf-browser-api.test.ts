@@ -10,6 +10,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import {
+  assertIssue734ApiAuditClean,
   buildIssue734PositionHashBatchResponse,
   resolveIssue734ApiPolicy,
 } from '../../../scripts/perf-browser-api';
@@ -122,6 +123,37 @@ describe('issue 734 isolated API policy', () => {
     expect(resolveIssue734ApiPolicy('POST', '/cards').kind).toBe('refuse-mutation');
     expect(resolveIssue734ApiPolicy('PATCH', '/documents/user_workspace_01').kind)
       .toBe('refuse-mutation');
+  });
+
+  it('invalidates the audit on refused API, external HTTP, or external WebSocket attempts', () => {
+    const clean = {
+      apiOrigin: 'http://localhost:8764',
+      appOrigin: 'http://localhost:5173',
+      requests: [],
+      webSockets: [{ url: 'ws://localhost:5173/?token=hmr', disposition: 'forwarded-app-hmr' }],
+      externalReadsRefused: [],
+    };
+    expect(() => assertIssue734ApiAuditClean(clean)).not.toThrow();
+
+    expect(() => assertIssue734ApiAuditClean({
+      ...clean,
+      externalReadsRefused: ['GET https://example.invalid/font.woff2'],
+    })).toThrow('unexpected network activity');
+
+    expect(() => assertIssue734ApiAuditClean({
+      ...clean,
+      webSockets: [{ url: 'ws://localhost:8765', disposition: 'blocked-external' }],
+    })).toThrow('unexpected network activity');
+
+    expect(() => assertIssue734ApiAuditClean({
+      ...clean,
+      requests: [{
+        method: 'GET',
+        pathname: '/unexpected',
+        disposition: 'refused',
+        reason: 'unmodeled',
+      }],
+    })).toThrow('unexpected network activity');
   });
 
   it('does not make the real local-user database registration path representable', async () => {
