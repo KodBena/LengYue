@@ -508,6 +508,27 @@ function forkWitnesses(board: BoardState, forkId: NodeId) {
   if (expandedWitness.visibleNodeCount <= collapsedWitness.visibleNodeCount) {
     throw new Error('#734 selected fork does not increase the visible tree.');
   }
+
+  // Witness calculation is observational: restore the shared expansion
+  // owner to the original collapsed state before the real DOM workload starts.
+  const closed = expansion.toggle(board.nodes, forkId, currentPath);
+  if (closed.kind !== 'collapsed') {
+    throw new Error(`#734 pure expansion witness did not restore collapse: ${closed.kind}.`);
+  }
+  const restoredNodes = filterToExpandedSubtree(
+    board.nodes,
+    expansion.isBranchRevealed,
+    board.rootNodeId,
+  );
+  const restoredLayout = computeLayout(restoredNodes, board.rootNodeId);
+  const restoredWitness = getTreeLayoutWitness(restoredNodes, restoredLayout);
+  if (
+    restoredWitness.visibleNodeCount !== collapsedWitness.visibleNodeCount ||
+    restoredWitness.visibleEdgeCount !== collapsedWitness.visibleEdgeCount ||
+    restoredWitness.layoutChecksum !== collapsedWitness.layoutChecksum
+  ) {
+    throw new Error('#734 pure expansion witness did not restore the initial collapsed layout.');
+  }
   return {
     collapsedLayout,
     collapsedWitness,
