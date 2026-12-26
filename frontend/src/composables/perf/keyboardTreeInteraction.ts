@@ -617,10 +617,12 @@ function assertDomWitness(
     actual.visibleEdgeCount !== expected.visibleEdgeCount ||
     actual.layoutChecksum !== expected.layoutChecksum
   ) {
-    throw new Error(
+    throw new Issue734ScenarioError(
+      'tree-expand-collapse',
       `#734 ${label} witness mismatch: ` +
-      `DOM nodes/edges/checksum=${actual.visibleNodeCount}/${actual.visibleEdgeCount}/${actual.layoutChecksum}; ` +
-      `engine=${expected.visibleNodeCount}/${expected.visibleEdgeCount}/${expected.layoutChecksum}.`,
+        `DOM nodes/edges/checksum=${actual.visibleNodeCount}/${actual.visibleEdgeCount}/${actual.layoutChecksum}; ` +
+        `engine=${expected.visibleNodeCount}/${expected.visibleEdgeCount}/${expected.layoutChecksum}.`,
+      { label, actual, expected },
     );
   }
 }
@@ -648,9 +650,11 @@ async function clickAndMeasure(
   const markerCount = target.querySelectorAll('.toggle-mark').length;
   const expectedMarkers = expanded ? 1 : 2;
   if (markerCount !== expectedMarkers) {
-    throw new Error(
+    throw new Issue734ScenarioError(
+      'tree-expand-collapse',
       `#734 fork toggle did not reach ${expanded ? 'expanded' : 'collapsed'} state; ` +
-      `expected ${expectedMarkers} marks, found ${markerCount}.`,
+        `expected ${expectedMarkers} marks, found ${markerCount}.`,
+      { expanded, expectedMarkers, actualMarkers: markerCount },
     );
   }
   ctx.mark(expanded ? 'fork-expanded' : 'fork-collapsed', {
@@ -906,8 +910,10 @@ export function createTreeExpandCollapseScenario(
         if (!forkId) throw new Error('#734 variation-rich fixture has no fork on the mainline.');
         const fork = fixture.board.nodes[forkId];
         if (!fork || fork.children.length < 3) {
-          throw new Error(
+          throw new Issue734ScenarioError(
+            'tree-expand-collapse',
             `#734 selected fork must have at least two variation children; found ${fork?.children.length ?? 0}.`,
+            { forkId, childCount: fork?.children.length ?? 0, graphWitness: fixture.graphWitness },
           );
         }
 

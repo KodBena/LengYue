@@ -151,11 +151,8 @@ console.log(`[perf-capture] scenario=${scenario} url=${url} out=${outPath} ${con
 // Attach to a user-launched Chromium or launch our own. In either mode the
 // session factory creates a fresh non-persistent context; a CDP connection's
 // pre-existing contexts are deliberately outside this driver's capability.
-const browser = connectUrl
-  ? await chromium.connectOverCDP(connectUrl)
-  : await chromium.launch({ executablePath: '/usr/bin/chromium', headless: !headed });
-const browserVersion = browser.version();
-
+let browser;
+let browserVersion = null;
 let benchmarkSession = null;
 let issue734ApiAudit = null;
 let issue734AuditWritten = false;
@@ -169,7 +166,7 @@ let captureStage = 'capture-setup';
 let page = null;
 
 async function writeIssue734IsolationAudit() {
-  if (!issue734ApiAudit || issue734AuditWritten) return;
+  if (!issue734Scenario || issue734AuditWritten) return;
   const auditPath = outPath.replace(/\.json$/u, '.isolation.json');
   const failure =
     issue734ScenarioFailure ?? issue734IsolationFailure ?? issue734CaptureFailure;
@@ -186,14 +183,17 @@ async function writeIssue734IsolationAudit() {
     browser: 'chromium',
     browserVersion,
     scenario: issue734ScenarioName,
-    apiOrigin: issue734ApiAudit.apiOrigin,
-    appOrigin: issue734ApiAudit.appOrigin,
+    browserVersion,
+    scenario: issue734ScenarioName,
+    apiOrigin: issue734ApiAudit?.apiOrigin ?? null,
+    appOrigin: issue734ApiAudit?.appOrigin ?? null,
+    auditInstalled: issue734ApiAudit !== null,
     syntheticIdentity: 'local_user (in-memory API stub only)',
     persistentStorageClearedBeforeBootstrap: true,
     realBackendRequests: 0,
-    requests: issue734ApiAudit.requests,
-    webSockets: issue734ApiAudit.webSockets,
-    externalReadsRefused: issue734ApiAudit.externalReadsRefused,
+    requests: issue734ApiAudit?.requests ?? [],
+    webSockets: issue734ApiAudit?.webSockets ?? [],
+    externalReadsRefused: issue734ApiAudit?.externalReadsRefused ?? [],
     trace: {
       path: outPath,
       exists: issue734TraceWritten,
@@ -211,6 +211,10 @@ async function writeIssue734IsolationAudit() {
 }
 
 try {
+  browser = connectUrl
+    ? await chromium.connectOverCDP(connectUrl)
+    : await chromium.launch({ executablePath: '/usr/bin/chromium', headless: !headed });
+  browserVersion = browser.version();
   benchmarkSession = await createOwnedBenchmarkBrowserSession(browser);
   const context = benchmarkSession.context;
   if (issue734Scenario) {
@@ -408,6 +412,12 @@ try {
       issue734ScenarioFailure === null
     ) {
       throw new Error(issue734IsolationFailure.message ?? issue734IsolationFailure);
+    }
+  } else if (issue734Scenario) {
+    try {
+      await writeIssue734IsolationAudit();
+    } catch (error) {
+      console.error(`[perf-capture] unable to write setup-failure isolation sidecar: ${errorToMessage(error)}`);
     }
   }
 }
