@@ -545,7 +545,9 @@ For the cross-browser half of #734, run the same dev-only scenario in
 Firefox with a fresh browser profile/window and no KataGo or network activity:
 
 1. Run the frontend development server and open the app in a fresh Firefox
-   profile/window, with no persisted workspace state or KataGo/network activity.
+   profile/window, with no persisted workspace state and no KataGo/proxy
+   connection or analysis queries (the app bootstrap and checked-in fixture
+   fetch are part of the measured browser setup).
 2. Set the CSS viewport to 1280×720 and verify `window.devicePixelRatio === 1`
    in the Console. The scenario logs the observed viewport and browser
    environment with its summary.
