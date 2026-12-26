@@ -582,8 +582,13 @@ only when `--snapshot` is supplied and can be inspected in DevTools → Memory.
 
 Workspace document writes are blocked by default during heap runs so that a
 repeated scenario does not persist its temporary workspace mutations;
-`--persist` opts out. Prefer launch mode rather than `--connect` for a
-no-persist run, because a connected browser context is the user's live session.
+`--persist` opts out. Both launch mode and `--connect` create a fresh,
+non-persistent Playwright `BrowserContext`; the connected browser's existing
+tabs, cookies, and local storage are not reused or modified. `--connect`
+shares the existing browser process and host scheduling/display environment,
+but not its page session. Backend reads still hydrate the authenticated
+workspace; do not use `--persist` unless you intend to write the benchmark's
+workspace mutations to that account.
 
 Use this path for resource-retention questions (boards, subscriptions,
 listeners, or other objects surviving teardown). It complements, rather than

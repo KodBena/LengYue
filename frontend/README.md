@@ -290,6 +290,33 @@ and Vitest suite diagnostics. ADR-0009 remains the governing performance
 investigation discipline; the guide is the single contributor how-to for
 running the tools.
 
+### `@firefox-devtools/profiler-cli`
+
+The canonical CLI parser for the Firefox profile JSON format.
+It is intentionally not added to `package.json`; invoke it ad-hoc via `npx`:
+
+```sh
+# Load a profile (starts a session and returns a session id).
+npx -y @firefox-devtools/profiler-cli load ~/path/to/profile.json.gz
+
+# Per-component patch/render breakdown (auto-grouped UserTiming).
+npx -y @firefox-devtools/profiler-cli thread markers --auto-group --top-n 20
+
+# Drill into a specific marker outlier.
+npx -y @firefox-devtools/profiler-cli marker info m-1192
+```
+
+Multiple profiles can be loaded simultaneously; `session use <id>`
+switches the active session for side-by-side comparison.
+
+### When to reach for these
+
+Per ADR-0009: before claiming a performance improvement landed, when
+investigating user-reported feel issues, and before/after structural refactors
+that touch hot paths (keydown dispatch, the reactivity graph, or per-frame
+paint cadence). Profile artefacts are user-local; the project does not version
+them.
+
 ---
 
 ## Tenancy
