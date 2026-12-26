@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * frontend/scripts/perf-capture.mjs
+ * scripts/perf-capture.mjs
  *
  * Drive a pluggable performance scenario in a real Chromium and capture a
  * Chrome DevTools performance trace via CDP (the "CDP via Playwright" path,
