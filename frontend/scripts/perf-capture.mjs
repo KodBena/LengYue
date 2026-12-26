@@ -46,7 +46,7 @@
  */
 import { chromium } from 'playwright-core';
 import { loadEnv } from 'vite';
-import { dirname, join } from 'node:path';
+import { basename, dirname, extname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createOwnedBenchmarkBrowserSession } from './perf-browser-session.ts';
 import {
