@@ -66,6 +66,7 @@ interface KeyboardSample {
   readonly finalCursorIndex: number;
   readonly resultingCursorPathIndices: readonly number[];
   readonly navigationUpdateCount: number;
+  readonly processedCursorIndices: readonly number[];
   readonly dispatchToCursorUpdateMs: NumericSummary;
   readonly dispatchDurationMs: NumericSummary;
   readonly interArrivalMs: NumericSummary;
@@ -329,6 +330,14 @@ async function runKeyboardPass(
   ) {
     throw new Error('#734 resulting cursor path is not a prefix of the active mainline.');
   }
+  if (
+    navigationCursorIndices.length !== finalCursorIndex - initialCursorIndex ||
+    navigationCursorIndices.some((cursorIndex, index) => cursorIndex !== index + 1)
+  ) {
+    throw new Error(
+      '#734 observed navigation command completions do not match the resulting cursor path.',
+    );
+  }
   const intervals = timestamps.slice(1).map((timestamp, index) =>
     timestamp - (timestamps[index] ?? timestamp),
   );
@@ -343,6 +352,7 @@ async function runKeyboardPass(
     finalCursorIndex,
     resultingCursorPathIndices,
     navigationUpdateCount: navigationCursorIndices.length,
+    processedCursorIndices: navigationCursorIndices,
     dispatchToCursorUpdateMs: summarize(dispatchToCursorUpdates),
     dispatchDurationMs: summarize(dispatchDurations),
     interArrivalMs: summarize(intervals),
@@ -760,7 +770,11 @@ export function createTreeExpandCollapseScenario(
           witnesses.collapsedLayout,
           path,
         );
-        const mainlineChildId = fork.children[0];
+        const forkPathIndex = path.indexOf(forkId);
+        const mainlineChildId = path[forkPathIndex + 1];
+        if (!mainlineChildId || !fork.children.includes(mainlineChildId)) {
+          throw new Error('#734 selected fork has no active mainline child.');
+        }
         const childPosition = witnesses.collapsedLayout.positions.get(mainlineChildId);
         if (!childPosition) {
           throw new Error('#734 selected fork mainline child is absent from the collapsed layout.');
