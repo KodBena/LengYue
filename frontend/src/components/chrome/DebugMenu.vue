@@ -67,6 +67,7 @@
 -->
 <script setup lang="ts">
 import { ref } from 'vue';
+import { errorToMessage } from '../../lib/error-message';
 import { useI18n } from 'vue-i18n';
 import { useEngineControls } from '../../composables/useEngineControls';
 import { useAutoNavigatePerf } from '../../composables/useAutoNavigatePerf';
@@ -113,7 +114,7 @@ async function runIssue734Scenario(name: Issue734ScenarioName): Promise<void> {
     issue734RunMessage.value = `Completed ${name}; see the console summary and User Timing marks.`;
   } catch (error) {
     issue734RunState.value = 'failed';
-    issue734RunMessage.value = error instanceof Error ? error.message : String(error);
+    issue734RunMessage.value = errorToMessage(error);
     console.error(`[perf:#734:dev-control] ${name} failed`, error);
   }
 }
