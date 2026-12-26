@@ -349,3 +349,12 @@ This corrects the earlier wording that excluded `--connect` outright. The prohib
 - **Outward survey:** two actual context-reuse instances were found and corrected (`perf-capture.mjs`, `perf-heap.mjs`); the existing SGF browser runner is retained as a correct control. The SPA tree path additionally revealed automatic visible-node hash batching, now locally stubbed. Other browser/network call sites outside the identified benchmark paths have not been exhaustively audited.
 - **Verification state:** source and API contracts were statically inspected against the current production keybinding, navigation, tree layout, expansion, and hash-batch call sites. Unit tests and strict typecheck have been added to the relevant Vitest/Node configuration, but have **not** been executed in this session. No Chromium or Firefox profiles/captures have been run, so no performance attribution or comparative result is claimed.
 - **Known validation boundary:** browser traces must be rejected when their API sidecar is invalid or their structural witnesses do not match the Node baseline. Cross-browser captures and real timings remain outstanding.
+
+
+### #734 implementation addendum — in-SPA controls and browser ordering (2026-12-26)
+
+- Added two dev-only controls to the existing `DebugMenu.vue` corner overlay: keyboard autorepeat and tree expand/collapse. The controls close the popover before workload setup, publish a stable status/test selector outside the popover, and call the same typed scenario registry used by the Chromium capture.
+- Firefox capture now sets the scenario config through the typed `window.__issue734BenchmarkConfig` seam and clicks the actual in-SPA DEBUG control. The automation waits for the UI's completed/failed state; it no longer calls the registry directly.
+- Documented an ABBA capture order (Chromium, Firefox, Firefox, Chromium) and the need to preserve browser Memory/GC evidence alongside Chrome's V8 CPU profile and existing heap capture path.
+- The connected tool surface has no Firefox-native profiler start/stop action. The issue's maintainable fallback is implemented: a fresh Playwright Firefox process with manual Firefox DevTools Performance recording, the same in-SPA control, the same fixture, and the same closed API boundary.
+- The API sidecar now persists on failed Chromium setup/scenario paths as an invalid record. CORS preflight is allowed only for explicitly stubbed method/path pairs.
