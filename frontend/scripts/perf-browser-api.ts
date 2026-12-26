@@ -208,6 +208,11 @@ export async function installIssue734BrowserIsolation(
       'Issue-734 API origin must not include a path, query, or fragment.',
     );
   }
+  if (api.origin === app.origin) {
+    throw new TypeError(
+      'Issue-734 API isolation requires a dedicated API origin separate from the Vite app origin.',
+    );
+  }
   const audit: Issue734BrowserApiAudit = {
     apiOrigin: api.origin,
     appOrigin: app.origin,
