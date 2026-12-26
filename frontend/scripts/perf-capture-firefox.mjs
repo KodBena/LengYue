@@ -29,10 +29,11 @@ import { dirname, join, resolve } from 'node:path';
 import { homedir } from 'node:os';
 import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
+import { errorToMessage } from '../src/lib/error-message.ts';
 
 const argv = process.argv.slice(2);
 const scenario = argv[0];
-const supportedScenarios = ['keyboard-autorepeat', 'tree-expand-collapse'] as const;
+const supportedScenarios = ['keyboard-autorepeat', 'tree-expand-collapse'];
 
 function flag(name, fallback) {
   const index = argv.indexOf(`--${name}`);
@@ -170,7 +171,7 @@ try {
     }
     scenarioCompleted = true;
   } catch (error) {
-    scenarioFailure = error instanceof Error ? error.message : String(error);
+    scenarioFailure = errorToMessage(error);
     console.error(`[perf:#734:firefox] scenario failed: ${scenarioFailure}`);
   }
 
@@ -178,7 +179,7 @@ try {
   try {
     assertIssue734ApiAuditClean(audit);
   } catch (error) {
-    auditFailure = error instanceof Error ? error.message : String(error);
+    auditFailure = errorToMessage(error);
     console.error(`[perf:#734:firefox] isolation audit failed: ${auditFailure}`);
   }
   await writeAudit(auditFailure ?? scenarioFailure);
@@ -193,7 +194,7 @@ try {
     try {
       await page.evaluate(() => window.__perfScenario?.disconnect?.());
     } catch (error) {
-      console.warn(`[perf:#734:firefox] scenario disconnect during teardown failed: ${error?.message ?? error}`);
+      console.warn(`[perf:#734:firefox] scenario disconnect during teardown failed: ${errorToMessage(error)}`);
     }
   }
 
@@ -202,7 +203,7 @@ try {
     try {
       assertIssue734ApiAuditClean(audit);
     } catch (error) {
-      auditFailure ??= error instanceof Error ? error.message : String(error);
+      auditFailure ??= errorToMessage(error);
     }
     await writeAudit(auditFailure ?? 'scenario did not complete');
   }
