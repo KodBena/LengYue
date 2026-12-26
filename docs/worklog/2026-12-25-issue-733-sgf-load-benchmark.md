@@ -211,3 +211,6 @@ The original `delayed-node-position-hash-fill` interval starts at the first requ
 The original combined `delayed-node-position-hash-fill` measurement remains for end-to-end continuity. This splits observation only; the debounce interval, sequential chunking, cache semantics and failure handling are unchanged.
 
 The browser harness changes and Node allocation-profile correction are on this implementation branch. A fresh capture on the revised runner is needed to validate the local bootstrap/teardown fixtures, identify the Inspector diagnostics, and obtain the debounce/flush split. Until that rerun, the first capture remains valid as timing evidence for the SGF/transform/hydration and tree-layout phases, but the delayed-hash subphase attribution and Node allocation profile are explicitly provisional.
+
+
+The split is also covered by a fake-timer integration test: one real hash-batch flush must emit debounce, flush, and combined samples in order, and the combined duration must equal the sum of its two non-overlapping components.

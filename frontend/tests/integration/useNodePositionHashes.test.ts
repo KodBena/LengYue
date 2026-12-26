@@ -63,6 +63,8 @@ vi.mock('../../src/services/backend-service', async () => {
 });
 
 import { useNodePositionHashes } from '../../src/composables/cards/useNodePositionHashes';
+import { registerSgfLoadObserver, unregisterSgfLoadObserver } from '../../src/composables/sgf/sgfLoadObserverRegistry';
+import type { SgfLoadObserver, SgfLoadPhase } from '../../src/engine/sgf-load-observer';
 import { fakeBackendService, resetFakeBackendService } from '../fakes/backend-service';
 import {
   getCachedNodeHash,
@@ -139,6 +141,55 @@ describe('useNodePositionHashes — debounce / coalesce', () => {
     await vi.advanceTimersByTimeAsync(150);
 
     expect(fakeBackendService.hashPositionsBatch).not.toHaveBeenCalled();
+  });
+
+  it('reports debounce and flush separately while preserving the combined duration', async () => {
+    const board = createInitialBoard();
+    fakeBackendService.hashPositionsBatch.mockResolvedValue([HASH_ROOT]);
+
+    const samples: Array<{ readonly phase: SgfLoadPhase; readonly durationMs: number }> = [];
+    const observer: SgfLoadObserver = {
+      measure<T>(_phase: SgfLoadPhase, operation: () => T): T {
+        return operation();
+      },
+      measureAsync<T>(_phase: SgfLoadPhase, operation: () => Promise<T>): Promise<T> {
+        return operation();
+      },
+      record(phase: SgfLoadPhase, durationMs: number): void {
+        samples.push({ phase, durationMs });
+      },
+    };
+
+    registerSgfLoadObserver(board.id, observer);
+    try {
+      const { requestHashFill } = useNodePositionHashes();
+      requestHashFill([board.rootNodeId], board);
+      await vi.advanceTimersByTimeAsync(150);
+      await flushPromises();
+
+      expect(fakeBackendService.hashPositionsBatch).toHaveBeenCalledTimes(1);
+      expect(getCachedNodeHash(board.rootNodeId)).toBe(HASH_ROOT);
+      expect(samples.map(sample => sample.phase)).toEqual([
+        'node-position-hash-fill-debounce',
+        'node-position-hash-fill-flush',
+        'delayed-node-position-hash-fill',
+      ]);
+
+      const debounce = samples[0];
+      const flush = samples[1];
+      const combined = samples[2];
+      if (!debounce || !flush || !combined) {
+        throw new Error('Hash-fill phase observer omitted a required measurement.');
+      }
+      expect(debounce.durationMs).toBeGreaterThanOrEqual(0);
+      expect(flush.durationMs).toBeGreaterThanOrEqual(0);
+      expect(combined.durationMs).toBeCloseTo(
+        debounce.durationMs + flush.durationMs,
+        3,
+      );
+    } finally {
+      unregisterSgfLoadObserver(board.id, observer);
+    }
   });
 });
 
