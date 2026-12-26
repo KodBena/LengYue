@@ -60,11 +60,13 @@
   License: Public Domain (The Unlicense)
 -->
 <script setup lang="ts">
+import { ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useEngineControls } from '../../composables/useEngineControls';
 import { useAutoNavigatePerf } from '../../composables/useAutoNavigatePerf';
 import { useAutoPopoverPerf } from '../../composables/useAutoPopoverPerf';
 import { useJankTest } from '../../composables/perf/useJankTest';
+import type { ScenarioConfig } from '../../composables/perf/scenarios';
 import { useDismissiblePopover } from '../../composables/chrome/useDismissiblePopover';
 
 const { t } = useI18n();
@@ -78,6 +80,37 @@ const { isConnected, clearCache } = useEngineControls();
 const { isRunning: autoNavRunning, toggle: toggleAutoNav } = useAutoNavigatePerf();
 const { isRunning: popoverStressRunning, toggle: togglePopoverStress } = useAutoPopoverPerf();
 const jankTest = useJankTest();
+
+type Issue734ScenarioName = 'keyboard-autorepeat' | 'tree-expand-collapse';
+type Issue734RunState = 'idle' | 'running' | 'complete' | 'failed';
+
+const issue734RunState = ref<Issue734RunState>('idle');
+const issue734RunMessage = ref('');
+
+async function runIssue734Scenario(name: Issue734ScenarioName): Promise<void> {
+  if (issue734RunState.value === 'running') return;
+  const runner = window.__perfScenario;
+  if (!runner) {
+    issue734RunState.value = 'failed';
+    issue734RunMessage.value = 'Performance scenario registry is unavailable.';
+    return;
+  }
+
+  issue734RunState.value = 'running';
+  issue734RunMessage.value = `Running ${name}…`;
+  if (open.value) toggleMenu();
+
+  try {
+    const config: ScenarioConfig | undefined = window.__issue734BenchmarkConfig;
+    await runner.run(name, config);
+    issue734RunState.value = 'complete';
+    issue734RunMessage.value = `Completed ${name}; see the console summary and User Timing marks.`;
+  } catch (error) {
+    issue734RunState.value = 'failed';
+    issue734RunMessage.value = error instanceof Error ? error.message : String(error);
+    console.error(`[perf:#734:dev-control] ${name} failed`, error);
+  }
+}
 
 // `outsideClick: false` — see this file's own header, "Space-owner cure,
 // dispatch L5".
@@ -132,6 +165,29 @@ const { open, toggle: toggleMenu } = useDismissiblePopover({ outsideClick: false
       <!-- Jank test: literal (non-i18n) label is intentional, matching
            its pre-move convention in SidebarWidget.vue — a developer
            affordance, not a user-facing string. -->
+      <button
+        type="button"
+        class="debug-item"
+        data-testid="issue734-run-keyboard-autorepeat"
+        :disabled="issue734RunState === 'running'"
+        title="Run the deterministic #734 ArrowDown autorepeat workload; opens the shared variation-rich fixture and emits User Timing witnesses."
+        @click="runIssue734Scenario('keyboard-autorepeat')"
+      >{{ issue734RunState === 'running' ? 'keyboard benchmark (running)' : 'keyboard benchmark' }}</button>
+      <button
+        type="button"
+        class="debug-item"
+        data-testid="issue734-run-tree-expand-collapse"
+        :disabled="issue734RunState === 'running'"
+        title="Run repeated expansion/collapse of the same high-fan-out variation fork and verify rendered layout witnesses."
+        @click="runIssue734Scenario('tree-expand-collapse')"
+      >{{ issue734RunState === 'running' ? 'tree benchmark (running)' : 'tree benchmark' }}</button>
+      <output
+        v-if="issue734RunState !== 'idle'"
+        class="issue734-status"
+        data-testid="issue734-benchmark-status"
+        :data-state="issue734RunState"
+        aria-live="polite"
+      >{{ issue734RunMessage }}</output>
       <button
         type="button"
         class="debug-item"
@@ -192,6 +248,19 @@ const { open, toggle: toggleMenu } = useDismissiblePopover({ outsideClick: false
   text-align: left;
 }
 .debug-item:disabled { opacity: 0.5; cursor: default; }
+.issue734-status {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + var(--space-tight));
+  max-width: min(360px, 80vw);
+  padding: var(--space-tight) var(--space-default);
+  border: 1px solid var(--border-2);
+  border-radius: var(--radius-default);
+  background: var(--surface-0);
+  color: var(--text-0);
+  font-size: var(--text-tiny);
+  overflow-wrap: anywhere;
+}
 /* `.btn-connected`/`.running` are OWN rules here, not borrowed from
    Toolbar.vue/SidebarWidget.vue — `<style scoped>` never crosses the
    SFC boundary even when the class name is reused (the exact bug this
