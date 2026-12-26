@@ -523,8 +523,8 @@ export function addBoard(boardState: BoardState): void {
   if (activeBoardLease === null) {
     store.activeBoardIndex = store.boards.length - 1;
   } else {
-    // Defer selection while a benchmark owns the active board. The new
-    // board remains in the workspace and becomes active when the lease ends.
+    // Defer automatic activation while a benchmark owns the active board.
+    // Later selection intents may supersede this new board.
     recordDeferredBoardSelection(activeBoardLease, boardState.id);
   }
   boardsVersion.value++;
@@ -647,9 +647,19 @@ export function boardScopedStoreCellLabels(): readonly string[] {
   return BOARD_SCOPED_STORE_CELLS.map(c => c.label);
 }
 
+/** Result of attempting to close one workspace board. */
+export type BoardCloseResult =
+  | { readonly kind: 'closed'; readonly boardId: BoardId }
+  | { readonly kind: 'not-found'; readonly boardId: BoardId }
+  | { readonly kind: 'lease-protected'; readonly boardId: BoardId };
+
 /**
  * Safely removes a board, shifting the active index.
  * If the last board is closed, spawns a fresh blank board.
+ *
+ * Returns `closed` after teardown, `not-found` when the BoardId is absent,
+ * or `lease-protected` when an active benchmark owns that board. Non-closed
+ * outcomes do not run teardown or mutate the workspace.
  *
  * Releases the closing board's external resources and per-board
  * workspace dictionaries before mutating the surviving boards.
@@ -772,11 +782,6 @@ export function boardScopedStoreCellLabels(): readonly string[] {
  * those tags the descriptive slug, not the bare number, is the
  * stable handle (the frozen plan is never edited).
  */
-export type BoardCloseResult =
-  | { readonly kind: 'closed'; readonly boardId: BoardId }
-  | { readonly kind: 'not-found'; readonly boardId: BoardId }
-  | { readonly kind: 'lease-protected'; readonly boardId: BoardId };
-
 export function closeBoard(boardId: BoardId): BoardCloseResult {
   const board = store.boards.find(b => b.id === boardId);
   if (board === undefined) return { kind: 'not-found', boardId };
@@ -807,7 +812,6 @@ export function closeBoard(boardId: BoardId): BoardCloseResult {
   // Seed the ordinary blank-board fallback before removing that durable tab;
   // addBoard defers selecting it while the benchmark lease is held.
   if (
-    board !== undefined &&
     ephemeralBoardIds.size > 0 &&
     !ephemeralBoardIds.has(boardId) &&
     !store.boards.some(candidate =>
