@@ -290,6 +290,37 @@ origin. By default the driver uses that environment value, or
 expected origin for the route policy; it does not rewrite the app's API URL.
 Keep the two values aligned.
 
+#### Production deployment exposure
+
+The new browser workload code is **not invoked by production runtime paths**,
+but it is important to distinguish runtime gating from bundle exclusion:
+
+- `src/main.ts` statically imports `installPerfScenarios` from
+  `src/composables/perf/scenarios.ts`. Invocation and the
+  `window.__perfScenario` installation are guarded by
+  `import.meta.env.DEV`; `app.config.performance = true` has the same DEV
+  guard. The two #734 scenario factories are statically imported by that
+  registry, so do not equate the invocation guard with proof that every
+  imported module is absent from the production bundle.
+- `src/components/chrome/DebugMenu.vue` is statically imported by
+  `App.vue`. Its root `v-if="isDevBuild"` prevents the DEBUG trigger,
+  workload buttons, and status output from rendering in production. The
+  component's own source header records that compiled script/template strings
+  have previously remained in the production JS bundle despite this gate;
+  the new #734 controls share that existing component and are subject to the
+  same limitation.
+- `keyboardTreeInteraction.ts` performs no benchmark work at module load.
+  Keyboard synthesis, fixture acquisition, tree expansion, performance marks,
+  and DOM inspection happen only when one of the registered scenarios is
+  explicitly run from the DEV registry. The API/session/Firefox/Node harness
+  modules under `frontend/scripts/` are Node-side tools and are not imported
+  by the SPA.
+
+This documents every new #734 runtime surface and its guard; it does not claim
+that DEV-only source is necessarily absent from deployed JavaScript. Removing
+the pre-existing bundle exposure is a separate build/bundler work item, not an
+optimization hidden inside this diagnostic change.
+
 #### The real-game workload: jank-extended
 
 This is the scenario that exercises the realistic workload rather than the
