@@ -1,3 +1,11 @@
+/**
+ * tests/unit/engine/tree-layout-witness.test.ts
+ *
+ * Regression tests for stable, NodeId-independent tree layout witnesses and
+ * the checked SVG-screen-coordinate to engine-grid conversion.
+ *
+ * License: Public Domain (The Unlicense)
+ */
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
 import {
