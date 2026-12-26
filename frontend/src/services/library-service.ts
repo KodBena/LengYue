@@ -69,9 +69,6 @@ type LibrarySortWire =
 
 // ── Constants ────────────────────────────────────────────────────────────────
 
-/** Count ceiling mirrored from backend SGF_LIBRARY_IMPORT_BATCH_MAX. */
-export const IMPORT_MAX_FILES_PER_BATCH = LIBRARY_IMPORT_BUDGET.maxFilesPerBatch;
-
 // ── Wire ↔ domain projections ────────────────────────────────────────────────
 
 const SORT_TO_WIRE: Record<LibrarySortColumn, LibrarySortWire> = {

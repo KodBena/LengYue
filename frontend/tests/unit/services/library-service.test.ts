@@ -37,9 +37,9 @@ vi.mock('../../../src/services/api-client', async () => {
 import { api, ApiError } from '../../../src/services/api-client';
 import {
   LibraryService,
-  IMPORT_MAX_FILES_PER_BATCH,
   type ListGamesQuery,
 } from '../../../src/services/library-service';
+import { LIBRARY_IMPORT_BUDGET } from '../../../src/services/library-import-budget';
 import type {
   LibraryFilter,
   LibraryImportSource,
@@ -295,7 +295,7 @@ describe('LibraryService.importGames', () => {
         outcomes: request.games.map((_, index) => createdWire(index + 1)),
       } as never;
     });
-    const sources = Array.from({ length: IMPORT_MAX_FILES_PER_BATCH + 1 }, (_, index) =>
+    const sources = Array.from({ length: LIBRARY_IMPORT_BUDGET.maxFilesPerBatch + 1 }, (_, index) =>
       makeImportSource('f-' + index + '.sgf', 'x'),
     );
 
@@ -304,10 +304,10 @@ describe('LibraryService.importGames', () => {
     expect(mockRequestJson).toHaveBeenCalledTimes(2);
     const firstBody = mockRequestJson.mock.calls[0][2] as { games: unknown[] };
     const secondBody = mockRequestJson.mock.calls[1][2] as { games: unknown[] };
-    expect(firstBody.games).toHaveLength(IMPORT_MAX_FILES_PER_BATCH);
+    expect(firstBody.games).toHaveLength(LIBRARY_IMPORT_BUDGET.maxFilesPerBatch);
     expect(secondBody.games).toHaveLength(1);
-    expect(result.totalFiles).toBe(IMPORT_MAX_FILES_PER_BATCH + 1);
-    expect(result.counts.created).toBe(IMPORT_MAX_FILES_PER_BATCH + 1);
+    expect(result.totalFiles).toBe(LIBRARY_IMPORT_BUDGET.maxFilesPerBatch + 1);
+    expect(result.counts.created).toBe(LIBRARY_IMPORT_BUDGET.maxFilesPerBatch + 1);
     expect(result.metrics.peakRequestBodyBytes).toBeGreaterThan(0);
   });
 
@@ -376,7 +376,7 @@ describe('LibraryService.importGames', () => {
   });
 
   it('retains the source order across sequential request batches', async () => {
-    const sources = Array.from({ length: IMPORT_MAX_FILES_PER_BATCH + 1 }, (_, index) =>
+    const sources = Array.from({ length: LIBRARY_IMPORT_BUDGET.maxFilesPerBatch + 1 }, (_, index) =>
       makeImportSource('f-' + index + '.sgf', 'x-' + index),
     );
     mockRequestJson.mockImplementation(async (_method, _url, body) => {
@@ -391,7 +391,7 @@ describe('LibraryService.importGames', () => {
     const first = mockRequestJson.mock.calls[0][2] as { games: Array<{ raw_content: string }> };
     const second = mockRequestJson.mock.calls[1][2] as { games: Array<{ raw_content: string }> };
     expect(first.games[0].raw_content).toBe('x-0');
-    expect(first.games[first.games.length - 1].raw_content).toBe('x-' + (IMPORT_MAX_FILES_PER_BATCH - 1));
-    expect(second.games[0].raw_content).toBe('x-' + IMPORT_MAX_FILES_PER_BATCH);
+    expect(first.games[first.games.length - 1].raw_content).toBe('x-' + (LIBRARY_IMPORT_BUDGET.maxFilesPerBatch - 1));
+    expect(second.games[0].raw_content).toBe('x-' + LIBRARY_IMPORT_BUDGET.maxFilesPerBatch);
   });
 });
