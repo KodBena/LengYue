@@ -63,11 +63,10 @@ try {
     logLevel: 'error',
   });
 
-  const {
-    importLibrarySources,
-    planLibraryImportBatches,
-    LIBRARY_IMPORT_BUDGET,
-  } = await vite.ssrLoadModule('/src/services/library-import-pipeline.ts');
+  const { importLibrarySources, LIBRARY_IMPORT_BUDGET } =
+    await vite.ssrLoadModule('/src/services/library-import-pipeline.ts');
+  const { planLibraryImportBatches } =
+    await vite.ssrLoadModule('/src/services/library-import-planner.ts');
 
   const prefix = '(;FF[4]C[';
   const suffix = '])';
