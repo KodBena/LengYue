@@ -29,7 +29,7 @@
     "perf:sgf-load": "node scripts/sgf-load-benchmark.mjs",
     "perf:sgf-load:browser": "node scripts/sgf-load-browser.mjs",
     "perf:sgf-load:fixtures": "node scripts/generate-sgf-load-fixtures.mjs",
-    "perf:sgf-import": "node --max-old-space-size=128 scripts/sgf-import-memory-benchmark.mjs",
+    "perf:sgf-import": "node --max-old-space-size=192 scripts/sgf-import-memory-benchmark.mjs",
     "perf:sgf-import:browser": "node scripts/sgf-load-browser.mjs --import-files 20000 --out .benchmarks/sgf-import/browser.json"
   },
   "dependencies": {

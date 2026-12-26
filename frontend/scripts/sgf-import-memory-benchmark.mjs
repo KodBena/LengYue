@@ -4,7 +4,7 @@
  *
  * Default workload: 20,000 deferred source handles × 10 KiB each
  * (approximately 200 MiB logical source payload). The content strings
- * are generated inside readContent(), never while constructing the
+ * are generated inside File.text(), never while constructing the
  * source list. Run with:
  *
  *   npm run perf:sgf-import

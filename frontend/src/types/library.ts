@@ -129,11 +129,8 @@ export interface LibraryFilter {
   boardSizeEq: number | null;
 }
 
-// Per-file input to the batch-import endpoint. `sourcePath` carries
-// the directory-upload `File.webkitRelativePath` so the user's
-// on-disk layout (`sgf_db/1996/cho-vs-lee.sgf`) survives into
-// `metadataExtra.source_path` at the backend. `null` for single-file
-// uploads and curl clients.
+// One deferred native source handle. Content is not read until the
+// bounded import pipeline admits this File into a batch.
 /**
  * Deferred source accepted by the shared Library import pipeline.
  * The size is the source File's byte length; readContent is the only
@@ -149,6 +146,9 @@ export interface LibraryImportSource {
   readonly file: File;
 }
 
+// Per-file payload passed to the batch-import transport. `sourcePath`
+// carries a directory upload's relative path into
+// `metadataExtra.source_path`; null for individual-file uploads.
 export interface LibraryImportInput {
   readonly rawContent: string;
   readonly sourcePath: string | null;

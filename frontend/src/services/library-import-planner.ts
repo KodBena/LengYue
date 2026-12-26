@@ -57,7 +57,12 @@ function requestEnvelopeBytes(): number {
 }
 
 export function sourcePathOf(source: LibraryImportSource): string | null {
-  return source.file.webkitRelativePath || null;
+  const relativePath: unknown = source.file.webkitRelativePath;
+  if (relativePath === undefined || relativePath === '') return null;
+  if (typeof relativePath !== 'string') {
+    throw new TypeError('LibraryImportSource.file.webkitRelativePath must be a string when present.');
+  }
+  return relativePath;
 }
 
 function assertSourceContract(source: LibraryImportSource): number {
