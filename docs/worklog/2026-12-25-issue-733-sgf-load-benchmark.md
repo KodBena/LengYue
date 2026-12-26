@@ -134,3 +134,80 @@ The unrestricted `asNodeId(string)` adapter had no production callsites, but it 
 - **Operational lapse:** the fixture adapter was initially left in a production module because it had been colocated with the board factory and its test consumers. The outward source search showed all consumers were tests; relocating the adapter closes that avoidable construction surface without changing fixture semantics.
 - Moved the helper to `frontend/tests/helpers/node-id.ts` as `nodeIdForTest`, removed `asNodeId` from `board-factory.ts`, and updated every discovered test consumer.
 - Updated `IDENTIFIERS.md` to distinguish production allocation from test-only deterministic branding.
+
+
+## 2026-12-26 — First Node/browser benchmark evidence and harness refinements
+
+### Data provenance
+
+The first benchmark capture was posted on the data-only branch `eph-bench-1`, commit [`2021d787650dadb1496794ae6d4eb7a1f6e7805d`](https://github.com/KodBena/LengYue/commit/2021d787650dadb1496794ae6d4eb7a1f6e7805d), whose parent is the then-current head of this implementation branch. The data branch is not part of this PR's implementation history.
+
+Artifacts:
+- `frontend/ephemera/benchmark-sgf-load/node-benchmark.json`
+- `frontend/ephemera/benchmark-sgf-load/browser-variation-rich-benchmark.json`
+- `frontend/ephemera/benchmark-sgf-load/stdio.txt`
+
+### Workload equivalence
+
+Both runtimes loaded the 58,266-byte deterministic variation-rich fixture and produced the identical structural witness:
+- parsed AST: 9,303 nodes;
+- engine graph: 9,302 nodes;
+- main-line: 301 moves / 302 graph nodes;
+- side variations: 9,000 nodes over 300 four-way branching points;
+- maximum depth: 310;
+- fan-out: 901 leaves, 8,101 single-child nodes, 300 four-child nodes;
+- structural checksum: `1e9bebb69d1490bb`.
+
+The browser report's `nodeComparison` is `not-provided`, not because the graphs differed, but because the invocation supplied `.benchmarks/sgf-load/node-benchmark-browser.json` while the committed Node report is named `node-benchmark.json`. The two committed reports were compared independently: byte counts and every graph-witness field match exactly. Subsequent invocations use `--node-report .benchmarks/sgf-load/node-benchmark.json`.
+
+### Measurements
+
+Environment: Node 26.13.1 / V8 14.6 on Linux x64 with 4 reported CPUs; browser HeadlessChrome 148 on Linux with 4 hardware threads and 8 GiB reported device memory.
+
+Node, seven measured repetitions after two warmups:
+- total elapsed median 235.401 ms, p90 268.429 ms (range 229.357–268.429 ms);
+- SGF parse: 31.141 / 40.495 ms median/p90;
+- AST transform: 15.536 / 19.235 ms;
+- leading setup normalization: 0.023 / 0.023 ms;
+- full graph hydration: 174.990 / 204.786 ms;
+- active-path selection: 0.073 / 0.085 ms.
+
+Browser, five measured repetitions after two warmups:
+- total elapsed median 915.400 ms, p90 966.300 ms (range 880.700–966.300 ms);
+- SGF parse: 63.700 / 70.600 ms;
+- AST transform: 19.500 / 22.500 ms;
+- full graph hydration: 378.400 / 423.100 ms;
+- visible-subtree filtering: 21.100 / 22.500 ms;
+- tree layout: 0.400 / 0.500 ms;
+- node/edge projection: 3.000 / 3.100 ms;
+- Vue render/patch: 1.100 / 1.300 ms;
+- first stable frame: 23.900 / 31.400 ms;
+- delayed node-position hash fill: 383.400 / 383.900 ms.
+
+The elapsed samples are end-to-end observations and phase durations must not be summed: Vue scheduling, frame waits and deferred work overlap. On this synthetic 9k-variation workload, the complete browser path is consistently below one second. Tree layout and Vue render/patch are not the load bottleneck. Initial SGF hydration is the largest synchronous phase. This establishes that this particular synthetic graph is comfortably bounded on the recorded machine; it does not establish that the user's real FoxWQ file or slower devices have the same bound.
+
+### Profile interpretation
+
+The browser CPU profile is aggregated over the two warmups and five measured runs, not a per-phase CPU profile. Its visible hot work includes `hydrate` / `validateMove`, garbage collection, and `serializeProperties` from the later node-position hash work. The allocation profile's largest sampled frames include Vue VNodes/patching, `validateMove`, object/map `set`, reactivity access and the SGF loader. These profiles support the per-phase result that hydration/rule validation dominates initial load while post-load serialization/hash filling is a separate cost; they should not be read as exclusive per-phase percentages.
+
+The Node allocation profile for the large fixture was **not useful** in the first capture: it returned only a zero-byte `(root)` frame. The profiler had discarded the loaded result immediately, allowing the graph to become unreachable during sampling. The runner now retains the loaded BoardState through `HeapProfiler.stopSampling`, verifies its node count remains stable, and marks a zero-positive-byte profile unavailable rather than calling it successful.
+
+### `stdio.txt` disposition
+
+The captured console errors have different causes:
+- `POST /auth/token` and `POST /auth/register` fail deliberately because the benchmark driver blocks authentication writes. The app logs these failures and cannot authenticate; they are bootstrap noise, not SGF-load failures. The harness will continue refusing these writes.
+- `GET /stats/tags` then returns 401 because the app still attempts its tag-dictionary read after unauthenticated bootstrap. The driver now serves an empty local tag dictionary for this isolated run instead of making that unrelated backend read.
+- `DELETE /analysis-bundles/{boardId}` occurred at board teardown. Blocking it prevented `analysisPersistenceService.discard` from reaching its local `forgetBoard` cleanup. The driver now returns a local 204 for this synthetic-board cleanup route, preserving the complete local teardown path without sending a backend DELETE.
+- Repeated `ERR_BLOCKED_BY_CLIENT.Inspector` messages were not identifiable from the original output because the console hook logged only message text. The driver now records the console source URL and line/column as well as the message so a subsequent capture can establish whether these are browser-internal Inspector resources or application requests.
+
+No KataGo engine query was observed. Mutating HTTP requests were intercepted by the browser driver; the hash-batch response and synthetic-board teardown are now explicit local fixtures, not backend traffic.
+
+### Hash-fill measurement refinement
+
+The original `delayed-node-position-hash-fill` interval starts at the first request and ends when the debounced flush completes. It includes the configured 150 ms debounce interval, timer/event-loop scheduling, active-path serialization, the local hash-batch round trip and cache writes. Thus the observed ~383 ms is not 383 ms of computation. Two additional phases now separate:
+- `node-position-hash-fill-debounce`: first request to the debounce timer firing;
+- `node-position-hash-fill-flush`: timer firing to completion of the existing flush.
+
+The original combined `delayed-node-position-hash-fill` measurement remains for end-to-end continuity. This splits observation only; the debounce interval, sequential chunking, cache semantics and failure handling are unchanged.
+
+The browser harness changes and Node allocation-profile correction are on this implementation branch. A fresh capture on the revised runner is needed to validate the local bootstrap/teardown fixtures, identify the Inspector diagnostics, and obtain the debounce/flush split. Until that rerun, the first capture remains valid as timing evidence for the SGF/transform/hydration and tree-layout phases, but the delayed-hash subphase attribution and Node allocation profile are explicitly provisional.

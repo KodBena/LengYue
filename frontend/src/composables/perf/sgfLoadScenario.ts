@@ -225,6 +225,8 @@ class BrowserSgfLoadObserver implements SgfLoadObserver {
       'node-edge-projection': this.reportFor('node-edge-projection'),
       'vue-render-patch': this.reportFor('vue-render-patch'),
       'first-stable-frame': this.reportFor('first-stable-frame'),
+      'node-position-hash-fill-debounce': this.reportFor('node-position-hash-fill-debounce'),
+      'node-position-hash-fill-flush': this.reportFor('node-position-hash-fill-flush'),
       'delayed-node-position-hash-fill': this.reportFor('delayed-node-position-hash-fill'),
     };
   }
@@ -262,6 +264,8 @@ async function runOne(
     await observer.waitFor('tree-layout', 1, 10_000);
     await observer.waitFor('node-edge-projection', 2, 10_000);
     await observer.waitFor('vue-render-patch', 1, 10_000);
+    await observer.waitFor('node-position-hash-fill-debounce', 1, 10_000);
+    await observer.waitFor('node-position-hash-fill-flush', 1, 10_000);
     await observer.waitFor('delayed-node-position-hash-fill', 1, 10_000);
 
     const graphWitness = getSgfGraphWitness(receipt.board, receipt.parsedAstNodeCount);
@@ -319,6 +323,8 @@ function summaryForRuns(
     'node-edge-projection': summarizePhase('node-edge-projection', runs),
     'vue-render-patch': summarizePhase('vue-render-patch', runs),
     'first-stable-frame': summarizePhase('first-stable-frame', runs),
+    'node-position-hash-fill-debounce': summarizePhase('node-position-hash-fill-debounce', runs),
+    'node-position-hash-fill-flush': summarizePhase('node-position-hash-fill-flush', runs),
     'delayed-node-position-hash-fill': summarizePhase('delayed-node-position-hash-fill', runs),
   };
 }

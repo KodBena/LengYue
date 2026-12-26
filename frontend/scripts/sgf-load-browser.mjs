@@ -56,6 +56,8 @@ let context;
 let page;
 let cdp;
 const blockedMutations = [];
+const locallyFulfilledRequests = [];
+const browserConsoleDiagnostics = [];
 let cpuProfile;
 let heapProfile;
 const profileErrors = [];
@@ -105,30 +107,90 @@ try {
   page = await context.newPage();
 
   page.on('console', message => {
-    if (message.type() === 'error') console.error(`[browser:console] ${message.text()}`);
+    if (message.type() === 'error') {
+      const location = message.location();
+      const diagnostic = {
+        kind: 'console-error',
+        text: message.text(),
+        url: location.url || null,
+        lineNumber: location.lineNumber ?? null,
+        columnNumber: location.columnNumber ?? null,
+      };
+      browserConsoleDiagnostics.push(diagnostic);
+      console.error(
+        `[browser:console] ${diagnostic.url ?? '(no source URL)'}:${diagnostic.lineNumber ?? '?'} ${diagnostic.text}`,
+      );
+    }
   });
-  page.on('pageerror', error => console.error(`[browser:pageerror] ${error.message}`));
+  page.on('pageerror', error => {
+    const diagnostic = { kind: 'page-error', message: error.message };
+    browserConsoleDiagnostics.push(diagnostic);
+    console.error(`[browser:pageerror] ${error.message}`);
+  });
 
   await page.route('**/*', async route => {
     const request = route.request();
     const method = request.method().toUpperCase();
+    const requestUrl = new URL(request.url());
+    const pathname = requestUrl.pathname;
+
+    // The app bootstrap requests the tag dictionary even when the harness
+    // deliberately refuses local-user authentication. An empty local
+    // dictionary is sufficient for the SGF benchmark and avoids an
+    // unrelated unauthenticated backend read.
+    if (method === 'GET' && pathname === '/stats/tags') {
+      locallyFulfilledRequests.push({
+        method,
+        pathname,
+        status: 200,
+        reason: 'empty tag dictionary for isolated benchmark bootstrap',
+      });
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: '[]',
+      });
+      return;
+    }
+
+    if (method === 'POST' && pathname.endsWith('/positions/hash-batch')) {
+      let body = {};
+      try { body = request.postDataJSON() ?? {}; } catch { /* invalid body is returned empty */ }
+      const rawContents = Array.isArray(body.raw_contents) ? body.raw_contents : [];
+      const contentHashes = rawContents.map((_, index) =>
+        (index + 1).toString(16).padStart(64, '0'),
+      );
+      locallyFulfilledRequests.push({
+        method,
+        pathname,
+        status: 200,
+        itemCount: rawContents.length,
+        reason: 'deterministic local hash-batch response; no backend request',
+      });
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ content_hashes: contentHashes }),
+      });
+      return;
+    }
+
+    // closeBoard invokes the persistence owner for local cache cleanup.
+    // A local 204 preserves the service's complete success path (including
+    // forgetBoard) without issuing a DELETE to the backend.
+    if (method === 'DELETE' && pathname.startsWith('/analysis-bundles/')) {
+      locallyFulfilledRequests.push({
+        method,
+        pathname,
+        status: 204,
+        reason: 'local synthetic-board teardown; no backend DELETE',
+      });
+      await route.fulfill({ status: 204, body: '' });
+      return;
+    }
+
     if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(method)) {
-      const requestUrl = new URL(request.url());
-      if (method === 'POST' && requestUrl.pathname.endsWith('/positions/hash-batch')) {
-        let body = {};
-        try { body = request.postDataJSON() ?? {}; } catch { /* invalid body is returned empty */ }
-        const rawContents = Array.isArray(body.raw_contents) ? body.raw_contents : [];
-        const contentHashes = rawContents.map((_, index) =>
-          (index + 1).toString(16).padStart(64, '0'),
-        );
-        await route.fulfill({
-          status: 200,
-          contentType: 'application/json',
-          body: JSON.stringify({ content_hashes: contentHashes }),
-        });
-        return;
-      }
-      blockedMutations.push({ method, pathname: requestUrl.pathname });
+      blockedMutations.push({ method, pathname });
       await route.abort('blockedbyclient');
       return;
     }
@@ -224,6 +286,8 @@ try {
       connectedDefaultContextUsed: false,
       preExistingPagesTouched: false,
       blockedMutatingRequests: blockedMutations,
+      locallyFulfilledRequests,
+      browserConsoleDiagnostics,
       hashBatchRequests: 'satisfied locally by deterministic stub; no backend request was sent',
     },
   };

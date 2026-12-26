@@ -263,12 +263,36 @@ async function captureAllocationProfile(content, parseAndLoadSgf) {
   try {
     await postInspector(session, 'HeapProfiler.enable');
     await postInspector(session, 'HeapProfiler.startSampling', { samplingInterval: 16384 });
-    parseAndLoadSgf(content);
+    const loaded = parseAndLoadSgf(content);
+    const engineNodeCountBefore = Object.keys(loaded.board.nodes).length;
     const result = await postInspector(session, 'HeapProfiler.stopSampling');
+
+    // Keep the parsed graph strongly reachable until after sampling stops.
+    // Otherwise an unused result can be collected during the profile window,
+    // leaving a successful-looking profile with no allocation evidence.
+    const engineNodeCountAfter = Object.keys(loaded.board.nodes).length;
+    if (engineNodeCountAfter !== engineNodeCountBefore) {
+      throw new Error('The retained SGF graph changed during allocation profiling.');
+    }
+
+    const hotFrames = collectAllocationFrames(result.profile);
+    const sampledBytes = hotFrames.reduce((total, frame) => total + frame.sampledBytes, 0);
+    if (sampledBytes === 0) {
+      return {
+        available: false,
+        reason: 'V8 heap sampling returned no positive sampled allocation bytes.',
+        engineNodeCount: engineNodeCountAfter,
+        samplingIntervalBytes: 16384,
+        sampledBytes,
+        hotFrames,
+      };
+    }
     return {
       available: true,
+      engineNodeCount: engineNodeCountAfter,
       samplingIntervalBytes: 16384,
-      hotFrames: collectAllocationFrames(result.profile),
+      sampledBytes,
+      hotFrames,
     };
   } catch (error) {
     try { await postInspector(session, 'HeapProfiler.stopSampling'); } catch { /* profile unavailable */ }
@@ -304,6 +328,8 @@ const browserOnlyPhases = [
   'node-edge-projection',
   'vue-render-patch',
   'first-stable-frame',
+  'node-position-hash-fill-debounce',
+  'node-position-hash-fill-flush',
   'delayed-node-position-hash-fill',
 ];
 

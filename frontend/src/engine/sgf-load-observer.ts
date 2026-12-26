@@ -21,6 +21,8 @@ export const SGF_LOAD_PHASES = [
   'node-edge-projection',
   'vue-render-patch',
   'first-stable-frame',
+  'node-position-hash-fill-debounce',
+  'node-position-hash-fill-flush',
   'delayed-node-position-hash-fill',
 ] as const;
 

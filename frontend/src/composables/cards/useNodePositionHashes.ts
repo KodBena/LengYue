@@ -210,12 +210,24 @@ function requestHashFill(nodeIds: readonly NodeId[], state: BoardState): void {
     const observer = getSgfLoadObserver(state.id);
     const scheduledAt = s.scheduledAt;
     s.scheduledAt = null;
+    const flushStartedAt = performance.now();
+    if (observer && scheduledAt !== null) {
+      observer.record(
+        'node-position-hash-fill-debounce',
+        flushStartedAt - scheduledAt,
+      );
+    }
     const pendingFlush = flush(state);
     if (observer && scheduledAt !== null) {
       void pendingFlush.finally(() => {
+        const finishedAt = performance.now();
+        observer.record(
+          'node-position-hash-fill-flush',
+          finishedAt - flushStartedAt,
+        );
         observer.record(
           'delayed-node-position-hash-fill',
-          performance.now() - scheduledAt,
+          finishedAt - scheduledAt,
         );
       });
     } else {
