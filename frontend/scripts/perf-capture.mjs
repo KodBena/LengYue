@@ -46,7 +46,7 @@
  */
 import { chromium } from 'playwright-core';
 import { loadEnv } from 'vite';
-import { dirname } from 'node:path';
+import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createOwnedBenchmarkBrowserSession } from './perf-browser-session.ts';
 import {
@@ -55,7 +55,6 @@ import {
 } from './perf-browser-api.ts';
 import { mkdir, writeFile, readFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
-import { join } from 'node:path';
 
 // ── arg parsing (minimal; fail loud on the obvious mistakes) ──────────────────
 const argv = process.argv.slice(2);
