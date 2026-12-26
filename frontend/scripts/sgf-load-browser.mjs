@@ -13,16 +13,17 @@ import { chromium } from 'playwright-core';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { resolve, dirname } from 'node:path';
 import { errorToMessage } from '../src/lib/error-message.ts';
+import { readFlagValue } from './sgf-load-cli.mjs';
 import {
   readNodeReportInput,
+  selectNodeReportFixture,
   selectNodeReportInput,
 } from './sgf-load-report-input.mjs';
 
 const argv = process.argv.slice(2);
 
 function flag(name, fallback) {
-  const index = argv.indexOf(`--${name}`);
-  return index < 0 ? fallback : argv[index + 1];
+  return readFlagValue(argv, name, fallback);
 }
 function integerFlag(name, fallback, minimum) {
   const raw = flag(name, String(fallback));
@@ -102,6 +103,12 @@ function summarizeHeapProfile(profile) {
 try {
   const nodeReportContent = await readNodeReportInput(nodeReportSelection);
   const nodeReport = nodeReportContent === null ? null : JSON.parse(nodeReportContent);
+  // An explicitly selected report is validated before launching Chromium.
+  // The selector preserves the one-file Node-runner mode, then the full
+  // witness/byte comparison below verifies that sole entry against this fixture.
+  const nodeFixture = nodeReport === null
+    ? undefined
+    : selectNodeReportFixture(nodeReport, nodeReportSelection, fixture);
 
   browser = connectUrl
     ? await chromium.connectOverCDP(connectUrl)
@@ -239,7 +246,6 @@ try {
   let nodeComparison = { status: 'not-provided', reportPath: nodeReportPath };
   if (nodeReport !== null) {
     const expectedRelativePath = `shared/${fixture}.sgf`;
-    const nodeFixture = nodeReport.files?.find(item => item.relativePath === expectedRelativePath);
     const browserRun = report.measuredRuns[0];
     if (!browserRun) throw new Error('The browser report has no measured run.');
     if (!nodeFixture) {
@@ -266,7 +272,7 @@ try {
       nodeComparison = {
         status: 'matched',
         reportPath: nodeReportPath,
-        relativePath: expectedRelativePath,
+        relativePath: nodeFixture.relativePath,
         structuralChecksum: browserRun.graphWitness.structuralChecksum,
         sourceBytes: browserRun.sourceBytes,
       };

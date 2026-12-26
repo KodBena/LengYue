@@ -15,13 +15,14 @@ import { resolve, relative, dirname, extname, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import inspector from 'node:inspector';
 import { errorToMessage } from '../src/lib/error-message.ts';
+import { readFlagValue } from './sgf-load-cli.mjs';
+import { summarizeAllocationProfile } from './sgf-load-allocation-profile.mjs';
 
 const frontendRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const args = process.argv.slice(2);
 
 function option(name, fallback) {
-  const index = args.indexOf(`--${name}`);
-  return index < 0 ? fallback : args[index + 1];
+  return readFlagValue(args, name, fallback);
 }
 
 function integerOption(name, fallback, minimum) {
@@ -227,36 +228,6 @@ async function postInspector(session, method, params = {}) {
   });
 }
 
-function collectAllocationFrames(profile) {
-  if (!profile?.head) return [];
-  const totals = new Map();
-  const stack = [profile.head];
-  while (stack.length > 0) {
-    const node = stack.pop();
-    if (!node) continue;
-    const frame = node.callFrame ?? {};
-    const key = [
-      frame.functionName || '(anonymous)',
-      frame.url || '',
-      frame.lineNumber ?? -1,
-      frame.columnNumber ?? -1,
-    ].join('|');
-    const current = totals.get(key) ?? {
-      functionName: frame.functionName || '(anonymous)',
-      url: frame.url || null,
-      lineNumber: frame.lineNumber ?? null,
-      columnNumber: frame.columnNumber ?? null,
-      sampledBytes: 0,
-    };
-    current.sampledBytes += node.selfSize ?? 0;
-    totals.set(key, current);
-    for (const child of node.children ?? []) stack.push(child);
-  }
-  return [...totals.values()]
-    .sort((left, right) => right.sampledBytes - left.sampledBytes)
-    .slice(0, 30);
-}
-
 async function captureAllocationProfile(content, parseAndLoadSgf) {
   const session = new inspector.Session();
   session.connect();
@@ -275,8 +246,7 @@ async function captureAllocationProfile(content, parseAndLoadSgf) {
       throw new Error('The retained SGF graph changed during allocation profiling.');
     }
 
-    const hotFrames = collectAllocationFrames(result.profile);
-    const sampledBytes = hotFrames.reduce((total, frame) => total + frame.sampledBytes, 0);
+    const { sampledBytes, hotFrames } = summarizeAllocationProfile(result.profile);
     if (sampledBytes === 0) {
       return {
         available: false,

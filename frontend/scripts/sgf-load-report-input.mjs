@@ -63,3 +63,67 @@ export async function readNodeReportInput(selection) {
     throw error;
   }
 }
+
+
+/**
+ * @typedef {{
+ *   relativePath: string;
+ *   fileSizeBytes: number;
+ *   graphWitness: { structuralChecksum: string };
+ * }} NodeReportFile
+ */
+
+/**
+ * Validate and select the Node-run report entry for a browser fixture.
+ *
+ * An explicit report must be comparable. A directory report is matched by its
+ * canonical shared-fixture path. The Node runner's supported single-file mode
+ * has a caller-relative path instead, so its sole entry is selected and then
+ * checked against the browser's complete graph witness and byte count.
+ *
+ * @param {unknown} report
+ * @param {NodeReportSelection} selection
+ * @param {string} fixture
+ * @returns {NodeReportFile | undefined}
+ */
+export function selectNodeReportFixture(report, selection, fixture) {
+  if (
+    typeof report !== 'object' ||
+    report === null ||
+    !Array.isArray(report.files)
+  ) {
+    throw new TypeError('Node report must contain a files array.');
+  }
+
+  const isNodeReportFile = value =>
+    typeof value === 'object' &&
+    value !== null &&
+    !Array.isArray(value) &&
+    typeof value.relativePath === 'string' &&
+    Number.isSafeInteger(value.fileSizeBytes) &&
+    value.fileSizeBytes >= 0 &&
+    typeof value.graphWitness === 'object' &&
+    value.graphWitness !== null &&
+    typeof value.graphWitness.structuralChecksum === 'string';
+
+  if (!report.files.every(isNodeReportFile)) {
+    throw new TypeError(
+      'Node report contains a file entry without a relative path, byte count, and graph witness.',
+    );
+  }
+
+  const expectedRelativePath = `shared/${fixture}.sgf`;
+  const matchingFixture = report.files.find(
+    item => item.relativePath === expectedRelativePath,
+  );
+  if (matchingFixture) return matchingFixture;
+
+  if (selection.kind === 'required') {
+    if (report.files.length === 1) return report.files[0];
+    throw new Error(
+      `--node-report does not contain the requested fixture: ${expectedRelativePath}`,
+    );
+  }
+
+  return undefined;
+}
