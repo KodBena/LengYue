@@ -120,8 +120,13 @@ The capture script has three browser modes:
   chromium --remote-debugging-port=9222
   ~~~
 
-  The script opens a throwaway tab and closes only that tab; it disconnects
-  from the browser rather than shutting down your existing session.
+  The script creates a fresh, non-persistent Playwright
+  `BrowserContext` and opens the benchmark page inside it. It never obtains
+  `browser.contexts()[0]`, never reads or mutates a pre-existing tab or its
+  storage, closes the exact context it created, and then disconnects from the
+  browser rather than shutting down your existing Chromium process. The page
+  is brought to the foreground so the run can be observed live; existing tabs
+  are not navigated or closed.
 
 Other useful capture options:
 
@@ -132,6 +137,11 @@ Other useful capture options:
 | `--model SUBSTR` | Select the uniquely matching advertised engine model. |
 | `--proxy-url WS` | Override the analysis proxy WebSocket URL. |
 | `--popover-target queue or sliders` | Select the popover used by the popover stress stimulus. |
+| `--key-repeats N` | Override the repeated-keydown count for `keyboard-autorepeat`; by default it traverses the variation-rich fixture's mainline. |
+| `--key-initial-delay-ms N` | Initial key-repeat delay; defaults to 195 ms. |
+| `--key-repeat-hz N` | Key-repeat event rate; defaults to 62 Hz. |
+| `--expansion-cycles N` | Expand/collapse pairs per measured repetition; defaults to 10. |
+| `--warmups N` / `--repetitions N` | #734 scenario warmups (default 1) and measured repetitions (default 5). |
 | `--adapt` | Opt into adaptive reevaluation; the default is off for the capture protocol. |
 | `--headed / --connect URL` | Select a headed launch or attach to an existing Chromium session. |
 | `--wait-engine-ms N` | Best-effort pre-wait that logs whether the engine connected; it does not itself fail the capture. |
@@ -144,13 +154,16 @@ heap snapshots distinguishable when collecting multiple artefact types.
 ### Built-in scenarios
 
 The scenario registry is in
-[scenarios.ts](../frontend/src/composables/perf/scenarios.ts). The default
-fixture is a generated, deterministic 100-move SGF: alternating stones on
-spaced points of a 19×19 board. It provides a deep, repeatable navigation line
-without depending on a library fetch.
+[scenarios.ts](../frontend/src/composables/perf/scenarios.ts). The existing
+navigation/analysis scenarios default to a generated, deterministic 100-move
+SGF. Issue #734 uses the checked-in #733 `variation-rich.sgf` fixture instead,
+so the pure Node baseline and the browser workloads consume the same parsed
+graph and structural witness without a Library fetch.
 
 | Scenario | Workload | Analysis / dependencies |
 | --- | --- | --- |
+| `keyboard-autorepeat` | Dispatch one ArrowDown keydown followed by synthetic repeat keydowns at 195 ms initial delay / 62 Hz through the production keybinding registry. No `autonav`, wheel input, or human-held key. | Uses the #733 variation-rich fixture. Records delivered/claimed events, actual inter-arrival cadence, synchronous dispatch cost, and resulting cursor advance; repeat actions coalesced by the real rAF handler are included in browser traces. |
+| `tree-expand-collapse` | Repeatedly click the same rendered toggle for the first mainline fork (four children in the checked-in fixture), expanding and collapsing all its variation edges. | Uses the #733 variation-rich fixture. Every phase verifies the same SVG target, expected visible node/edge counts, and a NodeId-independent layout checksum against the pure engine witness. |
 | `nav-only` | Auto-navigate the generated 100-move game from root to leaf. | No engine query. Baseline navigation workload. |
 | `nav-range` | Same generated game and deterministic navigation, while a full-game range query streams. Pins the Analysis / Basic panel. | Connects to the proxy, selects the requested model, clears cache; default 1,000 visits per turn. Useful for the core analysis/navigation interleaving case. |
 | `full-stress` | `nav-range` plus a popover forced open/closed on a fixed cadence while the query streams. | Defaults to the queue popover; `--popover-target sliders` selects the toolbar slider popover. |
@@ -159,6 +172,68 @@ without depending on a library fetch.
 | `workspace-reset` | Load a fixture and reset the workspace; when `--model` is supplied, leave a range query in flight for reset cleanup to terminate. | `--model`, `--proxy-url`, and `--visits` enable the in-flight-analysis variant. |
 | `distribution-nav-range` | `nav-range` with a request to select the Distributions sub-tab. | Diagnostic only: the source explicitly says panel activation and chart rendering have not been verified. Do not treat it as evidence that the Distributions panel was measured. |
 | `stability-nav-range` | `nav-range` with a request to select the Stability sub-tab. | Diagnostic only: the request is a stimulus, not proof that the panel mounted or its metrics ran under packet load. |
+
+#### Issue #734: keyboard dispatch and tree expansion
+
+The two workloads deliberately separate different cost boundaries:
+
+- `keyboard-autorepeat` sends a non-repeat ArrowDown keydown immediately, then
+  repeat keydowns after 195 ms at 62 Hz. Each event is dispatched on
+  `window`, so the actual `useUserIORegistry` listener and keybinding
+  contract handle it. The capture records the time spent synchronously in
+  `dispatchEvent`, actual event inter-arrival times, claimed event count, and
+  the final mainline cursor index. The latest-wins rAF coalescing for repeat
+  events is not bypassed. The browser profile is needed to attribute the later
+  rAF callback work and GC separately from synchronous event dispatch.
+- `tree-expand-collapse` resets the cursor to the root and resolves one
+  specific mainline fork to the actual rendered SVG toggle. It keeps that
+  same DOM element for each cycle, waits for Vue's flush and two animation
+  frames after each click, and verifies the visible DOM against the engine's
+  collapsed/expanded witnesses. The witness includes visible nodes, visible
+  edges, and a layout checksum independent of generated NodeIds.
+
+Run the pure Node baseline first (from `frontend/`):
+
+~~~sh
+npm run perf:keyboard-tree -- --warmups 1 --repetitions 5 --cycles 10 \\
+  --json-out .benchmarks/keyboard-tree/node-baseline.json
+~~~
+
+It uses the production SGF parser, `navigateNext`, `useTreeExpansion`,
+`filterToExpandedSubtree`, and `computeLayout`. It intentionally excludes
+keyboard event dispatch, Vue, DOM, style/layout, and paint. This is the engine
+cost baseline, not a rendering substitute. It records the graph and layout
+witnesses needed to reject comparisons where the workload changed.
+
+Capture the browser workloads with the same warmup/repetition/cycle values:
+
+~~~sh
+npm run perf:capture -- keyboard-autorepeat --headed --warmups 1 --repetitions 5
+npm run perf:capture -- tree-expand-collapse --headed --expansion-cycles 10 \\
+  --warmups 1 --repetitions 5
+~~~
+
+For a live-visible run, start Chromium with remote debugging and pass
+`--connect http://localhost:9222` instead of `--headed`. The driver attaches
+to the process but creates its own isolated, non-persistent context for the
+benchmark page; it does not reuse an existing context or tab. The fresh page
+is foregrounded, then its context is closed on teardown.
+
+The Node and browser reports must agree on the SGF structural checksum,
+mainline step count, selected fork fan-out, and collapsed/expanded layout
+witnesses before timing comparisons are interpreted. The Node navigation
+duration is pure `navigateNext` cost; browser dispatch, rAF scheduling,
+Vue flush, and frame completion are separate observations, not additive
+"overhead" values unless their windows and workload counts are shown to match.
+The browser's delivered event count and actual cursor advance are both
+reported because the production rAF coalescer may intentionally collapse
+multiple repeated keydowns into one navigation operation.
+
+The browser trace's scripting, GC, style/layout, paint, and frame tracks are
+the attribution evidence. Handler dispatch time alone does not measure work
+deferred into an animation-frame callback; LongTasks must not be relabelled as
+GC, and aggregate trace duration must not be presented as handler time. These
+scenarios are DEV-only and the production app does not ship their registry.
 
 #### The real-game workload: jank-extended
 
@@ -463,12 +538,36 @@ does not itself perform an end-to-end run.
 
 ## Manual Firefox profiling
 
-For manual investigation of the user's Firefox rendering path:
+For the cross-browser half of #734, run the same dev-only scenario in
+Firefox with a fresh browser profile/window and no KataGo or network activity:
 
-1. Run the frontend development server.
-2. Record a profile with Firefox DevTools → Performance.
-3. Inspect the Vue User Timing markers emitted by the DEV-gated
-   `app.config.performance = true` setting in `frontend/src/main.ts`.
+1. Run the frontend development server and open the app in Firefox.
+2. Open Firefox DevTools → Performance and start recording.
+3. In the DevTools Console, run one workload at a time:
+
+   ~~~js
+   await window.__perfScenario.run('keyboard-autorepeat', {
+     warmups: 1, repetitions: 5,
+     keyboardInitialDelayMs: 195, keyboardRepeatHz: 62,
+   });
+   await window.__perfScenario.run('tree-expand-collapse', {
+     warmups: 1, repetitions: 5, expansionCycles: 10,
+   });
+   ~~~
+
+4. Stop the Performance recording after the scenario's summary is logged.
+   Preserve the raw profile, browser version, OS/runtime details, and the
+   console summary alongside the worklog; do not treat the browser name alone
+   as sufficient environment metadata.
+5. Inspect the Vue User Timing markers emitted by the DEV-gated
+   `app.config.performance = true` setting in `frontend/src/main.ts`, and
+   distinguish JavaScript samples, GC markers, style/layout, paint, and frame
+   completion.
+
+The browser scenario uses the same production registry, tree component, fixture
+and structural checks as Chromium. It does not automate or infer OS autorepeat:
+the event sequence and timestamps are delivered by the scenario itself, so
+browser comparisons do not depend on a human's key-hold timing.
 
 The Firefox profile parser is `@firefox-devtools/profiler-cli`. It is not a
 frontend dependency; invoke it ad hoc with npx:
