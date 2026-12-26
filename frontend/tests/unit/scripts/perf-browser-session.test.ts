@@ -92,6 +92,19 @@ describe('CDP benchmark drivers', () => {
     expect(source).toContain('issue734CaptureFailure = error instanceof Error');
   });
 
+  it('exposes both #734 workloads through the dev-only in-SPA debug menu', async () => {
+    const source = await readFile(
+      new URL('../../../src/components/chrome/DebugMenu.vue', import.meta.url),
+      'utf8',
+    );
+
+    expect(source).toContain('data-testid="issue734-run-keyboard-autorepeat"');
+    expect(source).toContain('data-testid="issue734-run-tree-expand-collapse"');
+    expect(source).toContain('window.__issue734BenchmarkConfig');
+    expect(source).toContain('data-testid="issue734-benchmark-status"');
+    expect(source).toContain("if (open.value) toggleMenu()");
+  });
+
   it('runs Firefox with the same API isolation policy and manual DevTools gate', async () => {
     const source = await readFile(
       new URL('../../../scripts/perf-capture-firefox.mjs', import.meta.url),
