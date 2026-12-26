@@ -173,16 +173,18 @@ describe('ephemeral benchmark board ownership', () => {
     closeBoard(fixture.id);
   });
 
-  it('falls back to the latest still-existing deferred selection when a later target closes', () => {
+  it('falls back to the latest live deferred add/selection intent when a later target closes', () => {
     const fixture = createInitialBoard();
     addEphemeralBoard(fixture);
     const first = createInitialBoard();
-    addBoard(first);
     const second = createInitialBoard();
-    addBoard(second);
 
     const release = acquireActiveBoardLease(fixture.id);
     try {
+      // Both additions defer their automatic activation while the fixture is
+      // leased; explicit selection then records the most recent user intent.
+      addBoard(first);
+      addBoard(second);
       setActiveBoard(store.boards.findIndex(board => board.id === first.id));
       setActiveBoard(store.boards.findIndex(board => board.id === second.id));
       expect(activeBoard.value?.id).toBe(fixture.id);
