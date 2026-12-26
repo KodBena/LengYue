@@ -24,7 +24,7 @@ import {
 } from '../../engine/tree-layout-witness';
 import { useTreeExpansion } from '../forest/useTreeExpansion';
 import { ACTIONS } from '../keybindings-catalog';
-import { observeKeybindingHandlerInvocations } from '../../lib/keybinding-dispatch-observation';
+import { observeKeybindingDispatch } from '../../lib/keybinding-dispatch-observation';
 import { loadSgfFile } from '../sgf/loadSgfFile';
 import type { BoardId, BoardState, NodeId } from '../../types';
 import type { PerfScenario, ScenarioContext } from './types';
@@ -64,6 +64,8 @@ interface KeyboardSample {
   readonly elapsedMs: number;
   readonly deliveredKeydownCount: number;
   readonly claimedKeydownCount: number;
+  readonly registryClaimedEventIndices: readonly number[];
+  readonly browserDefaultPreventedCount: number;
   readonly navigationHandlerInvocationCount: number;
   readonly cursorTransitionCount: number;
   readonly coalescedKeydownCount: number;
@@ -261,13 +263,14 @@ async function runKeyboardPass(
   const handlerToCursorUpdates: number[] = [];
   const navigationCursorIndices: Array<number | null> = [];
   const navigationEventIndices: number[] = [];
+  const registryClaimedEventIndices: number[] = [];
   const eventDispatchStartedAt = new WeakMap<KeyboardEvent, {
     readonly eventIndex: number;
     readonly dispatchStartedAt: number;
   }>();
   const startedAt = performance.now();
   const intervalMs = 1000 / repeatHz;
-  let claimedKeydownCount = 0;
+  let browserDefaultPreventedCount = 0;
   let navigationHandlerInvocationCount = 0;
   let latestNavigationInvocation: {
     readonly eventIndex: number;
@@ -275,32 +278,41 @@ async function runKeyboardPass(
     readonly invokedAt: number;
   } | null = null;
 
-  // Lease the real dispatcher at its handler-invocation boundary. Keydowns
-  // replaced in its pending rAF slot do not appear here as commands.
-  const stopHandlerObservation = observeKeybindingHandlerInvocations(invocation => {
-    if (
-      invocation.actionId !== ACTIONS.navNext ||
-      invocation.key !== 'ArrowDown' ||
-      invocation.sourceEvent.isTrusted
-    ) {
-      return;
-    }
-    const source = eventDispatchStartedAt.get(invocation.sourceEvent);
-    navigationHandlerInvocationCount += 1;
-    const eventIndex = source?.eventIndex ?? -1;
-    navigationEventIndices.push(eventIndex);
-    latestNavigationInvocation = {
-      eventIndex,
-      dispatchStartedAt: source?.dispatchStartedAt ?? performance.now(),
-      invokedAt: performance.now(),
-    };
-    ctx.mark('keyboard-navigation-command-invoked', {
-      sampleIndex,
-      eventIndex,
-      repeat: invocation.repeat,
-      dispatchMode: invocation.dispatchMode,
-      invocationIndex: navigationHandlerInvocationCount - 1,
-    });
+  const stopDispatchObservation = observeKeybindingDispatch({
+    onEventClaim(claim) {
+      if (
+        claim.actionId !== ACTIONS.navNext ||
+        claim.key !== 'ArrowDown' ||
+        claim.sourceEvent.isTrusted
+      ) return;
+      const source = eventDispatchStartedAt.get(claim.sourceEvent);
+      const eventIndex = source?.eventIndex ?? -1;
+      registryClaimedEventIndices.push(eventIndex);
+      ctx.mark('keyboard-keydown-claimed', { sampleIndex, eventIndex, repeat: claim.repeat });
+    },
+    onHandlerInvocation(invocation) {
+      if (
+        invocation.actionId !== ACTIONS.navNext ||
+        invocation.key !== 'ArrowDown' ||
+        invocation.sourceEvent.isTrusted
+      ) return;
+      const source = eventDispatchStartedAt.get(invocation.sourceEvent);
+      navigationHandlerInvocationCount += 1;
+      const eventIndex = source?.eventIndex ?? -1;
+      navigationEventIndices.push(eventIndex);
+      latestNavigationInvocation = {
+        eventIndex,
+        dispatchStartedAt: source?.dispatchStartedAt ?? performance.now(),
+        invokedAt: performance.now(),
+      };
+      ctx.mark('keyboard-navigation-command-invoked', {
+        sampleIndex,
+        eventIndex,
+        repeat: invocation.repeat,
+        dispatchMode: invocation.dispatchMode,
+        invocationIndex: navigationHandlerInvocationCount - 1,
+      });
+    },
   });
 
   const stopNavigationObserver = watch(
@@ -318,12 +330,8 @@ async function runKeyboardPass(
         sampleIndex,
         eventIndex: invocation?.eventIndex ?? null,
         cursorIndex: cursorIndex < 0 ? null : cursorIndex,
-        dispatchToCursorUpdateMs: invocation === null
-          ? null
-          : updatedAt - invocation.dispatchStartedAt,
-        handlerToCursorUpdateMs: invocation === null
-          ? null
-          : updatedAt - invocation.invokedAt,
+        dispatchToCursorUpdateMs: invocation === null ? null : updatedAt - invocation.dispatchStartedAt,
+        handlerToCursorUpdateMs: invocation === null ? null : updatedAt - invocation.invokedAt,
         processedAtMs: updatedAt - startedAt,
       });
     },
@@ -337,7 +345,6 @@ async function runKeyboardPass(
         : startedAt + initialDelayMs + (eventIndex - 1) * intervalMs;
       await waitUntil(scheduledAt);
       assertActiveBenchmarkBoard(board, `keyboard event ${eventIndex}`);
-
       const dispatchStartedAt = performance.now();
       const event = new KeyboardEvent('keydown', {
         key: 'ArrowDown',
@@ -349,8 +356,7 @@ async function runKeyboardPass(
       window.dispatchEvent(event);
       const dispatchedAt = performance.now();
       const dispatchDurationMs = dispatchedAt - dispatchStartedAt;
-      if (event.defaultPrevented) claimedKeydownCount += 1;
-
+      if (event.defaultPrevented) browserDefaultPreventedCount += 1;
       timestamps.push(dispatchedAt);
       dispatchDurations.push(dispatchDurationMs);
       ctx.mark('keyboard-input', {
@@ -360,13 +366,10 @@ async function runKeyboardPass(
         scheduledAtMs: scheduledAt - startedAt,
         dispatchedAtMs: dispatchedAt - startedAt,
         dispatchDurationMs,
-        claimed: event.defaultPrevented,
+        browserDefaultPrevented: event.defaultPrevented,
       });
     }
   } finally {
-    // keyup does not cancel the registry's pending rAF. Drain it and its
-    // synchronous Vue state transition while both observation leases remain
-    // alive; only then is the evidence window closed.
     try {
       window.dispatchEvent(new KeyboardEvent('keyup', {
         key: 'ArrowDown',
@@ -379,7 +382,7 @@ async function runKeyboardPass(
       try {
         stopNavigationObserver();
       } finally {
-        stopHandlerObservation();
+        stopDispatchObservation();
       }
     }
   }
@@ -397,18 +400,26 @@ async function runKeyboardPass(
   const cursorTransitionsMatchFinalPath =
     navigationCursorIndices.length === finalCursorIndex - initialCursorIndex &&
     navigationCursorIndices.every((cursorIndex, index) => cursorIndex === index + 1);
+  const registryClaimEventIndicesAreValid =
+    registryClaimedEventIndices.length === timestamps.length &&
+    registryClaimedEventIndices.every((eventIndex, index) =>
+      eventIndex >= 0 &&
+      eventIndex < timestamps.length &&
+      (index === 0 || eventIndex > (registryClaimedEventIndices[index - 1] ?? -1)),
+    );
   const invocationEventIndicesAreValid =
     navigationEventIndices.length === navigationHandlerInvocationCount &&
     navigationEventIndices.every((eventIndex, index) =>
-      eventIndex >= 0 &&
-      eventIndex < timestamps.length &&
+      registryClaimedEventIndices.includes(eventIndex) &&
       (index === 0 || eventIndex > (navigationEventIndices[index - 1] ?? -1)),
     );
   const cursorTransitionsMatchInvocations =
     navigationCursorIndices.length === navigationHandlerInvocationCount;
-  const allDeliveredEventsWereClaimed = timestamps.length === claimedKeydownCount;
+  const browserDefaultPreventionMatchesRegistryClaims =
+    browserDefaultPreventedCount === registryClaimedEventIndices.length;
   const invocationCountDoesNotExceedClaims =
-    navigationHandlerInvocationCount <= claimedKeydownCount;
+    navigationHandlerInvocationCount <= registryClaimedEventIndices.length;
+  const claimedKeydownCount = registryClaimedEventIndices.length;
   const coalescedKeydownCount = claimedKeydownCount - navigationHandlerInvocationCount;
   const coalescingRatio = claimedKeydownCount === 0
     ? 0
@@ -419,6 +430,8 @@ async function runKeyboardPass(
     initialCursorIndex,
     deliveredKeydownCount: timestamps.length,
     claimedKeydownCount,
+    registryClaimedEventIndices,
+    browserDefaultPreventedCount,
     unclaimedKeydownCount: timestamps.length - claimedKeydownCount,
     navigationHandlerInvocationCount,
     navigationEventIndices,
@@ -430,14 +443,17 @@ async function runKeyboardPass(
     cursorPathIsPrefix,
     cursorTransitionsMatchFinalPath,
     cursorTransitionsMatchInvocations,
+    registryClaimEventIndicesAreValid,
+    browserDefaultPreventionMatchesRegistryClaims,
     invocationEventIndicesAreValid,
     invocationCountDoesNotExceedClaims,
     coalescedKeydownCount,
     coalescingRatio,
   };
   const violations = [
-    !allDeliveredEventsWereClaimed ? 'one or more keydowns were not claimed' : null,
-    !invocationEventIndicesAreValid ? 'handler invocation did not map to a strictly ordered delivered keydown' : null,
+    !registryClaimEventIndicesAreValid ? 'registry did not claim each delivered keydown exactly once' : null,
+    !browserDefaultPreventionMatchesRegistryClaims ? 'browser default-prevention state disagrees with registry claims' : null,
+    !invocationEventIndicesAreValid ? 'handler invocation did not map to a strictly ordered registry-claimed keydown' : null,
     !invocationCountDoesNotExceedClaims ? 'handler invocations exceeded claimed keydowns' : null,
     !cursorPathIsPrefix ? 'resulting cursor path is not a mainline prefix' : null,
     !cursorTransitionsMatchFinalPath ? 'observed cursor transitions do not match the resulting cursor path' : null,
@@ -460,6 +476,8 @@ async function runKeyboardPass(
     elapsedMs: performance.now() - startedAt,
     deliveredKeydownCount: timestamps.length,
     claimedKeydownCount,
+    registryClaimedEventIndices,
+    browserDefaultPreventedCount,
     navigationHandlerInvocationCount,
     cursorTransitionCount: navigationCursorIndices.length,
     coalescedKeydownCount,
@@ -847,6 +865,11 @@ export function createKeyboardAutorepeatScenario(
         const navigationWorkloadEquivalent = measured.every(sample =>
           sample.deliveredKeydownCount === referenceSample.deliveredKeydownCount &&
           sample.claimedKeydownCount === referenceSample.claimedKeydownCount &&
+          sample.registryClaimedEventIndices.length === referenceSample.registryClaimedEventIndices.length &&
+          sample.registryClaimedEventIndices.every(
+            (index, eventIndex) => index === referenceSample.registryClaimedEventIndices[eventIndex],
+          ) &&
+          sample.browserDefaultPreventedCount === referenceSample.browserDefaultPreventedCount &&
           sample.navigationHandlerInvocationCount === referenceSample.navigationHandlerInvocationCount &&
           sample.cursorTransitionCount === referenceSample.cursorTransitionCount &&
           sample.navigationEventIndices.length === referenceSample.navigationEventIndices.length &&

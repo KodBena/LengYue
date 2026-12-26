@@ -52,7 +52,8 @@ vi.mock('../../src/services/analysis-service', async () => {
 
 import { useUserIORegistry } from '../../src/composables/useUserIORegistry';
 import {
-  observeKeybindingHandlerInvocations,
+  observeKeybindingDispatch,
+  type KeybindingEventClaim,
   type KeybindingHandlerInvocation,
 } from '../../src/lib/keybinding-dispatch-observation';
 import { store, resetWorkspace, updateBoardState, mutateBoard } from '../../src/store';
@@ -181,10 +182,12 @@ describe('useUserIORegistry — coalesced dispatch', () => {
   });
 
 
-  it('observes only the source event whose coalesced handler actually runs', () => {
+  it('observes dispatcher claims separately from the latest-wins handler invocation', () => {
+    const claims: KeybindingEventClaim[] = [];
     const invocations: KeybindingHandlerInvocation[] = [];
-    const stopObserving = observeKeybindingHandlerInvocations(invocation => {
-      invocations.push(invocation);
+    const stopObserving = observeKeybindingDispatch({
+      onEventClaim: claim => claims.push(claim),
+      onHandlerInvocation: invocation => invocations.push(invocation),
     });
     const callbacks: FrameRequestCallback[] = [];
     const requestFrame = vi.spyOn(globalThis, 'requestAnimationFrame')
@@ -209,6 +212,8 @@ describe('useUserIORegistry — coalesced dispatch', () => {
       expect(latest.defaultPrevented).toBe(true);
       expect(requestFrame).toHaveBeenCalledTimes(2);
       expect(cancelFrame).toHaveBeenCalledTimes(1);
+      expect(claims.map(claim => claim.sourceEvent)).toEqual([first, latest]);
+      expect(claims.every(claim => claim.actionId === ACTIONS.navNext)).toBe(true);
       expect(invocations).toHaveLength(0);
 
       const latestCallback = callbacks[1];

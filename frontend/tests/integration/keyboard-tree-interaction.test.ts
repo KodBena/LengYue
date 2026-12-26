@@ -10,6 +10,7 @@
  * License: Public Domain (The Unlicense)
  */
 import { readFile } from 'node:fs/promises';
+import { resolve } from 'node:path';
 import { defineComponent } from 'vue';
 import { mount, type VueWrapper } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -36,6 +37,8 @@ let wrapper: VueWrapper | null = null;
 interface KeyboardSampleEvidence {
   readonly deliveredKeydownCount: number;
   readonly claimedKeydownCount: number;
+  readonly registryClaimedEventIndices: readonly number[];
+  readonly browserDefaultPreventedCount: number;
   readonly navigationHandlerInvocationCount: number;
   readonly cursorTransitionCount: number;
   readonly coalescedKeydownCount: number;
@@ -61,6 +64,10 @@ function isKeyboardSummaryEvidence(value: unknown): value is KeyboardSummaryEvid
     typeof sample.deliveredKeydownCount === 'number' &&
     'claimedKeydownCount' in sample &&
     typeof sample.claimedKeydownCount === 'number' &&
+    'registryClaimedEventIndices' in sample &&
+    Array.isArray(sample.registryClaimedEventIndices) &&
+    'browserDefaultPreventedCount' in sample &&
+    typeof sample.browserDefaultPreventedCount === 'number' &&
     'navigationHandlerInvocationCount' in sample &&
     typeof sample.navigationHandlerInvocationCount === 'number' &&
     'cursorTransitionCount' in sample &&
@@ -97,7 +104,7 @@ describe('#739 keyboard observer lifetime and independent workload evidence', ()
 
   it('observes the final deferred navigation and distinguishes keydowns, commands, and cursor transitions', async () => {
     const fixture = await readFile(
-      new URL('../../public/performance/sgf-load/fixtures/shared/variation-rich.sgf', import.meta.url),
+      resolve(process.cwd(), 'public/performance/sgf-load/fixtures/shared/variation-rich.sgf'),
       'utf8',
     );
     vi.stubGlobal('fetch', vi.fn(async () => new Response(fixture, { status: 200 })));
@@ -123,6 +130,8 @@ describe('#739 keyboard observer lifetime and independent workload evidence', ()
     for (const sample of summaryValue.measured) {
       expect(sample.deliveredKeydownCount).toBe(5);
       expect(sample.claimedKeydownCount).toBe(sample.deliveredKeydownCount);
+      expect(sample.registryClaimedEventIndices).toEqual([0, 1, 2, 3, 4]);
+      expect(sample.browserDefaultPreventedCount).toBe(sample.claimedKeydownCount);
       expect(sample.navigationHandlerInvocationCount).toBe(sample.cursorTransitionCount);
       expect(sample.cursorTransitionCount).toBe(sample.actualNavigationSteps);
       expect(sample.navigationEventIndices).toHaveLength(
@@ -131,6 +140,7 @@ describe('#739 keyboard observer lifetime and independent workload evidence', ()
       expect(sample.navigationEventIndices.every((index, position) =>
         index >= 0 &&
         index < sample.deliveredKeydownCount &&
+        sample.registryClaimedEventIndices.includes(index) &&
         (position === 0 || index > (sample.navigationEventIndices[position - 1] ?? -1)),
       )).toBe(true);
       expect(sample.processedCursorIndices).toEqual(

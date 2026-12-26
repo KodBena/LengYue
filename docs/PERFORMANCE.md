@@ -173,7 +173,7 @@ graph and structural witness without a Library fetch.
 
 | Scenario | Workload | Analysis / dependencies |
 | --- | --- | --- |
-| `keyboard-autorepeat` | Dispatch one ArrowDown keydown followed by synthetic repeat keydowns at 195 ms initial delay / 62 Hz through the production keybinding registry. No `autonav`, wheel input, or human-held key. | Uses the #733 variation-rich fixture. Records delivered and claimed keydowns, actual `nav.next` handler invocations after latest-wins rAF coalescing, cursor transitions, source event indices, coalesced count/ratio, dispatch latency, and handler-to-cursor latency. |
+| `keyboard-autorepeat` | Dispatch one ArrowDown keydown followed by synthetic repeat keydowns at 195 ms initial delay / 62 Hz through the production keybinding registry. No `autonav`, wheel input, or human-held key. | Uses the #733 variation-rich fixture. Records delivered keydowns, direct registry claims at `preventDefault()`, actual `nav.next` handler invocations after latest-wins rAF coalescing, cursor transitions, source event indices, coalesced count/ratio, dispatch latency, and handler-to-cursor latency. |
 | `tree-expand-collapse` | Repeatedly click the same rendered toggle for the first mainline fork (four children in the checked-in fixture), expanding and collapsing all its variation edges. | Uses the #733 variation-rich fixture. Every phase verifies the same SVG target, expected visible node/edge counts, and a NodeId-independent layout checksum against the pure engine witness. |
 | `nav-only` | Auto-navigate the generated 100-move game from root to leaf. | No engine query. Baseline navigation workload. |
 | `nav-range` | Same generated game and deterministic navigation, while a full-game range query streams. Pins the Analysis / Basic panel. | Connects to the proxy, selects the requested model, clears cache; default 1,000 visits per turn. Useful for the core analysis/navigation interleaving case. |
@@ -191,10 +191,12 @@ The two workloads deliberately separate different cost boundaries:
 - `keyboard-autorepeat` sends a non-repeat ArrowDown keydown immediately, then
   repeat keydowns after 195 ms at 62 Hz. Each event is dispatched on
   `window`, so the actual `useUserIORegistry` listener and keybinding
-  contract handle it. The capture reports three independent axes: delivered
-  keydowns (and which were claimed), actual `nav.next` handler invocations,
-  and observed cursor transitions. The dispatcher observer fires immediately
-  before the real handler and carries the source KeyboardEvent identity through
+  contract handle it. The capture reports separate observations for delivered
+  keydowns, registry claims emitted at the exact `preventDefault()` call,
+  actual `nav.next` handler invocations, and cursor transitions. The event's
+  final `defaultPrevented` bit is retained as a browser-level cross-check,
+  never as evidence of which listener made the claim. The dispatcher observer
+  carries source KeyboardEvent identity through
   the pending rAF slot, so a replaced keydown is counted as coalesced rather
   than mistaken for a command. The sample records source event indices,
   coalesced keydown count/ratio, dispatch-to-cursor and handler-to-cursor

@@ -131,3 +131,19 @@ and the sidecar is written only after process shutdown and file inspection.
   distinguishes profiler environment configuration from an observed file
   written at shutdown; a launch failure no longer implies that shutdown export
   occurred.
+
+
+### 2026-12-27 — hosted-suite findings and direct registry-claim evidence
+
+- The first hosted Vitest run reported three failures: the jsdom scenario test
+  resolved its fixture using a transformed non-`file:` `import.meta.url`,
+  and two capture-driver assertions still required the removed manual Firefox
+  workflow / previous Chromium audit function signature. Replaced those
+  expectations with the current finalization and native-export contracts.
+- Refined "claimed keydown" to be an event emitted from the registry's own
+  `preventDefault()` call. The event's final `defaultPrevented` state remains
+  an independent cross-check; it no longer supplies the claim count.
+- Added a process-unique component to Firefox profile and sidecar filenames,
+  preventing a stale artefact from satisfying the current run's file-existence
+  check. The sidecar only states storage cleared when the isolation policy was
+  installed; app page loading is reported separately.

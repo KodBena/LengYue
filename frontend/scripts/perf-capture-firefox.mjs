@@ -74,8 +74,9 @@ for (const [option, property] of [
 }
 
 const stamp = new Date().toISOString().replace(/[:.]/gu, '-');
-const profilePath = join(outDir, `${scenario}-${stamp}.profile.json`);
-const auditPath = join(outDir, `${scenario}-${stamp}.isolation.json`);
+const captureId = `${scenario}-${stamp}-${process.pid}`;
+const profilePath = join(outDir, `${captureId}.profile.json`);
+const auditPath = join(outDir, `${captureId}.isolation.json`);
 
 let browser;
 let benchmarkSession;
@@ -128,7 +129,7 @@ async function writeAudit() {
     apiOrigin: audit?.apiOrigin ?? null,
     appOrigin: audit?.appOrigin ?? null,
     syntheticIdentity: 'local_user (in-memory API stub only)',
-    persistentStorageClearedBeforeBootstrap: true,
+    persistentStorageClearedBeforeBootstrap: audit !== null,
     realBackendRequests: 0,
     requests: audit?.requests ?? [],
     webSockets: audit?.webSockets ?? [],

@@ -58,7 +58,10 @@ import {
 import { KEYBINDINGS_REGISTRY } from './keybindings-catalog';
 import { captureMode } from '../lib/keybindings-capture';
 import { anyModalOpen } from './useModalKeyboard';
-import { recordKeybindingHandlerInvocation } from '../lib/keybinding-dispatch-observation';
+import {
+  recordKeybindingEventClaim,
+  recordKeybindingHandlerInvocation,
+} from '../lib/keybinding-dispatch-observation';
 
 export function useUserIORegistry() {
   // Reactive key→action map. Recomputes when `store.profile.settings.keybindings`
@@ -157,6 +160,9 @@ export function useUserIORegistry() {
     // event-loop returns to us, so this MUST be synchronous and
     // MUST precede any rAF schedule.
     e.preventDefault();
+    if (import.meta.env.DEV) {
+      recordKeybindingEventClaim(action.id, e.key, e.repeat, e);
+    }
 
     if (!action.enabledWhen()) return;
 
