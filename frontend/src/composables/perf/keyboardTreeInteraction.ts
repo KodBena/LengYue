@@ -115,11 +115,19 @@ function requirePositiveFinite(value: number, label: string): number {
   return value;
 }
 
-function resolveOptions(options: KeyboardTreeScenarioOptions) {
+function resolveCommonOptions(options: KeyboardTreeScenarioOptions) {
   return {
     warmups: requireInteger(options.warmups ?? DEFAULT_WARMUPS, 'warmups', 0),
     repetitions: requireInteger(options.repetitions ?? DEFAULT_REPETITIONS, 'repetitions', 5),
-    keyboardRepeats: options.keyboardRepeats,
+  };
+}
+
+function resolveKeyboardOptions(options: KeyboardTreeScenarioOptions) {
+  return {
+    ...resolveCommonOptions(options),
+    keyboardRepeats: options.keyboardRepeats === undefined
+      ? undefined
+      : requireInteger(options.keyboardRepeats, 'keyboardRepeats', 0),
     keyboardInitialDelayMs: requirePositiveFinite(
       options.keyboardInitialDelayMs ?? DEFAULT_INITIAL_DELAY_MS,
       'keyboardInitialDelayMs',
@@ -128,6 +136,12 @@ function resolveOptions(options: KeyboardTreeScenarioOptions) {
       options.keyboardRepeatHz ?? DEFAULT_REPEAT_HZ,
       'keyboardRepeatHz',
     ),
+  };
+}
+
+function resolveExpansionOptions(options: KeyboardTreeScenarioOptions) {
+  return {
+    ...resolveCommonOptions(options),
     expansionCycles: requireInteger(
       options.expansionCycles ?? DEFAULT_EXPANSION_CYCLES,
       'expansionCycles',
@@ -170,9 +184,6 @@ async function loadVariationRichFixture(ctx: ScenarioContext): Promise<Benchmark
     closeBoard(receipt.board.id);
     throw new Error('#734 fixture publication did not produce an indexed board.');
   }
-  ctx.nav.home();
-  await settleTwoFrames();
-
   return {
     boardId: board.id,
     board,
@@ -554,11 +565,16 @@ async function withFixture(
   try {
     const fixture = await loadVariationRichFixture(ctx);
     boardId = fixture.boardId;
+    ctx.nav.home();
+    await settleTwoFrames();
     await run(fixture);
   } finally {
     if (boardId !== null) {
-      closeBoard(boardId);
-      await settleTwoFrames();
+      try {
+        closeBoard(boardId);
+      } finally {
+        await settleTwoFrames();
+      }
     }
   }
 }
@@ -566,7 +582,7 @@ async function withFixture(
 export function createKeyboardAutorepeatScenario(
   options: KeyboardTreeScenarioOptions = {},
 ): PerfScenario {
-  const cfg = resolveOptions(options);
+  const cfg = resolveKeyboardOptions(options);
   return {
     name: 'keyboard-autorepeat',
     async run(ctx) {
@@ -631,7 +647,7 @@ export function createKeyboardAutorepeatScenario(
 export function createTreeExpandCollapseScenario(
   options: KeyboardTreeScenarioOptions = {},
 ): PerfScenario {
-  const cfg = resolveOptions(options);
+  const cfg = resolveExpansionOptions(options);
   return {
     name: 'tree-expand-collapse',
     async run(ctx) {
