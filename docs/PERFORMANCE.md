@@ -191,8 +191,10 @@ The two workloads deliberately separate different cost boundaries:
   `window`, so the actual `useUserIORegistry` listener and keybinding
   contract handle it. The capture records the time spent synchronously in
   `dispatchEvent`, actual event inter-arrival times, claimed event count, and
-  the final mainline cursor index and normalized root-to-cursor path. A sync
-  Vue observer emits `keyboard-navigation-processed` marks for each actual
+  the final mainline cursor index and normalized root-to-cursor path. The
+  summary includes `navigationWorkloadEquivalent`, which is false if measured
+  repetitions differ in claimed keydowns, processed commands, or cursor path.
+  A sync Vue observer emits `keyboard-navigation-processed` marks for each actual
   cursor update and records dispatch-to-update latency; the Node baseline
   records each pure `navigateNext` call separately. The latest-wins rAF
   coalescing for repeat events is not bypassed. The browser profile is needed
@@ -226,9 +228,9 @@ keyboard event dispatch, Vue, DOM, style/layout, and paint: it measures the
 engine work for the exact command sequence observed in the browser, not a
 different full-mainline traversal.
 
-If the browser's processed-command count varies across repetitions, or
-Chromium and Firefox produce different command counts or cursor-path indices,
-do not compare their timing aggregates as equivalent workloads. Preserve the
+If `navigationWorkloadEquivalent` is false, or Chromium and Firefox produce
+different command counts or cursor-path indices, do not compare their timing
+aggregates as equivalent workloads. Preserve the
 per-sample traces and investigate the cadence/scheduling difference first.
 
 Capture the browser workloads with the same warmup/repetition/cycle values:
