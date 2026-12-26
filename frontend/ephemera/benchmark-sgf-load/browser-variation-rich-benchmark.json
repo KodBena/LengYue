@@ -5,7 +5,7 @@
   "repetitionCount": 5,
   "warmups": [
     {
-      "elapsedMs": 1036.6999998092651,
+      "elapsedMs": 1017.1000001430511,
       "sourceBytes": 58266,
       "graphWitness": {
         "parsedAstNodeCount": 9303,
@@ -30,79 +30,9 @@
           "status": "measured",
           "samples": [
             {
-              "durationMs": 0.40000009536743164,
-              "heapUsedBeforeBytes": 69198230,
-              "heapUsedAfterBytes": 69198230,
-              "heapUsedDeltaBytes": 0
-            }
-          ],
-          "medianMs": 0.40000009536743164,
-          "p90Ms": 0.40000009536743164,
-          "medianHeapDeltaBytes": 0
-        },
-        "sgf-parse": {
-          "status": "measured",
-          "samples": [
-            {
-              "durationMs": 73.70000004768372,
-              "heapUsedBeforeBytes": 69198230,
-              "heapUsedAfterBytes": 70168222,
-              "heapUsedDeltaBytes": 969992
-            }
-          ],
-          "medianMs": 73.70000004768372,
-          "p90Ms": 73.70000004768372,
-          "medianHeapDeltaBytes": 969992
-        },
-        "ast-to-engine-transform": {
-          "status": "measured",
-          "samples": [
-            {
-              "durationMs": 21.90000009536743,
-              "heapUsedBeforeBytes": 70168222,
-              "heapUsedAfterBytes": 70168222,
-              "heapUsedDeltaBytes": 0
-            }
-          ],
-          "medianMs": 21.90000009536743,
-          "p90Ms": 21.90000009536743,
-          "medianHeapDeltaBytes": 0
-        },
-        "leading-setup-normalization": {
-          "status": "measured",
-          "samples": [
-            {
-              "durationMs": 0.40000009536743164,
-              "heapUsedBeforeBytes": 70168222,
-              "heapUsedAfterBytes": 70168222,
-              "heapUsedDeltaBytes": 0
-            }
-          ],
-          "medianMs": 0.40000009536743164,
-          "p90Ms": 0.40000009536743164,
-          "medianHeapDeltaBytes": 0
-        },
-        "full-graph-hydration": {
-          "status": "measured",
-          "samples": [
-            {
-              "durationMs": 449.40000009536743,
-              "heapUsedBeforeBytes": 70168222,
-              "heapUsedAfterBytes": 88183298,
-              "heapUsedDeltaBytes": 18015076
-            }
-          ],
-          "medianMs": 449.40000009536743,
-          "p90Ms": 449.40000009536743,
-          "medianHeapDeltaBytes": 18015076
-        },
-        "active-path-selection": {
-          "status": "measured",
-          "samples": [
-            {
               "durationMs": 0.5,
-              "heapUsedBeforeBytes": 88183298,
-              "heapUsedAfterBytes": 88183298,
+              "heapUsedBeforeBytes": 69185530,
+              "heapUsedAfterBytes": 69185530,
               "heapUsedDeltaBytes": 0
             }
           ],
@@ -110,242 +40,74 @@
           "p90Ms": 0.5,
           "medianHeapDeltaBytes": 0
         },
-        "board-publication": {
-          "status": "measured",
-          "samples": [
-            {
-              "durationMs": 0.20000004768371582,
-              "heapUsedBeforeBytes": 88183298,
-              "heapUsedAfterBytes": 88183298,
-              "heapUsedDeltaBytes": 0
-            }
-          ],
-          "medianMs": 0.20000004768371582,
-          "p90Ms": 0.20000004768371582,
-          "medianHeapDeltaBytes": 0
-        },
-        "visible-subtree-filter": {
-          "status": "measured",
-          "samples": [
-            {
-              "durationMs": 27.799999952316284,
-              "heapUsedBeforeBytes": 88183298,
-              "heapUsedAfterBytes": 77342358,
-              "heapUsedDeltaBytes": -10840940
-            }
-          ],
-          "medianMs": 27.799999952316284,
-          "p90Ms": 27.799999952316284,
-          "medianHeapDeltaBytes": -10840940
-        },
-        "tree-layout": {
-          "status": "measured",
-          "samples": [
-            {
-              "durationMs": 1.3999998569488525,
-              "heapUsedBeforeBytes": 77342358,
-              "heapUsedAfterBytes": 77342358,
-              "heapUsedDeltaBytes": 0
-            }
-          ],
-          "medianMs": 1.3999998569488525,
-          "p90Ms": 1.3999998569488525,
-          "medianHeapDeltaBytes": 0
-        },
-        "node-edge-projection": {
-          "status": "measured",
-          "samples": [
-            {
-              "durationMs": 3.3999998569488525,
-              "heapUsedBeforeBytes": 77342358,
-              "heapUsedAfterBytes": 77342358,
-              "heapUsedDeltaBytes": 0
-            },
-            {
-              "durationMs": 2.299999952316284,
-              "heapUsedBeforeBytes": 77342358,
-              "heapUsedAfterBytes": 77342358,
-              "heapUsedDeltaBytes": 0
-            },
-            {
-              "durationMs": 3.4000000953674316,
-              "heapUsedBeforeBytes": 88506022,
-              "heapUsedAfterBytes": 88506022,
-              "heapUsedDeltaBytes": 0
-            },
-            {
-              "durationMs": 3.3999998569488525,
-              "heapUsedBeforeBytes": 88506022,
-              "heapUsedAfterBytes": 88506022,
-              "heapUsedDeltaBytes": 0
-            }
-          ],
-          "medianMs": 3.3999998569488525,
-          "p90Ms": 3.4000000953674316,
-          "medianHeapDeltaBytes": 0
-        },
-        "vue-render-patch": {
-          "status": "measured",
-          "samples": [
-            {
-              "durationMs": 41.89999985694885,
-              "heapUsedBeforeBytes": null,
-              "heapUsedAfterBytes": 77342358,
-              "heapUsedDeltaBytes": null
-            },
-            {
-              "durationMs": 1.7000000476837158,
-              "heapUsedBeforeBytes": null,
-              "heapUsedAfterBytes": 88506022,
-              "heapUsedDeltaBytes": null
-            },
-            {
-              "durationMs": 1.5999999046325684,
-              "heapUsedBeforeBytes": null,
-              "heapUsedAfterBytes": 88506022,
-              "heapUsedDeltaBytes": null
-            }
-          ],
-          "medianMs": 1.7000000476837158,
-          "p90Ms": 41.89999985694885,
-          "medianHeapDeltaBytes": null
-        },
-        "first-stable-frame": {
-          "status": "measured",
-          "samples": [
-            {
-              "durationMs": 38.69999980926514,
-              "heapUsedBeforeBytes": 77342358,
-              "heapUsedAfterBytes": 80112613,
-              "heapUsedDeltaBytes": 2770255
-            }
-          ],
-          "medianMs": 38.69999980926514,
-          "p90Ms": 38.69999980926514,
-          "medianHeapDeltaBytes": 2770255
-        },
-        "delayed-node-position-hash-fill": {
-          "status": "measured",
-          "samples": [
-            {
-              "durationMs": 407.2999999523163,
-              "heapUsedBeforeBytes": null,
-              "heapUsedAfterBytes": 88506022,
-              "heapUsedDeltaBytes": null
-            }
-          ],
-          "medianMs": 407.2999999523163,
-          "p90Ms": 407.2999999523163,
-          "medianHeapDeltaBytes": null
-        }
-      },
-      "memoryBefore": 69198230,
-      "memoryAfter": 83330954
-    },
-    {
-      "elapsedMs": 986.3999998569489,
-      "sourceBytes": 58266,
-      "graphWitness": {
-        "parsedAstNodeCount": 9303,
-        "engineNodeCount": 9302,
-        "mainLineMoveCount": 301,
-        "mainLineNodeCount": 302,
-        "variationNodeCount": 9000,
-        "branchingNodeCount": 300,
-        "fanOutDistribution": {
-          "0": 901,
-          "1": 8101,
-          "4": 300
-        },
-        "maximumDepth": 310,
-        "moveNodeCount": 9301,
-        "setupOnlyNodeCount": 1,
-        "otherNodeCount": 0,
-        "structuralChecksum": "1e9bebb69d1490bb"
-      },
-      "phases": {
-        "file-read": {
-          "status": "measured",
-          "samples": [
-            {
-              "durationMs": 4.5,
-              "heapUsedBeforeBytes": 89308378,
-              "heapUsedAfterBytes": 89308378,
-              "heapUsedDeltaBytes": 0
-            }
-          ],
-          "medianMs": 4.5,
-          "p90Ms": 4.5,
-          "medianHeapDeltaBytes": 0
-        },
         "sgf-parse": {
           "status": "measured",
           "samples": [
             {
-              "durationMs": 66.20000004768372,
-              "heapUsedBeforeBytes": 89308378,
-              "heapUsedAfterBytes": 92065028,
-              "heapUsedDeltaBytes": 2756650
+              "durationMs": 72.40000009536743,
+              "heapUsedBeforeBytes": 69185530,
+              "heapUsedAfterBytes": 70130434,
+              "heapUsedDeltaBytes": 944904
             }
           ],
-          "medianMs": 66.20000004768372,
-          "p90Ms": 66.20000004768372,
-          "medianHeapDeltaBytes": 2756650
+          "medianMs": 72.40000009536743,
+          "p90Ms": 72.40000009536743,
+          "medianHeapDeltaBytes": 944904
         },
         "ast-to-engine-transform": {
           "status": "measured",
           "samples": [
             {
-              "durationMs": 28.5,
-              "heapUsedBeforeBytes": 92065028,
-              "heapUsedAfterBytes": 92065028,
+              "durationMs": 21.59999990463257,
+              "heapUsedBeforeBytes": 70130434,
+              "heapUsedAfterBytes": 70130434,
               "heapUsedDeltaBytes": 0
             }
           ],
-          "medianMs": 28.5,
-          "p90Ms": 28.5,
+          "medianMs": 21.59999990463257,
+          "p90Ms": 21.59999990463257,
           "medianHeapDeltaBytes": 0
         },
         "leading-setup-normalization": {
           "status": "measured",
           "samples": [
             {
-              "durationMs": 0,
-              "heapUsedBeforeBytes": 92065028,
-              "heapUsedAfterBytes": 92065028,
+              "durationMs": 0.39999985694885254,
+              "heapUsedBeforeBytes": 70130434,
+              "heapUsedAfterBytes": 70130434,
               "heapUsedDeltaBytes": 0
             }
           ],
-          "medianMs": 0,
-          "p90Ms": 0,
+          "medianMs": 0.39999985694885254,
+          "p90Ms": 0.39999985694885254,
           "medianHeapDeltaBytes": 0
         },
         "full-graph-hydration": {
           "status": "measured",
           "samples": [
             {
-              "durationMs": 439.5,
-              "heapUsedBeforeBytes": 92065028,
-              "heapUsedAfterBytes": 91122592,
-              "heapUsedDeltaBytes": -942436
+              "durationMs": 449.19999980926514,
+              "heapUsedBeforeBytes": 70130434,
+              "heapUsedAfterBytes": 88084246,
+              "heapUsedDeltaBytes": 17953812
             }
           ],
-          "medianMs": 439.5,
-          "p90Ms": 439.5,
-          "medianHeapDeltaBytes": -942436
+          "medianMs": 449.19999980926514,
+          "p90Ms": 449.19999980926514,
+          "medianHeapDeltaBytes": 17953812
         },
         "active-path-selection": {
           "status": "measured",
           "samples": [
             {
-              "durationMs": 0,
-              "heapUsedBeforeBytes": 91122592,
-              "heapUsedAfterBytes": 91122592,
+              "durationMs": 0.40000009536743164,
+              "heapUsedBeforeBytes": 88084246,
+              "heapUsedAfterBytes": 88084246,
               "heapUsedDeltaBytes": 0
             }
           ],
-          "medianMs": 0,
-          "p90Ms": 0,
+          "medianMs": 0.40000009536743164,
+          "p90Ms": 0.40000009536743164,
           "medianHeapDeltaBytes": 0
         },
         "board-publication": {
@@ -353,8 +115,8 @@
           "samples": [
             {
               "durationMs": 0.20000004768371582,
-              "heapUsedBeforeBytes": 91122592,
-              "heapUsedAfterBytes": 91122592,
+              "heapUsedBeforeBytes": 88084246,
+              "heapUsedAfterBytes": 88084246,
               "heapUsedDeltaBytes": 0
             }
           ],
@@ -366,28 +128,28 @@
           "status": "measured",
           "samples": [
             {
-              "durationMs": 22.300000190734863,
-              "heapUsedBeforeBytes": 91122592,
-              "heapUsedAfterBytes": 91122592,
-              "heapUsedDeltaBytes": 0
+              "durationMs": 27.300000190734863,
+              "heapUsedBeforeBytes": 88084246,
+              "heapUsedAfterBytes": 77100144,
+              "heapUsedDeltaBytes": -10984102
             }
           ],
-          "medianMs": 22.300000190734863,
-          "p90Ms": 22.300000190734863,
-          "medianHeapDeltaBytes": 0
+          "medianMs": 27.300000190734863,
+          "p90Ms": 27.300000190734863,
+          "medianHeapDeltaBytes": -10984102
         },
         "tree-layout": {
           "status": "measured",
           "samples": [
             {
-              "durationMs": 0.5999999046325684,
-              "heapUsedBeforeBytes": 91122592,
-              "heapUsedAfterBytes": 91122592,
+              "durationMs": 1.4000000953674316,
+              "heapUsedBeforeBytes": 77100144,
+              "heapUsedAfterBytes": 77100144,
               "heapUsedDeltaBytes": 0
             }
           ],
-          "medianMs": 0.5999999046325684,
-          "p90Ms": 0.5999999046325684,
+          "medianMs": 1.4000000953674316,
+          "p90Ms": 1.4000000953674316,
           "medianHeapDeltaBytes": 0
         },
         "node-edge-projection": {
@@ -395,30 +157,30 @@
           "samples": [
             {
               "durationMs": 3.3999998569488525,
-              "heapUsedBeforeBytes": 91122592,
-              "heapUsedAfterBytes": 91122592,
+              "heapUsedBeforeBytes": 77100144,
+              "heapUsedAfterBytes": 77100144,
               "heapUsedDeltaBytes": 0
             },
             {
-              "durationMs": 1.8999998569488525,
-              "heapUsedBeforeBytes": 91122592,
-              "heapUsedAfterBytes": 91122592,
+              "durationMs": 2.200000047683716,
+              "heapUsedBeforeBytes": 77100144,
+              "heapUsedAfterBytes": 77100144,
               "heapUsedDeltaBytes": 0
             },
             {
-              "durationMs": 3.3999998569488525,
-              "heapUsedBeforeBytes": 93667456,
-              "heapUsedAfterBytes": 93667456,
+              "durationMs": 3.299999952316284,
+              "heapUsedBeforeBytes": 88262559,
+              "heapUsedAfterBytes": 88262559,
               "heapUsedDeltaBytes": 0
             },
             {
-              "durationMs": 3.3999998569488525,
-              "heapUsedBeforeBytes": 93667456,
-              "heapUsedAfterBytes": 93667456,
+              "durationMs": 3.299999952316284,
+              "heapUsedBeforeBytes": 88262559,
+              "heapUsedAfterBytes": 88262559,
               "heapUsedDeltaBytes": 0
             }
           ],
-          "medianMs": 3.3999998569488525,
+          "medianMs": 3.299999952316284,
           "p90Ms": 3.3999998569488525,
           "medianHeapDeltaBytes": 0
         },
@@ -426,183 +188,90 @@
           "status": "measured",
           "samples": [
             {
-              "durationMs": 40.30000019073486,
+              "durationMs": 42.700000047683716,
               "heapUsedBeforeBytes": null,
-              "heapUsedAfterBytes": 100797383,
+              "heapUsedAfterBytes": 77100144,
               "heapUsedDeltaBytes": null
             },
             {
-              "durationMs": 2.4000000953674316,
+              "durationMs": 1.5,
               "heapUsedBeforeBytes": null,
-              "heapUsedAfterBytes": 93667456,
+              "heapUsedAfterBytes": 88262559,
               "heapUsedDeltaBytes": null
             },
             {
-              "durationMs": 1.2000000476837158,
+              "durationMs": 1.4000000953674316,
               "heapUsedBeforeBytes": null,
-              "heapUsedAfterBytes": 93667456,
+              "heapUsedAfterBytes": 88262559,
               "heapUsedDeltaBytes": null
             }
           ],
-          "medianMs": 2.4000000953674316,
-          "p90Ms": 40.30000019073486,
+          "medianMs": 1.5,
+          "p90Ms": 42.700000047683716,
           "medianHeapDeltaBytes": null
         },
         "first-stable-frame": {
           "status": "measured",
           "samples": [
             {
-              "durationMs": 23.09999990463257,
-              "heapUsedBeforeBytes": 100797383,
-              "heapUsedAfterBytes": 100797383,
-              "heapUsedDeltaBytes": 0
+              "durationMs": 40,
+              "heapUsedBeforeBytes": 77100144,
+              "heapUsedAfterBytes": 79870706,
+              "heapUsedDeltaBytes": 2770562
             }
           ],
-          "medianMs": 23.09999990463257,
-          "p90Ms": 23.09999990463257,
-          "medianHeapDeltaBytes": 0
+          "medianMs": 40,
+          "p90Ms": 40,
+          "medianHeapDeltaBytes": 2770562
+        },
+        "node-position-hash-fill-debounce": {
+          "status": "measured",
+          "samples": [
+            {
+              "durationMs": 150,
+              "heapUsedBeforeBytes": null,
+              "heapUsedAfterBytes": 79874083,
+              "heapUsedDeltaBytes": null
+            }
+          ],
+          "medianMs": 150,
+          "p90Ms": 150,
+          "medianHeapDeltaBytes": null
+        },
+        "node-position-hash-fill-flush": {
+          "status": "measured",
+          "samples": [
+            {
+              "durationMs": 236,
+              "heapUsedBeforeBytes": null,
+              "heapUsedAfterBytes": 88262559,
+              "heapUsedDeltaBytes": null
+            }
+          ],
+          "medianMs": 236,
+          "p90Ms": 236,
+          "medianHeapDeltaBytes": null
         },
         "delayed-node-position-hash-fill": {
           "status": "measured",
           "samples": [
             {
-              "durationMs": 387.90000009536743,
+              "durationMs": 386,
               "heapUsedBeforeBytes": null,
-              "heapUsedAfterBytes": 93667456,
+              "heapUsedAfterBytes": 88262559,
               "heapUsedDeltaBytes": null
             }
           ],
-          "medianMs": 387.90000009536743,
-          "p90Ms": 387.90000009536743,
+          "medianMs": 386,
+          "p90Ms": 386,
           "medianHeapDeltaBytes": null
         }
       },
-      "memoryBefore": 89308378,
-      "memoryAfter": 93667456
-    }
-  ],
-  "warmupSummary": {
-    "file-read": {
-      "status": "measured",
-      "repetitionSamplesMs": [
-        0.40000009536743164,
-        4.5
-      ],
-      "medianMs": 0.40000009536743164,
-      "p90Ms": 4.5
+      "memoryBefore": 69185530,
+      "memoryAfter": 88262559
     },
-    "sgf-parse": {
-      "status": "measured",
-      "repetitionSamplesMs": [
-        73.70000004768372,
-        66.20000004768372
-      ],
-      "medianMs": 66.20000004768372,
-      "p90Ms": 73.70000004768372
-    },
-    "ast-to-engine-transform": {
-      "status": "measured",
-      "repetitionSamplesMs": [
-        21.90000009536743,
-        28.5
-      ],
-      "medianMs": 21.90000009536743,
-      "p90Ms": 28.5
-    },
-    "leading-setup-normalization": {
-      "status": "measured",
-      "repetitionSamplesMs": [
-        0.40000009536743164,
-        0
-      ],
-      "medianMs": 0,
-      "p90Ms": 0.40000009536743164
-    },
-    "full-graph-hydration": {
-      "status": "measured",
-      "repetitionSamplesMs": [
-        449.40000009536743,
-        439.5
-      ],
-      "medianMs": 439.5,
-      "p90Ms": 449.40000009536743
-    },
-    "active-path-selection": {
-      "status": "measured",
-      "repetitionSamplesMs": [
-        0.5,
-        0
-      ],
-      "medianMs": 0,
-      "p90Ms": 0.5
-    },
-    "board-publication": {
-      "status": "measured",
-      "repetitionSamplesMs": [
-        0.20000004768371582,
-        0.20000004768371582
-      ],
-      "medianMs": 0.20000004768371582,
-      "p90Ms": 0.20000004768371582
-    },
-    "visible-subtree-filter": {
-      "status": "measured",
-      "repetitionSamplesMs": [
-        27.799999952316284,
-        22.300000190734863
-      ],
-      "medianMs": 22.300000190734863,
-      "p90Ms": 27.799999952316284
-    },
-    "tree-layout": {
-      "status": "measured",
-      "repetitionSamplesMs": [
-        1.3999998569488525,
-        0.5999999046325684
-      ],
-      "medianMs": 0.5999999046325684,
-      "p90Ms": 1.3999998569488525
-    },
-    "node-edge-projection": {
-      "status": "measured",
-      "repetitionSamplesMs": [
-        3.3999998569488525,
-        3.3999998569488525
-      ],
-      "medianMs": 3.3999998569488525,
-      "p90Ms": 3.3999998569488525
-    },
-    "vue-render-patch": {
-      "status": "measured",
-      "repetitionSamplesMs": [
-        1.7000000476837158,
-        2.4000000953674316
-      ],
-      "medianMs": 1.7000000476837158,
-      "p90Ms": 2.4000000953674316
-    },
-    "first-stable-frame": {
-      "status": "measured",
-      "repetitionSamplesMs": [
-        38.69999980926514,
-        23.09999990463257
-      ],
-      "medianMs": 23.09999990463257,
-      "p90Ms": 38.69999980926514
-    },
-    "delayed-node-position-hash-fill": {
-      "status": "measured",
-      "repetitionSamplesMs": [
-        407.2999999523163,
-        387.90000009536743
-      ],
-      "medianMs": 387.90000009536743,
-      "p90Ms": 407.2999999523163
-    }
-  },
-  "measuredRuns": [
     {
-      "elapsedMs": 960.8999998569489,
+      "elapsedMs": 990.5,
       "sourceBytes": 58266,
       "graphWitness": {
         "parsedAstNodeCount": 9303,
@@ -627,42 +296,42 @@
           "status": "measured",
           "samples": [
             {
-              "durationMs": 8.899999856948853,
-              "heapUsedBeforeBytes": 112105336,
-              "heapUsedAfterBytes": 112105336,
+              "durationMs": 3.4000000953674316,
+              "heapUsedBeforeBytes": 89085235,
+              "heapUsedAfterBytes": 89085235,
               "heapUsedDeltaBytes": 0
             }
           ],
-          "medianMs": 8.899999856948853,
-          "p90Ms": 8.899999856948853,
+          "medianMs": 3.4000000953674316,
+          "p90Ms": 3.4000000953674316,
           "medianHeapDeltaBytes": 0
         },
         "sgf-parse": {
           "status": "measured",
           "samples": [
             {
-              "durationMs": 70.60000014305115,
-              "heapUsedBeforeBytes": 112105336,
-              "heapUsedAfterBytes": 97015678,
-              "heapUsedDeltaBytes": -15089658
+              "durationMs": 64.70000004768372,
+              "heapUsedBeforeBytes": 89085235,
+              "heapUsedAfterBytes": 91714075,
+              "heapUsedDeltaBytes": 2628840
             }
           ],
-          "medianMs": 70.60000014305115,
-          "p90Ms": 70.60000014305115,
-          "medianHeapDeltaBytes": -15089658
+          "medianMs": 64.70000004768372,
+          "p90Ms": 64.70000004768372,
+          "medianHeapDeltaBytes": 2628840
         },
         "ast-to-engine-transform": {
           "status": "measured",
           "samples": [
             {
-              "durationMs": 21.5,
-              "heapUsedBeforeBytes": 97015678,
-              "heapUsedAfterBytes": 97015678,
+              "durationMs": 25.90000009536743,
+              "heapUsedBeforeBytes": 91714075,
+              "heapUsedAfterBytes": 91714075,
               "heapUsedDeltaBytes": 0
             }
           ],
-          "medianMs": 21.5,
-          "p90Ms": 21.5,
+          "medianMs": 25.90000009536743,
+          "p90Ms": 25.90000009536743,
           "medianHeapDeltaBytes": 0
         },
         "leading-setup-normalization": {
@@ -670,8 +339,8 @@
           "samples": [
             {
               "durationMs": 0,
-              "heapUsedBeforeBytes": 97015678,
-              "heapUsedAfterBytes": 97015678,
+              "heapUsedBeforeBytes": 91714075,
+              "heapUsedAfterBytes": 91714075,
               "heapUsedDeltaBytes": 0
             }
           ],
@@ -683,37 +352,23 @@
           "status": "measured",
           "samples": [
             {
-              "durationMs": 419.7999999523163,
-              "heapUsedBeforeBytes": 97015678,
-              "heapUsedAfterBytes": 96965982,
-              "heapUsedDeltaBytes": -49696
+              "durationMs": 446.39999985694885,
+              "heapUsedBeforeBytes": 91714075,
+              "heapUsedAfterBytes": 90886571,
+              "heapUsedDeltaBytes": -827504
             }
           ],
-          "medianMs": 419.7999999523163,
-          "p90Ms": 419.7999999523163,
-          "medianHeapDeltaBytes": -49696
+          "medianMs": 446.39999985694885,
+          "p90Ms": 446.39999985694885,
+          "medianHeapDeltaBytes": -827504
         },
         "active-path-selection": {
           "status": "measured",
           "samples": [
             {
-              "durationMs": 0.10000014305114746,
-              "heapUsedBeforeBytes": 96965982,
-              "heapUsedAfterBytes": 96965982,
-              "heapUsedDeltaBytes": 0
-            }
-          ],
-          "medianMs": 0.10000014305114746,
-          "p90Ms": 0.10000014305114746,
-          "medianHeapDeltaBytes": 0
-        },
-        "board-publication": {
-          "status": "measured",
-          "samples": [
-            {
               "durationMs": 0.09999990463256836,
-              "heapUsedBeforeBytes": 96965982,
-              "heapUsedAfterBytes": 96965982,
+              "heapUsedBeforeBytes": 90886571,
+              "heapUsedAfterBytes": 90886571,
               "heapUsedDeltaBytes": 0
             }
           ],
@@ -721,13 +376,27 @@
           "p90Ms": 0.09999990463256836,
           "medianHeapDeltaBytes": 0
         },
+        "board-publication": {
+          "status": "measured",
+          "samples": [
+            {
+              "durationMs": 0.10000014305114746,
+              "heapUsedBeforeBytes": 90886571,
+              "heapUsedAfterBytes": 90886571,
+              "heapUsedDeltaBytes": 0
+            }
+          ],
+          "medianMs": 0.10000014305114746,
+          "p90Ms": 0.10000014305114746,
+          "medianHeapDeltaBytes": 0
+        },
         "visible-subtree-filter": {
           "status": "measured",
           "samples": [
             {
               "durationMs": 21.100000143051147,
-              "heapUsedBeforeBytes": 96965982,
-              "heapUsedAfterBytes": 96965982,
+              "heapUsedBeforeBytes": 90886571,
+              "heapUsedAfterBytes": 90886571,
               "heapUsedDeltaBytes": 0
             }
           ],
@@ -739,490 +408,14 @@
           "status": "measured",
           "samples": [
             {
-              "durationMs": 0.5,
-              "heapUsedBeforeBytes": 96965982,
-              "heapUsedAfterBytes": 96965982,
+              "durationMs": 0.5999999046325684,
+              "heapUsedBeforeBytes": 90886571,
+              "heapUsedAfterBytes": 90886571,
               "heapUsedDeltaBytes": 0
             }
           ],
-          "medianMs": 0.5,
-          "p90Ms": 0.5,
-          "medianHeapDeltaBytes": 0
-        },
-        "node-edge-projection": {
-          "status": "measured",
-          "samples": [
-            {
-              "durationMs": 3.200000047683716,
-              "heapUsedBeforeBytes": 96965982,
-              "heapUsedAfterBytes": 96965982,
-              "heapUsedDeltaBytes": 0
-            },
-            {
-              "durationMs": 1.5,
-              "heapUsedBeforeBytes": 96965982,
-              "heapUsedAfterBytes": 96965982,
-              "heapUsedDeltaBytes": 0
-            },
-            {
-              "durationMs": 3,
-              "heapUsedBeforeBytes": 123403121,
-              "heapUsedAfterBytes": 123403121,
-              "heapUsedDeltaBytes": 0
-            },
-            {
-              "durationMs": 3,
-              "heapUsedBeforeBytes": 123403121,
-              "heapUsedAfterBytes": 123403121,
-              "heapUsedDeltaBytes": 0
-            }
-          ],
-          "medianMs": 3,
-          "p90Ms": 3.200000047683716,
-          "medianHeapDeltaBytes": 0
-        },
-        "vue-render-patch": {
-          "status": "measured",
-          "samples": [
-            {
-              "durationMs": 34.59999990463257,
-              "heapUsedBeforeBytes": null,
-              "heapUsedAfterBytes": 106533037,
-              "heapUsedDeltaBytes": null
-            },
-            {
-              "durationMs": 1.2000000476837158,
-              "heapUsedBeforeBytes": null,
-              "heapUsedAfterBytes": 123403121,
-              "heapUsedDeltaBytes": null
-            },
-            {
-              "durationMs": 0.8999998569488525,
-              "heapUsedBeforeBytes": null,
-              "heapUsedAfterBytes": 123403121,
-              "heapUsedDeltaBytes": null
-            }
-          ],
-          "medianMs": 1.2000000476837158,
-          "p90Ms": 34.59999990463257,
-          "medianHeapDeltaBytes": null
-        },
-        "first-stable-frame": {
-          "status": "measured",
-          "samples": [
-            {
-              "durationMs": 31.399999856948853,
-              "heapUsedBeforeBytes": 106533037,
-              "heapUsedAfterBytes": 106533037,
-              "heapUsedDeltaBytes": 0
-            }
-          ],
-          "medianMs": 31.399999856948853,
-          "p90Ms": 31.399999856948853,
-          "medianHeapDeltaBytes": 0
-        },
-        "delayed-node-position-hash-fill": {
-          "status": "measured",
-          "samples": [
-            {
-              "durationMs": 383.89999985694885,
-              "heapUsedBeforeBytes": null,
-              "heapUsedAfterBytes": 123403121,
-              "heapUsedDeltaBytes": null
-            }
-          ],
-          "medianMs": 383.89999985694885,
-          "p90Ms": 383.89999985694885,
-          "medianHeapDeltaBytes": null
-        }
-      },
-      "memoryBefore": 112105336,
-      "memoryAfter": 123403121
-    },
-    {
-      "elapsedMs": 915.4000000953674,
-      "sourceBytes": 58266,
-      "graphWitness": {
-        "parsedAstNodeCount": 9303,
-        "engineNodeCount": 9302,
-        "mainLineMoveCount": 301,
-        "mainLineNodeCount": 302,
-        "variationNodeCount": 9000,
-        "branchingNodeCount": 300,
-        "fanOutDistribution": {
-          "0": 901,
-          "1": 8101,
-          "4": 300
-        },
-        "maximumDepth": 310,
-        "moveNodeCount": 9301,
-        "setupOnlyNodeCount": 1,
-        "otherNodeCount": 0,
-        "structuralChecksum": "1e9bebb69d1490bb"
-      },
-      "phases": {
-        "file-read": {
-          "status": "measured",
-          "samples": [
-            {
-              "durationMs": 6.900000095367432,
-              "heapUsedBeforeBytes": 112520482,
-              "heapUsedAfterBytes": 112520482,
-              "heapUsedDeltaBytes": 0
-            }
-          ],
-          "medianMs": 6.900000095367432,
-          "p90Ms": 6.900000095367432,
-          "medianHeapDeltaBytes": 0
-        },
-        "sgf-parse": {
-          "status": "measured",
-          "samples": [
-            {
-              "durationMs": 52.59999990463257,
-              "heapUsedBeforeBytes": 112520482,
-              "heapUsedAfterBytes": 131139876,
-              "heapUsedDeltaBytes": 18619394
-            }
-          ],
-          "medianMs": 52.59999990463257,
-          "p90Ms": 52.59999990463257,
-          "medianHeapDeltaBytes": 18619394
-        },
-        "ast-to-engine-transform": {
-          "status": "measured",
-          "samples": [
-            {
-              "durationMs": 22.5,
-              "heapUsedBeforeBytes": 131139876,
-              "heapUsedAfterBytes": 131139876,
-              "heapUsedDeltaBytes": 0
-            }
-          ],
-          "medianMs": 22.5,
-          "p90Ms": 22.5,
-          "medianHeapDeltaBytes": 0
-        },
-        "leading-setup-normalization": {
-          "status": "measured",
-          "samples": [
-            {
-              "durationMs": 0.10000014305114746,
-              "heapUsedBeforeBytes": 131139876,
-              "heapUsedAfterBytes": 131139876,
-              "heapUsedDeltaBytes": 0
-            }
-          ],
-          "medianMs": 0.10000014305114746,
-          "p90Ms": 0.10000014305114746,
-          "medianHeapDeltaBytes": 0
-        },
-        "full-graph-hydration": {
-          "status": "measured",
-          "samples": [
-            {
-              "durationMs": 378.40000009536743,
-              "heapUsedBeforeBytes": 131139876,
-              "heapUsedAfterBytes": 120286840,
-              "heapUsedDeltaBytes": -10853036
-            }
-          ],
-          "medianMs": 378.40000009536743,
-          "p90Ms": 378.40000009536743,
-          "medianHeapDeltaBytes": -10853036
-        },
-        "active-path-selection": {
-          "status": "measured",
-          "samples": [
-            {
-              "durationMs": 0.10000014305114746,
-              "heapUsedBeforeBytes": 120286840,
-              "heapUsedAfterBytes": 120286840,
-              "heapUsedDeltaBytes": 0
-            }
-          ],
-          "medianMs": 0.10000014305114746,
-          "p90Ms": 0.10000014305114746,
-          "medianHeapDeltaBytes": 0
-        },
-        "board-publication": {
-          "status": "measured",
-          "samples": [
-            {
-              "durationMs": 0.09999990463256836,
-              "heapUsedBeforeBytes": 120286840,
-              "heapUsedAfterBytes": 120286840,
-              "heapUsedDeltaBytes": 0
-            }
-          ],
-          "medianMs": 0.09999990463256836,
-          "p90Ms": 0.09999990463256836,
-          "medianHeapDeltaBytes": 0
-        },
-        "visible-subtree-filter": {
-          "status": "measured",
-          "samples": [
-            {
-              "durationMs": 21.600000143051147,
-              "heapUsedBeforeBytes": 120286840,
-              "heapUsedAfterBytes": 120286840,
-              "heapUsedDeltaBytes": 0
-            }
-          ],
-          "medianMs": 21.600000143051147,
-          "p90Ms": 21.600000143051147,
-          "medianHeapDeltaBytes": 0
-        },
-        "tree-layout": {
-          "status": "measured",
-          "samples": [
-            {
-              "durationMs": 0.39999985694885254,
-              "heapUsedBeforeBytes": 120286840,
-              "heapUsedAfterBytes": 120286840,
-              "heapUsedDeltaBytes": 0
-            }
-          ],
-          "medianMs": 0.39999985694885254,
-          "p90Ms": 0.39999985694885254,
-          "medianHeapDeltaBytes": 0
-        },
-        "node-edge-projection": {
-          "status": "measured",
-          "samples": [
-            {
-              "durationMs": 3,
-              "heapUsedBeforeBytes": 120286840,
-              "heapUsedAfterBytes": 120286840,
-              "heapUsedDeltaBytes": 0
-            },
-            {
-              "durationMs": 1.7999999523162842,
-              "heapUsedBeforeBytes": 120286840,
-              "heapUsedAfterBytes": 120286840,
-              "heapUsedDeltaBytes": 0
-            },
-            {
-              "durationMs": 2.9000000953674316,
-              "heapUsedBeforeBytes": 88601544,
-              "heapUsedAfterBytes": 88601544,
-              "heapUsedDeltaBytes": 0
-            },
-            {
-              "durationMs": 3,
-              "heapUsedBeforeBytes": 88601544,
-              "heapUsedAfterBytes": 88601544,
-              "heapUsedDeltaBytes": 0
-            }
-          ],
-          "medianMs": 2.9000000953674316,
-          "p90Ms": 3,
-          "medianHeapDeltaBytes": 0
-        },
-        "vue-render-patch": {
-          "status": "measured",
-          "samples": [
-            {
-              "durationMs": 35.200000047683716,
-              "heapUsedBeforeBytes": null,
-              "heapUsedAfterBytes": 129730488,
-              "heapUsedDeltaBytes": null
-            },
-            {
-              "durationMs": 0.8999998569488525,
-              "heapUsedBeforeBytes": null,
-              "heapUsedAfterBytes": 88601544,
-              "heapUsedDeltaBytes": null
-            },
-            {
-              "durationMs": 1,
-              "heapUsedBeforeBytes": null,
-              "heapUsedAfterBytes": 88601544,
-              "heapUsedDeltaBytes": null
-            }
-          ],
-          "medianMs": 1,
-          "p90Ms": 35.200000047683716,
-          "medianHeapDeltaBytes": null
-        },
-        "first-stable-frame": {
-          "status": "measured",
-          "samples": [
-            {
-              "durationMs": 23.899999856948853,
-              "heapUsedBeforeBytes": 129730488,
-              "heapUsedAfterBytes": 129730488,
-              "heapUsedDeltaBytes": 0
-            }
-          ],
-          "medianMs": 23.899999856948853,
-          "p90Ms": 23.899999856948853,
-          "medianHeapDeltaBytes": 0
-        },
-        "delayed-node-position-hash-fill": {
-          "status": "measured",
-          "samples": [
-            {
-              "durationMs": 383.60000014305115,
-              "heapUsedBeforeBytes": null,
-              "heapUsedAfterBytes": 88601544,
-              "heapUsedDeltaBytes": null
-            }
-          ],
-          "medianMs": 383.60000014305115,
-          "p90Ms": 383.60000014305115,
-          "medianHeapDeltaBytes": null
-        }
-      },
-      "memoryBefore": 112520482,
-      "memoryAfter": 109842235
-    },
-    {
-      "elapsedMs": 966.2999999523163,
-      "sourceBytes": 58266,
-      "graphWitness": {
-        "parsedAstNodeCount": 9303,
-        "engineNodeCount": 9302,
-        "mainLineMoveCount": 301,
-        "mainLineNodeCount": 302,
-        "variationNodeCount": 9000,
-        "branchingNodeCount": 300,
-        "fanOutDistribution": {
-          "0": 901,
-          "1": 8101,
-          "4": 300
-        },
-        "maximumDepth": 310,
-        "moveNodeCount": 9301,
-        "setupOnlyNodeCount": 1,
-        "otherNodeCount": 0,
-        "structuralChecksum": "1e9bebb69d1490bb"
-      },
-      "phases": {
-        "file-read": {
-          "status": "measured",
-          "samples": [
-            {
-              "durationMs": 6.8999998569488525,
-              "heapUsedBeforeBytes": 109842235,
-              "heapUsedAfterBytes": 80330842,
-              "heapUsedDeltaBytes": -29511393
-            }
-          ],
-          "medianMs": 6.8999998569488525,
-          "p90Ms": 6.8999998569488525,
-          "medianHeapDeltaBytes": -29511393
-        },
-        "sgf-parse": {
-          "status": "measured",
-          "samples": [
-            {
-              "durationMs": 63.700000047683716,
-              "heapUsedBeforeBytes": 80330842,
-              "heapUsedAfterBytes": 100994122,
-              "heapUsedDeltaBytes": 20663280
-            }
-          ],
-          "medianMs": 63.700000047683716,
-          "p90Ms": 63.700000047683716,
-          "medianHeapDeltaBytes": 20663280
-        },
-        "ast-to-engine-transform": {
-          "status": "measured",
-          "samples": [
-            {
-              "durationMs": 19.5,
-              "heapUsedBeforeBytes": 100994122,
-              "heapUsedAfterBytes": 100994122,
-              "heapUsedDeltaBytes": 0
-            }
-          ],
-          "medianMs": 19.5,
-          "p90Ms": 19.5,
-          "medianHeapDeltaBytes": 0
-        },
-        "leading-setup-normalization": {
-          "status": "measured",
-          "samples": [
-            {
-              "durationMs": 0.09999990463256836,
-              "heapUsedBeforeBytes": 100994122,
-              "heapUsedAfterBytes": 100994122,
-              "heapUsedDeltaBytes": 0
-            }
-          ],
-          "medianMs": 0.09999990463256836,
-          "p90Ms": 0.09999990463256836,
-          "medianHeapDeltaBytes": 0
-        },
-        "full-graph-hydration": {
-          "status": "measured",
-          "samples": [
-            {
-              "durationMs": 423.10000014305115,
-              "heapUsedBeforeBytes": 100994122,
-              "heapUsedAfterBytes": 97993510,
-              "heapUsedDeltaBytes": -3000612
-            }
-          ],
-          "medianMs": 423.10000014305115,
-          "p90Ms": 423.10000014305115,
-          "medianHeapDeltaBytes": -3000612
-        },
-        "active-path-selection": {
-          "status": "measured",
-          "samples": [
-            {
-              "durationMs": 0.10000014305114746,
-              "heapUsedBeforeBytes": 97993510,
-              "heapUsedAfterBytes": 97993510,
-              "heapUsedDeltaBytes": 0
-            }
-          ],
-          "medianMs": 0.10000014305114746,
-          "p90Ms": 0.10000014305114746,
-          "medianHeapDeltaBytes": 0
-        },
-        "board-publication": {
-          "status": "measured",
-          "samples": [
-            {
-              "durationMs": 0.09999990463256836,
-              "heapUsedBeforeBytes": 97993510,
-              "heapUsedAfterBytes": 97993510,
-              "heapUsedDeltaBytes": 0
-            }
-          ],
-          "medianMs": 0.09999990463256836,
-          "p90Ms": 0.09999990463256836,
-          "medianHeapDeltaBytes": 0
-        },
-        "visible-subtree-filter": {
-          "status": "measured",
-          "samples": [
-            {
-              "durationMs": 20.699999809265137,
-              "heapUsedBeforeBytes": 97993510,
-              "heapUsedAfterBytes": 97993510,
-              "heapUsedDeltaBytes": 0
-            }
-          ],
-          "medianMs": 20.699999809265137,
-          "p90Ms": 20.699999809265137,
-          "medianHeapDeltaBytes": 0
-        },
-        "tree-layout": {
-          "status": "measured",
-          "samples": [
-            {
-              "durationMs": 0.20000004768371582,
-              "heapUsedBeforeBytes": 97993510,
-              "heapUsedAfterBytes": 97993510,
-              "heapUsedDeltaBytes": 0
-            }
-          ],
-          "medianMs": 0.20000004768371582,
-          "p90Ms": 0.20000004768371582,
+          "medianMs": 0.5999999046325684,
+          "p90Ms": 0.5999999046325684,
           "medianHeapDeltaBytes": 0
         },
         "node-edge-projection": {
@@ -1230,26 +423,26 @@
           "samples": [
             {
               "durationMs": 3.1000001430511475,
-              "heapUsedBeforeBytes": 97993510,
-              "heapUsedAfterBytes": 97993510,
+              "heapUsedBeforeBytes": 90886571,
+              "heapUsedAfterBytes": 90886571,
               "heapUsedDeltaBytes": 0
             },
             {
-              "durationMs": 1.7000000476837158,
-              "heapUsedBeforeBytes": 97993510,
-              "heapUsedAfterBytes": 97993510,
+              "durationMs": 1.7999999523162842,
+              "heapUsedBeforeBytes": 90886571,
+              "heapUsedAfterBytes": 90886571,
+              "heapUsedDeltaBytes": 0
+            },
+            {
+              "durationMs": 3.1000001430511475,
+              "heapUsedBeforeBytes": 119291463,
+              "heapUsedAfterBytes": 119291463,
               "heapUsedDeltaBytes": 0
             },
             {
               "durationMs": 3.200000047683716,
-              "heapUsedBeforeBytes": 96344669,
-              "heapUsedAfterBytes": 96344669,
-              "heapUsedDeltaBytes": 0
-            },
-            {
-              "durationMs": 3.200000047683716,
-              "heapUsedBeforeBytes": 96344669,
-              "heapUsedAfterBytes": 96344669,
+              "heapUsedBeforeBytes": 119291463,
+              "heapUsedAfterBytes": 119291463,
               "heapUsedDeltaBytes": 0
             }
           ],
@@ -1261,62 +454,1293 @@
           "status": "measured",
           "samples": [
             {
-              "durationMs": 32.40000009536743,
+              "durationMs": 39.19999980926514,
               "heapUsedBeforeBytes": null,
-              "heapUsedAfterBytes": 107400573,
+              "heapUsedAfterBytes": 100553254,
               "heapUsedDeltaBytes": null
             },
             {
-              "durationMs": 0.8999998569488525,
+              "durationMs": 1.5,
               "heapUsedBeforeBytes": null,
-              "heapUsedAfterBytes": 96344669,
+              "heapUsedAfterBytes": 119291463,
+              "heapUsedDeltaBytes": null
+            },
+            {
+              "durationMs": 1.2999999523162842,
+              "heapUsedBeforeBytes": null,
+              "heapUsedAfterBytes": 119291463,
+              "heapUsedDeltaBytes": null
+            }
+          ],
+          "medianMs": 1.5,
+          "p90Ms": 39.19999980926514,
+          "medianHeapDeltaBytes": null
+        },
+        "first-stable-frame": {
+          "status": "measured",
+          "samples": [
+            {
+              "durationMs": 23.90000009536743,
+              "heapUsedBeforeBytes": 100553254,
+              "heapUsedAfterBytes": 100553254,
+              "heapUsedDeltaBytes": 0
+            }
+          ],
+          "medianMs": 23.90000009536743,
+          "p90Ms": 23.90000009536743,
+          "medianHeapDeltaBytes": 0
+        },
+        "node-position-hash-fill-debounce": {
+          "status": "measured",
+          "samples": [
+            {
+              "durationMs": 150,
+              "heapUsedBeforeBytes": null,
+              "heapUsedAfterBytes": 100557407,
+              "heapUsedDeltaBytes": null
+            }
+          ],
+          "medianMs": 150,
+          "p90Ms": 150,
+          "medianHeapDeltaBytes": null
+        },
+        "node-position-hash-fill-flush": {
+          "status": "measured",
+          "samples": [
+            {
+              "durationMs": 240.5,
+              "heapUsedBeforeBytes": null,
+              "heapUsedAfterBytes": 119291463,
+              "heapUsedDeltaBytes": null
+            }
+          ],
+          "medianMs": 240.5,
+          "p90Ms": 240.5,
+          "medianHeapDeltaBytes": null
+        },
+        "delayed-node-position-hash-fill": {
+          "status": "measured",
+          "samples": [
+            {
+              "durationMs": 390.5,
+              "heapUsedBeforeBytes": null,
+              "heapUsedAfterBytes": 119291463,
+              "heapUsedDeltaBytes": null
+            }
+          ],
+          "medianMs": 390.5,
+          "p90Ms": 390.5,
+          "medianHeapDeltaBytes": null
+        }
+      },
+      "memoryBefore": 89085235,
+      "memoryAfter": 104602393
+    }
+  ],
+  "warmupSummary": {
+    "file-read": {
+      "status": "measured",
+      "repetitionSamplesMs": [
+        0.5,
+        3.4000000953674316
+      ],
+      "medianMs": 0.5,
+      "p90Ms": 3.4000000953674316
+    },
+    "sgf-parse": {
+      "status": "measured",
+      "repetitionSamplesMs": [
+        72.40000009536743,
+        64.70000004768372
+      ],
+      "medianMs": 64.70000004768372,
+      "p90Ms": 72.40000009536743
+    },
+    "ast-to-engine-transform": {
+      "status": "measured",
+      "repetitionSamplesMs": [
+        21.59999990463257,
+        25.90000009536743
+      ],
+      "medianMs": 21.59999990463257,
+      "p90Ms": 25.90000009536743
+    },
+    "leading-setup-normalization": {
+      "status": "measured",
+      "repetitionSamplesMs": [
+        0.39999985694885254,
+        0
+      ],
+      "medianMs": 0,
+      "p90Ms": 0.39999985694885254
+    },
+    "full-graph-hydration": {
+      "status": "measured",
+      "repetitionSamplesMs": [
+        449.19999980926514,
+        446.39999985694885
+      ],
+      "medianMs": 446.39999985694885,
+      "p90Ms": 449.19999980926514
+    },
+    "active-path-selection": {
+      "status": "measured",
+      "repetitionSamplesMs": [
+        0.40000009536743164,
+        0.09999990463256836
+      ],
+      "medianMs": 0.09999990463256836,
+      "p90Ms": 0.40000009536743164
+    },
+    "board-publication": {
+      "status": "measured",
+      "repetitionSamplesMs": [
+        0.20000004768371582,
+        0.10000014305114746
+      ],
+      "medianMs": 0.10000014305114746,
+      "p90Ms": 0.20000004768371582
+    },
+    "visible-subtree-filter": {
+      "status": "measured",
+      "repetitionSamplesMs": [
+        27.300000190734863,
+        21.100000143051147
+      ],
+      "medianMs": 21.100000143051147,
+      "p90Ms": 27.300000190734863
+    },
+    "tree-layout": {
+      "status": "measured",
+      "repetitionSamplesMs": [
+        1.4000000953674316,
+        0.5999999046325684
+      ],
+      "medianMs": 0.5999999046325684,
+      "p90Ms": 1.4000000953674316
+    },
+    "node-edge-projection": {
+      "status": "measured",
+      "repetitionSamplesMs": [
+        3.299999952316284,
+        3.1000001430511475
+      ],
+      "medianMs": 3.1000001430511475,
+      "p90Ms": 3.299999952316284
+    },
+    "vue-render-patch": {
+      "status": "measured",
+      "repetitionSamplesMs": [
+        1.5,
+        1.5
+      ],
+      "medianMs": 1.5,
+      "p90Ms": 1.5
+    },
+    "first-stable-frame": {
+      "status": "measured",
+      "repetitionSamplesMs": [
+        40,
+        23.90000009536743
+      ],
+      "medianMs": 23.90000009536743,
+      "p90Ms": 40
+    },
+    "node-position-hash-fill-debounce": {
+      "status": "measured",
+      "repetitionSamplesMs": [
+        150,
+        150
+      ],
+      "medianMs": 150,
+      "p90Ms": 150
+    },
+    "node-position-hash-fill-flush": {
+      "status": "measured",
+      "repetitionSamplesMs": [
+        236,
+        240.5
+      ],
+      "medianMs": 236,
+      "p90Ms": 240.5
+    },
+    "delayed-node-position-hash-fill": {
+      "status": "measured",
+      "repetitionSamplesMs": [
+        386,
+        390.5
+      ],
+      "medianMs": 386,
+      "p90Ms": 390.5
+    }
+  },
+  "measuredRuns": [
+    {
+      "elapsedMs": 892.8999998569489,
+      "sourceBytes": 58266,
+      "graphWitness": {
+        "parsedAstNodeCount": 9303,
+        "engineNodeCount": 9302,
+        "mainLineMoveCount": 301,
+        "mainLineNodeCount": 302,
+        "variationNodeCount": 9000,
+        "branchingNodeCount": 300,
+        "fanOutDistribution": {
+          "0": 901,
+          "1": 8101,
+          "4": 300
+        },
+        "maximumDepth": 310,
+        "moveNodeCount": 9301,
+        "setupOnlyNodeCount": 1,
+        "otherNodeCount": 0,
+        "structuralChecksum": "1e9bebb69d1490bb"
+      },
+      "phases": {
+        "file-read": {
+          "status": "measured",
+          "samples": [
+            {
+              "durationMs": 3.4000000953674316,
+              "heapUsedBeforeBytes": 104602393,
+              "heapUsedAfterBytes": 104602393,
+              "heapUsedDeltaBytes": 0
+            }
+          ],
+          "medianMs": 3.4000000953674316,
+          "p90Ms": 3.4000000953674316,
+          "medianHeapDeltaBytes": 0
+        },
+        "sgf-parse": {
+          "status": "measured",
+          "samples": [
+            {
+              "durationMs": 53.59999990463257,
+              "heapUsedBeforeBytes": 104602393,
+              "heapUsedAfterBytes": 128882864,
+              "heapUsedDeltaBytes": 24280471
+            }
+          ],
+          "medianMs": 53.59999990463257,
+          "p90Ms": 53.59999990463257,
+          "medianHeapDeltaBytes": 24280471
+        },
+        "ast-to-engine-transform": {
+          "status": "measured",
+          "samples": [
+            {
+              "durationMs": 23.300000190734863,
+              "heapUsedBeforeBytes": 128882864,
+              "heapUsedAfterBytes": 128882864,
+              "heapUsedDeltaBytes": 0
+            }
+          ],
+          "medianMs": 23.300000190734863,
+          "p90Ms": 23.300000190734863,
+          "medianHeapDeltaBytes": 0
+        },
+        "leading-setup-normalization": {
+          "status": "measured",
+          "samples": [
+            {
+              "durationMs": 0,
+              "heapUsedBeforeBytes": 128882864,
+              "heapUsedAfterBytes": 128882864,
+              "heapUsedDeltaBytes": 0
+            }
+          ],
+          "medianMs": 0,
+          "p90Ms": 0,
+          "medianHeapDeltaBytes": 0
+        },
+        "full-graph-hydration": {
+          "status": "measured",
+          "samples": [
+            {
+              "durationMs": 385,
+              "heapUsedBeforeBytes": 128882864,
+              "heapUsedAfterBytes": 120560196,
+              "heapUsedDeltaBytes": -8322668
+            }
+          ],
+          "medianMs": 385,
+          "p90Ms": 385,
+          "medianHeapDeltaBytes": -8322668
+        },
+        "active-path-selection": {
+          "status": "measured",
+          "samples": [
+            {
+              "durationMs": 0.10000014305114746,
+              "heapUsedBeforeBytes": 120560196,
+              "heapUsedAfterBytes": 120560196,
+              "heapUsedDeltaBytes": 0
+            }
+          ],
+          "medianMs": 0.10000014305114746,
+          "p90Ms": 0.10000014305114746,
+          "medianHeapDeltaBytes": 0
+        },
+        "board-publication": {
+          "status": "measured",
+          "samples": [
+            {
+              "durationMs": 0,
+              "heapUsedBeforeBytes": 120560196,
+              "heapUsedAfterBytes": 120560196,
+              "heapUsedDeltaBytes": 0
+            }
+          ],
+          "medianMs": 0,
+          "p90Ms": 0,
+          "medianHeapDeltaBytes": 0
+        },
+        "visible-subtree-filter": {
+          "status": "measured",
+          "samples": [
+            {
+              "durationMs": 21.200000047683716,
+              "heapUsedBeforeBytes": 120560196,
+              "heapUsedAfterBytes": 120560196,
+              "heapUsedDeltaBytes": 0
+            }
+          ],
+          "medianMs": 21.200000047683716,
+          "p90Ms": 21.200000047683716,
+          "medianHeapDeltaBytes": 0
+        },
+        "tree-layout": {
+          "status": "measured",
+          "samples": [
+            {
+              "durationMs": 0.40000009536743164,
+              "heapUsedBeforeBytes": 120560196,
+              "heapUsedAfterBytes": 120560196,
+              "heapUsedDeltaBytes": 0
+            }
+          ],
+          "medianMs": 0.40000009536743164,
+          "p90Ms": 0.40000009536743164,
+          "medianHeapDeltaBytes": 0
+        },
+        "node-edge-projection": {
+          "status": "measured",
+          "samples": [
+            {
+              "durationMs": 3.200000047683716,
+              "heapUsedBeforeBytes": 120560196,
+              "heapUsedAfterBytes": 120560196,
+              "heapUsedDeltaBytes": 0
+            },
+            {
+              "durationMs": 1.7999999523162842,
+              "heapUsedBeforeBytes": 120560196,
+              "heapUsedAfterBytes": 120560196,
+              "heapUsedDeltaBytes": 0
+            },
+            {
+              "durationMs": 3.0999999046325684,
+              "heapUsedBeforeBytes": 122794908,
+              "heapUsedAfterBytes": 122794908,
+              "heapUsedDeltaBytes": 0
+            },
+            {
+              "durationMs": 3,
+              "heapUsedBeforeBytes": 122794908,
+              "heapUsedAfterBytes": 122794908,
+              "heapUsedDeltaBytes": 0
+            }
+          ],
+          "medianMs": 3,
+          "p90Ms": 3.200000047683716,
+          "medianHeapDeltaBytes": 0
+        },
+        "vue-render-patch": {
+          "status": "measured",
+          "samples": [
+            {
+              "durationMs": 38.30000019073486,
+              "heapUsedBeforeBytes": null,
+              "heapUsedAfterBytes": 130315120,
+              "heapUsedDeltaBytes": null
+            },
+            {
+              "durationMs": 1.4000000953674316,
+              "heapUsedBeforeBytes": null,
+              "heapUsedAfterBytes": 122794908,
+              "heapUsedDeltaBytes": null
+            },
+            {
+              "durationMs": 0.7999999523162842,
+              "heapUsedBeforeBytes": null,
+              "heapUsedAfterBytes": 122794908,
+              "heapUsedDeltaBytes": null
+            }
+          ],
+          "medianMs": 1.4000000953674316,
+          "p90Ms": 38.30000019073486,
+          "medianHeapDeltaBytes": null
+        },
+        "first-stable-frame": {
+          "status": "measured",
+          "samples": [
+            {
+              "durationMs": 23.90000009536743,
+              "heapUsedBeforeBytes": 130315120,
+              "heapUsedAfterBytes": 130315120,
+              "heapUsedDeltaBytes": 0
+            }
+          ],
+          "medianMs": 23.90000009536743,
+          "p90Ms": 23.90000009536743,
+          "medianHeapDeltaBytes": 0
+        },
+        "node-position-hash-fill-debounce": {
+          "status": "measured",
+          "samples": [
+            {
+              "durationMs": 150.10000014305115,
+              "heapUsedBeforeBytes": null,
+              "heapUsedAfterBytes": 105261400,
+              "heapUsedDeltaBytes": null
+            }
+          ],
+          "medianMs": 150.10000014305115,
+          "p90Ms": 150.10000014305115,
+          "medianHeapDeltaBytes": null
+        },
+        "node-position-hash-fill-flush": {
+          "status": "measured",
+          "samples": [
+            {
+              "durationMs": 222.09999990463257,
+              "heapUsedBeforeBytes": null,
+              "heapUsedAfterBytes": 122794908,
+              "heapUsedDeltaBytes": null
+            }
+          ],
+          "medianMs": 222.09999990463257,
+          "p90Ms": 222.09999990463257,
+          "medianHeapDeltaBytes": null
+        },
+        "delayed-node-position-hash-fill": {
+          "status": "measured",
+          "samples": [
+            {
+              "durationMs": 372.2000000476837,
+              "heapUsedBeforeBytes": null,
+              "heapUsedAfterBytes": 122794908,
+              "heapUsedDeltaBytes": null
+            }
+          ],
+          "medianMs": 372.2000000476837,
+          "p90Ms": 372.2000000476837,
+          "medianHeapDeltaBytes": null
+        }
+      },
+      "memoryBefore": 104602393,
+      "memoryAfter": 122794908
+    },
+    {
+      "elapsedMs": 886.0999999046326,
+      "sourceBytes": 58266,
+      "graphWitness": {
+        "parsedAstNodeCount": 9303,
+        "engineNodeCount": 9302,
+        "mainLineMoveCount": 301,
+        "mainLineNodeCount": 302,
+        "variationNodeCount": 9000,
+        "branchingNodeCount": 300,
+        "fanOutDistribution": {
+          "0": 901,
+          "1": 8101,
+          "4": 300
+        },
+        "maximumDepth": 310,
+        "moveNodeCount": 9301,
+        "setupOnlyNodeCount": 1,
+        "otherNodeCount": 0,
+        "structuralChecksum": "1e9bebb69d1490bb"
+      },
+      "phases": {
+        "file-read": {
+          "status": "measured",
+          "samples": [
+            {
+              "durationMs": 3.3999998569488525,
+              "heapUsedBeforeBytes": 140017781,
+              "heapUsedAfterBytes": 140017781,
+              "heapUsedDeltaBytes": 0
+            }
+          ],
+          "medianMs": 3.3999998569488525,
+          "p90Ms": 3.3999998569488525,
+          "medianHeapDeltaBytes": 0
+        },
+        "sgf-parse": {
+          "status": "measured",
+          "samples": [
+            {
+              "durationMs": 52.700000047683716,
+              "heapUsedBeforeBytes": 140017781,
+              "heapUsedAfterBytes": 121945257,
+              "heapUsedDeltaBytes": -18072524
+            }
+          ],
+          "medianMs": 52.700000047683716,
+          "p90Ms": 52.700000047683716,
+          "medianHeapDeltaBytes": -18072524
+        },
+        "ast-to-engine-transform": {
+          "status": "measured",
+          "samples": [
+            {
+              "durationMs": 18.100000143051147,
+              "heapUsedBeforeBytes": 121945257,
+              "heapUsedAfterBytes": 121945257,
+              "heapUsedDeltaBytes": 0
+            }
+          ],
+          "medianMs": 18.100000143051147,
+          "p90Ms": 18.100000143051147,
+          "medianHeapDeltaBytes": 0
+        },
+        "leading-setup-normalization": {
+          "status": "measured",
+          "samples": [
+            {
+              "durationMs": 0.09999990463256836,
+              "heapUsedBeforeBytes": 121945257,
+              "heapUsedAfterBytes": 121945257,
+              "heapUsedDeltaBytes": 0
+            }
+          ],
+          "medianMs": 0.09999990463256836,
+          "p90Ms": 0.09999990463256836,
+          "medianHeapDeltaBytes": 0
+        },
+        "full-graph-hydration": {
+          "status": "measured",
+          "samples": [
+            {
+              "durationMs": 379.90000009536743,
+              "heapUsedBeforeBytes": 121945257,
+              "heapUsedAfterBytes": 113272077,
+              "heapUsedDeltaBytes": -8673180
+            }
+          ],
+          "medianMs": 379.90000009536743,
+          "p90Ms": 379.90000009536743,
+          "medianHeapDeltaBytes": -8673180
+        },
+        "active-path-selection": {
+          "status": "measured",
+          "samples": [
+            {
+              "durationMs": 0.09999990463256836,
+              "heapUsedBeforeBytes": 113272077,
+              "heapUsedAfterBytes": 113272077,
+              "heapUsedDeltaBytes": 0
+            }
+          ],
+          "medianMs": 0.09999990463256836,
+          "p90Ms": 0.09999990463256836,
+          "medianHeapDeltaBytes": 0
+        },
+        "board-publication": {
+          "status": "measured",
+          "samples": [
+            {
+              "durationMs": 0.10000014305114746,
+              "heapUsedBeforeBytes": 113272077,
+              "heapUsedAfterBytes": 113272077,
+              "heapUsedDeltaBytes": 0
+            }
+          ],
+          "medianMs": 0.10000014305114746,
+          "p90Ms": 0.10000014305114746,
+          "medianHeapDeltaBytes": 0
+        },
+        "visible-subtree-filter": {
+          "status": "measured",
+          "samples": [
+            {
+              "durationMs": 19.899999856948853,
+              "heapUsedBeforeBytes": 113272077,
+              "heapUsedAfterBytes": 113272077,
+              "heapUsedDeltaBytes": 0
+            }
+          ],
+          "medianMs": 19.899999856948853,
+          "p90Ms": 19.899999856948853,
+          "medianHeapDeltaBytes": 0
+        },
+        "tree-layout": {
+          "status": "measured",
+          "samples": [
+            {
+              "durationMs": 0.40000009536743164,
+              "heapUsedBeforeBytes": 113272077,
+              "heapUsedAfterBytes": 113272077,
+              "heapUsedDeltaBytes": 0
+            }
+          ],
+          "medianMs": 0.40000009536743164,
+          "p90Ms": 0.40000009536743164,
+          "medianHeapDeltaBytes": 0
+        },
+        "node-edge-projection": {
+          "status": "measured",
+          "samples": [
+            {
+              "durationMs": 3,
+              "heapUsedBeforeBytes": 113272077,
+              "heapUsedAfterBytes": 113272077,
+              "heapUsedDeltaBytes": 0
+            },
+            {
+              "durationMs": 1.4000000953674316,
+              "heapUsedBeforeBytes": 113272077,
+              "heapUsedAfterBytes": 113272077,
+              "heapUsedDeltaBytes": 0
+            },
+            {
+              "durationMs": 3.200000047683716,
+              "heapUsedBeforeBytes": 144387801,
+              "heapUsedAfterBytes": 144387801,
+              "heapUsedDeltaBytes": 0
+            },
+            {
+              "durationMs": 3,
+              "heapUsedBeforeBytes": 144387801,
+              "heapUsedAfterBytes": 144387801,
+              "heapUsedDeltaBytes": 0
+            }
+          ],
+          "medianMs": 3,
+          "p90Ms": 3.200000047683716,
+          "medianHeapDeltaBytes": 0
+        },
+        "vue-render-patch": {
+          "status": "measured",
+          "samples": [
+            {
+              "durationMs": 35.200000047683716,
+              "heapUsedBeforeBytes": null,
+              "heapUsedAfterBytes": 122825893,
+              "heapUsedDeltaBytes": null
+            },
+            {
+              "durationMs": 0.8000001907348633,
+              "heapUsedBeforeBytes": null,
+              "heapUsedAfterBytes": 144387801,
+              "heapUsedDeltaBytes": null
+            },
+            {
+              "durationMs": 0.8000001907348633,
+              "heapUsedBeforeBytes": null,
+              "heapUsedAfterBytes": 144387801,
+              "heapUsedDeltaBytes": null
+            }
+          ],
+          "medianMs": 0.8000001907348633,
+          "p90Ms": 35.200000047683716,
+          "medianHeapDeltaBytes": null
+        },
+        "first-stable-frame": {
+          "status": "measured",
+          "samples": [
+            {
+              "durationMs": 24.299999952316284,
+              "heapUsedBeforeBytes": 122825893,
+              "heapUsedAfterBytes": 122825893,
+              "heapUsedDeltaBytes": 0
+            }
+          ],
+          "medianMs": 24.299999952316284,
+          "p90Ms": 24.299999952316284,
+          "medianHeapDeltaBytes": 0
+        },
+        "node-position-hash-fill-debounce": {
+          "status": "measured",
+          "samples": [
+            {
+              "durationMs": 156.5,
+              "heapUsedBeforeBytes": null,
+              "heapUsedAfterBytes": 122863569,
+              "heapUsedDeltaBytes": null
+            }
+          ],
+          "medianMs": 156.5,
+          "p90Ms": 156.5,
+          "medianHeapDeltaBytes": null
+        },
+        "node-position-hash-fill-flush": {
+          "status": "measured",
+          "samples": [
+            {
+              "durationMs": 222.80000019073486,
+              "heapUsedBeforeBytes": null,
+              "heapUsedAfterBytes": 144387801,
+              "heapUsedDeltaBytes": null
+            }
+          ],
+          "medianMs": 222.80000019073486,
+          "p90Ms": 222.80000019073486,
+          "medianHeapDeltaBytes": null
+        },
+        "delayed-node-position-hash-fill": {
+          "status": "measured",
+          "samples": [
+            {
+              "durationMs": 379.30000019073486,
+              "heapUsedBeforeBytes": null,
+              "heapUsedAfterBytes": 144387801,
+              "heapUsedDeltaBytes": null
+            }
+          ],
+          "medianMs": 379.30000019073486,
+          "p90Ms": 379.30000019073486,
+          "medianHeapDeltaBytes": null
+        }
+      },
+      "memoryBefore": 140017781,
+      "memoryAfter": 144387801
+    },
+    {
+      "elapsedMs": 916.9000000953674,
+      "sourceBytes": 58266,
+      "graphWitness": {
+        "parsedAstNodeCount": 9303,
+        "engineNodeCount": 9302,
+        "mainLineMoveCount": 301,
+        "mainLineNodeCount": 302,
+        "variationNodeCount": 9000,
+        "branchingNodeCount": 300,
+        "fanOutDistribution": {
+          "0": 901,
+          "1": 8101,
+          "4": 300
+        },
+        "maximumDepth": 310,
+        "moveNodeCount": 9301,
+        "setupOnlyNodeCount": 1,
+        "otherNodeCount": 0,
+        "structuralChecksum": "1e9bebb69d1490bb"
+      },
+      "phases": {
+        "file-read": {
+          "status": "measured",
+          "samples": [
+            {
+              "durationMs": 13.099999904632568,
+              "heapUsedBeforeBytes": 135418974,
+              "heapUsedAfterBytes": 135418974,
+              "heapUsedDeltaBytes": 0
+            }
+          ],
+          "medianMs": 13.099999904632568,
+          "p90Ms": 13.099999904632568,
+          "medianHeapDeltaBytes": 0
+        },
+        "sgf-parse": {
+          "status": "measured",
+          "samples": [
+            {
+              "durationMs": 57,
+              "heapUsedBeforeBytes": 135418974,
+              "heapUsedAfterBytes": 153774330,
+              "heapUsedDeltaBytes": 18355356
+            }
+          ],
+          "medianMs": 57,
+          "p90Ms": 57,
+          "medianHeapDeltaBytes": 18355356
+        },
+        "ast-to-engine-transform": {
+          "status": "measured",
+          "samples": [
+            {
+              "durationMs": 19.799999952316284,
+              "heapUsedBeforeBytes": 153774330,
+              "heapUsedAfterBytes": 153774330,
+              "heapUsedDeltaBytes": 0
+            }
+          ],
+          "medianMs": 19.799999952316284,
+          "p90Ms": 19.799999952316284,
+          "medianHeapDeltaBytes": 0
+        },
+        "leading-setup-normalization": {
+          "status": "measured",
+          "samples": [
+            {
+              "durationMs": 0.09999990463256836,
+              "heapUsedBeforeBytes": 153774330,
+              "heapUsedAfterBytes": 153774330,
+              "heapUsedDeltaBytes": 0
+            }
+          ],
+          "medianMs": 0.09999990463256836,
+          "p90Ms": 0.09999990463256836,
+          "medianHeapDeltaBytes": 0
+        },
+        "full-graph-hydration": {
+          "status": "measured",
+          "samples": [
+            {
+              "durationMs": 381.10000014305115,
+              "heapUsedBeforeBytes": 153774330,
+              "heapUsedAfterBytes": 142517178,
+              "heapUsedDeltaBytes": -11257152
+            }
+          ],
+          "medianMs": 381.10000014305115,
+          "p90Ms": 381.10000014305115,
+          "medianHeapDeltaBytes": -11257152
+        },
+        "active-path-selection": {
+          "status": "measured",
+          "samples": [
+            {
+              "durationMs": 0.20000004768371582,
+              "heapUsedBeforeBytes": 142517178,
+              "heapUsedAfterBytes": 142517178,
+              "heapUsedDeltaBytes": 0
+            }
+          ],
+          "medianMs": 0.20000004768371582,
+          "p90Ms": 0.20000004768371582,
+          "medianHeapDeltaBytes": 0
+        },
+        "board-publication": {
+          "status": "measured",
+          "samples": [
+            {
+              "durationMs": 0.20000004768371582,
+              "heapUsedBeforeBytes": 142517178,
+              "heapUsedAfterBytes": 142517178,
+              "heapUsedDeltaBytes": 0
+            }
+          ],
+          "medianMs": 0.20000004768371582,
+          "p90Ms": 0.20000004768371582,
+          "medianHeapDeltaBytes": 0
+        },
+        "visible-subtree-filter": {
+          "status": "measured",
+          "samples": [
+            {
+              "durationMs": 24.299999952316284,
+              "heapUsedBeforeBytes": 142517178,
+              "heapUsedAfterBytes": 142517178,
+              "heapUsedDeltaBytes": 0
+            }
+          ],
+          "medianMs": 24.299999952316284,
+          "p90Ms": 24.299999952316284,
+          "medianHeapDeltaBytes": 0
+        },
+        "tree-layout": {
+          "status": "measured",
+          "samples": [
+            {
+              "durationMs": 0.20000004768371582,
+              "heapUsedBeforeBytes": 142517178,
+              "heapUsedAfterBytes": 142517178,
+              "heapUsedDeltaBytes": 0
+            }
+          ],
+          "medianMs": 0.20000004768371582,
+          "p90Ms": 0.20000004768371582,
+          "medianHeapDeltaBytes": 0
+        },
+        "node-edge-projection": {
+          "status": "measured",
+          "samples": [
+            {
+              "durationMs": 2.799999952316284,
+              "heapUsedBeforeBytes": 142517178,
+              "heapUsedAfterBytes": 142517178,
+              "heapUsedDeltaBytes": 0
+            },
+            {
+              "durationMs": 1.2000000476837158,
+              "heapUsedBeforeBytes": 142517178,
+              "heapUsedAfterBytes": 142517178,
+              "heapUsedDeltaBytes": 0
+            },
+            {
+              "durationMs": 3.200000047683716,
+              "heapUsedBeforeBytes": 140846794,
+              "heapUsedAfterBytes": 140846794,
+              "heapUsedDeltaBytes": 0
+            },
+            {
+              "durationMs": 3,
+              "heapUsedBeforeBytes": 140846794,
+              "heapUsedAfterBytes": 140846794,
+              "heapUsedDeltaBytes": 0
+            }
+          ],
+          "medianMs": 2.799999952316284,
+          "p90Ms": 3.200000047683716,
+          "medianHeapDeltaBytes": 0
+        },
+        "vue-render-patch": {
+          "status": "measured",
+          "samples": [
+            {
+              "durationMs": 36.200000047683716,
+              "heapUsedBeforeBytes": null,
+              "heapUsedAfterBytes": 153000582,
+              "heapUsedDeltaBytes": null
+            },
+            {
+              "durationMs": 0.7000000476837158,
+              "heapUsedBeforeBytes": null,
+              "heapUsedAfterBytes": 140846794,
+              "heapUsedDeltaBytes": null
+            },
+            {
+              "durationMs": 0.9000000953674316,
+              "heapUsedBeforeBytes": null,
+              "heapUsedAfterBytes": 140846794,
+              "heapUsedDeltaBytes": null
+            }
+          ],
+          "medianMs": 0.9000000953674316,
+          "p90Ms": 36.200000047683716,
+          "medianHeapDeltaBytes": null
+        },
+        "first-stable-frame": {
+          "status": "measured",
+          "samples": [
+            {
+              "durationMs": 25.299999952316284,
+              "heapUsedBeforeBytes": 153000582,
+              "heapUsedAfterBytes": 153000582,
+              "heapUsedDeltaBytes": 0
+            }
+          ],
+          "medianMs": 25.299999952316284,
+          "p90Ms": 25.299999952316284,
+          "medianHeapDeltaBytes": 0
+        },
+        "node-position-hash-fill-debounce": {
+          "status": "measured",
+          "samples": [
+            {
+              "durationMs": 150.10000014305115,
+              "heapUsedBeforeBytes": null,
+              "heapUsedAfterBytes": 153026034,
+              "heapUsedDeltaBytes": null
+            }
+          ],
+          "medianMs": 150.10000014305115,
+          "p90Ms": 150.10000014305115,
+          "medianHeapDeltaBytes": null
+        },
+        "node-position-hash-fill-flush": {
+          "status": "measured",
+          "samples": [
+            {
+              "durationMs": 239.39999985694885,
+              "heapUsedBeforeBytes": null,
+              "heapUsedAfterBytes": 140846794,
+              "heapUsedDeltaBytes": null
+            }
+          ],
+          "medianMs": 239.39999985694885,
+          "p90Ms": 239.39999985694885,
+          "medianHeapDeltaBytes": null
+        },
+        "delayed-node-position-hash-fill": {
+          "status": "measured",
+          "samples": [
+            {
+              "durationMs": 389.5,
+              "heapUsedBeforeBytes": null,
+              "heapUsedAfterBytes": 140846794,
+              "heapUsedDeltaBytes": null
+            }
+          ],
+          "medianMs": 389.5,
+          "p90Ms": 389.5,
+          "medianHeapDeltaBytes": null
+        }
+      },
+      "memoryBefore": 135418974,
+      "memoryAfter": 140846794
+    },
+    {
+      "elapsedMs": 911.5,
+      "sourceBytes": 58266,
+      "graphWitness": {
+        "parsedAstNodeCount": 9303,
+        "engineNodeCount": 9302,
+        "mainLineMoveCount": 301,
+        "mainLineNodeCount": 302,
+        "variationNodeCount": 9000,
+        "branchingNodeCount": 300,
+        "fanOutDistribution": {
+          "0": 901,
+          "1": 8101,
+          "4": 300
+        },
+        "maximumDepth": 310,
+        "moveNodeCount": 9301,
+        "setupOnlyNodeCount": 1,
+        "otherNodeCount": 0,
+        "structuralChecksum": "1e9bebb69d1490bb"
+      },
+      "phases": {
+        "file-read": {
+          "status": "measured",
+          "samples": [
+            {
+              "durationMs": 4.700000047683716,
+              "heapUsedBeforeBytes": 158018595,
+              "heapUsedAfterBytes": 158018595,
+              "heapUsedDeltaBytes": 0
+            }
+          ],
+          "medianMs": 4.700000047683716,
+          "p90Ms": 4.700000047683716,
+          "medianHeapDeltaBytes": 0
+        },
+        "sgf-parse": {
+          "status": "measured",
+          "samples": [
+            {
+              "durationMs": 57.69999980926514,
+              "heapUsedBeforeBytes": 158018595,
+              "heapUsedAfterBytes": 140998139,
+              "heapUsedDeltaBytes": -17020456
+            }
+          ],
+          "medianMs": 57.69999980926514,
+          "p90Ms": 57.69999980926514,
+          "medianHeapDeltaBytes": -17020456
+        },
+        "ast-to-engine-transform": {
+          "status": "measured",
+          "samples": [
+            {
+              "durationMs": 21.700000047683716,
+              "heapUsedBeforeBytes": 140998139,
+              "heapUsedAfterBytes": 140998139,
+              "heapUsedDeltaBytes": 0
+            }
+          ],
+          "medianMs": 21.700000047683716,
+          "p90Ms": 21.700000047683716,
+          "medianHeapDeltaBytes": 0
+        },
+        "leading-setup-normalization": {
+          "status": "measured",
+          "samples": [
+            {
+              "durationMs": 0.09999990463256836,
+              "heapUsedBeforeBytes": 140998139,
+              "heapUsedAfterBytes": 140998139,
+              "heapUsedDeltaBytes": 0
+            }
+          ],
+          "medianMs": 0.09999990463256836,
+          "p90Ms": 0.09999990463256836,
+          "medianHeapDeltaBytes": 0
+        },
+        "full-graph-hydration": {
+          "status": "measured",
+          "samples": [
+            {
+              "durationMs": 382.2000000476837,
+              "heapUsedBeforeBytes": 140998139,
+              "heapUsedAfterBytes": 164274515,
+              "heapUsedDeltaBytes": 23276376
+            }
+          ],
+          "medianMs": 382.2000000476837,
+          "p90Ms": 382.2000000476837,
+          "medianHeapDeltaBytes": 23276376
+        },
+        "active-path-selection": {
+          "status": "measured",
+          "samples": [
+            {
+              "durationMs": 0,
+              "heapUsedBeforeBytes": 164274515,
+              "heapUsedAfterBytes": 164274515,
+              "heapUsedDeltaBytes": 0
+            }
+          ],
+          "medianMs": 0,
+          "p90Ms": 0,
+          "medianHeapDeltaBytes": 0
+        },
+        "board-publication": {
+          "status": "measured",
+          "samples": [
+            {
+              "durationMs": 0.09999990463256836,
+              "heapUsedBeforeBytes": 164274515,
+              "heapUsedAfterBytes": 164274515,
+              "heapUsedDeltaBytes": 0
+            }
+          ],
+          "medianMs": 0.09999990463256836,
+          "p90Ms": 0.09999990463256836,
+          "medianHeapDeltaBytes": 0
+        },
+        "visible-subtree-filter": {
+          "status": "measured",
+          "samples": [
+            {
+              "durationMs": 21.5,
+              "heapUsedBeforeBytes": 164274515,
+              "heapUsedAfterBytes": 164274515,
+              "heapUsedDeltaBytes": 0
+            }
+          ],
+          "medianMs": 21.5,
+          "p90Ms": 21.5,
+          "medianHeapDeltaBytes": 0
+        },
+        "tree-layout": {
+          "status": "measured",
+          "samples": [
+            {
+              "durationMs": 0.2999999523162842,
+              "heapUsedBeforeBytes": 164274515,
+              "heapUsedAfterBytes": 164274515,
+              "heapUsedDeltaBytes": 0
+            }
+          ],
+          "medianMs": 0.2999999523162842,
+          "p90Ms": 0.2999999523162842,
+          "medianHeapDeltaBytes": 0
+        },
+        "node-edge-projection": {
+          "status": "measured",
+          "samples": [
+            {
+              "durationMs": 3,
+              "heapUsedBeforeBytes": 164274515,
+              "heapUsedAfterBytes": 164274515,
+              "heapUsedDeltaBytes": 0
+            },
+            {
+              "durationMs": 1.2999999523162842,
+              "heapUsedBeforeBytes": 164274515,
+              "heapUsedAfterBytes": 164274515,
+              "heapUsedDeltaBytes": 0
+            },
+            {
+              "durationMs": 2.9000000953674316,
+              "heapUsedBeforeBytes": 160987967,
+              "heapUsedAfterBytes": 160987967,
+              "heapUsedDeltaBytes": 0
+            },
+            {
+              "durationMs": 3.299999952316284,
+              "heapUsedBeforeBytes": 160987967,
+              "heapUsedAfterBytes": 160987967,
+              "heapUsedDeltaBytes": 0
+            }
+          ],
+          "medianMs": 2.9000000953674316,
+          "p90Ms": 3.299999952316284,
+          "medianHeapDeltaBytes": 0
+        },
+        "vue-render-patch": {
+          "status": "measured",
+          "samples": [
+            {
+              "durationMs": 35.10000014305115,
+              "heapUsedBeforeBytes": null,
+              "heapUsedAfterBytes": 173895027,
+              "heapUsedDeltaBytes": null
+            },
+            {
+              "durationMs": 1.2999999523162842,
+              "heapUsedBeforeBytes": null,
+              "heapUsedAfterBytes": 160987967,
               "heapUsedDeltaBytes": null
             },
             {
               "durationMs": 1.1000001430511475,
               "heapUsedBeforeBytes": null,
-              "heapUsedAfterBytes": 96344669,
+              "heapUsedAfterBytes": 160987967,
               "heapUsedDeltaBytes": null
             }
           ],
-          "medianMs": 1.1000001430511475,
-          "p90Ms": 32.40000009536743,
+          "medianMs": 1.2999999523162842,
+          "p90Ms": 35.10000014305115,
           "medianHeapDeltaBytes": null
         },
         "first-stable-frame": {
           "status": "measured",
           "samples": [
             {
-              "durationMs": 30.300000190734863,
-              "heapUsedBeforeBytes": 107400573,
-              "heapUsedAfterBytes": 107400573,
+              "durationMs": 25.09999990463257,
+              "heapUsedBeforeBytes": 173895027,
+              "heapUsedAfterBytes": 173895027,
               "heapUsedDeltaBytes": 0
             }
           ],
-          "medianMs": 30.300000190734863,
-          "p90Ms": 30.300000190734863,
+          "medianMs": 25.09999990463257,
+          "p90Ms": 25.09999990463257,
           "medianHeapDeltaBytes": 0
+        },
+        "node-position-hash-fill-debounce": {
+          "status": "measured",
+          "samples": [
+            {
+              "durationMs": 156.90000009536743,
+              "heapUsedBeforeBytes": null,
+              "heapUsedAfterBytes": 143707547,
+              "heapUsedDeltaBytes": null
+            }
+          ],
+          "medianMs": 156.90000009536743,
+          "p90Ms": 156.90000009536743,
+          "medianHeapDeltaBytes": null
+        },
+        "node-position-hash-fill-flush": {
+          "status": "measured",
+          "samples": [
+            {
+              "durationMs": 230.5,
+              "heapUsedBeforeBytes": null,
+              "heapUsedAfterBytes": 160987967,
+              "heapUsedDeltaBytes": null
+            }
+          ],
+          "medianMs": 230.5,
+          "p90Ms": 230.5,
+          "medianHeapDeltaBytes": null
         },
         "delayed-node-position-hash-fill": {
           "status": "measured",
           "samples": [
             {
-              "durationMs": 383.39999985694885,
+              "durationMs": 387.40000009536743,
               "heapUsedBeforeBytes": null,
-              "heapUsedAfterBytes": 96344669,
+              "heapUsedAfterBytes": 160987967,
               "heapUsedDeltaBytes": null
             }
           ],
-          "medianMs": 383.39999985694885,
-          "p90Ms": 383.39999985694885,
+          "medianMs": 387.40000009536743,
+          "p90Ms": 387.40000009536743,
           "medianHeapDeltaBytes": null
         }
       },
-      "memoryBefore": 109842235,
-      "memoryAfter": 117431175
+      "memoryBefore": 158018595,
+      "memoryAfter": 160987967
     },
     {
-      "elapsedMs": 880.6999998092651,
+      "elapsedMs": 932.7000000476837,
       "sourceBytes": 58266,
       "graphWitness": {
         "parsedAstNodeCount": 9303,
@@ -1341,84 +1765,84 @@
           "status": "measured",
           "samples": [
             {
-              "durationMs": 5.5,
-              "heapUsedBeforeBytes": 117431175,
-              "heapUsedAfterBytes": 117431175,
+              "durationMs": 4.799999952316284,
+              "heapUsedBeforeBytes": 81990238,
+              "heapUsedAfterBytes": 81990238,
               "heapUsedDeltaBytes": 0
             }
           ],
-          "medianMs": 5.5,
-          "p90Ms": 5.5,
+          "medianMs": 4.799999952316284,
+          "p90Ms": 4.799999952316284,
           "medianHeapDeltaBytes": 0
         },
         "sgf-parse": {
           "status": "measured",
           "samples": [
             {
-              "durationMs": 54.90000009536743,
-              "heapUsedBeforeBytes": 117431175,
-              "heapUsedAfterBytes": 105183132,
-              "heapUsedDeltaBytes": -12248043
+              "durationMs": 61.69999980926514,
+              "heapUsedBeforeBytes": 81990238,
+              "heapUsedAfterBytes": 102637286,
+              "heapUsedDeltaBytes": 20647048
             }
           ],
-          "medianMs": 54.90000009536743,
-          "p90Ms": 54.90000009536743,
-          "medianHeapDeltaBytes": -12248043
+          "medianMs": 61.69999980926514,
+          "p90Ms": 61.69999980926514,
+          "medianHeapDeltaBytes": 20647048
         },
         "ast-to-engine-transform": {
           "status": "measured",
           "samples": [
             {
-              "durationMs": 16.699999809265137,
-              "heapUsedBeforeBytes": 105183132,
-              "heapUsedAfterBytes": 105183132,
+              "durationMs": 18.700000047683716,
+              "heapUsedBeforeBytes": 102637286,
+              "heapUsedAfterBytes": 102637286,
               "heapUsedDeltaBytes": 0
             }
           ],
-          "medianMs": 16.699999809265137,
-          "p90Ms": 16.699999809265137,
+          "medianMs": 18.700000047683716,
+          "p90Ms": 18.700000047683716,
           "medianHeapDeltaBytes": 0
         },
         "leading-setup-normalization": {
           "status": "measured",
           "samples": [
             {
-              "durationMs": 0.10000014305114746,
-              "heapUsedBeforeBytes": 105183132,
-              "heapUsedAfterBytes": 105183132,
+              "durationMs": 0,
+              "heapUsedBeforeBytes": 102637286,
+              "heapUsedAfterBytes": 102637286,
               "heapUsedDeltaBytes": 0
             }
           ],
-          "medianMs": 0.10000014305114746,
-          "p90Ms": 0.10000014305114746,
+          "medianMs": 0,
+          "p90Ms": 0,
           "medianHeapDeltaBytes": 0
         },
         "full-graph-hydration": {
           "status": "measured",
           "samples": [
             {
-              "durationMs": 374.59999990463257,
-              "heapUsedBeforeBytes": 105183132,
-              "heapUsedAfterBytes": 128729036,
-              "heapUsedDeltaBytes": 23545904
+              "durationMs": 415.2000000476837,
+              "heapUsedBeforeBytes": 102637286,
+              "heapUsedAfterBytes": 98558288,
+              "heapUsedDeltaBytes": -4078998
             }
           ],
-          "medianMs": 374.59999990463257,
-          "p90Ms": 374.59999990463257,
-          "medianHeapDeltaBytes": 23545904
+          "medianMs": 415.2000000476837,
+          "p90Ms": 415.2000000476837,
+          "medianHeapDeltaBytes": -4078998
         },
         "active-path-selection": {
           "status": "measured",
           "samples": [
             {
-              "durationMs": 0.10000014305114746,
-              "heapUsedBeforeBytes": 128729036,
-              "heapUsedAfterBytes": 128729036,
+              "durationMs": 0.09999990463256836,
+              "heapUsedBeforeBytes": 98558288,
+              "heapUsedAfterBytes": 98558288,
               "heapUsedDeltaBytes": 0
             }
           ],
-          "medianMs": 0.10000014305114746,
-          "p90Ms": 0.10000014305114746,
+          "medianMs": 0.09999990463256836,
+          "p90Ms": 0.09999990463256836,
           "medianHeapDeltaBytes": 0
         },
         "board-publication": {
@@ -1426,8 +1850,8 @@
           "samples": [
             {
               "durationMs": 0.09999990463256836,
-              "heapUsedBeforeBytes": 128729036,
-              "heapUsedAfterBytes": 128729036,
+              "heapUsedBeforeBytes": 98558288,
+              "heapUsedAfterBytes": 98558288,
               "heapUsedDeltaBytes": 0
             }
           ],
@@ -1439,515 +1863,329 @@
           "status": "measured",
           "samples": [
             {
-              "durationMs": 22.5,
-              "heapUsedBeforeBytes": 128729036,
-              "heapUsedAfterBytes": 128729036,
+              "durationMs": 23.200000047683716,
+              "heapUsedBeforeBytes": 98558288,
+              "heapUsedAfterBytes": 98558288,
               "heapUsedDeltaBytes": 0
             }
           ],
-          "medianMs": 22.5,
-          "p90Ms": 22.5,
+          "medianMs": 23.200000047683716,
+          "p90Ms": 23.200000047683716,
           "medianHeapDeltaBytes": 0
         },
         "tree-layout": {
           "status": "measured",
           "samples": [
             {
-              "durationMs": 0.19999980926513672,
-              "heapUsedBeforeBytes": 128729036,
-              "heapUsedAfterBytes": 128729036,
+              "durationMs": 0.40000009536743164,
+              "heapUsedBeforeBytes": 98558288,
+              "heapUsedAfterBytes": 98558288,
               "heapUsedDeltaBytes": 0
             }
           ],
-          "medianMs": 0.19999980926513672,
-          "p90Ms": 0.19999980926513672,
+          "medianMs": 0.40000009536743164,
+          "p90Ms": 0.40000009536743164,
           "medianHeapDeltaBytes": 0
         },
         "node-edge-projection": {
           "status": "measured",
           "samples": [
             {
-              "durationMs": 2.9000000953674316,
-              "heapUsedBeforeBytes": 128729036,
-              "heapUsedAfterBytes": 128729036,
+              "durationMs": 3,
+              "heapUsedBeforeBytes": 98558288,
+              "heapUsedAfterBytes": 98558288,
               "heapUsedDeltaBytes": 0
             },
             {
-              "durationMs": 1.4000000953674316,
-              "heapUsedBeforeBytes": 128729036,
-              "heapUsedAfterBytes": 128729036,
+              "durationMs": 1.3999998569488525,
+              "heapUsedBeforeBytes": 98558288,
+              "heapUsedAfterBytes": 98558288,
               "heapUsedDeltaBytes": 0
             },
             {
               "durationMs": 3.0999999046325684,
-              "heapUsedBeforeBytes": 121609139,
-              "heapUsedAfterBytes": 121609139,
+              "heapUsedBeforeBytes": 95569059,
+              "heapUsedAfterBytes": 95569059,
               "heapUsedDeltaBytes": 0
             },
             {
-              "durationMs": 3.1000001430511475,
-              "heapUsedBeforeBytes": 121609139,
-              "heapUsedAfterBytes": 121609139,
-              "heapUsedDeltaBytes": 0
-            }
-          ],
-          "medianMs": 2.9000000953674316,
-          "p90Ms": 3.1000001430511475,
-          "medianHeapDeltaBytes": 0
-        },
-        "vue-render-patch": {
-          "status": "measured",
-          "samples": [
-            {
-              "durationMs": 30.799999952316284,
-              "heapUsedBeforeBytes": null,
-              "heapUsedAfterBytes": 105185112,
-              "heapUsedDeltaBytes": null
-            },
-            {
-              "durationMs": 1.3000001907348633,
-              "heapUsedBeforeBytes": null,
-              "heapUsedAfterBytes": 121609139,
-              "heapUsedDeltaBytes": null
-            },
-            {
-              "durationMs": 0.9000000953674316,
-              "heapUsedBeforeBytes": null,
-              "heapUsedAfterBytes": 121609139,
-              "heapUsedDeltaBytes": null
-            }
-          ],
-          "medianMs": 1.3000001907348633,
-          "p90Ms": 30.799999952316284,
-          "medianHeapDeltaBytes": null
-        },
-        "first-stable-frame": {
-          "status": "measured",
-          "samples": [
-            {
-              "durationMs": 22.399999856948853,
-              "heapUsedBeforeBytes": 105185112,
-              "heapUsedAfterBytes": 105185112,
-              "heapUsedDeltaBytes": 0
-            }
-          ],
-          "medianMs": 22.399999856948853,
-          "p90Ms": 22.399999856948853,
-          "medianHeapDeltaBytes": 0
-        },
-        "delayed-node-position-hash-fill": {
-          "status": "measured",
-          "samples": [
-            {
-              "durationMs": 378.2999999523163,
-              "heapUsedBeforeBytes": null,
-              "heapUsedAfterBytes": 121609139,
-              "heapUsedDeltaBytes": null
-            }
-          ],
-          "medianMs": 378.2999999523163,
-          "p90Ms": 378.2999999523163,
-          "medianHeapDeltaBytes": null
-        }
-      },
-      "memoryBefore": 117431175,
-      "memoryAfter": 121609139
-    },
-    {
-      "elapsedMs": 887,
-      "sourceBytes": 58266,
-      "graphWitness": {
-        "parsedAstNodeCount": 9303,
-        "engineNodeCount": 9302,
-        "mainLineMoveCount": 301,
-        "mainLineNodeCount": 302,
-        "variationNodeCount": 9000,
-        "branchingNodeCount": 300,
-        "fanOutDistribution": {
-          "0": 901,
-          "1": 8101,
-          "4": 300
-        },
-        "maximumDepth": 310,
-        "moveNodeCount": 9301,
-        "setupOnlyNodeCount": 1,
-        "otherNodeCount": 0,
-        "structuralChecksum": "1e9bebb69d1490bb"
-      },
-      "phases": {
-        "file-read": {
-          "status": "measured",
-          "samples": [
-            {
-              "durationMs": 5.300000190734863,
-              "heapUsedBeforeBytes": 106541052,
-              "heapUsedAfterBytes": 106541052,
-              "heapUsedDeltaBytes": 0
-            }
-          ],
-          "medianMs": 5.300000190734863,
-          "p90Ms": 5.300000190734863,
-          "medianHeapDeltaBytes": 0
-        },
-        "sgf-parse": {
-          "status": "measured",
-          "samples": [
-            {
-              "durationMs": 64.5,
-              "heapUsedBeforeBytes": 106541052,
-              "heapUsedAfterBytes": 125113046,
-              "heapUsedDeltaBytes": 18571994
-            }
-          ],
-          "medianMs": 64.5,
-          "p90Ms": 64.5,
-          "medianHeapDeltaBytes": 18571994
-        },
-        "ast-to-engine-transform": {
-          "status": "measured",
-          "samples": [
-            {
-              "durationMs": 18.199999809265137,
-              "heapUsedBeforeBytes": 125113046,
-              "heapUsedAfterBytes": 125113046,
-              "heapUsedDeltaBytes": 0
-            }
-          ],
-          "medianMs": 18.199999809265137,
-          "p90Ms": 18.199999809265137,
-          "medianHeapDeltaBytes": 0
-        },
-        "leading-setup-normalization": {
-          "status": "measured",
-          "samples": [
-            {
-              "durationMs": 0.10000014305114746,
-              "heapUsedBeforeBytes": 125113046,
-              "heapUsedAfterBytes": 125113046,
-              "heapUsedDeltaBytes": 0
-            }
-          ],
-          "medianMs": 0.10000014305114746,
-          "p90Ms": 0.10000014305114746,
-          "medianHeapDeltaBytes": 0
-        },
-        "full-graph-hydration": {
-          "status": "measured",
-          "samples": [
-            {
-              "durationMs": 377.5,
-              "heapUsedBeforeBytes": 125113046,
-              "heapUsedAfterBytes": 115410138,
-              "heapUsedDeltaBytes": -9702908
-            }
-          ],
-          "medianMs": 377.5,
-          "p90Ms": 377.5,
-          "medianHeapDeltaBytes": -9702908
-        },
-        "active-path-selection": {
-          "status": "measured",
-          "samples": [
-            {
-              "durationMs": 0.10000014305114746,
-              "heapUsedBeforeBytes": 115410138,
-              "heapUsedAfterBytes": 115410138,
-              "heapUsedDeltaBytes": 0
-            }
-          ],
-          "medianMs": 0.10000014305114746,
-          "p90Ms": 0.10000014305114746,
-          "medianHeapDeltaBytes": 0
-        },
-        "board-publication": {
-          "status": "measured",
-          "samples": [
-            {
-              "durationMs": 0.09999990463256836,
-              "heapUsedBeforeBytes": 115410138,
-              "heapUsedAfterBytes": 115410138,
-              "heapUsedDeltaBytes": 0
-            }
-          ],
-          "medianMs": 0.09999990463256836,
-          "p90Ms": 0.09999990463256836,
-          "medianHeapDeltaBytes": 0
-        },
-        "visible-subtree-filter": {
-          "status": "measured",
-          "samples": [
-            {
-              "durationMs": 20.299999952316284,
-              "heapUsedBeforeBytes": 115410138,
-              "heapUsedAfterBytes": 115410138,
-              "heapUsedDeltaBytes": 0
-            }
-          ],
-          "medianMs": 20.299999952316284,
-          "p90Ms": 20.299999952316284,
-          "medianHeapDeltaBytes": 0
-        },
-        "tree-layout": {
-          "status": "measured",
-          "samples": [
-            {
-              "durationMs": 0.39999985694885254,
-              "heapUsedBeforeBytes": 115410138,
-              "heapUsedAfterBytes": 115410138,
-              "heapUsedDeltaBytes": 0
-            }
-          ],
-          "medianMs": 0.39999985694885254,
-          "p90Ms": 0.39999985694885254,
-          "medianHeapDeltaBytes": 0
-        },
-        "node-edge-projection": {
-          "status": "measured",
-          "samples": [
-            {
-              "durationMs": 3.1000001430511475,
-              "heapUsedBeforeBytes": 115410138,
-              "heapUsedAfterBytes": 115410138,
-              "heapUsedDeltaBytes": 0
-            },
-            {
-              "durationMs": 1.5,
-              "heapUsedBeforeBytes": 115410138,
-              "heapUsedAfterBytes": 115410138,
-              "heapUsedDeltaBytes": 0
-            },
-            {
-              "durationMs": 3,
-              "heapUsedBeforeBytes": 88644610,
-              "heapUsedAfterBytes": 88644610,
-              "heapUsedDeltaBytes": 0
-            },
-            {
-              "durationMs": 3.1000001430511475,
-              "heapUsedBeforeBytes": 88644610,
-              "heapUsedAfterBytes": 88644610,
+              "durationMs": 3.200000047683716,
+              "heapUsedBeforeBytes": 95569059,
+              "heapUsedAfterBytes": 95569059,
               "heapUsedDeltaBytes": 0
             }
           ],
           "medianMs": 3,
-          "p90Ms": 3.1000001430511475,
+          "p90Ms": 3.200000047683716,
           "medianHeapDeltaBytes": 0
         },
         "vue-render-patch": {
           "status": "measured",
           "samples": [
             {
-              "durationMs": 35.40000009536743,
+              "durationMs": 31,
               "heapUsedBeforeBytes": null,
-              "heapUsedAfterBytes": 124465198,
-              "heapUsedDeltaBytes": null
-            },
-            {
-              "durationMs": 0.9000000953674316,
-              "heapUsedBeforeBytes": null,
-              "heapUsedAfterBytes": 88644610,
+              "heapUsedAfterBytes": 107799667,
               "heapUsedDeltaBytes": null
             },
             {
               "durationMs": 0.8999998569488525,
               "heapUsedBeforeBytes": null,
-              "heapUsedAfterBytes": 88644610,
+              "heapUsedAfterBytes": 95569059,
+              "heapUsedDeltaBytes": null
+            },
+            {
+              "durationMs": 0.7999999523162842,
+              "heapUsedBeforeBytes": null,
+              "heapUsedAfterBytes": 95569059,
               "heapUsedDeltaBytes": null
             }
           ],
-          "medianMs": 0.9000000953674316,
-          "p90Ms": 35.40000009536743,
+          "medianMs": 0.8999998569488525,
+          "p90Ms": 31,
           "medianHeapDeltaBytes": null
         },
         "first-stable-frame": {
           "status": "measured",
           "samples": [
             {
-              "durationMs": 23.09999990463257,
-              "heapUsedBeforeBytes": 124465198,
-              "heapUsedAfterBytes": 124465198,
+              "durationMs": 35.200000047683716,
+              "heapUsedBeforeBytes": 107799667,
+              "heapUsedAfterBytes": 107799667,
               "heapUsedDeltaBytes": 0
             }
           ],
-          "medianMs": 23.09999990463257,
-          "p90Ms": 23.09999990463257,
+          "medianMs": 35.200000047683716,
+          "p90Ms": 35.200000047683716,
           "medianHeapDeltaBytes": 0
+        },
+        "node-position-hash-fill-debounce": {
+          "status": "measured",
+          "samples": [
+            {
+              "durationMs": 150.10000014305115,
+              "heapUsedBeforeBytes": null,
+              "heapUsedAfterBytes": 107811095,
+              "heapUsedDeltaBytes": null
+            }
+          ],
+          "medianMs": 150.10000014305115,
+          "p90Ms": 150.10000014305115,
+          "medianHeapDeltaBytes": null
+        },
+        "node-position-hash-fill-flush": {
+          "status": "measured",
+          "samples": [
+            {
+              "durationMs": 226.5,
+              "heapUsedBeforeBytes": null,
+              "heapUsedAfterBytes": 95569059,
+              "heapUsedDeltaBytes": null
+            }
+          ],
+          "medianMs": 226.5,
+          "p90Ms": 226.5,
+          "medianHeapDeltaBytes": null
         },
         "delayed-node-position-hash-fill": {
           "status": "measured",
           "samples": [
             {
-              "durationMs": 372.89999985694885,
+              "durationMs": 376.60000014305115,
               "heapUsedBeforeBytes": null,
-              "heapUsedAfterBytes": 88644610,
+              "heapUsedAfterBytes": 95569059,
               "heapUsedDeltaBytes": null
             }
           ],
-          "medianMs": 372.89999985694885,
-          "p90Ms": 372.89999985694885,
+          "medianMs": 376.60000014305115,
+          "p90Ms": 376.60000014305115,
           "medianHeapDeltaBytes": null
         }
       },
-      "memoryBefore": 106541052,
-      "memoryAfter": 88644610
+      "memoryBefore": 81990238,
+      "memoryAfter": 95569059
     }
   ],
   "summary": {
     "file-read": {
       "status": "measured",
       "repetitionSamplesMs": [
-        8.899999856948853,
-        6.900000095367432,
-        6.8999998569488525,
-        5.5,
-        5.300000190734863
+        3.4000000953674316,
+        3.3999998569488525,
+        13.099999904632568,
+        4.700000047683716,
+        4.799999952316284
       ],
-      "medianMs": 6.8999998569488525,
-      "p90Ms": 8.899999856948853
+      "medianMs": 4.700000047683716,
+      "p90Ms": 13.099999904632568
     },
     "sgf-parse": {
       "status": "measured",
       "repetitionSamplesMs": [
-        70.60000014305115,
-        52.59999990463257,
-        63.700000047683716,
-        54.90000009536743,
-        64.5
+        53.59999990463257,
+        52.700000047683716,
+        57,
+        57.69999980926514,
+        61.69999980926514
       ],
-      "medianMs": 63.700000047683716,
-      "p90Ms": 70.60000014305115
+      "medianMs": 57,
+      "p90Ms": 61.69999980926514
     },
     "ast-to-engine-transform": {
       "status": "measured",
       "repetitionSamplesMs": [
-        21.5,
-        22.5,
-        19.5,
-        16.699999809265137,
-        18.199999809265137
+        23.300000190734863,
+        18.100000143051147,
+        19.799999952316284,
+        21.700000047683716,
+        18.700000047683716
       ],
-      "medianMs": 19.5,
-      "p90Ms": 22.5
+      "medianMs": 19.799999952316284,
+      "p90Ms": 23.300000190734863
     },
     "leading-setup-normalization": {
       "status": "measured",
       "repetitionSamplesMs": [
         0,
-        0.10000014305114746,
         0.09999990463256836,
-        0.10000014305114746,
-        0.10000014305114746
+        0.09999990463256836,
+        0.09999990463256836,
+        0
       ],
-      "medianMs": 0.10000014305114746,
-      "p90Ms": 0.10000014305114746
+      "medianMs": 0.09999990463256836,
+      "p90Ms": 0.09999990463256836
     },
     "full-graph-hydration": {
       "status": "measured",
       "repetitionSamplesMs": [
-        419.7999999523163,
-        378.40000009536743,
-        423.10000014305115,
-        374.59999990463257,
-        377.5
+        385,
+        379.90000009536743,
+        381.10000014305115,
+        382.2000000476837,
+        415.2000000476837
       ],
-      "medianMs": 378.40000009536743,
-      "p90Ms": 423.10000014305115
+      "medianMs": 382.2000000476837,
+      "p90Ms": 415.2000000476837
     },
     "active-path-selection": {
       "status": "measured",
       "repetitionSamplesMs": [
         0.10000014305114746,
-        0.10000014305114746,
-        0.10000014305114746,
-        0.10000014305114746,
-        0.10000014305114746
+        0.09999990463256836,
+        0.20000004768371582,
+        0,
+        0.09999990463256836
       ],
-      "medianMs": 0.10000014305114746,
-      "p90Ms": 0.10000014305114746
+      "medianMs": 0.09999990463256836,
+      "p90Ms": 0.20000004768371582
     },
     "board-publication": {
       "status": "measured",
       "repetitionSamplesMs": [
-        0.09999990463256836,
-        0.09999990463256836,
-        0.09999990463256836,
+        0,
+        0.10000014305114746,
+        0.20000004768371582,
         0.09999990463256836,
         0.09999990463256836
       ],
       "medianMs": 0.09999990463256836,
-      "p90Ms": 0.09999990463256836
+      "p90Ms": 0.20000004768371582
     },
     "visible-subtree-filter": {
       "status": "measured",
       "repetitionSamplesMs": [
-        21.100000143051147,
-        21.600000143051147,
-        20.699999809265137,
-        22.5,
-        20.299999952316284
+        21.200000047683716,
+        19.899999856948853,
+        24.299999952316284,
+        21.5,
+        23.200000047683716
       ],
-      "medianMs": 21.100000143051147,
-      "p90Ms": 22.5
+      "medianMs": 21.5,
+      "p90Ms": 24.299999952316284
     },
     "tree-layout": {
       "status": "measured",
       "repetitionSamplesMs": [
-        0.5,
-        0.39999985694885254,
+        0.40000009536743164,
+        0.40000009536743164,
         0.20000004768371582,
-        0.19999980926513672,
-        0.39999985694885254
+        0.2999999523162842,
+        0.40000009536743164
       ],
-      "medianMs": 0.39999985694885254,
-      "p90Ms": 0.5
+      "medianMs": 0.40000009536743164,
+      "p90Ms": 0.40000009536743164
     },
     "node-edge-projection": {
       "status": "measured",
       "repetitionSamplesMs": [
         3,
-        2.9000000953674316,
-        3.1000001430511475,
+        3,
+        2.799999952316284,
         2.9000000953674316,
         3
       ],
       "medianMs": 3,
-      "p90Ms": 3.1000001430511475
+      "p90Ms": 3
     },
     "vue-render-patch": {
       "status": "measured",
       "repetitionSamplesMs": [
-        1.2000000476837158,
-        1,
-        1.1000001430511475,
-        1.3000001907348633,
-        0.9000000953674316
+        1.4000000953674316,
+        0.8000001907348633,
+        0.9000000953674316,
+        1.2999999523162842,
+        0.8999998569488525
       ],
-      "medianMs": 1.1000001430511475,
-      "p90Ms": 1.3000001907348633
+      "medianMs": 0.9000000953674316,
+      "p90Ms": 1.4000000953674316
     },
     "first-stable-frame": {
       "status": "measured",
       "repetitionSamplesMs": [
-        31.399999856948853,
-        23.899999856948853,
-        30.300000190734863,
-        22.399999856948853,
-        23.09999990463257
+        23.90000009536743,
+        24.299999952316284,
+        25.299999952316284,
+        25.09999990463257,
+        35.200000047683716
       ],
-      "medianMs": 23.899999856948853,
-      "p90Ms": 31.399999856948853
+      "medianMs": 25.09999990463257,
+      "p90Ms": 35.200000047683716
+    },
+    "node-position-hash-fill-debounce": {
+      "status": "measured",
+      "repetitionSamplesMs": [
+        150.10000014305115,
+        156.5,
+        150.10000014305115,
+        156.90000009536743,
+        150.10000014305115
+      ],
+      "medianMs": 150.10000014305115,
+      "p90Ms": 156.90000009536743
+    },
+    "node-position-hash-fill-flush": {
+      "status": "measured",
+      "repetitionSamplesMs": [
+        222.09999990463257,
+        222.80000019073486,
+        239.39999985694885,
+        230.5,
+        226.5
+      ],
+      "medianMs": 226.5,
+      "p90Ms": 239.39999985694885
     },
     "delayed-node-position-hash-fill": {
       "status": "measured",
       "repetitionSamplesMs": [
-        383.89999985694885,
-        383.60000014305115,
-        383.39999985694885,
-        378.2999999523163,
-        372.89999985694885
+        372.2000000476837,
+        379.30000019073486,
+        389.5,
+        387.40000009536743,
+        376.60000014305115
       ],
-      "medianMs": 383.39999985694885,
-      "p90Ms": 383.89999985694885
+      "medianMs": 379.30000019073486,
+      "p90Ms": 389.5
     }
   },
   "environment": {
@@ -1963,7 +2201,7 @@
   },
   "nodeComparison": {
     "status": "not-provided",
-    "reportPath": "/home/bork/wt2/123/LengYue/frontend/.benchmarks/sgf-load/node-benchmark-browser.json"
+    "reportPath": "/home/bork/wt2/123/LengYue/frontend/.benchmarks/sgf-load/node-benchmark_c2.json"
   },
   "profiling": {
     "available": true,
@@ -1974,104 +2212,97 @@
         "url": null,
         "lineNumber": -1,
         "columnNumber": -1,
-        "hitCount": 479
+        "hitCount": 601
       },
       {
         "functionName": "hydrate",
-        "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+        "url": "http://localhost:5173/src/engine/sgf-loader.ts?t=1798244231256",
         "lineNumber": 218,
         "columnNumber": 16,
-        "hitCount": 330
+        "hitCount": 300
+      },
+      {
+        "functionName": "serializeProperties",
+        "url": "http://localhost:5173/src/engine/sgf-writer.ts",
+        "lineNumber": 4,
+        "columnNumber": 28,
+        "hitCount": 286
+      },
+      {
+        "functionName": "validateMove",
+        "url": "http://localhost:5173/src/engine/rules.ts",
+        "lineNumber": 42,
+        "columnNumber": 28,
+        "hitCount": 280
       },
       {
         "functionName": "(garbage collector)",
         "url": null,
         "lineNumber": -1,
         "columnNumber": -1,
-        "hitCount": 325
+        "hitCount": 242
       },
       {
         "functionName": "serializeProperties",
         "url": "http://localhost:5173/src/engine/sgf-writer.ts",
         "lineNumber": 4,
         "columnNumber": 28,
-        "hitCount": 306
+        "hitCount": 196
       },
       {
         "functionName": "validateMove",
         "url": "http://localhost:5173/src/engine/rules.ts",
         "lineNumber": 42,
         "columnNumber": 28,
-        "hitCount": 272
-      },
-      {
-        "functionName": "serializeProperties",
-        "url": "http://localhost:5173/src/engine/sgf-writer.ts",
-        "lineNumber": 4,
-        "columnNumber": 28,
-        "hitCount": 229
+        "hitCount": 149
       },
       {
         "functionName": "scrollTo",
         "url": null,
         "lineNumber": -1,
         "columnNumber": -1,
-        "hitCount": 144
-      },
-      {
-        "functionName": "hydrate",
-        "url": "http://localhost:5173/src/engine/sgf-loader.ts",
-        "lineNumber": 218,
-        "columnNumber": 16,
-        "hitCount": 128
-      },
-      {
-        "functionName": "validateMove",
-        "url": "http://localhost:5173/src/engine/rules.ts",
-        "lineNumber": 42,
-        "columnNumber": 28,
-        "hitCount": 127
+        "hitCount": 139
       },
       {
         "functionName": "(program)",
         "url": null,
         "lineNumber": -1,
         "columnNumber": -1,
-        "hitCount": 115
+        "hitCount": 130
+      },
+      {
+        "functionName": "hydrate",
+        "url": "http://localhost:5173/src/engine/sgf-loader.ts?t=1798244231256",
+        "lineNumber": 218,
+        "columnNumber": 16,
+        "hitCount": 119
       },
       {
         "functionName": "(anonymous)",
         "url": "http://localhost:5173/src/composables/board/useKnownPositionNodes.ts",
         "lineNumber": 42,
         "columnNumber": 50,
-        "hitCount": 63
+        "hitCount": 72
       },
       {
         "functionName": "getPropertyValue",
         "url": null,
         "lineNumber": -1,
         "columnNumber": -1,
-        "hitCount": 56
+        "hitCount": 62
       },
       {
         "functionName": "(anonymous)",
-        "url": "http://localhost:5173/src/composables/forest/useTreeLayout.ts",
+        "url": "http://localhost:5173/src/composables/forest/useTreeLayout.ts?t=1798244231256",
         "lineNumber": 37,
         "columnNumber": 75,
-        "hitCount": 52
+        "hitCount": 55
       },
       {
-        "functionName": "fnv1a64",
-        "url": "http://localhost:5173/src/engine/sgf-load-witness.ts",
-        "lineNumber": 14,
-        "columnNumber": 16,
-        "hitCount": 52
-      },
-      {
-        "functionName": "serializeActivePath",
-        "url": "http://localhost:5173/src/engine/sgf-writer.ts",
-        "lineNumber": 120,
-        "columnNumber": 35,
+        "functionName": "getChain",
+        "url": "http://localhost:5173/src/engine/rules.ts",
+        "lineNumber": 10,
+        "columnNumber": 17,
         "hitCount": 40
       },
       {
@@ -2082,25 +2313,32 @@
         "hitCount": 38
       },
       {
-        "functionName": "purgeBoardNodeHashes",
-        "url": "http://localhost:5173/src/state/node-position-hashes.ts",
-        "lineNumber": 74,
-        "columnNumber": 36,
-        "hitCount": 36
-      },
-      {
         "functionName": "(anonymous)",
         "url": "http://localhost:5173/src/composables/board/useKnownPositionNodes.ts",
         "lineNumber": 42,
         "columnNumber": 50,
-        "hitCount": 35
+        "hitCount": 37
+      },
+      {
+        "functionName": "serializeActivePath",
+        "url": "http://localhost:5173/src/engine/sgf-writer.ts",
+        "lineNumber": 120,
+        "columnNumber": 35,
+        "hitCount": 36
+      },
+      {
+        "functionName": "purgeBoardThumbnails",
+        "url": "http://localhost:5173/src/composables/cards/thumbnail-render-resources.ts",
+        "lineNumber": 129,
+        "columnNumber": 36,
+        "hitCount": 34
       },
       {
         "functionName": "ownKeys",
         "url": "http://localhost:5173/node_modules/.vite/deps/reactivity.esm-bundler-XrkCbMrH.js?v=3ce52acf",
         "lineNumber": 1174,
         "columnNumber": 8,
-        "hitCount": 35
+        "hitCount": 34
       },
       {
         "functionName": "closeBoard",
@@ -2110,25 +2348,39 @@
         "hitCount": 33
       },
       {
-        "functionName": "purgeBoardThumbnails",
-        "url": "http://localhost:5173/src/composables/cards/thumbnail-render-resources.ts",
-        "lineNumber": 129,
+        "functionName": "purgeBoardNodeHashes",
+        "url": "http://localhost:5173/src/state/node-position-hashes.ts",
+        "lineNumber": 74,
         "columnNumber": 36,
         "hitCount": 33
+      },
+      {
+        "functionName": "getPath",
+        "url": "http://localhost:5173/src/engine/navigator.ts",
+        "lineNumber": 13,
+        "columnNumber": 23,
+        "hitCount": 33
+      },
+      {
+        "functionName": "escapeSgf",
+        "url": "http://localhost:5173/src/engine/sgf-writer.ts",
+        "lineNumber": 1,
+        "columnNumber": 18,
+        "hitCount": 33
+      },
+      {
+        "functionName": "setAttribute",
+        "url": null,
+        "lineNumber": -1,
+        "columnNumber": -1,
+        "hitCount": 32
       },
       {
         "functionName": "ownKeys",
         "url": "http://localhost:5173/node_modules/.vite/deps/reactivity.esm-bundler-XrkCbMrH.js?v=3ce52acf",
         "lineNumber": 1174,
         "columnNumber": 8,
-        "hitCount": 31
-      },
-      {
-        "functionName": "getSgfGraphWitness",
-        "url": "http://localhost:5173/src/engine/sgf-load-witness.ts",
-        "lineNumber": 23,
-        "columnNumber": 34,
-        "hitCount": 31
+        "hitCount": 29
       },
       {
         "functionName": "getPath",
@@ -2142,13 +2394,6 @@
         "url": "http://localhost:5173/src/engine/sgf-writer.ts",
         "lineNumber": 1,
         "columnNumber": 18,
-        "hitCount": 27
-      },
-      {
-        "functionName": "setAttribute",
-        "url": null,
-        "lineNumber": -1,
-        "columnNumber": -1,
         "hitCount": 26
       },
       {
@@ -2156,21 +2401,14 @@
         "url": "http://localhost:5173/node_modules/.vite/deps/reactivity.esm-bundler-XrkCbMrH.js?v=3ce52acf",
         "lineNumber": 1388,
         "columnNumber": 29,
-        "hitCount": 26
+        "hitCount": 25
       },
       {
-        "functionName": "exports.tokenizeIter",
-        "url": "http://localhost:5173/node_modules/.vite/deps/@sabaki_sgf.js?v=3ce52acf",
-        "lineNumber": 94379,
+        "functionName": "getSgfGraphWitness",
+        "url": "http://localhost:5173/src/engine/sgf-load-witness.ts",
+        "lineNumber": 23,
         "columnNumber": 34,
-        "hitCount": 24
-      },
-      {
-        "functionName": "getChain",
-        "url": "http://localhost:5173/src/engine/rules.ts",
-        "lineNumber": 10,
-        "columnNumber": 17,
-        "hitCount": 23
+        "hitCount": 25
       },
       {
         "functionName": "createReactiveObject",
@@ -2186,98 +2424,49 @@
         "url": null,
         "lineNumber": -1,
         "columnNumber": -1,
-        "sampledBytes": 589864
+        "sampledBytes": 1196104
       },
       {
         "functionName": "createBaseVNode",
         "url": "http://localhost:5173/node_modules/.vite/deps/vue.js?v=3ce52acf",
         "lineNumber": 5066,
         "columnNumber": 24,
-        "sampledBytes": 115200
+        "sampledBytes": 82200
       },
       {
-        "functionName": "validateMove",
-        "url": "http://localhost:5173/src/engine/rules.ts",
-        "lineNumber": 42,
-        "columnNumber": 28,
-        "sampledBytes": 103464
+        "functionName": "(anonymous)",
+        "url": "http://localhost:5173/src/composables/perf/sgfLoadScenario.ts?t=1798244231256",
+        "lineNumber": 153,
+        "columnNumber": 52,
+        "sampledBytes": 60788
       },
       {
-        "functionName": "patch",
-        "url": "http://localhost:5173/node_modules/.vite/deps/vue.js?v=3ce52acf",
-        "lineNumber": 3807,
-        "columnNumber": 15,
-        "sampledBytes": 69988
-      },
-      {
-        "functionName": "orderOf",
-        "url": "http://localhost:5173/src/store/teardown-registry.ts",
-        "lineNumber": 19,
-        "columnNumber": 16,
-        "sampledBytes": 62556
-      },
-      {
-        "functionName": "next",
+        "functionName": "values",
         "url": null,
         "lineNumber": -1,
         "columnNumber": -1,
-        "sampledBytes": 56928
+        "sampledBytes": 40016
       },
       {
         "functionName": "get",
         "url": "http://localhost:5173/node_modules/.vite/deps/reactivity.esm-bundler-XrkCbMrH.js?v=3ce52acf",
         "lineNumber": 1103,
         "columnNumber": 4,
-        "sampledBytes": 55216
-      },
-      {
-        "functionName": "(anonymous)",
-        "url": "http://localhost:5173/src/engine/sgf-loader.ts",
-        "lineNumber": 87,
-        "columnNumber": 35,
-        "sampledBytes": 52376
+        "sampledBytes": 37204
       },
       {
         "functionName": "patchProp",
         "url": "http://localhost:5173/node_modules/.vite/deps/vue.js?v=3ce52acf",
         "lineNumber": 6460,
         "columnNumber": 16,
-        "sampledBytes": 50584
-      },
-      {
-        "functionName": "forEach",
-        "url": null,
-        "lineNumber": -1,
-        "columnNumber": -1,
-        "sampledBytes": 34472
-      },
-      {
-        "functionName": "add",
-        "url": null,
-        "lineNumber": -1,
-        "columnNumber": -1,
-        "sampledBytes": 33060
-      },
-      {
-        "functionName": "computed",
-        "url": "http://localhost:5173/node_modules/.vite/deps/reactivity.esm-bundler-XrkCbMrH.js?v=3ce52acf",
-        "lineNumber": 1655,
-        "columnNumber": 17,
-        "sampledBytes": 32864
+        "sampledBytes": 34176
       },
       {
         "functionName": "(anonymous)",
-        "url": "http://localhost:5173/src/components/tree/TreeWidget.vue",
-        "lineNumber": 419,
+        "url": "http://localhost:5173/src/components/tree/TreeWidget.vue?t=1798244231256",
+        "lineNumber": 654,
         "columnNumber": 34,
-        "sampledBytes": 32860
-      },
-      {
-        "functionName": "(anonymous)",
-        "url": "http://localhost:5173/src/composables/perf/sgfLoadScenario.ts",
-        "lineNumber": 151,
-        "columnNumber": 52,
-        "sampledBytes": 27392
+        "sampledBytes": 32832
       },
       {
         "functionName": "invalidateNodeSnapshots",
@@ -2287,109 +2476,158 @@
         "sampledBytes": 21248
       },
       {
-        "functionName": "(anonymous)",
-        "url": null,
-        "lineNumber": -1,
-        "columnNumber": -1,
-        "sampledBytes": 19456
-      },
-      {
-        "functionName": "unmountComponent",
+        "functionName": "patch",
         "url": "http://localhost:5173/node_modules/.vite/deps/vue.js?v=3ce52acf",
-        "lineNumber": 4454,
-        "columnNumber": 26,
-        "sampledBytes": 17632
+        "lineNumber": 3807,
+        "columnNumber": 15,
+        "sampledBytes": 20480
       },
       {
-        "functionName": "hasUsedHeapSize",
-        "url": "http://localhost:5173/src/composables/perf/sgfLoadScenario.ts",
-        "lineNumber": 14,
-        "columnNumber": 24,
+        "functionName": "toPixels",
+        "url": "http://localhost:5173/src/components/tree/TreeWidget.vue?t=1798244231256",
+        "lineNumber": 333,
+        "columnNumber": 19,
         "sampledBytes": 17496
       },
       {
-        "functionName": "fnv1a64",
-        "url": "http://localhost:5173/src/engine/sgf-load-witness.ts",
-        "lineNumber": 14,
-        "columnNumber": 16,
-        "sampledBytes": 16848
-      },
-      {
-        "functionName": "innerSerialize",
-        "url": null,
-        "lineNumber": 220,
-        "columnNumber": 23,
-        "sampledBytes": 16800
-      },
-      {
-        "functionName": "(V8 API)",
+        "functionName": "add",
         "url": null,
         "lineNumber": -1,
         "columnNumber": -1,
-        "sampledBytes": 16644
-      },
-      {
-        "functionName": "run",
-        "url": "http://localhost:5173/src/state/node-position-hashes.ts",
-        "lineNumber": 101,
-        "columnNumber": 6,
-        "sampledBytes": 16592
-      },
-      {
-        "functionName": "runOne",
-        "url": "http://localhost:5173/src/composables/perf/sgfLoadScenario.ts",
-        "lineNumber": 142,
-        "columnNumber": 21,
-        "sampledBytes": 16536
-      },
-      {
-        "functionName": "usePvAnimation",
-        "url": "http://localhost:5173/src/composables/board/use-pv-animation.ts",
-        "lineNumber": 88,
-        "columnNumber": 30,
-        "sampledBytes": 16520
-      },
-      {
-        "functionName": "watch.immediate",
-        "url": "http://localhost:5173/src/composables/auth-app/useAppBootstrap.ts",
-        "lineNumber": 387,
-        "columnNumber": 25,
-        "sampledBytes": 16512
-      },
-      {
-        "functionName": "queueEffectWithSuspense",
-        "url": "http://localhost:5173/node_modules/.vite/deps/vue.js?v=3ce52acf",
-        "lineNumber": 4981,
-        "columnNumber": 32,
-        "sampledBytes": 16432
-      },
-      {
-        "functionName": "exports.parseTokens",
-        "url": "http://localhost:5173/node_modules/.vite/deps/@sabaki_sgf.js?v=3ce52acf",
-        "lineNumber": 94577,
-        "columnNumber": 31,
-        "sampledBytes": 16416
-      },
-      {
-        "functionName": "_sfc_render",
-        "url": "http://localhost:5173/src/components/board/StatusBar.vue",
-        "lineNumber": 356,
-        "columnNumber": 20,
-        "sampledBytes": 16412
-      },
-      {
-        "functionName": "track",
-        "url": "http://localhost:5173/node_modules/.vite/deps/reactivity.esm-bundler-XrkCbMrH.js?v=3ce52acf",
-        "lineNumber": 823,
-        "columnNumber": 14,
-        "sampledBytes": 16412
+        "sampledBytes": 17472
       },
       {
         "functionName": "(anonymous)",
-        "url": "http://localhost:5173/src/engine/sgf-loader.ts",
-        "lineNumber": 135,
-        "columnNumber": 55,
+        "url": null,
+        "lineNumber": -1,
+        "columnNumber": -1,
+        "sampledBytes": 17120
+      },
+      {
+        "functionName": "runSgfLoadBrowserBenchmark",
+        "url": "http://localhost:5173/src/composables/perf/sgfLoadScenario.ts?t=1798244231256",
+        "lineNumber": 223,
+        "columnNumber": 48,
+        "sampledBytes": 16856
+      },
+      {
+        "functionName": "renderList",
+        "url": "http://localhost:5173/node_modules/.vite/deps/vue.js?v=3ce52acf",
+        "lineNumber": 2330,
+        "columnNumber": 19,
+        "sampledBytes": 16640
+      },
+      {
+        "functionName": "runOne",
+        "url": "http://localhost:5173/src/composables/perf/sgfLoadScenario.ts?t=1798244231256",
+        "lineNumber": 144,
+        "columnNumber": 21,
+        "sampledBytes": 16632
+      },
+      {
+        "functionName": "createSetupContext",
+        "url": "http://localhost:5173/node_modules/.vite/deps/vue.js?v=3ce52acf",
+        "lineNumber": 5531,
+        "columnNumber": 27,
+        "sampledBytes": 16576
+      },
+      {
+        "functionName": "ensureVisible",
+        "url": "http://localhost:5173/src/composables/forest/useTreeExpansion.ts",
+        "lineNumber": 85,
+        "columnNumber": 23,
+        "sampledBytes": 16560
+      },
+      {
+        "functionName": "reportFor",
+        "url": "http://localhost:5173/src/composables/perf/sgfLoadScenario.ts?t=1798244231256",
+        "lineNumber": 111,
+        "columnNumber": 10,
+        "sampledBytes": 16500
+      },
+      {
+        "functionName": "join",
+        "url": null,
+        "lineNumber": -1,
+        "columnNumber": -1,
+        "sampledBytes": 16464
+      },
+      {
+        "functionName": "computed",
+        "url": "http://localhost:5173/node_modules/.vite/deps/reactivity.esm-bundler-XrkCbMrH.js?v=3ce52acf",
+        "lineNumber": 1655,
+        "columnNumber": 17,
+        "sampledBytes": 16448
+      },
+      {
+        "functionName": "_parseTokens",
+        "url": "http://localhost:5173/node_modules/.vite/deps/@sabaki_sgf.js?v=3ce52acf",
+        "lineNumber": 94517,
+        "columnNumber": 22,
+        "sampledBytes": 16416
+      },
+      {
+        "functionName": "exports.tokenizeIter",
+        "url": "http://localhost:5173/node_modules/.vite/deps/@sabaki_sgf.js?v=3ce52acf",
+        "lineNumber": 94379,
+        "columnNumber": 34,
+        "sampledBytes": 16416
+      },
+      {
+        "functionName": "processSetup",
+        "url": "http://localhost:5173/src/engine/sgf-loader.ts?t=1798244231256",
+        "lineNumber": 224,
+        "columnNumber": 22,
+        "sampledBytes": 16416
+      },
+      {
+        "functionName": "(anonymous)",
+        "url": "http://localhost:5173/src/composables/forest/useTreeLayout.ts?t=1798244231256",
+        "lineNumber": 30,
+        "columnNumber": 13,
+        "sampledBytes": 16416
+      },
+      {
+        "functionName": "is",
+        "url": null,
+        "lineNumber": -1,
+        "columnNumber": -1,
         "sampledBytes": 16408
+      },
+      {
+        "functionName": "(anonymous)",
+        "url": "http://localhost:5173/src/components/board/BoardDisplay.vue",
+        "lineNumber": 549,
+        "columnNumber": 52,
+        "sampledBytes": 16400
+      },
+      {
+        "functionName": "deriveBoardAnalysisViewContext",
+        "url": "http://localhost:5173/src/state/analysis-config.ts",
+        "lineNumber": 329,
+        "columnNumber": 46,
+        "sampledBytes": 16400
+      },
+      {
+        "functionName": "exports.unescapeString",
+        "url": "http://localhost:5173/node_modules/.vite/deps/@sabaki_sgf.js?v=3ce52acf",
+        "lineNumber": 94294,
+        "columnNumber": 34,
+        "sampledBytes": 16392
+      },
+      {
+        "functionName": "purgeNodes",
+        "url": "http://localhost:5173/src/state/analysis-ledger.ts",
+        "lineNumber": 381,
+        "columnNumber": 11,
+        "sampledBytes": 16388
+      },
+      {
+        "functionName": "(root)",
+        "url": null,
+        "lineNumber": -1,
+        "columnNumber": -1,
+        "sampledBytes": 0
       }
     ]
   },
@@ -2405,34 +2643,198 @@
       {
         "method": "POST",
         "pathname": "/auth/register"
+      }
+    ],
+    "locallyFulfilledRequests": [
+      {
+        "method": "GET",
+        "pathname": "/stats/tags",
+        "status": 200,
+        "reason": "empty tag dictionary for isolated benchmark bootstrap"
+      },
+      {
+        "method": "POST",
+        "pathname": "/positions/hash-batch",
+        "status": 200,
+        "itemCount": 1,
+        "reason": "deterministic local hash-batch response; no backend request"
+      },
+      {
+        "method": "POST",
+        "pathname": "/positions/hash-batch",
+        "status": 200,
+        "itemCount": 200,
+        "reason": "deterministic local hash-batch response; no backend request"
+      },
+      {
+        "method": "POST",
+        "pathname": "/positions/hash-batch",
+        "status": 200,
+        "itemCount": 102,
+        "reason": "deterministic local hash-batch response; no backend request"
       },
       {
         "method": "DELETE",
-        "pathname": "/analysis-bundles/177fbf28-3e3c-4391-b0fd-673865e8b894"
+        "pathname": "/analysis-bundles/b11bf915-797e-43ff-9f94-793b9a1549b1",
+        "status": 204,
+        "reason": "local synthetic-board teardown; no backend DELETE"
+      },
+      {
+        "method": "POST",
+        "pathname": "/positions/hash-batch",
+        "status": 200,
+        "itemCount": 200,
+        "reason": "deterministic local hash-batch response; no backend request"
+      },
+      {
+        "method": "POST",
+        "pathname": "/positions/hash-batch",
+        "status": 200,
+        "itemCount": 102,
+        "reason": "deterministic local hash-batch response; no backend request"
       },
       {
         "method": "DELETE",
-        "pathname": "/analysis-bundles/c2a0c4d1-f7ca-4538-bc97-47620f54b89c"
+        "pathname": "/analysis-bundles/816a51dd-7218-47a2-adf3-ee77f941713c",
+        "status": 204,
+        "reason": "local synthetic-board teardown; no backend DELETE"
+      },
+      {
+        "method": "POST",
+        "pathname": "/positions/hash-batch",
+        "status": 200,
+        "itemCount": 200,
+        "reason": "deterministic local hash-batch response; no backend request"
+      },
+      {
+        "method": "POST",
+        "pathname": "/positions/hash-batch",
+        "status": 200,
+        "itemCount": 102,
+        "reason": "deterministic local hash-batch response; no backend request"
       },
       {
         "method": "DELETE",
-        "pathname": "/analysis-bundles/27b55e0a-a7d8-4628-8825-c123ca6225d2"
+        "pathname": "/analysis-bundles/75585965-f350-4032-bd19-4faa8ae9578b",
+        "status": 204,
+        "reason": "local synthetic-board teardown; no backend DELETE"
+      },
+      {
+        "method": "POST",
+        "pathname": "/positions/hash-batch",
+        "status": 200,
+        "itemCount": 200,
+        "reason": "deterministic local hash-batch response; no backend request"
+      },
+      {
+        "method": "POST",
+        "pathname": "/positions/hash-batch",
+        "status": 200,
+        "itemCount": 102,
+        "reason": "deterministic local hash-batch response; no backend request"
       },
       {
         "method": "DELETE",
-        "pathname": "/analysis-bundles/5e773ca5-d7fb-4e05-b322-6f82a2bc6db5"
+        "pathname": "/analysis-bundles/dbb42643-2d35-4548-88b6-7a7b798b2feb",
+        "status": 204,
+        "reason": "local synthetic-board teardown; no backend DELETE"
+      },
+      {
+        "method": "POST",
+        "pathname": "/positions/hash-batch",
+        "status": 200,
+        "itemCount": 200,
+        "reason": "deterministic local hash-batch response; no backend request"
+      },
+      {
+        "method": "POST",
+        "pathname": "/positions/hash-batch",
+        "status": 200,
+        "itemCount": 102,
+        "reason": "deterministic local hash-batch response; no backend request"
       },
       {
         "method": "DELETE",
-        "pathname": "/analysis-bundles/f8013f70-7dd1-44e0-8f21-746c76ba82a5"
+        "pathname": "/analysis-bundles/6ee35e2d-ef1f-4993-91c7-4fd50f158483",
+        "status": 204,
+        "reason": "local synthetic-board teardown; no backend DELETE"
+      },
+      {
+        "method": "POST",
+        "pathname": "/positions/hash-batch",
+        "status": 200,
+        "itemCount": 200,
+        "reason": "deterministic local hash-batch response; no backend request"
+      },
+      {
+        "method": "POST",
+        "pathname": "/positions/hash-batch",
+        "status": 200,
+        "itemCount": 102,
+        "reason": "deterministic local hash-batch response; no backend request"
       },
       {
         "method": "DELETE",
-        "pathname": "/analysis-bundles/3932c7f5-5608-43f3-83f1-f549ab6de874"
+        "pathname": "/analysis-bundles/15c82887-fe3c-4f82-9977-a748215c8ef6",
+        "status": 204,
+        "reason": "local synthetic-board teardown; no backend DELETE"
+      },
+      {
+        "method": "POST",
+        "pathname": "/positions/hash-batch",
+        "status": 200,
+        "itemCount": 200,
+        "reason": "deterministic local hash-batch response; no backend request"
+      },
+      {
+        "method": "POST",
+        "pathname": "/positions/hash-batch",
+        "status": 200,
+        "itemCount": 102,
+        "reason": "deterministic local hash-batch response; no backend request"
       },
       {
         "method": "DELETE",
-        "pathname": "/analysis-bundles/25d08531-971f-4893-b76c-c31ca2d9be4a"
+        "pathname": "/analysis-bundles/6790c833-111a-4e92-9134-2151d71d6d10",
+        "status": 204,
+        "reason": "local synthetic-board teardown; no backend DELETE"
+      }
+    ],
+    "browserConsoleDiagnostics": [
+      {
+        "kind": "console-error",
+        "text": "Failed to load resource: net::ERR_BLOCKED_BY_CLIENT.Inspector",
+        "url": "http://192.168.122.68:8764/auth/token",
+        "lineNumber": 0,
+        "columnNumber": 0
+      },
+      {
+        "kind": "console-error",
+        "text": "[API] Network error on POST /auth/token: Failed to fetch TypeError: Failed to fetch\n    at ApiClient.request (http://localhost:5173/src/services/api-client.ts:163:21)\n    at ApiClient.login (http://localhost:5173/src/services/api-client.ts:251:26)\n    at ApiClient.ensureAuthenticated (http://localhost:5173/src/services/api-client.ts:346:15)\n    at Object.tryAutoLogin (http://localhost:5173/src/composables/auth-app/useAuth.ts:230:13)\n    at Object.authenticate (http://localhost:5173/src/composables/auth-app/useAppBootstrap.ts?t=1798244231256:69:28)\n    at Object.start (http://localhost:5173/src/composables/auth-app/app-bootstrap-lifecycle.ts:21:16)\n    at http://localhost:5173/src/composables/auth-app/useAppBootstrap.ts?t=1798244231256:405:37\n    at http://localhost:5173/node_modules/.vite/deps/vue.js?v=3ce52acf:2283:87\n    at callWithErrorHandling (http://localhost:5173/node_modules/.vite/deps/vue.js?v=3ce52acf:173:17)\n    at callWithAsyncErrorHandling (http://localhost:5173/node_modules/.vite/deps/vue.js?v=3ce52acf:180:15)",
+        "url": "http://localhost:5173/src/services/api-client.ts",
+        "lineNumber": 173,
+        "columnNumber": 11
+      },
+      {
+        "kind": "console-error",
+        "text": "Failed to load resource: net::ERR_BLOCKED_BY_CLIENT.Inspector",
+        "url": "http://192.168.122.68:8764/auth/register",
+        "lineNumber": 0,
+        "columnNumber": 0
+      },
+      {
+        "kind": "console-error",
+        "text": "[API] Network error on POST /auth/register: Failed to fetch TypeError: Failed to fetch\n    at ApiClient.request (http://localhost:5173/src/services/api-client.ts:163:21)\n    at ApiClient.register (http://localhost:5173/src/services/api-client.ts:262:14)\n    at ApiClient.ensureAuthenticated (http://localhost:5173/src/services/api-client.ts:349:16)\n    at async Object.tryAutoLogin (http://localhost:5173/src/composables/auth-app/useAuth.ts:230:3)\n    at async Object.start (http://localhost:5173/src/composables/auth-app/app-bootstrap-lifecycle.ts:21:4)",
+        "url": "http://localhost:5173/src/services/api-client.ts",
+        "lineNumber": 173,
+        "columnNumber": 11
+      },
+      {
+        "kind": "console-error",
+        "text": "[API] Fatal: Could not ensure local_user authentication. TypeError: Failed to fetch\n    at ApiClient.request (http://localhost:5173/src/services/api-client.ts:163:21)\n    at ApiClient.register (http://localhost:5173/src/services/api-client.ts:262:14)\n    at ApiClient.ensureAuthenticated (http://localhost:5173/src/services/api-client.ts:349:16)\n    at async Object.tryAutoLogin (http://localhost:5173/src/composables/auth-app/useAuth.ts:230:3)\n    at async Object.start (http://localhost:5173/src/composables/auth-app/app-bootstrap-lifecycle.ts:21:4)",
+        "url": "http://localhost:5173/src/services/api-client.ts",
+        "lineNumber": 351,
+        "columnNumber": 12
       }
     ],
     "hashBatchRequests": "satisfied locally by deterministic stub; no backend request was sent"
