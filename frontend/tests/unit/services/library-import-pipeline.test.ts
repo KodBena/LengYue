@@ -54,7 +54,6 @@ function budget(overrides: Partial<LibraryImportBudget> = {}): LibraryImportBudg
 
 describe('importLibrarySources', () => {
   it('batches by both file count and source bytes, then reduces outcomes', async () => {
-    const transportBatches: readonly LibraryImportInput[][] = [];
     const batches: LibraryImportInput[][] = [];
     const transport = {
       async sendBatch(
@@ -73,8 +72,6 @@ describe('importLibrarySources', () => {
         return batch.map((_, index) => created(batches.length * 10 + index));
       },
     };
-    void transportBatches;
-
     const result = await importLibrarySources(
       [
         source('a.sgf', 3),
@@ -87,13 +84,13 @@ describe('importLibrarySources', () => {
       budget({ maxFilesPerBatch: 3, maxSourceBytesPerBatch: 4 }),
     );
 
-    expect(batches.map(batch => batch.length)).toEqual([1, 1, 1, 1]);
+    expect(batches.map(batch => batch.length)).toEqual([1, 1, 2]);
     expect(result.totalFiles).toBe(4);
     expect(result.filesRead).toBe(4);
     expect(result.filesCompleted).toBe(4);
     expect(result.counts).toEqual({ created: 4, deduplicated: 0, errored: 0 });
-    expect(result.metrics.peakBatchSourceBytes).toBe(3);
-    expect(result.metrics.peakBatchFiles).toBe(1);
+    expect(result.metrics.peakBatchSourceBytes).toBe(4);
+    expect(result.metrics.peakBatchFiles).toBe(2);
     expect(result.metrics.peakRequestBodyBytes).toBeGreaterThan(0);
   });
 

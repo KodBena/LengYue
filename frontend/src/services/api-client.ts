@@ -41,6 +41,39 @@ export class ApiError extends Error {
   }
 }
 
+const SERIALIZED_JSON_BODY = Symbol('serialized-json-body');
+
+interface SerializedJsonBody {
+  readonly [SERIALIZED_JSON_BODY]: string;
+}
+
+function isSerializedJsonBody(value: unknown): value is SerializedJsonBody {
+  return typeof value === 'object' &&
+    value !== null &&
+    SERIALIZED_JSON_BODY in value &&
+    typeof value[SERIALIZED_JSON_BODY] === 'string';
+}
+
+// Counts UTF-8 bytes without allocating a second body-sized Uint8Array.
+function utf8ByteLength(value: string): number {
+  let bytes = 0;
+  for (let index = 0; index < value.length; index += 1) {
+    const code = value.charCodeAt(index);
+    if (code <= 0x7f) bytes += 1;
+    else if (code <= 0x7ff) bytes += 2;
+    else if (code >= 0xd800 && code <= 0xdbff) {
+      const next = value.charCodeAt(index + 1);
+      if (next >= 0xdc00 && next <= 0xdfff) {
+        bytes += 4;
+        index += 1;
+      } else {
+        bytes += 3;
+      }
+    } else bytes += 3;
+  }
+  return bytes;
+}
+
 const TOKEN_KEY = 'auth_token';
 const USER_KEY = 'auth_username';
 
@@ -150,6 +183,42 @@ export class ApiClient {
    *     simply isn't there. The route's spec says "404 means no
    *     experiment"; treating that as an error is the bug.
    */
+  /**
+   * Serializes a JSON request body once, enforces its exact UTF-8 byte
+   * budget before fetch, and passes the same serialized string through
+   * the normal request path (including the identity-honest 401 retry).
+   * This is a client-side construction ceiling, not a server pre-decode
+   * request-body guarantee.
+   */
+  public async requestJson<T>(
+    method: string,
+    path: string,
+    body: unknown,
+    maxBodyBytes: number,
+    onSerializedBodyBytes?: (byteLength: number) => void,
+    options?: { silentStatuses?: readonly number[] },
+  ): Promise<T> {
+    if (!Number.isSafeInteger(maxBodyBytes) || maxBodyBytes <= 0) {
+      throw new RangeError('maxBodyBytes must be a positive safe integer.');
+    }
+    const serialized = JSON.stringify(body);
+    if (typeof serialized !== 'string') {
+      throw new TypeError('JSON request body did not serialize to a string.');
+    }
+    const byteLength = utf8ByteLength(serialized);
+    onSerializedBodyBytes?.(byteLength);
+    if (byteLength > maxBodyBytes) {
+      throw new RangeError(
+        'Serialized JSON request exceeds its byte budget: ' +
+          byteLength + ' > ' + maxBodyBytes + '.',
+      );
+    }
+    const serializedBody: SerializedJsonBody = {
+      [SERIALIZED_JSON_BODY]: serialized,
+    };
+    return this.request<T>(method, path, serializedBody, options);
+  }
+
   public async request<T>(
     method: string,
     path: string,
@@ -162,7 +231,10 @@ export class ApiClient {
         headers['Authorization'] = `Bearer ${this.token}`;
       }
       const payload: RequestInit = { method, headers };
-      if (body && !(body instanceof URLSearchParams)) {
+      if (isSerializedJsonBody(body)) {
+        headers['Content-Type'] = 'application/json';
+        payload.body = body[SERIALIZED_JSON_BODY];
+      } else if (body && !(body instanceof URLSearchParams)) {
         headers['Content-Type'] = 'application/json';
         payload.body = JSON.stringify(body);
       } else if (body instanceof URLSearchParams) {

@@ -137,6 +137,17 @@ function* planBatches(
     assertSourceContract(source);
 
     if (source.sizeBytes > budget.maxSourceBytesPerBatch) {
+      if (current.length > 0) {
+        yield {
+          kind: 'batch',
+          sources: current,
+          sourceBytes: currentSourceBytes,
+          estimatedRequestBytes: currentRequestBytes,
+        };
+        current = [];
+        currentSourceBytes = 0;
+        currentRequestBytes = requestEnvelopeBytes();
+      }
       yield {
         kind: 'rejected',
         source,
@@ -148,6 +159,17 @@ function* planBatches(
 
     const itemBytes = estimateItemRequestBytes(source);
     if (requestEnvelopeBytes() + itemBytes > budget.maxRequestBodyBytes) {
+      if (current.length > 0) {
+        yield {
+          kind: 'batch',
+          sources: current,
+          sourceBytes: currentSourceBytes,
+          estimatedRequestBytes: currentRequestBytes,
+        };
+        current = [];
+        currentSourceBytes = 0;
+        currentRequestBytes = requestEnvelopeBytes();
+      }
       yield {
         kind: 'rejected',
         source,
@@ -295,7 +317,6 @@ export async function importLibrarySources(
 
     const inputs: Array<LibraryImportInput | undefined> = new Array(batch.length);
     const readFailures: Array<LibraryImportOutcome | undefined> = new Array(batch.length);
-    const successfulIndexes: number[] = [];
     let cursor = 0;
     let activeReads = 0;
     let batchRawStringBytes = 0;
@@ -311,7 +332,6 @@ export async function importLibrarySources(
         metrics.peakConcurrentReads = Math.max(metrics.peakConcurrentReads, activeReads);
         try {
           const content = await source.readContent();
-          filesRead += 1;
           if (typeof content !== 'string') {
             throw new TypeError('File reader did not return text.');
           }
@@ -324,21 +344,18 @@ export async function importLibrarySources(
               'File content length exceeds its declared source byte length.',
             );
           }
+          filesRead += 1;
           batchRawStringBytes += content.length * 2;
           inputs[index] = {
             rawContent: content,
             sourcePath: source.sourcePath,
           };
-          successfulIndexes.push(index);
         } catch (error) {
           readFailures[index] = {
             status: 'errored',
             error: errorToMessage(error),
           };
         } finally {
-          if (inputs[index] === undefined && readFailures[index] === undefined) {
-            filesRead += 1;
-          }
           activeReads -= 1;
         }
       }
@@ -352,12 +369,9 @@ export async function importLibrarySources(
     );
 
     const successfulInputs: LibraryImportInput[] = [];
-    for (const index of successfulIndexes) {
+    for (let index = 0; index < batch.length; index += 1) {
       const input = inputs[index];
-      if (input === undefined) {
-        throw new Error('Library import read worker lost a successful input.');
-      }
-      successfulInputs.push(input);
+      if (input !== undefined) successfulInputs.push(input);
     }
 
     if (successfulInputs.length === 0) {
