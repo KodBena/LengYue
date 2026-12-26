@@ -780,6 +780,20 @@ export function closeBoard(boardId: BoardId): void {
   // before-splice invariant; a closed/missing board yields an empty
   // array, a no-op purge.
   const board = store.boards.find(b => b.id === boardId);
+  // A transient benchmark board must not become the workspace's only
+  // remaining board if the user closes the last durable tab during a run.
+  // Seed the ordinary blank-board fallback before removing that durable tab;
+  // addBoard defers selecting it while the benchmark lease is held.
+  if (
+    board !== undefined &&
+    ephemeralBoardIds.size > 0 &&
+    !ephemeralBoardIds.has(boardId) &&
+    !store.boards.some(candidate =>
+      candidate.id !== boardId && !ephemeralBoardIds.has(candidate.id),
+    )
+  ) {
+    addBoard(createInitialBoard());
+  }
   // `board.nodes` is a Record<NodeId, …>, so its keys are NodeIds —
   // re-brand the Object.keys string[] widening (matches the cast the
   // old purgeBoard carried internally).

@@ -330,6 +330,12 @@ but it is important to distinguish runtime gating from bundle exclusion:
   have previously remained in the production JS bundle despite this gate;
   the new #734 controls share that existing component and are subject to the
   same limitation.
+- `src/store/index.ts` owns the ephemeral-board registry and active-board
+  lease used by the #734 workloads. The ordinary persistence projection takes
+  a fast path when no ephemeral board exists; while a fixture is registered,
+  it filters that fixture from the serialized workspace even if a save fires
+  or the page reloads before scenario teardown. The #734 loader opts into this
+  ownership explicitly; ordinary `loadSgfFile` callers remain persistent.
 - `keyboardTreeInteraction.ts` performs no benchmark work at module load.
   Keyboard synthesis, fixture acquisition, tree expansion, performance marks,
   and DOM inspection happen only when one of the registered scenarios is

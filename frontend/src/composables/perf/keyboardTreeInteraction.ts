@@ -626,6 +626,7 @@ async function runExpansionCycles(
     const expandedDom = readDomWitness(svg, calibration);
     assertDomWitness('expanded', expandedDom, expandedWitness);
 
+    assertActiveBenchmarkBoard(board, `tree expansion cycle ${cycle} collapse`);
     const collapsed = await clickAndMeasure(ctx, target, false);
     const collapsedDom = readDomWitness(svg, calibration);
     assertDomWitness('collapsed', collapsedDom, collapsedWitness);
