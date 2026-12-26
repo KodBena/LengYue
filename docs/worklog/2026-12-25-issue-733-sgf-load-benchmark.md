@@ -309,3 +309,34 @@ report contract. Both producers now use the shared
 Node report with an older schema is rejected before Chromium starts. Historical
 version-1 captures remain preserved as evidence but are not accepted as current
 cross-runtime comparison inputs.
+
+
+## 2026-12-26 — Compact NodeId serialization without weakening identity
+
+The #738 review measured a 251-node saved game at 68.6 KB before the
+session-wide allocator change and 102.6 KB after it. NodeIds are repeated in
+the serialized node map keys, parent/child references, and board cursor/root
+references, so a textual expansion is multiplied across a saved graph.
+
+- **Type/discipline:** a NodeId remains an opaque identity minted only by the
+  session-wide allocator. The allocator keeps the complete UUIDv4 value
+  (122 random bits in its 128-bit representation) and the shared monotonic
+  ordinal. The UUID's numeric value is losslessly encoded in 25 base-36
+  characters, and the diagnostic `root`/`node` marker is shortened to `r`/`n`.
+  This saves 14 characters per occurrence relative to the 36-character UUID
+  plus five-character kind prefix. It does not reduce the namespace, return to
+  per-node random IDs, or make the former short-ID scheme representable.
+- **Operational lapse:** the collision-resistance repair was validated against
+  10k allocations and the 9k-node graph, but its effect on serialized workspace
+  size was not measured before landing. The review supplied the first
+  representative workspace-size comparison.
+- The former five-character random identifiers are deliberately not revived:
+  the maintainer reports that collisions were common in practical use, and
+  the 9k-node fixture made the identity-overwrite class directly observable.
+  A shorter *encoding* of the existing session namespace is a different
+  operation from a shorter random namespace.
+- Regression coverage pins the compact format shape and continues to exercise
+  10,000 allocations across boards and allocator calls. The actual serialized
+  workspace-size delta should be re-measured against the same 251-node saved
+  game; the 14-character-per-reference reduction is the deterministic format
+  change, not a claim that the full 34 KB increase has been eliminated.
