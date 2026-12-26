@@ -15,13 +15,28 @@
  */
 
 /**
- * @param {{ head?: { callFrame?: { functionName?: string; url?: string; lineNumber?: number; columnNumber?: number }; selfSize?: number; children?: unknown[] } } | null | undefined} profile
+ * @typedef {{
+ *   callFrame?: {
+ *     functionName?: string;
+ *     url?: string;
+ *     lineNumber?: number;
+ *     columnNumber?: number;
+ *   };
+ *   selfSize?: number;
+ *   children?: AllocationProfileNode[];
+ * }} AllocationProfileNode
+ */
+
+/**
+ * @param {{ head?: AllocationProfileNode } | null | undefined} profile
  * @returns {{ sampledBytes: number; hotFrames: AllocationFrame[] }}
  */
 export function summarizeAllocationProfile(profile) {
   if (!profile?.head) return { sampledBytes: 0, hotFrames: [] };
 
+  /** @type {Map<string, AllocationFrame>} */
   const totals = new Map();
+  /** @type {AllocationProfileNode[]} */
   const stack = [profile.head];
   while (stack.length > 0) {
     const node = stack.pop();
