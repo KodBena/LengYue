@@ -203,7 +203,7 @@ export async function importLibrarySources(
         }
         // Progress-subscriber failures are not file-read failures. Keep the
         // notification outside the read boundary so they propagate loudly.
-        if (readCompleted) {
+        if (readCompleted && !progressSubscriberFailed) {
           try {
             publish('reading');
           } catch (error) {

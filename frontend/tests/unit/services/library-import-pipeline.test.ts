@@ -333,22 +333,36 @@ describe('importLibrarySources', () => {
 
   it('propagates progress-subscriber failures and stops admitting later reads', async () => {
     const subscriberFailure = new Error('progress subscriber failed');
-    const laterRead = vi.fn(async () => 'later');
+    let notifyFirstRead!: () => void;
+    let finishInFlightRead!: (content: string) => void;
+    const firstReadPublished = new Promise<void>(resolve => { notifyFirstRead = resolve; });
+    const inFlightContent = new Promise<string>(resolve => { finishInFlightRead = resolve; });
+    const inFlightRead = vi.fn(() => inFlightContent);
+    const laterRead = vi.fn(async () => 'never');
     const sendBatch = vi.fn(async (inputs: readonly LibraryImportInput[]) =>
       inputs.map((_, index) => created(index)),
     );
-
-    await expect(importLibrarySources(
-      [source('first.sgf', 1), source('later.sgf', 5, laterRead)],
+    const run = importLibrarySources(
+      [
+        source('first.sgf', 1),
+        source('in-flight.sgf', 5, inFlightRead),
+        source('later.sgf', 4, laterRead),
+      ],
       { sendBatch },
       event => {
         if (event.stage === 'reading' && event.filesRead === 1) {
+          notifyFirstRead();
           throw subscriberFailure;
         }
       },
-      budget({ maxConcurrentReads: 1 }),
-    )).rejects.toBe(subscriberFailure);
+      budget({ maxFilesPerBatch: 3, maxSourceBytesPerBatch: 10, maxConcurrentReads: 2 }),
+    );
 
+    await firstReadPublished;
+    finishInFlightRead('later');
+    await expect(run).rejects.toBe(subscriberFailure);
+
+    expect(inFlightRead).toHaveBeenCalledTimes(1);
     expect(laterRead).not.toHaveBeenCalled();
     expect(sendBatch).not.toHaveBeenCalled();
   });
