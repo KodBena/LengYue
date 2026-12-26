@@ -60,7 +60,7 @@ import type { BoardId } from '../../types';
 import type { PerfScenario, ScenarioContext } from './types';
 
 /** Per-run configuration shared by the built-in scenario factories. */
-export interface ScenarioConfig {
+export export interface ScenarioConfig {
   /** SGF main line to load. Default: the generated 100-move fixture. */
   readonly sgf?: string;
   /** Per-turn visit budget for the range analysis. Default 1000 (protocol). */
@@ -294,6 +294,8 @@ export interface PerfScenarioGlobal {
 declare global {
   interface Window {
     __perfScenario?: PerfScenarioGlobal;
+    /** Optional one-shot config read by the dev-only #734 in-SPA controls. */
+    __issue734BenchmarkConfig?: ScenarioConfig;
   }
 }
 
