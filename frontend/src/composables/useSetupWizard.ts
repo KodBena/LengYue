@@ -167,7 +167,7 @@ export function useSetupWizard(): SetupWizard {
    * — this step is explicitly optional.
    */
   async function commitStagedImport(): Promise<void> {
-    if (importStaging.plan.value.length === 0) return;
+    if (importStaging.view.value.totalFiles === 0) return;
     const t = i18n.global.t;
     try {
       const summary = await importStaging.commit();
