@@ -133,6 +133,8 @@ export async function importLibrarySources(
       filesCompleted,
       requestCount: metrics.requestCount,
       counts: { ...counts },
+      errorSamples: [...errorSamples],
+      omittedErrorSamples,
     });
   };
 

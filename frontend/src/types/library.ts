@@ -191,6 +191,8 @@ export interface LibraryImportProgress {
   readonly filesCompleted: number;
   readonly requestCount: number;
   readonly counts: LibraryImportCounts;
+  readonly errorSamples: readonly LibraryImportErrorSample[];
+  readonly omittedErrorSamples: number;
 }
 
 export interface LibraryImportSummary {

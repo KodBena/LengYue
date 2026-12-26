@@ -20,10 +20,11 @@ export const LIBRARY_IMPORT_BUDGET: LibraryImportBudget = {
   // Mirrors backend SGF_LIBRARY_IMPORT_BATCH_MAX. This is a count ceiling,
   // not a memory ceiling; the independent byte limits below are load-bearing.
   maxFilesPerBatch: 1000,
-  // At most 8 MiB of source bytes are materialized in a batch. File.text()
-  // yields UTF-16 strings; the conservative code-unit estimate is at most
-  // twice this value. JSON escaping can expand a source byte to at most six
-  // ASCII bytes, leaving the 64 MiB request ceiling room for metadata.
+  // Multi-file batches materialize at most 8 MiB of source bytes. A larger
+  // individual file may occupy a batch by itself, but only when its
+  // conservative JSON-escaped request estimate fits maxRequestBodyBytes.
+  // Request admission separately bounds worst-case JSON escaping to six
+  // bytes per source byte.
   maxSourceBytesPerBatch: 8 * 1024 * 1024,
   maxRequestBodyBytes: 64 * 1024 * 1024,
   // At most four File.text() operations are in flight, independent of corpus size.

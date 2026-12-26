@@ -114,27 +114,6 @@ export function* planLibraryImportBatches(
       continue;
     }
 
-    if (sourceSizeBytes > budget.maxSourceBytesPerBatch) {
-      if (current.length > 0) {
-        yield {
-          kind: 'batch',
-          sources: current,
-          sourceBytes: currentSourceBytes,
-          estimatedRequestBytes: currentRequestBytes,
-        };
-        current = [];
-        currentSourceBytes = 0;
-        currentRequestBytes = requestEnvelopeBytes();
-      }
-      yield {
-        kind: 'rejected',
-        source,
-        message: 'File exceeds the per-batch source byte budget of ' +
-          budget.maxSourceBytesPerBatch + ' bytes.',
-      };
-      continue;
-    }
-
     if (requestEnvelopeBytes() + itemBytes > budget.maxRequestBodyBytes) {
       if (current.length > 0) {
         yield {
