@@ -205,18 +205,31 @@ The two workloads deliberately separate different cost boundaries:
   collapsed/expanded witnesses. The witness includes visible nodes, visible
   edges, and a layout checksum independent of generated NodeIds.
 
-Run the pure Node baseline first (from `frontend/`):
+Run the pure Node baseline from `frontend/` using the number
+of navigation commands actually processed by the browser workload:
 
 ~~~sh
-npm run perf:keyboard-tree -- --warmups 1 --repetitions 5 --cycles 10 \
+# First run the browser keyboard workload and read actualNavigationSteps from
+# every measured sample. All samples in a capture must have the same count.
+npm run perf:keyboard-tree -- --navigation-steps N --warmups 1 --repetitions 5 --cycles 10 \
   --json-out .benchmarks/keyboard-tree/node-baseline.json
 ~~~
 
-It uses the production SGF parser, `navigateNext`, `useTreeExpansion`,
+Replace `N` with that observed command count (not the number of dispatched
+keydown events). This is necessary because the real repeat-key handler
+coalesces repeated events into animation-frame navigation operations. The
+Node baseline then executes exactly `N` production `navigateNext` operations
+from the same root and verifies the resulting root-to-cursor path prefix.
+It also uses the production SGF parser, `useTreeExpansion`,
 `filterToExpandedSubtree`, and `computeLayout`. It intentionally excludes
-keyboard event dispatch, Vue, DOM, style/layout, and paint. This is the engine
-cost baseline, not a rendering substitute. It records the graph and layout
-witnesses needed to reject comparisons where the workload changed.
+keyboard event dispatch, Vue, DOM, style/layout, and paint: it measures the
+engine work for the exact command sequence observed in the browser, not a
+different full-mainline traversal.
+
+If the browser's processed-command count varies across repetitions, or
+Chromium and Firefox produce different command counts or cursor-path indices,
+do not compare their timing aggregates as equivalent workloads. Preserve the
+per-sample traces and investigate the cadence/scheduling difference first.
 
 Capture the browser workloads with the same warmup/repetition/cycle values:
 
@@ -241,8 +254,9 @@ timestamps with the captures. Do not compare one Chrome run taken in isolation
 against one later Firefox run and attribute the difference to the browser.
 
 The Node and browser reports must agree on the SGF structural checksum,
-mainline step count, selected fork fan-out, and collapsed/expanded layout
-witnesses before timing comparisons are interpreted. The Node navigation
+available mainline length, the exact processed navigation-command count,
+resulting cursor-path indices, selected fork fan-out, and collapsed/expanded
+layout witnesses before timing comparisons are interpreted. The Node navigation
 duration is pure `navigateNext` cost; browser dispatch, rAF scheduling,
 Vue flush, and frame completion are separate observations, not additive
 "overhead" values unless their windows and workload counts are shown to match.
