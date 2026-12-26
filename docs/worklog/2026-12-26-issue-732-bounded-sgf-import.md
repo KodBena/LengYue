@@ -214,3 +214,11 @@ The browser command accepts the existing harness options, including `--connect C
 - Added regression tests for the expected 192/16/256 configuration, missing or mismatched per-space settings, the exact 288 MiB aggregate-limit failure, and invalid heap statistics.
 - Verification: hosted `frontend-static-ci` run [51956908100](https://github.com/KodBena/LengYue/actions/runs/51956908100) completed successfully on code commit [`d804d507`](https://github.com/KodBena/LengYue/commit/d804d507b7a8d88ade0104a5322a6e1fd7fdd23c): TypeScript typecheck, targeted VM/request/Intlify regressions, full configured Vitest, ESLint and production build all passed. This CI run did not execute the 20,000-file Node witness.
 - **Outstanding runtime verification:** rerun `npm run perf:sgf-import` under the user's Node 26.13.1 runtime and inspect the resulting `.benchmarks/sgf-import/node-memory-witness.json`. The standalone Node witness remains outstanding; no #732 closure claim is made by this correction.
+
+
+### 2026-12-26 — Node 26 runtime heap-contract regression witness
+
+- Extended the heap-contract test beyond synthetic inputs: it now spawns the actual Node runtime with the configured `--max-old-space-size` and `--max-semi-space-size` flags, reads `v8.getHeapStatistics().heap_size_limit` in that child, and asserts the measured aggregate does not exceed 256 MiB. The test sources both option values from the same typed budget as the production benchmark launcher.
+- This test runs in the frontend CI job's Node 26 environment. It passed together with the complete configured Vitest suite on [`8c5205da`](https://github.com/KodBena/LengYue/commit/8c5205da66b671ddf8c35f66ff05dcaddc522651).
+- GitHub Actions [`frontend-static-ci` run 51957205668](https://github.com/KodBena/LengYue/actions/runs/51957205668) completed successfully: workspace contract, TypeScript typecheck, targeted VM/request/Intlify regressions, full Vitest suite (including the real Node child-process heap-limit assertion), ESLint, and production build all passed.
+- This is a runtime configuration regression test, not the full corpus workload. The standalone `npm run perf:sgf-import` 20,000-file Node witness still needs to be run and its JSON report inspected before #732 can close.
