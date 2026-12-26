@@ -118,7 +118,7 @@ export function* planLibraryImportBatches(
           kind: 'batch',
           sources: current,
           sourceBytes: currentSourceBytes,
-        estimatedRequestBytes: currentRequestBytes,
+          estimatedRequestBytes: currentRequestBytes,
         };
         current = [];
         currentSourceBytes = 0;
@@ -139,7 +139,7 @@ export function* planLibraryImportBatches(
           kind: 'batch',
           sources: current,
           sourceBytes: currentSourceBytes,
-        estimatedRequestBytes: currentRequestBytes,
+          estimatedRequestBytes: currentRequestBytes,
         };
         current = [];
         currentSourceBytes = 0;
@@ -168,7 +168,7 @@ export function* planLibraryImportBatches(
         kind: 'batch',
         sources: current,
         sourceBytes: currentSourceBytes,
-      estimatedRequestBytes: currentRequestBytes,
+        estimatedRequestBytes: currentRequestBytes,
       };
       current = [];
       currentSourceBytes = 0;
@@ -185,7 +185,7 @@ export function* planLibraryImportBatches(
       kind: 'batch',
       sources: current,
       sourceBytes: currentSourceBytes,
-    estimatedRequestBytes: currentRequestBytes,
+      estimatedRequestBytes: currentRequestBytes,
     };
   }
 }

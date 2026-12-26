@@ -34,6 +34,7 @@ vi.mock('../../../src/services/library-service', async () => {
 
 import { libraryService } from '../../../src/services/library-service';
 import { useWizardImportStaging } from '../../../src/composables/library/useWizardImportStaging';
+import { LIBRARY_IMPORT_BUDGET } from '../../../src/services/library-import-budget';
 
 function summary(
   totalFiles: number,
@@ -79,7 +80,7 @@ describe('useWizardImportStaging — phase state machine', () => {
   it('starts in idle phase with an empty plan', () => {
     const s = useWizardImportStaging();
     expect(s.phase.value).toBe('idle');
-    expect(s.plan.value).toEqual([]);
+    expect(s.view.value.totalFiles).toBe(0);
   });
 
   it('stageFiles() stores a deferred handle without reading or writing', async () => {
@@ -88,9 +89,9 @@ describe('useWizardImportStaging — phase state machine', () => {
     const s = useWizardImportStaging();
     await s.stageFiles([file]);
     expect(s.phase.value).toBe('staged');
-    expect(s.plan.value.length).toBe(1);
+    expect(s.view.value.totalFiles).toBe(1);
+    expect(s.view.value.previewFileNames).toEqual(['a.sgf']);
     expect(text).not.toHaveBeenCalled();
-    expect(s.plan.value[0].file).toBe(file);
     expect(mockImport).not.toHaveBeenCalled();
   });
 
@@ -101,21 +102,21 @@ describe('useWizardImportStaging — phase state machine', () => {
       makeFile('game.sgf', '(;FF[4])'),
       makeFile('GAME2.SGF', '(;FF[4])'), // case-insensitive
     ]);
-    expect(s.plan.value.length).toBe(2);
+    expect(s.view.value.totalFiles).toBe(2);
   });
 
   it('no-ops on empty/all-filtered input — stays idle, nothing staged', async () => {
     const s = useWizardImportStaging();
     await s.stageFiles([makeFile('readme.txt', 'hi')]);
     expect(s.phase.value).toBe('idle');
-    expect(s.plan.value).toEqual([]);
+    expect(s.view.value.totalFiles).toBe(0);
   });
 
   it('accumulates across multiple stageFiles() rounds', async () => {
     const s = useWizardImportStaging();
     await s.stageFiles([makeFile('a.sgf', '(;FF[4])')]);
     await s.stageFiles([makeFile('b.sgf', '(;FF[4])')]);
-    expect(s.plan.value.map(f => f.file.name)).toEqual(['a.sgf', 'b.sgf']);
+    expect(s.view.value.previewFileNames).toEqual(['a.sgf', 'b.sgf']);
   });
 
   it('clear() drops the plan and returns to idle', async () => {
@@ -123,20 +124,31 @@ describe('useWizardImportStaging — phase state machine', () => {
     await s.stageFiles([makeFile('a.sgf', '(;FF[4])')]);
     s.clear();
     expect(s.phase.value).toBe('idle');
-    expect(s.plan.value).toEqual([]);
+    expect(s.view.value.totalFiles).toBe(0);
+  });
+
+  it('caps the renderer preview and warns about oversized files before Finish', async () => {
+    const files = Array.from({ length: 105 }, (_, index) =>
+      makeFile('f-' + index + '.sgf', '(;FF[4])'),
+    );
+    files[0] = new File(
+      [new Uint8Array(LIBRARY_IMPORT_BUDGET.maxSourceBytesPerBatch + 1)],
+      'oversized.sgf',
+    );
+    const s = useWizardImportStaging();
+
+    await s.stageFiles(files);
+
+    expect(s.view.value.totalFiles).toBe(105);
+    expect(s.view.value.previewFileNames).toHaveLength(100);
+    expect(s.view.value.previewFileNames[0]).toBe('oversized.sgf');
+    expect(s.view.value.omittedPreviewCount).toBe(5);
+    expect(s.view.value.oversizedFileCount).toBe(1);
   });
 });
 
 describe('useWizardImportStaging — sourcePath capture', () => {
-  it('forwards webkitRelativePath as sourcePath into the staged input, same wire shape as useLibraryImport', async () => {
-    const s = useWizardImportStaging();
-    await s.stageFiles([
-      makeFile('x.sgf', '(;FF[4])', 'sgf_db/1996/x.sgf'),
-      makeFile('y.sgf', '(;FF[4])'),
-    ]);
-    expect(s.plan.value[0].file.webkitRelativePath ?? null).toBe('sgf_db/1996/x.sgf');
-    expect(s.plan.value[1].file.webkitRelativePath ?? null).toBeNull();
-  });
+
 });
 
 describe('useWizardImportStaging — commit() is the sole imperative-shell verb', () => {
@@ -151,14 +163,20 @@ describe('useWizardImportStaging — commit() is the sole imperative-shell verb'
   it('sends every staged input, in order, exactly once', async () => {
     mockImport.mockResolvedValueOnce(summary(2, { created: 2, deduplicated: 0, errored: 0 }));
     const s = useWizardImportStaging();
-    await s.stageFiles([makeFile('a.sgf', '(;FF[4])'), makeFile('b.sgf', '(;FF[4])')]);
+    await s.stageFiles([
+      makeFile('a.sgf', '(;FF[4])', 'sgf_db/1996/a.sgf'),
+      makeFile('b.sgf', '(;FF[4])'),
+    ]);
 
     const result = await s.commit();
 
     expect(mockImport).toHaveBeenCalledTimes(1);
     const sources = mockImport.mock.calls[0][0];
     expect(sources.map(source => source.file.name)).toEqual(['a.sgf', 'b.sgf']);
-    expect(sources.map(source => source.file.webkitRelativePath ?? null)).toEqual([null, null]);
+    expect(sources.map(source => source.file.webkitRelativePath ?? null)).toEqual([
+      'sgf_db/1996/a.sgf',
+      null,
+    ]);
     expect(await Promise.all(sources.map(source => source.file.text()))).toEqual([
       '(;FF[4])',
       '(;FF[4])',

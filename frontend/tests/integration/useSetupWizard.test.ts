@@ -278,7 +278,7 @@ describe('useSetupWizard — staged SGF import is atomic with the wizard', () =>
     const wizard = useSetupWizard();
     openSetupWizard();
     await wizard.importStaging.stageFiles([makeFile('a.sgf', '(;FF[4])')]);
-    expect(wizard.importStaging.plan.value.length).toBe(1);
+    expect(wizard.importStaging.view.value.totalFiles).toBe(1);
 
     wizard.cancel();
 
@@ -299,7 +299,7 @@ describe('useSetupWizard — staged SGF import is atomic with the wizard', () =>
     expect(sources.map(source => source.file.name)).toEqual(['a.sgf']);
     expect(sources[0].file.webkitRelativePath ?? null).toBeNull();
     expect(await sources[0].file.text()).toBe('(;FF[4])');
-    expect(wizard.importStaging.plan.value).toEqual([]);
+    expect(wizard.importStaging.view.value.totalFiles).toBe(0);
   });
 
   it('an empty plan never calls libraryService.importGames, even on finish()', async () => {
@@ -337,7 +337,7 @@ describe('useSetupWizard — staged SGF import is atomic with the wizard', () =>
     expect(store.profile.settings.onboarding.completed).toBe(true);
     const errorMsg = store.engine.messages.find(m => m.type === 'error' && m.text.includes('network down'));
     expect(errorMsg).toBeDefined();
-    expect(wizard.importStaging.plan.value).toEqual([]);
+    expect(wizard.importStaging.view.value.totalFiles).toBe(0);
   });
 
   // Re-entrancy guard (fresh-context review finding): a double-click

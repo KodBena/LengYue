@@ -16,8 +16,8 @@
  * this step instead drives `wizard.importStaging`
  * (`useWizardImportStaging.ts`), a distinct composable owned by
  * `useSetupWizard.ts` for the wizard session's lifetime, whose
- * `pickFiles`/`pickDirectory`/`dropItems` PARSE files into an
- * in-memory `StagedImportFile[]` plan and touch neither the store nor
+ * `pickFiles`/`pickDirectory`/`dropItems` capture native File handles
+ * into a handle-only `StagedImportFile[]` plan and touch neither the store nor
  * `libraryService`. The plan only ever reaches the backend via
  * `useSetupWizard.ts`'s `finish()` (the last step's Next/Finish
  * button) — dismissing the wizard via backdrop/×/Escape calls
@@ -44,7 +44,7 @@ const props = defineProps<{
 
 const wizardProseMaxWidthCss = computed(() => `${WIZARD_PROSE_MEASURE_CH}ch`);
 
-const stagedCount = computed(() => props.staging.plan.value.length);
+const stagingView = computed(() => props.staging.view.value);
 
 function onDrop(ev: DragEvent): void {
   ev.preventDefault();
@@ -86,13 +86,19 @@ function onDragOver(ev: DragEvent): void {
         </button>
       </div>
 
-      <div v-if="stagedCount > 0" class="staged-summary">
-        <p class="staged-count">{{ $t('wizard.sgfImport.staged', stagedCount) }}</p>
+      <div v-if="stagingView.totalFiles > 0" class="staged-summary">
+        <p class="staged-count">{{ $t('wizard.sgfImport.staged', stagingView.totalFiles) }}</p>
         <ul class="staged-list">
-          <li v-for="(f, index) in staging.plan.value" :key="index" class="staged-item">
-            {{ f.file.name }}
+          <li v-for="(fileName, index) in stagingView.previewFileNames" :key="index" class="staged-item">
+            {{ fileName }}
           </li>
         </ul>
+        <p v-if="stagingView.omittedPreviewCount > 0" class="staged-item-more">
+          {{ $t('wizard.sgfImport.more', { count: stagingView.omittedPreviewCount }) }}
+        </p>
+        <p v-if="stagingView.oversizedFileCount > 0" class="staged-warning" role="status">
+          {{ $t('wizard.sgfImport.oversized', { count: stagingView.oversizedFileCount }) }}
+        </p>
         <button class="import-btn" type="button" @click="staging.clear">
           {{ $t('wizard.sgfImport.clear') }}
         </button>
@@ -165,5 +171,10 @@ function onDragOver(ev: DragEvent): void {
   color: var(--text-0);
   font-size: var(--text-tiny);
   font-family: var(--font-mono);
+}
+.staged-item-more, .staged-warning {
+  color: var(--text-0);
+  font-size: var(--text-tiny);
+  margin: 0;
 }
 </style>

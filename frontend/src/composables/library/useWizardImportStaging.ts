@@ -16,10 +16,11 @@
  */
 
 import { errorToMessage } from '../../lib/error-message';
-import { ref, shallowReadonly } from 'vue';
+import { computed, ref, shallowReadonly } from 'vue';
 import type { Ref } from 'vue';
 import { libraryService } from '../../services/library-service';
 import { emptyLibraryImportSummary } from '../../services/library-import-pipeline';
+import { LIBRARY_IMPORT_BUDGET } from '../../services/library-import-budget';
 import type {
   LibraryImportProgress,
   LibraryImportSummary,
@@ -34,10 +35,17 @@ import {
 
 export type StagingPhase = 'idle' | 'staged' | 'errored';
 
+export interface WizardImportStagingView {
+  readonly totalFiles: number;
+  /** Bounded presentation projection; the renderer never receives the handle collection. */
+  readonly previewFileNames: readonly string[];
+  readonly omittedPreviewCount: number;
+  readonly oversizedFileCount: number;
+}
+
 export interface WizardImportStaging {
   readonly phase: Readonly<Ref<StagingPhase>>;
-  /** File handles + metadata only; raw content is deferred until commit(). */
-  readonly plan: Readonly<Ref<readonly StagedImportFile[]>>;
+  readonly view: Readonly<Ref<WizardImportStagingView>>;
   readonly errorMessage: Readonly<Ref<string | null>>;
 
   /** Capture accepted file handles into the in-memory plan without reading. */
@@ -57,9 +65,23 @@ export interface WizardImportStaging {
 }
 
 
+const MAX_STAGED_FILE_PREVIEW_ITEMS = 100;
+
 export function useWizardImportStaging(): WizardImportStaging {
   const phase = ref<StagingPhase>('idle');
   const plan = ref<StagedImportFile[]>([]);
+  const view = computed<WizardImportStagingView>(() => {
+    const staged = plan.value;
+    const preview = staged.slice(0, MAX_STAGED_FILE_PREVIEW_ITEMS);
+    return {
+      totalFiles: staged.length,
+      previewFileNames: preview.map(source => source.file.name),
+      omittedPreviewCount: staged.length - preview.length,
+      oversizedFileCount: staged.filter(
+        source => source.file.size > LIBRARY_IMPORT_BUDGET.maxSourceBytesPerBatch,
+      ).length,
+    };
+  });
   const errorMessage = ref<string | null>(null);
 
   async function stageFiles(rawFiles: readonly File[]): Promise<void> {
@@ -104,7 +126,7 @@ export function useWizardImportStaging(): WizardImportStaging {
 
   return {
     phase: shallowReadonly(phase),
-    plan: shallowReadonly(plan),
+    view,
     errorMessage: shallowReadonly(errorMessage),
     stageFiles,
     pickFiles,
