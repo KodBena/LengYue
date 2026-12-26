@@ -28,7 +28,10 @@ export interface OwnedBenchmarkBrowserSession {
 export async function createOwnedBenchmarkBrowserSession(
   browser: BrowserContextFactory,
 ): Promise<OwnedBenchmarkBrowserSession> {
-  const context = await browser.newContext();
+  const context = await browser.newContext({
+    viewport: { width: 1280, height: 720 },
+    deviceScaleFactor: 1,
+  });
   return Object.freeze({
     [ownedBenchmarkBrowserSessionBrand]: true as const,
     context,
