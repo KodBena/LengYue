@@ -137,6 +137,18 @@ export function touchSession(): void {
  */
 export const boardsSetVersion = ref(0);
 
+// Benchmark fixture boards are visible to the live SPA but are excluded from
+// persistence. Their ownership is explicit and released by closeBoard.
+const ephemeralBoardIds = new Set<BoardId>();
+
+interface ActiveBoardLease {
+  readonly boardId: BoardId;
+  readonly owner: symbol;
+  pendingBoardId: BoardId | null;
+}
+
+let activeBoardLease: ActiveBoardLease | null = null;
+
 export const store = reactive<GlobalStore>({
   activeBoardIndex: 0,
   boards: [createInitialBoard()],
@@ -501,9 +513,62 @@ export function setCardTreeManualExpand(boardId: BoardId, keys: readonly CardTre
 
 export function addBoard(boardState: BoardState): void {
   store.boards.push(boardState);
-  store.activeBoardIndex = store.boards.length - 1;
+  if (activeBoardLease === null) {
+    store.activeBoardIndex = store.boards.length - 1;
+  } else {
+    // Defer selection while a benchmark owns the active board. The new
+    // board remains in the workspace and becomes active when the lease ends.
+    activeBoardLease.pendingBoardId = boardState.id;
+  }
   boardsVersion.value++;
   boardsSetVersion.value++;
+}
+
+/** Publish a board for an in-SPA benchmark without making it durable. */
+export function addEphemeralBoard(boardState: BoardState): void {
+  if (store.boards.some(board => board.id === boardState.id)) {
+    throw new Error('Cannot add an ephemeral board whose BoardId is already present.');
+  }
+  ephemeralBoardIds.add(boardState.id);
+  try {
+    addBoard(boardState);
+  } catch (error) {
+    ephemeralBoardIds.delete(boardState.id);
+    throw error;
+  }
+}
+
+/**
+ * Keep the named board active while a measured workload uses the production
+ * keybinding registry. User board-selection requests are deferred, not lost.
+ */
+export function acquireActiveBoardLease(boardId: BoardId): () => void {
+  if (activeBoardLease !== null) {
+    throw new Error('An active-board benchmark lease is already held.');
+  }
+  const index = store.boards.findIndex(board => board.id === boardId);
+  if (index < 0) {
+    throw new Error('Cannot lease an active board that is not in the workspace.');
+  }
+  const lease: ActiveBoardLease = {
+    boardId,
+    owner: Symbol('active-board-lease'),
+    pendingBoardId: null,
+  };
+  activeBoardLease = lease;
+  store.activeBoardIndex = index;
+  let released = false;
+  return () => {
+    if (released) return;
+    released = true;
+    if (activeBoardLease?.owner !== lease.owner) return;
+    const pendingBoardId = lease.pendingBoardId;
+    activeBoardLease = null;
+    if (pendingBoardId !== null) {
+      const pendingIndex = store.boards.findIndex(board => board.id === pendingBoardId);
+      if (pendingIndex !== -1) store.activeBoardIndex = pendingIndex;
+    }
+  };
 }
 
 export function createBoard(): void {
@@ -511,9 +576,14 @@ export function createBoard(): void {
 }
 
 export function setActiveBoard(index: number): void {
-  if (index >= 0 && index < store.boards.length) {
-    store.activeBoardIndex = index;
+  const target = store.boards[index];
+  if (!target) return;
+  if (activeBoardLease !== null) {
+    activeBoardLease.pendingBoardId =
+      target.id === activeBoardLease.boardId ? null : target.id;
+    return;
   }
+  store.activeBoardIndex = index;
 }
 
 /**
@@ -694,6 +764,12 @@ export function boardScopedStoreCellLabels(): readonly string[] {
  * stable handle (the frozen plan is never edited).
  */
 export function closeBoard(boardId: BoardId): void {
+  // The benchmark owns its fixture until its lease is released. A user
+  // closing another tab remains supported while the fixture stays active.
+  if (activeBoardLease?.boardId === boardId) return;
+  if (activeBoardLease?.pendingBoardId === boardId) {
+    activeBoardLease.pendingBoardId = null;
+  }
   // Snapshot the closing board's node ids BEFORE any cleanup (and
   // necessarily before the splice below): the ledger and the
   // stability-trajectory store no longer reach up into the store to
@@ -757,6 +833,7 @@ export function closeBoard(boardId: BoardId): void {
   // Both purges short-circuit cleanly on an empty node list; the dictionary
   // deletes (the inline drain) are no-ops on a missing key.
   runBoardCloseHandlers(boardId, nodeIds);
+  ephemeralBoardIds.delete(boardId);
 
   if (store.boards.length <= 1) {
     store.boards = [createInitialBoard()];
@@ -918,6 +995,10 @@ export function resetWorkspace(): void {
   // abortAllReviews' body for that ordering hazard.
   runWorkspaceResetHandlers();
 
+  // A reset invalidates any in-flight benchmark's board ownership. Its
+  // scenario-level active-board witness will refuse further measurements.
+  ephemeralBoardIds.clear();
+  activeBoardLease = null;
   store.boards = [createInitialBoard()];
   store.activeBoardIndex = 0;
   store.profile = structuredClone(defaultProfile);
@@ -971,6 +1052,10 @@ export function updateFromRemote(
   delete (migrated as { _pendingMigrationMessages?: unknown })._pendingMigrationMessages;
 
   if (migrated.boards) {
+    // Hydration replaces the entire board collection; no previous ephemeral
+    // markers or active-board lease can survive that ownership transition.
+    ephemeralBoardIds.clear();
+    activeBoardLease = null;
     store.boards = migrated.boards.map(normalizeBoard);
   }
   if (typeof migrated.activeBoardIndex === 'number') {
@@ -1025,10 +1110,22 @@ export function buildPersistencePayload(): {
   profile: GlobalStore['profile'];
   session: GlobalStore['session'];
 } {
+  const boards = store.boards.filter(board => !ephemeralBoardIds.has(board.id));
+  if (boards.length === 0) {
+    throw new Error('Workspace persistence requires at least one durable board.');
+  }
+  const active = store.boards[store.activeBoardIndex];
+  const activeBoardIndex = active && !ephemeralBoardIds.has(active.id)
+    ? boards.findIndex(board => board.id === active.id)
+    : Math.max(
+      0,
+      store.boards.slice(0, store.activeBoardIndex)
+        .filter(board => !ephemeralBoardIds.has(board.id)).length - 1,
+    );
   return {
     schemaVersion: CURRENT_SCHEMA_VERSION,
-    boards: store.boards,
-    activeBoardIndex: store.activeBoardIndex,
+    boards,
+    activeBoardIndex,
     profile: store.profile,
     session: store.session,
   };
