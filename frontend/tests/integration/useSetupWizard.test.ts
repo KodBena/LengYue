@@ -364,7 +364,7 @@ describe('useSetupWizard — staged SGF import is atomic with the wizard', () =>
 
   it('cancel() during an in-flight finish() no-ops — the wizard does not close out from under the commit', async () => {
     let resolveImport!: (v: LibraryImportSummary) => void;
-    mockImport.mockReturnValueOnce(new Promise(resolve => { resolveImport = resolve; }));
+    mockImport.mockReturnValueOnce(new Promise<LibraryImportSummary>(resolve => { resolveImport = resolve; }));
     const wizard = useSetupWizard();
     openSetupWizard();
     await wizard.importStaging.stageFiles([makeFile('a.sgf', '(;FF[4])')]);

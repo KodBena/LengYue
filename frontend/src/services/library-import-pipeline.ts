@@ -388,6 +388,9 @@ export async function importLibrarySources(
 
     publish('reading');
     metrics.requestCount += 1;
+    // Publish before entering the transport so the UI distinguishes an
+    // in-flight network request from ongoing source reads.
+    publish('uploading');
     let outcomes: readonly LibraryImportOutcome[];
     try {
       outcomes = await transport.sendBatch(successfulInputs, byteLength => {
@@ -413,7 +416,7 @@ export async function importLibrarySources(
         const failure = readFailures[index];
         if (failure !== undefined) addOutcome(batch[index], failure);
       }
-      publish('reading');
+      publish('uploading');
       throw error;
     }
 

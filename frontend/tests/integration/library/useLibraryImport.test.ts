@@ -142,9 +142,7 @@ describe('useLibraryImport — phase state machine', () => {
   });
 
   it('reset() clears state back to idle', async () => {
-    mockImport.mockResolvedValueOnce([
-      { status: 'created', gameId: 1 as never, clientGameId: 'x' as never },
-    ]);
+    mockImport.mockResolvedValueOnce(summary(1, { created: 1, deduplicated: 0, errored: 0 }));
     const imp = useLibraryImport();
     await imp.importFiles([makeFile('a.sgf', '(;FF[4])')]);
     expect(imp.phase.value).toBe('done');
