@@ -80,6 +80,18 @@ describe('CDP benchmark drivers', () => {
     expect(source).toMatch(/benchmarkSession(?:\?\.)?close\(\)/);
   });
 
+  it('writes the Chromium API audit after failed captures as well as successful traces', async () => {
+    const source = await readFile(
+      new URL('../../../scripts/perf-capture.mjs', import.meta.url),
+      'utf8',
+    );
+
+    expect(source).toContain('async function writeIssue734IsolationAudit(failure)');
+    expect(source).toContain("capture did not complete before trace finalization");
+    expect(source).toMatch(/if \(issue734ApiAudit && !issue734AuditWritten\)/);
+    expect(source).toContain('issue734CaptureFailure = error instanceof Error');
+  });
+
   it('runs Firefox with the same API isolation policy and manual DevTools gate', async () => {
     const source = await readFile(
       new URL('../../../scripts/perf-capture-firefox.mjs', import.meta.url),
