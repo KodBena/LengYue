@@ -1,3 +1,11 @@
+/**
+ * tests/unit/scripts/perf-browser-session.test.ts
+ *
+ * Regression tests for isolated, explicitly owned Playwright benchmark
+ * contexts and the browser capture drivers that consume them.
+ *
+ * License: Public Domain (The Unlicense)
+ */
 // @vitest-environment node
 import type { BrowserContext } from 'playwright-core';
 import { readFile } from 'node:fs/promises';
