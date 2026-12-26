@@ -73,6 +73,16 @@ describe('issue 734 isolated API policy', () => {
     });
   });
 
+  it('stubs rendered-node hash batches with index-aligned ephemeral hashes', () => {
+    expect(resolveIssue734ApiPolicy('POST', '/positions/hash-batch')).toEqual({
+      kind: 'stub-position-hash-batch',
+      reason: expect.stringContaining('no backend normalizer or persistence'),
+    });
+    expect(resolveIssue734ApiPolicy('POST', '/positions/hash')).toMatchObject({
+      kind: 'refuse-mutation',
+    });
+  });
+
   it('locally acknowledges only the exact analysis-bundle teardown route', () => {
     expect(resolveIssue734ApiPolicy('DELETE', '/analysis-bundles/board_123').kind)
       .toBe('stub');
