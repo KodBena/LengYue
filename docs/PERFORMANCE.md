@@ -126,7 +126,10 @@ The capture script has three browser modes:
   storage, closes the exact context it created, and then disconnects from the
   browser rather than shutting down your existing Chromium process. The page
   is brought to the foreground so the run can be observed live; existing tabs
-  are not navigated or closed.
+  are not navigated or closed. The owned context pins the CSS viewport to
+  1280×720 and `deviceScaleFactor: 1`; browser scenario summaries also record
+  the browser user agent, platform, hardware concurrency, viewport, and
+  `devicePixelRatio`.
 
 Other useful capture options:
 
@@ -541,9 +544,13 @@ does not itself perform an end-to-end run.
 For the cross-browser half of #734, run the same dev-only scenario in
 Firefox with a fresh browser profile/window and no KataGo or network activity:
 
-1. Run the frontend development server and open the app in Firefox.
-2. Open Firefox DevTools → Performance and start recording.
-3. In the DevTools Console, run one workload at a time:
+1. Run the frontend development server and open the app in a fresh Firefox
+   profile/window, with no persisted workspace state or KataGo/network activity.
+2. Set the CSS viewport to 1280×720 and verify `window.devicePixelRatio === 1`
+   in the Console. The scenario logs the observed viewport and browser
+   environment with its summary.
+3. Open Firefox DevTools → Performance and start recording.
+4. In the DevTools Console, run one workload at a time:
 
    ~~~js
    await window.__perfScenario.run('keyboard-autorepeat', {
@@ -555,11 +562,11 @@ Firefox with a fresh browser profile/window and no KataGo or network activity:
    });
    ~~~
 
-4. Stop the Performance recording after the scenario's summary is logged.
+5. Stop the Performance recording after the scenario's summary is logged.
    Preserve the raw profile, browser version, OS/runtime details, and the
    console summary alongside the worklog; do not treat the browser name alone
    as sufficient environment metadata.
-5. Inspect the Vue User Timing markers emitted by the DEV-gated
+6. Inspect the Vue User Timing markers emitted by the DEV-gated
    `app.config.performance = true` setting in `frontend/src/main.ts`, and
    distinguish JavaScript samples, GC markers, style/layout, paint, and frame
    completion.
