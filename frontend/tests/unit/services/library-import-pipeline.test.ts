@@ -1,0 +1,242 @@
+/**
+ * tests/unit/services/library-import-pipeline.test.ts
+ *
+ * Pure contract tests for the shared bounded Library import producer /
+ * consumer. The injected transport is a deterministic effect boundary.
+ *
+ * License: Public Domain (The Unlicense)
+ */
+
+import { describe, expect, it, vi } from 'vitest';
+import type {
+  LibraryImportInput,
+  LibraryImportOutcome,
+  LibraryImportSource,
+} from '../../../src/types';
+import {
+  importLibrarySources,
+  type LibraryImportBudget,
+} from '../../../src/services/library-import-pipeline';
+
+function source(
+  name: string,
+  sizeBytes: number,
+  readContent: () => Promise<string> = async () => 'x'.repeat(sizeBytes),
+): LibraryImportSource {
+  return {
+    fileName: name,
+    sourcePath: null,
+    sizeBytes,
+    readContent,
+  };
+}
+
+function created(index: number): LibraryImportOutcome {
+  return {
+    status: 'created',
+    gameId: index as never,
+    clientGameId: ('board-' + index) as never,
+    displayOrdinal: index as never,
+  };
+}
+
+function budget(overrides: Partial<LibraryImportBudget> = {}): LibraryImportBudget {
+  return {
+    maxFilesPerBatch: 2,
+    maxSourceBytesPerBatch: 8,
+    maxRequestBodyBytes: 2048,
+    maxConcurrentReads: 2,
+    maxErrorSamples: 2,
+    maxErrorMessageChars: 64,
+    ...overrides,
+  };
+}
+
+describe('importLibrarySources', () => {
+  it('batches by both file count and source bytes, then reduces outcomes', async () => {
+    const transportBatches: readonly LibraryImportInput[][] = [];
+    const batches: LibraryImportInput[][] = [];
+    const transport = {
+      async sendBatch(
+        inputs: readonly LibraryImportInput[],
+        onRequestBodyBytes: (bytes: number) => void,
+      ): Promise<readonly LibraryImportOutcome[]> {
+        const batch = [...inputs];
+        batches.push(batch);
+        const bodyBytes = new TextEncoder().encode(JSON.stringify({
+          games: batch.map(input => ({
+            raw_content: input.rawContent,
+            source_path: input.sourcePath,
+          })),
+        })).byteLength;
+        onRequestBodyBytes(bodyBytes);
+        return batch.map((_, index) => created(batches.length * 10 + index));
+      },
+    };
+    void transportBatches;
+
+    const result = await importLibrarySources(
+      [
+        source('a.sgf', 3),
+        source('b.sgf', 3),
+        source('c.sgf', 3),
+        source('d.sgf', 1),
+      ],
+      transport,
+      undefined,
+      budget({ maxFilesPerBatch: 3, maxSourceBytesPerBatch: 4 }),
+    );
+
+    expect(batches.map(batch => batch.length)).toEqual([1, 1, 1, 1]);
+    expect(result.totalFiles).toBe(4);
+    expect(result.filesRead).toBe(4);
+    expect(result.filesCompleted).toBe(4);
+    expect(result.counts).toEqual({ created: 4, deduplicated: 0, errored: 0 });
+    expect(result.metrics.peakBatchSourceBytes).toBe(3);
+    expect(result.metrics.peakBatchFiles).toBe(1);
+    expect(result.metrics.peakRequestBodyBytes).toBeGreaterThan(0);
+  });
+
+  it('limits concurrent reads independently of batch size', async () => {
+    let active = 0;
+    let peak = 0;
+    const sources = Array.from({ length: 10 }, (_, index) =>
+      source('f-' + index + '.sgf', 1, async () => {
+        active += 1;
+        peak = Math.max(peak, active);
+        await Promise.resolve();
+        active -= 1;
+        return 'x';
+      }),
+    );
+    const transport = {
+      async sendBatch(inputs: readonly LibraryImportInput[]): Promise<readonly LibraryImportOutcome[]> {
+        return inputs.map((_, index) => created(index));
+      },
+    };
+
+    const result = await importLibrarySources(
+      sources,
+      transport,
+      undefined,
+      budget({ maxFilesPerBatch: 10, maxConcurrentReads: 3 }),
+    );
+
+    expect(peak).toBe(3);
+    expect(result.metrics.peakConcurrentReads).toBe(3);
+    expect(result.metrics.peakBatchFiles).toBe(10);
+  });
+
+  it('rejects oversized sources without reading them and caps retained error samples', async () => {
+    const tooLargeRead = vi.fn(async () => 'never');
+    const failingRead = vi.fn(async () => { throw new Error('disk read failed'); });
+    const successfulRead = vi.fn(async () => 'ok');
+    const sent: string[][] = [];
+    const transport = {
+      async sendBatch(inputs: readonly LibraryImportInput[]): Promise<readonly LibraryImportOutcome[]> {
+        sent.push(inputs.map(input => input.rawContent));
+        return [{ status: 'errored', error: 'invalid SGF' }];
+      },
+    };
+
+    const result = await importLibrarySources(
+      [
+        source('oversized.sgf', 9, tooLargeRead),
+        source('read-failure.sgf', 1, failingRead),
+        source('server-failure.sgf', 2, successfulRead),
+      ],
+      transport,
+      undefined,
+      budget({
+        maxSourceBytesPerBatch: 8,
+        maxErrorSamples: 1,
+      }),
+    );
+
+    expect(tooLargeRead).not.toHaveBeenCalled();
+    expect(failingRead).toHaveBeenCalledTimes(1);
+    expect(successfulRead).toHaveBeenCalledTimes(1);
+    expect(sent).toEqual([['ok']]);
+    expect(result.counts).toEqual({ created: 0, deduplicated: 0, errored: 3 });
+    expect(result.errorSamples).toHaveLength(1);
+    expect(result.omittedErrorSamples).toBe(2);
+    expect(result.filesCompleted).toBe(3);
+  });
+
+  it('preserves successful input order while omitting read failures from transport', async () => {
+    const seen: string[] = [];
+    const transport = {
+      async sendBatch(inputs: readonly LibraryImportInput[]): Promise<readonly LibraryImportOutcome[]> {
+        seen.push(...inputs.map(input => input.rawContent));
+        return [
+          { status: 'created', gameId: 1 as never, clientGameId: 'one' as never, displayOrdinal: 1 as never },
+          { status: 'deduplicated', gameId: 2 as never, clientGameId: 'two' as never, displayOrdinal: 2 as never },
+        ];
+      },
+    };
+
+    const result = await importLibrarySources(
+      [
+        source('first.sgf', 1, async () => 'first'),
+        source('broken.sgf', 1, async () => { throw new Error('read'); }),
+        source('third.sgf', 1, async () => 'third'),
+      ],
+      transport,
+      undefined,
+      budget({ maxFilesPerBatch: 3 }),
+    );
+
+    expect(seen).toEqual(['first', 'third']);
+    expect(result.counts).toEqual({ created: 1, deduplicated: 1, errored: 1 });
+    expect(result.errorSamples[0].fileName).toBe('broken.sgf');
+  });
+
+  it('stops at the first request-level failure and does not retry or read later batches', async () => {
+    const laterRead = vi.fn(async () => 'later');
+    const sendBatch = vi.fn(async () => { throw new Error('network down'); });
+    const transport = { sendBatch };
+    const sources = [
+      source('first.sgf', 1, async () => 'first'),
+      source('later.sgf', 1, laterRead),
+    ];
+
+    await expect(importLibrarySources(
+      sources,
+      transport,
+      undefined,
+      budget({ maxFilesPerBatch: 1 }),
+    )).rejects.toThrow('network down');
+
+    expect(sendBatch).toHaveBeenCalledTimes(1);
+    expect(laterRead).not.toHaveBeenCalled();
+  });
+
+  it('returns an empty summary without transport calls', async () => {
+    const sendBatch = vi.fn();
+    const result = await importLibrarySources([], { sendBatch });
+
+    expect(sendBatch).not.toHaveBeenCalled();
+    expect(result.totalFiles).toBe(0);
+    expect(result.counts).toEqual({ created: 0, deduplicated: 0, errored: 0 });
+    expect(result.errorSamples).toEqual([]);
+  });
+
+  it('refuses a transport that reports a request beyond the declared byte budget', async () => {
+    const transport = {
+      async sendBatch(
+        inputs: readonly LibraryImportInput[],
+        onRequestBodyBytes: (bytes: number) => void,
+      ): Promise<readonly LibraryImportOutcome[]> {
+        onRequestBodyBytes(2049);
+        return inputs.map((_, index) => created(index));
+      },
+    };
+
+    await expect(importLibrarySources(
+      [source('a.sgf', 1)],
+      transport,
+      undefined,
+      budget(),
+    )).rejects.toThrow(/exceeds the byte budget/);
+  });
+});
