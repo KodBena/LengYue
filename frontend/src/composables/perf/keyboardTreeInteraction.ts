@@ -167,7 +167,7 @@ async function waitUntil(deadline: number): Promise<void> {
   }
 }
 
-async function loadVariationRichFixture(ctx: ScenarioContext): Promise<BenchmarkFixture> {
+async function loadVariationRichFixture(): Promise<BenchmarkFixture> {
   const response = await fetch(VARIATION_RICH_FIXTURE_URL, { cache: 'no-store' });
   if (!response.ok) {
     throw new Error(
@@ -563,7 +563,7 @@ async function withFixture(
 ): Promise<void> {
   let boardId: BoardId | null = null;
   try {
-    const fixture = await loadVariationRichFixture(ctx);
+    const fixture = await loadVariationRichFixture();
     boardId = fixture.boardId;
     ctx.nav.home();
     await settleTwoFrames();
