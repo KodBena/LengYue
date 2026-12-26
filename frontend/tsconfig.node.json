@@ -28,6 +28,9 @@
     "scripts/vitest-benchmark-selection.ts",
     "scripts/vitest-project-names.ts",
     "tests/unit/scripts/vitest-benchmark-environment.test.ts",
-    "tests/unit/scripts/vitest-benchmark-selection.test.ts"
+    "tests/unit/scripts/vitest-benchmark-selection.test.ts",
+    "scripts/sgf-import-memory-contract.ts",
+    "scripts/run-sgf-import-memory-benchmark.ts",
+    "tests/unit/scripts/sgf-import-memory-contract.test.ts"
   ]
 }

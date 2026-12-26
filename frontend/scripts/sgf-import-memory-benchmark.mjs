@@ -10,9 +10,10 @@
  *   npm run perf:sgf-import
  *   npm run perf:sgf-import -- --files 20000 --file-bytes 10240
  *
- * V8 heap is capped at 192 MiB by the package script. The report keeps
- * heap and process RSS as separate observations; neither is substituted
- * for the import pipeline's explicit working-set metrics.
+ * The package runner caps V8 old space at 192 MiB and each semi-space at
+ * 16 MiB; the aggregate heap limit must remain <=256 MiB. The report keeps
+ * total V8 heap and process RSS as separate observations; neither is
+ * substituted for the import pipeline's explicit working-set metrics.
  *
  * License: Public Domain (The Unlicense)
  */
@@ -22,6 +23,7 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { getHeapStatistics } from 'node:v8';
 import { readFlagValue } from './sgf-load-cli.mjs';
+import { assertSgfImportV8MemoryBudget } from './sgf-import-memory-contract.ts';
 
 const frontendRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const args = process.argv.slice(2);
@@ -45,15 +47,11 @@ const outputPath = resolve(process.cwd(), option(
   'json-out',
   '.benchmarks/sgf-import/node-memory-witness.json',
 ));
-const heapLimitBytes = getHeapStatistics().heap_size_limit;
-const heapLimitMiB = heapLimitBytes / (1024 * 1024);
-
-if (heapLimitMiB > 256) {
-  throw new Error(
-    'This witness requires a modest V8 heap limit (<= 256 MiB); observed ' +
-    heapLimitMiB.toFixed(1) + ' MiB. Use the perf:sgf-import package script.',
-  );
-}
+const totalHeapLimitBytes = getHeapStatistics().heap_size_limit;
+const heapConfiguration = assertSgfImportV8MemoryBudget(
+  process.execArgv,
+  totalHeapLimitBytes,
+);
 
 let vite;
 try {
@@ -277,8 +275,10 @@ try {
       v8: process.versions.v8,
       platform: process.platform,
       architecture: process.arch,
-      heapLimitBytes,
-      heapLimitMiB,
+      oldSpaceLimitMiB: heapConfiguration.oldSpaceLimitMiB,
+      semiSpaceLimitMiB: heapConfiguration.semiSpaceLimitMiB,
+      totalHeapLimitBytes,
+      totalHeapLimitMiB: heapConfiguration.totalHeapLimitMiB,
     },
     memory: {
       before: {
@@ -324,7 +324,9 @@ try {
   console.log(
     '[sgf-import-node] files=' + fileCount +
     ' logicalMiB=' + report.workload.logicalSourceMiB.toFixed(1) +
-    ' heapLimitMiB=' + heapLimitMiB.toFixed(1) +
+    ' oldSpaceLimitMiB=' + heapConfiguration.oldSpaceLimitMiB +
+    ' semiSpaceLimitMiB=' + heapConfiguration.semiSpaceLimitMiB +
+    ' totalHeapLimitMiB=' + heapConfiguration.totalHeapLimitMiB.toFixed(1) +
     ' peakHeapMiB=' + (memoryPeak.heapUsedBytes / (1024 * 1024)).toFixed(1) +
     ' peakRssMiB=' + (memoryPeak.rssBytes / (1024 * 1024)).toFixed(1),
   );
