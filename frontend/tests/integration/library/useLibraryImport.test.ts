@@ -117,6 +117,8 @@ describe('useLibraryImport — phase state machine', () => {
         filesCompleted: 0,
         requestCount: 0,
         counts: { created: 0, deduplicated: 0, errored: 0 },
+        errorSamples: [],
+        omittedErrorSamples: 0,
       });
       onProgress?.({
         stage: 'uploading',
@@ -125,6 +127,8 @@ describe('useLibraryImport — phase state machine', () => {
         filesCompleted: _inputs.length,
         requestCount: 1,
         counts: { created: rawContents.length, deduplicated: 0, errored: 0 },
+        errorSamples: [],
+        omittedErrorSamples: 0,
       });
       return summary(rawContents.length, { created: rawContents.length, deduplicated: 0, errored: 0 });
     });
@@ -245,6 +249,8 @@ describe('useLibraryImport — progress + counts aggregation', () => {
         filesCompleted: 0,
         requestCount: 0,
         counts: { created: 0, deduplicated: 0, errored: 0 },
+        errorSamples: [],
+        omittedErrorSamples: 0,
       });
       onProgress?.({
         stage: 'uploading',
@@ -253,6 +259,8 @@ describe('useLibraryImport — progress + counts aggregation', () => {
         filesCompleted: sources.length,
         requestCount: 1,
         counts: { created: 2, deduplicated: 1, errored: 1 },
+        errorSamples: [],
+        omittedErrorSamples: 0,
       });
       return summary(sources.length, { created: 2, deduplicated: 1, errored: 1 });
     });
@@ -279,6 +287,8 @@ describe('useLibraryImport — progress + counts aggregation', () => {
         filesCompleted: 0,
         requestCount: 0,
         counts: { created: 0, deduplicated: 0, errored: 0 },
+        errorSamples: [],
+        omittedErrorSamples: 0,
       });
       onProgress?.({
         stage: 'uploading',
@@ -287,6 +297,8 @@ describe('useLibraryImport — progress + counts aggregation', () => {
         filesCompleted: sources.length,
         requestCount: 1,
         counts: { created: sources.length, deduplicated: 0, errored: 0 },
+        errorSamples: [],
+        omittedErrorSamples: 0,
       });
       return summary(rawContents.length, { created: rawContents.length, deduplicated: 0, errored: 0 });
     });
@@ -297,6 +309,51 @@ describe('useLibraryImport — progress + counts aggregation', () => {
     ]);
     expect(imp.progress.filesCompleted).toBe(2);
     expect(imp.progress.requestsStarted).toBe(1);
+  });
+});
+
+describe('useLibraryImport — serialized submissions and partial completion', () => {
+  it('refuses a second feed while an import is active without starting another request', async () => {
+    let finish!: (value: ReturnType<typeof summary>) => void;
+    mockImport.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+    const imp = useLibraryImport();
+    const first = imp.importFiles([makeFile('first.sgf', '(;FF[4])')]);
+    await imp.importFiles([makeFile('second.sgf', '(;FF[4])')]);
+
+    expect(mockImport).toHaveBeenCalledTimes(1);
+    expect(imp.phase.value).toBe('reading');
+    expect(imp.busyNotice.value).toContain('additional selection was not started');
+
+    finish(summary(1, { created: 1, deduplicated: 0, errored: 0 }));
+    await first;
+    expect(imp.progress.counts.created).toBe(1);
+  });
+
+  it('refreshes the Library after a later batch fails when an earlier creation was confirmed', async () => {
+    const onImportComplete = vi.fn();
+    mockImport.mockImplementationOnce(async (_sources, onProgress) => {
+      onProgress?.({
+        stage: 'uploading',
+        totalFiles: 2,
+        filesRead: 2,
+        filesCompleted: 1,
+        requestCount: 1,
+        counts: { created: 1, deduplicated: 0, errored: 0 },
+        errorSamples: [],
+        omittedErrorSamples: 0,
+      });
+      throw new Error('later batch network failure');
+    });
+    const imp = useLibraryImport(onImportComplete);
+    await imp.importFiles([
+      makeFile('first.sgf', '(;FF[4])'),
+      makeFile('second.sgf', '(;FF[4])'),
+    ]);
+
+    expect(imp.phase.value).toBe('errored');
+    expect(imp.progress.counts.created).toBe(1);
+    expect(onImportComplete).toHaveBeenCalledTimes(1);
+    expect(imp.errorMessage.value).toContain('later batch network failure');
   });
 });
 
