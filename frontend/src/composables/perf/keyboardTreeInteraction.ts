@@ -9,7 +9,7 @@
  * License: Public Domain (The Unlicense)
  */
 import { nextTick, watch } from 'vue';
-import { boardsById, closeBoard } from '../../store';
+import { activeBoard, acquireActiveBoardLease, boardsById, closeBoard } from '../../store';
 import { getActiveVariationPath } from '../../engine/util';
 import { getPath } from '../../engine/navigator';
 import { getSgfGraphWitness } from '../../engine/sgf-load-witness';
@@ -198,7 +198,7 @@ async function loadVariationRichFixture(ctx: ScenarioContext): Promise<Benchmark
   const file = new File([content], 'issue-734-variation-rich.sgf', {
     type: 'application/x-go-sgf',
   });
-  const receipt = await loadSgfFile(file);
+  const receipt = await loadSgfFile(file, { workspaceOwnership: 'ephemeral' });
   const board = boardsById.value[receipt.board.id];
   if (!board) {
     closeBoard(receipt.board.id);
@@ -210,6 +210,12 @@ async function loadVariationRichFixture(ctx: ScenarioContext): Promise<Benchmark
     firstGameTreeAstNodeCount: receipt.firstGameTreeAstNodeCount,
     graphWitness: getSgfGraphWitness(board, receipt.firstGameTreeAstNodeCount),
   };
+}
+
+function assertActiveBenchmarkBoard(board: BoardState, stage: string): void {
+  if (activeBoard.value?.id !== board.id) {
+    throw new Error(`#734 active-board lease was lost before ${stage}; refusing to measure a different board.`);
+  }
 }
 
 function mainlinePath(board: BoardState) {
@@ -229,6 +235,7 @@ async function runKeyboardPass(
   repeatHz: number,
   sampleIndex: number,
 ): Promise<KeyboardSample> {
+  assertActiveBenchmarkBoard(board, 'keyboard setup');
   ctx.nav.home();
   await settleTwoFrames();
 
@@ -276,6 +283,7 @@ async function runKeyboardPass(
         ? startedAt
         : startedAt + initialDelayMs + (eventIndex - 1) * intervalMs;
       await waitUntil(scheduledAt);
+      assertActiveBenchmarkBoard(board, `keyboard event ${eventIndex}`);
 
       const dispatchStartedAt = performance.now();
       latestDispatchedEventIndex = eventIndex;
@@ -606,9 +614,11 @@ async function runExpansionCycles(
   expandedWitness: TreeLayoutWitness,
   cycles: number,
   sampleIndex: number,
+  board: BoardState,
 ): Promise<ExpansionCycleSample[]> {
   const samples: ExpansionCycleSample[] = [];
   for (let cycle = 0; cycle < cycles; cycle += 1) {
+    assertActiveBenchmarkBoard(board, `tree expansion cycle ${cycle}`);
     if (target.querySelectorAll('.toggle-mark').length !== 2) {
       throw new Error('#734 expansion cycle did not begin collapsed.');
     }
@@ -659,14 +669,17 @@ async function withFixture(
   run: (fixture: BenchmarkFixture) => Promise<void>,
 ): Promise<void> {
   let boardId: BoardId | null = null;
+  let releaseActiveBoardLease: (() => void) | null = null;
   try {
     const fixture = await loadVariationRichFixture(ctx);
     boardId = fixture.boardId;
+    releaseActiveBoardLease = acquireActiveBoardLease(boardId);
     ctx.nav.home();
     await settleTwoFrames();
     await run(fixture);
   } finally {
-    if (boardId !== null) {
+    releaseActiveBoardLease?.();
+    if (boardId !== null && boardsById.value[boardId] !== undefined) {
       try {
         closeBoard(boardId);
       } finally {
@@ -779,6 +792,7 @@ export function createTreeExpandCollapseScenario(
         }
 
         const witnesses = forkWitnesses(fixture.board, forkId);
+        assertActiveBenchmarkBoard(fixture.board, 'tree expansion setup');
         await ctx.nav.home();
         await settleTwoFrames();
         const svg = visibleTreeSvg();
@@ -812,7 +826,7 @@ export function createTreeExpandCollapseScenario(
           warmups.push(await runExpansionCycles(
             ctx, svg, target, calibration,
             witnesses.collapsedWitness, witnesses.expandedWitness,
-            cfg.expansionCycles, -index - 1,
+            cfg.expansionCycles, -index - 1, fixture.board,
           ));
         }
 
@@ -823,7 +837,7 @@ export function createTreeExpandCollapseScenario(
             sample = await runExpansionCycles(
               ctx, svg, target, calibration,
               witnesses.collapsedWitness, witnesses.expandedWitness,
-              cfg.expansionCycles, index,
+              cfg.expansionCycles, index, fixture.board,
             );
           });
           if (!sample) throw new Error('#734 tree expansion benchmark sample did not return.');

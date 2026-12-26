@@ -1110,18 +1110,25 @@ export function buildPersistencePayload(): {
   profile: GlobalStore['profile'];
   session: GlobalStore['session'];
 } {
-  const boards = store.boards.filter(board => !ephemeralBoardIds.has(board.id));
+  // Preserve the ordinary persistence path's array identity and O(1) active
+  // index projection when no benchmark-owned boards exist.
+  const hasEphemeralBoards = ephemeralBoardIds.size > 0;
+  const boards = hasEphemeralBoards
+    ? store.boards.filter(board => !ephemeralBoardIds.has(board.id))
+    : store.boards;
   if (boards.length === 0) {
     throw new Error('Workspace persistence requires at least one durable board.');
   }
   const active = store.boards[store.activeBoardIndex];
-  const activeBoardIndex = active && !ephemeralBoardIds.has(active.id)
-    ? boards.findIndex(board => board.id === active.id)
-    : Math.max(
-      0,
-      store.boards.slice(0, store.activeBoardIndex)
-        .filter(board => !ephemeralBoardIds.has(board.id)).length - 1,
-    );
+  const activeBoardIndex = !hasEphemeralBoards
+    ? store.activeBoardIndex
+    : active && !ephemeralBoardIds.has(active.id)
+      ? boards.findIndex(board => board.id === active.id)
+      : Math.max(
+        0,
+        store.boards.slice(0, store.activeBoardIndex)
+          .filter(board => !ephemeralBoardIds.has(board.id)).length - 1,
+      );
   return {
     schemaVersion: CURRENT_SCHEMA_VERSION,
     boards,
