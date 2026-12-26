@@ -61,7 +61,7 @@ interface KeyboardSample {
   readonly elapsedMs: number;
   readonly deliveredEventCount: number;
   readonly handledEventCount: number;
-  readonly expectedNavigationSteps: number;
+  readonly availableMainlineSteps: number;
   readonly actualNavigationSteps: number;
   readonly finalCursorIndex: number;
   readonly resultingCursorPathIndices: readonly number[];
@@ -223,7 +223,7 @@ function mainlinePath(board: BoardState) {
 async function runKeyboardPass(
   ctx: ScenarioContext,
   board: BoardState,
-  expectedNavigationSteps: number,
+  availableMainlineSteps: number,
   repeats: number,
   initialDelayMs: number,
   repeatHz: number,
@@ -347,7 +347,7 @@ async function runKeyboardPass(
     elapsedMs: performance.now() - startedAt,
     deliveredEventCount: timestamps.length,
     handledEventCount: dispatchDurations.length,
-    expectedNavigationSteps,
+    availableMainlineSteps,
     actualNavigationSteps: finalCursorIndex - initialCursorIndex,
     finalCursorIndex,
     resultingCursorPathIndices,
@@ -685,16 +685,16 @@ export function createKeyboardAutorepeatScenario(
     async run(ctx) {
       await withFixture(ctx, async fixture => {
         const path = mainlinePath(fixture.board);
-        const expectedNavigationSteps = path.length - 1;
+        const availableMainlineSteps = path.length - 1;
         const repeats = requireInteger(
-          cfg.keyboardRepeats ?? Math.max(0, expectedNavigationSteps - 1),
+          cfg.keyboardRepeats ?? Math.max(0, availableMainlineSteps - 1),
           'keyboardRepeats',
           0,
         );
         const warmups: KeyboardSample[] = [];
         for (let index = 0; index < cfg.warmups; index += 1) {
           warmups.push(await runKeyboardPass(
-            ctx, fixture.board, expectedNavigationSteps, repeats,
+            ctx, fixture.board, availableMainlineSteps, repeats,
             cfg.keyboardInitialDelayMs, cfg.keyboardRepeatHz, -index - 1,
           ));
         }
@@ -704,7 +704,7 @@ export function createKeyboardAutorepeatScenario(
           let sample: KeyboardSample | undefined;
           await ctx.measure(`sample-${index + 1}`, async () => {
             sample = await runKeyboardPass(
-              ctx, fixture.board, expectedNavigationSteps, repeats,
+              ctx, fixture.board, availableMainlineSteps, repeats,
               cfg.keyboardInitialDelayMs, cfg.keyboardRepeatHz, index,
             );
           });
