@@ -12,10 +12,8 @@
 
 import { errorToMessage } from '../lib/error-message';
 import type {
-  LibraryImportCounts,
   LibraryImportErrorSample,
   LibraryImportInput,
-  LibraryImportMetrics,
   LibraryImportOutcome,
   LibraryImportProgress,
   LibraryImportSource,

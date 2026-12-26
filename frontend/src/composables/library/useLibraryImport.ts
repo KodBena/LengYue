@@ -61,7 +61,11 @@ export type ImportPhase = 'idle' | 'reading' | 'uploading' | 'done' | 'errored';
 /** File-admission policy shared by all library-import ingress paths. */
 export type LibraryImportFileFilter = (fileName: string) => boolean;
 
-export type ImportCounts = LibraryImportCounts;
+// UI progress is a reactive state container; derive its mutable projection
+// from the immutable result DTO rather than weakening the shared contract.
+export type ImportCounts = {
+  -readonly [Property in keyof LibraryImportCounts]: LibraryImportCounts[Property];
+};
 
 export interface ImportProgressState {
   filesRead: number;
