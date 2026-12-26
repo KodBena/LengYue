@@ -116,15 +116,7 @@ export function isSgfFile(name: string): boolean {
 // is materialized by the shared pipeline after the source has been admitted
 // into a count- and byte-bounded batch.
 export function filesToSources(files: readonly File[]): LibraryImportSource[] {
-  return files.map(file => {
-    const relativePath = file.webkitRelativePath;
-    return {
-      fileName: file.name,
-      sourcePath: relativePath ? relativePath : null,
-      sizeBytes: file.size,
-      readContent: () => file.text(),
-    };
-  });
+  return files.map(file => ({ file }));
 }
 
 // FileSystemEntry types aren't standardised in lib.dom but

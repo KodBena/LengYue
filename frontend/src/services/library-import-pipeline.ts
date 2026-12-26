@@ -99,30 +99,39 @@ function requestEnvelopeBytes(): number {
   return utf8ByteLength(REQUEST_PREFIX) + utf8ByteLength(REQUEST_SUFFIX);
 }
 
-function estimateItemRequestBytes(source: LibraryImportSource): number {
+function sourcePathOf(source: LibraryImportSource): string | null {
+  return source.file.webkitRelativePath || null;
+}
+
+function assertSourceContract(source: LibraryImportSource): number {
+  if (!(source.file instanceof File)) {
+    throw new TypeError('LibraryImportSource.file must be a native File handle.');
+  }
+  if (typeof source.file.name !== 'string') {
+    throw new TypeError('LibraryImportSource.file.name must be a string.');
+  }
+  if (typeof source.file.text !== 'function') {
+    throw new TypeError('LibraryImportSource.file.text must be callable.');
+  }
+  const sizeBytes = source.file.size;
+  if (!Number.isSafeInteger(sizeBytes) || sizeBytes < 0) {
+    throw new RangeError('LibraryImportSource.file.size must be a non-negative safe integer.');
+  }
+  return sizeBytes;
+}
+
+function estimateItemRequestBytes(
+  source: LibraryImportSource,
+  sourceSizeBytes: number,
+): number {
   const metadata = JSON.stringify({
     raw_content: '',
-    source_path: source.sourcePath,
+    source_path: sourcePathOf(source),
   });
   // JSON.stringify of the empty raw_content value contributes two quote
   // bytes. Replace those with the conservative six-byte-per-source-byte
   // JSON escaping ceiling. The API adapter later checks the exact body.
-  return utf8ByteLength(metadata) - 2 + source.sizeBytes * 6;
-}
-
-function assertSourceContract(source: LibraryImportSource): void {
-  if (typeof source.fileName !== 'string') {
-    throw new TypeError('LibraryImportSource.fileName must be a string.');
-  }
-  if (source.sourcePath !== null && typeof source.sourcePath !== 'string') {
-    throw new TypeError('LibraryImportSource.sourcePath must be a string or null.');
-  }
-  if (!Number.isSafeInteger(source.sizeBytes) || source.sizeBytes < 0) {
-    throw new RangeError('LibraryImportSource.sizeBytes must be a non-negative safe integer.');
-  }
-  if (typeof source.readContent !== 'function') {
-    throw new TypeError('LibraryImportSource.readContent must be callable.');
-  }
+  return utf8ByteLength(metadata) - 2 + sourceSizeBytes * 6;
 }
 
 function* planBatches(
@@ -134,9 +143,9 @@ function* planBatches(
   let currentRequestBytes = requestEnvelopeBytes();
 
   for (const source of sources) {
-    assertSourceContract(source);
+    const sourceSizeBytes = assertSourceContract(source);
 
-    if (source.sizeBytes > budget.maxSourceBytesPerBatch) {
+    if (sourceSizeBytes > budget.maxSourceBytesPerBatch) {
       if (current.length > 0) {
         yield {
           kind: 'batch',
@@ -157,7 +166,7 @@ function* planBatches(
       continue;
     }
 
-    const itemBytes = estimateItemRequestBytes(source);
+    const itemBytes = estimateItemRequestBytes(source, sourceSizeBytes);
     if (requestEnvelopeBytes() + itemBytes > budget.maxRequestBodyBytes) {
       if (current.length > 0) {
         yield {
@@ -179,7 +188,7 @@ function* planBatches(
       continue;
     }
 
-    const nextSourceBytes = currentSourceBytes + source.sizeBytes;
+    const nextSourceBytes = currentSourceBytes + sourceSizeBytes;
     const nextRequestBytes = currentRequestBytes +
       (current.length === 0 ? 0 : 1) + itemBytes;
     const batchWouldOverflow = current.length > 0 && (
@@ -201,7 +210,7 @@ function* planBatches(
     }
 
     current.push(source);
-    currentSourceBytes += source.sizeBytes;
+    currentSourceBytes += sourceSizeBytes;
     currentRequestBytes += (current.length === 1 ? 0 : 1) + itemBytes;
   }
 
@@ -272,7 +281,7 @@ export async function importLibrarySources(
         counts.errored += 1;
         if (errorSamples.length < budget.maxErrorSamples) {
           errorSamples.push({
-            fileName: source.fileName,
+            fileName: source.file.name,
             message: boundedMessage(outcome.error, budget.maxErrorMessageChars),
           });
         } else {
@@ -331,7 +340,7 @@ export async function importLibrarySources(
         activeReads += 1;
         metrics.peakConcurrentReads = Math.max(metrics.peakConcurrentReads, activeReads);
         try {
-          const content = await source.readContent();
+          const content = await source.file.text();
           if (typeof content !== 'string') {
             throw new TypeError('File reader did not return text.');
           }
@@ -339,7 +348,7 @@ export async function importLibrarySources(
           // code units for a valid File.text() result. This check also
           // refuses a forged source descriptor whose read payload exceeds
           // the size that was admitted by the planner.
-          if (content.length > source.sizeBytes) {
+          if (content.length > source.file.size) {
             throw new RangeError(
               'File content length exceeds its declared source byte length.',
             );
@@ -348,7 +357,7 @@ export async function importLibrarySources(
           batchRawStringBytes += content.length * 2;
           inputs[index] = {
             rawContent: content,
-            sourcePath: source.sourcePath,
+            sourcePath: sourcePathOf(source),
           };
         } catch (error) {
           readFailures[index] = {

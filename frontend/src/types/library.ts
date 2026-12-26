@@ -141,10 +141,12 @@ export interface LibraryFilter {
  * not a LibraryImportInput containing rawContent.
  */
 export interface LibraryImportSource {
-  readonly fileName: string;
-  readonly sourcePath: string | null;
-  readonly sizeBytes: number;
-  readonly readContent: () => Promise<string>;
+  /**
+   * Native immutable handle. The same object owns the size, identity,
+   * relative path and deferred reader; callers cannot pair a small
+   * declared size with a different content producer.
+   */
+  readonly file: File;
 }
 
 export interface LibraryImportInput {
