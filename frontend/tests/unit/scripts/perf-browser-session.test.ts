@@ -61,6 +61,7 @@ describe('owned benchmark browser session', () => {
 
 const contextDrivers = [
   'perf-capture.mjs',
+  'perf-capture-firefox.mjs',
   'perf-heap.mjs',
 ] as const;
 
@@ -77,6 +78,20 @@ describe('CDP benchmark drivers', () => {
     );
     expect(source).not.toMatch(/browser\.contexts\s*\(/);
     expect(source).toMatch(/benchmarkSession(?:\?\.)?close\(\)/);
+  });
+
+  it('runs Firefox with the same API isolation policy and manual DevTools gate', async () => {
+    const source = await readFile(
+      new URL('../../../scripts/perf-capture-firefox.mjs', import.meta.url),
+      'utf8',
+    );
+
+    expect(source).toContain("import { firefox } from 'playwright-core'");
+    expect(source).toContain('installIssue734BrowserIsolation(context, url, apiBaseUrl)');
+    expect(source).toContain('assertIssue734ApiAuditClean(audit)');
+    expect(source).toContain('open DevTools → Performance');
+    expect(source).toContain('press ENTER here to start the scenario');
+    expect(source).not.toMatch(/browser\.contexts\s*\(/);
   });
 
   it('keeps the existing SGF browser runner on a fresh context', async () => {
