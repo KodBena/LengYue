@@ -91,8 +91,10 @@ Or use its npm alias:
 npm run perf:trace -- "$HOME"/w/vdc/chromium_profiles/*.json
 ~~~
 
-Use the `.json` or `.json.gz` pattern, not a wildcard that also includes
-.heapsnapshot files. The parser accepts plain or gzip-compressed Chrome traces.
+Pass Chrome trace files explicitly (or filter the file list to exclude
+`.isolation.json` sidecars). A broad `*.json` glob also matches the isolation
+audits, which are not Chrome traces. The parser accepts plain or
+gzip-compressed Chrome traces.
 Its main outputs include:
 
 - Per-component Vue render and patch operation counts, including the
@@ -275,6 +277,111 @@ CPU samples. Handler dispatch time alone does not measure work deferred into
 an animation-frame callback; LongTasks must not be relabelled as GC, and
 aggregate trace duration must not be presented as handler time. These
 scenarios are DEV-only and the production app does not ship their registry.
+
+
+#### Capture campaign commands and artefacts
+
+Run the commands from `frontend/`. Keep the captures outside the checkout and
+keep the browser traces, isolation sidecars, terminal output, and environment
+details together:
+
+~~~sh
+export OUT="$HOME/w/vdc/issue-734-$(date +%Y%m%d-%H%M%S)"
+mkdir -p "$OUT/chromium" "$OUT/firefox"
+~~~
+
+For an observable Chromium run, launch a dedicated temporary browser profile;
+do not attach the benchmark to the ordinary interactive profile:
+
+~~~sh
+CHROME_PROFILE="$(mktemp -d "${TMPDIR:-/tmp}/lengyue-734-chrome.XXXXXX")"
+chromium --remote-debugging-port=9222 \
+  --user-data-dir="$CHROME_PROFILE" --no-first-run
+~~~
+
+With the Vite dev server still running, capture the two Chromium workloads:
+
+~~~sh
+npm run perf:capture -- keyboard-autorepeat \
+  --connect http://localhost:9222 --cpu-profile \
+  --key-initial-delay-ms 195 --key-repeat-hz 62 \
+  --warmups 1 --repetitions 5 --out "$OUT/chromium"
+
+npm run perf:capture -- tree-expand-collapse \
+  --connect http://localhost:9222 --cpu-profile \
+  --expansion-cycles 10 --warmups 1 --repetitions 5 \
+  --out "$OUT/chromium"
+~~~
+
+The temporary Chrome profile is for the browser process hosting the debugging
+endpoint. The capture driver still creates and owns a separate ephemeral
+BrowserContext; it does not use or close the temporary profile's existing
+tabs. Keep the same Chromium process and dev-server configuration across the
+paired captures.
+
+For Firefox, use the commands in [Manual Firefox profiling](#manual-firefox-profiling)
+only after the profiler-viewer isolation blocker documented there is resolved.
+Do not treat a Firefox DevTools recording as a saved artefact merely because
+the DevTools recording completed: the raw profile must be exported to a local
+file and retained alongside the isolation audit and terminal output.
+
+After a successful browser keyboard capture, read `actualNavigationSteps`
+from every measured sample and pass that exact processed-command count to the
+Node baseline:
+
+~~~sh
+npm run perf:keyboard-tree -- \
+  --navigation-steps N --warmups 1 --repetitions 5 --cycles 10 \
+  --json-out "$OUT/node-baseline.json"
+~~~
+
+Replace `N` with the measured integer. Do not substitute delivered keydown
+count or requested repeats; production rAF coalescing can make those differ.
+Use the same value only after checking that every browser sample has the same
+processed-command count and resulting cursor path.
+
+Parse each trace by its exact filename, not by a broad `*.json` glob:
+
+~~~sh
+npm run perf:trace -- "$OUT/chromium/<scenario>-<timestamp>.json"
+~~~
+
+The output directory also contains `.isolation.json` files. A trace is
+admissible only when its matching sidecar has `valid: true` and
+`failure: null`, the scenario summary and structural witnesses are present,
+and the compared browser runs have equivalent workloads. Preserve the exact
+command line, browser and Node versions, timestamps, order, and all raw
+artefacts. Run the paired workload in Chromium–Firefox–Firefox–Chromium order;
+repeat the complete ABBA block at least twice when system load permits.
+
+#### First #734 capture attempt report (2026-12-26)
+
+The first operator run was written under
+`$HOME/w/vdc/issue-734-20261226-220505/`. These are failure/diagnostic
+records, not a cross-browser benchmark dataset:
+
+| Capture | Observed result | Evidence status |
+| --- | --- | --- |
+| Chromium `keyboard-autorepeat`, `21-05-09-727Z` | Aborted with `#734 observed navigation command completions do not match the resulting cursor path`. No Chrome trace JSON was emitted. | Invalid workload; no timing result. |
+| Chromium `tree-expand-collapse`, `21-06-56-249Z` | A 55 MB Chrome trace JSON was emitted, with an isolation sidecar and terminal output. | Candidate trace only. The sidecar was not included in the operator report; admit it only after verifying `valid: true` and `failure: null`, plus the tree summary and witnesses. |
+| Firefox `keyboard-autorepeat`, `21-09-12-825Z` | The in-SPA DEBUG control reported failure; the driver then exited with `in-SPA #734 control reported a failed workload`. No raw Firefox profile file was present. | Invalid workload; no profile/timing result. The driver currently reduces the page failure to a generic message, so the underlying exception is not established by this log. |
+| Firefox `tree-expand-collapse`, `22-11-32-589Z` | Only an isolation sidecar was present in the reported directory; no exported raw profile was present. | No admissible Firefox profile. |
+
+The Chromium keyboard assertion is a workload-witness failure, not evidence
+that Chromium itself is slow. The current assertion requires the synchronous
+cursor observer to record exactly one monotonically increasing cursor index
+per processed navigation step. The failure message does not include the
+observed cursor-index sequence, final index, or update count; therefore it
+does not yet distinguish a benchmark-observer assumption from a production
+navigation/coalescing defect. No browser timing comparison may be made from
+this attempt.
+
+The Firefox workload failure and the blank profile-viewer tab are separate
+failures. The former means the in-SPA scenario did not complete. The latter
+has a known harness cause described below. Neither Firefox attempt produced a
+raw profile file, so there is no Firefox profile to compare with the Chromium
+trace.
+
 
 #### #734 API and identity isolation
 
@@ -657,10 +764,9 @@ does not itself perform an end-to-end run.
 ## Manual Firefox profiling
 
 Firefox uses the same #734 scenario implementation and closed API policy as
-Chromium, but the Firefox Performance profile is recorded manually through
-DevTools. Do not open the normal Firefox profile against the dev server for
-this workload: the application bootstrap must run under the synthetic
-identity, and all non-fixture network paths must remain isolated.
+Chromium, but the current manual-profiler path has an integration blocker.
+The browser page itself runs in a fresh Playwright-managed context; the
+capture's HTTP route policy is installed on that entire context.
 
 Install the Playwright Firefox build once, from `frontend/`:
 
@@ -668,12 +774,16 @@ Install the Playwright Firefox build once, from `frontend/`:
 npx playwright-core install firefox
 ~~~
 
-Start the Vite dev server in another terminal. Then run one scenario at a time:
+Start the Vite dev server in another terminal. The scenario commands are:
 
 ~~~sh
-npm run perf:capture:firefox -- keyboard-autorepeat --warmups 1 --repetitions 5
-npm run perf:capture:firefox -- tree-expand-collapse --expansion-cycles 10 \
-  --warmups 1 --repetitions 5
+npm run perf:capture:firefox -- keyboard-autorepeat \
+  --key-initial-delay-ms 195 --key-repeat-hz 62 \
+  --warmups 1 --repetitions 5 --out "$OUT/firefox"
+
+npm run perf:capture:firefox -- tree-expand-collapse \
+  --expansion-cycles 10 --warmups 1 --repetitions 5 \
+  --out "$OUT/firefox"
 ~~~
 
 The script launches a separate Playwright-managed Firefox process with a
@@ -685,26 +795,57 @@ system Firefox binary instead of the Playwright-managed build. The API origin
 can be overridden with `--api-origin URL`, which must match the
 `VITE_API_BASE_URL` used by the dev server.
 
-When the script reports that the isolated page is ready:
+When the script reports that the isolated page is ready, open Firefox
+DevTools → Performance for that page, start recording, and return to the
+terminal to press Enter. The script runs the in-SPA DEBUG control. When it
+reports completion, stop the recording. The intended final step is to capture
+the profile and save the raw profile file locally before pressing Enter in
+the terminal to close Firefox.
 
-1. Open Firefox DevTools → Performance for the newly launched page and start
-   recording.
-2. Return to the terminal and press Enter. The script opens the in-SPA
-   **DEBUG** menu and clicks the dev-only `keyboard benchmark` or
-   `tree benchmark` button. Those controls run the same registry workload
-   exposed to the Chromium driver and publish the same console summary,
-   `performance.mark` entries, and graph/layout witnesses.
-3. When the scenario completes, stop the Performance recording and save the
-   raw profile. Press Enter in the terminal to close the isolated browser.
-4. Preserve the raw profile, console summary, browser version/environment
-   metadata, and the generated `.isolation.json` sidecar together.
+**Known blocker (2026-12-26): the final profile-viewer step cannot currently
+complete inside this isolated context.** Firefox DevTools' **Capture profile**
+action opens a new tab at `profiler.firefox.com`. That is the expected
+Firefox Profiler viewer, not a second application workload and not a
+navigation initiated by the #734 driver. However,
+`installIssue734BrowserIsolation()` installs a context-wide
+`context.route('**/*')` handler. It permits the app origin and the stubbed API
+origin, then aborts requests to every other origin. The Profiler viewer is
+therefore blocked by our own isolation boundary and appears as a blank page.
+The Firefox DevTools recording may have stopped, but no profile has been
+exported to a file; it is not an admissible capture.
 
-The script fails the capture if an unknown API route, external HTTP request,
-or non-app WebSocket was attempted. It also writes an invalid sidecar if page
-bootstrap or the scenario fails before completion. Firefox's user-timing,
-JavaScript, GC, style/layout, paint, and frame tracks can then be compared
-against the equivalent Chromium trace; compare the recorded environment and
-structural witnesses before attributing a difference to the browser engine.
+Do not work around this by disabling the closed API policy, removing the
+context-wide route, using the ordinary Firefox profile, or allowing arbitrary
+external requests. The harness needs a narrowly typed exception for the
+browser-owned Profiler viewer (without granting the application page external
+egress), or a local export path that does not require that viewer. Until that
+boundary is implemented and verified, the Firefox manual-profile workflow is
+blocked and must not be used to claim cross-browser timings.
+
+For clarity, opening `profiler.firefox.com` is normal Firefox behavior:
+Firefox's Profiler UI is a web application, and its first use may require
+network access to load/cache that UI. The captured profile remains local until
+the user explicitly uploads it. Once the viewer loads, save the profile to a
+local file (do not use an upload/share action for this experiment). See the
+[Firefox Profiler getting-started guide](https://github.com/firefox-devtools/profiler/blob/main/docs-user/guide-getting-started.md)
+for the viewer's capture and local-save behavior. A blank viewer tab in the
+current #734 context is instead explained by the isolation route above.
+
+There is a second, independent Firefox diagnostic limitation: the current
+driver reads only the DEBUG control's `data-state` and reports a generic
+`in-SPA #734 control reported a failed workload` when it is `failed`. The
+page console may emit the thrown value, but the driver does not currently
+surface a structured failure payload from the status element. Do not infer the
+underlying workload defect from a generic `Error` line; the driver must
+preserve the actual failure message and scenario witness before that failure
+can be diagnosed.
+
+The script writes an `.isolation.json` sidecar even when setup or the
+scenario fails. A failed sidecar or missing raw Firefox profile is a failed
+capture, not a slower sample. Preserve the browser version, console output,
+sidecar, and raw profile together once the viewer boundary is fixed. Enable
+the Memory track when available; allocation/heap observations and GC markers
+must remain distinct from CPU samples and LongTasks.
 
 ## Comparing captures and making claims
 
