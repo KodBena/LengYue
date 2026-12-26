@@ -33,7 +33,7 @@ import {
   readDomWitness,
   visibleTreeSvg,
 } from './treeScreenWitness';
-import type { TreeScreenCalibration } from '../../engine/tree-layout-witness';
+import type { TreeLayoutWitness, TreeScreenCalibration } from '../../engine/tree-layout-witness';
 
 const DEFAULT_EXPANSION_CYCLES = 10;
 

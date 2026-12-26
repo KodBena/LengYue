@@ -187,3 +187,10 @@ and the sidecar is written only after process shutdown and file inspection.
   contract.
 - No workload behavior was changed by this extraction; both scenarios still
   consume the same variation-rich fixture and existing scenario registry.
+
+
+### 2026-12-27 — extracted tree layout witness type dependency
+
+- The split made the expansion runner's existing `TreeLayoutWitness` parameter
+  explicit in its new module. Added the type-only import at the new owner
+  boundary; no runtime behavior or witness semantics changed.
