@@ -5,6 +5,7 @@
 
 import { validateMove } from './engine/rules';
 import { pointToKey } from './engine/util';
+import { allocateNodeId } from './engine/node-id';
 import type { BoardState, GameNode, StoneColor, NodeId } from './types';
 
 /**
@@ -211,10 +212,9 @@ export function applyPass(state: BoardState): BoardState {
     parentNode.activeChildIndex = parentNode.children.indexOf(existingChildId);
     nextCurrentNodeId = existingChildId;
   } else {
-    // Single cast at the boundary: untyped string from Math.random
-    // becomes a NodeId here — same idiom as applyGoMove's new-node
-    // path above.
-    const newNodeId = ('node-' + Math.random().toString(36).substring(2, 7)) as NodeId;
+    // The session-wide allocator owns identity minting; the occupied-key
+    // predicate preserves this graph's existing identities as well.
+    const newNodeId = allocateNodeId('node', candidate => Object.hasOwn(nextNodes, candidate));
     const newNode: GameNode = {
       id: newNodeId,
       parent: state.currentNodeId,
@@ -290,9 +290,9 @@ export function applyGoMove(state: BoardState, x: number, y: number): BoardState
     parentNode.activeChildIndex = parentNode.children.indexOf(existingChildId);
     nextCurrentNodeId = existingChildId;
   } else {
-    // New-node path. Single cast at the boundary: untyped string from
-    // Math.random becomes a NodeId here.
-    const newNodeId = ('node-' + Math.random().toString(36).substring(2, 7)) as NodeId;
+    // New-node path. Identity allocation is shared across every board
+    // and every other production node-creation path.
+    const newNodeId = allocateNodeId('node', candidate => Object.hasOwn(nextNodes, candidate));
     const sgfCoord = String.fromCharCode(97 + x) + String.fromCharCode(97 + (size - 1 - y));
     const newNode: GameNode = {
       id: newNodeId,

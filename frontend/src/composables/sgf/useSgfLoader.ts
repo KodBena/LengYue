@@ -17,12 +17,8 @@
  */
 
 import { errorToMessage } from '../../lib/error-message';
-// @ts-ignore — @sabaki/sgf has no type declarations
-import sgf from '@sabaki/sgf';
-import { loadSgf } from '../../engine/sgf-loader';
-import { navigateTo } from '../../engine/navigator';
-import { getActiveVariationPath } from '../../engine/util';
-import { addBoard, store, pushSystemMessage } from '../../store';
+import { store, pushSystemMessage } from '../../store';
+import { loadSgfFile } from './loadSgfFile';
 import { i18n } from '../../i18n';
 
 // ── Public contract ───────────────────────────────────────────────────────────
@@ -37,29 +33,9 @@ export interface SgfLoaderActions {
 export function useSgfLoader(): SgfLoaderActions {
   async function loadFile(file: File): Promise<void> {
     try {
-      const content = await file.text();
-      const sabakiTrees = sgf.parse(content);
-      const newBoard = loadSgf(sabakiTrees);
-      // Stamp the source filename onto the board. `loadSgf` lives in
-      // `engine/` and doesn't see the File API — this composable is the
-      // boundary where the user's chosen filename is observable. Read
-      // by `resolveGameName` (`engine/util.ts`) as the third rung of
-      // the description fallback ladder. The raw filename (with
-      // extension) is stored; the ladder strips `.sgf` for display.
-      newBoard.sourceFileName = file.name;
-      // Optional post-walk to the leaf of the active variation: when
-      // the user has opted in via `session.ui.loadSgfAtLastNode`, the
-      // freshly-loaded board cursor lands on the final mainline
-      // position rather than the root. Scoped to file uploads only —
-      // card-load (`useDirtyBoardGuard.handleLoadCard`) and review-
-      // session (`useReviewSession.loadCard`) flows start at the
-      // card's recorded position by intent, and we don't want to
-      // override that with a "load at last node" rule.
-      if (store.session.ui.loadSgfAtLastNode) {
-        const path = getActiveVariationPath(newBoard);
-        if (path.length > 0) navigateTo(newBoard, path[path.length - 1]);
-      }
-      addBoard(newBoard);
+      await loadSgfFile(file, {
+        navigateToLastNode: store.session.ui.loadSgfAtLastNode,
+      });
     } catch (err) {
       // Surface a corrupt file to the user (ADR-0002 level 4) — this is
       // the explicit file-pick path, so a malformed SGF (unparseable

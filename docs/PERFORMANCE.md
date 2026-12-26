@@ -1,0 +1,519 @@
+# Performance testing and investigation
+
+This is the operational reference for performance work in LengYue. ADR-0009,
+[Performance Investigation Discipline](adr/0009-performance-investigation-discipline.md),
+governs what a performance claim must substantiate. The
+[perf-capture normalization protocol](notes/perf-capture-normalization-protocol.md)
+records the comparison discipline used by the browser-capture workflow.
+
+There are several distinct tools. They answer different questions and should
+not be conflated:
+
+| Surface | What it measures | Main entry point |
+| --- | --- | --- |
+| Browser runtime trace | SPA work while a controlled scenario runs in Chromium | `frontend/scripts/perf-capture.mjs` and `perf-trace-parse.mjs` |
+| Retained heap | Whether repeated scenario execution leaves objects retained after GC | `frontend/scripts/perf-heap.mjs` |
+| Test-suite diagnostics | Time and worker/lifecycle costs of running the configured Vitest suite | `npm run perf:test-suite` |
+| Manual browser profiling | Per-component and per-frame work in a manually recorded Firefox profile | Firefox DevTools Performance + `@firefox-devtools/profiler-cli` |
+
+The browser runtime trace is the primary workflow for interactive SPA
+performance. The Vitest runner is useful for test-suite execution cost; it is
+not a substitute for measuring the application in a real browser.
+
+## Chromium scenario capture
+
+All commands in this section are run from `frontend/`.
+
+### Prerequisites
+
+- Node.js 26.x and installed frontend dependencies (`npm ci`).
+- The frontend development server, started with `npm run dev`. The harness
+  is installed only in a DEV build; the default URL is
+  `http://localhost:5173`.
+- A working backend for the application's bootstrap and library-backed
+  scenarios. The real-game scenario also needs the Shusaku game in the
+  authenticated `local_user` library.
+- For analysis scenarios, a running KataGo proxy reachable at
+  `ws://127.0.0.1:1235` (the local SELECTOR endpoint), and a model name that
+  uniquely identifies one advertised model.
+- For the launch modes, system Chromium at `/usr/bin/chromium`. The capture
+  scripts use `playwright-core` and that executable path; they do not
+  download a browser for you.
+
+Start the dev server in one terminal:
+
+~~~sh
+cd frontend
+npm run dev
+~~~
+
+In another terminal, capture a navigation pass while a range analysis streams:
+
+~~~sh
+cd frontend
+node scripts/perf-capture.mjs nav-range --model trf --proxy-url ws://127.0.0.1:1235
+~~~
+
+The equivalent npm entry point is:
+
+~~~sh
+npm run perf:capture -- nav-range --model trf --proxy-url ws://127.0.0.1:1235
+~~~
+
+The model argument is a case-insensitive substring match against advertised
+model labels. It must match exactly one model; zero or multiple matches fail
+the scenario. The analysis scenario connects the engine, waits for the
+connection, clears the engine cache, loads the fixture, and then starts its
+range query.
+
+By default, the capture is written as an uncompressed Chrome trace JSON file
+under:
+
+    $HOME/w/vdc/chromium_profiles/
+
+Use `--out DIR` to choose a different directory. The filename includes the
+scenario name and a timestamp.
+
+Parse one or more captures with the dedicated Chrome-trace parser:
+
+~~~sh
+node scripts/perf-trace-parse.mjs "$HOME"/w/vdc/chromium_profiles/*.json
+~~~
+
+Or use its npm alias:
+
+~~~sh
+npm run perf:trace -- "$HOME"/w/vdc/chromium_profiles/*.json
+~~~
+
+Use the `.json` or `.json.gz` pattern, not a wildcard that also includes
+.heapsnapshot files. The parser accepts plain or gzip-compressed Chrome traces.
+Its main outputs include:
+
+- Per-component Vue render and patch operation counts, including the
+  render-to-patch ratio.
+- Aggregate Vue render/patch marks and scenario/autonav/popover harness marks.
+- Frame-duration percentiles, LongTask count and duration, and over-budget
+  frame counts. These latency measures are best-effort comparisons; operation
+  counts remain the strict cross-run comparable.
+- The selected measurement window. By default, the parser clips to the
+  scenario's start/end marks when they exist; otherwise it reports the whole
+  trace. Use `--no-window` for the complete trace or `--window PREFIX` to
+  select another explicit mark pair, such as
+  `--window scenario:nav-range:drive`.
+
+The parser is intentionally separate from profiler-cli: profiler-cli reads
+Firefox profiler JSON, not Chrome DevTools trace JSON.
+
+### Browser fidelity modes
+
+The capture script has three browser modes:
+
+- Default: launch a new headless Chromium. This is convenient for repeatable
+  automation, but does not include a real X11 compositor or display vsync.
+- `--headed`: launch a separate Chromium window on X11. This includes real
+  paint/vsync behavior and is more representative of perceived latency.
+- `--connect http://localhost:9222`: attach to a Chromium session you launched
+  with remote debugging enabled, for example:
+
+  ~~~sh
+  chromium --remote-debugging-port=9222
+  ~~~
+
+  The script opens a throwaway tab and closes only that tab; it disconnects
+  from the browser rather than shutting down your existing session.
+
+Other useful capture options:
+
+| Option | Meaning |
+| --- | --- |
+| `--sgf FILE` | Use the contents of a real SGF file instead of the default generated fixture, where the scenario supports it. |
+| `--visits N` | Set the per-turn visit budget for range-analysis scenarios. |
+| `--model SUBSTR` | Select the uniquely matching advertised engine model. |
+| `--proxy-url WS` | Override the analysis proxy WebSocket URL. |
+| `--popover-target queue or sliders` | Select the popover used by the popover stress stimulus. |
+| `--adapt` | Opt into adaptive reevaluation; the default is off for the capture protocol. |
+| `--headed / --connect URL` | Select a headed launch or attach to an existing Chromium session. |
+| `--wait-engine-ms N` | Best-effort pre-wait that logs whether the engine connected; it does not itself fail the capture. |
+| `--cpu-profile` | Include V8 sampling-profiler events in the trace. This makes the trace larger and is off by default. |
+| `--out DIR` | Change the trace output directory. |
+
+The default output location is shared with the heap tool. Keep trace JSON and
+heap snapshots distinguishable when collecting multiple artefact types.
+
+### Built-in scenarios
+
+The scenario registry is in
+[scenarios.ts](../frontend/src/composables/perf/scenarios.ts). The default
+fixture is a generated, deterministic 100-move SGF: alternating stones on
+spaced points of a 19×19 board. It provides a deep, repeatable navigation line
+without depending on a library fetch.
+
+| Scenario | Workload | Analysis / dependencies |
+| --- | --- | --- |
+| `nav-only` | Auto-navigate the generated 100-move game from root to leaf. | No engine query. Baseline navigation workload. |
+| `nav-range` | Same generated game and deterministic navigation, while a full-game range query streams. Pins the Analysis / Basic panel. | Connects to the proxy, selects the requested model, clears cache; default 1,000 visits per turn. Useful for the core analysis/navigation interleaving case. |
+| `full-stress` | `nav-range` plus a popover forced open/closed on a fixed cadence while the query streams. | Defaults to the queue popover; `--popover-target sliders` selects the toolbar slider popover. |
+| `jank-extended` | Realistic docked-board workload described below: a real long game, a board rail, streaming analysis, overlays, navigation, hover-scrub, and popover stress. | Requires the local library game and a working analysis proxy/model. |
+| `close-at-scale` | Build roughly 230 boards, each parked at move 50, then close the front/active board once per frame. Measures close-path scaling and the persistence drain. | No engine analysis. `--boards N` changes the target board count. |
+| `workspace-reset` | Load a fixture and reset the workspace; when `--model` is supplied, leave a range query in flight for reset cleanup to terminate. | `--model`, `--proxy-url`, and `--visits` enable the in-flight-analysis variant. |
+| `distribution-nav-range` | `nav-range` with a request to select the Distributions sub-tab. | Diagnostic only: the source explicitly says panel activation and chart rendering have not been verified. Do not treat it as evidence that the Distributions panel was measured. |
+| `stability-nav-range` | `nav-range` with a request to select the Stability sub-tab. | Diagnostic only: the request is a stimulus, not proof that the panel mounted or its metrics ran under packet load. |
+
+#### The real-game workload: jank-extended
+
+This is the scenario that exercises the realistic workload rather than the
+synthetic default fixture:
+
+1. It looks up the fixed Honinbo Shusaku (Black) vs Ito Showa (White) game,
+   dated 1850-12-20/21, and compares its parsed main-line length with the
+   expected 342 moves. A mismatch currently produces a warning; it does not
+   reject the game or fail the scenario.
+2. It targets a 16-board rail: the Shusaku game plus up to 15 randomly sampled
+   library games, with the other boards parked at move 50. A short sample or
+   a game-body GET returning 404 is warned about/skipped; the scenario proceeds
+   with fewer boards rather than failing the capture.
+3. It enables the move-suggestion, liveness, ownership-map, and transposition
+   overlays, completes a 200-visit full-line warm-up analysis, and asserts the
+   overlay state before starting a 100,000-visit-per-node query intended to
+   remain in flight.
+4. During one root-to-leaf auto-navigation pass, it toggles the queue popover
+   and hover-scrubs the docked 16-board rail.
+5. It disconnects from the proxy to terminate the intentionally in-flight
+   query, then restores the overlay settings and clears the temporary board
+   rail.
+
+The fixed Shusaku lookup fails loudly rather than substituting another game.
+The scenario expects the game to be present in the authenticated `local_user`
+library. The additional games are sampled randomly from the library; the selection
+is not seeded, so the exact rail composition can differ between runs. A game
+body fetch that returns 404 is skipped, and a short sample only warns. The
+Shusaku move-count mismatch also only warns. These are known comparability and
+readiness limitations when treating this workload as a deterministic fixture.
+
+There is one further readiness caveat: if the 100,000-visit query finishes
+before the navigation pass ends, the current scenario emits a warning rather
+than failing the capture. A run with that warning did not exercise the intended
+continuous in-flight-query workload.
+
+### What the current capture path does and does not guarantee
+
+The driver waits for the dev-only scenario harness to appear and lets the
+application's bootstrap network activity settle on a best-effort basis before
+starting the trace. Its optional `--wait-engine-ms` pre-wait also only logs
+its outcome. The analysis scenarios separately connect and await the engine
+connection before querying, and the scenario context refuses a missing board,
+unready analysis view, or query dispatch that cannot be started.
+
+This is a substantial reusable capture surface, but it is not yet a complete
+CI-grade end-to-end performance test. In particular:
+
+- Browser page errors are logged by the capture driver but are not currently
+  promoted to a failed scenario.
+- The bootstrap network-idle wait is best-effort.
+- `distribution-nav-range` and `stability-nav-range` do not establish that
+  their requested panels actually became active and rendered.
+- `jank-extended` has an unseeded random board sample; it may proceed with
+  fewer than 16 boards, and it warns rather than fails on a Shusaku move-count
+  mismatch or if its long-running query does not stay in flight.
+- The capture driver does not block workspace-document writes. Scenarios that
+  call resetWorkspace during cleanup (`jank-extended`, `close-at-scale`, and
+  `workspace-reset`) can therefore change the shared `local_user` workspace.
+  Do not run these scenarios against valuable workspace state until the capture
+  path has an isolation/no-persist mode; use a disposable workspace.
+
+These are relevant gaps for #607's reliability work: a capture should only be
+accepted when its fixture, browser state, active panel, analysis state, and
+measured workload are all positively witnessed. Do not read the existence of
+a trace file as proof that all those preconditions held.
+
+## Full SGF-load benchmark
+
+Issue [#733](https://github.com/KodBena/LengYue/issues/733) adds a separate
+Node + SPA benchmark for the complete single-file SGF load path. It uses
+`frontend/scripts/sgf-load-benchmark.mjs` for the shared parser/engine
+pipeline and `frontend/scripts/sgf-load-browser.mjs` for the actual SPA
+file-load path. The parser, transform, normalisation, hydration, visible-tree,
+layout, projection, render, and hash-fill operations are the production
+implementations; the benchmark does not maintain parallel implementations.
+
+From `frontend/`, generate/check the fixtures and run the Node capture:
+
+~~~sh
+npm run perf:sgf-load:fixtures -- --check
+npm run perf:sgf-load -- public/performance/sgf-load/fixtures \
+  --warmups 2 --repetitions 7 \
+  --json-out .benchmarks/sgf-load/node-benchmark.json
+~~~
+
+With `npm run dev` running, capture both browser workloads:
+
+~~~sh
+npm run perf:sgf-load:browser -- --fixture variation-rich \
+  --warmups 2 --repetitions 5 \
+  --node-report .benchmarks/sgf-load/node-benchmark.json
+
+npm run perf:sgf-load:browser -- --fixture mainline-control \
+  --warmups 2 --repetitions 5 \
+  --node-report .benchmarks/sgf-load/node-benchmark.json
+~~~
+
+The explicit `--node-report` path is required to exist and contain a
+comparable report for the requested fixture; a missing file, old schema,
+missing fixture, or witness/byte mismatch fails the run. The browser report
+files default to `.benchmarks/sgf-load/browser-<fixture>-benchmark.json`.
+Both runners keep raw reports under the ignored `.benchmarks/` directory.
+The browser runner supports `--connect CDP_URL` for live observation, but
+always creates its own non-persistent BrowserContext and leaves pre-existing
+contexts and pages alone. It blocks backend mutations, satisfies the hash
+batch and synthetic-board teardown locally, and does not start KataGo.
+
+### Fixture workload and deployment footprint
+
+The deterministic fixtures are generated by
+`frontend/scripts/generate-sgf-load-fixtures.mjs`:
+
+- `variation-rich.sgf`: 58,266 bytes; 9,303 parsed AST nodes; 9,302
+  engine nodes; 9,000 side-variation nodes over 300 four-way branch points;
+  301 main-line moves.
+- `mainline-control.sgf`: 1,866 bytes; the same main-line structure and
+  root metadata, with side variations stripped.
+- `small.sgf`: 93 bytes; bounded generator/loader self-test.
+
+**These fixtures currently affect deployed artifacts.** They live under
+`frontend/public/performance/sgf-load/fixtures/`, so Vite copies them into
+the production static output. Together they add 60,225 bytes (about 58.8 KiB)
+to the shipped static asset set. They are not imported into the JavaScript
+bundle and the application does not fetch them during normal startup, but
+they are present and addressable on the deployed origin. This is a real
+deployment footprint, not a test-only directory that the build excludes.
+
+The present placement lets the browser benchmark fetch the same checked-in
+files through the development server while the Node runner reads them from
+disk. If the static-asset cost or public exposure becomes unacceptable, the
+fixtures can be moved to non-public test/benchmark storage and exposed to the
+browser runner through a development-only fixture module or route. Such a
+move must preserve the identical byte content and graph witness across both
+runners; simply removing the public files would break the SPA benchmark.
+
+The variation-rich fixture is a structural stress workload, not a
+legality-realistic professional game: its generated branches reuse a bounded
+set of board coordinates. Use it to compare parser/transform/hydration cost at
+the specified graph shape, not to claim that its move sequence is a valid
+game or that every real SGF has the same cost.
+
+### Production-build instrumentation residency
+
+An absent `SgfLoadObserver` is **not** the same as absent instrumentation
+code. The benchmark deliberately observes the application's real parser,
+loader, tree, and hash-fill implementations rather than a parallel
+benchmark-only implementation. That gives the measurement workload fidelity,
+but it leaves optional-observer plumbing on ordinary application paths. The
+registry prevents a normal production load from attaching an observer; it
+does not by itself prove that every instrumentation helper, lookup, callback,
+or harness module is absent from the deployed JavaScript.
+
+The following is the source-level inventory of the SGF benchmark and related
+profiling seams. “Production-reachable” describes the ordinary application
+call path in source. It does **not** assert that every listed expression
+survives Vite's production transforms: the emitted production chunks have not
+yet been inspected for this work.
+
+| Source surface | What a non-dev application can encounter | What is actually gated |
+| --- | --- | --- |
+| `engine/sgf-load-observer.ts`, `engine/sgf-load.ts`, `engine/sgf-loader.ts` | Normal SGF parsing calls `measureSgfLoadPhase` around parser execution, AST transformation, leading-setup normalisation, and full-graph hydration. The helper is shared with the Node and browser benchmarks. With no observer it invokes the operation directly, but the helper call and callback argument are still in the ordinary source path. | With no observer, `observer.measure`, `observer.measureAsync`, and `observer.record` are not called. These wrappers do not themselves sample a clock or emit User Timing marks. The wrapper/closure overhead has not been measured. |
+| `composables/sgf/loadSgfFile.ts`, `useSgfLoader.ts`, `loadIntoBoard.ts` | The normal file picker uses `loadSgfFile`, which wraps `File.text()` and board publication even when its options contain no observer. The parser/loader wrappers above also run for SGFs loaded into an existing board. Active-path selection is wrapped only when last-node navigation is requested or an observer is supplied. | The ordinary file picker supplies no observer. Observer registration and unregistration are conditional on an observer; production registration throws. The existing-board loader does not pass an observer. |
+| `composables/sgf/sgfLoadObserverRegistry.ts` | The module is imported by ordinary application modules. It declares a module-scope `Map`; `TreeWidget` and the hash-fill owner call its lookup function from normal UI paths. | `getSgfLoadObserver` immediately returns `undefined` when `import.meta.env.DEV` is false. `registerSgfLoadObserver` throws outside DEV. The production bundle's treatment of the map and its callers has not been verified. |
+| `composables/forest/useTreeLayout.ts`, `components/tree/TreeWidget.vue` | The normal tree layout effect performs an observer lookup and passes the result through wrappers for visible-subtree filtering and tree layout. The `nodeList` and `edges` computed projections are also wrapped. The component registers before-mount/mounted and before-update/updated callbacks for its render/patch measurement. These hooks and lookup paths therefore exist in the ordinary component source. | With no observer, the phase wrappers execute their operations directly. The render/patch callbacks return without sampling `performance.now()`; no render/patch sample is recorded. The layout observer lookup is deliberately non-reactive, so registering an observer does not itself invalidate layout. |
+| `composables/cards/useNodePositionHashes.ts` | The ordinary debounced hash-fill path looks up the observer when scheduling new hashes and again when its timer fires. This is part of the production hash-fill owner, not a benchmark replacement. | The typed measurement value is created only when both an observer and a debounce-window start exist. Only that value enables the timestamp reads and the debounce/flush records. The regression test verifies that a no-observer hash fill does not call `performance.now()`. Observer lookups and conditional branches remain in source. |
+| `composables/perf/sgfLoadScenario.ts`, `composables/perf/scenarios.ts`, `main.ts` | The browser observer implementation contains its own clocks, heap sampling, and report accumulation. `main.ts` statically imports the scenario installer, and the scenario module imports the SGF browser benchmark. | `installPerfScenarios` and `installSgfLoadBrowserBenchmark` return without installing their window globals outside DEV; the call from `main.ts` is also DEV-guarded. The benchmark observer is created only by an explicit benchmark run. Source-level DEV guards are not evidence that the related module bytes are absent from production chunks. |
+| `main.ts`, `composables/useAutoNavigatePerf.ts`, `useAutoPopoverPerf.ts`, `composables/perf/autonav.ts`, `perf/scenarioContext.ts` | These are the older manual capture harnesses and their User Timing marker paths. | The Vue `app.config.performance = true` assignment is DEV-only. The dev scenario installer/global and toolbar harness are DEV-only; marker calls happen only when those harnesses run. |
+| `services/analysis-service.ts`, `state/analysis-ledger.ts` | There is a separate residual: query entries currently receive `startedAt: performance.now()` at query creation. The field is used by the per-packet `DEBUG_PACKETS` console diagnostic, while `DEBUG_PACKETS` is currently hard-coded to `false`. The initial timestamp expression itself has no `import.meta.env.DEV` guard in source. | The per-packet log/read is behind `DEBUG_PACKETS`. RB-3 packet-handler timing in `analysis-service.ts` and the `rb3:firstBump` mark in `analysis-ledger.ts` are explicitly DEV-guarded. Whether the unused query timestamp is removed by production optimisation has not been checked in the emitted bundle; until checked, it must be treated as a source-level production-path measurement candidate, not claimed absent. |
+
+The ordinary no-observer SGF path therefore has a narrower guarantee than
+“no instrumentation is present”: it does not create an SGF observer, invoke
+observer measurement/record methods, collect benchmark samples, or take the
+observer-driven clocks in the tree-render and hash-fill paths. It still
+traverses the optional-observer wrappers and registry lookups shown above.
+The unguarded query-start timestamp in `analysis-service.ts` is a separate
+source-level timing read and is not covered by the SGF observer guarantee.
+
+There are also `performance.now()` calls used for ordinary functional timing
+(for example watchdog round-trip measurement, animation scheduling, retry
+deadlines, and chart-update throttling). Those are not profiler marks or
+benchmark samples: they determine application scheduling or operational
+metrics and are intentionally distinguished from the diagnostic surfaces
+above. Likewise, `normalizeLeadingSetup` can emit its existing
+`console.info` notices when it changes SGF setup data; those are data
+normalisation notices, not benchmark telemetry.
+
+**Deployment-evidence limitation:** no production `dist/` chunk inspection
+or deployed-origin request inspection is recorded here. Consequently this
+document does not claim that Vite retains or removes any particular DEV-only
+module, module-scope registry, callback, or constant-false diagnostic field.
+The source audit identifies the possible surfaces; an artifact audit is
+required before making a stronger statement about shipped bytes or executed
+production instructions. Nor has the no-observer wrapper/lookup cost been
+quantified in a production build.
+
+This is a deliberate engineering trade-off, not an established limitation of
+JavaScript or TypeScript. Passing a typed observer through the real code path
+avoids measuring a parallel implementation, but it does not make the
+instrumentation free or absent. A future design can evaluate compile-time
+instrumented builds or another mechanism that removes the measurement seam
+from ordinary production artifacts while preserving the same measured
+implementation. Until then, treat every new measurement hook as a production
+surface that must be disclosed: document its source call sites, what code is
+retained or removed by the production build, what an observer-free user still
+executes, and every clock read, allocation, branch, or telemetry operation.
+Do not describe the current design as “zero overhead” or as the only possible
+JS/TS approach.
+
+The captured synthetic workload found the 9k-variation graph comfortably
+below one second for the complete measured browser path on the recorded
+HeadlessChrome/Linux machine, with full-graph hydration as the dominant
+initial-load phase. Tree layout and Vue render/patch were negligible for that
+fixture. These numbers are machine- and workload-specific; see the #733
+worklog and the PR report for the exact environment, repetitions, phase
+percentiles, allocation profile, and interpretation limits.
+
+## Retained-heap / leak investigation
+
+The browser harness also has a CDP HeapProfiler path. It repeats a scenario,
+forces garbage collection between cycles, and reads retained V8 heap after GC.
+The discriminating measure is the steady-state tail slope (the last third of
+the retained-heap series), not the initial warm-up growth.
+
+From `frontend/`:
+
+~~~sh
+node scripts/perf-heap.mjs nav-only --cycles 30
+node scripts/perf-heap.mjs full-stress --model trf --cycles 10 --snapshot
+~~~
+
+The equivalent npm entry point is `npm run perf:heap -- ...`.
+
+The tool supports `--cycles`, `--warmup`, `--model`, `--visits`,
+`--proxy-url`, `--sgf`, `--headed`, `--connect`, `--snapshot`, and
+`--out`. It performs one warm-up cycle by default. A heap snapshot is written
+only when `--snapshot` is supplied and can be inspected in DevTools → Memory.
+
+Workspace document writes are blocked by default during heap runs so that a
+repeated scenario does not persist its temporary workspace mutations;
+`--persist` opts out. Prefer launch mode rather than `--connect` for a
+no-persist run, because a connected browser context is the user's live session.
+
+Use this path for resource-retention questions (boards, subscriptions,
+listeners, or other objects surviving teardown). It complements, rather than
+replaces, a trace: the trace shows work during a run; the retained-heap series
+tests whether repeated runs leave memory behind.
+
+## Vitest suite performance diagnostics
+
+There are two different reasons to run the test suite:
+
+- `npm run test:run` runs the configured suite for correctness. Its assertions
+  and regression guards are not a browser-runtime performance measurement.
+- `npm run perf:test-suite` runs that same configured suite with an additional
+  diagnostics reporter and writes a machine-readable performance report.
+
+Run the commands from `frontend/`:
+
+~~~sh
+npm run test:run
+npm run perf:test-suite
+~~~
+
+To measure one configured project independently, pass exactly one project
+selector:
+
+~~~sh
+npm run perf:test-suite -- --project unit-node
+npm run perf:test-suite -- --project integration
+npm run perf:test-suite -- --project integration-vm-teardown
+npm run perf:test-suite -- --project e2e-node
+~~~
+
+The runner rejects unknown or multiple project selectors. Run each project as
+a separate process when comparing its wall time; do not add project wall times
+and call the sum the full-suite wall time. The report records the selected
+project(s), process wall time, Git revision/branch/working-tree state, Node/npm
+and dependency versions, OS/CPU/memory metadata, worker placement, per-file
+environment/setup/module-collection/test-and-hook timings, individual test
+durations, and slowest files/tests.
+
+Reports are machine-local under
+`frontend/.vitest/test-suite-benchmark/` (git-ignored). Phase totals are
+summed across parallel workers and are not process wall-clock durations. The
+wrapper uses the existing Vitest configuration and adds a reporter; it does
+not change test selection, assertions, hooks, per-file environments, pool, or
+isolation. Project-specific execution policy remains in
+`frontend/vite.config.ts`.
+
+This benchmark is not run in hosted CI. Attach the generated report when
+investigating suite execution cost. A project-specific benchmark is a
+deliberately narrower selection, not evidence about the complete configured
+suite.
+
+The suite also contains focused regression guards (for example the render-count
+work tracked by [#313](https://github.com/KodBena/LengYue/issues/313)).
+Those checks complement this benchmark. They do not replace the real-browser
+scenario capture, just as capture normalization in [#308](https://github.com/KodBena/LengYue/issues/308)
+does not itself perform an end-to-end run.
+
+## Manual Firefox profiling
+
+For manual investigation of the user's Firefox rendering path:
+
+1. Run the frontend development server.
+2. Record a profile with Firefox DevTools → Performance.
+3. Inspect the Vue User Timing markers emitted by the DEV-gated
+   `app.config.performance = true` setting in `frontend/src/main.ts`.
+
+The Firefox profile parser is `@firefox-devtools/profiler-cli`. It is not a
+frontend dependency; invoke it ad hoc with npx:
+
+~~~sh
+npx -y @firefox-devtools/profiler-cli load ~/path/to/profile.json.gz
+npx -y @firefox-devtools/profiler-cli thread markers --auto-group --top-n 20
+npx -y @firefox-devtools/profiler-cli marker info m-1192
+~~~
+
+Multiple profiles can be loaded in one CLI session; use `session use <id>` to
+switch the active profile. This is the manual Firefox path. Do not feed Chrome
+trace JSON from `perf-capture.mjs` to this parser; use
+`perf-trace-parse.mjs` for those files.
+
+## Comparing captures and making claims
+
+Follow ADR-0009 and the normalization protocol rather than comparing raw
+whole-trace totals:
+
+- Compare before/after captures of the same scenario, with the same game,
+  board count, engine model, visit budget, overlay/panel state, and capture
+  mode.
+- For analysis scenarios, note the proxy and cache state. The standard
+  analysis scenarios clear the engine cache before their measured pass;
+  adaptive reevaluation is off unless explicitly enabled.
+- Assert comparable workload proxies before comparing costs. For navigation,
+  use the `autonav:step` / scenario marks; for analysis, account for the query
+  and packet workload. A faster trace with less work is not evidence of an
+  optimization.
+- Treat render/patch operation counts as the strict automated Chromium
+  comparable. Frame latency, LongTask, and over-budget-frame distributions
+  are useful jank signals, but must be interpreted with the environment and
+  workload named alongside them.
+- Preserve the trace path, timestamp, file size, scenario/configuration, model,
+  cache state, browser mode, and machine/runtime details with the worklog or
+  PR. Keep raw profile artefacts outside the repository.
+
+A trace is an observation, not a verdict. The user-facing experience remains
+part of the acceptance evidence for a change that claims an improvement.
+
+## Follow-up investigations
+
+The source-level analyses and proposed diagnostic tests for the current performance
+work are recorded in
+[Issue #607 performance investigation](worklog/2026-12-25-issue-607-performance-investigation.md).
+It covers cross-browser tree expansion, the 20,000-file GoGoD import OOM, and
+the multi-variation FoxWQ SGF load path.

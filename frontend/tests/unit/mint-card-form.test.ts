@@ -8,7 +8,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import type { AnalysisEnvironment, AnalysisPalette } from '../../src/types/analysis-env';
-import { asNodeId } from '../../src/store/board-factory';
+import { nodeIdForTest } from '../helpers/node-id';
 import {
   buildMintGradingParameter,
   mintPaletteChoiceFromOption,
@@ -27,7 +27,7 @@ import {
 
 describe('mint card form contracts', () => {
   it('resolves an empty selection to exactly the current node', () => {
-    const current = asNodeId('current');
+    const current = nodeIdForTest('current');
     const selection = resolveMintTargetSelection(new Set(), current);
 
     expect(selection).toEqual({ kind: 'single', nodeId: current });
@@ -36,9 +36,9 @@ describe('mint card form contracts', () => {
   });
 
   it('represents a multi-node selection as a non-empty batch', () => {
-    const first = asNodeId('first');
-    const second = asNodeId('second');
-    const selection = resolveMintTargetSelection(new Set([first, second]), asNodeId('current'));
+    const first = nodeIdForTest('first');
+    const second = nodeIdForTest('second');
+    const selection = resolveMintTargetSelection(new Set([first, second]), nodeIdForTest('current'));
 
     expect(selection).toEqual({ kind: 'batch', nodeIds: [first, second] });
     expect(mintTargetSelectionToSet(selection)).toEqual(new Set([first, second]));

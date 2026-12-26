@@ -37,7 +37,7 @@ import {
   type UncardedNodeId,
 } from '../../../src/composables/cards/batch-mint-core';
 import { mulberry32, generateTreeSpec, type TreeSpec } from '../../unit/engine/nav-tree-generator';
-import { asNodeId } from '../../../src/store/board-factory';
+import { nodeIdForTest } from '../../helpers/node-id';
 import type { ContentHash, GameNode, NodeId } from '../../../src/types';
 
 /**
@@ -53,7 +53,7 @@ function treeSpecToNodes(spec: TreeSpec): { nodes: Record<NodeId, GameNode>; roo
   const nodes: Record<NodeId, GameNode> = {};
   let counter = 0;
   function build(node: TreeSpec, parent: NodeId | null): NodeId {
-    const id = asNodeId(`n${counter++}`);
+    const id = nodeIdForTest(`n${counter++}`);
     const childIds = node.children.map(child => build(child, id));
     nodes[id] = {
       id,
