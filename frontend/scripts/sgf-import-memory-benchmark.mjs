@@ -63,15 +63,11 @@ try {
     logLevel: 'error',
   });
 
-  const { importLibrarySources, LIBRARY_IMPORT_BUDGET } =
-    await vite.ssrLoadModule('/src/services/library-import-pipeline.ts');
-
-  if (fileBytes > LIBRARY_IMPORT_BUDGET.maxSourceBytesPerBatch) {
-    throw new RangeError(
-      '--file-bytes exceeds the per-batch source limit of ' +
-      LIBRARY_IMPORT_BUDGET.maxSourceBytesPerBatch + ' bytes.',
-    );
-  }
+  const {
+    importLibrarySources,
+    planLibraryImportBatches,
+    LIBRARY_IMPORT_BUDGET,
+  } = await vite.ssrLoadModule('/src/services/library-import-pipeline.ts');
 
   const prefix = '(;FF[4]C[';
   const suffix = '])';
@@ -143,6 +139,16 @@ try {
     }
     return { file };
   });
+
+  const firstSource = sources[0];
+  if (!firstSource) throw new Error('SGF import memory witness produced no source handle.');
+  const firstPlannedWork = [...planLibraryImportBatches([firstSource], LIBRARY_IMPORT_BUDGET)][0];
+  if (firstPlannedWork?.kind !== 'batch') {
+    throw new RangeError(
+      '--file-bytes cannot fit a conservative single-file import request: ' +
+        (firstPlannedWork?.message ?? 'planner produced no source admission result'),
+    );
+  }
 
   sampleMemory();
   const memoryBefore = process.memoryUsage();
@@ -225,9 +231,15 @@ try {
       summary.filesCompleted === fileCount &&
       nextExpectedSourceIndex === fileCount,
     sourceBatchBytesBounded:
-      summary.metrics.peakBatchSourceBytes <= LIBRARY_IMPORT_BUDGET.maxSourceBytesPerBatch,
+      summary.metrics.peakBatchSourceBytes <= Math.max(
+        LIBRARY_IMPORT_BUDGET.maxSourceBytesPerBatch,
+        fileBytes,
+      ),
     rawStringBytesBounded:
-      summary.metrics.peakRawStringBytes <= LIBRARY_IMPORT_BUDGET.maxSourceBytesPerBatch * 2,
+      summary.metrics.peakRawStringBytes <= Math.max(
+        LIBRARY_IMPORT_BUDGET.maxSourceBytesPerBatch,
+        fileBytes,
+      ) * 2,
     batchCountBounded:
       summary.metrics.peakBatchFiles <= LIBRARY_IMPORT_BUDGET.maxFilesPerBatch,
     serializedRequestBytesBounded:

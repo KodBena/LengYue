@@ -259,3 +259,14 @@ transport:
 The initial worklog entries above remain the historical record of the original
 rule and stress evidence; this addendum records the superseding singleton
 exception without rewriting that history.
+
+
+## 2026-12-26 — Standalone memory witness follows singleton admission
+
+The standalone Node memory benchmark now removes its stale per-file 8 MiB
+rejection and preflights a synthetic source handle through
+`planLibraryImportBatches`. It therefore exercises the exact conservative
+request-byte admission used by Library and Wizard imports before beginning the
+stress run. Its batch-source and raw-string witness ceilings now admit either
+the 8 MiB multi-file aggregate or the explicitly selected singleton size; a
+multi-file batch larger than 8 MiB still fails the witness.
