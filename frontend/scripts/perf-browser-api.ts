@@ -251,14 +251,23 @@ export async function installIssue734BrowserIsolation(
         vary: 'Origin',
       };
       if (method === 'OPTIONS') {
+        const requestedMethod = request.headers()['access-control-request-method'];
+        const preflightPolicy = requestedMethod === undefined
+          ? null
+          : resolveIssue734ApiPolicy(requestedMethod, requestUrl.pathname);
+        const isSupported = preflightPolicy !== null &&
+          (preflightPolicy.kind === 'stub' ||
+            preflightPolicy.kind === 'stub-position-hash-batch');
         audit.requests.push({
           method,
           pathname: requestUrl.pathname,
-          disposition: 'stubbed',
-          reason: 'local CORS preflight response; no backend request',
+          disposition: isSupported ? 'stubbed' : 'refused',
+          reason: isSupported
+            ? 'local CORS preflight response for a supported stub; no backend request'
+            : 'CORS preflight for an unmodelled API method/route was refused',
         });
         await route.fulfill({
-          status: 204,
+          status: isSupported ? 204 : 403,
           headers: corsHeaders,
         });
         return;
