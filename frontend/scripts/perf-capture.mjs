@@ -22,7 +22,7 @@
  * Usage:
  *   node scripts/perf-capture.mjs <scenario> [--url U] [--out DIR]
  *        [--visits N] [--model SUBSTR] [--proxy-url WS] [--adapt] [--sgf FILE]
- *        [--popover-target queue|sliders] [--key-repeats N] [--key-initial-delay-ms N] [--key-repeat-hz N] [--expansion-cycles N] [--warmups N] [--repetitions N] [--headed] [--connect CDP_URL]
+ *        [--popover-target queue|sliders] [--key-repeats N] [--key-initial-delay-ms N] [--key-repeat-hz N] [--expansion-cycles N] [--warmups N] [--repetitions N] [--api-origin URL] [--headed] [--connect CDP_URL]
  *        [--wait-engine-ms N]
  *
  * Faithfulness modes (rendering path):
@@ -234,7 +234,7 @@ try {
     } catch (error) {
       isolationFailure = error instanceof Error ? error.message : String(error);
     }
-    const auditPath = outPath.replace(/\\.json$/u, '.isolation.json');
+    const auditPath = outPath.replace(/\.json$/u, '.isolation.json');
     await writeFile(auditPath, JSON.stringify({
       schemaVersion: 1,
       benchmark: 'issue-734-browser-isolation',
@@ -248,7 +248,7 @@ try {
       externalReadsRefused: issue734ApiAudit.externalReadsRefused,
       valid: isolationFailure === null,
       failure: isolationFailure,
-    }, null, 2) + '\\n', 'utf8');
+    }, null, 2) + '\n', 'utf8');
     console.log(`[perf-capture] wrote isolation audit → ${auditPath}`);
     if (isolationFailure !== null) {
       throw new Error(isolationFailure);
