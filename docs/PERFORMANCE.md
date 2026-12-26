@@ -634,7 +634,7 @@ identity, and all non-fixture network paths must remain isolated.
 Install the Playwright Firefox build once, from `frontend/`:
 
 ~~~sh
-npx playwright install firefox
+npx playwright-core install firefox
 ~~~
 
 Start the Vite dev server in another terminal. Then run one scenario at a time:
