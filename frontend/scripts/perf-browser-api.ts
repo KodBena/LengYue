@@ -161,6 +161,11 @@ export async function installIssue734BrowserIsolation(
 ): Promise<Issue734BrowserApiAudit> {
   const app = new URL(appUrl);
   const api = new URL(apiBaseUrl);
+  if (api.pathname !== '/' || api.search !== '' || api.hash !== '') {
+    throw new TypeError(
+      'Issue-734 API origin must not include a path, query, or fragment.',
+    );
+  }
   const audit: Issue734BrowserApiAudit = {
     apiOrigin: api.origin,
     appOrigin: app.origin,
@@ -173,13 +178,15 @@ export async function installIssue734BrowserIsolation(
   await context.addInitScript(() => {
     // The init script also runs for the initial about:blank document.
     // Only the app's HTTP(S) origin has the storage surface we must clear.
-    if (location.protocol === 'http:' || location.protocol === 'https:') {
-      const browserStorage = globalThis as unknown as {
-        readonly localStorage?: { clear(): void };
-        readonly sessionStorage?: { clear(): void };
-      };
-      browserStorage.localStorage?.clear();
-      browserStorage.sessionStorage?.clear();
+    const browserEnvironment = globalThis as unknown as {
+      readonly location?: { readonly protocol?: string };
+      readonly localStorage?: { clear(): void };
+      readonly sessionStorage?: { clear(): void };
+    };
+    const protocol = browserEnvironment.location?.protocol;
+    if (protocol === 'http:' || protocol === 'https:') {
+      browserEnvironment.localStorage?.clear();
+      browserEnvironment.sessionStorage?.clear();
     }
   });
 
