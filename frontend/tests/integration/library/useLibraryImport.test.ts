@@ -325,10 +325,11 @@ describe('useLibraryImport — serialized submissions and partial completion', (
     expect(imp.busyNotice.value).toContain('additional selection was not started');
 
     imp.reset();
+    expect(imp.busyNotice.value).toContain('cannot be reset');
     await imp.importFiles([makeFile('third.sgf', '(;FF[4])')]);
     expect(mockImport).toHaveBeenCalledTimes(1);
     expect(imp.phase.value).toBe('reading');
-    expect(imp.busyNotice.value).toContain('cannot be reset');
+    expect(imp.busyNotice.value).toContain('additional selection was not started');
 
     finish(summary(1, { created: 1, deduplicated: 0, errored: 0 }));
     await first;
