@@ -24,6 +24,10 @@ describe('owned benchmark browser session', () => {
     const session = await createOwnedBenchmarkBrowserSession(browser);
 
     expect(newContext).toHaveBeenCalledOnce();
+    expect(newContext).toHaveBeenCalledWith({
+      viewport: { width: 1280, height: 720 },
+      deviceScaleFactor: 1,
+    });
     expect(contexts).not.toHaveBeenCalled();
     expect(session.context).toBe(ownedContext);
 
