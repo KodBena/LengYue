@@ -8,7 +8,6 @@
  * License: Public Domain (The Unlicense)
  */
 
-// @vitest-environment node
 import { describe, expect, it } from 'vitest';
 import {
   checksumTreeLayout,
