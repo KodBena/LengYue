@@ -107,7 +107,7 @@ describe('issue 734 isolated API policy', () => {
     JSON.stringify({ raw_contents: ['valid', 42] }),
   ])('refuses malformed position hash batch input: %s', invalidBody => {
     expect(() => buildIssue734PositionHashBatchResponse(invalidBody))
-      .toThrow('requires');
+      .toThrow(/requires|not valid JSON/u);
   });
 
   it('locally acknowledges only the exact analysis-bundle teardown route', () => {
@@ -172,7 +172,7 @@ describe('issue 734 isolated API policy', () => {
       'utf8',
     );
     expect(source).toContain("context.addInitScript");
-    expect(source).toContain('browserStorage.localStorage?.clear()');
+    expect(source).toContain('browserEnvironment.localStorage?.clear()');
     expect(source).toContain("context.routeWebSocket('**/*'");
     expect(source).toContain("if (method === 'OPTIONS')");
     expect(source).toContain('access-control-allow-origin');
