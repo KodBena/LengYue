@@ -145,7 +145,7 @@ try {
       resultingCursorPathIndices.length !== navigationSteps + 1 ||
       resultingCursorPathIndices.some((index, cursorIndex) => index !== cursorIndex)
     ) {
-      throw new Error('Pure navigation baseline did not produce the expected root-to-leaf cursor path.');
+      throw new Error('Pure navigation baseline did not produce the requested mainline cursor-path prefix.');
     }
     if (!finalCursorMatchesExpectedPath) {
       throw new Error('Pure navigation baseline did not reach the requested active-mainline prefix.');
