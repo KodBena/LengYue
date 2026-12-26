@@ -280,9 +280,9 @@ describe('importLibrarySources', () => {
     const batches: string[][] = [];
     const result = await importLibrarySources(
       [
-        source('before.sgf', 1, async () => 'before'),
+        source('before.sgf', 6, async () => 'before'),
         malformed,
-        source('after.sgf', 1, async () => 'after'),
+        source('after.sgf', 5, async () => 'after'),
       ],
       {
         async sendBatch(inputs: readonly LibraryImportInput[]): Promise<readonly LibraryImportOutcome[]> {
