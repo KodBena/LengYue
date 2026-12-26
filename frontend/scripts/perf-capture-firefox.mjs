@@ -18,6 +18,7 @@
  * License: Public Domain (The Unlicense)
  */
 import { firefox } from 'playwright-core';
+import { loadEnv } from 'vite';
 import { createOwnedBenchmarkBrowserSession } from './perf-browser-session.ts';
 import {
   assertIssue734ApiAuditClean,
@@ -58,9 +59,11 @@ if (!scenario || !supportedScenarios.includes(scenario)) {
 }
 
 const url = flag('url', 'http://localhost:5173');
+const frontendRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const viteEnvironment = loadEnv('development', frontendRoot, '');
 const apiBaseUrl = flag(
   'api-origin',
-  process.env.VITE_API_BASE_URL ?? 'http://localhost:8764',
+  viteEnvironment.VITE_API_BASE_URL ?? 'http://localhost:8764',
 );
 const executablePath = flag('executable', process.env.FIREFOX_EXECUTABLE);
 const outDir = resolve(flag('out', join(homedir(), 'w', 'vdc', 'firefox_profiles')));
