@@ -138,6 +138,16 @@ describe('SGF browser benchmark Node report fixture selection', () => {
 });
 
 
+describe('SGF browser synthetic import budget contract', () => {
+  it('uses the shared singleton-versus-multi-file source-byte admission policy', async () => {
+    const source = await (await import('node:fs/promises')).readFile(
+      new URL('../../../scripts/sgf-load-browser.mjs', import.meta.url),
+      'utf8',
+    );
+    expect(source).toContain('isWithinLibraryImportSourceByteBudget(games.length, sourceBytes, LIBRARY_IMPORT_BUDGET)');
+  });
+});
+
 describe('SGF browser benchmark Chromium launch selection', () => {
   it('uses Playwright-managed Chromium unless an explicit executable override is supplied', () => {
     expect(chromiumLaunchOptions(undefined, true)).toEqual({ headless: true });

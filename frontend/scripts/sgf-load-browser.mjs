@@ -18,7 +18,10 @@ import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadEnv } from 'vite';
 import { errorToMessage } from '../src/lib/error-message.ts';
-import { LIBRARY_IMPORT_BUDGET } from '../src/services/library-import-budget.ts';
+import {
+  isWithinLibraryImportSourceByteBudget,
+  LIBRARY_IMPORT_BUDGET,
+} from '../src/services/library-import-budget.ts';
 import { chromiumLaunchOptions, readFlagValue } from './sgf-load-cli.mjs';
 import {
   readNodeReportInput,
@@ -264,9 +267,9 @@ try {
         }
         sourceBytes += Buffer.byteLength(game.raw_content, 'utf8');
       }
-      if (sourceBytes > LIBRARY_IMPORT_BUDGET.maxSourceBytesPerBatch) {
+      if (!isWithinLibraryImportSourceByteBudget(games.length, sourceBytes, LIBRARY_IMPORT_BUDGET)) {
         throw new RangeError(
-          'Synthetic import source bytes exceed their batch budget: ' +
+          'Synthetic multi-file import source bytes exceed their batch budget: ' +
             sourceBytes + ' > ' + LIBRARY_IMPORT_BUDGET.maxSourceBytesPerBatch,
         );
       }

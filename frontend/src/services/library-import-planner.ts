@@ -11,7 +11,10 @@
 import { errorToMessage } from '../lib/error-message';
 import { utf8ByteLength } from '../lib/utf8-byte-length';
 import type { LibraryImportSource } from '../types';
-import type { LibraryImportBudget } from './library-import-budget';
+import {
+  isWithinLibraryImportSourceByteBudget,
+  type LibraryImportBudget,
+} from './library-import-budget';
 
 export interface PlannedBatch {
   readonly kind: 'batch';
@@ -140,7 +143,7 @@ export function* planLibraryImportBatches(
       (current.length === 0 ? 0 : 1) + itemBytes;
     const batchWouldOverflow = current.length > 0 && (
       current.length >= budget.maxFilesPerBatch ||
-      nextSourceBytes > budget.maxSourceBytesPerBatch ||
+      !isWithinLibraryImportSourceByteBudget(current.length + 1, nextSourceBytes, budget) ||
       nextRequestBytes > budget.maxRequestBodyBytes
     );
 

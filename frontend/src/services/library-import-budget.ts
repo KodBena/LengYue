@@ -16,6 +16,23 @@ export interface LibraryImportBudget {
   readonly maxErrorMessageChars: number;
 }
 
+/**
+ * Source-byte admission contract shared by the ordered planner and the
+ * isolated browser transport. The 8 MiB ceiling limits aggregate multi-file
+ * working sets; it is not an individual-file rejection threshold. A single
+ * file is admitted here and must independently satisfy the serialized request
+ * byte ceiling before the pipeline reads it.
+ */
+export function isWithinLibraryImportSourceByteBudget(
+  fileCount: number,
+  sourceBytes: number,
+  budget: LibraryImportBudget,
+): boolean {
+  return Number.isSafeInteger(fileCount) && fileCount >= 1 &&
+    Number.isSafeInteger(sourceBytes) && sourceBytes >= 0 &&
+    (fileCount === 1 || sourceBytes <= budget.maxSourceBytesPerBatch);
+}
+
 export const LIBRARY_IMPORT_BUDGET: LibraryImportBudget = {
   // Mirrors backend SGF_LIBRARY_IMPORT_BATCH_MAX. This is a count ceiling,
   // not a memory ceiling; the independent byte limits below are load-bearing.

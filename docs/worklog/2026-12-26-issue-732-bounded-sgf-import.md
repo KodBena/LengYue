@@ -237,3 +237,25 @@ The browser command accepts the existing harness options, including `--connect C
 - Cross-runtime comparison with the previously recorded browser witness: both exercise 20,000 × 10 KiB lazy sources, four concurrent reads, 819-file / 8,386,560-byte peak batches, 16,773,120 raw-string bytes, and 25 batches per import path. The Node witness deliberately injects 21 errors to exercise per-file error semantics; the browser stub returns 20,000 successful outcomes on each of Library and Wizard Finish. These distinct outcomes are intentional fixture designs, not a discrepancy.
 - Browser heap samples remain page-JavaScript observations, while this Node report includes process RSS. They are different process/runtime memory channels and are not directly interchangeable.
 - **Gate disposition:** both prescribed 20,000-file stress witnesses are now executed and their reports inspected. Alongside the hosted CI success on code-bearing commit [`8c5205da`](https://github.com/KodBena/LengYue/commit/8c5205da66b671ddf8c35f66ff05dcaddc522651) (run [51957205668](https://github.com/KodBena/LengYue/actions/runs/51957205668)), the #732 verification gates are satisfied. The remaining client-side bounds do not alter the separately tracked FastAPI pre-decode ingress boundary in #697/#698.
+
+
+## 2026-12-26 — Large singleton import admission clarification
+
+The original admission rule treated the 8 MiB source-byte ceiling as an
+absolute per-file limit. Review of the measured 64 MiB request envelope showed
+that interpretation was unnecessarily restrictive for large annotated SGFs.
+The contract is now explicit and shared by the planner and isolated browser
+transport:
+
+- A multi-file batch may contain at most 8 MiB aggregate source bytes.
+- A single-file batch may exceed 8 MiB, provided its conservative JSON-escaped
+  request estimate fits the 64 MiB serialized request ceiling. The exact
+  transport measurement still enforces that ceiling before the request is
+  issued.
+- The 8 MiB working-set witness from the 20,000 × 10 KiB stress run remains
+  unchanged; that workload uses multi-file batches and still peaks at 8,386,560
+  source bytes. This exception is not a relaxation of the multi-file bound.
+
+The initial worklog entries above remain the historical record of the original
+rule and stress evidence; this addendum records the superseding singleton
+exception without rewriting that history.
