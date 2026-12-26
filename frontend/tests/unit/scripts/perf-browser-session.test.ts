@@ -62,7 +62,7 @@ describe('CDP benchmark drivers', () => {
       /benchmarkSession\s*=\s*await createOwnedBenchmarkBrowserSession\(browser\)/,
     );
     expect(source).not.toMatch(/browser\.contexts\s*\(/);
-    expect(source).toMatch(/benchmarkSession\.close\(\)/);
+    expect(source).toMatch(/benchmarkSession(?:\?\.)?close\(\)/);
   });
 
   it('keeps the existing SGF browser runner on a fresh context', async () => {
