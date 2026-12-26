@@ -10,6 +10,7 @@
 import { nextTick } from 'vue';
 import { closeBoard } from '../../store';
 import { getSgfGraphWitness, type SgfGraphWitness } from '../../engine/sgf-load-witness';
+import { SGF_LOAD_BENCHMARK_SCHEMA_VERSION } from '../../engine/sgf-load-benchmark-schema';
 import {
   SGF_LOAD_PHASES,
   type SgfLoadObserver,
