@@ -51,6 +51,10 @@ vi.mock('../../src/services/analysis-service', async () => {
 });
 
 import { useUserIORegistry } from '../../src/composables/useUserIORegistry';
+import {
+  observeKeybindingHandlerInvocations,
+  type KeybindingHandlerInvocation,
+} from '../../src/lib/keybinding-dispatch-observation';
 import { store, resetWorkspace, updateBoardState, mutateBoard } from '../../src/store';
 import { applyGoMove } from '../../src/logic';
 import { ACTIONS } from '../../src/composables/keybindings-catalog';
@@ -174,6 +178,56 @@ describe('useUserIORegistry — coalesced dispatch', () => {
       currId = live.nodes[currId]!.parent!;
     }
     expect(depth).toBe(5);
+  });
+
+
+  it('observes only the source event whose coalesced handler actually runs', () => {
+    const invocations: KeybindingHandlerInvocation[] = [];
+    const stopObserving = observeKeybindingHandlerInvocations(invocation => {
+      invocations.push(invocation);
+    });
+    const callbacks: FrameRequestCallback[] = [];
+    const requestFrame = vi.spyOn(globalThis, 'requestAnimationFrame')
+      .mockImplementation(callback => {
+        callbacks.push(callback);
+        return callbacks.length;
+      });
+    const cancelFrame = vi.spyOn(globalThis, 'cancelAnimationFrame')
+      .mockImplementation(() => {});
+
+    try {
+      const first = new KeyboardEvent('keydown', {
+        key: 'ArrowDown', repeat: true, cancelable: true,
+      });
+      window.dispatchEvent(first);
+      const latest = new KeyboardEvent('keydown', {
+        key: 'ArrowDown', repeat: true, cancelable: true,
+      });
+      window.dispatchEvent(latest);
+
+      expect(first.defaultPrevented).toBe(true);
+      expect(latest.defaultPrevented).toBe(true);
+      expect(requestFrame).toHaveBeenCalledTimes(2);
+      expect(cancelFrame).toHaveBeenCalledTimes(1);
+      expect(invocations).toHaveLength(0);
+
+      const latestCallback = callbacks[1];
+      if (!latestCallback) throw new Error('latest rAF callback was not retained');
+      latestCallback(performance.now());
+
+      expect(invocations).toHaveLength(1);
+      expect(invocations[0]).toMatchObject({
+        actionId: ACTIONS.navNext,
+        key: 'ArrowDown',
+        repeat: true,
+        dispatchMode: 'coalesced',
+        sourceEvent: latest,
+      });
+    } finally {
+      stopObserving();
+      requestFrame.mockRestore();
+      cancelFrame.mockRestore();
+    }
   });
 
   it('OS auto-repeat (repeat: true) rAF-coalesces: schedules on the first repeat keydown', () => {

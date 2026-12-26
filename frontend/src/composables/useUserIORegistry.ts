@@ -58,6 +58,7 @@ import {
 import { KEYBINDINGS_REGISTRY } from './keybindings-catalog';
 import { captureMode } from '../lib/keybindings-capture';
 import { anyModalOpen } from './useModalKeyboard';
+import { recordKeybindingHandlerInvocation } from '../lib/keybinding-dispatch-observation';
 
 export function useUserIORegistry() {
   // Reactive key→action map. Recomputes when `store.profile.settings.keybindings`
@@ -81,13 +82,15 @@ export function useUserIORegistry() {
     return map;
   });
 
-  // rAF coalesce state for `dispatchMode: 'coalesced'` actions
-  // (navigation). Holds the most-recent pending action; latest-
-  // wins per frame. The `enabledWhen` gate runs at schedule time
-  // only — the rAF callback deliberately doesn't recheck (see the
-  // comment inside the callback). Matches the perf Fix #1 posture.
+  // rAF coalesce state for repeat keydowns of coalesced actions. Retain the
+  // source KeyboardEvent for one frame so the opt-in dev observer can identify
+  // which offered keydown survived latest-wins coalescing. Unmount releases it.
+  interface PendingAction {
+    readonly action: KeybindingActionDecl;
+    readonly event: KeyboardEvent;
+  }
   let rafId: number | null = null;
-  let pendingAction: KeybindingActionDecl | null = null;
+  let pendingAction: PendingAction | null = null;
 
   const handleKeyDown = (e: KeyboardEvent) => {
     // Capture-mode guard: when a KeybindingRow is mid-edit
@@ -191,24 +194,38 @@ export function useUserIORegistry() {
     // work can't back-pressure the input queue (perf Fix #1's
     // original intent, preserved for the case it actually targets).
     if (action.dispatchMode === 'coalesced' && e.repeat) {
-      pendingAction = action;
+      pendingAction = { action, event: e };
       if (rafId !== null) cancelAnimationFrame(rafId);
       rafId = requestAnimationFrame(() => {
-        const act = pendingAction;
+        const pending = pendingAction;
         pendingAction = null;
         rafId = null;
-        // The schedule-time `enabledWhen` check above is the
-        // load-bearing gate; the rAF callback doesn't recheck.
-        // Every current handler does its own internal
-        // context-check where needed (`nav.*` / engine-ponder
-        // check `activeBoard.value` internally before mutating;
-        // display toggles are state-independent). State changes
-        // in the 16.7 ms window between schedule and fire are
-        // absorbed by those per-handler checks. Trims one Proxy
-        // trap (reactive read) per coalesced dispatch.
-        if (act !== null) act.handler();
+        // The schedule-time `enabledWhen` check above remains the gate.
+        // Report only when a handler is actually invoked: events replaced in
+        // the latest-wins slot are delivered and claimed, but not commands.
+        if (pending !== null) {
+          if (import.meta.env.DEV) {
+            recordKeybindingHandlerInvocation(
+              pending.action.id,
+              pending.event.key,
+              pending.event.repeat,
+              pending.action.dispatchMode,
+              pending.event,
+            );
+          }
+          pending.action.handler();
+        }
       });
     } else {
+      if (import.meta.env.DEV) {
+        recordKeybindingHandlerInvocation(
+          action.id,
+          e.key,
+          e.repeat,
+          action.dispatchMode,
+          e,
+        );
+      }
       action.handler();
     }
   };
