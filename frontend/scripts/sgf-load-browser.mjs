@@ -15,6 +15,8 @@
 import { chromium } from 'playwright-core';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { resolve, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { loadEnv } from 'vite';
 import { errorToMessage } from '../src/lib/error-message.ts';
 import { LIBRARY_IMPORT_BUDGET } from '../src/services/library-import-budget.ts';
 import { chromiumLaunchOptions, readFlagValue } from './sgf-load-cli.mjs';
@@ -46,10 +48,13 @@ const warmups = integerFlag('warmups', 2, 0);
 const repetitions = integerFlag('repetitions', 5, 5);
 const importFileCount = integerFlag('import-files', 0, 0);
 const importFileBytes = integerFlag('import-file-bytes', 10 * 1024, 64);
+const frontendRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const viteEnvironment = loadEnv('development', frontendRoot, '');
 const apiOrigin = new URL(flag(
   'api-origin',
-  process.env.VITE_API_BASE_URL ?? 'http://localhost:8764',
+  viteEnvironment.VITE_API_BASE_URL ?? 'http://localhost:8764',
 )).origin;
+const appOrigin = new URL(url).origin;
 const outputPath = resolve(process.cwd(), flag(
   'out',
   `.benchmarks/sgf-load/browser-${fixture}-benchmark.json`,
@@ -66,6 +71,7 @@ let context;
 let page;
 let cdp;
 const blockedMutations = [];
+const refusedExternalReads = [];
 const locallyFulfilledRequests = [];
 const boundedImportRequests = [];
 let nextSyntheticGameId = 1;
@@ -173,6 +179,12 @@ try {
     // API responses. The configured API origin is explicit so a custom
     // VITE_API_BASE_URL can be supplied with --api-origin.
     const isBackendRequest = requestUrl.origin === apiOrigin;
+    const isAppRequest = requestUrl.origin === appOrigin;
+    if (!isBackendRequest && !isAppRequest) {
+      refusedExternalReads.push(`${method} ${request.url()}`);
+      await route.abort('blockedbyclient');
+      return;
+    }
 
     // The app bootstrap requests the tag dictionary even though this harness
     // deliberately does not authenticate a real user. An empty local
@@ -452,6 +464,8 @@ try {
       connectedDefaultContextUsed: false,
       preExistingPagesTouched: false,
       blockedMutatingRequests: blockedMutations,
+      externalRequestsRefused: refusedExternalReads,
+      appOrigin,
       apiOrigin,
       locallyFulfilledRequests,
       boundedImportRequests,
@@ -462,6 +476,11 @@ try {
 
   await mkdir(dirname(outputPath), { recursive: true });
   await writeFile(outputPath, JSON.stringify(completed, null, 2) + '\n', 'utf8');
+  if (refusedExternalReads.length > 0) {
+    throw new Error(
+      `Capture refused ${refusedExternalReads.length} request(s) outside the configured app/API origins; see transportSafety.externalRequestsRefused in ${outputPath}.`,
+    );
+  }
 
   console.log(
     `[sgf-load-browser] fixture=${fixture} graphNodes=${report.measuredRuns[0].graphWitness.engineNodeCount}` +

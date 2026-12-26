@@ -33,7 +33,7 @@ export interface Issue734BrowserApiAudit {
 
 interface JsonStub {
   readonly kind: 'stub';
-  readonly status: 200 | 204;
+  readonly status: 200 | 204 | 404;
   readonly contentType: 'application/json';
   readonly body: string;
   readonly reason: string;
@@ -60,10 +60,10 @@ export type Issue734ApiPolicy = JsonStub | RefuseMutation | RefuseRead | StubPos
 
 const JSON_CONTENT_TYPE = 'application/json';
 
-function jsonStub(body: unknown, reason: string): JsonStub {
+function jsonStub(body: unknown, reason: string, status: 200 | 404 = 200): JsonStub {
   return {
     kind: 'stub',
-    status: 200,
+    status,
     contentType: JSON_CONTENT_TYPE,
     body: JSON.stringify(body),
     reason,
@@ -105,14 +105,34 @@ export function resolveIssue734ApiPolicy(
   }
   if (normalizedMethod === 'GET' && pathname === '/documents/user_workspace_01') {
     return jsonStub(
-      { data: {} },
-      'empty isolated workspace; no user document read',
+      { data: { profile: { settings: { onboarding: { completed: true } } } } },
+      'isolated workspace with onboarding complete; no user document read',
     );
   }
   if (normalizedMethod === 'PUT' && pathname === '/documents/user_workspace_01') {
     return noContentStub(
       'discard synthetic workspace save inside the isolated browser context',
     );
+  }
+  if (normalizedMethod === 'GET' && pathname === '/qeubo/experiment/status') {
+    return jsonStub(
+      { detail: 'no experiment exists in the isolated benchmark workspace' },
+      'typed no-experiment result; no calibration backend request',
+      404,
+    );
+  }
+  if (normalizedMethod === 'GET' && pathname === '/analysis-bundles') {
+    return jsonStub([], 'empty isolated analysis-bundle index');
+  }
+  if (normalizedMethod === 'GET' && /^\/analysis-bundles\/[^/]+$/.test(pathname)) {
+    return jsonStub(
+      { detail: 'no analysis bundle exists in the isolated benchmark workspace' },
+      'typed no-saved-bundle result; no persistence backend request',
+      404,
+    );
+  }
+  if (normalizedMethod === 'GET' && pathname === '/stats/forests') {
+    return jsonStub([], 'empty isolated forest index');
   }
   if (normalizedMethod === 'GET' && pathname === '/stats/tags') {
     return jsonStub([], 'empty deterministic tag dictionary');

@@ -46,7 +46,7 @@
  */
 import { chromium } from 'playwright-core';
 import { loadEnv } from 'vite';
-import { basename, dirname, extname, join } from 'node:path';
+import { basename, dirname, extname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { errorToMessage } from '../src/lib/error-message.ts';
 import { createOwnedBenchmarkBrowserSession } from './perf-browser-session.ts';
@@ -76,7 +76,7 @@ const headed = argv.includes('--headed');
 // in a real desktop/X11 session — the faithful "what the user observes"
 // rendering path (real compositor + vsync + paint), vs the headless default.
 const connectUrl = flag('connect', undefined);
-const frontendRoot = dirname(fileURLToPath(import.meta.url));
+const frontendRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const viteEnvironment = loadEnv('development', frontendRoot, '');
 const apiBaseUrl = flag(
   'api-origin',

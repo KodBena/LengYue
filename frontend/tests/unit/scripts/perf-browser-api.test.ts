@@ -64,7 +64,9 @@ describe('issue 734 isolated API policy', () => {
         hashes.kind !== 'stub' || distribution.kind !== 'stub') {
       throw new Error('Expected every known bootstrap read to have a typed stub.');
     }
-    expect(JSON.parse(document.body)).toEqual({ data: {} });
+    expect(JSON.parse(document.body)).toEqual({
+      data: { profile: { settings: { onboarding: { completed: true } } } },
+    });
     expect(JSON.parse(tags.body)).toEqual([]);
     expect(JSON.parse(hashes.body)).toEqual([]);
     expect(JSON.parse(distribution.body)).toEqual({
@@ -75,6 +77,29 @@ describe('issue 734 isolated API policy', () => {
       kind: 'stub',
       status: 204,
       reason: expect.stringContaining('discard synthetic workspace save'),
+    });
+  });
+
+  it('provides deterministic bootstrap responses for the #734 UI scenarios', () => {
+    const calibration = resolveIssue734ApiPolicy('GET', '/qeubo/experiment/status');
+    const bundleIndex = resolveIssue734ApiPolicy('GET', '/analysis-bundles');
+    const missingBundle = resolveIssue734ApiPolicy('GET', '/analysis-bundles/board-123');
+    const forests = resolveIssue734ApiPolicy('GET', '/stats/forests');
+
+    expect(bundleIndex).toMatchObject({ kind: 'stub', status: 200 });
+    expect(forests).toMatchObject({ kind: 'stub', status: 200 });
+    if (bundleIndex.kind !== 'stub' || forests.kind !== 'stub' || calibration.kind !== 'stub' || missingBundle.kind !== 'stub') {
+      throw new Error('Expected every known scenario bootstrap read to have a typed stub.');
+    }
+    expect(JSON.parse(bundleIndex.body)).toEqual([]);
+    expect(JSON.parse(forests.body)).toEqual([]);
+    expect(calibration.status).toBe(404);
+    expect(JSON.parse(calibration.body)).toEqual({
+      detail: 'no experiment exists in the isolated benchmark workspace',
+    });
+    expect(missingBundle.status).toBe(404);
+    expect(JSON.parse(missingBundle.body)).toEqual({
+      detail: 'no analysis bundle exists in the isolated benchmark workspace',
     });
   });
 
@@ -164,6 +189,16 @@ describe('issue 734 isolated API policy', () => {
     );
     expect(source).toContain('api.origin === app.origin');
     expect(source).toContain('dedicated API origin separate from the Vite app origin');
+  });
+
+  it('resolves Vite environment files from the frontend root in both benchmark drivers', async () => {
+    const fs = await import('node:fs/promises');
+    const capture = await fs.readFile(new URL('../../../scripts/perf-capture.mjs', import.meta.url), 'utf8');
+    const sgfLoad = await fs.readFile(new URL('../../../scripts/sgf-load-browser.mjs', import.meta.url), 'utf8');
+    for (const source of [capture, sgfLoad]) {
+      expect(source).toContain("resolve(dirname(fileURLToPath(import.meta.url)), '..')");
+      expect(source).toContain("loadEnv('development', frontendRoot, '')");
+    }
   });
 
   it('does not make the real local-user database registration path representable', async () => {
