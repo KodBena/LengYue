@@ -32,10 +32,10 @@
  *               observable on the desktop, isolated storage.
  *   --connect http://localhost:9222
  *               attach to a Chromium YOU launched
- *               (`chromium --remote-debugging-port=9222`) — your real
- *               desktop session; most faithful, observable live. We open a
- *               throwaway tab, run the scenario, and only disconnect (never
- *               close your browser).
+ *               (`chromium --remote-debugging-port=9222`) — observable live.
+ *               Each run creates a fresh non-persistent BrowserContext, opens
+ *               its page, closes that context, then disconnects. Existing
+ *               contexts, pages, storage, and the browser process stay untouched.
  *
  * Examples:
  *   node scripts/perf-capture.mjs nav-only
@@ -45,6 +45,7 @@
  * License: Public Domain (The Unlicense)
  */
 import { chromium } from 'playwright-core';
+import { createOwnedBenchmarkBrowserSession } from './perf-browser-session.ts';
 import { mkdir, writeFile, readFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
@@ -116,19 +117,18 @@ const outPath = join(outDir, `${scenario}-${stamp}.json`);
 
 console.log(`[perf-capture] scenario=${scenario} url=${url} out=${outPath} ${connectUrl ? `connect=${connectUrl}` : `headed=${headed}`}`);
 
-// Two modes: attach to a user-launched Chromium (faithful X11 session, real
-// paint), or launch our own (headless default, or --headed). connectOverCDP's
-// browser.close() only disconnects — it never kills the user's Chromium.
-const ownsBrowser = !connectUrl;
+// Attach to a user-launched Chromium or launch our own. In either mode the
+// session factory creates a fresh non-persistent context; a CDP connection's
+// pre-existing contexts are deliberately outside this driver's capability.
 const browser = connectUrl
   ? await chromium.connectOverCDP(connectUrl)
   : await chromium.launch({ executablePath: '/usr/bin/chromium', headless: !headed });
 
+let benchmarkSession = null;
 let page = null;
 try {
-  const context = connectUrl
-    ? (browser.contexts()[0] ?? await browser.newContext())
-    : await browser.newContext();
+  benchmarkSession = await createOwnedBenchmarkBrowserSession(browser);
+  const context = benchmarkSession.context;
   page = await context.newPage();
   page.on('console', (m) => console.log(`  [page:${m.type()}] ${m.text()}`));
   page.on('pageerror', (e) => console.error(`  [page:error] ${e.message}`));
@@ -209,10 +209,11 @@ try {
   } catch (err) {
     console.warn(`[perf-capture] disconnect on teardown failed: ${err?.message ?? err}`);
   }
-  // In connect mode, close only the tab we opened; browser.close() then just
-  // disconnects the CDP session, leaving the user's Chromium running.
-  if (!ownsBrowser && page) {
-    try { await page.close(); } catch { /* tab already gone */ }
+  // Close the exact isolated context acquired above. This also closes its
+  // page; browser.close() then disconnects in CDP mode or stops our own launch.
+  try {
+    await benchmarkSession?.close();
+  } finally {
+    await browser.close();
   }
-  await browser.close();
 }
