@@ -1,0 +1,287 @@
+#!/usr/bin/env node
+/**
+ * Bounded SGF import memory witness for issue #732.
+ *
+ * Default workload: 20,000 deferred source handles × 10 KiB each
+ * (approximately 200 MiB logical source payload). The content strings
+ * are generated inside readContent(), never while constructing the
+ * source list. Run with:
+ *
+ *   npm run perf:sgf-import
+ *   npm run perf:sgf-import -- --files 20000 --file-bytes 10240
+ *
+ * V8 heap is capped at 128 MiB by the package script. The report keeps
+ * heap and process RSS as separate observations; neither is substituted
+ * for the import pipeline's explicit working-set metrics.
+ *
+ * License: Public Domain (The Unlicense)
+ */
+import { createServer } from 'vite';
+import { mkdir, writeFile } from 'node:fs/promises';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { getHeapStatistics } from 'node:v8';
+import { readFlagValue } from './sgf-load-cli.mjs';
+
+const frontendRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const args = process.argv.slice(2);
+
+function option(name, fallback) {
+  return readFlagValue(args, name, fallback);
+}
+
+function integerOption(name, fallback, minimum) {
+  const raw = option(name, String(fallback));
+  const value = Number(raw);
+  if (!Number.isSafeInteger(value) || value < minimum) {
+    throw new RangeError('--' + name + ' must be a safe integer >= ' + minimum + '; received ' + raw + '.');
+  }
+  return value;
+}
+
+const fileCount = integerOption('files', 20_000, 1);
+const fileBytes = integerOption('file-bytes', 10 * 1024, 64);
+const outputPath = resolve(process.cwd(), option(
+  'json-out',
+  '.benchmarks/sgf-import/node-memory-witness.json',
+));
+const heapLimitBytes = getHeapStatistics().heap_size_limit;
+const heapLimitMiB = heapLimitBytes / (1024 * 1024);
+
+if (heapLimitMiB > 256) {
+  throw new Error(
+    'This witness requires a modest V8 heap limit (<= 256 MiB); observed ' +
+    heapLimitMiB.toFixed(1) + ' MiB. Use the perf:sgf-import package script.',
+  );
+}
+
+let vite;
+try {
+  vite = await createServer({
+    root: frontendRoot,
+    configFile: resolve(frontendRoot, 'vite.config.ts'),
+    server: { middlewareMode: true },
+    appType: 'custom',
+    logLevel: 'error',
+  });
+
+  const { importLibrarySources, LIBRARY_IMPORT_BUDGET } =
+    await vite.ssrLoadModule('/src/services/library-import-pipeline.ts');
+
+  if (fileBytes > LIBRARY_IMPORT_BUDGET.maxSourceBytesPerBatch) {
+    throw new RangeError(
+      '--file-bytes exceeds the per-batch source limit of ' +
+      LIBRARY_IMPORT_BUDGET.maxSourceBytesPerBatch + ' bytes.',
+    );
+  }
+
+  const prefix = '(;FF[4]C[';
+  const suffix = '])';
+  if (fileBytes <= prefix.length + suffix.length) {
+    throw new RangeError('Each synthetic SGF must be large enough for its SGF wrapper.');
+  }
+
+  const memory = process.memoryUsage();
+  const memoryPeak = {
+    heapUsedBytes: memory.heapUsed,
+    rssBytes: memory.rss,
+    externalBytes: memory.external,
+    arrayBuffersBytes: memory.arrayBuffers,
+  };
+  const sampleMemory = () => {
+    const current = process.memoryUsage();
+    memoryPeak.heapUsedBytes = Math.max(memoryPeak.heapUsedBytes, current.heapUsed);
+    memoryPeak.rssBytes = Math.max(memoryPeak.rssBytes, current.rss);
+    memoryPeak.externalBytes = Math.max(memoryPeak.externalBytes, current.external);
+    memoryPeak.arrayBuffersBytes = Math.max(memoryPeak.arrayBuffersBytes, current.arrayBuffers);
+  };
+
+  let activeReads = 0;
+  let peakActiveReads = 0;
+  let materializedPayloadBytes = 0;
+  let maxSinglePayloadBytes = 0;
+  let maxBatchWireItems = 0;
+  let maxSerializedBodyBytes = 0;
+  let serializedRequestBytesTotal = 0;
+  let transportCalls = 0;
+  let outcomeRecordsProduced = 0;
+  let peakOutcomeRecordsInOneResponse = 0;
+
+  // This is the only corpus-sized collection: it retains handles and small
+  // metadata, never raw content. Each source manufactures its string lazily.
+  const sources = Array.from({ length: fileCount }, (_, index) => ({
+    fileName: 'synthetic-' + index + '.sgf',
+    sourcePath: index % 1000 === 0 ? 'synthetic/' + index + '.sgf' : null,
+    sizeBytes: fileBytes,
+    readContent: async () => {
+      activeReads += 1;
+      peakActiveReads = Math.max(peakActiveReads, activeReads);
+      try {
+        const content = prefix + 'x'.repeat(fileBytes - prefix.length - suffix.length) + suffix;
+        const payloadBytes = Buffer.byteLength(content, 'utf8');
+        materializedPayloadBytes += payloadBytes;
+        maxSinglePayloadBytes = Math.max(maxSinglePayloadBytes, payloadBytes);
+        sampleMemory();
+        // Yield so the worker pool has real overlapping reads.
+        await Promise.resolve();
+        return content;
+      } finally {
+        activeReads -= 1;
+      }
+    },
+  }));
+
+  sampleMemory();
+  const memoryBefore = process.memoryUsage();
+  let progressEvents = 0;
+
+  const summary = await importLibrarySources(
+    sources,
+    {
+      async sendBatch(inputs, onRequestBodyBytes) {
+        transportCalls += 1;
+        maxBatchWireItems = Math.max(maxBatchWireItems, inputs.length);
+        const body = JSON.stringify({
+          games: inputs.map(input => ({
+            raw_content: input.rawContent,
+            source_path: input.sourcePath,
+          })),
+        });
+        const bodyBytes = Buffer.byteLength(body, 'utf8');
+        maxSerializedBodyBytes = Math.max(maxSerializedBodyBytes, bodyBytes);
+        serializedRequestBytesTotal += bodyBytes;
+        onRequestBodyBytes(bodyBytes);
+        sampleMemory();
+
+        const outcomes = inputs.map((_, index) => ({
+          status: 'created',
+          gameId: outcomeRecordsProduced + index + 1,
+          clientGameId: '11111111-2222-3333-4444-555555555555',
+          displayOrdinal: outcomeRecordsProduced + index + 1,
+        }));
+        outcomeRecordsProduced += outcomes.length;
+        peakOutcomeRecordsInOneResponse = Math.max(
+          peakOutcomeRecordsInOneResponse,
+          outcomes.length,
+        );
+        sampleMemory();
+        return outcomes;
+      },
+    },
+    () => {
+      progressEvents += 1;
+      sampleMemory();
+    },
+  );
+
+  sampleMemory();
+  const memoryAfter = process.memoryUsage();
+
+  const checks = {
+    allFilesCompleted: summary.filesCompleted === fileCount,
+    allFilesRead: summary.filesRead === fileCount,
+    allOutcomesCreated: summary.counts.created === fileCount,
+    noPerFileErrors: summary.counts.errored === 0,
+    sourceBatchBytesBounded:
+      summary.metrics.peakBatchSourceBytes <= LIBRARY_IMPORT_BUDGET.maxSourceBytesPerBatch,
+    rawStringBytesBounded:
+      summary.metrics.peakRawStringBytes <= LIBRARY_IMPORT_BUDGET.maxSourceBytesPerBatch * 2,
+    batchCountBounded:
+      summary.metrics.peakBatchFiles <= LIBRARY_IMPORT_BUDGET.maxFilesPerBatch,
+    serializedRequestBytesBounded:
+      maxSerializedBodyBytes <= LIBRARY_IMPORT_BUDGET.maxRequestBodyBytes,
+    concurrentReadsBounded:
+      peakActiveReads <= LIBRARY_IMPORT_BUDGET.maxConcurrentReads &&
+      summary.metrics.peakConcurrentReads <= LIBRARY_IMPORT_BUDGET.maxConcurrentReads,
+    errorSamplesBounded:
+      summary.errorSamples.length <= LIBRARY_IMPORT_BUDGET.maxErrorSamples,
+    onlyBatchOutcomesRetained:
+      peakOutcomeRecordsInOneResponse <= LIBRARY_IMPORT_BUDGET.maxFilesPerBatch,
+    boundedBatchCountMatchesTransport:
+      summary.metrics.requestCount === transportCalls,
+  };
+
+  const failedChecks = Object.entries(checks)
+    .filter(([, passed]) => !passed)
+    .map(([name]) => name);
+  if (failedChecks.length > 0) {
+    throw new Error('Bounded import witness failed: ' + failedChecks.join(', '));
+  }
+
+  const report = {
+    schemaVersion: 1,
+    benchmark: 'issue-732-bounded-sgf-import-node',
+    generatedAt: new Date().toISOString(),
+    workload: {
+      fileCount,
+      fileBytes,
+      logicalSourceBytes: fileCount * fileBytes,
+      logicalSourceMiB: (fileCount * fileBytes) / (1024 * 1024),
+      contentGeneratedDuringRead: true,
+      corpusContentPreloaded: false,
+      sourceHandleCount: sources.length,
+    },
+    runtime: {
+      node: process.versions.node,
+      v8: process.versions.v8,
+      platform: process.platform,
+      architecture: process.arch,
+      heapLimitBytes,
+      heapLimitMiB,
+    },
+    memory: {
+      before: {
+        heapUsedBytes: memoryBefore.heapUsed,
+        rssBytes: memoryBefore.rss,
+        externalBytes: memoryBefore.external,
+        arrayBuffersBytes: memoryBefore.arrayBuffers,
+      },
+      peakObserved: memoryPeak,
+      after: {
+        heapUsedBytes: memoryAfter.heapUsed,
+        rssBytes: memoryAfter.rss,
+        externalBytes: memoryAfter.external,
+        arrayBuffersBytes: memoryAfter.arrayBuffers,
+      },
+    },
+    pipeline: summary,
+    observations: {
+      sourcePayloadBytesRead: materializedPayloadBytes,
+      maxSinglePayloadBytes,
+      peakActiveReads: peakActiveReads,
+      maxBatchWireItems,
+      maxSerializedBodyBytes,
+      serializedRequestBytesTotal,
+      transportCalls,
+      progressEvents,
+      peakOutcomeRecordsInOneResponse,
+      peakRawStringBytes: summary.metrics.peakRawStringBytes,
+      peakBatchSourceBytes: summary.metrics.peakBatchSourceBytes,
+      peakConcurrentReads: summary.metrics.peakConcurrentReads,
+    },
+    budget: LIBRARY_IMPORT_BUDGET,
+    checks,
+  };
+
+  await mkdir(dirname(outputPath), { recursive: true });
+  await writeFile(outputPath, JSON.stringify(report, null, 2) + '\n', 'utf8');
+
+  console.log(
+    '[sgf-import-node] files=' + fileCount +
+    ' logicalMiB=' + report.workload.logicalSourceMiB.toFixed(1) +
+    ' heapLimitMiB=' + heapLimitMiB.toFixed(1) +
+    ' peakHeapMiB=' + (memoryPeak.heapUsedBytes / (1024 * 1024)).toFixed(1) +
+    ' peakRssMiB=' + (memoryPeak.rssBytes / (1024 * 1024)).toFixed(1),
+  );
+  console.log(
+    '[sgf-import-node] batchFiles=' + summary.metrics.peakBatchFiles +
+    ' batchSourceMiB=' + (summary.metrics.peakBatchSourceBytes / (1024 * 1024)).toFixed(2) +
+    ' rawStringMiB=' + (summary.metrics.peakRawStringBytes / (1024 * 1024)).toFixed(2) +
+    ' requestMiB=' + (maxSerializedBodyBytes / (1024 * 1024)).toFixed(2) +
+    ' concurrentReads=' + summary.metrics.peakConcurrentReads +
+    ' requests=' + transportCalls,
+  );
+  console.log('[sgf-import-node] report=' + outputPath);
+} finally {
+  if (vite) await vite.close();
+}
