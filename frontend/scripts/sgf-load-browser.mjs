@@ -16,6 +16,7 @@ import { chromium } from 'playwright-core';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { resolve, dirname } from 'node:path';
 import { errorToMessage } from '../src/lib/error-message.ts';
+import { LIBRARY_IMPORT_BUDGET } from '../src/services/library-import-budget.ts';
 import { chromiumLaunchOptions, readFlagValue } from './sgf-load-cli.mjs';
 import {
   readNodeReportInput,
@@ -45,6 +46,10 @@ const warmups = integerFlag('warmups', 2, 0);
 const repetitions = integerFlag('repetitions', 5, 5);
 const importFileCount = integerFlag('import-files', 0, 0);
 const importFileBytes = integerFlag('import-file-bytes', 10 * 1024, 64);
+const apiOrigin = new URL(flag(
+  'api-origin',
+  process.env.VITE_API_BASE_URL ?? 'http://localhost:8764',
+)).origin;
 const outputPath = resolve(process.cwd(), flag(
   'out',
   `.benchmarks/sgf-load/browser-${fixture}-benchmark.json`,
@@ -401,11 +406,15 @@ try {
     const requestUrl = new URL(request.url());
     const pathname = requestUrl.pathname;
 
-    // The app bootstrap requests the tag dictionary even when the harness
-    // deliberately refuses local-user authentication. An empty local
-    // dictionary is sufficient for the SGF benchmark and avoids an
-    // unrelated unauthenticated backend read.
-    if (method === 'GET' && pathname === '/stats/tags') {
+    // All backend traffic in this harness is isolated to deterministic local
+    // API responses. The configured API origin is explicit so a custom
+    // VITE_API_BASE_URL can be supplied with --api-origin.
+    const isBackendRequest = requestUrl.origin === apiOrigin;
+
+    // The app bootstrap requests the tag dictionary even though this harness
+    // deliberately does not authenticate a real user. An empty local
+    // dictionary is sufficient for the import benchmark.
+    if (isBackendRequest && method === 'GET' && pathname === '/stats/tags') {
       locallyFulfilledRequests.push({
         method,
         pathname,
@@ -420,7 +429,7 @@ try {
       return;
     }
 
-    if (method === 'POST' && pathname.endsWith('/positions/hash-batch')) {
+    if (isBackendRequest && method === 'POST' && pathname.endsWith('/positions/hash-batch')) {
       let body = {};
       try { body = request.postDataJSON() ?? {}; } catch { /* invalid body is returned empty */ }
       const rawContents = Array.isArray(body.raw_contents) ? body.raw_contents : [];
@@ -442,18 +451,59 @@ try {
       return;
     }
 
-    if (method === 'POST' && pathname.endsWith('/library/games/import')) {
-      let body = {};
-      try { body = request.postDataJSON() ?? {}; } catch { /* malformed input returns no outcomes */ }
-      const games = Array.isArray(body.games) ? body.games : [];
+    if (isBackendRequest && method === 'POST' && pathname.endsWith('/library/games/import')) {
       const requestBytes = request.postDataBuffer()?.byteLength ?? 0;
+      let body;
+      try {
+        body = request.postDataJSON();
+      } catch (error) {
+        throw new Error('Synthetic import endpoint received invalid JSON.', { cause: error });
+      }
+      if (typeof body !== 'object' || body === null || !Array.isArray(body.games)) {
+        throw new TypeError('Synthetic import request must contain a games array.');
+      }
+      const games = body.games;
+      if (games.length === 0 || games.length > LIBRARY_IMPORT_BUDGET.maxFilesPerBatch) {
+        throw new RangeError(
+          'Synthetic import request file count is outside its budget: ' + games.length,
+        );
+      }
+      if (
+        !Number.isSafeInteger(requestBytes) ||
+        requestBytes <= 0 ||
+        requestBytes > LIBRARY_IMPORT_BUDGET.maxRequestBodyBytes
+      ) {
+        throw new RangeError(
+          'Synthetic import request body exceeds its byte budget: ' + requestBytes,
+        );
+      }
+
+      let sourceBytes = 0;
+      for (let index = 0; index < games.length; index += 1) {
+        const game = games[index];
+        if (typeof game !== 'object' || game === null || typeof game.raw_content !== 'string') {
+          throw new TypeError('Synthetic import item ' + index + ' must carry raw_content text.');
+        }
+        if (game.source_path !== null && typeof game.source_path !== 'string') {
+          throw new TypeError('Synthetic import item ' + index + ' has an invalid source_path.');
+        }
+        sourceBytes += Buffer.byteLength(game.raw_content, 'utf8');
+      }
+      if (sourceBytes > LIBRARY_IMPORT_BUDGET.maxSourceBytesPerBatch) {
+        throw new RangeError(
+          'Synthetic import source bytes exceed their batch budget: ' +
+            sourceBytes + ' > ' + LIBRARY_IMPORT_BUDGET.maxSourceBytesPerBatch,
+        );
+      }
+
       const requestRecord = {
         method,
         pathname,
         status: 200,
         fileCount: games.length,
+        sourceBytes,
         bodyBytes: requestBytes,
-        reason: 'deterministic local import response; no backend request',
+        reason: 'validated deterministic local import response; no backend request',
       };
       boundedImportRequests.push(requestRecord);
       locallyFulfilledRequests.push(requestRecord);
@@ -466,6 +516,9 @@ try {
           display_ordinal: gameId,
         };
       });
+      if (outcomes.length !== games.length) {
+        throw new Error('Synthetic import stub lost per-file outcome cardinality.');
+      }
       await route.fulfill({
         status: 200,
         contentType: 'application/json',
@@ -477,7 +530,7 @@ try {
     // closeBoard invokes the persistence owner for local cache cleanup.
     // A local 204 preserves the service's complete success path (including
     // forgetBoard) without issuing a DELETE to the backend.
-    if (method === 'DELETE' && pathname.startsWith('/analysis-bundles/')) {
+    if (isBackendRequest && method === 'DELETE' && pathname.startsWith('/analysis-bundles/')) {
       locallyFulfilledRequests.push({
         method,
         pathname,
@@ -488,6 +541,26 @@ try {
       return;
     }
 
+    if (isBackendRequest) {
+      if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(method)) {
+        blockedMutations.push({ method, pathname });
+        await route.abort('blockedbyclient');
+        return;
+      }
+      const stub = {
+        method,
+        pathname,
+        status: 404,
+        reason: 'unmodeled backend read refused by the isolated benchmark API stub',
+      };
+      locallyFulfilledRequests.push(stub);
+      await route.fulfill({
+        status: 404,
+        contentType: 'application/json',
+        body: JSON.stringify({ detail: 'isolated SGF benchmark: no stub for this read endpoint' }),
+      });
+      return;
+    }
     if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(method)) {
       blockedMutations.push({ method, pathname });
       await route.abort('blockedbyclient');
@@ -497,7 +570,7 @@ try {
   });
 
   console.log(
-    `[sgf-load-browser] url=${url} fixture=${fixture} ${connectUrl ? `connect=${connectUrl}` : `headed=${headed}`}`,
+    `[sgf-load-browser] url=${url} apiOrigin=${apiOrigin} fixture=${fixture} ${connectUrl ? `connect=${connectUrl}` : `headed=${headed}`}`,
   );
   await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 30_000 });
   await page.waitForFunction(() => !!window.__sgfLoadBenchmark, null, { timeout: 30_000 });
@@ -616,6 +689,7 @@ try {
       connectedDefaultContextUsed: false,
       preExistingPagesTouched: false,
       blockedMutatingRequests: blockedMutations,
+      apiOrigin,
       locallyFulfilledRequests,
       boundedImportRequests,
       browserConsoleDiagnostics,

@@ -132,3 +132,11 @@ The browser command accepts the existing harness options, including `--connect C
 - These are test-fixture contract corrections only; the production guard that rejects content inconsistent with `File.size` remains intact.
 - Verification evidence before this correction: PR CI run `51891696606` on commit `31449f6dd08c36bf2727685c4de3a9e2b2173043` passed `vue-tsc -b`, `vmThreads`, `vmForks`, request-counter, and Intlify VM teardown checks; the full configured Vitest suite reported 4,335 passed, 8 skipped, 2 failed (both in the new pipeline test file). Lint/build were skipped by workflow dependency after the suite failure.
 - Operational lapse: this fixture mismatch was not caught before PR creation because no local frontend runner was available and the hosted suite was the first executable test of the change. The worklog preserves this as a verification-process defect; do not claim clean tests until the next run passes.
+
+
+### 2026-12-26 — browser fixture's API stub strengthened
+
+- The isolated Playwright driver now imports `LIBRARY_IMPORT_BUDGET` from its source-of-truth module and validates every synthetic import request before returning outcomes: games array shape and count, each `raw_content` string, nullable/string `source_path`, aggregate source bytes, exact serialized body bytes, and per-file response cardinality.
+- The driver now identifies the backend origin via `--api-origin` (defaulting to the same `VITE_API_BASE_URL` / `http://localhost:8764` fallback as the SPA). All requests to that origin are either explicitly stubbed or refused locally: unknown reads return a deterministic 404 and non-import mutations are aborted. The benchmark does not pass unmodeled backend traffic through to a real backend.
+- This change strengthens fixture isolation; it does not change the production import pipeline.
+- The browser workload remains unexecuted in this environment. It must still be run against the Vite dev server and its report inspected before issue closure.
