@@ -272,22 +272,30 @@ export function useLibraryImport(
   extensionFilter: LibraryImportFileFilter = isSgfFile,
 ): LibraryImport {
   const phase = ref<ImportPhase>('idle');
-  const progress = reactive<ImportProgressState>({ ...INITIAL_PROGRESS, counts: { ...INITIAL_PROGRESS.counts } });
+  const progress = reactive<ImportProgressState>({
+    ...INITIAL_PROGRESS,
+    counts: { ...INITIAL_PROGRESS.counts },
+    errorSamples: [...INITIAL_PROGRESS.errorSamples],
+  });
   const lastSummary = ref<LibraryImportSummary | null>(null);
   const errorMessage = ref<string | null>(null);
   const busyNotice = ref<string | null>(null);
-
-  function isImportRunning(): boolean {
-    return phase.value === 'reading' || phase.value === 'uploading';
-  }
+  // Operational lock is independent of the UI phase projection. reset() must
+  // not be able to clear the visible phase and admit a second import while the
+  // first operation is still awaiting a reader or transport.
+  let importInFlight = false;
 
   function refuseConcurrentSubmission(): boolean {
-    if (!isImportRunning()) return false;
+    if (!importInFlight) return false;
     busyNotice.value = 'An import is already in progress. This additional selection was not started.';
     return true;
   }
 
   function reset(): void {
+    if (importInFlight) {
+      busyNotice.value = 'The active import cannot be reset until its operation settles.';
+      return;
+    }
     phase.value = 'idle';
     progress.filesRead = 0;
     progress.filesTotal = 0;
@@ -307,6 +315,7 @@ export function useLibraryImport(
     if (refuseConcurrentSubmission()) return;
     reset();
     if (sources.length === 0) return;
+    importInFlight = true;
     let refreshAttempted = false;
     try {
       phase.value = 'reading';
@@ -341,6 +350,8 @@ export function useLibraryImport(
           errorMessage.value += ' Library refresh also failed: ' + errorToMessage(refreshError);
         }
       }
+    } finally {
+      importInFlight = false;
     }
   }
 
