@@ -61,6 +61,9 @@ frontend/src/
 │   └── css/
 │       └── shared-chrome.css          [B1]  Shared chrome classes consumed across SFCs (settings disclosures, deck selector, SR-tab inputs, dark-input family, small toolbar buttons) — relocated 2026-06-11 from App.vue's unscoped style block so style ownership is explicit. (theme.css / style.css / palettes.css are substrate sheets predating this map's css coverage; rows accrue on touch per the normal cadence.)
 │
+├── benchmarks/                             Browser-only workloads served by Vite; TypeScript checked so benchmark consumers remain aligned with production contracts.
+│   └── sgf-import-browser-scenario.ts [B3]  Browser-executed SGF import stress witness for scripts/sgf-load-browser.mjs; verifies Library/wizard import, cancellation, and the 100-item staged-view DOM bound.
+│
 ├── components/                              Vue SFCs. Thin renderers, minimum wiring to composables.
 │   ├── CardMetadataPanel.vue          [B1]  Shared card metadata editor (tags / suspension); domain-specific fields are supplied via its named slot.
 │   ├── GoCardMetadataFields.vue       [B3]  Go/SRS-specific move-count, gamma, visits, analysis-config and reset-prior editor.
@@ -450,6 +453,9 @@ frontend/src/
 │   ├── backend-service.ts             [B2]  ACL for the backend; wire snake_case → domain camelCase with branded ids.
 │   ├── engine-connection.ts           [B3]  Owner module for the store.engine subtree — analysis-provider connection lifecycle (connect / disconnect-reset / info / selection / metrics). B3: writes the engine slice of the [B3] store hub and speaks the engine band's types (EngineInfo), though named for the problem class — store.engine + this owner replace wholesale for a fork's analysis provider.
 │   ├── library-service.ts             [B1]  ACL for the /library endpoints; chunked import with progress callback.
+│   ├── library-import-budget.ts       [B1]  Single source of truth for import file-count, source-byte, request-byte, read-concurrency and bounded diagnostic-retention budgets.
+│   ├── library-import-planner.ts      [B3]  Pure validation and ordered batch admission from native File handles using source-byte and conservative serialized-request budgets.
+│   ├── library-import-pipeline.ts     [B3]  Shared bounded source-to-batch executor for Library and wizard; owns deferred reads, concurrent-read window, transport and bounded outcome reduction.
 │   ├── nncache-session.ts             [B3]  NN-cache-context feature [experimental]: lifecycle driver for KataGo's persisted NN-cache (`cache_attach`/`cache_detach`/`cache_dump`/`cache_stats`) — `enable`/`disable`/`transition`/`endSession`, quiescing the SPA's own tracked queries before each session-boundary action, no automatic retry on refusal (ADR-0002). Registers `analysisService`'s disconnect-hook port for a best-effort dump+detach. Writes `state/nncache-context.ts`'s attached-context slot; owns no other module's state.
 │   ├── qeubo-service.ts               [B1]  ACL for qEUBO REST endpoints.
 │   ├── query-id.ts                    [B3]  Sole construction/re-brand site for the `QueryId` brand (engine-query correlation id).
@@ -536,6 +542,7 @@ frontend/src/
 │   ├── distributions.ts               [B1]  Histogram binning (integer-aware + Freedman–Diaconis) and Gaussian-kernel KDE with Silverman's-rule bandwidth.
 │   ├── dsl-harness.ts                 [B1]  Pipeline-DSL hyperparameter harness: JSON5+holes parser/formatter, validator, substitute.
 │   ├── error-message.ts               [B1]  Pure `errorToMessage(unknown): string` boundary for Error.message / String conversion; callers retain classification and presentation policy.
+│   ├── utf8-byte-length.ts             [B1]  Single UTF-8 byte-length definition shared by request planning and exact transport admission; matches TextEncoder's surrogate handling without a body-sized buffer.
 │   ├── keybindings.ts                 [B1]  Generic keybindings substrate (catalog-agnostic): `KeybindingActionDecl` shape with predicate `enabledWhen`, `effectiveKey` / `normalizeKey`, registry-parameterized `validateKeybindingsRegistry`. Takes the action catalog (`composables/keybindings-catalog.ts`) as input — split 2026-06-10 (audit §3.16); the [B1] tag is structural fact, not aspiration, since the split.
 │   ├── keybindings-capture.ts         [B1]  Capture-mode + binding-mutation helpers for the editor (Phase 4): `captureMode` ref, `setBinding` / `resetBinding` / `resetAllBindings`, `RESERVED_KEYS`, `findActionByKey` conflict detection (registry passed as a parameter — catalog-agnostic, same posture as the substrate's validator).
 │   ├── knobs.ts                       [B1]  Knob-registry substrate: path-walk accessors, named-transform library, startup validation, ownership state machine, policy-aware writeKnobValue.
