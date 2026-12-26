@@ -8,6 +8,7 @@
  *
  * License: Public Domain (The Unlicense)
  */
+import { createHash } from 'node:crypto';
 import type { BrowserContext } from 'playwright-core';
 
 export interface Issue734ApiRequestRecord {
@@ -50,7 +51,7 @@ interface RefuseRead {
   readonly reason: string;
 }
 
-export type Issue734ApiPolicy = JsonStub | RefuseMutation | RefuseRead;
+export type Issue734ApiPolicy = JsonStub | RefuseMutation | RefuseRead | StubPositionHashBatch;
 
 const JSON_CONTENT_TYPE = 'application/json';
 
@@ -114,6 +115,12 @@ export function resolveIssue734ApiPolicy(
   if (normalizedMethod === 'GET' && pathname === '/cards/hashes') {
     return jsonStub([], 'empty deterministic known-position index');
   }
+  if (normalizedMethod === 'POST' && pathname === '/positions/hash-batch') {
+    return {
+      kind: 'stub-position-hash-batch',
+      reason: 'deterministic ephemeral hashes for rendered nodes; no backend normalizer or persistence',
+    };
+  }
   if (normalizedMethod === 'GET' && pathname === '/resources/visit-distribution') {
     return jsonStub(
       {
@@ -147,6 +154,36 @@ export function resolveIssue734ApiPolicy(
     }),
     reason: 'unmodelled backend read refused by the closed issue-734 API policy',
   };
+}
+
+function readRawContents(serializedBody: string | null): readonly string[] {
+  if (serializedBody === null) {
+    throw new Error('Issue-734 position hash batch requires a JSON request body.');
+  }
+  let payload: unknown;
+  try {
+    payload = JSON.parse(serializedBody);
+  } catch {
+    throw new Error('Issue-734 position hash batch body is not valid JSON.');
+  }
+  if (
+    typeof payload !== 'object' ||
+    payload === null ||
+    !('raw_contents' in payload) ||
+    !Array.isArray(payload.raw_contents) ||
+    !payload.raw_contents.every((value: unknown) => typeof value === 'string')
+  ) {
+    throw new Error('Issue-734 position hash batch requires string raw_contents.');
+  }
+  return payload.raw_contents;
+}
+
+/** A deterministic 64-hex placeholder; it is never a canonical or persisted backend hash. */
+function syntheticPositionHash(rawContent: string): string {
+  return createHash('sha256')
+    .update('issue-734-ephemeral-position-hash\\0')
+    .update(rawContent, 'utf8')
+    .digest('hex');
 }
 
 /**
@@ -217,6 +254,23 @@ export async function installIssue734BrowserIsolation(
         return;
       }
       const policy = resolveIssue734ApiPolicy(method, requestUrl.pathname);
+      if (policy.kind === 'stub-position-hash-batch') {
+        const rawContents = readRawContents(request.postData());
+        const contentHashes = rawContents.map(syntheticPositionHash);
+        audit.requests.push({
+          method,
+          pathname: requestUrl.pathname,
+          disposition: 'stubbed',
+          reason: policy.reason,
+        });
+        await route.fulfill({
+          status: 200,
+          contentType: JSON_CONTENT_TYPE,
+          headers: corsHeaders,
+          body: JSON.stringify({ content_hashes: contentHashes }),
+        });
+        return;
+      }
       if (policy.kind === 'stub') {
         if (method === 'POST' && requestUrl.pathname === '/auth/token') {
           const form = new URLSearchParams(request.postData() ?? '');
