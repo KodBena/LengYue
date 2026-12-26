@@ -252,9 +252,8 @@ try {
     const browserRun = report.measuredRuns[0];
     if (!browserRun) throw new Error('The browser report has no measured run.');
     if (!nodeFixture) {
-      // The Node runner also accepts one explicit .sgf path, in which case
-      // its report's relativePath is just that filename. Preserve that useful
-      // single-file mode without pretending a cross-runtime comparison ran.
+      // Only the implicit default report is optional. Explicit single-file
+      // reports are selected and fully compared before being marked matched.
       nodeComparison = {
         status: 'fixture-not-in-node-report',
         reportPath: nodeReportPath,
