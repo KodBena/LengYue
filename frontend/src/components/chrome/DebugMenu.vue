@@ -57,6 +57,12 @@
   refusal without silently ADDING behavior this dev-only surface never
   had.
 
+  #734 controls (2026-12-26): the same dev-only overlay now exposes
+  deterministic keyboard-autorepeat and tree-expand-collapse scenarios.
+  Their run status is an absolutely positioned output, not a LYT child or
+  grid-track participant; the controls close the popover before workload
+  setup, leaving the measured TreeWidget unobstructed.
+
   License: Public Domain (The Unlicense)
 -->
 <script setup lang="ts">
