@@ -326,3 +326,26 @@ This corrects the earlier wording that excluded `--connect` outright. The prohib
 - **Initial state:** branch was created from the exact base SHA above. No source or documentation files have yet been changed on this branch. No tests, builds, or browser captures have been run.
 - **Tooling constraint:** the current session has GitHub source/API access but no mounted repository checkout or available Firefox MCP profiler actions. Local execution and Gecko profiling are therefore not yet verified here; do not infer timings or cross-browser attribution from static source inspection.
 - **Next steps:** implement a typed owned-context factory and strict regression test; update both CDP drivers to use it; inspect the remaining browser scenario path; add deterministic keyboard-repeat and expansion workloads using production dispatch/expansion contracts; document Firefox capture procedure and update this worklog with each verified checkpoint.
+
+
+---
+
+## Session — 2026-12-26: #734 implementation checkpoint
+
+- **Branch:** `feat/734-browser-js-rendering-discrimination`
+- **Base:** `docs/607-performance` at `f9ab2e18387a1d9ff11378369685b40fbe7c911e`.
+- **Dependencies:** #732 completed by #737; #733 completed by #735.
+- **Implemented:**
+  - A branded `OwnedBenchmarkBrowserSession` whose only acquisition capability is `Browser.newContext`; it fixes viewport/scale and blocks service workers. CDP and heap capture drivers now close only the context they created; no driver selects `browser.contexts()[0]`.
+  - A pure Node baseline over the shared variation-rich SGF using the production parser, `navigateNext`, `useTreeExpansion`, visibility filtering and layout.
+  - A DEV-only keyboard workload dispatching one `ArrowDown` keydown plus deterministic repeats at 195 ms / 62 Hz through the production window keybinding listener. It records claimed events, actual intervals, dispatch durations, and actual cursor advancement.
+  - A DEV-only tree workload repeatedly toggling the same rendered first-mainline-fork target. Every cycle measures dispatch, Vue flush, and two-frame completion, and checks DOM node/edge counts and rendered CSS-pixel geometry against an engine-derived, NodeId-independent layout witness.
+  - A closed synthetic API identity for `local_user`, empty isolated workspace, deterministic bootstrap fixtures, local no-op persistence, and deterministic ephemeral `/positions/hash-batch` values. Unknown API routes, mutations, external HTTP requests, and non-app WebSockets are refused; valid and invalid attempts are recorded in an isolation sidecar.
+  - A Playwright-launched Firefox harness using the same API policy and context owner, with manual DevTools Performance start/stop gates.
+  - Updated `docs/PERFORMANCE.md`, `frontend/FILES.md`, and this worklog.
+- **Defect questions:**
+  - **(a) Type/contract:** benchmark execution can own only a newly constructed isolated `BrowserContext`; it cannot borrow a process's ambient context. API/bootstrap behavior is also a closed discriminated policy: only explicitly modelled requests receive stubbed responses.
+  - **(b) Operational lapse:** CDP attachment and no-token bootstrap were allowed to inherit convenience defaults without an executable isolation invariant. A second unreviewed assumption was that a fresh context alone prevented backend identity creation; the API boundary is now explicitly stubbed and audited.
+- **Outward survey:** two actual context-reuse instances were found and corrected (`perf-capture.mjs`, `perf-heap.mjs`); the existing SGF browser runner is retained as a correct control. The SPA tree path additionally revealed automatic visible-node hash batching, now locally stubbed. Other browser/network call sites outside the identified benchmark paths have not been exhaustively audited.
+- **Verification state:** source and API contracts were statically inspected against the current production keybinding, navigation, tree layout, expansion, and hash-batch call sites. Unit tests and strict typecheck have been added to the relevant Vitest/Node configuration, but have **not** been executed in this session. No Chromium or Firefox profiles/captures have been run, so no performance attribution or comparative result is claimed.
+- **Known validation boundary:** browser traces must be rejected when their API sidecar is invalid or their structural witnesses do not match the Node baseline. Cross-browser captures and real timings remain outstanding.
