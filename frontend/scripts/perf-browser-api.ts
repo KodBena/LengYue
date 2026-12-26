@@ -171,8 +171,16 @@ export async function installIssue734BrowserIsolation(
 
   await context.clearCookies();
   await context.addInitScript(() => {
-    window.localStorage.clear();
-    window.sessionStorage.clear();
+    // The init script also runs for the initial about:blank document.
+    // Only the app's HTTP(S) origin has the storage surface we must clear.
+    if (location.protocol === 'http:' || location.protocol === 'https:') {
+      const browserStorage = globalThis as unknown as {
+        readonly localStorage?: { clear(): void };
+        readonly sessionStorage?: { clear(): void };
+      };
+      browserStorage.localStorage?.clear();
+      browserStorage.sessionStorage?.clear();
+    }
   });
 
   await context.route('**/*', async route => {
@@ -181,6 +189,26 @@ export async function installIssue734BrowserIsolation(
     const requestUrl = new URL(request.url());
 
     if (requestUrl.origin === api.origin) {
+      const corsHeaders = {
+        'access-control-allow-origin': app.origin,
+        'access-control-allow-methods': request.headers()['access-control-request-method'] ?? 'GET, POST, PUT, DELETE, OPTIONS',
+        'access-control-allow-headers': request.headers()['access-control-request-headers'] ?? 'authorization, content-type',
+        'access-control-max-age': '0',
+        vary: 'Origin',
+      };
+      if (method === 'OPTIONS') {
+        audit.requests.push({
+          method,
+          pathname: requestUrl.pathname,
+          disposition: 'stubbed',
+          reason: 'local CORS preflight response; no backend request',
+        });
+        await route.fulfill({
+          status: 204,
+          headers: corsHeaders,
+        });
+        return;
+      }
       const policy = resolveIssue734ApiPolicy(method, requestUrl.pathname);
       if (policy.kind === 'stub') {
         if (method === 'POST' && requestUrl.pathname === '/auth/token') {
@@ -200,6 +228,7 @@ export async function installIssue734BrowserIsolation(
         await route.fulfill({
           status: policy.status,
           contentType: policy.contentType,
+          headers: corsHeaders,
           body: policy.body,
         });
         return;
@@ -217,6 +246,7 @@ export async function installIssue734BrowserIsolation(
         await route.fulfill({
           status: policy.status,
           contentType: JSON_CONTENT_TYPE,
+          headers: corsHeaders,
           body: policy.body,
         });
       }
