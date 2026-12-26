@@ -14,7 +14,7 @@ not be conflated:
 | Browser runtime trace | SPA work while a controlled scenario runs in Chromium | `frontend/scripts/perf-capture.mjs` and `perf-trace-parse.mjs` |
 | Retained heap | Whether repeated scenario execution leaves objects retained after GC | `frontend/scripts/perf-heap.mjs` |
 | Test-suite diagnostics | Time and worker/lifecycle costs of running the configured Vitest suite | `npm run perf:test-suite` |
-| Manual browser profiling | Per-component and per-frame work in a manually recorded Firefox profile | Firefox DevTools Performance + `@firefox-devtools/profiler-cli` |
+| Manual browser profiling | Per-component and per-frame work in a manually recorded Firefox profile | `frontend/scripts/perf-capture-firefox.mjs` + Firefox DevTools Performance |
 
 The browser runtime trace is the primary workflow for interactive SPA
 performance. The Vitest runner is useful for test-suite execution cost; it is
@@ -33,6 +33,11 @@ All commands in this section are run from `frontend/`.
 - A working backend for the application's bootstrap and library-backed
   scenarios. The real-game scenario also needs the Shusaku game in the
   authenticated `local_user` library.
+- Exception: the two #734 workloads use a synthetic identity and a closed
+  in-context API stub. They need the Vite dev server and Playwright only; they
+  do not need a backend, a real `local_user`, a workspace document, or KataGo.
+  The capture is invalidated if any API endpoint or external network route
+  falls outside the explicit stub policy.
 - For analysis scenarios, a running KataGo proxy reachable at
   `ws://127.0.0.1:1235` (the local SELECTOR endpoint), and a model name that
   uniquely identifies one advertised model.
@@ -138,6 +143,7 @@ Other useful capture options:
 | `--sgf FILE` | Use the contents of a real SGF file instead of the default generated fixture, where the scenario supports it. |
 | `--visits N` | Set the per-turn visit budget for range-analysis scenarios. |
 | `--model SUBSTR` | Select the uniquely matching advertised engine model. |
+| `--api-origin URL` | API origin intercepted by the #734 synthetic API policy; defaults to `VITE_API_BASE_URL` or `http://localhost:8764`. Supply an origin only, without a path. |
 | `--proxy-url WS` | Override the analysis proxy WebSocket URL. |
 | `--popover-target queue or sliders` | Select the popover used by the popover stress stimulus. |
 | `--key-repeats N` | Override the repeated-keydown count for `keyboard-autorepeat`; by default it traverses the variation-rich fixture's mainline. |
@@ -237,6 +243,40 @@ the attribution evidence. Handler dispatch time alone does not measure work
 deferred into an animation-frame callback; LongTasks must not be relabelled as
 GC, and aggregate trace duration must not be presented as handler time. These
 scenarios are DEV-only and the production app does not ship their registry.
+
+#### #734 API and identity isolation
+
+Both #734 capture drivers install the same closed request policy before
+navigating to the SPA. The new BrowserContext has no inherited cookies or
+storage, service workers are blocked, and an init script clears local and
+session storage before the application bootstrap. Authentication is answered
+locally with a synthetic `local_user` bearer token and identity; no database
+registration or user lookup is made. The workspace response is empty and
+subsequent workspace writes are discarded inside the route handler.
+
+The policy provides only the bootstrap responses required by this workload:
+empty tags and known-position indexes, a fixed visit-distribution calibration
+resource, local no-op analysis-bundle teardown, and deterministic ephemeral
+hashes for `POST /positions/hash-batch`. Those hashes are index-aligned
+64-hex placeholders, not canonical normalized-position hashes; they exist
+only in this temporary page and are never persisted. This endpoint is used
+automatically by `TreeWidget` as visible nodes change, so it must be stubbed
+to keep expansion captures independent of the real normalizer/database.
+
+Every other API read is returned as a local refusal; every other API mutation
+is aborted. External HTTP requests are aborted, and the only WebSocket allowed
+is the dev-server HMR socket on the app origin. KataGo/proxy sockets are
+blocked. The capture writes a sibling `.isolation.json` audit. A run is
+invalid if an unknown API route, external HTTP request, or non-app WebSocket
+was attempted, even though the route layer prevented it from reaching a
+server. This makes the no-backend condition an audited property of the capture,
+not an operator assumption.
+
+The app's configured `VITE_API_BASE_URL` must match the intercepted API
+origin. By default the driver uses that environment value, or
+`http://localhost:8764` when it is unset. `--api-origin` overrides the
+expected origin for the route policy; it does not rewrite the app's API URL.
+Keep the two values aligned.
 
 #### The real-game workload: jank-extended
 
@@ -541,57 +581,53 @@ does not itself perform an end-to-end run.
 
 ## Manual Firefox profiling
 
-For the cross-browser half of #734, run the same dev-only scenario in
-Firefox with a fresh browser profile/window and no KataGo or network activity:
+Firefox uses the same #734 scenario implementation and closed API policy as
+Chromium, but the Firefox Performance profile is recorded manually through
+DevTools. Do not open the normal Firefox profile against the dev server for
+this workload: the application bootstrap must run under the synthetic
+identity, and all non-fixture network paths must remain isolated.
 
-1. Run the frontend development server and open the app in a fresh Firefox
-   profile/window, with no persisted workspace state and no KataGo/proxy
-   connection or analysis queries (the app bootstrap and checked-in fixture
-   fetch are part of the measured browser setup).
-2. Set the CSS viewport to 1280×720 and verify `window.devicePixelRatio === 1`
-   in the Console. The scenario logs the observed viewport and browser
-   environment with its summary.
-3. Open Firefox DevTools → Performance and start recording.
-4. In the DevTools Console, run one workload at a time:
-
-   ~~~js
-   await window.__perfScenario.run('keyboard-autorepeat', {
-     warmups: 1, repetitions: 5,
-     keyboardInitialDelayMs: 195, keyboardRepeatHz: 62,
-   });
-   await window.__perfScenario.run('tree-expand-collapse', {
-     warmups: 1, repetitions: 5, expansionCycles: 10,
-   });
-   ~~~
-
-5. Stop the Performance recording after the scenario's summary is logged.
-   Preserve the raw profile, browser version, OS/runtime details, and the
-   console summary alongside the worklog; do not treat the browser name alone
-   as sufficient environment metadata.
-6. Inspect the Vue User Timing markers emitted by the DEV-gated
-   `app.config.performance = true` setting in `frontend/src/main.ts`, and
-   distinguish JavaScript samples, GC markers, style/layout, paint, and frame
-   completion.
-
-The browser scenario uses the same production registry, tree component, fixture
-and structural checks as Chromium. It does not automate or infer OS autorepeat:
-the event sequence and timestamps are delivered by the scenario itself, so
-browser comparisons do not depend on a human's key-hold timing.
-
-The Firefox profile parser is `@firefox-devtools/profiler-cli`. It is not a
-frontend dependency; invoke it ad hoc with npx:
+Install the Playwright Firefox build once, from `frontend/`:
 
 ~~~sh
-npx -y @firefox-devtools/profiler-cli load ~/path/to/profile.json.gz
-npx -y @firefox-devtools/profiler-cli thread markers --auto-group --top-n 20
-npx -y @firefox-devtools/profiler-cli marker info m-1192
+npx playwright install firefox
 ~~~
 
-Multiple profiles can be loaded in one CLI session; use `session use <id>` to
-switch the active profile. This is the manual Firefox path. Do not feed Chrome
-trace JSON from `perf-capture.mjs` to this parser; use
-`perf-trace-parse.mjs` for those files.
+Start the Vite dev server in another terminal. Then run one scenario at a time:
 
+~~~sh
+npm run perf:capture:firefox -- keyboard-autorepeat --warmups 1 --repetitions 5
+npm run perf:capture:firefox -- tree-expand-collapse --expansion-cycles 10 \\
+  --warmups 1 --repetitions 5
+~~~
+
+The script launches a separate Playwright-managed Firefox process with a
+fresh, non-persistent BrowserContext, a 1280×720 viewport, device scale factor
+1, blocked service workers, cleared storage, and the same API stubs described
+above. It does not reuse the user's Firefox profile or connect to a real
+backend. Set `FIREFOX_EXECUTABLE` or pass `--executable PATH` to select a
+system Firefox binary instead of the Playwright-managed build. The API origin
+can be overridden with `--api-origin URL`, which must match the
+`VITE_API_BASE_URL` used by the dev server.
+
+When the script reports that the isolated page is ready:
+
+1. Open Firefox DevTools → Performance for the newly launched page and start
+   recording.
+2. Return to the terminal and press Enter. The script runs the requested
+   deterministic scenario through the real keyboard registry or rendered
+   TreeWidget.
+3. When the scenario completes, stop the Performance recording and save the
+   raw profile. Press Enter in the terminal to close the isolated browser.
+4. Preserve the raw profile, console summary, browser version/environment
+   metadata, and the generated `.isolation.json` sidecar together.
+
+The script fails the capture if an unknown API route, external HTTP request,
+or non-app WebSocket was attempted. It also writes an invalid sidecar if page
+bootstrap or the scenario fails before completion. Firefox's user-timing,
+JavaScript, GC, style/layout, paint, and frame tracks can then be compared
+against the equivalent Chromium trace; compare the recorded environment and
+structural witnesses before attributing a difference to the browser engine.
 ## Comparing captures and making claims
 
 Follow ADR-0009 and the normalization protocol rather than comparing raw
