@@ -77,9 +77,9 @@ import { useDismissiblePopover } from '../../composables/chrome/useDismissiblePo
 
 const { t } = useI18n();
 
-// Statically folded — this whole component (script + template) is
-// dead-code-eliminated from the production bundle when false, matching
-// every other `import.meta.env.DEV` gate in this codebase.
+// The root `v-if` prevents this component from rendering in production.
+// It does not guarantee that the component's script/template is absent from
+// the production bundle; see the source header's documented Vite limitation.
 const isDevBuild = import.meta.env.DEV;
 
 const { isConnected, clearCache } = useEngineControls();
