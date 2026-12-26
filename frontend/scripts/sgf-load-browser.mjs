@@ -13,6 +13,10 @@ import { chromium } from 'playwright-core';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { resolve, dirname } from 'node:path';
 import { errorToMessage } from '../src/lib/error-message.ts';
+import {
+  readNodeReportInput,
+  selectNodeReportInput,
+} from './sgf-load-report-input.mjs';
 
 const argv = process.argv.slice(2);
 
@@ -39,19 +43,14 @@ const outputPath = resolve(process.cwd(), flag(
   'out',
   `.benchmarks/sgf-load/browser-${fixture}-benchmark.json`,
 ));
-const nodeReportPath = resolve(process.cwd(), flag(
-  'node-report',
-  '.benchmarks/sgf-load/node-benchmark.json',
-));
+const nodeReportSelection = selectNodeReportInput(argv, process.cwd());
+const nodeReportPath = nodeReportSelection.path;
 
 if (!['variation-rich', 'mainline-control'].includes(fixture)) {
   throw new TypeError(`Unknown fixture "${fixture}".`);
 }
 
-const browser = connectUrl
-  ? await chromium.connectOverCDP(connectUrl)
-  : await chromium.launch({ executablePath: '/usr/bin/chromium', headless: !headed });
-
+let browser;
 let context;
 let page;
 let cdp;
@@ -101,6 +100,13 @@ function summarizeHeapProfile(profile) {
 }
 
 try {
+  const nodeReportContent = await readNodeReportInput(nodeReportSelection);
+  const nodeReport = nodeReportContent === null ? null : JSON.parse(nodeReportContent);
+
+  browser = connectUrl
+    ? await chromium.connectOverCDP(connectUrl)
+    : await chromium.launch({ executablePath: '/usr/bin/chromium', headless: !headed });
+
   // Critical isolation invariant: even when connected over CDP, never use
   // browser.contexts()[0]. All benchmark requests/pages belong to this context.
   context = await browser.newContext();
@@ -230,13 +236,8 @@ try {
     profileErrors.push(String(error));
   }
 
-  const nodeReportContent = await readFile(nodeReportPath, 'utf8').catch(error => {
-    if (error?.code === 'ENOENT') return null;
-    throw error;
-  });
   let nodeComparison = { status: 'not-provided', reportPath: nodeReportPath };
-  if (nodeReportContent !== null) {
-    const nodeReport = JSON.parse(nodeReportContent);
+  if (nodeReport !== null) {
     const expectedRelativePath = `shared/${fixture}.sgf`;
     const nodeFixture = nodeReport.files?.find(item => item.relativePath === expectedRelativePath);
     const browserRun = report.measuredRuns[0];
@@ -319,5 +320,5 @@ try {
   }
   // With connectOverCDP Playwright closes only its connection. The remote
   // Chromium process and all contexts/pages not created here remain untouched.
-  await browser.close();
+  if (browser) await browser.close();
 }
