@@ -63,12 +63,12 @@ function assertSourceContract(source: LibraryImportSource): number {
 }
 
 function estimateItemRequestBytes(
-  source: LibraryImportSource,
   sourceSizeBytes: number,
+  sourcePath: string | null,
 ): number {
   const metadata = JSON.stringify({
     raw_content: '',
-    source_path: sourcePathOf(source),
+    source_path: sourcePath,
   });
   // JSON.stringify of the empty raw_content value contributes two quote
   // bytes. Replace those with the conservative six-byte-per-source-byte
@@ -85,14 +85,16 @@ export function* planLibraryImportBatches(
   let currentRequestBytes = requestEnvelopeBytes();
 
   for (const source of sources) {
-    let sourceSizeBytes: number;
+    // The source's File handle is the typed input contract. A violated
+    // handle contract is refused here; optional path metadata is separately
+    // translated into this file's RejectedSource below.
+    const sourceSizeBytes = assertSourceContract(source);
     let itemBytes: number;
     try {
-      sourceSizeBytes = assertSourceContract(source);
-      itemBytes = estimateItemRequestBytes(source, sourceSizeBytes);
+      itemBytes = estimateItemRequestBytes(sourceSizeBytes, sourcePathOf(source));
     } catch (error) {
-      // A malformed source is one file's failure, not a failure of the
-      // whole ordered import plan. Flush earlier accepted sources first.
+      // A malformed relative path is one file's failure, not a failure of
+      // the whole ordered import plan. Flush earlier accepted sources first.
       if (current.length > 0) {
         yield {
           kind: 'batch',
