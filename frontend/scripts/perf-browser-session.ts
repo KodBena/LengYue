@@ -1,5 +1,5 @@
 /**
- * frontend/scripts/perf-browser-session.ts
+ * scripts/perf-browser-session.ts
  *
  * Acquire an isolated Playwright BrowserContext and return the capability
  * that owns and disposes that exact context. The input contract deliberately
