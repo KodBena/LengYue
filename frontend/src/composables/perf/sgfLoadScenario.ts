@@ -18,6 +18,7 @@ import {
 } from '../../engine/sgf-load-observer';
 import { loadSgfFile } from '../sgf/loadSgfFile';
 import { unregisterSgfLoadObserver } from '../sgf/sgfLoadObserverRegistry';
+import type { LibraryImportSummary } from '../../types';
 
 export type SgfLoadFixtureId = 'variation-rich' | 'mainline-control';
 
@@ -71,6 +72,38 @@ export interface SgfLoadBrowserReport {
     readonly fileContentIncluded: false;
     readonly backendWrites: 'blocked by browser driver';
     readonly engineQueries: 'not used';
+  };
+}
+
+export interface SgfImportBrowserReport {
+  readonly schemaVersion: 1;
+  readonly fileCount: number;
+  readonly fileBytes: number;
+  readonly logicalSourceBytes: number;
+  readonly logicalSourceMiB: number;
+  readonly fileTextReads: number;
+  readonly library: LibraryImportSummary;
+  readonly wizardFinish: LibraryImportSummary;
+  readonly cancel: {
+    readonly stagedCount: number;
+    readonly readsBeforeCancel: number;
+    readonly readsAfterCancel: number;
+    readonly serviceCallsBeforeCancel: number;
+    readonly serviceCallsAfterCancel: number;
+    readonly planEntriesAfterCancel: number;
+  };
+  readonly memory: {
+    readonly heapUsedBeforeBytes: number | null;
+    readonly peakHeapUsedBytes: number | null;
+    readonly heapUsedAfterBytes: number | null;
+  };
+  readonly budget: {
+    readonly maxFilesPerBatch: number;
+    readonly maxSourceBytesPerBatch: number;
+    readonly maxRequestBodyBytes: number;
+    readonly maxConcurrentReads: number;
+    readonly maxErrorSamples: number;
+    readonly maxErrorMessageChars: number;
   };
 }
 
@@ -398,12 +431,205 @@ export async function runSgfLoadBrowserBenchmark(
   };
 }
 
+
+export async function runSgfImportBrowserBenchmark(
+  fileCount = 20_000,
+  fileBytes = 10 * 1024,
+): Promise<SgfImportBrowserReport> {
+  if (!Number.isSafeInteger(fileCount) || fileCount < 1) {
+    throw new RangeError('fileCount must be a positive safe integer.');
+  }
+  if (!Number.isSafeInteger(fileBytes) || fileBytes < 64) {
+    throw new RangeError('fileBytes must be a safe integer >= 64.');
+  }
+
+  const [
+    { useLibraryImport },
+    { useSetupWizard },
+    { libraryService },
+    { LIBRARY_IMPORT_BUDGET },
+  ] = await Promise.all([
+    import('../library/useLibraryImport'),
+    import('../useSetupWizard'),
+    import('../../services/library-service'),
+    import('../../services/library-import-pipeline'),
+  ]);
+  if (fileBytes > LIBRARY_IMPORT_BUDGET.maxSourceBytesPerBatch) {
+    throw new RangeError('fileBytes exceeds the per-batch source byte budget.');
+  }
+
+  const prefix = '(;FF[4]C[';
+  const suffix = '])';
+  const textReadCount = { value: 0 };
+  const heapUsedBeforeBytes = memoryUsed();
+  let peakHeapUsedBytes = heapUsedBeforeBytes;
+
+  const sampleHeap = (): void => {
+    const current = memoryUsed();
+    if (current !== null) {
+      peakHeapUsedBytes = peakHeapUsedBytes === null
+        ? current
+        : Math.max(peakHeapUsedBytes, current);
+    }
+  };
+
+  // Each object is a real File instance with lazy text production. File
+  // bodies are not supplied to the File constructor, so the 200 MiB corpus
+  // is never preloaded in Blob storage; each body is created only when the
+  // shared importer invokes that File's text() method.
+  const files = Array.from({ length: fileCount }, (_, index) => {
+    const file = new File([], 'synthetic-' + index + '.sgf', {
+      type: 'application/x-go-sgf',
+    });
+    Object.defineProperty(file, 'size', {
+      value: fileBytes,
+      configurable: true,
+    });
+    Object.defineProperty(file, 'text', {
+      configurable: true,
+      value: async (): Promise<string> => {
+        textReadCount.value += 1;
+        const content = prefix + 'x'.repeat(fileBytes - prefix.length - suffix.length) + suffix;
+        sampleHeap();
+        await Promise.resolve();
+        return content;
+      },
+    });
+    if (index % 1000 === 0) {
+      Object.defineProperty(file, 'webkitRelativePath', {
+        value: 'synthetic/' + Math.floor(index / 1000) + '/' + file.name,
+        configurable: true,
+      });
+    }
+    return file;
+  });
+
+  const summaries: LibraryImportSummary[] = [];
+  const originalImportGames = libraryService.importGames;
+  const invokeOriginalImportGames = originalImportGames.bind(libraryService);
+  libraryService.importGames = async (sources, onProgress) => {
+    const summary = await invokeOriginalImportGames(sources, onProgress);
+    summaries.push(summary);
+    sampleHeap();
+    return summary;
+  };
+
+  try {
+    const libraryImporter = useLibraryImport();
+    await libraryImporter.importFiles(files);
+    if (libraryImporter.phase.value !== 'done' || libraryImporter.lastSummary.value === null) {
+      throw new Error(
+        'Library import did not complete: ' + (libraryImporter.errorMessage.value ?? libraryImporter.phase.value),
+      );
+    }
+    const librarySummary = libraryImporter.lastSummary.value;
+    sampleHeap();
+
+    const wizard = useSetupWizard();
+    const readsBeforeWizardStage = textReadCount.value;
+    await wizard.importStaging.stageFiles(files);
+    if (wizard.importStaging.plan.value.length !== fileCount) {
+      throw new Error('Wizard staging did not retain the complete source-handle set.');
+    }
+    if (textReadCount.value !== readsBeforeWizardStage) {
+      throw new Error('Wizard staging materialized file content before Finish.');
+    }
+    await wizard.finish();
+    const wizardSummary = summaries[1];
+    if (wizardSummary === undefined) {
+      throw new Error('Wizard Finish did not invoke the shared importer successfully.');
+    }
+    wizard.importStaging.clear();
+    sampleHeap();
+
+    const cancelWizard = useSetupWizard();
+    await cancelWizard.importStaging.stageFiles(files);
+    const stagedCount = cancelWizard.importStaging.plan.value.length;
+    const readsBeforeCancel = textReadCount.value;
+    const serviceCallsBeforeCancel = summaries.length;
+    cancelWizard.cancel();
+    const readsAfterCancel = textReadCount.value;
+    const serviceCallsAfterCancel = summaries.length;
+    const planEntriesAfterCancel = cancelWizard.importStaging.plan.value.length;
+
+    const summariesToCheck = [
+      ['Library', librarySummary],
+      ['wizard Finish', wizardSummary],
+    ] as const;
+    for (const [label, summary] of summariesToCheck) {
+      if (
+        summary.totalFiles !== fileCount ||
+        summary.filesRead !== fileCount ||
+        summary.filesCompleted !== fileCount ||
+        summary.counts.created !== fileCount ||
+        summary.counts.errored !== 0
+      ) {
+        throw new Error(label + ' import summary did not account for every synthetic file.');
+      }
+      if (
+        summary.metrics.peakBatchFiles > LIBRARY_IMPORT_BUDGET.maxFilesPerBatch ||
+        summary.metrics.peakBatchSourceBytes > LIBRARY_IMPORT_BUDGET.maxSourceBytesPerBatch ||
+        summary.metrics.peakRequestBodyBytes > LIBRARY_IMPORT_BUDGET.maxRequestBodyBytes ||
+        summary.metrics.peakConcurrentReads > LIBRARY_IMPORT_BUDGET.maxConcurrentReads ||
+        summary.errorSamples.length > LIBRARY_IMPORT_BUDGET.maxErrorSamples
+      ) {
+        throw new Error(label + ' import exceeded a declared bounded-pipeline budget.');
+      }
+    }
+
+    if (stagedCount !== fileCount || readsBeforeCancel !== readsAfterCancel) {
+      throw new Error('Wizard cancellation read staged source content.');
+    }
+    if (serviceCallsAfterCancel !== serviceCallsBeforeCancel || planEntriesAfterCancel !== 0) {
+      throw new Error('Wizard cancellation did not discard the staged plan without an import call.');
+    }
+    if (summaries.length !== 2) {
+      throw new Error('Expected exactly one Library import and one wizard Finish import.');
+    }
+    if (textReadCount.value !== fileCount * 2) {
+      throw new Error(
+        'Expected exactly two content reads per source (Library + Finish); observed ' +
+          textReadCount.value + '.',
+      );
+    }
+
+    sampleHeap();
+    return {
+      schemaVersion: 1,
+      fileCount,
+      fileBytes,
+      logicalSourceBytes: fileCount * fileBytes,
+      logicalSourceMiB: (fileCount * fileBytes) / (1024 * 1024),
+      fileTextReads: textReadCount.value,
+      library: librarySummary,
+      wizardFinish: wizardSummary,
+      cancel: {
+        stagedCount,
+        readsBeforeCancel,
+        readsAfterCancel,
+        serviceCallsBeforeCancel,
+        serviceCallsAfterCancel,
+        planEntriesAfterCancel,
+      },
+      memory: {
+        heapUsedBeforeBytes,
+        peakHeapUsedBytes,
+        heapUsedAfterBytes: memoryUsed(),
+      },
+      budget: { ...LIBRARY_IMPORT_BUDGET },
+    };
+  } finally {
+    libraryService.importGames = originalImportGames;
+  }
+}
+
 export interface SgfLoadBrowserBenchmarkGlobal {
   run(
     fixture: SgfLoadFixtureId,
     warmupCount?: number,
     repetitionCount?: number,
   ): Promise<SgfLoadBrowserReport>;
+  runImport(fileCount?: number, fileBytes?: number): Promise<SgfImportBrowserReport>;
 }
 
 declare global {
@@ -414,5 +640,8 @@ declare global {
 
 export function installSgfLoadBrowserBenchmark(): void {
   if (!import.meta.env.DEV) return;
-  window.__sgfLoadBenchmark = { run: runSgfLoadBrowserBenchmark };
+  window.__sgfLoadBenchmark = {
+    run: runSgfLoadBrowserBenchmark,
+    runImport: runSgfImportBrowserBenchmark,
+  };
 }

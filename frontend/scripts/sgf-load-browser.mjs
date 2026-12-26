@@ -43,6 +43,8 @@ const connectUrl = flag('connect', undefined);
 const headed = argv.includes('--headed');
 const warmups = integerFlag('warmups', 2, 0);
 const repetitions = integerFlag('repetitions', 5, 5);
+const importFileCount = integerFlag('import-files', 0, 0);
+const importFileBytes = integerFlag('import-file-bytes', 10 * 1024, 64);
 const outputPath = resolve(process.cwd(), flag(
   'out',
   `.benchmarks/sgf-load/browser-${fixture}-benchmark.json`,
@@ -60,6 +62,8 @@ let page;
 let cdp;
 const blockedMutations = [];
 const locallyFulfilledRequests = [];
+const boundedImportRequests = [];
+let nextSyntheticGameId = 1;
 const browserConsoleDiagnostics = [];
 let cpuProfile;
 let heapProfile;
@@ -191,6 +195,38 @@ try {
       return;
     }
 
+    if (method === 'POST' && pathname.endsWith('/library/games/import')) {
+      let body = {};
+      try { body = request.postDataJSON() ?? {}; } catch { /* malformed input returns no outcomes */ }
+      const games = Array.isArray(body.games) ? body.games : [];
+      const requestBytes = request.postDataBuffer()?.byteLength ?? 0;
+      const requestRecord = {
+        method,
+        pathname,
+        status: 200,
+        fileCount: games.length,
+        bodyBytes: requestBytes,
+        reason: 'deterministic local import response; no backend request',
+      };
+      boundedImportRequests.push(requestRecord);
+      locallyFulfilledRequests.push(requestRecord);
+      const outcomes = games.map(() => {
+        const gameId = nextSyntheticGameId++;
+        return {
+          status: 'created',
+          game_id: gameId,
+          client_game_id: '11111111-2222-3333-4444-555555555555',
+          display_ordinal: gameId,
+        };
+      });
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ outcomes }),
+      });
+      return;
+    }
+
     // closeBoard invokes the persistence owner for local cache cleanup.
     // A local 204 preserves the service's complete success path (including
     // forgetBoard) without issuing a DELETE to the backend.
@@ -234,6 +270,41 @@ try {
       window.__sgfLoadBenchmark.run(fixtureId, warmupCount, repetitionCount),
     { fixtureId: fixture, warmupCount: warmups, repetitionCount: repetitions },
   );
+
+  const importRequestStart = boundedImportRequests.length;
+  const importReport = importFileCount > 0
+    ? await page.evaluate(
+      ({ fileCount, fileBytes }) =>
+        window.__sgfLoadBenchmark.runImport(fileCount, fileBytes),
+      { fileCount: importFileCount, fileBytes: importFileBytes },
+    )
+    : null;
+  const importRequests = boundedImportRequests.slice(importRequestStart);
+  if (importReport !== null) {
+    const expectedRequests =
+      importReport.library.metrics.requestCount +
+      importReport.wizardFinish.metrics.requestCount;
+    const actualFileCount = importRequests.reduce(
+      (total, request) => total + request.fileCount,
+      0,
+    );
+    const peakRequestBodyBytes = Math.max(0, ...importRequests.map(request => request.bodyBytes));
+    if (importRequests.length !== expectedRequests) {
+      throw new Error(
+        'Browser import transport count mismatch: expected ' +
+          expectedRequests + ', observed ' + importRequests.length + '.',
+      );
+    }
+    if (actualFileCount !== importFileCount * 2) {
+      throw new Error(
+        'Browser import transport cardinality mismatch: expected ' +
+          (importFileCount * 2) + ', observed ' + actualFileCount + '.',
+      );
+    }
+    if (peakRequestBodyBytes > importReport.budget.maxRequestBodyBytes) {
+      throw new Error('Browser import transport exceeded the serialized request byte budget.');
+    }
+  }
 
   try {
     if (profileErrors.length === 0) {
@@ -283,6 +354,13 @@ try {
 
   const completed = {
     ...report,
+    importReport,
+    importTransport: {
+      requests: importRequests,
+      requestCount: importRequests.length,
+      totalFilesSent: importRequests.reduce((total, request) => total + request.fileCount, 0),
+      peakRequestBodyBytes: Math.max(0, ...importRequests.map(request => request.bodyBytes)),
+    },
     nodeComparison,
     profiling: {
       available: profileErrors.length === 0,
@@ -296,6 +374,7 @@ try {
       preExistingPagesTouched: false,
       blockedMutatingRequests: blockedMutations,
       locallyFulfilledRequests,
+      boundedImportRequests,
       browserConsoleDiagnostics,
       hashBatchRequests: 'satisfied locally by deterministic stub; no backend request was sent',
     },
@@ -313,6 +392,13 @@ try {
     console.log(
       `  ${phase.padEnd(36)} median=${summary.medianMs?.toFixed(3) ?? 'n/a'}ms` +
       ` p90=${summary.p90Ms?.toFixed(3) ?? 'n/a'}ms`,
+    );
+  }
+  if (importReport !== null) {
+    console.log(
+      `[sgf-import-browser] files=${importReport.fileCount} logicalMiB=${importReport.logicalSourceMiB.toFixed(1)}` +
+      ` reads=${importReport.fileTextReads} requests=${importRequests.length}` +
+      ` peakRequestMiB=${(Math.max(0, ...importRequests.map(request => request.bodyBytes)) / (1024 * 1024)).toFixed(2)}`,
     );
   }
   console.log(`[sgf-load-browser] wrote JSON report: ${outputPath}`);
