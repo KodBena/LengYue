@@ -358,3 +358,11 @@ This corrects the earlier wording that excluded `--connect` outright. The prohib
 - Documented an ABBA capture order (Chromium, Firefox, Firefox, Chromium) and the need to preserve browser Memory/GC evidence alongside Chrome's V8 CPU profile and existing heap capture path.
 - The connected tool surface has no Firefox-native profiler start/stop action. The issue's maintainable fallback is implemented: a fresh Playwright Firefox process with manual Firefox DevTools Performance recording, the same in-SPA control, the same fixture, and the same closed API boundary.
 - The API sidecar now persists on failed Chromium setup/scenario paths as an invalid record. CORS preflight is allowed only for explicitly stubbed method/path pairs.
+
+
+### #734 implementation addendum — command completion and deployment boundary (2026-12-26)
+
+- The browser keyboard pass now observes the actual reactive cursor mutation synchronously and emits `keyboard-navigation-processed` User Timing marks, with the last dispatched event index and dispatch-to-cursor-update latency. This makes the first synchronous navigation action and later rAF-coalesced actions distinguishable in the trace. The Node baseline records per-call `navigateNext` durations and the normalized root-to-cursor path; the browser records the same path as mainline indices (never generated NodeIds).
+- The capture drivers resolve the API origin through Vite's development-mode `loadEnv`, so project `.env` values and the SPA agree. CORS preflight responses permit only explicitly stubbed method/path pairs and include the actual app origin.
+- `docs/PERFORMANCE.md` explicitly records where production bundles may contain these diagnostics despite runtime guards: `main.ts` statically imports the DEV-gated registry, and `App.vue` statically imports the `DebugMenu.vue` component whose root DEV condition prevents rendering but does not guarantee bundle exclusion. The new scenario modules have no module-load benchmark side effects; API/session/Node/Firefox harnesses remain Node-only tools.
+- Chromium commands retain the existing `--cpu-profile` trace category for V8 CPU attribution, in addition to GC, Vue User Timing, style/layout, paint and frame tracks.
