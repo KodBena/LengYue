@@ -9,7 +9,10 @@
  * License: Public Domain (The Unlicense)
  */
 import { describe, expect, it } from 'vitest';
-import { resolveIssue734ApiPolicy } from '../../../scripts/perf-browser-api';
+import {
+  buildIssue734PositionHashBatchResponse,
+  resolveIssue734ApiPolicy,
+} from '../../../scripts/perf-browser-api';
 
 describe('issue 734 isolated API policy', () => {
   it('uses a synthetic local_user identity without a registration endpoint', () => {
@@ -81,6 +84,28 @@ describe('issue 734 isolated API policy', () => {
     expect(resolveIssue734ApiPolicy('POST', '/positions/hash')).toMatchObject({
       kind: 'refuse-mutation',
     });
+  });
+
+  it('returns deterministic, index-aligned ephemeral hashes for each raw-content item', () => {
+    const body = JSON.stringify({ raw_contents: ['(;SZ[19];B[aa])', '(;SZ[19];W[bb])'] });
+    const first = buildIssue734PositionHashBatchResponse(body);
+    const second = buildIssue734PositionHashBatchResponse(body);
+
+    expect(first).toEqual(second);
+    expect(first.content_hashes).toHaveLength(2);
+    expect(first.content_hashes[0]).toMatch(/^[a-f0-9]{64}$/u);
+    expect(first.content_hashes[1]).toMatch(/^[a-f0-9]{64}$/u);
+    expect(first.content_hashes[0]).not.toBe(first.content_hashes[1]);
+  });
+
+  it.each([
+    null,
+    '{invalid json',
+    JSON.stringify({ raw_contents: 'not-an-array' }),
+    JSON.stringify({ raw_contents: ['valid', 42] }),
+  ])('refuses malformed position hash batch input: %s', invalidBody => {
+    expect(() => buildIssue734PositionHashBatchResponse(invalidBody))
+      .toThrow('requires');
   });
 
   it('locally acknowledges only the exact analysis-bundle teardown route', () => {
