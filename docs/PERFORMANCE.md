@@ -191,9 +191,13 @@ The two workloads deliberately separate different cost boundaries:
   `window`, so the actual `useUserIORegistry` listener and keybinding
   contract handle it. The capture records the time spent synchronously in
   `dispatchEvent`, actual event inter-arrival times, claimed event count, and
-  the final mainline cursor index. The latest-wins rAF coalescing for repeat
-  events is not bypassed. The browser profile is needed to attribute the later
-  rAF callback work and GC separately from synchronous event dispatch.
+  the final mainline cursor index and normalized root-to-cursor path. A sync
+  Vue observer emits `keyboard-navigation-processed` marks for each actual
+  cursor update and records dispatch-to-update latency; the Node baseline
+  records each pure `navigateNext` call separately. The latest-wins rAF
+  coalescing for repeat events is not bypassed. The browser profile is needed
+  to attribute the later rAF callback work and GC separately from synchronous
+  event dispatch.
 - `tree-expand-collapse` resets the cursor to the root and resolves one
   specific mainline fork to the actual rendered SVG toggle. It keeps that
   same DOM element for each cycle, waits for Vue's flush and two animation
@@ -218,7 +222,7 @@ Capture the browser workloads with the same warmup/repetition/cycle values:
 
 ~~~sh
 npm run perf:capture -- keyboard-autorepeat --headed --cpu-profile --warmups 1 --repetitions 5
-npm run perf:capture -- tree-expand-collapse --headed --expansion-cycles 10 \
+npm run perf:capture -- tree-expand-collapse --headed --cpu-profile --expansion-cycles 10 \
   --warmups 1 --repetitions 5
 ~~~
 
