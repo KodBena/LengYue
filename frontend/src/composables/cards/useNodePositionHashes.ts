@@ -210,24 +210,29 @@ function requestHashFill(nodeIds: readonly NodeId[], state: BoardState): void {
     const observer = getSgfLoadObserver(state.id);
     const scheduledAt = s.scheduledAt;
     s.scheduledAt = null;
-    const flushStartedAt = performance.now();
-    if (observer && scheduledAt !== null) {
-      observer.record(
+    // A measurement interval is a value only when both the observer and
+    // its debounce-window start exist. In ordinary production operation
+    // this stays null, so the hash-fill path does not sample the clock.
+    const measurement = observer && scheduledAt !== null
+      ? { observer, scheduledAt, flushStartedAt: performance.now() }
+      : null;
+    if (measurement) {
+      measurement.observer.record(
         'node-position-hash-fill-debounce',
-        flushStartedAt - scheduledAt,
+        measurement.flushStartedAt - measurement.scheduledAt,
       );
     }
     const pendingFlush = flush(state);
-    if (observer && scheduledAt !== null) {
+    if (measurement) {
       void pendingFlush.finally(() => {
         const finishedAt = performance.now();
-        observer.record(
+        measurement.observer.record(
           'node-position-hash-fill-flush',
-          finishedAt - flushStartedAt,
+          finishedAt - measurement.flushStartedAt,
         );
-        observer.record(
+        measurement.observer.record(
           'delayed-node-position-hash-fill',
-          finishedAt - scheduledAt,
+          finishedAt - measurement.scheduledAt,
         );
       });
     } else {
