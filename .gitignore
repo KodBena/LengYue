@@ -7,3 +7,6 @@
 # docs/notes/vestige/deferred-items/doc-graph-svg-render-off-tree.md
 # (work-status item `doc-graph-svg-render-off-tree`).
 docs/doc-graph.svg
+
+# Machine-local benchmark reports (never fixture/source data).
+.benchmarks/

@@ -25,7 +25,10 @@
     "style-tokens-audit": "node scripts/style-tokens-audit.mjs --check",
     "tauri": "tauri",
     "tauri:dev": "tauri dev",
-    "tauri:build": "tauri build"
+    "tauri:build": "tauri build",
+    "perf:sgf-load": "node scripts/sgf-load-benchmark.mjs",
+    "perf:sgf-load:browser": "node scripts/sgf-load-browser.mjs",
+    "perf:sgf-load:fixtures": "node scripts/generate-sgf-load-fixtures.mjs"
   },
   "dependencies": {
     "@codemirror/lang-python": "^6.2.1",

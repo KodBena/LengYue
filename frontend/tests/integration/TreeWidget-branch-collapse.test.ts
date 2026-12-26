@@ -13,7 +13,8 @@ import { mount, type VueWrapper } from '@vue/test-utils';
 import { nextTick } from 'vue';
 
 import { addBoard, resetWorkspace, store } from '../../src/store';
-import { asNodeId, createInitialBoard } from '../../src/store/board-factory';
+import { createInitialBoard } from '../../src/store/board-factory';
+import { nodeIdForTest } from '../helpers/node-id';
 import { i18n } from '../../src/i18n';
 import type { BoardId, BoardState, GameNode, NodeId } from '../../src/types';
 import TreeWidget from '../../src/components/tree/TreeWidget.vue';
@@ -39,10 +40,10 @@ function boardWithDeepVariation(): {
 } {
   const board = createInitialBoard();
   const rootId = board.rootNodeId;
-  const mainlineId = asNodeId('mainline-child');
-  const variationId = asNodeId('variation-head');
-  const middleId = asNodeId('variation-middle');
-  const leafId = asNodeId('variation-leaf');
+  const mainlineId = nodeIdForTest('mainline-child');
+  const variationId = nodeIdForTest('variation-head');
+  const middleId = nodeIdForTest('variation-middle');
+  const leafId = nodeIdForTest('variation-leaf');
 
   board.nodes[rootId]!.children = [mainlineId, variationId];
   // The selected cursor entered through child 1; this is the stale selection
