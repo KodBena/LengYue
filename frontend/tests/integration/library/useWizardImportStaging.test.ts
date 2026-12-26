@@ -11,9 +11,9 @@
  * The property under test throughout: `stageFiles`/`pickFiles`/
  * `pickDirectory`/`dropItems`/`clear` NEVER call
  * `libraryService.importGames` — only `commit()` does. That is what
- * makes this module a pure core in the ADR-0012 P9 sense: parsing and
- * validating a plan touches no backend, no matter how many times it's
- * invoked or reset.
+ * makes this module a pure core in the ADR-0012 P9 sense: capturing and
+ * validating deferred source handles touches no backend, no matter how
+ * many times staging is invoked or reset.
  *
  * License: Public Domain (The Unlicense)
  */
@@ -147,9 +147,6 @@ describe('useWizardImportStaging — phase state machine', () => {
   });
 });
 
-describe('useWizardImportStaging — sourcePath capture', () => {
-
-});
 
 describe('useWizardImportStaging — commit() is the sole imperative-shell verb', () => {
   it('is a no-op — zero service calls — when the plan is empty', async () => {

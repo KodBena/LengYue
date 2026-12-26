@@ -277,12 +277,16 @@ describe('importLibrarySources', () => {
       value: 42,
       configurable: true,
     });
-    const sent: string[] = [];
+    const batches: string[][] = [];
     const result = await importLibrarySources(
-      [malformed, source('valid.sgf', 1, async () => 'v')],
+      [
+        source('before.sgf', 1, async () => 'before'),
+        malformed,
+        source('after.sgf', 1, async () => 'after'),
+      ],
       {
         async sendBatch(inputs: readonly LibraryImportInput[]): Promise<readonly LibraryImportOutcome[]> {
-          sent.push(...inputs.map(input => input.rawContent));
+          batches.push(inputs.map(input => input.rawContent));
           return inputs.map((_, index) => created(index));
         },
       },
@@ -290,9 +294,9 @@ describe('importLibrarySources', () => {
       budget(),
     );
 
-    expect(sent).toEqual(['v']);
-    expect(result.counts).toEqual({ created: 1, deduplicated: 0, errored: 1 });
-    expect(result.filesCompleted).toBe(2);
+    expect(batches).toEqual([['before'], ['after']]);
+    expect(result.counts).toEqual({ created: 2, deduplicated: 0, errored: 1 });
+    expect(result.filesCompleted).toBe(3);
     expect(result.errorSamples[0].fileName).toBe('bad-path.sgf');
     expect(result.errorSamples[0].message).toContain('webkitRelativePath');
   });
