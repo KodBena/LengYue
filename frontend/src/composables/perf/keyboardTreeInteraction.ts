@@ -150,6 +150,19 @@ function resolveExpansionOptions(options: KeyboardTreeScenarioOptions) {
   };
 }
 
+function browserEnvironment() {
+  return {
+    userAgent: navigator.userAgent,
+    platform: navigator.platform,
+    hardwareConcurrency: navigator.hardwareConcurrency || null,
+    viewport: {
+      width: window.innerWidth,
+      height: window.innerHeight,
+    },
+    deviceScaleFactor: window.devicePixelRatio,
+  };
+}
+
 function frame(): Promise<void> {
   return new Promise(resolve => requestAnimationFrame(() => resolve()));
 }
@@ -617,6 +630,7 @@ export function createKeyboardAutorepeatScenario(
 
         const summary = {
           scenario: 'keyboard-autorepeat',
+          environment: browserEnvironment(),
           graphWitness: fixture.graphWitness,
           mainlineNodeCount: path.length,
           initialDelayMs: cfg.keyboardInitialDelayMs,
@@ -713,6 +727,7 @@ export function createTreeExpandCollapseScenario(
         const flatMeasured = measured.flat();
         const summary = {
           scenario: 'tree-expand-collapse',
+          environment: browserEnvironment(),
           graphWitness: fixture.graphWitness,
           forkId,
           forkChildCount: fork.children.length,
