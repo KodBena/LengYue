@@ -6,7 +6,10 @@
  * License: Public Domain (The Unlicense)
  */
 import { describe, expect, it } from 'vitest';
-import { createIssue734FirefoxProfilerEnvironment } from '../../../scripts/perf-firefox-profiler';
+import {
+  assertIssue734FirefoxProfileJson,
+  createIssue734FirefoxProfilerEnvironment,
+} from '../../../scripts/perf-firefox-profiler';
 
 describe('Issue-734 Firefox profiler environment', () => {
   it('preserves the base environment and targets one absolute local JSON file', () => {
@@ -31,4 +34,18 @@ describe('Issue-734 Firefox profiler environment', () => {
     expect(() => createIssue734FirefoxProfilerEnvironment({}, profilePath))
       .toThrow('absolute path ending in .json');
   });
+
+  it('accepts a syntactically valid Gecko profile JSON object', () => {
+    expect(() => assertIssue734FirefoxProfileJson(
+      JSON.stringify({ meta: { version: 1 }, threads: [] }),
+    )).not.toThrow();
+  });
+
+  it.each(['{invalid', '[]', 'null', '42', '"not a profile object"'])(
+    'rejects malformed or non-object profiler output: %s',
+    serializedProfile => {
+      expect(() => assertIssue734FirefoxProfileJson(serializedProfile))
+        .toThrow();
+    },
+  );
 });

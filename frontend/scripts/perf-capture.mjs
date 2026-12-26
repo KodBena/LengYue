@@ -189,7 +189,7 @@ async function writeIssue734IsolationAudit() {
     appOrigin: issue734ApiAudit?.appOrigin ?? null,
     auditInstalled: issue734ApiAudit !== null,
     syntheticIdentity: 'local_user (in-memory API stub only)',
-    persistentStorageClearedBeforeBootstrap: issue734ApiAudit !== null && appPageLoaded,
+    persistentStorageClearedBeforeBootstrap: issue734ApiAudit !== null,
     realBackendRequests: 0,
     requests: issue734ApiAudit?.requests ?? [],
     webSockets: issue734ApiAudit?.webSockets ?? [],

@@ -846,9 +846,10 @@ analysing the profile. The profile path, byte size, Firefox version, scenario
 completion, typed failure (if any), and final request/WebSocket audit are
 recorded in the matching `.isolation.json` sidecar. The sidecar is written
 after Firefox exits, so it cannot claim a profile exists before Gecko has
-written it. A run is admissible only when the scenario completed, the profile
-file exists and is non-empty, the audit is clean, and the sidecar says
-`valid: true`.
+written it. The driver also parses the output as a top-level JSON object
+without imposing a browser-version-specific Gecko schema. A run is admissible
+only when the scenario completed, the profile file exists, is non-empty and
+parses as JSON, the audit is clean, and the sidecar says `valid: true`.
 
 The environment helper clears inherited `MOZ_PROFILER_STARTUP_*` settings
 before setting the two capture variables, so a developer shell's stale

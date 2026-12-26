@@ -147,3 +147,13 @@ and the sidecar is written only after process shutdown and file inspection.
   preventing a stale artefact from satisfying the current run's file-existence
   check. The sidecar only states storage cleared when the isolation policy was
   installed; app page loading is reported separately.
+
+
+### 2026-12-27 — profile artefact and isolation-sidecar integrity
+
+- Firefox capture now rejects a missing, empty, malformed, or non-object JSON
+  profile before it can mark the sidecar valid. The check deliberately validates
+  JSON integrity without freezing a Firefox-version-specific profile schema.
+- The Chromium sidecar's `persistentStorageClearedBeforeBootstrap` now depends
+  on successful installation of the isolation policy; whether the SPA page
+  subsequently loaded remains a separate observation.

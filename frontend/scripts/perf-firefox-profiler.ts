@@ -31,3 +31,22 @@ export function createIssue734FirefoxProfilerEnvironment(
   environment.MOZ_PROFILER_SHUTDOWN = profilePath;
   return environment;
 }
+
+
+/**
+ * Refuse a missing, malformed, or non-object profile document before the
+ * sidecar can qualify it as a raw profiler artefact. The exact Gecko profile
+ * schema is versioned by Firefox; this boundary asserts JSON integrity without
+ * hard-coding a particular browser-version schema.
+ */
+export function assertIssue734FirefoxProfileJson(serializedProfile: string): void {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(serializedProfile);
+  } catch {
+    throw new TypeError('Gecko profiler output is not valid JSON.');
+  }
+  if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
+    throw new TypeError('Gecko profiler output must be a top-level JSON object.');
+  }
+}

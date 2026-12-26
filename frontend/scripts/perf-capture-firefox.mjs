@@ -15,7 +15,7 @@
  */
 import { firefox } from 'playwright-core';
 import { loadEnv } from 'vite';
-import { mkdir, stat, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, stat, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { errorToMessage } from '../src/lib/error-message.ts';
@@ -28,7 +28,10 @@ import {
   assertIssue734ApiAuditClean,
   installIssue734BrowserIsolation,
 } from './perf-browser-api.ts';
-import { createIssue734FirefoxProfilerEnvironment } from './perf-firefox-profiler.ts';
+import {
+  assertIssue734FirefoxProfileJson,
+  createIssue734FirefoxProfilerEnvironment,
+} from './perf-firefox-profiler.ts';
 
 const argv = process.argv.slice(2);
 const scenario = argv[0];
@@ -91,6 +94,7 @@ let isolationFailure = null;
 let profileFailure = null;
 let profileBytes = 0;
 let profileExists = false;
+let profileJsonObjectParsed = false;
 let appPageLoaded = false;
 let profilerEnvironmentConfigured = false;
 let phase = 'capture-setup';
@@ -118,7 +122,8 @@ async function writeAudit() {
     finalizationFailure === null &&
     audit !== null &&
     profileExists &&
-    profileBytes > 0;
+    profileBytes > 0 &&
+    profileJsonObjectParsed;
   await mkdir(dirname(auditPath), { recursive: true });
   await writeFile(auditPath, JSON.stringify({
     schemaVersion: 2,
@@ -141,6 +146,7 @@ async function writeAudit() {
       path: profilePath,
       exists: profileExists,
       bytes: profileBytes,
+      jsonObjectParsed: profileJsonObjectParsed,
       writtenAtBrowserShutdown: profileExists && profileBytes > 0,
     },
     applicationPageLoaded: appPageLoaded,
@@ -268,7 +274,8 @@ try {
     );
   }
 
-  // Gecko writes its raw profile during process shutdown.
+  // Gecko writes its raw profile during process shutdown. Require both a
+  // non-empty file and syntactically valid top-level JSON before qualifying it.
   try {
     const profile = await stat(profilePath);
     profileExists = profile.isFile();
@@ -279,11 +286,14 @@ try {
         'Gecko profiler shutdown did not produce a non-empty profile JSON file.',
         'MissingFirefoxProfile',
       );
+    } else {
+      assertIssue734FirefoxProfileJson(await readFile(profilePath, 'utf8'));
+      profileJsonObjectParsed = true;
     }
   } catch (error) {
     profileFailure = typedFailure(
       'profile-export',
-      `Gecko profiler shutdown output is unavailable: ${errorToMessage(error)}`,
+      `Gecko profiler shutdown output is unavailable or invalid: ${errorToMessage(error)}`,
       error instanceof Error ? error.name : 'NonErrorThrown',
     );
   }
