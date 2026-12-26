@@ -407,18 +407,27 @@ try {
         );
       }
     }
-    if (
-      issue734IsolationFailure !== null &&
-      issue734CaptureFailure === null &&
-      issue734ScenarioFailure === null
-    ) {
-      throw new Error(issue734IsolationFailure.message ?? issue734IsolationFailure);
-    }
   } else if (issue734Scenario) {
     try {
       await writeIssue734IsolationAudit();
     } catch (error) {
+      issue734CaptureFailure = createIssue734Failure(
+        issue734ScenarioName,
+        'capture-finalization',
+        `setup-failure isolation sidecar write failed: ${errorToMessage(error)}`,
+        error instanceof Error ? error.name : 'NonErrorThrown',
+      );
       console.error(`[perf-capture] unable to write setup-failure isolation sidecar: ${errorToMessage(error)}`);
     }
+  }
+}
+
+if (issue734ScenarioName !== null) {
+  const finalFailure =
+    issue734ScenarioFailure ?? issue734IsolationFailure ?? issue734CaptureFailure;
+  if (finalFailure !== null) {
+    throw new Error(
+      typeof finalFailure === 'string' ? finalFailure : finalFailure.message,
+    );
   }
 }

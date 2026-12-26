@@ -93,3 +93,18 @@ and the sidecar is written only after process shutdown and file inspection.
 - Next: verify the source diff and PR CI; then run the Chromium and Firefox
   keyboard/tree smoke captures on a Node 26 host and inspect both raw profiles
   and their sidecars before the full ABBA campaign.
+
+
+### 2026-12-27 — final source review
+
+- Kept the deferred source event in a separate DEV-only slot. The production
+  rAF pending value remains the original action declaration; the source event
+  is assigned, read, and cleared only behind Vite's compile-time DEV branch.
+- Corrected the Chromium sidecar to require an installed isolation audit,
+  a completed scenario, and a successfully written trace; browser/setup/
+  finalization and sidecar-write failures now remain non-zero outcomes after
+  the owner is closed.
+- The performance guide now enumerates the dispatcher, observer, scenario
+  registry, and DEBUG status instrumentation sites and states the production
+  bundle proof still required. No zero-overhead or bundle-elimination claim
+  is made before inspecting the generated artifact.

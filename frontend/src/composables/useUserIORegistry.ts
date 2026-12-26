@@ -196,15 +196,15 @@ export function useUserIORegistry() {
       if (rafId !== null) cancelAnimationFrame(rafId);
       rafId = requestAnimationFrame(() => {
         const act = pendingAction;
-        const sourceEvent = pendingEvent;
         pendingAction = null;
-        pendingEvent = null;
         rafId = null;
         // The schedule-time `enabledWhen` check above remains the gate.
         // Report only when a handler is actually invoked: events replaced in
         // the latest-wins slot are delivered and claimed, but not commands.
-        if (act !== null) {
-          if (import.meta.env.DEV && sourceEvent !== null) {
+        if (import.meta.env.DEV) {
+          const sourceEvent = pendingEvent;
+          pendingEvent = null;
+          if (act !== null && sourceEvent !== null) {
             recordKeybindingHandlerInvocation(
               act.id,
               sourceEvent.key,
@@ -213,8 +213,8 @@ export function useUserIORegistry() {
               sourceEvent,
             );
           }
-          act.handler();
         }
+        if (act !== null) act.handler();
       });
     } else {
       if (import.meta.env.DEV) {
@@ -241,7 +241,7 @@ export function useUserIORegistry() {
       cancelAnimationFrame(rafId);
       rafId = null;
       pendingAction = null;
-      pendingEvent = null;
+      if (import.meta.env.DEV) pendingEvent = null;
     }
   });
 }
