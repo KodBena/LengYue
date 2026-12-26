@@ -9,6 +9,7 @@ import { describe, expect, it } from 'vitest';
 import {
   createIssue734Failure,
   Issue734ScenarioError,
+  parseIssue734FailurePayload,
   serializeIssue734ScenarioFailure,
 } from '../../../src/composables/perf/issue734Failure';
 
@@ -63,6 +64,21 @@ describe('Issue-734 failure contract', () => {
       errorName: 'ProfileExportError',
       witness: null,
     });
+  });
+
+  it('decodes only complete same-scenario failure payloads', () => {
+    const payload = createIssue734Failure(
+      'keyboard-autorepeat',
+      'workload-invariant',
+      'cursor and handler counts differ',
+      'Issue734ScenarioError',
+      { deliveredKeydownCount: 5, navigationHandlerInvocationCount: 4 },
+    );
+    expect(parseIssue734FailurePayload(payload, 'keyboard-autorepeat')).toEqual(payload);
+    expect(parseIssue734FailurePayload(payload, 'tree-expand-collapse')).toBeNull();
+    expect(parseIssue734FailurePayload({ ...payload, witness: [] }, 'keyboard-autorepeat')).toBeNull();
+    expect(parseIssue734FailurePayload({ ...payload, kind: 'unknown' }, 'keyboard-autorepeat')).toBeNull();
+    expect(parseIssue734FailurePayload(null, 'keyboard-autorepeat')).toBeNull();
   });
 
   it('refuses a mismatch between an invariant error and the requested scenario', () => {

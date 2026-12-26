@@ -67,7 +67,12 @@
 -->
 <script setup lang="ts">
 import { ref } from 'vue';
-import { errorToMessage } from '../../lib/error-message';
+import {
+  createIssue734Failure,
+  serializeIssue734ScenarioFailure,
+  type Issue734FailurePayload,
+  type Issue734ScenarioName,
+} from '../../composables/perf/issue734Failure';
 import { useI18n } from 'vue-i18n';
 import { useEngineControls } from '../../composables/useEngineControls';
 import { useAutoNavigatePerf } from '../../composables/useAutoNavigatePerf';
@@ -88,21 +93,29 @@ const { isRunning: autoNavRunning, toggle: toggleAutoNav } = useAutoNavigatePerf
 const { isRunning: popoverStressRunning, toggle: togglePopoverStress } = useAutoPopoverPerf();
 const jankTest = useJankTest();
 
-type Issue734ScenarioName = 'keyboard-autorepeat' | 'tree-expand-collapse';
 type Issue734RunState = 'idle' | 'running' | 'complete' | 'failed';
 
 const issue734RunState = ref<Issue734RunState>('idle');
 const issue734RunMessage = ref('');
+const issue734Failure = ref<Issue734FailurePayload | null>(null);
 
 async function runIssue734Scenario(name: Issue734ScenarioName): Promise<void> {
   if (issue734RunState.value === 'running') return;
   const runner = window.__perfScenario;
   if (!runner) {
+    const failure = createIssue734Failure(
+      name,
+      'harness-unavailable',
+      'Performance scenario registry is unavailable.',
+      'MissingPerfScenarioRegistry',
+    );
+    issue734Failure.value = failure;
     issue734RunState.value = 'failed';
-    issue734RunMessage.value = 'Performance scenario registry is unavailable.';
+    issue734RunMessage.value = failure.message;
     return;
   }
 
+  issue734Failure.value = null;
   issue734RunState.value = 'running';
   issue734RunMessage.value = `Running ${name}…`;
   if (open.value) toggleMenu();
@@ -110,11 +123,15 @@ async function runIssue734Scenario(name: Issue734ScenarioName): Promise<void> {
   try {
     const config: ScenarioConfig | undefined = window.__issue734BenchmarkConfig;
     await runner.run(name, config);
+    issue734Failure.value = null;
     issue734RunState.value = 'complete';
     issue734RunMessage.value = `Completed ${name}; see the console summary and User Timing marks.`;
   } catch (error) {
+    const failure = window.__issue734LastFailure ??
+      serializeIssue734ScenarioFailure(name, error);
+    issue734Failure.value = failure;
     issue734RunState.value = 'failed';
-    issue734RunMessage.value = errorToMessage(error);
+    issue734RunMessage.value = failure.message;
     console.error(`[perf:#734:dev-control] ${name} failed`, error);
   }
 }
@@ -201,6 +218,8 @@ const { open, toggle: toggleMenu } = useDismissiblePopover({ outsideClick: false
       class="issue734-status"
       data-testid="issue734-benchmark-status"
       :data-state="issue734RunState"
+      :data-failure-kind="issue734Failure?.kind"
+      :data-failure-payload="issue734Failure === null ? undefined : JSON.stringify(issue734Failure)"
       aria-live="polite"
     >{{ issue734RunMessage }}</output>
   </div>

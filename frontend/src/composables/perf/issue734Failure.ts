@@ -22,6 +22,59 @@ export type Issue734FailureKind =
   | 'isolation-audit'
   | 'profile-export';
 
+function isIssue734ScenarioName(value: unknown): value is Issue734ScenarioName {
+  return value === 'keyboard-autorepeat' || value === 'tree-expand-collapse';
+}
+
+function isIssue734FailureKind(value: unknown): value is Issue734FailureKind {
+  return value === 'harness-unavailable' ||
+    value === 'workload-invariant' ||
+    value === 'scenario-execution' ||
+    value === 'capture-setup' ||
+    value === 'capture-finalization' ||
+    value === 'isolation-audit' ||
+    value === 'profile-export';
+}
+
+function isFailureWitness(value: unknown): value is Readonly<Record<string, unknown>> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+/** Strictly decode a DOM/script-boundary payload; reject incomplete or unknown shapes. */
+export function parseIssue734FailurePayload(
+  value: unknown,
+  expectedScenario: Issue734ScenarioName,
+): Issue734FailurePayload | null {
+  if (
+    typeof value !== 'object' ||
+    value === null ||
+    !('schemaVersion' in value) ||
+    value.schemaVersion !== 1 ||
+    !('scenario' in value) ||
+    !isIssue734ScenarioName(value.scenario) ||
+    value.scenario !== expectedScenario ||
+    !('kind' in value) ||
+    !isIssue734FailureKind(value.kind) ||
+    !('message' in value) ||
+    typeof value.message !== 'string' ||
+    !('errorName' in value) ||
+    typeof value.errorName !== 'string' ||
+    !('witness' in value) ||
+    !(value.witness === null || isFailureWitness(value.witness))
+  ) {
+    return null;
+  }
+
+  return {
+    schemaVersion: 1,
+    scenario: value.scenario,
+    kind: value.kind,
+    message: value.message,
+    errorName: value.errorName,
+    witness: value.witness,
+  };
+}
+
 export interface Issue734FailurePayload {
   readonly schemaVersion: 1;
   readonly scenario: Issue734ScenarioName;

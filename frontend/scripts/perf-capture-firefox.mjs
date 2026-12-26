@@ -2,48 +2,50 @@
 /**
  * scripts/perf-capture-firefox.mjs
  *
- * Launch a fresh, isolated Playwright Firefox context for issue #734. The
- * script applies the same synthetic identity and closed API policy as the
- * Chromium harness, then pauses so Firefox DevTools Performance can record
- * the exact same deterministic SPA workload.
+ * Launch a fresh isolated Firefox BrowserContext for an issue #734 workload.
+ * Gecko's native startup/shutdown profiler writes the raw profile directly
+ * to a local JSON file; no DevTools viewer tab or external network exception
+ * is needed. The in-SPA workload and closed API policy match Chromium.
  *
  * Usage (from frontend/):
  *   npm run perf:capture:firefox -- keyboard-autorepeat
  *   npm run perf:capture:firefox -- tree-expand-collapse --expansion-cycles 10
  *
- * Start DevTools Performance recording at the first prompt; stop and save the
- * profile at the second. The launched context is never backed by a user
- * Firefox profile and never connects to the configured backend.
- *
  * License: Public Domain (The Unlicense)
  */
 import { firefox } from 'playwright-core';
 import { loadEnv } from 'vite';
+import { mkdir, stat, writeFile } from 'node:fs/promises';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { errorToMessage } from '../src/lib/error-message.ts';
+import {
+  createIssue734Failure,
+  parseIssue734FailurePayload,
+} from '../src/composables/perf/issue734Failure.ts';
 import { createOwnedBenchmarkBrowserSession } from './perf-browser-session.ts';
 import {
   assertIssue734ApiAuditClean,
   installIssue734BrowserIsolation,
 } from './perf-browser-api.ts';
-import { mkdir, writeFile } from 'node:fs/promises';
-import { dirname, join, resolve } from 'node:path';
-import { createInterface } from 'node:readline';
-import { fileURLToPath } from 'node:url';
-import { errorToMessage } from '../src/lib/error-message.ts';
+import { createIssue734FirefoxProfilerEnvironment } from './perf-firefox-profiler.ts';
 
 const argv = process.argv.slice(2);
 const scenario = argv[0];
-const supportedScenarios = ['keyboard-autorepeat', 'tree-expand-collapse'];
+if (scenario !== 'keyboard-autorepeat' && scenario !== 'tree-expand-collapse') {
+  console.error(
+    'usage: npm run perf:capture:firefox -- <keyboard-autorepeat|tree-expand-collapse> [--url URL] [--api-origin URL] [--warmups N] [--repetitions N] [--expansion-cycles N] [--key-repeats N] [--key-initial-delay-ms N] [--key-repeat-hz N]',
+  );
+  process.exit(2);
+}
 
 function flag(name, fallback) {
   const index = argv.indexOf(`--${name}`);
   if (index < 0) return fallback;
   const value = argv[index + 1];
-  if (value === undefined || value.startsWith('--')) {
-    throw new Error(`--${name} requires a value.`);
-  }
+  if (value === undefined || value.startsWith('--')) throw new Error(`--${name} requires a value.`);
   return value;
 }
-
 function numericFlag(name) {
   const value = flag(name, undefined);
   if (value === undefined) return undefined;
@@ -52,20 +54,10 @@ function numericFlag(name) {
   return parsed;
 }
 
-if (!scenario || !supportedScenarios.includes(scenario)) {
-  console.error(
-    `usage: npm run perf:capture:firefox -- <${supportedScenarios.join('|')}> [--url URL] [--api-origin URL] [--warmups N] [--repetitions N] [--expansion-cycles N] [--key-repeats N] [--key-initial-delay-ms N] [--key-repeat-hz N]`,
-  );
-  process.exit(2);
-}
-
 const url = flag('url', 'http://localhost:5173');
 const frontendRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const viteEnvironment = loadEnv('development', frontendRoot, '');
-const apiBaseUrl = flag(
-  'api-origin',
-  viteEnvironment.VITE_API_BASE_URL ?? 'http://localhost:8764',
-);
+const apiBaseUrl = flag('api-origin', viteEnvironment.VITE_API_BASE_URL ?? 'http://localhost:8764');
 const executablePath = flag('executable', process.env.FIREFOX_EXECUTABLE);
 const outDir = resolve(flag('out', join(frontendRoot, '.benchmarks', 'firefox_profiles')));
 const cfg = {};
@@ -81,51 +73,96 @@ for (const [option, property] of [
   if (value !== undefined) cfg[property] = value;
 }
 
-const readline = createInterface({ input: process.stdin, output: process.stdout });
-const pause = prompt => new Promise(resolveAnswer => readline.question(prompt, resolveAnswer));
 const stamp = new Date().toISOString().replace(/[:.]/gu, '-');
+const profilePath = join(outDir, `${scenario}-${stamp}.profile.json`);
 const auditPath = join(outDir, `${scenario}-${stamp}.isolation.json`);
 
 let browser;
 let benchmarkSession;
 let page;
-let audit;
-let auditWritten = false;
+let audit = null;
+let browserVersion = null;
 let scenarioCompleted = false;
 let scenarioFailure = null;
+let captureFailure = null;
+let finalizationFailure = null;
+let isolationFailure = null;
+let profileFailure = null;
+let profileBytes = 0;
+let profileExists = false;
+let phase = 'capture-setup';
 
-async function writeAudit(failure) {
-  if (!audit || auditWritten) return;
+function typedFailure(kind, message, errorName = 'Error') {
+  return createIssue734Failure(scenario, kind, message, errorName);
+}
+
+async function writeAudit() {
+  const failures = [
+    scenarioFailure,
+    isolationFailure,
+    profileFailure,
+    captureFailure,
+    finalizationFailure,
+  ].filter(failure => failure !== null);
+  const primaryFailure =
+    scenarioFailure ?? isolationFailure ?? profileFailure ?? captureFailure ?? finalizationFailure;
+  const valid =
+    scenarioCompleted &&
+    scenarioFailure === null &&
+    isolationFailure === null &&
+    profileFailure === null &&
+    captureFailure === null &&
+    finalizationFailure === null &&
+    audit !== null &&
+    profileExists &&
+    profileBytes > 0;
   await mkdir(dirname(auditPath), { recursive: true });
   await writeFile(auditPath, JSON.stringify({
-    schemaVersion: 1,
+    schemaVersion: 2,
     benchmark: 'issue-734-browser-isolation',
     browser: 'firefox',
-    apiOrigin: audit.apiOrigin,
-    appOrigin: audit.appOrigin,
+    browserVersion,
+    scenario,
+    apiOrigin: audit?.apiOrigin ?? null,
+    appOrigin: audit?.appOrigin ?? null,
     syntheticIdentity: 'local_user (in-memory API stub only)',
     persistentStorageClearedBeforeBootstrap: true,
     realBackendRequests: 0,
-    requests: audit.requests,
-    webSockets: audit.webSockets,
-    externalReadsRefused: audit.externalReadsRefused,
-    valid: scenarioCompleted && failure === null,
-    failure,
+    requests: audit?.requests ?? [],
+    webSockets: audit?.webSockets ?? [],
+    externalReadsRefused: audit?.externalReadsRefused ?? [],
+    profile: {
+      mode: 'MOZ_PROFILER_STARTUP + MOZ_PROFILER_SHUTDOWN',
+      path: profilePath,
+      exists: profileExists,
+      bytes: profileBytes,
+      writtenAtBrowserShutdown: true,
+    },
+    scenarioCompleted,
+    scenarioFailure,
+    isolationFailure,
+    profileFailure,
+    captureFailure,
+    finalizationFailure,
+    failure: primaryFailure,
+    failures,
+    valid,
   }, null, 2) + '\n', 'utf8');
-  auditWritten = true;
   console.log(`[perf:#734:firefox] wrote isolation audit → ${auditPath}`);
 }
 
 try {
+  await mkdir(outDir, { recursive: true });
   const launchOptions = {
     headless: false,
+    env: createIssue734FirefoxProfilerEnvironment(process.env, profilePath),
     ...(executablePath === undefined ? {} : { executablePath }),
   };
   browser = await firefox.launch(launchOptions);
+  browserVersion = browser.version();
   benchmarkSession = await createOwnedBenchmarkBrowserSession(browser);
   const context = benchmarkSession.context;
   audit = await installIssue734BrowserIsolation(context, url, apiBaseUrl);
-
   page = await context.newPage();
   await page.bringToFront();
   page.on('console', message => console.log(`  [page:${message.type()}] ${message.text()}`));
@@ -144,76 +181,134 @@ try {
     null,
     { timeout: 30_000 },
   );
+  await page.evaluate(config => { window.__issue734BenchmarkConfig = config; }, cfg);
 
-  await page.evaluate(config => {
-    window.__issue734BenchmarkConfig = config;
-  }, cfg);
-  console.log('[perf:#734:firefox] fresh isolated page is ready.');
-  console.log('[perf:#734:firefox] open DevTools → Performance and start recording this page.');
-  await pause('Press ENTER here to start the scenario… ');
-
+  phase = 'scenario';
   console.log(`[perf:#734:firefox] running ${scenario} through the in-SPA DEBUG control`);
   try {
     await page.getByRole('button', { name: 'DEBUG' }).click();
     await page.getByTestId(`issue734-run-${scenario}`).click();
     await page.waitForFunction(() => {
-      const state = document
-        .querySelector('[data-testid="issue734-benchmark-status"]')
+      const state = document.querySelector('[data-testid="issue734-benchmark-status"]')
         ?.getAttribute('data-state');
       return state === 'complete' || state === 'failed';
     }, null, { timeout: 10 * 60_000 });
-    const runState = await page
-      .getByTestId('issue734-benchmark-status')
-      .getAttribute('data-state');
+    const status = page.getByTestId('issue734-benchmark-status');
+    const runState = await status.getAttribute('data-state');
     if (runState !== 'complete') {
-      throw new Error('in-SPA #734 control reported a failed workload');
+      const serializedFailure = await status.getAttribute('data-failure-payload');
+      let decodedFailure = null;
+      if (serializedFailure !== null) {
+        try {
+          decodedFailure = parseIssue734FailurePayload(JSON.parse(serializedFailure), scenario);
+        } catch {
+          decodedFailure = null;
+        }
+      }
+      const message = (await status.textContent())?.trim() ||
+        'in-SPA #734 control failed without a status message';
+      scenarioFailure = decodedFailure ??
+        typedFailure('scenario-execution', message, 'UnstructuredScenarioFailure');
+      console.error(`[perf:#734:firefox] scenario failed: ${scenarioFailure.message}`);
+    } else {
+      scenarioCompleted = true;
     }
-    scenarioCompleted = true;
   } catch (error) {
-    scenarioFailure = errorToMessage(error);
-    console.error(`[perf:#734:firefox] scenario failed: ${scenarioFailure}`);
+    scenarioFailure ??= typedFailure(
+      'scenario-execution',
+      errorToMessage(error),
+      error instanceof Error ? error.name : 'NonErrorThrown',
+    );
+    console.error(`[perf:#734:firefox] scenario failed: ${scenarioFailure.message}`);
   }
-
-  let auditFailure = null;
-  try {
-    assertIssue734ApiAuditClean(audit);
-  } catch (error) {
-    auditFailure = errorToMessage(error);
-    console.error(`[perf:#734:firefox] isolation audit failed: ${auditFailure}`);
-  }
-  await writeAudit(auditFailure ?? scenarioFailure);
-  console.log('[perf:#734:firefox] stop the Performance recording and save the raw profile.');
-  await pause('Press ENTER here after saving the profile to close Firefox… ');
-
-  if (scenarioFailure !== null) throw new Error(scenarioFailure);
-  if (auditFailure !== null) throw new Error(auditFailure);
-  console.log('[perf:#734:firefox] capture completed; preserve the profile, console summary, and isolation audit together.');
+} catch (error) {
+  captureFailure = typedFailure(
+    phase === 'scenario' ? 'scenario-execution' : 'capture-setup',
+    errorToMessage(error),
+    error instanceof Error ? error.name : 'NonErrorThrown',
+  );
+  console.error(`[perf:#734:firefox] ${phase} failed: ${captureFailure.message}`);
 } finally {
   if (page) {
     try {
       await page.evaluate(() => window.__perfScenario?.disconnect?.());
     } catch (error) {
-      console.warn(`[perf:#734:firefox] scenario disconnect during teardown failed: ${errorToMessage(error)}`);
+      finalizationFailure ??= typedFailure(
+        'capture-finalization',
+        `scenario disconnect during teardown failed: ${errorToMessage(error)}`,
+        error instanceof Error ? error.name : 'NonErrorThrown',
+      );
     }
   }
+  try {
+    await benchmarkSession?.close();
+  } catch (error) {
+    finalizationFailure ??= typedFailure(
+      'capture-finalization',
+      `isolated BrowserContext close failed: ${errorToMessage(error)}`,
+      error instanceof Error ? error.name : 'NonErrorThrown',
+    );
+  }
+  try {
+    await browser?.close();
+  } catch (error) {
+    finalizationFailure ??= typedFailure(
+      'capture-finalization',
+      `Firefox process close failed: ${errorToMessage(error)}`,
+      error instanceof Error ? error.name : 'NonErrorThrown',
+    );
+  }
 
-  if (audit && !auditWritten) {
-    let auditFailure = scenarioFailure;
+  // Gecko writes its raw profile during process shutdown.
+  try {
+    const profile = await stat(profilePath);
+    profileExists = profile.isFile();
+    profileBytes = profile.size;
+    if (!profileExists || profileBytes === 0) {
+      profileFailure = typedFailure(
+        'profile-export',
+        'Gecko profiler shutdown did not produce a non-empty profile JSON file.',
+        'MissingFirefoxProfile',
+      );
+    }
+  } catch (error) {
+    profileFailure = typedFailure(
+      'profile-export',
+      `Gecko profiler shutdown output is unavailable: ${errorToMessage(error)}`,
+      error instanceof Error ? error.name : 'NonErrorThrown',
+    );
+  }
+
+  if (audit !== null) {
     try {
       assertIssue734ApiAuditClean(audit);
     } catch (error) {
-      auditFailure ??= errorToMessage(error);
+      isolationFailure = typedFailure(
+        'isolation-audit',
+        errorToMessage(error),
+        error instanceof Error ? error.name : 'NonErrorThrown',
+      );
     }
-    await writeAudit(auditFailure ?? 'scenario did not complete');
   }
-
   try {
-    await benchmarkSession?.close();
-  } finally {
-    try {
-      await browser?.close();
-    } finally {
-      readline.close();
-    }
+    await writeAudit();
+  } catch (error) {
+    finalizationFailure ??= typedFailure(
+      'capture-finalization',
+      `isolation sidecar write failed: ${errorToMessage(error)}`,
+      error instanceof Error ? error.name : 'NonErrorThrown',
+    );
+    console.error(`[perf:#734:firefox] sidecar write failed: ${finalizationFailure.message}`);
   }
+}
+
+const primaryFailure =
+  scenarioFailure ?? isolationFailure ?? profileFailure ?? captureFailure ?? finalizationFailure;
+if (primaryFailure !== null) {
+  console.error(`[perf:#734:firefox] capture invalid: ${primaryFailure.kind}: ${primaryFailure.message}`);
+  process.exitCode = 1;
+} else {
+  console.log(
+    `[perf:#734:firefox] captured ${scenario}; profile=${profilePath} (${profileBytes} bytes); preserve the profile, console summary, and isolation audit together.`,
+  );
 }
