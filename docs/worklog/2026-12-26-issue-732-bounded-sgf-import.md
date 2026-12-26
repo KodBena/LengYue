@@ -184,3 +184,10 @@ The browser command accepts the existing harness options, including `--connect C
 - Replaced all four removed-`plan` dereferences with `view.value.totalFiles`; renamed the cancellation report metric to `stagedAfterCancel`.
 - Strengthened the browser witness itself: for a 20,000-file selection it asserts the typed preview is capped at 100, the omitted count is correct, and the mounted wizard DOM contains exactly the bounded number of staged list items. Finish and Cancel both assert that the staged count returns to zero without residual rendered names; Cancel must not read file content or invoke the service.
 - **Verification:** the scenario is now within the application TypeScript project, and the Node driver delegates rather than reimplementing its contract. Hosted CI must typecheck this module on the exact commit. The Playwright browser stress command `npm run perf:sgf-import:browser` remains a separate runtime witness; it has not been run in this repository-API-only execution environment, so no browser execution result is claimed.
+
+
+### 2026-12-26 — PR #737 browser scenario type-check verification
+
+- Exact code-bearing commit: `0069739377bc186dfcc6aa9ea684b273108cd405`.
+- GitHub Actions `frontend-static-ci`, run [51954017272](https://github.com/KodBena/LengYue/actions/runs/51954017272), completed successfully: workspace-document contract, TypeScript typecheck, vmThreads and vmForks timing regressions, request-counter contract, Intlify VM teardown witness, full configured Vitest, ESLint, and production build all passed.
+- The 20,000-file browser scenario itself was not executed in this repository-API-only session. The PR's runtime witness remains `npm run perf:sgf-import:browser`; its execution result must be recorded separately before the #732 browser-stress closure gate is discharged.
