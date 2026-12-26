@@ -84,11 +84,17 @@ async function runImportScenarioInPage(page, fileCount, fileBytes) {
       { useSetupWizard },
       { libraryService },
       { LIBRARY_IMPORT_BUDGET },
+      { default: LibraryImportPanel },
+      { default: WizardStepSgfImport },
+      { createApp, h, nextTick },
     ] = await Promise.all([
       import('/src/composables/library/useLibraryImport.ts'),
       import('/src/composables/useSetupWizard.ts'),
       import('/src/services/library-service.ts'),
       import('/src/services/library-import-pipeline.ts'),
+      import('/src/components/library/LibraryImportPanel.vue'),
+      import('/src/components/wizard/steps/WizardStepSgfImport.vue'),
+      import('vue'),
     ]);
     if (size > LIBRARY_IMPORT_BUDGET.maxSourceBytesPerBatch) {
       throw new RangeError('Synthetic File size exceeds the import source-byte budget.');
@@ -151,10 +157,31 @@ async function runImportScenarioInPage(page, fileCount, fileBytes) {
       return summary;
     };
 
+    const mountedApps = [];
+    const mountedHosts = [];
+    const mount = (component, props, translate = false) => {
+      const host = document.createElement('div');
+      document.body.appendChild(host);
+      const app = createApp({ render: () => h(component, props) });
+      if (translate) {
+        app.config.globalProperties.$t = (key, value) =>
+          key === 'wizard.sgfImport.staged'
+            ? 'Staged ' + value + ' files'
+            : key;
+      }
+      app.mount(host);
+      mountedApps.push(app);
+      mountedHosts.push(host);
+      return host;
+    };
+
     try {
-      // Library surface: same composable wired by LibraryTab/LibraryImportPanel.
+      // Mount the production Library import panel and drive the same composable
+      // owned by LibraryTab. The endpoint remains locally stubbed by Playwright.
       const importer = useLibraryImport();
+      const libraryHost = mount(LibraryImportPanel, { imp: importer });
       await importer.importFiles(files);
+      await nextTick();
       const librarySummary = importer.lastSummary.value;
       if (importer.phase.value !== 'done' || librarySummary === null) {
         throw new Error(
@@ -162,34 +189,52 @@ async function runImportScenarioInPage(page, fileCount, fileBytes) {
           (importer.errorMessage.value ?? importer.phase.value),
         );
       }
+      if (!libraryHost.textContent?.includes('Imported ' + count + ' new game(s).')) {
+        throw new Error('LibraryImportPanel did not render the completed import summary.');
+      }
 
-      // Wizard surface: stage handles without reading; only finish() calls
-      // the same LibraryService import verb.
+      // Mount the real wizard step. Selection stages handles without reading;
+      // the actual useSetupWizard.finish() owns the one import effect.
       const wizard = useSetupWizard();
+      const wizardHost = mount(WizardStepSgfImport, { staging: wizard.importStaging }, true);
       const readsBeforeStage = reads.count;
       await wizard.importStaging.stageFiles(files);
+      await nextTick();
       const stagedBeforeFinish = wizard.importStaging.plan.value.length;
       if (stagedBeforeFinish !== count || reads.count !== readsBeforeStage) {
         throw new Error('Wizard staging did not remain handle-only.');
       }
+      if (!wizardHost.textContent?.includes('synthetic-0.sgf')) {
+        throw new Error('Wizard import step did not render staged file handles.');
+      }
       await wizard.finish();
+      await nextTick();
       const wizardSummary = summaries[1];
       if (wizardSummary === undefined) {
         throw new Error('Wizard Finish did not complete the shared import pipeline.');
       }
-      wizard.importStaging.clear();
+      if (wizard.importStaging.plan.value.length !== 0 ||
+          wizardHost.textContent?.includes('synthetic-0.sgf')) {
+        throw new Error('Wizard Finish retained the staged File handle plan.');
+      }
 
       // Discard path: a separately staged plan is cleared by cancel(); it must
       // neither materialize content nor invoke the import service.
       const cancelWizard = useSetupWizard();
+      const cancelHost = mount(WizardStepSgfImport, { staging: cancelWizard.importStaging }, true);
       await cancelWizard.importStaging.stageFiles(files);
+      await nextTick();
       const stagedForCancel = cancelWizard.importStaging.plan.value.length;
       const readsBeforeCancel = reads.count;
       const serviceCallsBeforeCancel = summaries.length;
       cancelWizard.cancel();
+      await nextTick();
       const readsAfterCancel = reads.count;
       const serviceCallsAfterCancel = summaries.length;
       const planEntriesAfterCancel = cancelWizard.importStaging.plan.value.length;
+      if (cancelHost.textContent?.includes('synthetic-0.sgf')) {
+        throw new Error('Wizard cancellation did not clear the rendered staged list.');
+      }
 
       const expectedSummaries = [
         ['Library', librarySummary],
@@ -263,6 +308,10 @@ async function runImportScenarioInPage(page, fileCount, fileBytes) {
         },
         budget: { ...LIBRARY_IMPORT_BUDGET },
       };
+    } finally {
+      for (const app of mountedApps.reverse()) app.unmount();
+      for (const host of mountedHosts) host.remove();
+      libraryService.importGames = originalImportGames;
     } finally {
       libraryService.importGames = originalImportGames;
     }

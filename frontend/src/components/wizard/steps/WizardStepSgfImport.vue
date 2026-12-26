@@ -89,7 +89,7 @@ function onDragOver(ev: DragEvent): void {
       <div v-if="stagedCount > 0" class="staged-summary">
         <p class="staged-count">{{ $t('wizard.sgfImport.staged', stagedCount) }}</p>
         <ul class="staged-list">
-          <li v-for="f in staging.plan.value" :key="f.file.webkitRelativePath || f.file.name" class="staged-item">
+          <li v-for="(f, index) in staging.plan.value" :key="index" class="staged-item">
             {{ f.file.name }}
           </li>
         </ul>

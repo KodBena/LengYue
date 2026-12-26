@@ -133,9 +133,8 @@ export interface LibraryFilter {
 // bounded import pipeline admits this File into a batch.
 /**
  * Deferred source accepted by the shared Library import pipeline.
- * The size is the source File's byte length; readContent is the only
- * operation that materializes the payload. Staging stores this handle,
- * not a LibraryImportInput containing rawContent.
+ * The native File owns its size, name, optional relative path and
+ * deferred text() reader; staging keeps the handle, never rawContent.
  */
 export interface LibraryImportSource {
   /**

@@ -10,7 +10,7 @@
  *   npm run perf:sgf-import
  *   npm run perf:sgf-import -- --files 20000 --file-bytes 10240
  *
- * V8 heap is capped at 128 MiB by the package script. The report keeps
+ * V8 heap is capped at 192 MiB by the package script. The report keeps
  * heap and process RSS as separate observations; neither is substituted
  * for the import pipeline's explicit working-set metrics.
  *
