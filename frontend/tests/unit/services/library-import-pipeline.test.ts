@@ -331,6 +331,26 @@ describe('importLibrarySources', () => {
     await run;
   });
 
+  it('propagates progress-subscriber failures instead of classifying them as file errors', async () => {
+    const subscriberFailure = new Error('progress subscriber failed');
+    const sendBatch = vi.fn(async (inputs: readonly LibraryImportInput[]) =>
+      inputs.map((_, index) => created(index)),
+    );
+
+    await expect(importLibrarySources(
+      [source('file.sgf', 1)],
+      { sendBatch },
+      event => {
+        if (event.stage === 'reading' && event.filesRead === 1) {
+          throw subscriberFailure;
+        }
+      },
+      budget(),
+    )).rejects.toBe(subscriberFailure);
+
+    expect(sendBatch).not.toHaveBeenCalled();
+  });
+
   it('refuses a transport that reports a request beyond the declared byte budget', async () => {
     const transport = {
       async sendBatch(

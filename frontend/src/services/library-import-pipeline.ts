@@ -168,6 +168,7 @@ export async function importLibrarySources(
         const source = batch[index];
         activeReads += 1;
         metrics.peakConcurrentReads = Math.max(metrics.peakConcurrentReads, activeReads);
+        let readCompleted = false;
         try {
           const content = await source.file.text();
           if (typeof content !== 'string') {
@@ -184,12 +185,11 @@ export async function importLibrarySources(
           }
           filesRead += 1;
           batchRawStringBytes += content.length * 2;
-          // Preserve the Library UI's per-file read-progress contract.
-          publish('reading');
           inputs[index] = {
             rawContent: content,
             sourcePath: sourcePathOf(source),
           };
+          readCompleted = true;
         } catch (error) {
           readFailures[index] = {
             status: 'errored',
@@ -198,6 +198,9 @@ export async function importLibrarySources(
         } finally {
           activeReads -= 1;
         }
+        // Progress-subscriber failures are not file-read failures. Keep the
+        // notification outside the read boundary so they propagate loudly.
+        if (readCompleted) publish('reading');
       }
     };
 
