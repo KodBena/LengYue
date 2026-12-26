@@ -11,7 +11,7 @@
   License: Public Domain (The Unlicense)
 -->
 <script setup lang="ts">
-import { computed, ref, toRef, watch, nextTick, onMounted, onBeforeMount, onBeforeUpdate, onUpdated } from 'vue';
+import { computed, ref, toRef, toRaw, watch, nextTick, onMounted, onBeforeMount, onBeforeUpdate, onUpdated } from 'vue';
 import { getPath }          from '../../engine/navigator';
 import { useTreeLayout }    from '../../composables/forest/useTreeLayout';
 import { useTreeExpansion } from '../../composables/forest/useTreeExpansion';
@@ -232,7 +232,15 @@ const { requestHashFill } = useNodePositionHashes();
 
 const nodesRef  = toRef(props, 'nodes');
 const sgfLoadObserver = computed(() => getSgfLoadObserver(props.boardId));
-const { layout } = useTreeLayout(nodesRef, undefined, expansion, sgfLoadObserver);
+const { layout } = useTreeLayout(
+  nodesRef,
+  undefined,
+  expansion,
+  // Do not let benchmark instrumentation registration become a layout
+  // dependency. Raw props avoid tracking boardId through the reactive proxy;
+  // the current observer is sampled only when graph/visibility changes.
+  () => getSgfLoadObserver(toRaw(props).boardId),
+);
 
 // Measure the actual Vue component render+patch interval only for a board
 // carrying the optional SGF benchmark observer. Normal boards incur no marks.
@@ -529,6 +537,16 @@ const nodeList = computed(() => measureSgfLoadPhase(sgfLoadObserver.value, 'node
   return items;
 }));
 
+// card-position-annotations Stage B: viewport-driven hash-fill trigger.
+// Reads only `nodeList`'s id set (already bounded to laid-out/expanded
+// nodes — collapsed variations never appear there) and the board state
+// needed to serialize each node's root->node path. This is a `watch`
+// side effect, not a template read, so it does not add to TreeWidget's
+// render cost (ADR-0010) — it fires once per genuine nodeList change
+// (tree structure / expansion change), not per render, and
+// `useNodePositionHashes` itself dedupes against already-cached and
+// already-pending NodeIds so a nav-only nodeList re-identity (same ids,
+// new array) is a cheap no-op past the first pass.
 watch(nodeList, (items) => {
   const board = boardsById.value[props.boardId];
   if (!board || items.length === 0) return;

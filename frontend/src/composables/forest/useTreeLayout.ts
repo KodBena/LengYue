@@ -54,19 +54,21 @@ const EMPTY_LAYOUT: LayoutResult = {
 
 /**
  * Returns a reactive `LayoutResult` that recomputes whenever the node graph
- * or expansion state changes.
+ * or expansion state changes. The observer lookup is deliberately a plain
+ * callback rather than a Ref: installing or removing benchmark instrumentation
+ * must not become a dependency that invalidates production layout computation.
  */
 export function useTreeLayout(
   nodesRef: Ref<Record<NodeId, GameNode>>,
   algorithm: TreeLayoutAlgorithm = gridTreeLayout,
   expansion?: TreeExpansionState,
-  observerRef?: Readonly<Ref<SgfLoadObserver | undefined>>,
+  observerLookup?: () => SgfLoadObserver | undefined,
 ): TreeLayoutState {
   const layout = shallowRef<LayoutResult>(markRaw({ ...EMPTY_LAYOUT }));
 
   watchEffect(() => {
     const nodes = nodesRef.value;
-    const observer = observerRef?.value;
+    const observer = observerLookup?.();
 
     // Read the shallow visibility-map ref to register the dependency.
     // The composable mutates only affected parent sets, then triggerRef

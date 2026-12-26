@@ -17,6 +17,9 @@ export function registerSgfLoadObserver(
   boardId: BoardId,
   observer: SgfLoadObserver,
 ): void {
+  if (!import.meta.env.DEV) {
+    throw new Error('SGF load observers may only be registered in development builds.');
+  }
   if (observers.has(boardId)) {
     throw new Error(`An SGF load observer is already registered for board ${boardId}.`);
   }
