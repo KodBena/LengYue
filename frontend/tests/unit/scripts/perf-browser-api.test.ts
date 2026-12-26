@@ -95,8 +95,10 @@ describe('issue 734 isolated API policy', () => {
       'utf8',
     );
     expect(source).toContain("context.addInitScript");
-    expect(source).toContain('window.localStorage.clear()');
+    expect(source).toContain('browserStorage.localStorage?.clear()');
     expect(source).toContain("context.routeWebSocket('**/*'");
+    expect(source).toContain("if (method === 'OPTIONS')");
+    expect(source).toContain('access-control-allow-origin');
     expect(source).toContain("await context.route('**/*'");
     expect(source).toContain('socket.connectToServer()');
     expect(source).toContain("socket.close({");
