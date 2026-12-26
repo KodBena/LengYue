@@ -105,7 +105,11 @@ try {
   let serializedRequestBytesTotal = 0;
   let transportCalls = 0;
   let outcomeRecordsProduced = 0;
+  let nextExpectedSourceIndex = 0;
   let peakOutcomeRecordsInOneResponse = 0;
+  const perFileErrorInterval = 997;
+  const expectedPerFileErrors = Math.floor((fileCount - 1) / perFileErrorInterval) + 1;
+  const syntheticErrorMessage = 'Synthetic per-file rejection: ' + 'x'.repeat(2048);
 
   // This is the only corpus-sized collection: it retains handles and small
   // metadata, never raw content. Each source manufactures its string lazily.
@@ -118,7 +122,9 @@ try {
         activeReads += 1;
         peakActiveReads = Math.max(peakActiveReads, activeReads);
         try {
-          const content = prefix + 'x'.repeat(fileBytes - prefix.length - suffix.length) + suffix;
+          const sourceIdentity = String(index) + ':';
+          const content = prefix + sourceIdentity +
+            'x'.repeat(fileBytes - prefix.length - sourceIdentity.length - suffix.length) + suffix;
           const payloadBytes = Buffer.byteLength(content, 'utf8');
           materializedPayloadBytes += payloadBytes;
           maxSinglePayloadBytes = Math.max(maxSinglePayloadBytes, payloadBytes);
@@ -162,12 +168,35 @@ try {
         onRequestBodyBytes(bodyBytes);
         sampleMemory();
 
-        const outcomes = inputs.map((_, index) => ({
-          status: 'created',
-          gameId: outcomeRecordsProduced + index + 1,
-          clientGameId: '11111111-2222-3333-4444-555555555555',
-          displayOrdinal: outcomeRecordsProduced + index + 1,
-        }));
+        const outcomes = inputs.map(input => {
+          const identityPrefix = '(;FF[4]C[';
+          if (!input.rawContent.startsWith(identityPrefix)) {
+            throw new Error('Synthetic SGF is missing its source-order witness.');
+          }
+          const identityEnd = input.rawContent.indexOf(':', identityPrefix.length);
+          const sourceIndex = Number(input.rawContent.slice(identityPrefix.length, identityEnd));
+          if (
+            identityEnd < 0 ||
+            !Number.isSafeInteger(sourceIndex) ||
+            sourceIndex !== nextExpectedSourceIndex
+          ) {
+            throw new Error(
+              'Source order changed: expected ' + nextExpectedSourceIndex +
+              ', received ' + sourceIndex + '.',
+            );
+          }
+          nextExpectedSourceIndex += 1;
+          const gameId = sourceIndex + 1;
+          if (sourceIndex % perFileErrorInterval === 0) {
+            return { status: 'errored', error: syntheticErrorMessage };
+          }
+          return {
+            status: 'created',
+            gameId,
+            clientGameId: '11111111-2222-3333-4444-555555555555',
+            displayOrdinal: gameId,
+          };
+        });
         outcomeRecordsProduced += outcomes.length;
         peakOutcomeRecordsInOneResponse = Math.max(
           peakOutcomeRecordsInOneResponse,
@@ -189,8 +218,14 @@ try {
   const checks = {
     allFilesCompleted: summary.filesCompleted === fileCount,
     allFilesRead: summary.filesRead === fileCount,
-    allOutcomesCreated: summary.counts.created === fileCount,
-    noPerFileErrors: summary.counts.errored === 0,
+    createdOutcomeCountMatches:
+      summary.counts.created === fileCount - expectedPerFileErrors,
+    perFileErrorCountMatches:
+      summary.counts.errored === expectedPerFileErrors,
+    outcomeCardinalityPreserved:
+      outcomeRecordsProduced === fileCount &&
+      summary.filesCompleted === fileCount &&
+      nextExpectedSourceIndex === fileCount,
     sourceBatchBytesBounded:
       summary.metrics.peakBatchSourceBytes <= LIBRARY_IMPORT_BUDGET.maxSourceBytesPerBatch,
     rawStringBytesBounded:
@@ -203,7 +238,14 @@ try {
       peakActiveReads <= LIBRARY_IMPORT_BUDGET.maxConcurrentReads &&
       summary.metrics.peakConcurrentReads <= LIBRARY_IMPORT_BUDGET.maxConcurrentReads,
     errorSamplesBounded:
-      summary.errorSamples.length <= LIBRARY_IMPORT_BUDGET.maxErrorSamples,
+      summary.errorSamples.length ===
+        Math.min(expectedPerFileErrors, LIBRARY_IMPORT_BUDGET.maxErrorSamples) &&
+      summary.errorSamples.every(error =>
+        error.message.length <= LIBRARY_IMPORT_BUDGET.maxErrorMessageChars + 1,
+      ),
+    omittedErrorSamplesMatchExpected:
+      summary.omittedErrorSamples ===
+        Math.max(0, expectedPerFileErrors - LIBRARY_IMPORT_BUDGET.maxErrorSamples),
     onlyBatchOutcomesRetained:
       peakOutcomeRecordsInOneResponse <= LIBRARY_IMPORT_BUDGET.maxFilesPerBatch,
     boundedBatchCountMatchesTransport:
@@ -264,6 +306,10 @@ try {
       transportCalls,
       progressEvents,
       peakOutcomeRecordsInOneResponse,
+      expectedPerFileErrors,
+      observedPerFileErrors: summary.counts.errored,
+      nextExpectedSourceIndex,
+      outcomeRecordsProduced,
       peakRawStringBytes: summary.metrics.peakRawStringBytes,
       peakBatchSourceBytes: summary.metrics.peakBatchSourceBytes,
       peakConcurrentReads: summary.metrics.peakConcurrentReads,
@@ -281,6 +327,12 @@ try {
     ' heapLimitMiB=' + heapLimitMiB.toFixed(1) +
     ' peakHeapMiB=' + (memoryPeak.heapUsedBytes / (1024 * 1024)).toFixed(1) +
     ' peakRssMiB=' + (memoryPeak.rssBytes / (1024 * 1024)).toFixed(1),
+  );
+  console.log(
+    '[sgf-import-node] created=' + summary.counts.created +
+    ' errored=' + summary.counts.errored +
+    ' retainedErrorSamples=' + summary.errorSamples.length +
+    ' omittedErrorSamples=' + summary.omittedErrorSamples,
   );
   console.log(
     '[sgf-import-node] batchFiles=' + summary.metrics.peakBatchFiles +

@@ -172,7 +172,7 @@ export async function importLibrarySources(
         } catch (error) {
           readFailures[index] = {
             status: 'errored',
-            error: errorToMessage(error),
+            error: boundedMessage(errorToMessage(error), budget.maxErrorMessageChars),
           };
         } finally {
           activeReads -= 1;

@@ -124,7 +124,9 @@ describe('importLibrarySources', () => {
 
   it('rejects oversized sources without reading them and caps retained error samples', async () => {
     const tooLargeRead = vi.fn(async () => 'never');
-    const failingRead = vi.fn(async () => { throw new Error('disk read failed'); });
+    const failingRead = vi.fn(async () => {
+      throw new Error('disk read failed: ' + 'x'.repeat(2048));
+    });
     const successfulRead = vi.fn(async () => 'ok');
     const sent: string[][] = [];
     const transport = {
@@ -154,6 +156,7 @@ describe('importLibrarySources', () => {
     expect(sent).toEqual([['ok']]);
     expect(result.counts).toEqual({ created: 0, deduplicated: 0, errored: 3 });
     expect(result.errorSamples).toHaveLength(1);
+    expect(result.errorSamples[0].message.length).toBeLessThanOrEqual(65);
     expect(result.omittedErrorSamples).toBe(2);
     expect(result.filesCompleted).toBe(3);
   });

@@ -15,7 +15,6 @@ export interface PlannedBatch {
   readonly kind: 'batch';
   readonly sources: readonly LibraryImportSource[];
   readonly sourceBytes: number;
-  readonly estimatedRequestBytes: number;
 }
 
 export interface RejectedSource {
@@ -113,7 +112,6 @@ export function* planLibraryImportBatches(
           kind: 'batch',
           sources: current,
           sourceBytes: currentSourceBytes,
-          estimatedRequestBytes: currentRequestBytes,
         };
         current = [];
         currentSourceBytes = 0;
@@ -135,7 +133,6 @@ export function* planLibraryImportBatches(
           kind: 'batch',
           sources: current,
           sourceBytes: currentSourceBytes,
-          estimatedRequestBytes: currentRequestBytes,
         };
         current = [];
         currentSourceBytes = 0;
@@ -164,7 +161,6 @@ export function* planLibraryImportBatches(
         kind: 'batch',
         sources: current,
         sourceBytes: currentSourceBytes,
-        estimatedRequestBytes: currentRequestBytes,
       };
       current = [];
       currentSourceBytes = 0;
@@ -181,7 +177,6 @@ export function* planLibraryImportBatches(
       kind: 'batch',
       sources: current,
       sourceBytes: currentSourceBytes,
-      estimatedRequestBytes: currentRequestBytes,
     };
   }
 }
