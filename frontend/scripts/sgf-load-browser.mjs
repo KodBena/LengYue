@@ -10,7 +10,7 @@
  * pages, and teardown closes only the new context.
  */
 import { chromium } from 'playwright-core';
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, writeFile } from 'node:fs/promises';
 import { resolve, dirname } from 'node:path';
 import { errorToMessage } from '../src/lib/error-message.ts';
 import {
