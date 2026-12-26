@@ -9,18 +9,18 @@
 
 - **Branch:** `feat/732-bounded-sgf-import`
 - **Base:** `docs/607-performance` at `bd28f33911f91262365472ddb1e7b482914fb598`
-- **Latest verified HEAD:** `67a41e7f3bcb77fd804890b1a8bc17899c2d405b`
-- **Git state:** 24 append-only commits ahead of the requested base; no history was rewritten. Updates were made via GitHub commits because no local checkout is available in this execution environment.
-- **Scope:** one shared frontend Library import pipeline used by both Library import and setup-wizard Finish. Backend pre-decode request-body protection remains separate under #697/#698.
+- **Latest verified HEAD before this checkpoint:** `31449f6dd08c36bf2727685c4de3a9e2b2173043`
+- **Git state:** append-only commits; no history was rewritten. Updates were made via the GitHub repository interface because this execution environment has no local checkout.
+- **PR:** [#737](https://github.com/KodBena/LengYue/pull/737), targeting `docs/607-performance`.
+- **Scope:** one shared frontend Library import pipeline used by Library import and setup-wizard Finish. Backend pre-decode request-body protection remains separate under #697/#698.
 - **Source contract:** `LibraryImportSource` contains one native immutable `File` handle. The same object owns the filename, byte length, optional `webkitRelativePath`, and deferred `text()` reader. The wizard plan stores only these handles; it never stores `LibraryImportInput.rawContent`.
-- **Single pipeline:** `library-import-planner.ts` admits ordered batches by file count, `File.size`, and a conservative JSON expansion estimate. `library-import-pipeline.ts` owns at most four concurrent reads, materializes only the current admitted batch, sends it, reduces outcomes, and proceeds to the next batch.
+- **Single pipeline:** `library-import-planner.ts` admits ordered batches by file count, `File.size`, and conservative JSON expansion estimate. `library-import-pipeline.ts` owns at most four concurrent reads, materializes only the current admitted batch, sends it, reduces outcomes, and proceeds to the next batch.
 - **Budget SSOT:** `library-import-budget.ts`: 1,000 files, 8 MiB source bytes per batch, 64 MiB exact serialized JSON bytes per request, four concurrent reads, 20 retained error samples, 512 characters per message. The API adapter serializes once, counts exact UTF-8 bytes, and refuses an over-budget body before `fetch`.
 - **Bounded result:** callers receive aggregate created/deduplicated/errored counts, a capped error sample, completed/read counts, and peak working-set metrics; the complete corpus-wide outcome list is no longer retained. Read errors are clipped before entering the per-batch failure array.
 - **Wizard lifecycle:** stage/cancel does not call `File.text()` or the import service. Finish is the only import trigger and clears staged File handles in `finally`, including on a failed request.
 - **Stress witnesses:** `npm run perf:sgf-import` creates 20,000 lazy native File handles of 10 KiB each under a 192 MiB V8 heap cap; it verifies source order, per-file error counts, response cardinality, capped samples, batch/request/read limits, and reports heap and RSS separately. `npm run perf:sgf-import:browser` mounts the production Library and wizard SFCs in the existing isolated Playwright context and locally stubs the import endpoint.
-- **Verification status:** static source review is complete for the changed production paths and tests, but no test, build, lint, Node stress run, or browser run has been executed in this environment. No performance result is claimed. Hosted CI and the two explicit stress commands remain required evidence.
-- **Next:** create a PR targeting `docs/607-performance`, inspect hosted CI, then run the Node and browser stress commands in a real frontend runtime and record the reports before treating #732 as complete.
-
+- **Verification:** the corrected typecheck passed in CI. The full Vitest suite then reported 2 failures in `library-import-pipeline.test.ts`; the failures are being corrected as invalid test fixtures (byte budget inconsistent with the tested count, and a synthetic File whose declared size did not match its reader payload). No local suite, lint, build, Node stress, or browser stress result is claimed.
+- **Next:** re-run PR CI after this fixture correction; then run the explicit Node and browser stress commands in a real frontend runtime and inspect their reports before treating #732 as complete.
 **Scope and invariants**
 
 - Replace whole-corpus content materialization with one shared bounded import pipeline, constrained by both in-flight file count and aggregate raw/request bytes.
@@ -122,3 +122,13 @@ The browser command accepts the existing harness options, including `--connect C
 - Split planner, budget and execution into separate files to meet the frontend file-size posture; added all three to `frontend/FILES.md`.
 - Outward survey/disposition remains as recorded above: the only other frontend `File.text()` caller is the single-file board loader, which is not an aggregate import instance; backend pre-decode request-body limits remain #697/#698 and are not solved by this change.
 - No local tests, build, lint or stress workloads were run: this execution environment has no checkout or frontend runtime. The branch's code has been inspected through the repository interface, but executable verification remains outstanding. Do not mark the work complete or close #732 until hosted CI and both stress witnesses have been inspected.
+
+
+### 2026-12-26 — second hosted CI finding: fixture contracts matched to native File
+
+- Corrected the pipeline unit-test source factory to construct a Blob-backed `File` with actual byte length `sizeBytes`, then override only `text()` for deterministic reads/failures. This keeps the test source internally consistent with the production source contract: `File.size` and `File.text()` describe the same resource.
+- Corrected the concurrency test's budget to admit ten one-byte Files in the same planned batch while isolating the independent three-reader concurrency bound. Its prior eight-byte ceiling correctly split the ten-file input into 8+2; the assertion for a ten-file batch was inconsistent with the budget.
+- Corrected the request-level-failure test's two source sizes to five bytes to match the five-character `first` and `later` payloads. Previously the pipeline rightly rejected those malformed test sources before reaching the injected transport failure.
+- These are test-fixture contract corrections only; the production guard that rejects content inconsistent with `File.size` remains intact.
+- Verification evidence before this correction: PR CI run `51891696606` on commit `31449f6dd08c36bf2727685c4de3a9e2b2173043` passed `vue-tsc -b`, `vmThreads`, `vmForks`, request-counter, and Intlify VM teardown checks; the full configured Vitest suite reported 4,335 passed, 8 skipped, 2 failed (both in the new pipeline test file). Lint/build were skipped by workflow dependency after the suite failure.
+- Operational lapse: this fixture mismatch was not caught before PR creation because no local frontend runner was available and the hosted suite was the first executable test of the change. The worklog preserves this as a verification-process defect; do not claim clean tests until the next run passes.

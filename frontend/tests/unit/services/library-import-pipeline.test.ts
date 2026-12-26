@@ -23,8 +23,7 @@ function source(
   sizeBytes: number,
   readContent: () => Promise<string> = async () => 'x'.repeat(sizeBytes),
 ): LibraryImportSource {
-  const file = new File([], name);
-  Object.defineProperty(file, 'size', { value: sizeBytes, configurable: true });
+  const file = new File(['x'.repeat(sizeBytes)], name);
   Object.defineProperty(file, 'text', { value: readContent, configurable: true });
   return { file };
 }
@@ -114,7 +113,11 @@ describe('importLibrarySources', () => {
       sources,
       transport,
       undefined,
-      budget({ maxFilesPerBatch: 10, maxConcurrentReads: 3 }),
+      budget({
+        maxFilesPerBatch: 10,
+        maxSourceBytesPerBatch: 10,
+        maxConcurrentReads: 3,
+      }),
     );
 
     expect(peak).toBe(3);
@@ -243,8 +246,8 @@ describe('importLibrarySources', () => {
     const sendBatch = vi.fn(async () => { throw new Error('network down'); });
     const transport = { sendBatch };
     const sources = [
-      source('first.sgf', 1, async () => 'first'),
-      source('later.sgf', 1, laterRead),
+      source('first.sgf', 5, async () => 'first'),
+      source('later.sgf', 5, laterRead),
     ];
 
     await expect(importLibrarySources(
