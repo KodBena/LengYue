@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * frontend/scripts/perf-heap.mjs
+ * scripts/perf-heap.mjs
  *
  * Memory-leak detector for the perf-scenario harness (the quartet's item 3,
  * folded onto item 4's infrastructure). Runs a `window.__perfScenario`
