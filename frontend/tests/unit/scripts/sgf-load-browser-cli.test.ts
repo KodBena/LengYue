@@ -3,6 +3,7 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { SGF_LOAD_BENCHMARK_SCHEMA_VERSION } from '../../../src/engine/sgf-load-benchmark-schema';
 import { chromiumLaunchOptions, readFlagValue } from '../../../scripts/sgf-load-cli.mjs';
 import {
   readNodeReportInput,
@@ -92,22 +93,23 @@ describe('SGF browser benchmark Node report fixture selection', () => {
     fileSizeBytes: 123,
     graphWitness: { structuralChecksum: '0123456789abcdef' },
   });
+  const report = files => ({ schemaVersion: SGF_LOAD_BENCHMARK_SCHEMA_VERSION, files });
 
   it('selects the exact fixture from a directory report', () => {
     const expected = reportFile('shared/variation-rich.sgf');
-    expect(selectNodeReportFixture({ files: [reportFile('shared/mainline-control.sgf'), expected] },
+    expect(selectNodeReportFixture(report([reportFile('shared/mainline-control.sgf'), expected]),
       required, 'variation-rich')).toBe(expected);
   });
 
   it('selects the sole entry from an explicitly supplied single-file report', () => {
     const soleEntry = reportFile('variation-rich.sgf');
-    expect(selectNodeReportFixture({ files: [soleEntry] }, required, 'variation-rich'))
+    expect(selectNodeReportFixture(report([soleEntry]), required, 'variation-rich'))
       .toBe(soleEntry);
   });
 
   it('rejects an explicit multi-file report that lacks the requested fixture', () => {
     expect(() => selectNodeReportFixture(
-      { files: [reportFile('shared/mainline-control.sgf'), reportFile('other.sgf')] },
+      report([reportFile('shared/mainline-control.sgf'), reportFile('other.sgf')]),
       required,
       'variation-rich',
     )).toThrow('--node-report does not contain the requested fixture');
@@ -115,14 +117,22 @@ describe('SGF browser benchmark Node report fixture selection', () => {
 
   it('keeps only an implicit default report optional when the fixture is absent', () => {
     expect(selectNodeReportFixture(
-      { files: [reportFile('shared/mainline-control.sgf')] },
+      report([reportFile('shared/mainline-control.sgf')]),
       optional,
       'variation-rich',
     )).toBeUndefined();
   });
 
+  it('rejects an older report schema before selecting a fixture', () => {
+    expect(() => selectNodeReportFixture(
+      { schemaVersion: SGF_LOAD_BENCHMARK_SCHEMA_VERSION - 1, files: [reportFile('variation-rich.sgf')] },
+      required,
+      'variation-rich',
+    )).toThrow(`schema version ${SGF_LOAD_BENCHMARK_SCHEMA_VERSION}`);
+  });
+
   it('rejects a malformed report instead of silently treating it as comparable', () => {
-    expect(() => selectNodeReportFixture({ files: [{ relativePath: 'variation-rich.sgf' }] },
+    expect(() => selectNodeReportFixture(report([{ relativePath: 'variation-rich.sgf' }]),
       required, 'variation-rich')).toThrow('Node report contains a file entry');
   });
 });

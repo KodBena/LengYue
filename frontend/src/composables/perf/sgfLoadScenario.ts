@@ -52,7 +52,7 @@ export interface SgfLoadPhaseSummary {
 }
 
 export interface SgfLoadBrowserReport {
-  readonly schemaVersion: 1;
+  readonly schemaVersion: typeof SGF_LOAD_BENCHMARK_SCHEMA_VERSION;
   readonly fixture: SgfLoadFixtureId;
   readonly warmupCount: number;
   readonly repetitionCount: number;
@@ -375,7 +375,7 @@ export async function runSgfLoadBrowserBenchmark(
   }
 
   return {
-    schemaVersion: 1,
+    schemaVersion: SGF_LOAD_BENCHMARK_SCHEMA_VERSION,
     fixture,
     warmupCount,
     repetitionCount,

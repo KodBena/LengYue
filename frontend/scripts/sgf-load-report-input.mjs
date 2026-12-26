@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
+import { SGF_LOAD_BENCHMARK_SCHEMA_VERSION } from '../src/engine/sgf-load-benchmark-schema.ts';
 
 const DEFAULT_NODE_REPORT_PATH = '.benchmarks/sgf-load/node-benchmark.json';
 
@@ -90,9 +91,12 @@ export function selectNodeReportFixture(report, selection, fixture) {
   if (
     typeof report !== 'object' ||
     report === null ||
+    report.schemaVersion !== SGF_LOAD_BENCHMARK_SCHEMA_VERSION ||
     !Array.isArray(report.files)
   ) {
-    throw new TypeError('Node report must contain a files array.');
+    throw new TypeError(
+      `Node report must use schema version ${SGF_LOAD_BENCHMARK_SCHEMA_VERSION} and contain a files array.`,
+    );
   }
 
   const isNodeReportFile = value =>

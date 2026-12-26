@@ -299,3 +299,13 @@ The historical fixture counts above (9,303 for variation-rich and 303 for the
 main-line control) are counts for the first game tree loaded from each SGF
 collection. They are retained as captured evidence; the public field and CLI
 label now make that scope explicit.
+
+
+## 2026-12-26 — Benchmark report schema version 2
+
+Renaming the graph witness's AST-count field changes the serialized Node/browser
+report contract. Both producers now use the shared
+`SGF_LOAD_BENCHMARK_SCHEMA_VERSION` constant (2), and an explicitly supplied
+Node report with an older schema is rejected before Chromium starts. Historical
+version-1 captures remain preserved as evidence but are not accepted as current
+cross-runtime comparison inputs.

@@ -15,6 +15,7 @@ import { resolve, relative, dirname, extname, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import inspector from 'node:inspector';
 import { errorToMessage } from '../src/lib/error-message.ts';
+import { SGF_LOAD_BENCHMARK_SCHEMA_VERSION } from '../src/engine/sgf-load-benchmark-schema.ts';
 import { readFlagValue } from './sgf-load-cli.mjs';
 import { summarizeAllocationProfile } from './sgf-load-allocation-profile.mjs';
 
@@ -386,7 +387,7 @@ try {
   }
 
   const report = {
-    schemaVersion: 1,
+    schemaVersion: SGF_LOAD_BENCHMARK_SCHEMA_VERSION,
     benchmark: 'issue-733-sgf-load',
     generatedAt: new Date().toISOString(),
     fixtureRoot: relative(process.cwd(), fixtureRoot).split(sep).join('/'),
