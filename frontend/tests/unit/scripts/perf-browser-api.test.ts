@@ -12,6 +12,7 @@ import { describe, expect, it } from 'vitest';
 import {
   assertIssue734ApiAuditClean,
   buildIssue734PositionHashBatchResponse,
+  type Issue734BrowserApiAudit,
   resolveIssue734ApiPolicy,
 } from '../../../scripts/perf-browser-api';
 
@@ -126,7 +127,7 @@ describe('issue 734 isolated API policy', () => {
   });
 
   it('invalidates the audit on refused API, external HTTP, or external WebSocket attempts', () => {
-    const clean = {
+    const clean: Issue734BrowserApiAudit = {
       apiOrigin: 'http://localhost:8764',
       appOrigin: 'http://localhost:5173',
       requests: [],
