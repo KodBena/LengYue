@@ -23,12 +23,10 @@ function source(
   sizeBytes: number,
   readContent: () => Promise<string> = async () => 'x'.repeat(sizeBytes),
 ): LibraryImportSource {
-  return {
-    fileName: name,
-    sourcePath: null,
-    sizeBytes,
-    readContent,
-  };
+  const file = new File([], name);
+  Object.defineProperty(file, 'size', { value: sizeBytes, configurable: true });
+  Object.defineProperty(file, 'text', { value: readContent, configurable: true });
+  return { file };
 }
 
 function created(index: number): LibraryImportOutcome {

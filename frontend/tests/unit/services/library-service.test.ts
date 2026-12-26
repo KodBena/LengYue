@@ -227,12 +227,22 @@ function makeImportSource(
   content: string,
   sourcePath: string | null = null,
 ): LibraryImportSource {
-  return {
-    fileName,
-    sourcePath,
-    sizeBytes: new TextEncoder().encode(content).byteLength,
-    readContent: async () => content,
-  };
+  const file = new File([], fileName);
+  Object.defineProperty(file, 'size', {
+    value: new TextEncoder().encode(content).byteLength,
+    configurable: true,
+  });
+  Object.defineProperty(file, 'text', {
+    value: async () => content,
+    configurable: true,
+  });
+  if (sourcePath !== null) {
+    Object.defineProperty(file, 'webkitRelativePath', {
+      value: sourcePath,
+      configurable: true,
+    });
+  }
+  return { file };
 }
 
 function createdWire(index: number) {
