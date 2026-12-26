@@ -308,3 +308,21 @@ The safe ownership sequence is:
 Playwright documents BrowserContexts as isolated browser sessions: a new context does not share cookies/cache with other contexts and non-persistent contexts do not write browsing data to disk. `connectOverCDP` exposes the existing default context, so the harness must deliberately avoid `browser.contexts()[0]` and create its own isolated context instead. See [Browser.newContext](https://playwright.dev/docs/api/class-browser) and [connectOverCDP](https://playwright.dev/docs/api/class-browsertype).
 
 This corrects the earlier wording that excluded `--connect` outright. The prohibition is specifically against borrowing the user's existing default context—not against connecting to the visible browser process. Fresh headless/visible launch remains supported for unattended runs; attached live mode is optional and must have the same storage-isolation guarantee.
+
+
+---
+
+## Session — 2026-12-26: #734 implementation begins
+
+- **Branch:** `feat/734-browser-js-rendering-discrimination`
+- **Base:** `docs/607-performance` at `f9ab2e18387a1d9ff11378369685b40fbe7c911e` (the merged #737 tip; #735 already supplies the #733 completion).
+- **Starting revision:** `f9ab2e18387a1d9ff11378369685b40fbe7c911e`.
+- **Scope:** deterministic real-keyboard-dispatch navigation and repeated high-fan-out expansion/collapse in Chrome and Firefox, with graph/workload witnesses and phase attribution; keep #670's pure allocator work separate.
+- **Dependency verification:** #732 is completed by merged PR #737; #733 is completed by merged PR #735. Their implementation and evidence are in the base branch.
+- **Defect questions, before correction:**
+  - **(a) Type/contract:** a browser automation session must own a freshly created non-persistent `BrowserContext`; obtaining a context from `browser.contexts()` cannot satisfy that contract. The session factory should expose only context creation and return a branded owner carrying the exact context plus its disposal operation.
+  - **(b) Operational lapse:** CDP attachment was implemented as a tab-creation convenience without preserving the context-isolation invariant in the API or a regression gate. The user-context reuse shape was therefore left representable in two capture drivers.
+- **Outward source survey:** `frontend/scripts/perf-capture.mjs` and `frontend/scripts/perf-heap.mjs` both select `browser.contexts()[0]` in CDP mode (confirmed instances). `frontend/scripts/sgf-load-browser.mjs` unconditionally creates its own context and is a disconfirming sibling for that particular failure shape. The survey is limited to the browser capture drivers identified by the current perf tooling; other Playwright use sites remain to be inspected before the class-wide survey can be called complete.
+- **Initial state:** branch was created from the exact base SHA above. No source or documentation files have yet been changed on this branch. No tests, builds, or browser captures have been run.
+- **Tooling constraint:** the current session has GitHub source/API access but no mounted repository checkout or available Firefox MCP profiler actions. Local execution and Gecko profiling are therefore not yet verified here; do not infer timings or cross-browser attribution from static source inspection.
+- **Next steps:** implement a typed owned-context factory and strict regression test; update both CDP drivers to use it; inspect the remaining browser scenario path; add deterministic keyboard-repeat and expansion workloads using production dispatch/expansion contracts; document Firefox capture procedure and update this worklog with each verified checkpoint.
