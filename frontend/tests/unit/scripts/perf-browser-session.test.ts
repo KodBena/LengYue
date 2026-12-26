@@ -103,6 +103,9 @@ describe('CDP benchmark drivers', () => {
     expect(source).toContain('assertIssue734ApiAuditClean(audit)');
     expect(source).toContain('open DevTools → Performance');
     expect(source).toContain('press ENTER here to start the scenario');
+    expect(source).toContain("getByRole('button', { name: 'DEBUG' })");
+    expect(source).toContain("getByTestId(`issue734-run-${scenario}`)");
+    expect(source).toContain('issue734-benchmark-status');
     expect(source).not.toMatch(/browser\.contexts\s*\(/);
   });
 
