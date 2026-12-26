@@ -174,18 +174,43 @@ describe('importLibrarySources', () => {
 
     const result = await importLibrarySources(
       [
-        source('first.sgf', 1, async () => 'first'),
+        source('first.sgf', 5, async () => 'first'),
         source('broken.sgf', 1, async () => { throw new Error('read'); }),
-        source('third.sgf', 1, async () => 'third'),
+        source('third.sgf', 5, async () => 'third'),
       ],
       transport,
       undefined,
-      budget({ maxFilesPerBatch: 3 }),
+      budget({ maxFilesPerBatch: 3, maxSourceBytesPerBatch: 16 }),
     );
 
     expect(seen).toEqual(['first', 'third']);
     expect(result.counts).toEqual({ created: 1, deduplicated: 1, errored: 1 });
     expect(result.errorSamples[0].fileName).toBe('broken.sgf');
+  });
+
+  it('does not let an oversized source overtake a pending earlier batch', async () => {
+    const sent: string[] = [];
+    const transport = {
+      async sendBatch(inputs: readonly LibraryImportInput[]): Promise<readonly LibraryImportOutcome[]> {
+        sent.push(...inputs.map(input => input.rawContent));
+        return inputs.map((_, index) => created(index));
+      },
+    };
+
+    const result = await importLibrarySources(
+      [
+        source('first.sgf', 1, async () => 'a'),
+        source('oversized.sgf', 9, async () => 'not read'),
+        source('last.sgf', 1, async () => 'z'),
+      ],
+      transport,
+      undefined,
+      budget({ maxSourceBytesPerBatch: 8 }),
+    );
+
+    expect(sent).toEqual(['a', 'z']);
+    expect(result.errorSamples[0].fileName).toBe('oversized.sgf');
+    expect(result.counts).toEqual({ created: 2, deduplicated: 0, errored: 1 });
   });
 
   it('stops at the first request-level failure and does not retry or read later batches', async () => {

@@ -33,6 +33,29 @@ vi.mock('../../../src/services/library-service', async () => {
 });
 
 import { libraryService } from '../../../src/services/library-service';
+function summary(
+  totalFiles: number,
+  counts = { created: 0, deduplicated: 0, errored: 0 },
+) {
+  return {
+    totalFiles,
+    filesRead: totalFiles,
+    filesCompleted: totalFiles,
+    counts,
+    errorSamples: [],
+    omittedErrorSamples: 0,
+    metrics: {
+      requestCount: 0,
+      peakBatchFiles: 0,
+      peakBatchSourceBytes: 0,
+      peakRawStringBytes: 0,
+      peakRequestBodyBytes: 0,
+      peakConcurrentReads: 0,
+    },
+  };
+}
+
+
 import { useWizardImportStaging } from '../../../src/composables/library/useWizardImportStaging';
 
 const mockImport = vi.mocked(libraryService.importGames);
@@ -59,11 +82,15 @@ describe('useWizardImportStaging — phase state machine', () => {
     expect(s.plan.value).toEqual([]);
   });
 
-  it('stageFiles() transitions idle → reading → staged, with zero service calls', async () => {
+  it('stageFiles() stores a deferred handle without reading or writing', async () => {
+    const file = makeFile('a.sgf', '(;FF[4])');
+    const text = vi.spyOn(file, 'text');
     const s = useWizardImportStaging();
-    await s.stageFiles([makeFile('a.sgf', '(;FF[4])')]);
+    await s.stageFiles([file]);
     expect(s.phase.value).toBe('staged');
     expect(s.plan.value.length).toBe(1);
+    expect(text).not.toHaveBeenCalled();
+    expect(typeof s.plan.value[0].readContent).toBe('function');
     expect(mockImport).not.toHaveBeenCalled();
   });
 
@@ -107,35 +134,36 @@ describe('useWizardImportStaging — sourcePath capture', () => {
       makeFile('x.sgf', '(;FF[4])', 'sgf_db/1996/x.sgf'),
       makeFile('y.sgf', '(;FF[4])'),
     ]);
-    expect(s.plan.value[0].input.sourcePath).toBe('sgf_db/1996/x.sgf');
-    expect(s.plan.value[1].input.sourcePath).toBeNull();
+    expect(s.plan.value[0].sourcePath).toBe('sgf_db/1996/x.sgf');
+    expect(s.plan.value[1].sourcePath).toBeNull();
   });
 });
 
 describe('useWizardImportStaging — commit() is the sole imperative-shell verb', () => {
   it('is a no-op — zero service calls — when the plan is empty', async () => {
     const s = useWizardImportStaging();
-    const outcomes = await s.commit();
-    expect(outcomes).toEqual([]);
+    const result = await s.commit();
+    expect(result.totalFiles).toBe(0);
+    expect(result.counts).toEqual({ created: 0, deduplicated: 0, errored: 0 });
     expect(mockImport).not.toHaveBeenCalled();
   });
 
   it('sends every staged input, in order, exactly once', async () => {
-    mockImport.mockResolvedValueOnce([
-      { status: 'created', gameId: 1 as never, clientGameId: 'a' as never, displayOrdinal: 1 as never },
-      { status: 'created', gameId: 2 as never, clientGameId: 'b' as never, displayOrdinal: 2 as never },
-    ]);
+    mockImport.mockResolvedValueOnce(summary(2, { created: 2, deduplicated: 0, errored: 0 }));
     const s = useWizardImportStaging();
     await s.stageFiles([makeFile('a.sgf', '(;FF[4])'), makeFile('b.sgf', '(;FF[4])')]);
 
-    const outcomes = await s.commit();
+    const result = await s.commit();
 
     expect(mockImport).toHaveBeenCalledTimes(1);
-    expect(mockImport.mock.calls[0][0]).toEqual([
-      { rawContent: '(;FF[4])', sourcePath: null },
-      { rawContent: '(;FF[4])', sourcePath: null },
+    const sources = mockImport.mock.calls[0][0];
+    expect(sources.map(source => source.fileName)).toEqual(['a.sgf', 'b.sgf']);
+    expect(sources.map(source => source.sourcePath)).toEqual([null, null]);
+    expect(await Promise.all(sources.map(source => source.readContent()))).toEqual([
+      '(;FF[4])',
+      '(;FF[4])',
     ]);
-    expect(outcomes.length).toBe(2);
+    expect(result.counts.created).toBe(2);
   });
 
   it('propagates a chunk-level throw to the caller (useSetupWizard.ts decides how loudly to report it)', async () => {
@@ -149,8 +177,8 @@ describe('useWizardImportStaging — commit() is the sole imperative-shell verb'
     const s = useWizardImportStaging();
     await s.stageFiles([makeFile('a.sgf', '(;FF[4])')]);
     s.clear();
-    const outcomes = await s.commit();
-    expect(outcomes).toEqual([]);
+    const result = await s.commit();
+    expect(result.totalFiles).toBe(0);
     expect(mockImport).not.toHaveBeenCalled();
   });
 });

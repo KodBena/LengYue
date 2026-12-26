@@ -54,8 +54,31 @@ import {
   closeSetupWizard,
 } from '../../src/composables/useSetupWizardSignal';
 import { libraryService } from '../../src/services/library-service';
+import type { LibraryImportSummary } from '../../src/types';
 
 const mockImport = vi.mocked(libraryService.importGames);
+
+function importSummary(
+  totalFiles: number,
+  counts = { created: 0, deduplicated: 0, errored: 0 },
+): LibraryImportSummary {
+  return {
+    totalFiles,
+    filesRead: totalFiles,
+    filesCompleted: totalFiles,
+    counts,
+    errorSamples: [],
+    omittedErrorSamples: 0,
+    metrics: {
+      requestCount: 1,
+      peakBatchFiles: totalFiles,
+      peakBatchSourceBytes: 0,
+      peakRawStringBytes: 0,
+      peakRequestBodyBytes: 0,
+      peakConcurrentReads: 1,
+    },
+  };
+}
 
 function makeFile(name: string, content: string): File {
   return new File([content], name, { type: 'text/plain' });
@@ -264,9 +287,7 @@ describe('useSetupWizard — staged SGF import is atomic with the wizard', () =>
   });
 
   it('staged-then-finished sends EXACTLY the staged plan, once', async () => {
-    mockImport.mockResolvedValueOnce([
-      { status: 'created', gameId: 1 as never, clientGameId: 'x' as never, displayOrdinal: 1 as never },
-    ]);
+    mockImport.mockResolvedValueOnce(importSummary(1, { created: 1, deduplicated: 0, errored: 0 }));
     const wizard = useSetupWizard();
     openSetupWizard();
     await wizard.importStaging.stageFiles([makeFile('a.sgf', '(;FF[4])')]);
@@ -274,7 +295,10 @@ describe('useSetupWizard — staged SGF import is atomic with the wizard', () =>
     await wizard.finish();
 
     expect(mockImport).toHaveBeenCalledTimes(1);
-    expect(mockImport.mock.calls[0][0]).toEqual([{ rawContent: '(;FF[4])', sourcePath: null }]);
+    const sources = mockImport.mock.calls[0][0];
+    expect(sources.map(source => source.fileName)).toEqual(['a.sgf']);
+    expect(sources[0].sourcePath).toBeNull();
+    expect(await sources[0].readContent()).toBe('(;FF[4])');
   });
 
   it('an empty plan never calls libraryService.importGames, even on finish()', async () => {
@@ -285,10 +309,7 @@ describe('useSetupWizard — staged SGF import is atomic with the wizard', () =>
   });
 
   it('a per-file errored outcome surfaces loudly via a system message, but still finishes', async () => {
-    mockImport.mockResolvedValueOnce([
-      { status: 'created', gameId: 1 as never, clientGameId: 'x' as never, displayOrdinal: 1 as never },
-      { status: 'errored', error: 'malformed SGF' },
-    ]);
+    mockImport.mockResolvedValueOnce(importSummary(2, { created: 1, deduplicated: 0, errored: 1 }));
     const wizard = useSetupWizard();
     openSetupWizard();
     await wizard.importStaging.stageFiles([
@@ -324,7 +345,7 @@ describe('useSetupWizard — staged SGF import is atomic with the wizard', () =>
   // still running.
   it('a second finish() call while the first is still committing is a no-op — exactly one importGames call', async () => {
     let resolveImport!: (v: unknown) => void;
-    mockImport.mockReturnValueOnce(new Promise(resolve => { resolveImport = resolve; }));
+    mockImport.mockReturnValueOnce(new Promise<LibraryImportSummary>(resolve => { resolveImport = resolve; }));
     const wizard = useSetupWizard();
     openSetupWizard();
     await wizard.importStaging.stageFiles([makeFile('a.sgf', '(;FF[4])')]);
@@ -333,7 +354,7 @@ describe('useSetupWizard — staged SGF import is atomic with the wizard', () =>
     expect(wizard.isFinishing.value).toBe(true);
     const secondFinish = wizard.finish(); // double-click: must no-op, not re-send
 
-    resolveImport([]);
+    resolveImport(importSummary(1));
     await firstFinish;
     await secondFinish;
 
@@ -354,7 +375,7 @@ describe('useSetupWizard — staged SGF import is atomic with the wizard', () =>
     wizard.cancel(); // races the in-flight commit — must not close early
     expect(setupWizardOpen.value).toBe(true); // still open: cancel() no-opped
 
-    resolveImport([]);
+    resolveImport(importSummary(1));
     await finishing;
 
     expect(setupWizardOpen.value).toBe(false); // finish() itself closes once it settles
