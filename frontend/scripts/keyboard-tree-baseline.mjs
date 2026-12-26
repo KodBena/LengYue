@@ -23,6 +23,7 @@ import { fileURLToPath } from 'node:url';
 import { cpus } from 'node:os';
 import { spawnSync } from 'node:child_process';
 import { readFlagValue } from './sgf-load-cli.mjs';
+import { errorToMessage } from '../src/lib/error-message.ts';
 
 const frontendRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const repositoryRoot = resolve(frontendRoot, '..');
@@ -340,7 +341,7 @@ try {
   );
   console.log(`[perf:#734:node] wrote ${outputPath}`);
 } catch (error) {
-  console.error(`[perf:#734:node] FAILED: ${error instanceof Error ? error.message : String(error)}`);
+  console.error(`[perf:#734:node] FAILED: ${errorToMessage(error)}`);
   process.exitCode = 1;
 } finally {
   if (vite) await vite.close();
