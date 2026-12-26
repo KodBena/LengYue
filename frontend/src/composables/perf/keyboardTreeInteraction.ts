@@ -547,7 +547,7 @@ async function runExpansionCycles(
     ctx.mark('fork-cycle-complete', {
       sampleIndex,
       cycle,
-      forkChildCount: expandedWitness.visibleNodeCount - collapsedWitness.visibleNodeCount,
+      visibleNodeCountDelta: expandedWitness.visibleNodeCount - collapsedWitness.visibleNodeCount,
       expandedDom,
       collapsedDom,
     });
