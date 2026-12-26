@@ -712,10 +712,28 @@ export function createKeyboardAutorepeatScenario(
           measured.push(sample);
         }
 
+        const referenceSample = measured[0];
+        if (!referenceSample) {
+          throw new Error('#734 keyboard benchmark produced no measured samples.');
+        }
+        const navigationWorkloadEquivalent = measured.every(sample =>
+          sample.deliveredEventCount === referenceSample.deliveredEventCount &&
+          sample.handledEventCount === referenceSample.handledEventCount &&
+          sample.navigationUpdateCount === referenceSample.navigationUpdateCount &&
+          sample.resultingCursorPathIndices.length === referenceSample.resultingCursorPathIndices.length &&
+          sample.resultingCursorPathIndices.every(
+            (index, pathIndex) => index === referenceSample.resultingCursorPathIndices[pathIndex],
+          ) &&
+          sample.processedCursorIndices.length === referenceSample.processedCursorIndices.length &&
+          sample.processedCursorIndices.every(
+            (index, eventIndex) => index === referenceSample.processedCursorIndices[eventIndex],
+          )
+        );
         const summary = {
           scenario: 'keyboard-autorepeat',
           environment: browserEnvironment(),
           graphWitness: fixture.graphWitness,
+          navigationWorkloadEquivalent,
           mainlineNodeCount: path.length,
           initialDelayMs: cfg.keyboardInitialDelayMs,
           repeatHz: cfg.keyboardRepeatHz,
