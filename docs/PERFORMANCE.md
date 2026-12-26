@@ -217,7 +217,7 @@ witnesses needed to reject comparisons where the workload changed.
 Capture the browser workloads with the same warmup/repetition/cycle values:
 
 ~~~sh
-npm run perf:capture -- keyboard-autorepeat --headed --warmups 1 --repetitions 5
+npm run perf:capture -- keyboard-autorepeat --headed --cpu-profile --warmups 1 --repetitions 5
 npm run perf:capture -- tree-expand-collapse --headed --expansion-cycles 10 \
   --warmups 1 --repetitions 5
 ~~~
@@ -285,9 +285,10 @@ server. This makes the no-backend condition an audited property of the capture,
 not an operator assumption.
 
 The app's configured `VITE_API_BASE_URL` must match the intercepted API
-origin. By default the driver uses that environment value, or
-`http://localhost:8764` when it is unset. `--api-origin` overrides the
-expected origin for the route policy; it does not rewrite the app's API URL.
+origin. Both capture drivers resolve the same Vite development-mode `.env`
+value with Vite's `loadEnv`; otherwise they use
+`http://localhost:8764`. `--api-origin` overrides the expected origin for the
+route policy; it does not rewrite the app's API URL.
 Keep the two values aligned.
 
 #### Production deployment exposure
