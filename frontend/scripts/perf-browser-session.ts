@@ -31,6 +31,7 @@ export async function createOwnedBenchmarkBrowserSession(
   const context = await browser.newContext({
     viewport: { width: 1280, height: 720 },
     deviceScaleFactor: 1,
+    serviceWorkers: 'block',
   });
   return Object.freeze({
     [ownedBenchmarkBrowserSessionBrand]: true as const,
