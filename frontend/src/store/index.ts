@@ -1130,9 +1130,9 @@ export function buildPersistencePayload(): {
   const boards = hasEphemeralBoards
     ? store.boards.filter(board => !ephemeralBoardIds.has(board.id))
     : store.boards;
-  if (boards.length === 0) {
-    throw new Error('Workspace persistence requires at least one durable board.');
-  }
+  // Preserve the established empty-workspace projection used by migration
+  // round-trip fixtures. The ephemeral filter must not add a new non-empty
+  // workspace invariant to buildPersistencePayload().
   const active = store.boards[store.activeBoardIndex];
   const activeBoardIndex = !hasEphemeralBoards
     ? store.activeBoardIndex
