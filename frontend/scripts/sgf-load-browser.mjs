@@ -312,8 +312,6 @@ async function runImportScenarioInPage(page, fileCount, fileBytes) {
       for (const app of mountedApps.reverse()) app.unmount();
       for (const host of mountedHosts) host.remove();
       libraryService.importGames = originalImportGames;
-    } finally {
-      libraryService.importGames = originalImportGames;
     }
   }, { fileCount, fileBytes });
 }
