@@ -245,6 +245,7 @@ export async function installIssue734BrowserIsolation(
     if (requestUrl.origin === api.origin) {
       const corsHeaders = {
         'access-control-allow-origin': app.origin,
+        'access-control-allow-credentials': 'true',
         'access-control-allow-methods': request.headers()['access-control-request-method'] ?? 'GET, POST, PUT, DELETE, OPTIONS',
         'access-control-allow-headers': request.headers()['access-control-request-headers'] ?? 'authorization, content-type',
         'access-control-max-age': '0',
@@ -349,7 +350,7 @@ export async function installIssue734BrowserIsolation(
 
   context.routeWebSocket('**/*', socket => {
     const socketUrl = new URL(socket.url());
-    if (socketUrl.host === app.host) {
+    if (socketUrl.host === app.host && socketUrl.pathname === '/') {
       audit.webSockets.push({
         url: socket.url(),
         disposition: 'forwarded-app-hmr',
