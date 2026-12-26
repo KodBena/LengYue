@@ -331,23 +331,25 @@ describe('importLibrarySources', () => {
     await run;
   });
 
-  it('propagates progress-subscriber failures instead of classifying them as file errors', async () => {
+  it('propagates progress-subscriber failures and stops admitting later reads', async () => {
     const subscriberFailure = new Error('progress subscriber failed');
+    const laterRead = vi.fn(async () => 'later');
     const sendBatch = vi.fn(async (inputs: readonly LibraryImportInput[]) =>
       inputs.map((_, index) => created(index)),
     );
 
     await expect(importLibrarySources(
-      [source('file.sgf', 1)],
+      [source('first.sgf', 1), source('later.sgf', 5, laterRead)],
       { sendBatch },
       event => {
         if (event.stage === 'reading' && event.filesRead === 1) {
           throw subscriberFailure;
         }
       },
-      budget(),
+      budget({ maxConcurrentReads: 1 }),
     )).rejects.toBe(subscriberFailure);
 
+    expect(laterRead).not.toHaveBeenCalled();
     expect(sendBatch).not.toHaveBeenCalled();
   });
 

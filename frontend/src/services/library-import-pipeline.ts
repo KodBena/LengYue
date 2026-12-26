@@ -158,9 +158,12 @@ export async function importLibrarySources(
     let cursor = 0;
     let activeReads = 0;
     let batchRawStringBytes = 0;
+    let progressSubscriberFailed = false;
+    let progressSubscriberError: unknown;
 
     const readWorker = async (): Promise<void> => {
       for (;;) {
+        if (progressSubscriberFailed) return;
         const index = cursor;
         cursor += 1;
         if (index >= batch.length) return;
@@ -200,12 +203,21 @@ export async function importLibrarySources(
         }
         // Progress-subscriber failures are not file-read failures. Keep the
         // notification outside the read boundary so they propagate loudly.
-        if (readCompleted) publish('reading');
+        if (readCompleted) {
+          try {
+            publish('reading');
+          } catch (error) {
+            progressSubscriberFailed = true;
+            progressSubscriberError = error;
+            return;
+          }
+        }
       }
     };
 
     const workerCount = Math.min(budget.maxConcurrentReads, batch.length);
     await Promise.all(Array.from({ length: workerCount }, () => readWorker()));
+    if (progressSubscriberFailed) throw progressSubscriberError;
     metrics.peakRawStringBytes = Math.max(
       metrics.peakRawStringBytes,
       batchRawStringBytes,
