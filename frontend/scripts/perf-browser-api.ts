@@ -51,6 +51,11 @@ interface RefuseRead {
   readonly reason: string;
 }
 
+interface StubPositionHashBatch {
+  readonly kind: 'stub-position-hash-batch';
+  readonly reason: string;
+}
+
 export type Issue734ApiPolicy = JsonStub | RefuseMutation | RefuseRead | StubPositionHashBatch;
 
 const JSON_CONTENT_TYPE = 'application/json';
@@ -255,8 +260,7 @@ export async function installIssue734BrowserIsolation(
       }
       const policy = resolveIssue734ApiPolicy(method, requestUrl.pathname);
       if (policy.kind === 'stub-position-hash-batch') {
-        const rawContents = readRawContents(request.postData());
-        const contentHashes = rawContents.map(syntheticPositionHash);
+        const response = buildIssue734PositionHashBatchResponse(request.postData());
         audit.requests.push({
           method,
           pathname: requestUrl.pathname,
@@ -267,7 +271,7 @@ export async function installIssue734BrowserIsolation(
           status: 200,
           contentType: JSON_CONTENT_TYPE,
           headers: corsHeaders,
-          body: JSON.stringify({ content_hashes: contentHashes }),
+          body: JSON.stringify(response),
         });
         return;
       }
