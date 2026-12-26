@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { spawnSync } from 'node:child_process';
 import { describe, expect, it } from 'vitest';
 import {
   assertSgfImportV8MemoryBudget,
@@ -57,4 +58,30 @@ describe('SGF import V8 memory contract', () => {
       assertSgfImportV8MemoryBudget(EXPECTED_FLAGS, Number.NaN),
     ).toThrow('invalid total heap-size limit');
   });
+
+  it('keeps the actual Node runtime total heap below the aggregate budget', () => {
+    const oldSpaceFlag =
+      '--max-old-space-size=' + SGF_IMPORT_V8_MEMORY_LIMITS.oldSpaceLimitMiB;
+    const semiSpaceFlag =
+      '--max-semi-space-size=' + SGF_IMPORT_V8_MEMORY_LIMITS.semiSpaceLimitMiB;
+    const probe = [
+      oldSpaceFlag,
+      semiSpaceFlag,
+      '-p',
+      'require("node:v8").getHeapStatistics().heap_size_limit',
+    ];
+    const child = spawnSync(process.execPath, probe, { encoding: 'utf8' });
+
+    if (child.error !== undefined) throw child.error;
+    expect(child.signal).toBeNull();
+    expect(child.status).toBe(0);
+
+    const measuredTotalHeapBytes = Number(child.stdout.trim());
+    expect(Number.isSafeInteger(measuredTotalHeapBytes)).toBe(true);
+    expect(measuredTotalHeapBytes).toBeGreaterThan(0);
+    expect(measuredTotalHeapBytes).toBeLessThanOrEqual(
+      SGF_IMPORT_V8_MEMORY_LIMITS.maxTotalHeapLimitMiB * MIB,
+    );
+  });
+
 });
