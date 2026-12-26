@@ -325,12 +325,20 @@ function visibleTreeSvg(): SVGSVGElement {
 }
 
 function screenPoint(circle: SVGCircleElement): TreeScreenPoint {
-  const x = Number(circle.getAttribute('cx'));
-  const y = Number(circle.getAttribute('cy'));
-  if (!Number.isFinite(x) || !Number.isFinite(y)) {
-    throw new Error('#734 TreeWidget contains a node circle without finite coordinates.');
+  const bounds = circle.getBoundingClientRect();
+  const point = {
+    x: bounds.left + bounds.width / 2,
+    y: bounds.top + bounds.height / 2,
+  };
+  if (
+    !Number.isFinite(point.x) ||
+    !Number.isFinite(point.y) ||
+    bounds.width <= 0 ||
+    bounds.height <= 0
+  ) {
+    throw new Error('#734 TreeWidget contains a node circle without rendered screen geometry.');
   }
-  return { x, y };
+  return point;
 }
 
 function calibrationFor(
