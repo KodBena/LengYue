@@ -1,0 +1,78 @@
+// @vitest-environment node
+import type { BrowserContext } from 'playwright-core';
+import { readFile } from 'node:fs/promises';
+import { describe, expect, it, vi } from 'vitest';
+import {
+  createOwnedBenchmarkBrowserSession,
+  type BrowserContextFactory,
+} from '../../../scripts/perf-browser-session';
+
+describe('owned benchmark browser session', () => {
+  it('creates a new context and closes exactly the context it acquired', async () => {
+    const ownedClose = vi.fn(async () => undefined);
+    const userClose = vi.fn(async () => undefined);
+    // This fake implements only the BrowserContext operation this contract uses.
+    const ownedContext = { close: ownedClose } as unknown as BrowserContext;
+    const userContext = { close: userClose } as unknown as BrowserContext;
+    const contexts = vi.fn(() => [userContext]);
+    const newContext = vi.fn(async () => ownedContext);
+    const browser: BrowserContextFactory & { contexts: typeof contexts } = {
+      newContext,
+      contexts,
+    };
+
+    const session = await createOwnedBenchmarkBrowserSession(browser);
+
+    expect(newContext).toHaveBeenCalledOnce();
+    expect(contexts).not.toHaveBeenCalled();
+    expect(session.context).toBe(ownedContext);
+
+    await session.close();
+
+    expect(ownedClose).toHaveBeenCalledOnce();
+    expect(userClose).not.toHaveBeenCalled();
+  });
+
+  it('does not produce an owner when fresh-context acquisition fails', async () => {
+    const acquisitionError = new Error('newContext failed');
+    const newContext = vi.fn(async (): Promise<BrowserContext> => {
+      throw acquisitionError;
+    });
+    const browser: BrowserContextFactory = { newContext };
+
+    await expect(createOwnedBenchmarkBrowserSession(browser)).rejects.toBe(acquisitionError);
+    expect(newContext).toHaveBeenCalledOnce();
+  });
+});
+
+const contextDrivers = [
+  'perf-capture.mjs',
+  'perf-heap.mjs',
+] as const;
+
+describe('CDP benchmark drivers', () => {
+  it.each(contextDrivers)('%s acquires and disposes an isolated context', async fileName => {
+    const source = await readFile(
+      new URL(`../../../scripts/${fileName}`, import.meta.url),
+      'utf8',
+    );
+
+    expect(source).toContain('createOwnedBenchmarkBrowserSession');
+    expect(source).toMatch(
+      /benchmarkSession\s*=\s*await createOwnedBenchmarkBrowserSession\(browser\)/,
+    );
+    expect(source).not.toMatch(/browser\.contexts\s*\(/);
+    expect(source).toMatch(/benchmarkSession\.close\(\)/);
+  });
+
+  it('keeps the existing SGF browser runner on a fresh context', async () => {
+    const source = await readFile(
+      new URL('../../../scripts/sgf-load-browser.mjs', import.meta.url),
+      'utf8',
+    );
+
+    expect(source).toMatch(/context\s*=\s*await browser\.newContext\(\)/);
+    expect(source).not.toMatch(/browser\.contexts\s*\(/);
+    expect(source).toMatch(/context\.close\(\)/);
+  });
+});
