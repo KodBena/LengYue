@@ -45,6 +45,9 @@
  * License: Public Domain (The Unlicense)
  */
 import { chromium } from 'playwright-core';
+import { loadEnv } from 'vite';
+import { dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { createOwnedBenchmarkBrowserSession } from './perf-browser-session.ts';
 import {
   assertIssue734ApiAuditClean,
@@ -73,7 +76,12 @@ const headed = argv.includes('--headed');
 // in a real desktop/X11 session — the faithful "what the user observes"
 // rendering path (real compositor + vsync + paint), vs the headless default.
 const connectUrl = flag('connect', undefined);
-const apiBaseUrl = flag('api-origin', process.env.VITE_API_BASE_URL ?? 'http://localhost:8764');
+const frontendRoot = dirname(fileURLToPath(import.meta.url));
+const viteEnvironment = loadEnv('development', frontendRoot, '');
+const apiBaseUrl = flag(
+  'api-origin',
+  viteEnvironment.VITE_API_BASE_URL ?? 'http://localhost:8764',
+);
 const issue734Scenario = scenario === 'keyboard-autorepeat' || scenario === 'tree-expand-collapse';
 // The analysis scenarios connect the engine themselves (ctx.connectEngine);
 // this optional pre-wait is only for scenarios that assume an already-connected
