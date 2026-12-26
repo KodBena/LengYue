@@ -46,6 +46,10 @@
  */
 import { chromium } from 'playwright-core';
 import { createOwnedBenchmarkBrowserSession } from './perf-browser-session.ts';
+import {
+  assertIssue734ApiAuditClean,
+  installIssue734BrowserIsolation,
+} from './perf-browser-api.ts';
 import { mkdir, writeFile, readFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
@@ -54,7 +58,7 @@ import { join } from 'node:path';
 const argv = process.argv.slice(2);
 const scenario = argv[0];
 if (!scenario || scenario.startsWith('--')) {
-  console.error('usage: node scripts/perf-capture.mjs <scenario> [--url U] [--out DIR] [--visits N] [--model SUBSTR] [--proxy-url WS] [--adapt] [--sgf FILE] [--popover-target T] [--headed] [--connect CDP_URL] [--wait-engine-ms N]');
+  console.error('usage: node scripts/perf-capture.mjs <scenario> [--url U] [--out DIR] [--visits N] [--model SUBSTR] [--proxy-url WS] [--adapt] [--sgf FILE] [--popover-target T] [--api-origin URL] [--headed] [--connect CDP_URL] [--wait-engine-ms N]');
   process.exit(2);
 }
 function flag(name, fallback) {
@@ -69,6 +73,8 @@ const headed = argv.includes('--headed');
 // in a real desktop/X11 session — the faithful "what the user observes"
 // rendering path (real compositor + vsync + paint), vs the headless default.
 const connectUrl = flag('connect', undefined);
+const apiBaseUrl = flag('api-origin', process.env.VITE_API_BASE_URL ?? 'http://localhost:8764');
+const issue734Scenario = scenario === 'keyboard-autorepeat' || scenario === 'tree-expand-collapse';
 // The analysis scenarios connect the engine themselves (ctx.connectEngine);
 // this optional pre-wait is only for scenarios that assume an already-connected
 // engine. Default 0 (off).
@@ -133,10 +139,14 @@ const browser = connectUrl
   : await chromium.launch({ executablePath: '/usr/bin/chromium', headless: !headed });
 
 let benchmarkSession = null;
+let issue734ApiAudit = null;
 let page = null;
 try {
   benchmarkSession = await createOwnedBenchmarkBrowserSession(browser);
   const context = benchmarkSession.context;
+  if (issue734Scenario) {
+    issue734ApiAudit = await installIssue734BrowserIsolation(context, url, apiBaseUrl);
+  }
   page = await context.newPage();
   // Bring only the fresh benchmark page forward. The context is session-owned,
   // so this does not change focus or state inside any pre-existing user tab.
@@ -217,6 +227,33 @@ try {
   await writeFile(outPath, data);
   const mb = (Buffer.byteLength(data) / (1024 * 1024)).toFixed(1);
   console.log(`[perf-capture] wrote ${mb} MB → ${outPath}`);
+  if (issue734ApiAudit) {
+    let isolationFailure = null;
+    try {
+      assertIssue734ApiAuditClean(issue734ApiAudit);
+    } catch (error) {
+      isolationFailure = error instanceof Error ? error.message : String(error);
+    }
+    const auditPath = outPath.replace(/\\.json$/u, '.isolation.json');
+    await writeFile(auditPath, JSON.stringify({
+      schemaVersion: 1,
+      benchmark: 'issue-734-browser-isolation',
+      apiOrigin: issue734ApiAudit.apiOrigin,
+      appOrigin: issue734ApiAudit.appOrigin,
+      syntheticIdentity: 'local_user (in-memory API stub only)',
+      persistentStorageClearedBeforeBootstrap: true,
+      realBackendRequests: 0,
+      requests: issue734ApiAudit.requests,
+      webSockets: issue734ApiAudit.webSockets,
+      externalReadsRefused: issue734ApiAudit.externalReadsRefused,
+      valid: isolationFailure === null,
+      failure: isolationFailure,
+    }, null, 2) + '\\n', 'utf8');
+    console.log(`[perf-capture] wrote isolation audit → ${auditPath}`);
+    if (isolationFailure !== null) {
+      throw new Error(isolationFailure);
+    }
+  }
   console.log(`[perf-capture] analyze: node scripts/perf-trace-parse.mjs ${outPath}`);
 } finally {
   // Terminate any in-flight query before tearing down: disconnect implicitly
