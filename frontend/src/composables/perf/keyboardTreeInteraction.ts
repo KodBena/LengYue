@@ -180,7 +180,10 @@ async function waitUntil(deadline: number): Promise<void> {
   }
 }
 
-async function loadVariationRichFixture(): Promise<BenchmarkFixture> {
+async function loadVariationRichFixture(ctx: ScenarioContext): Promise<BenchmarkFixture> {
+  if (ctx.store.workspaceLoadState.kind !== 'loaded') {
+    throw new Error('#734 benchmark requires the workspace hydration gate to be loaded.');
+  }
   const response = await fetch(VARIATION_RICH_FIXTURE_URL, { cache: 'no-store' });
   if (!response.ok) {
     throw new Error(
@@ -576,7 +579,7 @@ async function withFixture(
 ): Promise<void> {
   let boardId: BoardId | null = null;
   try {
-    const fixture = await loadVariationRichFixture();
+    const fixture = await loadVariationRichFixture(ctx);
     boardId = fixture.boardId;
     ctx.nav.home();
     await settleTwoFrames();
