@@ -109,27 +109,36 @@ try {
 
   // This is the only corpus-sized collection: it retains handles and small
   // metadata, never raw content. Each source manufactures its string lazily.
-  const sources = Array.from({ length: fileCount }, (_, index) => ({
-    fileName: 'synthetic-' + index + '.sgf',
-    sourcePath: index % 1000 === 0 ? 'synthetic/' + index + '.sgf' : null,
-    sizeBytes: fileBytes,
-    readContent: async () => {
-      activeReads += 1;
-      peakActiveReads = Math.max(peakActiveReads, activeReads);
-      try {
-        const content = prefix + 'x'.repeat(fileBytes - prefix.length - suffix.length) + suffix;
-        const payloadBytes = Buffer.byteLength(content, 'utf8');
-        materializedPayloadBytes += payloadBytes;
-        maxSinglePayloadBytes = Math.max(maxSinglePayloadBytes, payloadBytes);
-        sampleMemory();
-        // Yield so the worker pool has real overlapping reads.
-        await Promise.resolve();
-        return content;
-      } finally {
-        activeReads -= 1;
-      }
-    },
-  }));
+  const sources = Array.from({ length: fileCount }, (_, index) => {
+    const file = new File([], 'synthetic-' + index + '.sgf');
+    Object.defineProperty(file, 'size', { value: fileBytes, configurable: true });
+    Object.defineProperty(file, 'text', {
+      configurable: true,
+      value: async () => {
+        activeReads += 1;
+        peakActiveReads = Math.max(peakActiveReads, activeReads);
+        try {
+          const content = prefix + 'x'.repeat(fileBytes - prefix.length - suffix.length) + suffix;
+          const payloadBytes = Buffer.byteLength(content, 'utf8');
+          materializedPayloadBytes += payloadBytes;
+          maxSinglePayloadBytes = Math.max(maxSinglePayloadBytes, payloadBytes);
+          sampleMemory();
+          // Yield so the worker pool has real overlapping reads.
+          await Promise.resolve();
+          return content;
+        } finally {
+          activeReads -= 1;
+        }
+      },
+    });
+    if (index % 1000 === 0) {
+      Object.defineProperty(file, 'webkitRelativePath', {
+        value: 'synthetic/' + index + '.sgf',
+        configurable: true,
+      });
+    }
+    return { file };
+  });
 
   sampleMemory();
   const memoryBefore = process.memoryUsage();

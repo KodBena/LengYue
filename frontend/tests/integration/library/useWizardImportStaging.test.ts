@@ -90,7 +90,7 @@ describe('useWizardImportStaging — phase state machine', () => {
     expect(s.phase.value).toBe('staged');
     expect(s.plan.value.length).toBe(1);
     expect(text).not.toHaveBeenCalled();
-    expect(typeof s.plan.value[0].readContent).toBe('function');
+    expect(s.plan.value[0].file).toBe(file);
     expect(mockImport).not.toHaveBeenCalled();
   });
 
@@ -115,7 +115,7 @@ describe('useWizardImportStaging — phase state machine', () => {
     const s = useWizardImportStaging();
     await s.stageFiles([makeFile('a.sgf', '(;FF[4])')]);
     await s.stageFiles([makeFile('b.sgf', '(;FF[4])')]);
-    expect(s.plan.value.map(f => f.fileName)).toEqual(['a.sgf', 'b.sgf']);
+    expect(s.plan.value.map(f => f.file.name)).toEqual(['a.sgf', 'b.sgf']);
   });
 
   it('clear() drops the plan and returns to idle', async () => {
@@ -134,8 +134,8 @@ describe('useWizardImportStaging — sourcePath capture', () => {
       makeFile('x.sgf', '(;FF[4])', 'sgf_db/1996/x.sgf'),
       makeFile('y.sgf', '(;FF[4])'),
     ]);
-    expect(s.plan.value[0].sourcePath).toBe('sgf_db/1996/x.sgf');
-    expect(s.plan.value[1].sourcePath).toBeNull();
+    expect(s.plan.value[0].file.webkitRelativePath).toBe('sgf_db/1996/x.sgf');
+    expect(s.plan.value[1].file.webkitRelativePath).toBe('');
   });
 });
 
@@ -157,9 +157,9 @@ describe('useWizardImportStaging — commit() is the sole imperative-shell verb'
 
     expect(mockImport).toHaveBeenCalledTimes(1);
     const sources = mockImport.mock.calls[0][0];
-    expect(sources.map(source => source.fileName)).toEqual(['a.sgf', 'b.sgf']);
-    expect(sources.map(source => source.sourcePath)).toEqual([null, null]);
-    expect(await Promise.all(sources.map(source => source.readContent()))).toEqual([
+    expect(sources.map(source => source.file.name)).toEqual(['a.sgf', 'b.sgf']);
+    expect(sources.map(source => source.file.webkitRelativePath)).toEqual(['', '']);
+    expect(await Promise.all(sources.map(source => source.file.text()))).toEqual([
       '(;FF[4])',
       '(;FF[4])',
     ]);

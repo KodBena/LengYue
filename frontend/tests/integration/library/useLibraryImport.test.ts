@@ -109,7 +109,7 @@ describe('useLibraryImport — phase state machine', () => {
 
   it('transitions idle → reading → uploading → done', async () => {
     mockImport.mockImplementationOnce(async (_inputs, onProgress) => {
-      const rawContents = await Promise.all(_inputs.map(source => source.readContent()));
+      const rawContents = await Promise.all(_inputs.map(source => source.file.text()));
       onProgress?.({
         stage: 'reading',
         totalFiles: _inputs.length,
@@ -176,7 +176,7 @@ describe('useLibraryImport — file filtering', () => {
     expect(imp.progress.filesTotal).toBe(1);
     expect(mockImport).toHaveBeenCalledTimes(1);
     const sources = mockImport.mock.calls[0][0];
-    expect(await Promise.all(sources.map(source => source.readContent()))).toEqual(['PGN sample']);
+    expect(await Promise.all(sources.map(source => source.file.text()))).toEqual(['PGN sample']);
   });
 
   it('applies the same filename policy recursively to dropped directory entries', async () => {
@@ -204,8 +204,8 @@ describe('useLibraryImport — file filtering', () => {
     expect(imp.progress.filesTotal).toBe(1);
     expect(mockImport).toHaveBeenCalledTimes(1);
     const sources = mockImport.mock.calls[0][0];
-    expect(await Promise.all(sources.map(source => source.readContent()))).toEqual(['PGN sample']);
-    expect(sources[0].sourcePath).toBe('root/nested/accepted.pgn');
+    expect(await Promise.all(sources.map(source => source.file.text()))).toEqual(['PGN sample']);
+    expect(sources[0].file.webkitRelativePath).toBe('root/nested/accepted.pgn');
   });
 
   it('no-ops on empty/all-filtered input — no service call', async () => {
@@ -225,9 +225,9 @@ describe('useLibraryImport — sourcePath capture', () => {
       makeFile('y.sgf', '(;FF[4])'),  // no relPath
     ]);
     const sources = mockImport.mock.calls[0][0];
-    expect(sources[0].sourcePath).toBe('sgf_db/1996/x.sgf');
-    expect(sources[1].sourcePath).toBeNull();
-    expect(await Promise.all(sources.map(source => source.readContent()))).toEqual([
+    expect(sources[0].file.webkitRelativePath).toBe('sgf_db/1996/x.sgf');
+    expect(sources[1].file.webkitRelativePath).toBe('');
+    expect(await Promise.all(sources.map(source => source.file.text()))).toEqual([
       '(;FF[4])',
       '(;FF[4])',
     ]);
@@ -237,7 +237,7 @@ describe('useLibraryImport — sourcePath capture', () => {
 describe('useLibraryImport — progress + counts aggregation', () => {
   it('projects created / deduplicated / errored counts from bounded progress', async () => {
     mockImport.mockImplementationOnce(async (sources, onProgress) => {
-      await Promise.all(sources.map(source => source.readContent()));
+      await Promise.all(sources.map(source => source.file.text()));
       onProgress?.({
         stage: 'reading',
         totalFiles: sources.length,
@@ -271,7 +271,7 @@ describe('useLibraryImport — progress + counts aggregation', () => {
 
   it('projects bounded pipeline file-completion progress', async () => {
     mockImport.mockImplementationOnce(async (sources, onProgress) => {
-      const rawContents = await Promise.all(sources.map(source => source.readContent()));
+      const rawContents = await Promise.all(sources.map(source => source.file.text()));
       onProgress?.({
         stage: 'reading',
         totalFiles: sources.length,
