@@ -161,3 +161,9 @@ The browser command accepts the existing harness options, including `--connect C
 ### 2026-12-26 — staging-view consumer audit correction
 
 - Hosted typecheck exposed two further consumers of the removed public staging plan: SetupWizardModal passed the staged count into the Finish step, and useSetupWizard.finish used the plan length as its empty-plan guard. Both now consume the count-only WizardImportStagingView; the Finish-step source comment was updated. The previously missed SetupWizardModal consumer was an incomplete call-site survey before the first hosted typecheck. No raw File handles are re-exposed to the render tree.
+
+### 2026-12-26 — consumer-audit provenance and progress callback boundary
+
+- Provenance correction for the preceding staging-view entry: the source consumer sweep found the useSetupWizard.finish() empty-plan guard before hosted typecheck; the first hosted typecheck specifically exposed the remaining SetupWizardModal.vue staged-count binding. Both production consumers were migrated to WizardImportStagingView. WizardStepFinish.vue's source comment was updated as well.
+- Per-read progress notification runs outside the File.text() error-classification boundary. A subscriber exception is retained as a fatal orchestration error; workers stop admitting subsequent reads, already-started reads settle, and the original subscriber exception is propagated. It is not converted into a per-file file-read error. A regression test verifies the later source is not read and transport is not called.
+- The first hosted typecheck failed on the missed SetupWizardModal plan reference; the follow-up commit corrected it and the subsequent hosted typecheck passed. No test-suite, lint or build result is implied by that typecheck result.
