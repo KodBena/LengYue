@@ -89,7 +89,7 @@ describe('CDP benchmark drivers', () => {
     expect(source).toContain('async function writeIssue734IsolationAudit(failure)');
     expect(source).toContain("capture did not complete before trace finalization");
     expect(source).toMatch(/if \(issue734ApiAudit && !issue734AuditWritten\)/);
-    expect(source).toContain('issue734CaptureFailure = error instanceof Error');
+    expect(source).toContain('issue734CaptureFailure = errorToMessage(error)');
   });
 
   it('exposes both #734 workloads through the dev-only in-SPA debug menu', async () => {
