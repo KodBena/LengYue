@@ -115,12 +115,23 @@ try {
 
     const expectedNavigationSteps = path.length - 1;
     navigateTo(board, path[0]);
+    const navigationStepDurationsMs = [];
     const navigationStartedAt = performance.now();
     for (let step = 0; step < expectedNavigationSteps; step += 1) {
+      const stepStartedAt = performance.now();
       navigateNext(board);
+      navigationStepDurationsMs.push(performance.now() - stepStartedAt);
     }
     const navigationMs = performance.now() - navigationStartedAt;
     const finalCursorMatchesLeaf = board.currentNodeId === path[path.length - 1];
+    const resultingCursorPathIndices = getPath(board.nodes, board.currentNodeId)
+      .map(nodeId => path.indexOf(nodeId));
+    if (
+      resultingCursorPathIndices.some(index => index < 0) ||
+      resultingCursorPathIndices.length !== path.length
+    ) {
+      throw new Error('Pure navigation baseline did not produce the expected root-to-leaf cursor path.');
+    }
     if (!finalCursorMatchesLeaf) {
       throw new Error('Pure navigation baseline did not reach the active mainline leaf.');
     }
@@ -211,6 +222,8 @@ try {
       mainlineNodeCount: path.length,
       expectedNavigationSteps,
       navigationMs,
+      navigationStepDurationsMs,
+      resultingCursorPathIndices,
       finalCursorMatchesLeaf,
       forkId,
       forkChildCount: fork.children.length,
@@ -283,6 +296,7 @@ try {
       graph: reference.graphWitness,
       mainlineNodeCount: reference.mainlineNodeCount,
       navigationSteps: reference.expectedNavigationSteps,
+      resultingCursorPathIndices: reference.resultingCursorPathIndices,
       forkId: reference.forkId,
       forkChildCount: reference.forkChildCount,
       variationChildCount: reference.variationChildCount,
@@ -299,6 +313,7 @@ try {
     summary: {
       fixtureLoadMs: summarize(measuredRuns.map(run => run.fixtureLoadMs)),
       navigationMs: summarize(measuredRuns.map(run => run.navigationMs)),
+      navigationStepMs: summarize(measuredRuns.flatMap(run => run.navigationStepDurationsMs)),
       expandToggleMs: summarize(measuredRuns.flatMap(run =>
         run.expansionSamples.map(sample => sample.expandToggleMs),
       )),
