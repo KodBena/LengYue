@@ -157,7 +157,7 @@ describe('useLibraryImport — phase state machine', () => {
 
 describe('useLibraryImport — file filtering', () => {
   it('filters out non-.sgf files', async () => {
-    mockImport.mockResolvedValueOnce(summary(1));
+    mockImport.mockImplementationOnce(async sources => summary(sources.length));
     const imp = useLibraryImport();
     await imp.importFiles([
       makeFile('README.md', 'hi'),
@@ -169,7 +169,7 @@ describe('useLibraryImport — file filtering', () => {
   });
 
   it('uses the injected file-admission policy instead of the SGF default', async () => {
-    mockImport.mockResolvedValueOnce(summary(1));
+    mockImport.mockImplementationOnce(async sources => summary(sources.length));
     const imp = useLibraryImport(undefined, name => name.toLowerCase().endsWith('.pgn'));
     await imp.importFiles([
       makeFile('game.sgf', '(;FF[4])'),
@@ -182,7 +182,7 @@ describe('useLibraryImport — file filtering', () => {
   });
 
   it('applies the same filename policy recursively to dropped directory entries', async () => {
-    mockImport.mockResolvedValueOnce(summary(1));
+    mockImport.mockImplementationOnce(async sources => summary(sources.length));
     const filter = vi.fn((name: string) => name.toLowerCase().endsWith('.pgn'));
     const acceptedFile = makeFile('accepted.pgn', 'PGN sample');
     const ignoredFile = makeFile('ignored.sgf', '(;FF[4])');
@@ -220,37 +220,43 @@ describe('useLibraryImport — file filtering', () => {
 
 describe('useLibraryImport — sourcePath capture', () => {
   it('forwards webkitRelativePath as sourcePath', async () => {
-    mockImport.mockResolvedValueOnce(summary(1));
+    mockImport.mockImplementationOnce(async sources => summary(sources.length));
     const imp = useLibraryImport();
     await imp.importFiles([
       makeFile('x.sgf', '(;FF[4])', 'sgf_db/1996/x.sgf'),
       makeFile('y.sgf', '(;FF[4])'),  // no relPath
     ]);
-    const inputs = mockImport.mock.calls[0][0];
-    expect(inputs[0].sourcePath).toBe('sgf_db/1996/x.sgf');
-    expect(inputs[1].sourcePath).toBeNull();
+    const sources = mockImport.mock.calls[0][0];
+    expect(sources[0].sourcePath).toBe('sgf_db/1996/x.sgf');
+    expect(sources[1].sourcePath).toBeNull();
+    expect(await Promise.all(sources.map(source => source.readContent()))).toEqual([
+      '(;FF[4])',
+      '(;FF[4])',
+    ]);
   });
 });
 
 describe('useLibraryImport — progress + counts aggregation', () => {
-  it('counts created / deduplicated / errored outcomes from chunk events', async () => {
-    mockImport.mockImplementationOnce(async (_inputs, onProgress) => {
+  it('projects created / deduplicated / errored counts from bounded progress', async () => {
+    mockImport.mockImplementationOnce(async (sources, onProgress) => {
+      await Promise.all(sources.map(source => source.readContent()));
       onProgress?.({
-        chunkIndex: 0,
-        totalChunks: 1,
-        chunkOutcomes: [
-          { status: 'created', gameId: 1 as never, clientGameId: 'a' as never },
-          { status: 'created', gameId: 2 as never, clientGameId: 'b' as never },
-          { status: 'deduplicated', gameId: 3 as never, clientGameId: null },
-          { status: 'errored', error: 'bad' },
-        ],
+        stage: 'reading',
+        totalFiles: sources.length,
+        filesRead: sources.length,
+        filesCompleted: 0,
+        requestCount: 0,
+        counts: { created: 0, deduplicated: 0, errored: 0 },
       });
-      return [
-        { status: 'created', gameId: 1 as never, clientGameId: 'a' as never },
-        { status: 'created', gameId: 2 as never, clientGameId: 'b' as never },
-        { status: 'deduplicated', gameId: 3 as never, clientGameId: null },
-        { status: 'errored', error: 'bad' },
-      ];
+      onProgress?.({
+        stage: 'uploading',
+        totalFiles: sources.length,
+        filesRead: sources.length,
+        filesCompleted: sources.length,
+        requestCount: 1,
+        counts: { created: 2, deduplicated: 1, errored: 1 },
+      });
+      return summary(sources.length, { created: 2, deduplicated: 1, errored: 1 });
     });
     const imp = useLibraryImport();
     await imp.importFiles([
@@ -262,6 +268,7 @@ describe('useLibraryImport — progress + counts aggregation', () => {
     expect(imp.progress.counts.created).toBe(2);
     expect(imp.progress.counts.deduplicated).toBe(1);
     expect(imp.progress.counts.errored).toBe(1);
+    expect(imp.lastSummary.value?.filesCompleted).toBe(4);
   });
 
   it('projects bounded pipeline file-completion progress', async () => {

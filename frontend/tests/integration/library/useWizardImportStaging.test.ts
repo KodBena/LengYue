@@ -33,6 +33,8 @@ vi.mock('../../../src/services/library-service', async () => {
 });
 
 import { libraryService } from '../../../src/services/library-service';
+import { useWizardImportStaging } from '../../../src/composables/library/useWizardImportStaging';
+
 function summary(
   totalFiles: number,
   counts = { created: 0, deduplicated: 0, errored: 0 },
@@ -55,8 +57,6 @@ function summary(
   };
 }
 
-
-import { useWizardImportStaging } from '../../../src/composables/library/useWizardImportStaging';
 
 const mockImport = vi.mocked(libraryService.importGames);
 

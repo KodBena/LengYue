@@ -344,7 +344,7 @@ describe('useSetupWizard — staged SGF import is atomic with the wizard', () =>
   // wizard out from under an upload the user has no way to know is
   // still running.
   it('a second finish() call while the first is still committing is a no-op — exactly one importGames call', async () => {
-    let resolveImport!: (v: unknown) => void;
+    let resolveImport!: (v: LibraryImportSummary) => void;
     mockImport.mockReturnValueOnce(new Promise<LibraryImportSummary>(resolve => { resolveImport = resolve; }));
     const wizard = useSetupWizard();
     openSetupWizard();
@@ -363,7 +363,7 @@ describe('useSetupWizard — staged SGF import is atomic with the wizard', () =>
   });
 
   it('cancel() during an in-flight finish() no-ops — the wizard does not close out from under the commit', async () => {
-    let resolveImport!: (v: unknown) => void;
+    let resolveImport!: (v: LibraryImportSummary) => void;
     mockImport.mockReturnValueOnce(new Promise(resolve => { resolveImport = resolve; }));
     const wizard = useSetupWizard();
     openSetupWizard();
