@@ -29,6 +29,19 @@ describe('library import request-byte planning', () => {
     }
   });
 
+  it('admits a source larger than the multi-file batch budget as a singleton when request-bound', async () => {
+    const file = new File(['x'.repeat(9)], 'large-singleton.sgf');
+    const [work] = [...planLibraryImportBatches([{ file }], {
+      ...LIBRARY_IMPORT_BUDGET,
+      maxSourceBytesPerBatch: 8,
+    })];
+    expect(work?.kind).toBe('batch');
+    if (work?.kind === 'batch') {
+      expect(work.sources).toEqual([{ file }]);
+      expect(work.sourceBytes).toBe(9);
+    }
+  });
+
   it('keeps the conservative planner estimate at or above the exact serialized body size', async () => {
     const rawContent = '\u0000\u0001\u0008\t\n\f\r"\\\u2028\u2029😀';
     const file = new File([rawContent], 'adversarial.sgf');

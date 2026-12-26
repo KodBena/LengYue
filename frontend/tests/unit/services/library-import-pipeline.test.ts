@@ -125,7 +125,7 @@ describe('importLibrarySources', () => {
     expect(result.metrics.peakBatchFiles).toBe(10);
   });
 
-  it('rejects oversized sources without reading them and caps retained error samples', async () => {
+  it('rejects a source whose conservative serialized body cannot fit without reading it and caps retained error samples', async () => {
     const tooLargeRead = vi.fn(async () => 'never');
     const failingRead = vi.fn(async () => {
       throw new Error('disk read failed: ' + 'x'.repeat(2048));
@@ -141,7 +141,7 @@ describe('importLibrarySources', () => {
 
     const result = await importLibrarySources(
       [
-        source('oversized.sgf', 9, tooLargeRead),
+        source('oversized.sgf', 100, tooLargeRead),
         source('read-failure.sgf', 1, failingRead),
         source('server-failure.sgf', 2, successfulRead),
       ],
@@ -149,6 +149,7 @@ describe('importLibrarySources', () => {
       undefined,
       budget({
         maxSourceBytesPerBatch: 8,
+        maxRequestBodyBytes: 600,
         maxErrorSamples: 1,
       }),
     );
@@ -216,7 +217,7 @@ describe('importLibrarySources', () => {
     expect(result.metrics.requestCount).toBe(0);
   });
 
-  it('does not let an oversized source overtake a pending earlier batch', async () => {
+  it('flushes earlier work and sends a larger source in its own bounded batch', async () => {
     const sent: string[] = [];
     const transport = {
       async sendBatch(inputs: readonly LibraryImportInput[]): Promise<readonly LibraryImportOutcome[]> {
@@ -236,9 +237,9 @@ describe('importLibrarySources', () => {
       budget({ maxSourceBytesPerBatch: 8 }),
     );
 
-    expect(sent).toEqual(['a', 'z']);
-    expect(result.errorSamples[0].fileName).toBe('oversized.sgf');
-    expect(result.counts).toEqual({ created: 2, deduplicated: 0, errored: 1 });
+    expect(sent).toEqual(['a', 'not read', 'z']);
+    expect(result.errorSamples).toEqual([]);
+    expect(result.counts).toEqual({ created: 3, deduplicated: 0, errored: 0 });
   });
 
   it('stops at the first request-level failure and does not retry or read later batches', async () => {
