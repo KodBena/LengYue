@@ -228,6 +228,14 @@ to the process but creates its own isolated, non-persistent context for the
 benchmark page; it does not reuse an existing context or tab. The fresh page
 is foregrounded, then its context is closed on teardown.
 
+For repeatability and drift control, run paired browser captures in an
+**ABBA order** for each workload (Chromium, Firefox, Firefox, Chromium), with
+the same fixture, viewport, repetition/cycle counts, and dev-server/API
+configuration. Let each run complete its warmup before measuring. Repeat the
+ABBA block at least twice when background load permits; record the order and
+timestamps with the captures. Do not compare one Chrome run taken in isolation
+against one later Firefox run and attribute the difference to the browser.
+
 The Node and browser reports must agree on the SGF structural checksum,
 mainline step count, selected fork fan-out, and collapsed/expanded layout
 witnesses before timing comparisons are interpreted. The Node navigation
@@ -614,9 +622,11 @@ When the script reports that the isolated page is ready:
 
 1. Open Firefox DevTools → Performance for the newly launched page and start
    recording.
-2. Return to the terminal and press Enter. The script runs the requested
-   deterministic scenario through the real keyboard registry or rendered
-   TreeWidget.
+2. Return to the terminal and press Enter. The script opens the in-SPA
+   **DEBUG** menu and clicks the dev-only `keyboard benchmark` or
+   `tree benchmark` button. Those controls run the same registry workload
+   exposed to the Chromium driver and publish the same console summary,
+   `performance.mark` entries, and graph/layout witnesses.
 3. When the scenario completes, stop the Performance recording and save the
    raw profile. Press Enter in the terminal to close the isolated browser.
 4. Preserve the raw profile, console summary, browser version/environment
