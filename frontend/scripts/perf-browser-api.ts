@@ -171,24 +171,49 @@ function readRawContents(serializedBody: string | null): readonly string[] {
   } catch {
     throw new Error('Issue-734 position hash batch body is not valid JSON.');
   }
-  if (
-    typeof payload !== 'object' ||
-    payload === null ||
-    !('raw_contents' in payload) ||
-    !Array.isArray(payload.raw_contents) ||
-    !payload.raw_contents.every((value: unknown) => typeof value === 'string')
-  ) {
+  if (typeof payload !== 'object' || payload === null || !('raw_contents' in payload)) {
     throw new Error('Issue-734 position hash batch requires string raw_contents.');
   }
-  return payload.raw_contents;
+
+  const rawContents: unknown = payload.raw_contents;
+  if (!Array.isArray(rawContents)) {
+    throw new Error('Issue-734 position hash batch requires string raw_contents.');
+  }
+
+  const validated: string[] = [];
+  for (const value of rawContents as readonly unknown[]) {
+    if (typeof value !== 'string') {
+      throw new Error('Issue-734 position hash batch requires string raw_contents.');
+    }
+    validated.push(value);
+  }
+  return validated;
 }
 
-/** A deterministic 64-hex placeholder; it is never a canonical or persisted backend hash. */
+/** A deterministic 64-hex placeholder; it is never canonical or persisted. */
 function syntheticPositionHash(rawContent: string): string {
   return createHash('sha256')
-    .update('issue-734-ephemeral-position-hash\\0')
+    .update('issue-734-ephemeral-position-hash:')
     .update(rawContent, 'utf8')
     .digest('hex');
+}
+
+export interface Issue734PositionHashBatchResponse {
+  readonly content_hashes: readonly string[];
+}
+
+/**
+ * Local replacement for POST /positions/hash-batch. Each result is a
+ * deterministic 64-hex placeholder aligned with the request. It exists only
+ * in this benchmark page's memory and is never persisted or treated as a
+ * canonical backend content hash.
+ */
+export function buildIssue734PositionHashBatchResponse(
+  serializedBody: string | null,
+): Issue734PositionHashBatchResponse {
+  return {
+    content_hashes: readRawContents(serializedBody).map(syntheticPositionHash),
+  };
 }
 
 /**
