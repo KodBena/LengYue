@@ -1,0 +1,274 @@
+/**
+ * scripts/perf-browser-api.ts
+ *
+ * Closed API policy for the #734 in-browser workload. The browser gets a
+ * synthetic local_user identity and deterministic bootstrap responses; every
+ * unmodelled backend read, write, and non-app network request is refused.
+ * No request reaches the configured backend origin.
+ *
+ * License: Public Domain (The Unlicense)
+ */
+import type { BrowserContext } from 'playwright-core';
+
+export interface Issue734ApiRequestRecord {
+  readonly method: string;
+  readonly pathname: string;
+  readonly disposition: 'stubbed' | 'refused';
+  readonly reason: string;
+}
+
+export interface Issue734WebSocketRecord {
+  readonly url: string;
+  readonly disposition: 'forwarded-app-hmr' | 'blocked-external';
+}
+
+export interface Issue734BrowserApiAudit {
+  readonly apiOrigin: string;
+  readonly appOrigin: string;
+  readonly requests: Issue734ApiRequestRecord[];
+  readonly webSockets: Issue734WebSocketRecord[];
+  readonly externalReadsRefused: string[];
+}
+
+interface JsonStub {
+  readonly kind: 'stub';
+  readonly status: 200 | 204;
+  readonly contentType: 'application/json';
+  readonly body: string;
+  readonly reason: string;
+}
+
+interface RefuseMutation {
+  readonly kind: 'refuse-mutation';
+  readonly reason: string;
+}
+
+interface RefuseRead {
+  readonly kind: 'refuse-read';
+  readonly status: 404;
+  readonly body: string;
+  readonly reason: string;
+}
+
+export type Issue734ApiPolicy = JsonStub | RefuseMutation | RefuseRead;
+
+const JSON_CONTENT_TYPE = 'application/json';
+
+function jsonStub(body: unknown, reason: string): JsonStub {
+  return {
+    kind: 'stub',
+    status: 200,
+    contentType: JSON_CONTENT_TYPE,
+    body: JSON.stringify(body),
+    reason,
+  };
+}
+
+function noContentStub(reason: string): JsonStub {
+  return {
+    kind: 'stub',
+    status: 204,
+    contentType: JSON_CONTENT_TYPE,
+    body: '',
+    reason,
+  };
+}
+
+/**
+ * The synthetic identity is intentionally not registered in any database.
+ * The app's zero-friction bootstrap asks for "local_user"; the token and
+ * identity below exist only in this BrowserContext and this route policy.
+ */
+export function resolveIssue734ApiPolicy(
+  method: string,
+  pathname: string,
+): Issue734ApiPolicy {
+  const normalizedMethod = method.toUpperCase();
+
+  if (normalizedMethod === 'POST' && pathname === '/auth/token') {
+    return jsonStub(
+      { access_token: 'issue-734-in-memory-token', token_type: 'bearer' },
+      'synthetic local_user token; no authentication backend request',
+    );
+  }
+  if (normalizedMethod === 'GET' && pathname === '/auth/me') {
+    return jsonStub(
+      { id: 734000734, username: 'local_user', has_password: false },
+      'synthetic issue-734 identity; no user database lookup',
+    );
+  }
+  if (normalizedMethod === 'GET' && pathname === '/documents/user_workspace_01') {
+    return jsonStub(
+      { data: {} },
+      'empty isolated workspace; no user document read',
+    );
+  }
+  if (normalizedMethod === 'PUT' && pathname === '/documents/user_workspace_01') {
+    return noContentStub(
+      'discard synthetic workspace save inside the isolated browser context',
+    );
+  }
+  if (normalizedMethod === 'GET' && pathname === '/stats/tags') {
+    return jsonStub([], 'empty deterministic tag dictionary');
+  }
+  if (normalizedMethod === 'GET' && pathname === '/cards/hashes') {
+    return jsonStub([], 'empty deterministic known-position index');
+  }
+  if (normalizedMethod === 'GET' && pathname === '/resources/visit-distribution') {
+    return jsonStub(
+      {
+        name: 'visit-distribution',
+        content: { quantiles: [0, 0.25, 0.5, 0.75, 1] },
+      },
+      'fixed calibration fixture; no resource-service backend request',
+    );
+  }
+  if (
+    normalizedMethod === 'DELETE' &&
+    /^\/analysis-bundles\/[A-Za-z0-9_-]+$/.test(pathname)
+  ) {
+    return noContentStub(
+      'local analysis-bundle teardown; no backend DELETE',
+    );
+  }
+
+  if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(normalizedMethod)) {
+    return {
+      kind: 'refuse-mutation',
+      reason: 'unmodelled backend mutation is prohibited in issue-734 captures',
+    };
+  }
+
+  return {
+    kind: 'refuse-read',
+    status: 404,
+    body: JSON.stringify({
+      detail: 'issue-734 isolated API stub has no response for this read endpoint',
+    }),
+    reason: 'unmodelled backend read refused by the closed issue-734 API policy',
+  };
+}
+
+/**
+ * Install storage isolation, the closed HTTP API policy, and a WebSocket
+ * boundary that forwards only the dev-server HMR socket. External sockets
+ * (including the configured KataGo middleware) cannot reach a server.
+ */
+export async function installIssue734BrowserIsolation(
+  context: BrowserContext,
+  appUrl: string,
+  apiBaseUrl: string,
+): Promise<Issue734BrowserApiAudit> {
+  const app = new URL(appUrl);
+  const api = new URL(apiBaseUrl);
+  const audit: Issue734BrowserApiAudit = {
+    apiOrigin: api.origin,
+    appOrigin: app.origin,
+    requests: [],
+    webSockets: [],
+    externalReadsRefused: [],
+  };
+
+  await context.clearCookies();
+  await context.addInitScript(() => {
+    window.localStorage.clear();
+    window.sessionStorage.clear();
+  });
+
+  await context.route('**/*', async route => {
+    const request = route.request();
+    const method = request.method().toUpperCase();
+    const requestUrl = new URL(request.url());
+
+    if (requestUrl.origin === api.origin) {
+      const policy = resolveIssue734ApiPolicy(method, requestUrl.pathname);
+      if (policy.kind === 'stub') {
+        if (method === 'POST' && requestUrl.pathname === '/auth/token') {
+          const form = new URLSearchParams(request.postData() ?? '');
+          if (form.get('username') !== 'local_user') {
+            throw new Error(
+              'Issue-734 synthetic identity boundary expected the local_user token request.',
+            );
+          }
+        }
+        audit.requests.push({
+          method,
+          pathname: requestUrl.pathname,
+          disposition: 'stubbed',
+          reason: policy.reason,
+        });
+        await route.fulfill({
+          status: policy.status,
+          contentType: policy.contentType,
+          body: policy.body,
+        });
+        return;
+      }
+
+      audit.requests.push({
+        method,
+        pathname: requestUrl.pathname,
+        disposition: 'refused',
+        reason: policy.reason,
+      });
+      if (policy.kind === 'refuse-mutation') {
+        await route.abort('blockedbyclient');
+      } else {
+        await route.fulfill({
+          status: policy.status,
+          contentType: JSON_CONTENT_TYPE,
+          body: policy.body,
+        });
+      }
+      return;
+    }
+
+    if (requestUrl.origin !== app.origin) {
+      audit.externalReadsRefused.push(`${method} ${requestUrl.origin}${requestUrl.pathname}`);
+      await route.abort('blockedbyclient');
+      return;
+    }
+
+    if (!['GET', 'HEAD', 'OPTIONS'].includes(method)) {
+      audit.externalReadsRefused.push(`${method} ${requestUrl.origin}${requestUrl.pathname}`);
+      await route.abort('blockedbyclient');
+      return;
+    }
+
+    await route.continue();
+  });
+
+  context.routeWebSocket('**/*', socket => {
+    const socketUrl = new URL(socket.url());
+    if (socketUrl.host === app.host) {
+      audit.webSockets.push({
+        url: socket.url(),
+        disposition: 'forwarded-app-hmr',
+      });
+      socket.connectToServer();
+      return;
+    }
+
+    audit.webSockets.push({
+      url: socket.url(),
+      disposition: 'blocked-external',
+    });
+    socket.close({
+      code: 1000,
+      reason: 'External WebSockets are disabled in issue-734 benchmark captures.',
+    });
+  });
+
+  return audit;
+}
+
+/** Refuse to treat a trace as valid when any required fixture endpoint was unknown. */
+export function assertIssue734ApiAuditClean(audit: Issue734BrowserApiAudit): void {
+  const refused = audit.requests.filter(request => request.disposition === 'refused');
+  if (refused.length > 0) {
+    throw new Error(
+      'Issue-734 API isolation refused unmodelled backend traffic: ' +
+      refused.map(request => `${request.method} ${request.pathname}`).join(', '),
+    );
+  }
+}
