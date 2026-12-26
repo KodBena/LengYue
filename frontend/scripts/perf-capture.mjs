@@ -48,6 +48,7 @@ import { chromium } from 'playwright-core';
 import { loadEnv } from 'vite';
 import { basename, dirname, extname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { errorToMessage } from '../src/lib/error-message.ts';
 import { createOwnedBenchmarkBrowserSession } from './perf-browser-session.ts';
 import {
   assertIssue734ApiAuditClean,
@@ -264,14 +265,14 @@ try {
     try {
       assertIssue734ApiAuditClean(issue734ApiAudit);
     } catch (error) {
-      isolationFailure = error instanceof Error ? error.message : String(error);
+      isolationFailure = errorToMessage(error);
     }
     await writeIssue734IsolationAudit(isolationFailure);
     if (isolationFailure !== null) throw new Error(isolationFailure);
   }
   console.log(`[perf-capture] analyze: node scripts/perf-trace-parse.mjs ${outPath}`);
 } catch (error) {
-  issue734CaptureFailure = error instanceof Error ? error.message : String(error);
+  issue734CaptureFailure = errorToMessage(error);
   throw error;
 } finally {
   // Terminate any in-flight query before tearing down: disconnect implicitly
@@ -284,7 +285,7 @@ try {
     if (page) await page.evaluate(() => window.__perfScenario?.disconnect?.());
     console.log('[perf-capture] engine disconnected (queries terminated).');
   } catch (err) {
-    console.warn(`[perf-capture] disconnect on teardown failed: ${err?.message ?? err}`);
+    console.warn(`[perf-capture] disconnect on teardown failed: ${errorToMessage(err)}`);
   }
   // Close the exact isolated context acquired above. This also closes its
   // page; browser.close() then disconnects in CDP mode or stops our own launch.
@@ -294,14 +295,14 @@ try {
     try {
       assertIssue734ApiAuditClean(issue734ApiAudit);
     } catch (error) {
-      const policyFailure = error instanceof Error ? error.message : String(error);
+      const policyFailure = errorToMessage(error);
       auditFailure = `${auditFailure}; ${policyFailure}`;
     }
     try {
       await writeIssue734IsolationAudit(auditFailure);
     } catch (error) {
       console.error(
-        `[perf-capture] failed to write isolation audit: ${error instanceof Error ? error.message : String(error)}`,
+        `[perf-capture] failed to write isolation audit: ${errorToMessage(error)}`,
       );
       if (issue734CaptureFailure === null) throw error;
     }
