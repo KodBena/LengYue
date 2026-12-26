@@ -8,7 +8,6 @@
  * License: Public Domain (The Unlicense)
  */
 
-// @vitest-environment node
 import type { BrowserContext } from 'playwright-core';
 import { readFile } from 'node:fs/promises';
 import { describe, expect, it, vi } from 'vitest';
@@ -37,6 +36,7 @@ describe('owned benchmark browser session', () => {
     expect(newContext).toHaveBeenCalledWith({
       viewport: { width: 1280, height: 720 },
       deviceScaleFactor: 1,
+      serviceWorkers: 'block',
     });
     expect(contexts).not.toHaveBeenCalled();
     expect(session.context).toBe(ownedContext);
