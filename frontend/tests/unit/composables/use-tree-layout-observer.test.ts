@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { effectScope, nextTick, shallowRef } from 'vue';
+import { effectScope, nextTick, reactive, shallowRef, toRaw } from 'vue';
 import { describe, expect, it } from 'vitest';
 import { computeLayout } from '../../../src/engine/tree';
 import { parseAndLoadSgf } from '../../../src/engine/sgf-load';
@@ -30,16 +30,19 @@ function recordingObserver(phases: SgfLoadPhase[]): SgfLoadObserver {
 }
 
 describe('tree layout observer lookup', () => {
-  it('does not make observer registration an invalidation dependency', async () => {
+  it('does not make reactive board identity an invalidation dependency', async () => {
     const board = parseAndLoadSgf(
       '(;FF[4]GM[1]SZ[9];B[aa](;W[bb])(;W[cc]))',
     ).board;
+    const otherBoard = parseAndLoadSgf('(;FF[4]GM[1]SZ[9];B[dd])').board;
     const nodesRef = shallowRef(board.nodes);
     const expansion = useTreeExpansion();
+    const props = reactive({ boardId: board.id });
     const observers = new Map<typeof board.id, SgfLoadObserver>();
     const firstPhases: SgfLoadPhase[] = [];
     const secondPhases: SgfLoadPhase[] = [];
     observers.set(board.id, recordingObserver(firstPhases));
+    observers.set(otherBoard.id, recordingObserver(secondPhases));
 
     let layoutRunCount = 0;
     const algorithm: TreeLayoutAlgorithm = (nodes, rootId) => {
@@ -49,18 +52,22 @@ describe('tree layout observer lookup', () => {
     const scope = effectScope();
     try {
       const state = scope.run(() =>
-        useTreeLayout(nodesRef, algorithm, expansion, () => observers.get(board.id)),
+        useTreeLayout(
+          nodesRef,
+          algorithm,
+          expansion,
+          () => observers.get(toRaw(props).boardId),
+        ),
       );
       if (!state) throw new Error('Tree layout composable did not initialize.');
 
       expect(layoutRunCount).toBe(1);
       expect(firstPhases).toContain('tree-layout');
 
-      observers.delete(board.id);
-      await nextTick();
-      expect(layoutRunCount).toBe(1);
-
-      observers.set(board.id, recordingObserver(secondPhases));
+      // TreeWidget's board identity is reactive, but it is not an input to
+      // the layout algorithm. Changing it only changes which observer a
+      // subsequent genuine graph/visibility run should use.
+      props.boardId = otherBoard.id;
       await nextTick();
       expect(layoutRunCount).toBe(1);
 
