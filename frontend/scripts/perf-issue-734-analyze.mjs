@@ -711,6 +711,7 @@ function buildMarkdown(report) {
       `| ${comparison.scenario} | ${comparison.comparable ? 'yes' : 'no'} | ${comparison.captureCount} | ${comparison.browserNames.join(', ') || '—'} | ${comparison.reasons.join('; ') || '—'} |`,
     );
   }
+  lines.push(
     'The timed-autorepeat result is an input-path characterization, not an equivalent fixed-command application workload. The comparator remains false unless processed command/path witnesses actually match.',
     '',
     '## Synthetic timed-autorepeat input path',

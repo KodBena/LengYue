@@ -1,0 +1,55 @@
+// @vitest-environment node
+/**
+ * tests/unit/scripts/perf-owned-child-process.test.ts
+ *
+ * Regression witnesses for process ownership and CLI parseability.
+ *
+ * License: Public Domain (The Unlicense)
+ */
+import { spawn, spawnSync } from 'node:child_process';
+import { once } from 'node:events';
+import { fileURLToPath } from 'node:url';
+import { describe, expect, it } from 'vitest';
+
+const analyzerUrl = new URL('../../../scripts/perf-issue-734-analyze.mjs', import.meta.url);
+const captureUrl = new URL('../../../scripts/perf-issue-734-capture.mjs', import.meta.url);
+const chromiumUrl = new URL('../../../scripts/perf-capture.mjs', import.meta.url);
+const firefoxUrl = new URL('../../../scripts/perf-capture-firefox.mjs', import.meta.url);
+const ownedProcessUrl = new URL('../../../scripts/perf-owned-child-process.ts', import.meta.url);
+
+describe('Issue #734 command process boundaries', () => {
+  it.each([analyzerUrl, captureUrl, chromiumUrl, firefoxUrl])(
+    'keeps %s syntactically valid before runtime',
+    scriptUrl => {
+      const scriptPath = fileURLToPath(scriptUrl);
+      const result = spawnSync(process.execPath, ['--check', scriptPath], { encoding: 'utf8' });
+      if (result.error !== undefined) throw result.error;
+      expect(result.status, result.stderr).toBe(0);
+    },
+  );
+
+  it.skipIf(process.platform === 'win32')(
+    'keeps worker process-group signals outside the invoking process group',
+    async () => {
+      const supervisorSource = [
+        `import { spawnOwnedChildProcess } from ${JSON.stringify(ownedProcessUrl.href)};`,
+        `const worker = spawnOwnedChildProcess(process.execPath, ['-e', ${JSON.stringify("process.kill(0, 'SIGTERM')")}], { cwd: process.cwd(), env: process.env });`,
+        'const outcome = await worker.closed;',
+        "process.exitCode = outcome.code === null && outcome.signal === 'SIGTERM' ? 0 : 1;",
+      ].join('\n');
+      // Keep the supervisor itself in a separate group so a regression in
+      // worker isolation fails this test without signalling the Vitest runner.
+      const supervisor = spawn(
+        process.execPath,
+        ['--input-type=module', '-e', supervisorSource],
+        { detached: true, stdio: ['ignore', 'ignore', 'pipe'] },
+      );
+      let stderr = '';
+      supervisor.stderr?.setEncoding('utf8');
+      supervisor.stderr?.on('data', chunk => { stderr += String(chunk); });
+      const [code, signal] = await once(supervisor, 'close') as [number | null, NodeJS.Signals | null];
+      expect({ code, signal, stderr }).toEqual({ code: 0, signal: null, stderr: '' });
+    },
+    10_000,
+  );
+});

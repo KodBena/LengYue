@@ -17,7 +17,7 @@
  *
  * License: Public Domain (The Unlicense)
  */
-import { spawn } from 'node:child_process';
+import { spawnOwnedChildProcess } from './perf-owned-child-process.ts';
 import { createWriteStream } from 'node:fs';
 import { finished } from 'node:stream/promises';
 import { open, access, mkdir, rename, writeFile } from 'node:fs/promises';
@@ -288,10 +288,10 @@ async function preflight(options) {
 
 let activeChild = null;
 let receivedSignal = null;
-for (const signal of ['SIGINT', 'SIGTERM']) {
+for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) {
   process.once(signal, () => {
     receivedSignal = signal;
-    activeChild?.kill(signal);
+    activeChild?.signal(signal);
   });
 }
 
@@ -351,10 +351,9 @@ async function runChildTask(manifest, manifestPath, outputRoot, taskSpec) {
 
   let child;
   try {
-    child = spawn(process.execPath, [taskSpec.script, ...taskSpec.args], {
+    child = spawnOwnedChildProcess(process.execPath, [taskSpec.script, ...taskSpec.args], {
       cwd: frontendRoot,
       env: process.env,
-      stdio: ['ignore', 'pipe', 'pipe'],
     });
     activeChild = child;
     task.pid = child.pid ?? null;
@@ -383,7 +382,7 @@ async function runChildTask(manifest, manifestPath, outputRoot, taskSpec) {
       await writeAll(eventsFile, Buffer.from(event, 'utf8'));
     }).catch(error => {
       outputError = error instanceof Error ? error.message : String(error);
-      if (child && child.exitCode === null) child.kill('SIGTERM');
+      if (child) child.signal('SIGTERM');
     });
   }
 
@@ -391,12 +390,10 @@ async function runChildTask(manifest, manifestPath, outputRoot, taskSpec) {
   if (child) {
     child.stdout.on('data', chunk => recordChunk('stdout', chunk));
     child.stderr.on('data', chunk => recordChunk('stderr', chunk));
-    child.once('error', error => {
+    child.onError(error => {
       spawnError = error instanceof Error ? error.message : String(error);
     });
-    exit = await new Promise(resolveExit => {
-      child.once('close', (code, signal) => resolveExit({ code, signal }));
-    });
+    exit = await child.closed;
   }
 
   await outputQueue;
@@ -606,7 +603,9 @@ async function main() {
     await writeManifest(manifestPath, manifest);
     process.stderr.write('[perf:#734:capture] STOPPED: ' + manifest.failure.message + '\n');
     process.stderr.write('[perf:#734:capture] diagnostics preserved in ' + options.outputRoot + '\n');
-    process.exitCode = receivedSignal === 'SIGINT' ? 130 : receivedSignal === 'SIGTERM' ? 143 : 1;
+    process.exitCode = receivedSignal === 'SIGINT' ? 130
+      : receivedSignal === 'SIGTERM' ? 143
+        : receivedSignal === 'SIGHUP' ? 129 : 1;
   }
   try {
     await closeProducerLogs();
