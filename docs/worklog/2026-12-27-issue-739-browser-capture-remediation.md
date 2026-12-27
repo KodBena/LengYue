@@ -221,3 +221,20 @@ and the sidecar is written only after process shutdown and file inspection.
 - The operator's 2026-12-27 keyboard run failed before scenario completion and
   emitted no Chrome trace; its isolation sidecar is a failure record only.
   It is not benchmark evidence and must not enter the #734 comparison set.
+
+
+### 2026-12-27 — replace assertion with canonical scenario type guard
+
+- Generalized defect: a boolean classification result discards the identity of
+  the discriminated string-union member, after which a type assertion attempts
+  to recover a relationship the compiler can no longer prove. Preserve the
+  narrowed union member itself across the control flow; do not reconstruct it
+  with a cast.
+- The existing #734 scenario-name predicate is now exported from the failure
+  contract module and used by the registry. The registry retains the narrowed
+  `Issue734ScenarioName | null` value and passes that value to the serializer.
+  This removes the assertion and keeps the accepted scenario set canonical.
+- Operational finding: the previous hosted run reached lint only after
+  typecheck and all configured tests passed. ESLint correctly rejected the
+  unjustified assertion, so the PR remains blocked until this is removed and
+  the remaining lint/build gates pass.
