@@ -27,6 +27,7 @@ export type CampaignSummary =
   | { readonly kind: 'completed'; readonly taskCount: number }
   | {
       readonly kind: 'failed';
+      readonly failureKind: 'child-task-failures' | 'campaign-infrastructure-failure';
       readonly taskCount: number;
       readonly failedTaskIds: readonly string[];
       readonly failures: readonly CampaignTaskFailure[];
@@ -77,10 +78,16 @@ export function summarizeCampaignOutcomes(
   const failures = outcomes.flatMap(outcome =>
     outcome.kind === 'succeeded' ? [] : [outcome],
   );
+  const hasInfrastructureFailure = failures.some(
+    failure => failure.kind === 'infrastructure-failure',
+  );
   return failures.length === 0
     ? { kind: 'completed', taskCount: outcomes.length }
     : {
         kind: 'failed',
+        failureKind: hasInfrastructureFailure
+          ? 'campaign-infrastructure-failure'
+          : 'child-task-failures',
         taskCount: outcomes.length,
         failedTaskIds: failures.map(failure => failure.taskId),
         failures,
