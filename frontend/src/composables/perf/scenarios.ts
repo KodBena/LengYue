@@ -59,9 +59,9 @@ import {
 import type { BoardId } from '../../types';
 import type { PerfScenario, ScenarioContext } from './types';
 import {
+  isIssue734ScenarioName,
   serializeIssue734ScenarioFailure,
   type Issue734FailurePayload,
-  type Issue734ScenarioName,
 } from './issue734Failure';
 
 /** Per-run configuration shared by the built-in scenario factories. */
@@ -317,15 +317,14 @@ export function installPerfScenarios(): void {
   window.__issue734LastFailure = null;
   window.__perfScenario = {
     run: async (name, cfg) => {
-      const issue734Scenario =
-        name === 'keyboard-autorepeat' || name === 'tree-expand-collapse';
-      if (issue734Scenario) window.__issue734LastFailure = null;
+      const issue734Scenario = isIssue734ScenarioName(name) ? name : null;
+      if (issue734Scenario !== null) window.__issue734LastFailure = null;
       try {
         await runScenarioByName(name, cfg);
       } catch (error) {
-        if (issue734Scenario) {
+        if (issue734Scenario !== null) {
           window.__issue734LastFailure = serializeIssue734ScenarioFailure(
-            name as Issue734ScenarioName,
+            issue734Scenario,
             error,
           );
         }
