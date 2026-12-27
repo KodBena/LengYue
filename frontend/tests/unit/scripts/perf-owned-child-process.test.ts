@@ -19,11 +19,24 @@ const firefoxUrl = new URL('../../../scripts/perf-capture-firefox.mjs', import.m
 const ownedProcessUrl = new URL('../../../scripts/perf-owned-child-process.ts', import.meta.url);
 
 describe('Issue #734 command process boundaries', () => {
-  it.each([analysisUrl, analyzerUrl, captureUrl, chromiumUrl, firefoxUrl])(
+  it.each([analysisUrl, analyzerUrl, captureUrl, chromiumUrl, firefoxUrl, ownedProcessUrl])(
     'keeps %s syntactically valid before runtime',
     scriptUrl => {
       const scriptPath = fileURLToPath(scriptUrl);
       const result = spawnSync(process.execPath, ['--check', scriptPath], { encoding: 'utf8' });
+      if (result.error !== undefined) throw result.error;
+      expect(result.status, result.stderr).toBe(0);
+    },
+  );
+
+  it.each([analysisUrl, ownedProcessUrl])(
+    'loads %s as an ES module under the minimum supported Node runtime',
+    moduleUrl => {
+      const result = spawnSync(
+        process.execPath,
+        ['--input-type=module', '--eval', `await import(${JSON.stringify(moduleUrl.href)})`],
+        { encoding: 'utf8' },
+      );
       if (result.error !== undefined) throw result.error;
       expect(result.status, result.stderr).toBe(0);
     },
