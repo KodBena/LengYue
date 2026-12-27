@@ -30,6 +30,13 @@ export interface GeckoMarkerCount {
   readonly count: number;
 }
 
+export interface GeckoCategorySamples {
+  readonly category: string;
+  readonly subcategory: string | null;
+  readonly samples: number;
+  readonly estimatedSampledMs: number | null;
+}
+
 export interface GeckoUserTimingEntry {
   readonly name: string;
   readonly entryType: string | null;
@@ -48,6 +55,8 @@ export interface GeckoThreadAnalysis {
   readonly sampledWindowMs: number | null;
   readonly eventDelayAvailable: boolean;
   readonly eventDelayMs: Distribution;
+  readonly categorySamplesAvailable: boolean;
+  readonly categorySamples: readonly GeckoCategorySamples[];
   readonly topSelfFrames: readonly GeckoFrameCount[];
   readonly topInclusiveFrames: readonly GeckoFrameCount[];
   readonly markerCount: number;
@@ -73,6 +82,8 @@ export interface GeckoProfileAnalysis {
   readonly userTimingCount: number;
   readonly measuredPhaseMs: Readonly<Record<string, Distribution>>;
   readonly gcMarkerCandidateCount: number;
+  readonly gcCategorySampleCount: number;
+  readonly gcCategoryEstimatedSampledMs: number | null;
   readonly threads: readonly GeckoThreadAnalysis[];
   readonly limitations: readonly string[];
 }
@@ -278,6 +289,27 @@ function analyzeGeckoThread(
     throw new TypeError('Gecko samples table has an invalid eventDelay column.');
   }
   const frameLocationColumn = schemaColumn(frames.schema, 'location');
+  const rawFrameCategoryColumn = frames.schema.category;
+  const frameCategoryColumn = rawFrameCategoryColumn === undefined
+    ? null
+    : integer(rawFrameCategoryColumn);
+  if (
+    rawFrameCategoryColumn !== undefined &&
+    (frameCategoryColumn === null || frameCategoryColumn < 0)
+  ) {
+    throw new TypeError('Gecko frameTable has an invalid category column.');
+  }
+  const rawFrameSubcategoryColumn = frames.schema.subcategory;
+  const frameSubcategoryColumn = rawFrameSubcategoryColumn === undefined
+    ? null
+    : integer(rawFrameSubcategoryColumn);
+  if (
+    rawFrameSubcategoryColumn !== undefined &&
+    (frameSubcategoryColumn === null || frameSubcategoryColumn < 0)
+  ) {
+    throw new TypeError('Gecko frameTable has an invalid subcategory column.');
+  }
+  const categories = asArray(profileMeta.categories);
   const stackFrameColumn = schemaColumn(stacks.schema, 'frame');
   const stackPrefixColumn = schemaColumn(stacks.schema, 'prefix');
 
@@ -289,6 +321,12 @@ function analyzeGeckoThread(
   const inclusiveCounts = new Map<string, number>();
   const selfSampledMs = new Map<string, number>();
   const inclusiveSampledMs = new Map<string, number>();
+  const categorySampleCounts = new Map<string, {
+    readonly category: string;
+    readonly subcategory: string | null;
+    samples: number;
+    sampledMs: number;
+  }>();
   let completeSampleWeights = true;
   let accumulatedSampleTime = 0;
   const frameCache = new Map<number, string>();
@@ -374,6 +412,56 @@ function analyzeGeckoThread(
     }
     const callPath = readStack(stackIndex);
     if (sampleWeightMs === null) completeSampleWeights = false;
+
+    if (
+      frameCategoryColumn !== null &&
+      categories !== null
+    ) {
+      const stackRow = stacks.rows[stackIndex];
+      if (stackRow === undefined) {
+        throw new RangeError(`Gecko sample references absent stack index ${stackIndex}.`);
+      }
+      const leafFrameIndex = integer(tableCell(stackRow, stackFrameColumn, 'stackTable'));
+      if (leafFrameIndex === null || leafFrameIndex < 0) {
+        throw new TypeError(`Gecko stack ${stackIndex} has an invalid leaf frame index.`);
+      }
+      const leafFrame = frames.rows[leafFrameIndex];
+      if (leafFrame === undefined) {
+        throw new RangeError(`Gecko stack references absent leaf frame index ${leafFrameIndex}.`);
+      }
+      const categoryIndex = integer(tableCell(leafFrame, frameCategoryColumn, 'frameTable'));
+      if (categoryIndex !== null && categoryIndex >= 0) {
+        const categoryRecord = categories[categoryIndex];
+        if (!isJsonRecord(categoryRecord) || typeof categoryRecord.name !== 'string') {
+          throw new RangeError(`Gecko frame ${leafFrameIndex} references absent category index ${categoryIndex}.`);
+        }
+        let subcategoryName: string | null = null;
+        if (frameSubcategoryColumn !== null) {
+          const subcategoryIndex = integer(tableCell(leafFrame, frameSubcategoryColumn, 'frameTable'));
+          if (subcategoryIndex !== null && subcategoryIndex >= 0) {
+            const subcategories = asArray(categoryRecord.subcategories);
+            if (subcategories === null || typeof subcategories[subcategoryIndex] !== 'string') {
+              throw new RangeError(
+                `Gecko frame ${leafFrameIndex} references absent subcategory index ${subcategoryIndex}.`,
+              );
+            }
+            subcategoryName = subcategories[subcategoryIndex] as string;
+          }
+        }
+        const categoryName = categoryRecord.name;
+        const key = JSON.stringify([categoryName, subcategoryName]);
+        const summary = categorySampleCounts.get(key) ?? {
+          category: categoryName,
+          subcategory: subcategoryName,
+          samples: 0,
+          sampledMs: 0,
+        };
+        summary.samples += 1;
+        if (sampleWeightMs !== null) summary.sampledMs += sampleWeightMs;
+        categorySampleCounts.set(key, summary);
+      }
+    }
+
     const self = callPath[0];
     if (self !== undefined) {
       selfCounts.set(self, (selfCounts.get(self) ?? 0) + 1);
@@ -457,6 +545,20 @@ function analyzeGeckoThread(
     sampledWindowMs,
     eventDelayAvailable: sampleDelayColumn !== null,
     eventDelayMs: summarizeNumbers(eventDelays),
+    categorySamplesAvailable: frameCategoryColumn !== null && categories !== null,
+    categorySamples: [...categorySampleCounts.values()]
+      .map(category => ({
+        category: category.category,
+        subcategory: category.subcategory,
+        samples: category.samples,
+        estimatedSampledMs: completeSampleWeights ? category.sampledMs : null,
+      }))
+      .sort((left, right) =>
+        right.samples - left.samples ||
+        left.category.localeCompare(right.category) ||
+        (left.subcategory ?? '').localeCompare(right.subcategory ?? ''),
+      )
+      .slice(0, topN),
     topSelfFrames: [...selfCounts.entries()]
       .map(([location, samplesCount]) => ({
         location,
@@ -549,10 +651,20 @@ export function analyzeGeckoProfile(
     [...measuredValues.entries()].map(([phase, values]) => [phase, summarizeNumbers(values)]),
   );
 
-  const total = <T>(select: (thread: GeckoThreadAnalysis) => number): number =>
+  const total = (select: (thread: GeckoThreadAnalysis) => number): number =>
     threads.reduce((sum, thread) => sum + select(thread), 0);
+  const gcCategoryThreads = threads.flatMap(thread =>
+    thread.categorySamples.filter(category => /gc|garbage|cycle.?collector/i.test(category.category)),
+  );
+  const gcCategorySampleCount = gcCategoryThreads.reduce((sum, category) => sum + category.samples, 0);
+  const gcCategoryEstimatedSampledMs = threads.every(thread =>
+    thread.categorySamplesAvailable && thread.categorySamples.every(category => category.estimatedSampledMs !== null),
+  )
+    ? gcCategoryThreads.reduce((sum, category) => sum + (category.estimatedSampledMs ?? 0), 0)
+    : null;
   const limitations = [
     'Gecko samples are statistical observations; estimated sampled milliseconds equal sample count multiplied by the configured sampling interval.',
+    'Frame categories are attributed from the sampled leaf frame. GC/CC category sample counts are statistical evidence of sampled execution in those categories, not complete pause durations.',
     'Raw profile markers are counted by their recorded name/type. GC marker-name matches are candidates, not measured GC pause durations.',
     'Raw Gecko profiles do not necessarily preserve PerformanceMark detail objects; obtain workload witnesses from the capture sidecar.',
     'Multiple processes are included separately. Do not combine parent/content thread sample totals as if they were one execution thread.',
@@ -572,6 +684,8 @@ export function analyzeGeckoProfile(
     userTimingCount: total(thread => thread.userTimingCount),
     measuredPhaseMs,
     gcMarkerCandidateCount: total(thread => thread.gcMarkerCandidates.reduce((sum, item) => sum + item.count, 0)),
+    gcCategorySampleCount,
+    gcCategoryEstimatedSampledMs,
     threads,
     limitations,
   };
