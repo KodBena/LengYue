@@ -241,19 +241,30 @@ function analyzeGeckoThread(
   }
 
   const sampleStackColumn = schemaColumn(samples.schema, 'stack');
-  const sampleTimeColumn = integer(samples.schema.time);
-  const sampleTimeDeltasColumn = integer(samples.schema.timeDeltas);
+  const rawSampleTimeColumn = samples.schema.time;
+  const sampleTimeColumn = rawSampleTimeColumn === undefined
+    ? null
+    : integer(rawSampleTimeColumn);
+  if (rawSampleTimeColumn !== undefined && sampleTimeColumn === null) {
+    throw new TypeError('Gecko samples table has an invalid time column.');
+  }
+  const rawSampleTimeDeltasColumn = samples.schema.timeDeltas;
+  const sampleTimeDeltasColumn = sampleTimeColumn !== null
+    ? null
+    : rawSampleTimeDeltasColumn === undefined
+      ? null
+      : integer(rawSampleTimeDeltasColumn);
   if (sampleTimeColumn === null && sampleTimeDeltasColumn === null) {
     throw new TypeError('Gecko samples table must provide either time or timeDeltas.');
   }
-  if (
-    (sampleTimeColumn !== null && sampleTimeColumn < 0) ||
-    (sampleTimeDeltasColumn !== null && sampleTimeDeltasColumn < 0)
-  ) {
-    throw new TypeError('Gecko samples table has an invalid time/timeDeltas column.');
+  if (rawSampleTimeDeltasColumn !== undefined && sampleTimeColumn === null && sampleTimeDeltasColumn === null) {
+    throw new TypeError('Gecko samples table has an invalid timeDeltas column.');
   }
-  const sampleDelayColumn = integer(samples.schema.eventDelay);
-  if (sampleDelayColumn !== null && sampleDelayColumn < 0) {
+  const rawSampleDelayColumn = samples.schema.eventDelay;
+  const sampleDelayColumn = rawSampleDelayColumn === undefined
+    ? null
+    : integer(rawSampleDelayColumn);
+  if (rawSampleDelayColumn !== undefined && sampleDelayColumn === null) {
     throw new TypeError('Gecko samples table has an invalid eventDelay column.');
   }
   const frameLocationColumn = schemaColumn(frames.schema, 'location');
@@ -415,7 +426,7 @@ function analyzeGeckoThread(
   }
 
   const meta = profileMeta;
-  const sampledWindowMs = sampleTimeDeltasColumn !== null
+  const sampledWindowMs = sampleTimeColumn === null
     ? accumulatedSampleTime
     : sampleTimes.length > 1
       ? sampleTimes.reduce((maximum, time) => Math.max(maximum, time), -Infinity) -
