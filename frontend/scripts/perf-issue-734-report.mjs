@@ -1,0 +1,531 @@
+#!/usr/bin/env node
+/**
+ * Build a fail-closed analysis report for an issue #734 capture directory.
+ *
+ * The report validates isolation sidecars and raw artefact existence before it
+ * admits a capture. It compares workload structure before presenting any
+ * cross-browser timing distributions. It does not choose a faster browser or
+ * infer GC pause cost from sample counts, long tasks, or marker names.
+ *
+ * Usage (from frontend/):
+ *   npm run perf:issue-734:report -- --input "$OUT"
+ *   npm run perf:issue-734:report -- --input "$OUT" \
+ *     --node-baseline "$OUT/node-baseline.json"
+ *
+ * Outputs default to issue-734-analysis.json/.md inside the input directory.
+ *
+ * License: Public Domain (The Unlicense)
+ */
+import { readdir, readFile, stat, writeFile, mkdir } from 'node:fs/promises';
+import {
+  dirname,
+  isAbsolute,
+  join,
+  relative,
+  resolve,
+  sep,
+} from 'node:path';
+import {
+  analyzeChromiumTrace,
+  analyzeGeckoProfile,
+  compareWorkloadSummaries,
+  isChromiumTrace,
+  isGeckoProfile,
+  isJsonRecord,
+  summarizeNumbers,
+} from './perf-issue-734-analysis.ts';
+
+const SCENARIOS = ['keyboard-autorepeat', 'tree-expand-collapse'];
+const BROWSERS = ['chromium', 'firefox'];
+
+function parseArguments(args) {
+  let inputRoot = null;
+  let nodeBaselinePath = null;
+  let topN = 15;
+  let jsonOut = null;
+  let markdownOut = null;
+  for (let index = 0; index < args.length; index += 1) {
+    const value = args[index];
+    const next = args[index + 1];
+    if (value === '--input') {
+      if (next === undefined || next.startsWith('--')) throw new Error('--input requires a directory.');
+      inputRoot = resolve(next);
+      index += 1;
+    } else if (value === '--node-baseline') {
+      if (next === undefined || next.startsWith('--')) throw new Error('--node-baseline requires a file.');
+      nodeBaselinePath = resolve(next);
+      index += 1;
+    } else if (value === '--top') {
+      if (next === undefined || !/^[1-9][0-9]*$/u.test(next)) {
+        throw new Error('--top requires a positive integer.');
+      }
+      topN = Number(next);
+      if (!Number.isSafeInteger(topN)) throw new RangeError('--top exceeds the safe integer range.');
+      index += 1;
+    } else if (value === '--json-out') {
+      if (next === undefined || next.startsWith('--')) throw new Error('--json-out requires a file.');
+      jsonOut = resolve(next);
+      index += 1;
+    } else if (value === '--markdown-out') {
+      if (next === undefined || next.startsWith('--')) throw new Error('--markdown-out requires a file.');
+      markdownOut = resolve(next);
+      index += 1;
+    } else {
+      throw new Error(`Unknown option: ${value}`);
+    }
+  }
+  if (inputRoot === null) throw new Error('--input is required.');
+  jsonOut ??= join(inputRoot, 'issue-734-analysis.json');
+  markdownOut ??= join(inputRoot, 'issue-734-analysis.md');
+  if (jsonOut === markdownOut) throw new Error('--json-out and --markdown-out must be different files.');
+  return { inputRoot, nodeBaselinePath, topN, jsonOut, markdownOut };
+}
+
+async function walkFiles(directory) {
+  const entries = await readdir(directory, { withFileTypes: true });
+  const result = [];
+  for (const entry of entries) {
+    const path = join(directory, entry.name);
+    if (entry.isDirectory()) result.push(...await walkFiles(path));
+    else if (entry.isFile()) result.push(path);
+  }
+  return result;
+}
+
+function safeArtifactPath(root, sidecarPath, storedPath) {
+  if (typeof storedPath !== 'string' || storedPath.length === 0) {
+    throw new TypeError('sidecar does not contain an artefact path.');
+  }
+  const candidate = isAbsolute(storedPath)
+    ? resolve(storedPath)
+    : resolve(dirname(sidecarPath), storedPath);
+  const relativePath = relative(root, candidate);
+  if (
+    relativePath === '..' ||
+    relativePath.startsWith(`..${sep}`) ||
+    isAbsolute(relativePath)
+  ) {
+    throw new Error(`artefact path escapes the selected input directory: ${candidate}`);
+  }
+  return candidate;
+}
+
+function listNetworkPolicyFailures(sidecar) {
+  const failures = [];
+  if (!Array.isArray(sidecar.requests)) {
+    failures.push('sidecar request audit is missing');
+  } else {
+    for (const request of sidecar.requests) {
+      if (isJsonRecord(request) && request.disposition === 'refused') {
+        failures.push(`unexpected API request: ${String(request.method)} ${String(request.pathname)}`);
+      }
+    }
+  }
+  if (!Array.isArray(sidecar.externalReadsRefused)) {
+    failures.push('external-read audit is missing');
+  } else if (sidecar.externalReadsRefused.length > 0) {
+    failures.push(`${sidecar.externalReadsRefused.length} external HTTP request(s) were refused`);
+  }
+  if (!Array.isArray(sidecar.webSockets)) {
+    failures.push('WebSocket audit is missing');
+  } else if (sidecar.webSockets.some(socket =>
+    isJsonRecord(socket) && socket.disposition === 'blocked-external',
+  )) {
+    failures.push('one or more external WebSockets were blocked');
+  }
+  if (sidecar.realBackendRequests !== 0) {
+    failures.push('sidecar does not attest zero real-backend requests');
+  }
+  return failures;
+}
+
+function sidecarProblems(sidecar, expectedScenario) {
+  const problems = [];
+  if (sidecar.schemaVersion !== 3) {
+    problems.push(`sidecar schema ${String(sidecar.schemaVersion)} is not evidence-complete schema 3`);
+  }
+  if (sidecar.benchmark !== 'issue-734-browser-isolation') {
+    problems.push('sidecar benchmark identity is not issue-734-browser-isolation');
+  }
+  if (!BROWSERS.includes(sidecar.browser)) problems.push('unknown or missing browser discriminator');
+  if (!SCENARIOS.includes(sidecar.scenario)) problems.push('unknown or missing scenario discriminator');
+  if (sidecar.scenario !== expectedScenario) problems.push('scenario discriminator disagrees with file content');
+  if (typeof sidecar.browserVersion !== 'string' || sidecar.browserVersion.length === 0) {
+    problems.push('browser version is missing');
+  }
+  if (sidecar.auditInstalled !== true) problems.push('closed isolation policy was not confirmed installed');
+  if (sidecar.scenarioCompleted !== true) problems.push('scenario did not complete');
+  if (sidecar.valid !== true) {
+    problems.push(`sidecar.valid is not true (${String(sidecar.failure ?? 'no failure detail')})`);
+  }
+  if (sidecar.failure !== null) problems.push(`sidecar failure: ${String(sidecar.failure)}`);
+  if (sidecar.scenarioSummaryAvailable !== true || !isJsonRecord(sidecar.scenarioSummary)) {
+    problems.push('structured workload summary is missing from sidecar');
+  }
+  if (sidecar.isolationFailure !== null) {
+    problems.push(`isolation failure: ${String(sidecar.isolationFailure)}`);
+  }
+  if (sidecar.scenarioFailure !== null) {
+    problems.push(`scenario failure: ${String(sidecar.scenarioFailure)}`);
+  }
+  problems.push(...listNetworkPolicyFailures(sidecar));
+  return problems;
+}
+
+function artifactDetails(sidecar, sidecarPath) {
+  if (sidecar.browser === 'chromium') {
+    const trace = isJsonRecord(sidecar.trace) ? sidecar.trace : null;
+    return {
+      storedPath: trace?.path,
+      sidecarExists: trace?.exists === true,
+      sidecarBytes: typeof trace?.bytes === 'number' ? trace.bytes : null,
+      kind: 'chromium-trace',
+    };
+  }
+  if (sidecar.browser === 'firefox') {
+    const profile = isJsonRecord(sidecar.profile) ? sidecar.profile : null;
+    return {
+      storedPath: profile?.path,
+      sidecarExists: profile?.exists === true,
+      sidecarBytes: typeof profile?.bytes === 'number' ? profile.bytes : null,
+      kind: 'gecko-profile',
+    };
+  }
+  return { storedPath: null, sidecarExists: false, sidecarBytes: null, kind: 'unknown' };
+}
+
+async function analyzeCapture(inputRoot, sidecarPath, topN) {
+  let sidecar;
+  try {
+    sidecar = JSON.parse(await readFile(sidecarPath, 'utf8'));
+  } catch (error) {
+    return {
+      sidecarPath,
+      browser: null,
+      scenario: null,
+      status: 'invalid',
+      problems: [`could not read JSON sidecar: ${error instanceof Error ? error.message : String(error)}`],
+      analysis: null,
+      scenarioSummary: null,
+    };
+  }
+  if (!isJsonRecord(sidecar)) {
+    return {
+      sidecarPath,
+      browser: null,
+      scenario: null,
+      status: 'invalid',
+      problems: ['sidecar JSON is not an object'],
+      analysis: null,
+      scenarioSummary: null,
+    };
+  }
+
+  const artifact = artifactDetails(sidecar, sidecarPath);
+  const problems = sidecarProblems(sidecar, sidecar.scenario);
+  let artifactPath = null;
+  let artifactBytes = null;
+  let artifactExists = false;
+  let analysis = null;
+  let scenarioSummary = isJsonRecord(sidecar.scenarioSummary) ? sidecar.scenarioSummary : null;
+  try {
+    artifactPath = safeArtifactPath(inputRoot, sidecarPath, artifact.storedPath);
+    const fileInfo = await stat(artifactPath);
+    artifactExists = fileInfo.isFile();
+    artifactBytes = fileInfo.size;
+    if (!artifactExists || artifactBytes <= 0) {
+      problems.push('raw artefact is absent or empty');
+    }
+    if (artifact.sidecarExists !== true) problems.push('sidecar does not attest that the raw artefact was written');
+    if (artifact.sidecarBytes !== null && artifactBytes !== artifact.sidecarBytes) {
+      problems.push(`artefact size mismatch (sidecar ${artifact.sidecarBytes}, file ${artifactBytes})`);
+    }
+    const filenamePrefix = `${sidecar.scenario}-`;
+    if (!artifactPath.split(sep).at(-1)?.startsWith(filenamePrefix)) {
+      problems.push('raw artefact filename does not match the scenario');
+    }
+    if (artifactExists && artifactBytes > 0) {
+      const parsed = JSON.parse(await readFile(artifactPath, 'utf8'));
+      if (sidecar.browser === 'chromium') {
+        if (!isChromiumTrace(parsed)) throw new TypeError('raw Chromium artefact is not a traceEvents document');
+        analysis = analyzeChromiumTrace(parsed, sidecar.scenario, topN);
+        scenarioSummary ??= analysis.summary;
+      } else if (sidecar.browser === 'firefox') {
+        if (!isGeckoProfile(parsed)) throw new TypeError('raw Firefox artefact is not a Gecko profile');
+        analysis = analyzeGeckoProfile(parsed, topN);
+      }
+    }
+  } catch (error) {
+    problems.push(`raw artefact analysis failed: ${error instanceof Error ? error.message : String(error)}`);
+  }
+
+  const status = problems.length === 0 && analysis !== null && scenarioSummary !== null
+    ? 'valid'
+    : !artifactExists
+      ? 'incomplete'
+      : sidecar.valid !== true
+        ? 'invalid'
+        : analysis === null
+          ? 'analysis-error'
+          : 'incomplete';
+  return {
+    sidecarPath,
+    browser: sidecar.browser,
+    browserVersion: sidecar.browserVersion ?? null,
+    scenario: sidecar.scenario,
+    generatedAt: typeof sidecar.generatedAt === 'string' ? sidecar.generatedAt : null,
+    status,
+    problems: [...new Set(problems)],
+    artifactPath,
+    artifactBytes,
+    scenarioSummary,
+    analysis,
+  };
+}
+
+function compareNodeBaseline(baseline, captures) {
+  const reasons = [];
+  const structural = isJsonRecord(baseline?.structuralWitness) ? baseline.structuralWitness : null;
+  const graph = isJsonRecord(structural?.graph) ? structural.graph : null;
+  const checksum = typeof graph?.structuralChecksum === 'string' ? graph.structuralChecksum : null;
+  if (checksum === null) reasons.push('Node baseline has no graph structural checksum.');
+  const validCaptures = captures.filter(capture => capture.status === 'valid');
+  if (validCaptures.length === 0) reasons.push('No valid browser captures are available.');
+  for (const capture of validCaptures) {
+    const summary = capture.scenarioSummary;
+    if (!isJsonRecord(summary) || !isJsonRecord(summary.graphWitness)) {
+      reasons.push(`${capture.browser}/${capture.scenario}: workload graph witness is missing.`);
+      continue;
+    }
+    if (checksum !== null && summary.graphWitness.structuralChecksum !== checksum) {
+      reasons.push(`${capture.browser}/${capture.scenario}: graph checksum differs from the Node baseline.`);
+    }
+    if (capture.scenario === 'keyboard-autorepeat' && isJsonRecord(structural)) {
+      const expectedSteps = structural.navigationSteps;
+      const measured = Array.isArray(summary.measured) ? summary.measured : [];
+      for (const [index, sample] of measured.entries()) {
+        if (
+          !isJsonRecord(sample) ||
+          sample.navigationHandlerInvocationCount !== expectedSteps ||
+          JSON.stringify(sample.resultingCursorPathIndices) !==
+            JSON.stringify(structural.resultingCursorPathIndices)
+        ) {
+          reasons.push(`${capture.browser}: keyboard measured sample ${index + 1} differs from the Node command count or cursor path.`);
+        }
+      }
+    }
+    if (capture.scenario === 'tree-expand-collapse' && isJsonRecord(structural)) {
+      if (
+        structural.forkChildCount !== summary.forkChildCount ||
+        !isJsonRecord(structural.collapsed) ||
+        !isJsonRecord(structural.expanded) ||
+        !isJsonRecord(summary.collapsedWitness) ||
+        !isJsonRecord(summary.expandedWitness) ||
+        structural.collapsed.layoutChecksum !== summary.collapsedWitness.layoutChecksum ||
+        structural.expanded.layoutChecksum !== summary.expandedWitness.layoutChecksum
+      ) {
+        reasons.push(`${capture.browser}: tree fork/layout witnesses differ from the Node baseline.`);
+      }
+    }
+  }
+  return {
+    comparable: reasons.length === 0 && checksum !== null && validCaptures.length > 0,
+    graphStructuralChecksum: checksum,
+    browserCaptureCount: validCaptures.length,
+    reasons: [...new Set(reasons)],
+  };
+}
+
+function aggregatePhaseDistributions(captures) {
+  const grouped = new Map();
+  for (const capture of captures) {
+    if (capture.status !== 'valid' || !isJsonRecord(capture.analysis)) continue;
+    const distributions = isJsonRecord(capture.analysis.measuredPhaseMs)
+      ? capture.analysis.measuredPhaseMs
+      : {};
+    for (const [rawName, distribution] of Object.entries(distributions)) {
+      if (!isJsonRecord(distribution) || typeof distribution.median !== 'number') continue;
+      const phase = rawName.split(':').at(-1) ?? rawName;
+      const key = `${capture.scenario}|${capture.browser}|${phase}`;
+      const values = grouped.get(key) ?? [];
+      values.push(distribution.median);
+      grouped.set(key, values);
+    }
+  }
+  return [...grouped.entries()].map(([key, values]) => {
+    const [scenario, browser, phase] = key.split('|');
+    return { scenario, browser, phase, distributionMs: summarizeNumbers(values) };
+  }).sort((left, right) =>
+    String(left.scenario).localeCompare(String(right.scenario)) ||
+    String(left.browser).localeCompare(String(right.browser)) ||
+    String(left.phase).localeCompare(String(right.phase)),
+  );
+}
+
+function abbaOrder(captures, scenario) {
+  const sequence = captures
+    .filter(capture => capture.status === 'valid' && capture.scenario === scenario)
+    .slice()
+    .sort((left, right) => {
+      const leftTime = Date.parse(left.generatedAt ?? '') || 0;
+      const rightTime = Date.parse(right.generatedAt ?? '') || 0;
+      return leftTime - rightTime || left.sidecarPath.localeCompare(right.sidecarPath);
+    })
+    .map(capture => capture.browser);
+  const expected = ['chromium', 'firefox', 'firefox', 'chromium'];
+  let blocks = 0;
+  let index = 0;
+  while (index <= sequence.length - expected.length) {
+    if (expected.every((browser, offset) => sequence[index + offset] === browser)) {
+      blocks += 1;
+      index += expected.length;
+    } else {
+      index += 1;
+    }
+  }
+  return {
+    sequence,
+    completeAbbaBlocks: blocks,
+    twoBlockCampaignOrderPresent: blocks >= 2,
+    note: 'Order is evaluated on complete, sidecar-valid captures; the two-block threshold follows the #734 repeated ABBA protocol.',
+  };
+}
+
+function buildMarkdown(report) {
+  const lines = [
+    '# Issue #734 capture analysis',
+    '',
+    `Generated: ${report.generatedAt}`,
+    `Input: \`${report.inputRoot}\``,
+    '',
+    '## Capture admission',
+    '',
+    '| Browser | Scenario | Status | Artefact | Reason(s) |',
+    '| --- | --- | --- | --- | --- |',
+  ];
+  for (const capture of report.captures) {
+    const reasons = capture.problems.length > 0 ? capture.problems.join('; ') : '—';
+    lines.push(
+      `| ${capture.browser ?? 'unknown'} | ${capture.scenario ?? 'unknown'} | ${capture.status} | ${capture.artifactPath ? capture.artifactPath.split(sep).at(-1) : 'missing'} | ${reasons.replaceAll('|', '\\|')} |`,
+    );
+  }
+  lines.push('', '## Workload equivalence', '', '| Scenario | Comparable | Captures | Browsers | Reason(s) |', '| --- | --- | ---: | --- | --- |');
+  for (const comparison of report.workloadComparisons) {
+    lines.push(
+      `| ${comparison.scenario} | ${comparison.comparable ? 'yes' : 'no'} | ${comparison.captureCount} | ${comparison.browserNames.join(', ') || '—'} | ${comparison.reasons.join('; ') || '—'} |`,
+    );
+  }
+  lines.push('', '## Measured phase distributions', '');
+  if (report.phaseDistributions.length === 0) {
+    lines.push('No valid phase distributions were available.');
+  } else {
+    lines.push('| Scenario | Browser | Phase | n | Median (ms) | p90 (ms) |', '| --- | --- | --- | ---: | ---: | ---: |');
+    for (const item of report.phaseDistributions) {
+      lines.push(
+        `| ${item.scenario} | ${item.browser} | ${item.phase} | ${item.distributionMs.sampleCount} | ${item.distributionMs.median?.toFixed(3) ?? 'n/a'} | ${item.distributionMs.p90?.toFixed(3) ?? 'n/a'} |`,
+      );
+    }
+  }
+  lines.push('', '## Repeated ABBA order', '');
+  for (const item of report.abbaOrder) {
+    lines.push(
+      `- ${item.scenario}: ${item.sequence.join(' → ') || 'no valid captures'}; complete ABBA blocks: ${item.completeAbbaBlocks}; two-block campaign: ${item.twoBlockCampaignOrderPresent ? 'present' : 'not yet present'}.`,
+    );
+  }
+  lines.push('', '## Pure Node baseline', '');
+  if (report.nodeBaseline === null) {
+    lines.push('No Node baseline was supplied.');
+  } else {
+    lines.push(
+      `Comparable: **${report.nodeBaseline.comparable ? 'yes' : 'no'}**. Valid browser captures checked: ${report.nodeBaseline.browserCaptureCount}.`,
+    );
+    for (const reason of report.nodeBaseline.reasons) lines.push(`- ${reason}`);
+  }
+  lines.push('', '## Interpretation constraints', '');
+  for (const limitation of report.limitations) lines.push(`- ${limitation}`);
+  lines.push('');
+  return lines.join('\n');
+}
+
+async function main() {
+  const options = parseArguments(process.argv.slice(2));
+  const rootInfo = await stat(options.inputRoot);
+  if (!rootInfo.isDirectory()) throw new TypeError('--input must refer to a directory.');
+  const files = await walkFiles(options.inputRoot);
+  const sidecars = files.filter(path => path.endsWith('.isolation.json')).sort();
+  if (sidecars.length === 0) throw new Error('No *.isolation.json sidecars were found under --input.');
+
+  const captures = [];
+  for (const sidecarPath of sidecars) {
+    captures.push(await analyzeCapture(options.inputRoot, sidecarPath, options.topN));
+  }
+
+  const validSummaries = captures
+    .filter(capture => capture.status === 'valid' && isJsonRecord(capture.scenarioSummary))
+    .map(capture => ({
+      browser: capture.browser,
+      scenario: capture.scenario,
+      summary: capture.scenarioSummary,
+    }));
+  const workloadComparisons = SCENARIOS.map(scenario =>
+    compareWorkloadSummaries(validSummaries, scenario),
+  );
+  const phaseDistributions = aggregatePhaseDistributions(captures);
+  const abba = SCENARIOS.map(scenario => ({ scenario, ...abbaOrder(captures, scenario) }));
+
+  let nodeBaseline = null;
+  if (options.nodeBaselinePath !== null) {
+    const parsedBaseline = JSON.parse(await readFile(options.nodeBaselinePath, 'utf8'));
+    if (!isJsonRecord(parsedBaseline) || parsedBaseline.benchmark !== 'issue-734-keyboard-tree-node-baseline') {
+      throw new TypeError('Node baseline is not an issue-734-keyboard-tree-node-baseline JSON report.');
+    }
+    nodeBaseline = compareNodeBaseline(parsedBaseline, captures);
+    nodeBaseline.path = options.nodeBaselinePath;
+  }
+
+  const report = {
+    schemaVersion: 1,
+    benchmark: 'issue-734-capture-campaign-analysis',
+    generatedAt: new Date().toISOString(),
+    inputRoot: options.inputRoot,
+    captureCount: captures.length,
+    validCaptureCount: captures.filter(capture => capture.status === 'valid').length,
+    captures,
+    workloadComparisons,
+    phaseDistributions,
+    abbaOrder: abba,
+    nodeBaseline,
+    limitations: [
+      'Only captures with a schema-3 sidecar, valid isolation audit, completed scenario, structured summary, existing raw artefact, and successful parser validation are admitted.',
+      'A workload is cross-browser comparable only when both Chromium and Firefox are present and all admitted summaries agree on graph and workload witnesses.',
+      'Chromium PipelineReporter measures browser pipeline latency-to-present, not isolated CPU or paint time.',
+      'Gecko function costs are statistical sampler estimates (sample count multiplied by the configured interval), not exact function execution durations.',
+      'Gecko GC-like marker names are candidates only; marker counts are not GC pause durations unless a separately validated duration field is available.',
+      'Chromium LongTasks are not GC events. V8 CPU sample weights, Gecko stack samples, browser frame latency, and DOM/Vue measures are separate evidence surfaces.',
+      'This report never declares a browser faster. Interpretation requires the matching fixture, environment, phase windows, repeated distributions, and ADR-0009 review.',
+    ],
+  };
+
+  await mkdir(dirname(options.jsonOut), { recursive: true });
+  await writeFile(options.jsonOut, JSON.stringify(report, null, 2) + '\n', 'utf8');
+  await mkdir(dirname(options.markdownOut), { recursive: true });
+  await writeFile(options.markdownOut, buildMarkdown(report) + '\n', 'utf8');
+
+  console.log(
+    `[perf:#734:report] ${report.validCaptureCount}/${report.captureCount} captures admitted; ` +
+    `keyboard comparable=${workloadComparisons[0]?.comparable ?? false}; ` +
+    `tree comparable=${workloadComparisons[1]?.comparable ?? false}`,
+  );
+  for (const capture of captures) {
+    console.log(
+      `  ${capture.status.padEnd(12)} ${String(capture.browser ?? 'unknown').padEnd(8)} ${String(capture.scenario ?? 'unknown').padEnd(22)} ${capture.artifactPath ?? capture.sidecarPath}`,
+    );
+  }
+  console.log(`[perf:#734:report] wrote ${options.jsonOut}`);
+  console.log(`[perf:#734:report] wrote ${options.markdownOut}`);
+}
+
+main().catch(error => {
+  console.error(`[perf:#734:report] FAILED: ${error instanceof Error ? error.message : String(error)}`);
+  process.exitCode = 1;
+});
