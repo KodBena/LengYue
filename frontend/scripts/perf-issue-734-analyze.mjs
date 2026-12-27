@@ -708,13 +708,13 @@ function buildMarkdown(report) {
     '',
     '## Capture admission',
     '',
-    '| Browser | Scenario | Overall | Sidecar | SPA evidence | Native analysis | Artefact | Reason(s) |',
-    '| --- | --- | --- | --- | --- | --- | --- | --- |',
+    '| Browser | Mode | Scenario | Overall | Sidecar | SPA evidence | Native analysis | Artefact | Reason(s) |',
+    '| --- | --- | --- | --- | --- | --- | --- | --- | --- |',
   );
   for (const capture of report.captures) {
     const reasons = capture.problems.length > 0 ? capture.problems.join('; ') : '—';
     lines.push(
-      `| ${capture.browser ?? 'unknown'} | ${capture.scenario ?? 'unknown'} | ${capture.status} | ${capture.sidecarStatus ?? '—'} | ${capture.scenarioEvidenceStatus ?? '—'} | ${capture.nativeAnalysisStatus ?? '—'} | ${capture.artifactPath ? capture.artifactPath.split(sep).at(-1) : 'missing'} | ${reasons.replaceAll('|', '\\|')} |`,
+      `| ${capture.browser ?? 'unknown'} | ${capture.browserMode ?? 'unknown'} | ${capture.scenario ?? 'unknown'} | ${capture.status} | ${capture.sidecarStatus ?? '—'} | ${capture.scenarioEvidenceStatus ?? '—'} | ${capture.nativeAnalysisStatus ?? '—'} | ${capture.artifactPath ? capture.artifactPath.split(sep).at(-1) : 'missing'} | ${reasons.replaceAll('|', '\\|')} |`,
     );
   }
   lines.push('', '## Workload equivalence', '', '| Scenario | Comparable | Captures | Browsers | Reason(s) |', '| --- | --- | ---: | --- | --- |');
