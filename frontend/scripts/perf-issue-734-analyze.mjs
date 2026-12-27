@@ -202,6 +202,19 @@ function listNetworkPolicyFailures(sidecar) {
   return failures;
 }
 
+function describeFailure(value) {
+  if (typeof value === 'string') return value;
+  if (isJsonRecord(value)) {
+    const kind = typeof value.kind === 'string' ? value.kind : null;
+    const message = typeof value.message === 'string' ? value.message : null;
+    const errorName = typeof value.errorName === 'string' ? value.errorName : null;
+    const detail = [kind, message, errorName].filter(part => part !== null).join(': ');
+    return detail.length > 0 ? detail : JSON.stringify(value);
+  }
+  if (value === null || value === undefined) return 'no failure detail';
+  return String(value);
+}
+
 function sidecarProblems(sidecar) {
   const problems = [];
   if (![3, 4].includes(sidecar.schemaVersion)) {
@@ -230,17 +243,19 @@ function sidecarProblems(sidecar) {
   }
   if (sidecar.scenarioCompleted !== true) problems.push('scenario did not complete');
   if (sidecar.valid !== true) {
-    problems.push(`sidecar.valid is not true (${String(sidecar.failure ?? 'no failure detail')})`);
+    problems.push('sidecar.valid is not true (' + describeFailure(sidecar.failure) + ')');
   }
-  if (sidecar.failure !== null) problems.push(`sidecar failure: ${String(sidecar.failure)}`);
+  if (sidecar.failure !== null) {
+    problems.push('sidecar failure: ' + describeFailure(sidecar.failure));
+  }
   if (sidecar.scenarioSummaryAvailable !== true || !isJsonRecord(sidecar.scenarioSummary)) {
     problems.push('structured workload summary is missing from sidecar');
   }
   if (sidecar.isolationFailure !== null) {
-    problems.push(`isolation failure: ${String(sidecar.isolationFailure)}`);
+    problems.push('isolation failure: ' + describeFailure(sidecar.isolationFailure));
   }
   if (sidecar.scenarioFailure !== null) {
-    problems.push(`scenario failure: ${String(sidecar.scenarioFailure)}`);
+    problems.push('scenario failure: ' + describeFailure(sidecar.scenarioFailure));
   }
   problems.push(...listNetworkPolicyFailures(sidecar));
   return problems;
