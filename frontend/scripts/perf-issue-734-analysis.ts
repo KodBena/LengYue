@@ -783,7 +783,8 @@ function jsonEqual(left: unknown, right: unknown): boolean {
 
 function workloadSignature(summary: JsonRecord, scenario: WorkloadComparison['scenario']): JsonRecord | null {
   const graphWitness = isJsonRecord(summary.graphWitness) ? summary.graphWitness : null;
-  if (graphWitness === null) return null;
+  const graphChecksum = stringValue(graphWitness?.structuralChecksum);
+  if (graphWitness === null || graphChecksum === null || graphChecksum.length === 0) return null;
   if (scenario === 'keyboard-autorepeat') {
     const measured = asArray(summary.measured);
     if (measured === null || measured.length === 0 || summary.navigationWorkloadEquivalent !== true) {
@@ -792,14 +793,18 @@ function workloadSignature(summary: JsonRecord, scenario: WorkloadComparison['sc
     const signatures: JsonRecord[] = [];
     for (const sampleValue of measured) {
       if (!isJsonRecord(sampleValue)) return null;
-      const requiredNumbers = [
-        sampleValue.deliveredKeydownCount,
-        sampleValue.claimedKeydownCount,
-        sampleValue.navigationHandlerInvocationCount,
-        sampleValue.cursorTransitionCount,
-        sampleValue.actualNavigationSteps,
-      ];
-      if (requiredNumbers.some(value => integer(value) === null)) return null;
+      const delivered = integer(sampleValue.deliveredKeydownCount);
+      const claimed = integer(sampleValue.claimedKeydownCount);
+      const invocations = integer(sampleValue.navigationHandlerInvocationCount);
+      const transitions = integer(sampleValue.cursorTransitionCount);
+      const steps = integer(sampleValue.actualNavigationSteps);
+      const defaultPrevented = integer(sampleValue.browserDefaultPreventedCount);
+      if (
+        delivered === null || claimed === null || invocations === null ||
+        transitions === null || steps === null || defaultPrevented === null ||
+        claimed !== delivered || defaultPrevented !== claimed ||
+        invocations > claimed || transitions !== invocations || steps !== transitions
+      ) return null;
       const registryClaims = asArray(sampleValue.registryClaimedEventIndices);
       const navigationEvents = asArray(sampleValue.navigationEventIndices);
       const cursorPath = asArray(sampleValue.resultingCursorPathIndices);
@@ -807,29 +812,64 @@ function workloadSignature(summary: JsonRecord, scenario: WorkloadComparison['sc
       if (registryClaims === null || navigationEvents === null || cursorPath === null || processed === null) {
         return null;
       }
+      const allIndicesAreIntegers = [...registryClaims, ...navigationEvents, ...cursorPath, ...processed]
+        .every(value => integer(value) !== null);
+      const claimsAreOrdered = registryClaims.every((value, index) =>
+        (integer(value) ?? -1) >= 0 &&
+        (integer(value) ?? Number.MAX_SAFE_INTEGER) < delivered &&
+        (index === 0 || (integer(value) ?? -1) > (integer(registryClaims[index - 1]) ?? -1)),
+      );
+      const invocationsAreClaimedAndOrdered = navigationEvents.every((value, index) =>
+        registryClaims.includes(value) &&
+        (index === 0 || (integer(value) ?? -1) > (integer(navigationEvents[index - 1]) ?? -1)),
+      );
+      const expectedPath = Array.from({ length: steps + 1 }, (_unused, index) => index);
+      const expectedProcessed = Array.from({ length: steps }, (_unused, index) => index + 1);
+      if (
+        !allIndicesAreIntegers ||
+        !claimsAreOrdered ||
+        !invocationsAreClaimedAndOrdered ||
+        navigationEvents.length !== invocations ||
+        processed.length !== transitions ||
+        cursorPath.length !== steps + 1 ||
+        !jsonEqual(cursorPath, expectedPath) ||
+        !jsonEqual(processed, expectedProcessed)
+      ) return null;
       signatures.push({
-        deliveredKeydownCount: sampleValue.deliveredKeydownCount,
-        claimedKeydownCount: sampleValue.claimedKeydownCount,
+        deliveredKeydownCount: delivered,
+        claimedKeydownCount: claimed,
         registryClaimedEventIndices: registryClaims,
-        navigationHandlerInvocationCount: sampleValue.navigationHandlerInvocationCount,
+        browserDefaultPreventedCount: defaultPrevented,
+        navigationHandlerInvocationCount: invocations,
         navigationEventIndices: navigationEvents,
-        cursorTransitionCount: sampleValue.cursorTransitionCount,
-        actualNavigationSteps: sampleValue.actualNavigationSteps,
+        cursorTransitionCount: transitions,
+        actualNavigationSteps: steps,
         processedCursorIndices: processed,
         resultingCursorPathIndices: cursorPath,
       });
     }
     if (!signatures.every(signature => jsonEqual(signature, signatures[0]))) return null;
-    return { graphStructuralChecksum: graphWitness.structuralChecksum, samples: signatures };
+    return { graphStructuralChecksum: graphChecksum, samples: signatures };
   }
   const collapsed = isJsonRecord(summary.collapsedWitness) ? summary.collapsedWitness : null;
   const expanded = isJsonRecord(summary.expandedWitness) ? summary.expandedWitness : null;
   if (collapsed === null || expanded === null) return null;
   const forkChildCount = integer(summary.forkChildCount);
   const variationChildCount = integer(summary.variationChildCount);
-  if (forkChildCount === null || variationChildCount === null) return null;
+  const witnessIsComplete = (witness: JsonRecord): boolean =>
+    integer(witness.visibleNodeCount) !== null &&
+    integer(witness.visibleEdgeCount) !== null &&
+    typeof witness.layoutChecksum === 'string' &&
+    witness.layoutChecksum.length > 0;
+  if (
+    forkChildCount === null || variationChildCount === null ||
+    forkChildCount < 3 || variationChildCount !== forkChildCount - 1 ||
+    !witnessIsComplete(collapsed) || !witnessIsComplete(expanded) ||
+    integer(expanded.visibleNodeCount) === null ||
+    (integer(expanded.visibleNodeCount) ?? 0) <= (integer(collapsed.visibleNodeCount) ?? 0)
+  ) return null;
   return {
-    graphStructuralChecksum: graphWitness.structuralChecksum,
+    graphStructuralChecksum: graphChecksum,
     forkChildCount,
     variationChildCount,
     collapsedWitness: collapsed,
@@ -854,7 +894,11 @@ export function compareWorkloadSummaries(
       ? workloadSignature(item.summary, scenario)
       : null,
   }));
+  const browserNames = [...new Set(selected.map(item => item.browser))].sort();
   if (selected.length < 2) reasons.push('At least two evidence-bearing browser captures are required.');
+  if (!browserNames.includes('chromium') || !browserNames.includes('firefox')) {
+    reasons.push('Both Chromium and Firefox captures are required for a cross-browser comparison.');
+  }
   if (signatures.some(item => item.signature === null)) {
     reasons.push('One or more captures lack a complete, internally equivalent workload summary.');
   }
@@ -874,7 +918,7 @@ export function compareWorkloadSummaries(
     comparable: reasons.length === 0 && reference !== null,
     reasons: [...new Set(reasons)],
     captureCount: selected.length,
-    browserNames: [...new Set(selected.map(item => item.browser))].sort(),
+    browserNames,
     graphStructuralChecksum: checksum,
     referenceWorkload: reference,
   };
