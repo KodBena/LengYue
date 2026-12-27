@@ -220,6 +220,36 @@ describe('Issue #734 Gecko raw-profile analysis', () => {
     });
   });
 
+  it('uses the sampled leaf frame category to expose GC/CC execution samples', () => {
+    const profile = geckoProfile();
+    const thread = profile.threads[0];
+    if (!thread) throw new Error('test profile has no thread');
+    Object.assign(profile.meta, {
+      categories: [
+        { name: 'JavaScript', subcategories: ['Other'] },
+        { name: 'GC / CC', subcategories: ['Minor GC', 'Major GC (Mark)'] },
+      ],
+    });
+    Object.assign(thread.frameTable, {
+      schema: { location: 0, category: 1, subcategory: 2 },
+      data: [
+        [0, 0, 0],
+        [1, 1, 1],
+      ],
+    });
+
+    const analysis = analyzeGeckoProfile(profile);
+    expect(analysis.threads[0]?.categorySamplesAvailable).toBe(true);
+    expect(analysis.threads[0]?.categorySamples).toContainEqual({
+      category: 'GC / CC',
+      subcategory: 'Major GC (Mark)',
+      samples: 2,
+      estimatedSampledMs: 2,
+    });
+    expect(analysis.gcCategorySampleCount).toBe(2);
+    expect(analysis.gcCategoryEstimatedSampledMs).toBe(2);
+  });
+
   it('refuses a sample that references an absent stack entry', () => {
     const profile = geckoProfile();
     profile.threads[0]!.samples.data[0]![0] = 999;
