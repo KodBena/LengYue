@@ -309,7 +309,6 @@ describe('Issue #734 Gecko raw-profile analysis', () => {
     expect(() => analyzeGeckoProfile(badTimeProfile)).toThrow('invalid timestamp');
   });
 
-  it('refuses a sample that references an absent stack entry', () => {
   it('identifies the exact schema field and row when a sample row is short', () => {
     const profile = geckoProfile();
     const firstThread = profile.threads[0];
@@ -322,7 +321,7 @@ describe('Issue #734 Gecko raw-profile analysis', () => {
     );
   });
 
-
+  it('refuses a sample that references an absent stack entry', () => {
     const profile = geckoProfile();
     const thread = profile.threads[0];
     const sampleRow = thread?.samples.data[0];
