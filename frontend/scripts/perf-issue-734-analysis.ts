@@ -1104,9 +1104,10 @@ export function analyzeChromiumTrace(
   for (const value of events) {
     if (
       isJsonRecord(value) &&
-      collectorNames.includes(value.name as typeof collectorNames[number]) &&
+      collectorNames.some(name => value.name === name) &&
       typeof value.cat === 'string' &&
-      value.cat.includes('v8')
+      (value.cat.includes('v8') ||
+        (value.name === 'GCEvent' && value.cat.includes('devtools.timeline')))
     ) {
       collectorPids.add(integer(value.pid));
     }
