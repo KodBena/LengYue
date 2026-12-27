@@ -13,6 +13,7 @@
  * stop the campaign. Pass --fail-fast for targeted diagnosis.
  *
  * Run from frontend/:
+ *   npm run perf:issue-734:capture
  *   npm run perf:issue-734:capture -- --out .benchmarks/issue-734/run-01
  *   npm run perf:issue-734:capture -- --connect http://localhost:9222
  *
@@ -302,6 +303,7 @@ for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) {
   });
 }
 
+/** @returns {import('./perf-issue-734-campaign-policy.ts').CampaignTaskOutcome} */
 async function runChildTask(manifest, manifestPath, outputRoot, taskSpec) {
   const sequence = manifest.tasks.length + 1;
   const id = String(sequence).padStart(3, '0') + '-' + taskSpec.id;
@@ -531,6 +533,7 @@ async function main() {
   process.stdout.write('[perf:#734:capture] workloads=' + scenarios.join(', ') +
     '; ABBA blocks per workload=' + options.blocks + '; expected tasks=' + expectedTaskCount + '\n');
 
+  /** @type {import('./perf-issue-734-campaign-policy.ts').CampaignTaskOutcome[]} */
   const taskOutcomes = [];
   const failurePolicy = options.failFast ? 'fail-fast' : 'continue';
   async function runCampaignTask(taskSpec) {
