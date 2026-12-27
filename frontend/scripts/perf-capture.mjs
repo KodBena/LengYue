@@ -60,12 +60,14 @@ import {
 } from './perf-browser-api.ts';
 import { mkdir, writeFile, readFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
+import { decodeChromiumBrowserIdentity } from '../src/composables/perf/browserProvenance.ts';
+import { currentCaptureHostIdentity } from './perf-capture-host.mjs';
 
 // ── arg parsing (minimal; fail loud on the obvious mistakes) ──────────────────
 const argv = process.argv.slice(2);
 const scenario = argv[0];
 if (!scenario || scenario.startsWith('--')) {
-  console.error('usage: node scripts/perf-capture.mjs <scenario> [--url U] [--out DIR] [--visits N] [--model SUBSTR] [--proxy-url WS] [--adapt] [--sgf FILE] [--popover-target T] [--api-origin URL] [--headed] [--connect CDP_URL] [--wait-engine-ms N]');
+  console.error('usage: node scripts/perf-capture.mjs <scenario> [--url U] [--out DIR] [--visits N] [--model SUBSTR] [--proxy-url WS] [--adapt] [--sgf FILE] [--popover-target T] [--api-origin URL] [--headed] [--connect CDP_URL] [--executable PATH] [--wait-engine-ms N]');
   process.exit(2);
 }
 function flag(name, fallback) {
@@ -80,6 +82,21 @@ const headed = argv.includes('--headed');
 // in a real desktop/X11 session — the faithful "what the user observes"
 // rendering path (real compositor + vsync + paint), vs the headless default.
 const connectUrl = flag('connect', undefined);
+const executableArgument = flag('executable', undefined);
+const executableEnvironment = process.env.CHROMIUM_EXECUTABLE;
+if (connectUrl !== undefined && (executableArgument !== undefined || executableEnvironment !== undefined)) {
+  throw new TypeError('--executable/CHROMIUM_EXECUTABLE cannot be combined with --connect; the connected browser owns its binary.');
+}
+const chromiumExecutablePath = resolve(executableArgument ?? executableEnvironment ?? '/usr/bin/chromium');
+const chromiumExecutableSource = executableArgument !== undefined
+  ? 'explicit-cli'
+  : executableEnvironment !== undefined
+    ? 'explicit-environment'
+    : 'default-system';
+const chromiumExecutableProvenance = connectUrl !== undefined
+  ? { kind: 'cdp-attached', path: null }
+  : { kind: 'launched', path: chromiumExecutablePath, source: chromiumExecutableSource };
+const captureHost = currentCaptureHostIdentity();
 const frontendRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const viteEnvironment = loadEnv('development', frontendRoot, '');
 const apiBaseUrl = flag(
@@ -154,6 +171,8 @@ console.log(`[perf-capture] scenario=${scenario} url=${url} out=${outPath} ${con
 // pre-existing contexts are deliberately outside this driver's capability.
 let browser;
 let browserVersion = null;
+let browserIdentity = null;
+let browserIdentityFailure = null;
 let benchmarkSession = null;
 let issue734ApiAudit = null;
 let issue734AuditWritten = false;
@@ -183,11 +202,14 @@ async function writeIssue734IsolationAudit() {
     issue734ScenarioSummary !== null;
   await mkdir(outDir, { recursive: true });
   await writeFile(auditPath, JSON.stringify({
-    schemaVersion: 3,
+    schemaVersion: 4,
     benchmark: 'issue-734-browser-isolation',
     generatedAt: new Date().toISOString(),
     browser: 'chromium',
     browserVersion,
+    browserIdentity,
+    browserIdentityFailure,
+    captureHost,
     scenario: issue734ScenarioName,
     apiOrigin: issue734ApiAudit?.apiOrigin ?? null,
     appOrigin: issue734ApiAudit?.appOrigin ?? null,
@@ -220,8 +242,30 @@ async function writeIssue734IsolationAudit() {
 try {
   browser = connectUrl
     ? await chromium.connectOverCDP(connectUrl)
-    : await chromium.launch({ executablePath: '/usr/bin/chromium', headless: !headed });
+    : await chromium.launch({ executablePath: chromiumExecutablePath, headless: !headed });
   browserVersion = browser.version();
+  try {
+    const browserCdp = await browser.newBrowserCDPSession();
+    try {
+      const versionInfo = await browserCdp.send('Browser.getVersion');
+      const decoded = decodeChromiumBrowserIdentity(versionInfo, chromiumExecutableProvenance);
+      if (decoded.kind === 'admitted') {
+        browserIdentity = decoded.identity;
+      } else {
+        browserIdentityFailure = decoded.reason;
+      }
+    } finally {
+      await browserCdp.detach();
+    }
+  } catch (error) {
+    browserIdentityFailure = 'could not establish browser identity through CDP: ' + errorToMessage(error);
+  }
+  if (browserIdentity !== null) {
+    console.log('[perf-capture] browser identity=' + browserIdentity.product.rawProduct +
+      '; executable=' + (browserIdentity.executable.path ?? 'attached binary path unknown'));
+  } else {
+    console.warn('[perf-capture] browser product attribution unavailable: ' + browserIdentityFailure);
+  }
   benchmarkSession = await createOwnedBenchmarkBrowserSession(browser);
   const context = benchmarkSession.context;
   if (issue734Scenario) {

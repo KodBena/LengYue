@@ -21,5 +21,5 @@ export function currentCaptureHostIdentity() {
     platform: hostPlatform,
     kernelRelease,
     architecture,
-  } as const;
+  };
 }

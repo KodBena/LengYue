@@ -17,6 +17,8 @@ import { firefox } from 'playwright-core';
 import { loadEnv } from 'vite';
 import { mkdir, readFile, stat, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
+import { decodeFirefoxBrowserIdentity } from '../src/composables/perf/browserProvenance.ts';
+import { currentCaptureHostIdentity } from './perf-capture-host.mjs';
 import { fileURLToPath } from 'node:url';
 import { errorToMessage } from '../src/lib/error-message.ts';
 import {
@@ -61,7 +63,14 @@ const url = flag('url', 'http://localhost:5173');
 const frontendRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const viteEnvironment = loadEnv('development', frontendRoot, '');
 const apiBaseUrl = flag('api-origin', viteEnvironment.VITE_API_BASE_URL ?? 'http://localhost:8764');
-const executablePath = flag('executable', process.env.FIREFOX_EXECUTABLE);
+const executableArgument = flag('executable', undefined);
+const executableEnvironment = process.env.FIREFOX_EXECUTABLE;
+const executablePath = executableArgument ?? executableEnvironment;
+const resolvedExecutablePath = resolve(executablePath ?? firefox.executablePath());
+const firefoxExecutableProvenance = executablePath === undefined
+  ? { kind: 'playwright-managed', path: resolvedExecutablePath }
+  : { kind: 'explicit-path', path: resolvedExecutablePath };
+const captureHost = currentCaptureHostIdentity();
 const outDir = resolve(flag('out', join(frontendRoot, '.benchmarks', 'firefox_profiles')));
 const cfg = {};
 for (const [option, property] of [
@@ -86,6 +95,8 @@ let benchmarkSession;
 let page;
 let audit = null;
 let browserVersion = null;
+let browserIdentity = null;
+let browserIdentityFailure = null;
 let scenarioSummary = null;
 let scenarioCompleted = false;
 let scenarioFailure = null;
@@ -128,11 +139,14 @@ async function writeAudit() {
     scenarioSummary !== null;
   await mkdir(dirname(auditPath), { recursive: true });
   await writeFile(auditPath, JSON.stringify({
-    schemaVersion: 3,
+    schemaVersion: 4,
     benchmark: 'issue-734-browser-isolation',
     generatedAt: new Date().toISOString(),
     browser: 'firefox',
     browserVersion,
+    browserIdentity,
+    browserIdentityFailure,
+    captureHost,
     scenario,
     apiOrigin: audit?.apiOrigin ?? null,
     appOrigin: audit?.appOrigin ?? null,
@@ -175,10 +189,22 @@ try {
   const launchOptions = {
     headless: false,
     env: profilerEnvironment,
-    ...(executablePath === undefined ? {} : { executablePath }),
+    ...(executablePath === undefined ? {} : { executablePath: resolvedExecutablePath }),
   };
   browser = await firefox.launch(launchOptions);
   browserVersion = browser.version();
+  const identity = decodeFirefoxBrowserIdentity(browserVersion, firefoxExecutableProvenance);
+  if (identity.kind === 'admitted') {
+    browserIdentity = identity.identity;
+  } else {
+    browserIdentityFailure = identity.reason;
+  }
+  if (browserIdentity !== null) {
+    console.log('[perf:#734:firefox] browser identity=Firefox/' + browserIdentity.version +
+      '; executable=' + browserIdentity.executable.path);
+  } else {
+    console.warn('[perf:#734:firefox] browser product attribution unavailable: ' + browserIdentityFailure);
+  }
   benchmarkSession = await createOwnedBenchmarkBrowserSession(browser);
   const context = benchmarkSession.context;
   audit = await installIssue734BrowserIsolation(context, url, apiBaseUrl);
