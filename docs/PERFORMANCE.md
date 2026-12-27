@@ -883,15 +883,14 @@ drivers and the pure Node baseline are implementation details, not separate
 manual steps.
 
 ~~~sh
-OUT=".benchmarks/issue-734/run-$(date -u +%Y%m%dT%H%M%SZ)"
+# One command creates a timestamped directory and captures the full 17-task campaign.
+npm run perf:issue-734:capture
 
-# Optional: launch Chromium with --remote-debugging-port=9222 first.
-npm run perf:issue-734:capture -- --out "$OUT" --connect http://localhost:9222
+# Use --headed when reproducing visible, compositor/vsync-sensitive behaviour.
+# npm run perf:issue-734:capture -- --headed
 
-# Without a live Chromium window, omit --connect; the producer launches it.
-# npm run perf:issue-734:capture -- --out "$OUT"
-
-npm run perf:issue-734:analyze -- --input "$OUT"
+# Optional: attach Chromium to a live CDP browser instead of launching it.
+# npm run perf:issue-734:capture -- --connect http://localhost:9222
 ~~~
 
 The producer performs preflight checks, then creates the pure Node navigation
@@ -918,9 +917,16 @@ ABBA blocks, but cannot reduce it below two. --headed and --connect control
 the Chromium presentation mode; --connect attaches to a browser the
 maintainer launched and does not change or close its pre-existing contexts.
 
-The producer stops at the first preflight or capture failure. It does not
-discard earlier output or continue with a campaign whose ordering/evidence
-has been interrupted. Its output directory contains:
+The producer stops on a failed preflight or a campaign-infrastructure
+failure, because it cannot safely launch a meaningful matrix without the
+required environment or preserve its diagnostic ledger. By default, however,
+an individual child-task failure does **not** prevent independent tasks from
+running: the producer records the failure, continues the remaining tasks in
+the prescribed order, and attempts the complete 17-task matrix. The campaign
+remains failed and inadmissible if any task fails; collecting the remaining
+arms does not turn a partial result into a successful comparison. Use
+`--fail-fast` only for targeted diagnosis when stopping at the first failed
+child is preferable. Its output directory contains:
 
 - campaign-manifest.json: configuration, expected task count, ordered task
   ledger, process exit statuses, and failure information;
@@ -933,13 +939,14 @@ has been interrupted. Its output directory contains:
 The child processes' stdout and stderr are also forwarded live to the terminal. The producer's own
 transcript is retained in logs/producer.stdout.log and logs/producer.stderr.log.
 The output directory must not already exist; the producer refuses to mix a new
-campaign with old captures. A failed campaign exits non-zero, writes its
-failure into the manifest, and preserves every diagnostic artefact already
-created. Run the analyser on that directory even after a producer failure to
-obtain a partial report that makes the incomplete campaign explicit. The
-analyser exits non-zero when the campaign, any capture, workload equivalence,
-ABBA sequence, or Node-baseline comparison fails the evidence gate; it writes
-the JSON/Markdown report and diagnostic reasons before returning that status.
+campaign with old captures. A campaign with one or more failed child tasks exits non-zero after
+attempting the remaining independent tasks. The manifest contains the ordered
+outcome for every attempted task and the structured failure reason for each
+failed task. A preflight, interruption, or diagnostic-storage failure also
+exits non-zero and retains the partial ledger and logs. Run the analyser on the
+directory to obtain the report; it still rejects the campaign unless all 17
+tasks succeeded and every independent evidence gate passes. It writes the
+JSON/Markdown report and diagnostic reasons before returning that status.
 
 The analyser discovers the campaign manifest and Node baseline automatically.
 It scans all isolation sidecars, validates the sidecar-to-raw-artefact
@@ -968,6 +975,13 @@ screen calibration, and collapsed/expanded node-edge-layout witnesses. A
 workload mismatch suppresses cross-browser phase aggregation; it is not
 averaged away. The analyser also checks for two complete ABBA blocks for
 each scenario based on sidecar completion timestamps.
+
+The complete producer is the only command needed for an ordinary campaign.
+Its output directory is timestamped automatically and printed at startup.
+Individual drivers remain available for focused smoke tests and diagnostics:
+`npm run perf:capture -- <scenario>` for Chromium and
+`npm run perf:capture:firefox -- <scenario>` for Firefox. Those one-arm runs
+are diagnostic inputs, not replacements for the complete ABBA campaign.
 
 The report retains per-capture detail: Chromium PipelineReporter frame
 latency, Blink LongTasks, Vue render/patch marks, V8 CPU samples,
