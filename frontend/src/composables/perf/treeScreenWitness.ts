@@ -8,10 +8,10 @@
  * License: Public Domain (The Unlicense)
  */
 import type { BoardState, NodeId } from '../../types';
+import { Issue734ScenarioError } from './issue734Failure';
 import { computeLayout } from '../../engine/tree';
 import {
   checksumTreeLayout,
-  getTreeLayoutWitness,
   treeGridPointFromScreen,
   type TreeLayoutWitness,
   type TreeScreenCalibration,
