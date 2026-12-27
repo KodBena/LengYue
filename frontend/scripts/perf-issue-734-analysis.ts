@@ -1067,7 +1067,8 @@ export function analyzeChromiumTrace(
   const memoryGroups = new Map<string, { readonly pid: number | null; readonly samples: typeof memorySamples }>();
   for (const sample of memorySamples) {
     const key = sample.pid === null ? 'unknown' : String(sample.pid);
-    const group = memoryGroups.get(key) ?? { pid: sample.pid, samples: [] };
+    const group: { readonly pid: number | null; readonly samples: typeof memorySamples } =
+      memoryGroups.get(key) ?? { pid: sample.pid, samples: [] };
     group.samples.push(sample);
     memoryGroups.set(key, group);
   }
