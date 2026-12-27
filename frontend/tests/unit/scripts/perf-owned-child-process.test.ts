@@ -19,8 +19,8 @@ const firefoxUrl = new URL('../../../scripts/perf-capture-firefox.mjs', import.m
 const ownedProcessUrl = new URL('../../../scripts/perf-owned-child-process.ts', import.meta.url);
 
 describe('Issue #734 command process boundaries', () => {
-  it.each([analysisUrl, analyzerUrl, captureUrl, chromiumUrl, firefoxUrl, ownedProcessUrl])(
-    'keeps %s syntactically valid before runtime',
+  it.each([analyzerUrl, captureUrl, chromiumUrl, firefoxUrl])(
+    'keeps JavaScript entry point %s syntactically valid before runtime',
     scriptUrl => {
       const scriptPath = fileURLToPath(scriptUrl);
       const result = spawnSync(process.execPath, ['--check', scriptPath], { encoding: 'utf8' });
@@ -30,7 +30,7 @@ describe('Issue #734 command process boundaries', () => {
   );
 
   it.each([analysisUrl, ownedProcessUrl])(
-    'loads %s as an ES module under the minimum supported Node runtime',
+    'loads TypeScript module %s as an ES module under the minimum supported Node runtime',
     moduleUrl => {
       const result = spawnSync(
         process.execPath,
