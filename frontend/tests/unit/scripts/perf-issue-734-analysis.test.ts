@@ -175,8 +175,10 @@ function geckoV32Profile() {
     categories: [
       { name: 'JavaScript', subcategories: ['Other'] },
       { name: 'Other', subcategories: ['Other'] },
-      { name: 'GC / CC', subcategories: ['Minor GC', 'Major GC'] },
+      { name: 'Network', subcategories: ['Other'] },
       { name: 'DOM', subcategories: ['Other'] },
+      { name: 'Profiler', subcategories: ['Other'] },
+      { name: 'GC / CC', subcategories: ['Minor GC', 'Major GC'] },
     ],
   });
   const thread = profile.threads[0];
@@ -208,11 +210,11 @@ function geckoV32Profile() {
         name: 'scenario:keyboard-autorepeat:sample-1:end',
         entryType: 'mark',
       }],
-      [3, 12.4, 0, 0, 2, { type: 'tracing', category: 'GC' }],
-      [10, 13, 0, 2, 2, { type: 'CC' }],
+      [3, 12.4, 0, 0, 5, { type: 'tracing', category: 'GC' }],
+      [10, 13, 0, 2, 5, { type: 'CC' }],
       // For phase 3, startTime is only a placeholder; endTime is authoritative.
-      [10, 0, 14.4, 3, 2, { type: 'CC' }],
-      [8, 15, 15.25, 1, 2, { type: 'GCSlice' }],
+      [10, 0, 14.4, 3, 5, { type: 'CC' }],
+      [8, 15, 15.25, 1, 5, { type: 'GCSlice' }],
       // The captured profile has rows with the trailing optional payload cell absent.
       [11, 16, 16.01, 1, 1],
       // Awake markers also exercise phase-specific endpoint interpretation.
