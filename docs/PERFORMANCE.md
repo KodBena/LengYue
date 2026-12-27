@@ -805,12 +805,15 @@ Those checks complement this benchmark. They do not replace the real-browser
 scenario capture, just as capture normalization in [#308](https://github.com/KodBena/LengYue/issues/308)
 does not itself perform an end-to-end run.
 
-## Firefox native profile capture
+## Firefox native profile capture (standalone diagnostics)
 
 Firefox uses the same #734 scenario implementation and closed API policy as
 Chromium. It does not use CDP; instead, the runner starts Gecko's native
 profiler at process startup and asks it to write the raw profile JSON to a
-local file at process shutdown.
+local file at process shutdown. The standalone commands below are for focused
+single-browser smoke diagnostics. For a comparable campaign, use the unified
+`perf:issue-734:capture` producer, which captures both workloads and both
+browser families in the prescribed ABBA order.
 
 Install the Playwright Firefox build once, from `frontend/`:
 
@@ -830,14 +833,15 @@ npm run perf:capture:firefox -- tree-expand-collapse \
   --out "$OUT/firefox"
 ~~~
 
-The script launches a separate Playwright-managed Firefox process with a
-fresh, non-persistent BrowserContext, a 1280×720 viewport, device scale factor
-1, blocked service workers, cleared storage, and the same closed API stubs
-described above. It does not reuse the user's Firefox profile or connect to a
-real backend. Set `FIREFOX_EXECUTABLE` or pass `--executable PATH` to select
-a system Firefox binary instead of the Playwright-managed build. The API
-origin can be overridden with `--api-origin URL`, which must match the
-`VITE_API_BASE_URL` used by the dev server.
+The standalone driver launches a separate Playwright-managed Firefox
+process with a fresh, non-persistent BrowserContext, a 1280×720 viewport,
+device scale factor 1, blocked service workers, cleared storage, and the same
+closed API stubs described above. It does not reuse the user's Firefox profile
+or connect to a real backend. It is headed by default; pass `--headless` for
+a headless smoke run. Set `FIREFOX_EXECUTABLE` or pass `--executable PATH`
+to select a system Firefox binary instead of the Playwright-managed build.
+The API origin can be overridden with `--api-origin URL`, which must match
+the `VITE_API_BASE_URL` used by the dev server.
 
 The driver supplies `MOZ_PROFILER_STARTUP=1` and an absolute
 `MOZ_PROFILER_SHUTDOWN=<profile-path>` in the Firefox process environment.
