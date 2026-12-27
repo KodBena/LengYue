@@ -962,7 +962,7 @@ There is no standalone Gecko-parser step and no separately supplied
 --node-baseline argument.
 
 **Admission is fail-closed.** A browser capture is admitted only when its
-schema-3 sidecar identifies the expected browser and scenario, attests to
+schema-3 or schema-4 sidecar identifies the expected browser and scenario, attests to
 the isolated synthetic-identity and closed-network audit, records scenario
 completion and a structured workload summary, records no refused API route,
 external HTTP request, or non-app WebSocket, and names an existing non-empty
