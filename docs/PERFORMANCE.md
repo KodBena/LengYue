@@ -891,16 +891,19 @@ npm run perf:issue-734:gecko -- "$OUT"/firefox/*.profile.json \
 The Gecko analyzer follows the raw, de-duplicated Gecko profile tables:
 `samples`, `stackTable`, `frameTable`, `markers`, and `stringTable`.
 It accepts either absolute sample `time` values or the alternative
-`timeDeltas` column; `eventDelay` and frame category/subcategory columns are
-optional. It reports per-process/per-thread top self and inclusive stacks,
-sample counts, sample-weighted time estimates (explicit deltas when available,
-otherwise the profile sampling interval), event-delay distributions when
-present, User Timing markers/measures, leaf-frame category samples, and marker
-names that look like GC events. It does not flatten parent and content
-processes into one call tree. Sample-weighted stack/category times are
-statistical estimates, not exact function wall-clock or pause durations.
-GC/CC category samples and GC-like marker names are separate evidence classes;
-neither is a complete GC pause-duration measure. Gecko profile structure is
+`timeDeltas` column; `timeDeltas` reconstruct timestamps only. The profile's
+configured sampling interval supplies the nominal time weight for each
+sample. `eventDelay` and frame category/subcategory columns are optional. It
+reports per-process/per-thread top self and inclusive stacks, sample counts,
+interval-weighted time estimates, event-delay distributions when present,
+User Timing markers/measures, leaf-frame category samples, and marker names
+that look like GC events. It does not flatten parent and content processes
+into one call tree. Sample-weighted stack/category times are statistical
+estimates, not exact function wall-clock or pause durations. GC/CC category
+samples, GC-like marker-name candidates, and explicit paired GC/CC
+tracing-marker intervals are separate evidence classes. Category samples are
+not complete pause-duration measures; marker intervals report only recorded
+paired endpoints and can omit unobserved pauses. Gecko profile structure is
 versioned; the analyzer validates the tables and optional columns it consumes
 rather than claiming to understand every field in every future profile
 version. See the [Gecko profile
