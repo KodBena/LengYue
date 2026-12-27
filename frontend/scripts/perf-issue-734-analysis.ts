@@ -37,6 +37,7 @@ export interface TimedAutorepeatSampleEvidence {
   readonly coalescingRatio: number;
   readonly interArrivalMs: CompactDistribution;
   readonly dispatchDurationMs: CompactDistribution;
+  readonly scheduleLatenessMs: CompactDistribution | null;
 }
 
 export interface SyntheticTimedAutorepeatEvidence {
@@ -58,6 +59,7 @@ export interface SyntheticTimedAutorepeatEvidence {
   readonly coalescingRatio: Distribution;
   readonly interArrivalMedianMs: Distribution;
   readonly dispatchDurationMedianMs: Distribution;
+  readonly scheduleLatenessMedianMs: Distribution | null;
 }
 
 export type TimedAutorepeatEvidenceResult =
@@ -1472,6 +1474,10 @@ export function decodeTimedAutorepeatEvidence(
         sampleValue.dispatchDurationMs,
         expectedDeliveryCount,
       );
+      const scheduleLateness = sampleValue.scheduleLatenessMs === undefined ||
+        sampleValue.scheduleLatenessMs === null
+        ? null
+        : compactDistribution(sampleValue.scheduleLatenessMs, expectedDeliveryCount);
       const sampleValid =
         delivered !== null && delivered === expectedDeliveryCount &&
         claimed !== null && claimed === delivered &&
@@ -1499,6 +1505,8 @@ export function decodeTimedAutorepeatEvidence(
           Array.from({ length: Math.max(0, transitions) }, (_unused, index) => index + 1),
         ) &&
         interArrival !== null && dispatchDuration !== null &&
+        (sampleValue.scheduleLatenessMs === undefined ||
+          sampleValue.scheduleLatenessMs === null || scheduleLateness !== null) &&
         finiteNumber(sampleValue.elapsedMs) !== null &&
         (sampleValue.initialDelayObservedMs === null ||
           (finiteNumber(sampleValue.initialDelayObservedMs) !== null &&
@@ -1520,6 +1528,7 @@ export function decodeTimedAutorepeatEvidence(
         coalescingRatio: coalescingRatio!,
         interArrivalMs: interArrival!,
         dispatchDurationMs: dispatchDuration!,
+        scheduleLatenessMs: scheduleLateness,
       });
     }
   }
@@ -1529,6 +1538,9 @@ export function decodeTimedAutorepeatEvidence(
   }
   if (reasons.length > 0) return { kind: 'rejected', reasons: [...new Set(reasons)] };
 
+  const scheduleLatenessMedians = samples
+    .map(sample => sample.scheduleLatenessMs?.median)
+    .filter((median): median is number => median !== undefined);
   return {
     kind: 'admitted',
     evidence: {
@@ -1550,6 +1562,9 @@ export function decodeTimedAutorepeatEvidence(
       coalescingRatio: summarizeNumbers(samples.map(sample => sample.coalescingRatio)),
       interArrivalMedianMs: summarizeNumbers(samples.map(sample => sample.interArrivalMs.median)),
       dispatchDurationMedianMs: summarizeNumbers(samples.map(sample => sample.dispatchDurationMs.median)),
+      scheduleLatenessMedianMs: scheduleLatenessMedians.length > 0
+        ? summarizeNumbers(scheduleLatenessMedians)
+        : null,
     },
   };
 }

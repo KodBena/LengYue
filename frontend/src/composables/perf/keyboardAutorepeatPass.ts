@@ -43,6 +43,7 @@ export interface KeyboardSample {
   readonly handlerToCursorUpdateMs: NumericSummary;
   readonly dispatchDurationMs: NumericSummary;
   readonly interArrivalMs: NumericSummary;
+  readonly scheduleLatenessMs: NumericSummary;
   readonly initialDelayObservedMs: number | null;
 }
 
@@ -69,6 +70,7 @@ export async function runKeyboardPass(
 
   const timestamps: number[] = [];
   const dispatchDurations: number[] = [];
+  const scheduleLateness: number[] = [];
   const dispatchToCursorUpdates: number[] = [];
   const handlerToCursorUpdates: number[] = [];
   const navigationCursorIndices: Array<number | null> = [];
@@ -156,6 +158,7 @@ export async function runKeyboardPass(
       await waitUntil(scheduledAt);
       assertActiveBenchmarkBoard(board, `keyboard event ${eventIndex}`);
       const dispatchStartedAt = performance.now();
+      scheduleLateness.push(dispatchStartedAt - scheduledAt);
       const event = new KeyboardEvent('keydown', {
         key: 'ArrowDown',
         bubbles: true,
@@ -174,7 +177,9 @@ export async function runKeyboardPass(
         eventIndex,
         repeat: eventIndex > 0,
         scheduledAtMs: scheduledAt - startedAt,
+        dispatchStartedAtMs: dispatchStartedAt - startedAt,
         dispatchedAtMs: dispatchedAt - startedAt,
+        scheduleLatenessMs: dispatchStartedAt - scheduledAt,
         dispatchDurationMs,
         browserDefaultPrevented: event.defaultPrevented,
       });
@@ -302,6 +307,7 @@ export async function runKeyboardPass(
     handlerToCursorUpdateMs: summarize(handlerToCursorUpdates),
     dispatchDurationMs: summarize(dispatchDurations),
     interArrivalMs: summarize(intervals),
+    scheduleLatenessMs: summarize(scheduleLateness),
     initialDelayObservedMs,
   };
 }

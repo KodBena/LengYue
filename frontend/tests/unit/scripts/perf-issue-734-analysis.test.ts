@@ -62,6 +62,7 @@ function keyboardSummary(overrides: Record<string, unknown> = {}) {
       processedCursorIndices: [1, 2, 3],
       dispatchDurationMs: { sampleCount: 5, median: 0.1, p90: 0.2 },
       interArrivalMs: { sampleCount: 4, median: 16.1, p90: 16.2 },
+      scheduleLatenessMs: { sampleCount: 5, median: 0.1, p90: 0.4 },
       initialDelayObservedMs: 195,
     })),
     ...overrides,
