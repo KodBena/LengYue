@@ -13,7 +13,6 @@ import {
   requireInteger,
   requirePositiveFinite,
   resolveCommonOptions,
-  settleTwoFrames,
   summarize,
   withFixture,
   type KeyboardTreeScenarioOptions,
