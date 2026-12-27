@@ -29,6 +29,17 @@ describe('Issue #734 campaign task outcomes', () => {
     )).toBe(true);
   });
 
+  it('stops when diagnostic evidence cannot be persisted, even in exhaustive mode', () => {
+    expect(shouldContinueCampaign(
+      {
+        kind: 'infrastructure-failure',
+        taskId: '003-firefox-keyboard',
+        reason: 'events log write failed',
+      },
+      'continue',
+    )).toBe(false);
+  });
+
   it('retains every failed task and its diagnostic in campaign order', () => {
     expect(summarizeCampaignOutcomes([
       { kind: 'succeeded', taskId: '001-node-baseline' },
@@ -40,8 +51,8 @@ describe('Issue #734 campaign task outcomes', () => {
       taskCount: 4,
       failedTaskIds: ['003-firefox-keyboard', '005-chromium-tree'],
       failures: [
-        { taskId: '003-firefox-keyboard', reason: 'launch failed' },
-        { taskId: '005-chromium-tree', reason: 'trace export failed' },
+        { kind: 'failed', taskId: '003-firefox-keyboard', reason: 'launch failed' },
+        { kind: 'failed', taskId: '005-chromium-tree', reason: 'trace export failed' },
       ],
     });
   });
@@ -56,6 +67,6 @@ describe('Issue #734 campaign task outcomes', () => {
   it('rejects malformed task outcomes at the boundary', () => {
     expect(() => summarizeCampaignOutcomes([
       { kind: 'failed', taskId: '003-firefox-keyboard' } as never,
-    ])).toThrow(/succeeded or failed with a non-empty reason/u);
+    ])).toThrow(/succeeded, failed, or infrastructure-failure/u);
   });
 });
