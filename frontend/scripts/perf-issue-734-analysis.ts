@@ -757,10 +757,14 @@ function analyzeGeckoThread(
       return markerFieldFailure(rowIndex, 'category', column, 'must contain a non-negative category index');
     }
     const categoryValue = categoryTable?.[categoryIndex];
-    if (!isJsonRecord(categoryValue) || stringValue(categoryValue.name) === null) {
+    if (!isJsonRecord(categoryValue)) {
       return markerFieldFailure(rowIndex, 'category', column, `references absent category index ${categoryIndex}`);
     }
-    return stringValue(categoryValue.name)!;
+    const categoryName = stringValue(categoryValue.name);
+    if (categoryName === null) {
+      return markerFieldFailure(rowIndex, 'category', column, `category index ${categoryIndex} has no string name`);
+    }
+    return categoryName;
   };
 
   const profileCategories = asArray(profileMeta.categories);
