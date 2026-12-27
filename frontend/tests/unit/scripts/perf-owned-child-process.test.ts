@@ -27,6 +27,18 @@ describe('Issue #734 command process boundaries', () => {
     );
   });
 
+  it('defaults the producer to a complete matrix and makes fail-fast opt-in', () => {
+    const result = spawnSync(
+      process.execPath,
+      [fileURLToPath(captureUrl), '--help'],
+      { encoding: 'utf8' },
+    );
+    if (result.error !== undefined) throw result.error;
+    expect(result.status, result.stderr).toBe(0);
+    expect(result.stdout).toContain('--fail-fast');
+    expect(result.stdout).toContain('default: finish the matrix');
+  });
+
   it.each([analyzerUrl, captureUrl, chromiumUrl, firefoxUrl])(
     'keeps JavaScript entry point %s syntactically valid before runtime',
     scriptUrl => {
