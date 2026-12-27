@@ -89,6 +89,30 @@ export interface GeckoProfileAnalysis {
   readonly limitations: readonly string[];
 }
 
+export interface ChromiumGcCollectorAnalysis {
+  readonly name: 'MajorGC' | 'MinorGC' | 'GCEvent';
+  readonly eventCount: number;
+  readonly durationMs: Distribution;
+  readonly usedHeapSizeBeforeBytes: Distribution;
+  readonly usedHeapSizeAfterBytes: Distribution;
+}
+
+export interface ChromiumGcPhaseAnalysis {
+  readonly name: string;
+  readonly eventCount: number;
+  readonly durationMs: Distribution;
+}
+
+export interface ChromiumMemoryCounters {
+  readonly sampleCount: number;
+  readonly jsHeapUsedBytes: Distribution;
+  readonly domNodes: Distribution;
+  readonly jsEventListeners: Distribution;
+  readonly documents: Distribution;
+  readonly firstToLastHeapDeltaBytes: number | null;
+  readonly peakHeapUsedBytes: number | null;
+}
+
 export interface ChromiumTraceAnalysis {
   readonly schemaVersion: 1;
   readonly kind: 'chromium-trace-analysis';
@@ -105,6 +129,12 @@ export interface ChromiumTraceAnalysis {
   readonly longTaskTotalMs: number;
   readonly vueRenderCount: number;
   readonly vuePatchCount: number;
+  readonly memoryCountersAvailable: boolean;
+  readonly memoryCounters: ChromiumMemoryCounters;
+  readonly gcCollectorEventsAvailable: boolean;
+  readonly gcCollectorEvents: readonly ChromiumGcCollectorAnalysis[];
+  readonly gcPhaseEventsAvailable: boolean;
+  readonly gcPhaseEvents: readonly ChromiumGcPhaseAnalysis[];
   readonly v8CpuProfiles: readonly V8CpuProfileAnalysis[];
   readonly limitations: readonly string[];
 }
@@ -987,23 +1017,133 @@ export function analyzeChromiumTrace(
   let longTaskTotalMs = 0;
   let vueRenderCount = 0;
   let vuePatchCount = 0;
+  const memorySamples: Array<{
+    readonly timestamp: number;
+    readonly heapUsedBytes: number;
+    readonly domNodes: number | null;
+    readonly jsEventListeners: number | null;
+    readonly documents: number | null;
+  }> = [];
   for (const eventValue of events) {
     if (!isJsonRecord(eventValue)) continue;
     const eventTimestamp = finiteNumber(eventValue.ts);
     if (eventTimestamp === null || !isWithinTraceWindow(eventTimestamp, traceWindow)) continue;
     const name = stringValue(eventValue.name) ?? '';
+    const args = eventArgs(eventValue);
+    const data = isJsonRecord(args.data) ? args.data : args;
     if (name === 'LongTask' && eventValue.cat === 'blink' && eventValue.ph === 'I') {
-      const seconds = finiteNumber(
-        isJsonRecord(eventValue.args) && isJsonRecord(eventValue.args.data)
-          ? eventValue.args.data.duration
-          : null,
-      );
+      const seconds = finiteNumber(data.duration);
       longTaskCount += 1;
       if (seconds !== null && seconds >= 0) longTaskTotalMs += seconds * 1000;
     }
-    if (/^vue-render-[0-9]+$/u.test(name) && eventValue.ph === 'I') vueRenderCount += 1;
-    if (/^vue-patch-[0-9]+$/u.test(name) && eventValue.ph === 'I') vuePatchCount += 1;
+    if (/^vue-render-[0-9]+$/u.test(name) && eventValue.ph === 'I' &&
+      stringValue(eventValue.cat)?.includes('blink.user_timing')) vueRenderCount += 1;
+    if (/^vue-patch-[0-9]+$/u.test(name) && eventValue.ph === 'I' &&
+      stringValue(eventValue.cat)?.includes('blink.user_timing')) vuePatchCount += 1;
+    if (name === 'UpdateCounters') {
+      const heapUsedBytes = finiteNumber(data.jsHeapSizeUsed);
+      if (heapUsedBytes !== null && heapUsedBytes >= 0) {
+        memorySamples.push({
+          timestamp: eventTimestamp,
+          heapUsedBytes,
+          domNodes: finiteNumber(data.nodes),
+          jsEventListeners: finiteNumber(data.jsEventListeners),
+          documents: finiteNumber(data.documents),
+        });
+      }
+    }
   }
+
+  const memoryHeapValues = memorySamples.map(sample => sample.heapUsedBytes);
+  const optionalMemoryDistribution = (select: (sample: typeof memorySamples[number]) => number | null): Distribution =>
+    summarizeNumbers(memorySamples.flatMap(sample => {
+      const value = select(sample);
+      return value === null ? [] : [value];
+    }));
+  const memoryCounters: ChromiumMemoryCounters = {
+    sampleCount: memorySamples.length,
+    jsHeapUsedBytes: summarizeNumbers(memoryHeapValues),
+    domNodes: optionalMemoryDistribution(sample => sample.domNodes),
+    jsEventListeners: optionalMemoryDistribution(sample => sample.jsEventListeners),
+    documents: optionalMemoryDistribution(sample => sample.documents),
+    firstToLastHeapDeltaBytes: memoryHeapValues.length > 1
+      ? (memoryHeapValues[memoryHeapValues.length - 1] ?? 0) - (memoryHeapValues[0] ?? 0)
+      : null,
+    peakHeapUsedBytes: memoryHeapValues.length > 0
+      ? Math.max(...memoryHeapValues)
+      : null,
+  };
+
+  const collectorNames = ['MajorGC', 'MinorGC', 'GCEvent'] as const;
+  const gcCollectorEvents: ChromiumGcCollectorAnalysis[] = collectorNames
+    .map(name => {
+      const matchingEvents = events.filter(value =>
+        isJsonRecord(value) &&
+        value.name === name &&
+        typeof value.cat === 'string' &&
+        value.cat.includes('v8'),
+      );
+      const durationMs = pairDurations(
+        events,
+        event => event.name === name &&
+          typeof event.cat === 'string' &&
+          event.cat.includes('v8'),
+        traceWindow,
+      );
+      const heapBefore = matchingEvents.flatMap(event => {
+        const timestamp = finiteNumber(event.ts);
+        const value = finiteNumber(eventArgs(event).usedHeapSizeBefore);
+        return timestamp !== null && isWithinTraceWindow(timestamp, traceWindow) && value !== null
+          ? [value]
+          : [];
+      });
+      const heapAfter = matchingEvents.flatMap(event => {
+        const timestamp = finiteNumber(event.ts);
+        const value = finiteNumber(eventArgs(event).usedHeapSizeAfter);
+        return timestamp !== null && isWithinTraceWindow(timestamp, traceWindow) && value !== null
+          ? [value]
+          : [];
+      });
+      return {
+        name,
+        eventCount: matchingEvents.filter(event => {
+          const timestamp = finiteNumber(event.ts);
+          return timestamp !== null && isWithinTraceWindow(timestamp, traceWindow) &&
+            (event.ph === 'X' || event.ph === 'b');
+        }).length,
+        durationMs: summarizeNumbers(durationMs),
+        usedHeapSizeBeforeBytes: summarizeNumbers(heapBefore),
+        usedHeapSizeAfterBytes: summarizeNumbers(heapAfter),
+      };
+    })
+    .filter(item => item.eventCount > 0 || item.durationMs.sampleCount > 0);
+
+  const gcPhaseNames = new Set<string>();
+  for (const value of events) {
+    if (
+      isJsonRecord(value) &&
+      typeof value.name === 'string' &&
+      /^V8\.GC/i.test(value.name) &&
+      typeof value.cat === 'string' &&
+      value.cat.includes('v8.gc')
+    ) {
+      gcPhaseNames.add(value.name);
+    }
+  }
+  const gcPhaseEvents: ChromiumGcPhaseAnalysis[] = [...gcPhaseNames].sort().map(name => {
+    const durations = pairDurations(
+      events,
+      event => event.name === name &&
+        typeof event.cat === 'string' &&
+        event.cat.includes('v8.gc'),
+      traceWindow,
+    );
+    return {
+      name,
+      eventCount: durations.length,
+      durationMs: summarizeNumbers(durations),
+    };
+  });
 
   return {
     schemaVersion: 1,
@@ -1021,10 +1161,19 @@ export function analyzeChromiumTrace(
     longTaskTotalMs,
     vueRenderCount,
     vuePatchCount,
+    memoryCountersAvailable: memorySamples.length > 0,
+    memoryCounters,
+    gcCollectorEventsAvailable: gcCollectorEvents.length > 0,
+    gcCollectorEvents,
+    gcPhaseEventsAvailable: gcPhaseEvents.length > 0,
+    gcPhaseEvents,
     v8CpuProfiles: analyzeV8Profiles(events, topN),
     limitations: [
       'PipelineReporter durations are browser pipeline latency-to-present, not isolated CPU or paint duration.',
       'Blink LongTask values are long-task observations; they are not GC pause measurements.',
+      'MajorGC/MinorGC durations are reported from their explicit trace spans; their presence depends on trace categories and browser version.',
+      'V8.GC phase scopes are separately reported; nested phases must not be summed as if they were disjoint pauses.',
+      'UpdateCounters are sampled heap/DOM counters, not allocation-stack or retained-heap evidence.',
       'V8 CPU profile durations are sample-weight estimates and are not exact function wall-clock durations.',
       'CPU profiles cover the capture interval; do not attribute every sample to the SPA scenario without a matching time window.',
       'When scenario start/end marks are absent, frame, LongTask, and Vue counts cover the complete trace and cannot be attributed to the scenario.',
