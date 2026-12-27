@@ -1,0 +1,121 @@
+# Issue #734 capture analysis tooling
+
+Date: 2026-12-27
+
+Branch: `feat/734-capture-analysis`
+
+Base: `feat/734-browser-js-rendering-discrimination` after PR #740 merged via
+merge commit `38d5b216dcef2d4ad328e73bafff1a0aadebd1d5`.
+
+This branch adds offline analysis tooling for the #734 Chromium traces, raw
+Gecko profiler exports, isolation sidecars, and optional pure Node baseline.
+It does not contain another attempt to fix the capture-workload defects tracked
+by #739. The branch is intended to remain isolated and can be reviewed or
+discarded independently of the feature branch.
+
+## Tool surfaces
+
+- `frontend/scripts/perf-issue-734-analysis.ts` owns the typed analysis
+  results and pure decoders for Chrome trace events and Gecko raw-profile
+  tables. It also owns workload-signature validation and cross-browser
+  comparability.
+- `frontend/scripts/perf-issue-734-gecko-parse.mjs` analyses raw Firefox
+  `.profile.json` files, preserving process/thread separation.
+- `frontend/scripts/perf-issue-734-report.mjs` recursively discovers
+  `.isolation.json` sidecars, validates their relationship to the raw
+  artefact, and produces JSON and Markdown campaign reports.
+- The capture drivers copy the in-SPA `keyboard-summary` or
+  `tree-expansion-summary` User Timing detail into schema-3 sidecars before
+  the page/context is destroyed. Gecko raw User Timing markers do not replace
+  the SPA summary: the sidecar carries the explicit structural/workload
+  witness that the report uses.
+- The two npm aliases are `perf:issue-734:gecko` and
+  `perf:issue-734:report`. The analysis contract tests are
+  `tests/unit/scripts/perf-issue-734-analysis.test.ts`; the core and its tests
+  are included in `tsconfig.node.json` for strict typechecking.
+
+## Admission contract
+
+A capture is admitted only if its schema-3 sidecar:
+
+1. identifies the expected browser and scenario and records the browser version;
+2. attests that the isolated synthetic-identity and closed-network audit was
+   installed and that persistent storage was cleared;
+3. says the scenario completed and `valid: true`, with no scenario, isolation,
+   capture, profile-export, or finalization failure;
+4. carries a structured scenario summary;
+5. records no refused API route, external HTTP request, or non-app WebSocket;
+6. names a raw trace/profile that is inside the selected input directory,
+   exists, is non-empty, matches the recorded byte count, and parses as the
+   corresponding browser format.
+
+Older sidecars remain historical artifacts but are reported as incomplete by
+this analyzer because schema versions 1 and 2 do not supply the evidence
+contract required for workload comparisons. A valid legacy trace must not be
+silently promoted by this script.
+
+## Analysis semantics
+
+Gecko raw profiles are de-duplicated tables. The analyzer follows each sample's
+stack index through the stack-prefix and frame tables to the string table. It
+reports sample counts, top self/inclusive frame sample counts, estimated
+sample-weight time using the profile sampling interval, and event-delay
+distributions. It extracts User Timing marker names and phase measures from
+the raw marker table where available. When `performance.measure` duration
+payload is absent, it pairs the matching `:start` and `:end` marks. It keeps
+processes and threads separate; their sample counts are not added into a
+single fictitious thread.
+
+GC-like marker names are emitted only as candidates. Marker counts and stack
+sample weights are not GC pause durations. No allocation-stack attribution is
+claimed. The report retains thread-level marker names and sampled stacks so a
+later investigator can inspect the native profile with the appropriate
+version-aware tooling.
+
+Chromium analysis is scoped to the `scenario:<name>:start/end` marks when
+available. It reports sample spans, PipelineReporter latency-to-present,
+Blink LongTask count/duration, Vue render/patch instant marks, and V8 CPU
+profile sample weights separately. Frame latency is not CPU time; LongTasks
+are not GC. V8 sample weights are estimates and are not exact function
+wall-clock durations. Missing or absent tracks remain missing data.
+
+The workload comparator refuses to compare unless both Chromium and Firefox
+are represented, environment and configuration signatures match, and each
+measured run carries a complete structural witness. Keyboard checks include
+delivered/claimed event indices, default-prevention state, actual handler
+invocation indices, cursor transitions, and exact final path. Tree checks
+include fork fan-out, configuration, screen calibration, and collapsed/
+expanded node-edge-layout witnesses. No amount of timing similarity can
+compensate for different work.
+
+The campaign report also checks whether two complete Chromium–Firefox–Firefox–
+Chromium ABBA blocks exist for each scenario. This is a campaign-completeness
+signal, distinct from the validity of any one capture. When a Node baseline is
+supplied, the report verifies graph and matching navigation/tree witnesses;
+it does not pretend that Node elapsed times and browser phase timings are the
+same measurement surface.
+
+## Execution
+
+From `frontend/`:
+
+~~~sh
+npm run perf:issue-734:gecko -- "$OUT"/firefox/*.profile.json \
+  --top 20 --json-out "$OUT/firefox-profile-analysis.json"
+
+npm run perf:issue-734:report -- --input "$OUT" \
+  --node-baseline "$OUT/node-baseline.json"
+~~~
+
+The report writes `issue-734-analysis.json` and
+`issue-734-analysis.md` inside `$OUT` unless paths are overridden.
+
+## Verification status
+
+This branch was authored through the repository's GitHub interface. The
+analysis contract tests and strict typecheck inclusion are committed, but no
+local test run, build, lint run, hosted CI run, or browser capture has yet been
+performed for this branch. The Gecko `MOZ_PROFILER_SHUTDOWN` smoke behavior
+merged in #740 also remains a target-machine verification item. Do not treat
+the presence of scripts or synthetic unit fixtures as evidence that the actual
+machine's Firefox export path works.
