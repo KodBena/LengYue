@@ -244,6 +244,10 @@ async function analyzeCapture(inputRoot, sidecarPath, topN) {
   }
 
   const artifact = artifactDetails(sidecar);
+  const traceMetadata = isJsonRecord(sidecar.trace) ? sidecar.trace : null;
+  const traceCategories = Array.isArray(traceMetadata?.categories)
+    ? traceMetadata.categories.filter((value): value is string => typeof value === 'string')
+    : [];
   const problems = sidecarProblems(sidecar);
   let artifactPath = null;
   let artifactBytes = null;
@@ -311,6 +315,8 @@ async function analyzeCapture(inputRoot, sidecarPath, topN) {
     problems: [...new Set(problems)],
     artifactPath,
     artifactBytes,
+    traceCategories,
+    detailedV8GcEnabled: traceCategories.includes('disabled-by-default-v8.gc'),
     scenarioSummary,
     analysis,
   };
@@ -458,6 +464,80 @@ function buildMarkdown(report) {
         `| ${item.scenario} | ${item.browser} | ${item.phase} | ${item.distributionMs.sampleCount} | ${item.distributionMs.median?.toFixed(3) ?? 'n/a'} | ${item.distributionMs.p90?.toFixed(3) ?? 'n/a'} |`,
       );
     }
+  }
+  lines.push('', '## Memory and garbage-collection evidence', '');
+  const validCaptures = report.captures.filter(capture => capture.status === 'valid');
+  if (validCaptures.length === 0) {
+    lines.push('No valid browser captures were available for memory/GC analysis.');
+  }
+  for (const capture of validCaptures) {
+    lines.push(
+      `### ${capture.browser} / ${capture.scenario} (${capture.artifactPath ? capture.artifactPath.split(sep).at(-1) : 'artefact'})`,
+      '',
+    );
+    if (capture.browser === 'chromium' && isJsonRecord(capture.analysis)) {
+      const memory = isJsonRecord(capture.analysis.memoryCounters)
+        ? capture.analysis.memoryCounters
+        : null;
+      if (memory === null || memory.sampleCount === 0 || !Array.isArray(memory.processes)) {
+        lines.push('No UpdateCounters heap/DOM samples were observed in the scenario window.');
+      } else {
+        lines.push('Heap and DOM counters are kept process-scoped:');
+        for (const process of memory.processes) {
+          if (!isJsonRecord(process)) continue;
+          const heap = isJsonRecord(process.jsHeapUsedBytes) ? process.jsHeapUsedBytes : {};
+          lines.push(
+            `- PID ${String(process.pid)}: n=${String(process.sampleCount)}, JS heap median/p90=${String(heap.median ?? 'n/a')}/${String(heap.p90 ?? 'n/a')} bytes, first-to-last delta=${String(process.firstToLastHeapDeltaBytes ?? 'n/a')} bytes, peak=${String(process.peakHeapUsedBytes ?? 'n/a')} bytes.`,
+          );
+        }
+      }
+      const collectors = Array.isArray(capture.analysis.gcCollectorEvents)
+        ? capture.analysis.gcCollectorEvents
+        : [];
+      if (collectors.length === 0) {
+        lines.push('No MajorGC/MinorGC collector spans were observed in the scenario window.');
+      } else {
+        for (const event of collectors) {
+          if (!isJsonRecord(event) || !isJsonRecord(event.durationMs)) continue;
+          lines.push(
+            `- ${String(event.name)} PID ${String(event.pid)}: n=${String(event.eventCount)}, duration median/p90=${String(event.durationMs.median ?? 'n/a')}/${String(event.durationMs.p90 ?? 'n/a')} ms; heap before/after median=${String(isJsonRecord(event.usedHeapSizeBeforeBytes) ? event.usedHeapSizeBeforeBytes.median ?? 'n/a' : 'n/a')}/${String(isJsonRecord(event.usedHeapSizeAfterBytes) ? event.usedHeapSizeAfterBytes.median ?? 'n/a' : 'n/a')} bytes.`,
+          );
+        }
+      }
+      const phases = Array.isArray(capture.analysis.gcPhaseEvents)
+        ? capture.analysis.gcPhaseEvents
+        : [];
+      if (!capture.detailedV8GcEnabled) {
+        lines.push('Detailed disabled-by-default-v8.gc phases were not enabled in this capture.');
+      } else if (phases.length === 0) {
+        lines.push('The detailed V8 GC category was enabled, but no V8.GC phase spans were observed in the scenario window.');
+      } else {
+        lines.push('Detailed V8 GC phase spans (do not sum nested phases):');
+        for (const phase of phases) {
+          if (!isJsonRecord(phase) || !isJsonRecord(phase.durationMs)) continue;
+          lines.push(
+            `- PID ${String(phase.pid)} ${String(phase.name)}: n=${String(phase.eventCount)}, median/p90=${String(phase.durationMs.median ?? 'n/a')}/${String(phase.durationMs.p90 ?? 'n/a')} ms.`,
+          );
+        }
+      }
+    } else if (capture.browser === 'firefox' && isJsonRecord(capture.analysis)) {
+      lines.push(
+        `GC/CC category sample count: ${String(capture.analysis.gcCategorySampleCount ?? 'unavailable')}; sampled-time estimate: ${String(capture.analysis.gcCategoryEstimatedSampledMs ?? 'unavailable')} ms.`,
+      );
+      for (const thread of Array.isArray(capture.analysis.threads) ? capture.analysis.threads : []) {
+        if (!isJsonRecord(thread)) continue;
+        const gcCategories = Array.isArray(thread.categorySamples)
+          ? thread.categorySamples.filter(category =>
+            isJsonRecord(category) && /gc|garbage|cycle.?collector/i.test(String(category.category)),
+          )
+          : [];
+        const markers = Array.isArray(thread.gcMarkerCandidates) ? thread.gcMarkerCandidates : [];
+        lines.push(
+          `- ${String(thread.processName ?? thread.processType ?? 'process')} / ${String(thread.threadName)}: eventDelay samples=${String(isJsonRecord(thread.eventDelayMs) ? thread.eventDelayMs.sampleCount : 0)}; GC/CC frame categories=${gcCategories.map(category => isJsonRecord(category) ? `${String(category.category)} / ${String(category.subcategory ?? 'Other')} (n=${String(category.samples)})` : '').join(', ') || 'none observed'}; marker candidates=${markers.map(marker => isJsonRecord(marker) ? `${String(marker.name)} (n=${String(marker.count)})` : '').join(', ') || 'none observed'}.`,
+        );
+      }
+    }
+    lines.push('');
   }
   lines.push('', '## Repeated ABBA order', '');
   for (const item of report.abbaOrder) {
