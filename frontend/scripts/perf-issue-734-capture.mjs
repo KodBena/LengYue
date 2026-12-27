@@ -440,7 +440,7 @@ async function runChildTask(manifest, manifestPath, outputRoot, taskSpec) {
       exit.signal === null ? null : 'signal: ' + exit.signal,
     ].filter(Boolean);
     return {
-      kind: 'failed',
+      kind: outputError === null ? 'failed' : 'infrastructure-failure',
       taskId: task.id,
       reason: task.id + ' failed (' + problems.join('; ') + '). Logs: ' +
         task.stdoutLog + ', ' + task.stderrLog + ', ' + task.eventsLog,
