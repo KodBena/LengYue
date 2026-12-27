@@ -116,8 +116,12 @@ function listNetworkPolicyFailures(sidecar) {
     failures.push('sidecar request audit is missing');
   } else {
     for (const request of sidecar.requests) {
-      if (isJsonRecord(request) && request.disposition === 'refused') {
-        failures.push(`unexpected API request: ${String(request.method)} ${String(request.pathname)}`);
+      if (!isJsonRecord(request) || request.disposition !== 'stubbed') {
+        failures.push(
+          isJsonRecord(request)
+            ? `unexpected API request: ${String(request.method)} ${String(request.pathname)} (${String(request.disposition)})`
+            : 'request audit contains a malformed record',
+        );
       }
     }
   }
@@ -129,9 +133,9 @@ function listNetworkPolicyFailures(sidecar) {
   if (!Array.isArray(sidecar.webSockets)) {
     failures.push('WebSocket audit is missing');
   } else if (sidecar.webSockets.some(socket =>
-    isJsonRecord(socket) && socket.disposition === 'blocked-external',
+    !isJsonRecord(socket) || socket.disposition !== 'forwarded-app-hmr',
   )) {
-    failures.push('one or more external WebSockets were blocked');
+    failures.push('one or more WebSocket records are malformed or not the app HMR socket');
   }
   if (sidecar.realBackendRequests !== 0) {
     failures.push('sidecar does not attest zero real-backend requests');
@@ -154,6 +158,12 @@ function sidecarProblems(sidecar, expectedScenario) {
     problems.push('browser version is missing');
   }
   if (sidecar.auditInstalled !== true) problems.push('closed isolation policy was not confirmed installed');
+  if (sidecar.persistentStorageClearedBeforeBootstrap !== true) {
+    problems.push('persistent browser storage clearing was not confirmed');
+  }
+  if (sidecar.syntheticIdentity !== 'local_user (in-memory API stub only)') {
+    problems.push('synthetic identity boundary is missing or unexpected');
+  }
   if (sidecar.scenarioCompleted !== true) problems.push('scenario did not complete');
   if (sidecar.valid !== true) {
     problems.push(`sidecar.valid is not true (${String(sidecar.failure ?? 'no failure detail')})`);
@@ -241,8 +251,18 @@ async function analyzeCapture(inputRoot, sidecarPath, topN) {
       problems.push(`artefact size mismatch (sidecar ${artifact.sidecarBytes}, file ${artifactBytes})`);
     }
     const filenamePrefix = `${sidecar.scenario}-`;
-    if (!artifactPath.split(sep).at(-1)?.startsWith(filenamePrefix)) {
+    const artifactName = artifactPath.split(sep).at(-1) ?? '';
+    if (!artifactName.startsWith(filenamePrefix)) {
       problems.push('raw artefact filename does not match the scenario');
+    }
+    if (sidecar.browser === 'firefox') {
+      const profile = isJsonRecord(sidecar.profile) ? sidecar.profile : {};
+      if (!artifactName.endsWith('.profile.json')) problems.push('Firefox artefact is not a raw .profile.json export');
+      if (profile.jsonObjectParsed !== true || profile.writtenAtBrowserShutdown !== true) {
+        problems.push('Firefox profile did not pass shutdown-write and JSON-object checks');
+      }
+    } else if (sidecar.browser === 'chromium' && !artifactName.endsWith('.json')) {
+      problems.push('Chromium artefact is not a JSON trace');
     }
     if (artifactExists && artifactBytes > 0) {
       const parsed = JSON.parse(await readFile(artifactPath, 'utf8'));
