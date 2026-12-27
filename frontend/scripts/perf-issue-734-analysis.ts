@@ -83,6 +83,7 @@ export interface ChromiumTraceAnalysis {
   readonly scenario: 'keyboard-autorepeat' | 'tree-expand-collapse';
   readonly summary: JsonRecord | null;
   readonly scenarioMarkNames: readonly string[];
+  readonly scenarioWindowAvailable: boolean;
   readonly measuredPhaseMs: Readonly<Record<string, Distribution>>;
   readonly frames: Distribution;
   readonly overBudgetFrames60Hz: number;
@@ -529,9 +530,39 @@ function summaryMarkName(scenario: ChromiumTraceAnalysis['scenario']): string {
   return scenario === 'keyboard-autorepeat' ? 'keyboard-summary' : 'tree-expansion-summary';
 }
 
+interface TraceTimeWindow {
+  readonly start: number;
+  readonly end: number;
+}
+
+function isWithinTraceWindow(timestamp: number, window: TraceTimeWindow | null): boolean {
+  return window === null || (timestamp >= window.start && timestamp <= window.end);
+}
+
+function scenarioTraceWindow(
+  events: readonly unknown[],
+  scenario: ChromiumTraceAnalysis['scenario'],
+): TraceTimeWindow | null {
+  let start: number | null = null;
+  let end: number | null = null;
+  for (const value of events) {
+    if (!isJsonRecord(value)) continue;
+    const name = stringValue(value.name);
+    const timestamp = finiteNumber(value.ts);
+    if (timestamp === null) continue;
+    if (name === `scenario:${scenario}:start`) {
+      start = start === null ? timestamp : Math.min(start, timestamp);
+    } else if (name === `scenario:${scenario}:end`) {
+      end = end === null ? timestamp : Math.max(end, timestamp);
+    }
+  }
+  return start !== null && end !== null && end >= start ? { start, end } : null;
+}
+
 function pairDurations(
   events: readonly unknown[],
   predicate: (event: JsonRecord) => boolean,
+  window: TraceTimeWindow | null = null,
 ): number[] {
   const completed: number[] = [];
   const starts = new Map<string, number[]>();
@@ -543,7 +574,9 @@ function pairDurations(
     if (timestamp === null) continue;
     if (phase === 'X') {
       const duration = finiteNumber(value.dur);
-      if (duration !== null && duration >= 0) completed.push(duration / 1000);
+      if (duration !== null && duration >= 0 && isWithinTraceWindow(timestamp, window)) {
+        completed.push(duration / 1000);
+      }
       continue;
     }
     const key = `${integer(value.pid) ?? 0}:${integer(value.tid) ?? 0}:${name}`;
@@ -554,7 +587,12 @@ function pairDurations(
     } else if (phase === 'e') {
       const previous = starts.get(key);
       const start = previous?.pop();
-      if (start !== undefined && timestamp >= start) {
+      if (
+        start !== undefined &&
+        timestamp >= start &&
+        isWithinTraceWindow(start, window) &&
+        isWithinTraceWindow(timestamp, window)
+      ) {
         completed.push((timestamp - start) / 1000);
       }
     }
@@ -706,6 +744,7 @@ export function analyzeChromiumTrace(
     }
   }
 
+  const traceWindow = scenarioTraceWindow(events, scenario);
   const measuredPhaseMs: Record<string, Distribution> = {};
   const phaseNames = new Set<string>();
   for (const eventValue of events) {
@@ -721,6 +760,7 @@ export function analyzeChromiumTrace(
     const durations = pairDurations(
       events,
       event => event.name === phaseNameFull,
+      traceWindow,
     );
     measuredPhaseMs[phaseName] = summarizeNumbers(durations);
   }
@@ -730,6 +770,7 @@ export function analyzeChromiumTrace(
     event => event.name === 'PipelineReporter' &&
       typeof event.cat === 'string' &&
       event.cat.includes('disabled-by-default-devtools.timeline.frame'),
+    traceWindow,
   );
   let longTaskCount = 0;
   let longTaskTotalMs = 0;
@@ -737,6 +778,8 @@ export function analyzeChromiumTrace(
   let vuePatchCount = 0;
   for (const eventValue of events) {
     if (!isJsonRecord(eventValue)) continue;
+    const eventTimestamp = finiteNumber(eventValue.ts);
+    if (eventTimestamp === null || !isWithinTraceWindow(eventTimestamp, traceWindow)) continue;
     const name = stringValue(eventValue.name) ?? '';
     if (name === 'LongTask' && eventValue.cat === 'blink' && eventValue.ph === 'I') {
       const seconds = finiteNumber(
@@ -747,8 +790,8 @@ export function analyzeChromiumTrace(
       longTaskCount += 1;
       if (seconds !== null && seconds >= 0) longTaskTotalMs += seconds * 1000;
     }
-    if (name.startsWith('vue-render-') && eventValue.ph === 'I') vueRenderCount += 1;
-    if (name.startsWith('vue-patch-') && eventValue.ph === 'I') vuePatchCount += 1;
+    if (/^vue-render-[0-9]+$/u.test(name) && eventValue.ph === 'I') vueRenderCount += 1;
+    if (/^vue-patch-[0-9]+$/u.test(name) && eventValue.ph === 'I') vuePatchCount += 1;
   }
 
   return {
@@ -758,6 +801,7 @@ export function analyzeChromiumTrace(
     scenario,
     summary,
     scenarioMarkNames: [...marks].sort(),
+    scenarioWindowAvailable: traceWindow !== null,
     measuredPhaseMs,
     frames: summarizeNumbers(frameDurations),
     overBudgetFrames60Hz: frameDurations.filter(duration => duration > FRAME_BUDGET_60HZ_MS).length,
@@ -772,6 +816,8 @@ export function analyzeChromiumTrace(
       'Blink LongTask values are long-task observations; they are not GC pause measurements.',
       'V8 CPU profile durations are sample-weight estimates and are not exact function wall-clock durations.',
       'CPU profiles cover the capture interval; do not attribute every sample to the SPA scenario without a matching time window.',
+      'Scenario-scoped frame, LongTask, Vue, and phase measures require scenario start/end marks; without them the analyzer retains no scenario-scoped timeline counts.',
+      'V8 CPU profiles cover the capture interval; do not attribute every sample to the SPA scenario without a matching profiler time window.',
       'Chrome trace event names, categories, and phase encodings are versioned browser output; missing tracks are reported as absent rather than as zero-cost work.',
     ],
   };
