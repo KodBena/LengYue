@@ -2,9 +2,10 @@
 /**
  * Analyze one or more raw Gecko profiler JSON exports from #734.
  *
- * The analysis is intentionally descriptive. Gecko stack results are sample
- * counts and interval-weighted estimates, not exact function wall-clock time.
- * GC-like marker names are reported as candidates, not pause-duration claims.
+ * The analysis is intentionally descriptive. Gecko stack results use explicit
+ * timeDeltas when available or interval-weighted samples otherwise; they are
+ * not exact function wall-clock time. GC/CC category samples and GC-like marker
+ * names are evidence candidates, not complete pause-duration measurements.
  *
  * Usage:
  *   node scripts/perf-issue-734-gecko-parse.mjs <profile.json>...
