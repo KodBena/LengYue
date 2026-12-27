@@ -710,6 +710,26 @@ function analyzeGeckoThread(
     readonly durations: number[];
     unmatchedEndCount: number;
   }>();
+  // Firefox pairs phase-2/phase-3 markers by marker name (LIFO), not by
+  // category. Keep the start category only to account for unmatched starts.
+  const gcOpenStartsByName = new Map<string, Array<{
+    readonly startTimeMs: number;
+    readonly startGroupKey: string;
+  }>>();
+  const getGcIntervalGroup = (name: string, category: string | null) => {
+    const key = JSON.stringify([name, category]);
+    const existing = gcIntervalGroups.get(key);
+    if (existing !== undefined) return { key, group: existing };
+    const group = {
+      name,
+      category,
+      starts: [],
+      durations: [],
+      unmatchedEndCount: 0,
+    };
+    gcIntervalGroups.set(key, group);
+    return { key, group };
+  };
 
   const markerFieldFailure = (
     rowIndex: number,
@@ -925,26 +945,32 @@ function analyzeGeckoThread(
     }
 
     const gcText = `${markerName} ${payloadType ?? ''} ${category ?? ''} ${payloadName ?? ''}`;
-    if (GC_MARKER_PATTERN.test(gcText)) {
+    const isGcMarker = GC_MARKER_PATTERN.test(gcText) || gcOpenStartsByName.has(markerName);
+    if (isGcMarker) {
       gcCounts.set(markerName, (gcCounts.get(markerName) ?? 0) + 1);
-      const key = JSON.stringify([markerName, category]);
-      const group = gcIntervalGroups.get(key) ?? {
-        name: markerName,
-        category,
-        starts: [],
-        durations: [],
-        unmatchedEndCount: 0,
-      };
+      const { key, group } = getGcIntervalGroup(markerName, category);
       if (markerTiming.kind === 'interval') {
         group.durations.push(markerTiming.endTimeMs - markerTiming.startTimeMs);
       } else if (markerTiming.kind === 'interval-start') {
         group.starts.push(markerTiming.startTimeMs);
+        const pending = gcOpenStartsByName.get(markerName) ?? [];
+        pending.push({ startTimeMs: markerTiming.startTimeMs, startGroupKey: key });
+        gcOpenStartsByName.set(markerName, pending);
       } else if (markerTiming.kind === 'interval-end') {
-        const startTime = group.starts.pop();
-        if (startTime === undefined || markerTiming.endTimeMs < startTime) {
+        const pending = gcOpenStartsByName.get(markerName);
+        const matchingStart = pending?.pop();
+        if (matchingStart === undefined || markerTiming.endTimeMs < matchingStart.startTimeMs) {
           group.unmatchedEndCount += 1;
         } else {
-          group.durations.push(markerTiming.endTimeMs - startTime);
+          const startGroup = gcIntervalGroups.get(matchingStart.startGroupKey);
+          if (startGroup !== undefined) {
+            const startIndex = startGroup.starts.lastIndexOf(matchingStart.startTimeMs);
+            if (startIndex >= 0) startGroup.starts.splice(startIndex, 1);
+          }
+          group.durations.push(markerTiming.endTimeMs - matchingStart.startTimeMs);
+        }
+        if (pending !== undefined && pending.length === 0) {
+          gcOpenStartsByName.delete(markerName);
         }
       } else if (markerTiming.kind === 'legacy') {
         const interval = stringValue(payload?.interval);
@@ -959,7 +985,6 @@ function analyzeGeckoThread(
           }
         }
       }
-      gcIntervalGroups.set(key, group);
     }
   }
 
