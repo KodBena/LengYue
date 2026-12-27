@@ -104,6 +104,12 @@ export function createKeyboardAutorepeatScenario(
         );
         const summary = {
           scenario: 'keyboard-autorepeat',
+          stimulus: {
+            kind: 'synthetic-timed-autorepeat',
+            source: 'window.KeyboardEvent',
+            eventTrust: 'untrusted',
+            schedule: 'absolute-deadline',
+          },
           environment: browserEnvironment(),
           graphWitness: fixture.graphWitness,
           navigationWorkloadEquivalent,

@@ -11,6 +11,59 @@
 
 type JsonRecord = Record<string, unknown>;
 
+interface GeckoTable {
+  readonly name: string;
+  readonly schema: JsonRecord;
+  readonly rows: readonly unknown[];
+}
+
+type GeckoTableColumn =
+  | { readonly kind: 'required'; readonly table: string; readonly field: string; readonly index: number }
+  | { readonly kind: 'optional'; readonly table: string; readonly field: string; readonly index: number };
+
+interface CompactDistribution {
+  readonly sampleCount: number;
+  readonly median: number;
+  readonly p90: number;
+}
+
+export interface TimedAutorepeatSampleEvidence {
+  readonly sampleIndex: number;
+  readonly deliveredKeydownCount: number;
+  readonly claimedKeydownCount: number;
+  readonly navigationHandlerInvocationCount: number;
+  readonly actualNavigationSteps: number;
+  readonly coalescedKeydownCount: number;
+  readonly coalescingRatio: number;
+  readonly interArrivalMs: CompactDistribution;
+  readonly dispatchDurationMs: CompactDistribution;
+}
+
+export interface SyntheticTimedAutorepeatEvidence {
+  readonly kind: 'synthetic-timed-autorepeat';
+  readonly graphStructuralChecksum: string;
+  readonly platform: string;
+  readonly hardwareConcurrency: number;
+  readonly viewport: { readonly width: number; readonly height: number };
+  readonly deviceScaleFactor: number;
+  readonly initialDelayMs: number;
+  readonly requestedRepeatHz: number;
+  readonly requestedIntervalMs: number;
+  readonly requestedKeydownsPerSample: number;
+  readonly mainlineNodeCount: number;
+  readonly withinBrowserSamplesEquivalent: boolean;
+  readonly samples: readonly TimedAutorepeatSampleEvidence[];
+  readonly actualNavigationSteps: Distribution;
+  readonly navigationHandlerInvocations: Distribution;
+  readonly coalescingRatio: Distribution;
+  readonly interArrivalMedianMs: Distribution;
+  readonly dispatchDurationMedianMs: Distribution;
+}
+
+export type TimedAutorepeatEvidenceResult =
+  | { readonly kind: 'admitted'; readonly evidence: SyntheticTimedAutorepeatEvidence }
+  | { readonly kind: 'rejected'; readonly reasons: readonly string[] };
+
 export interface Distribution {
   readonly sampleCount: number;
   readonly min: number | null;
@@ -211,21 +264,17 @@ function stringValue(value: unknown): string | null {
   return typeof value === 'string' ? value : null;
 }
 
-function schemaColumn(schemaValue: unknown, field: string): number {
-  if (!isJsonRecord(schemaValue)) {
-    throw new TypeError(`Gecko profile table schema is missing for ${field}.`);
+function schemaColumn(table: GeckoTable, field: string): GeckoTableColumn {
+  const index = integer(table.schema[field]);
+  if (index === null || index < 0) {
+    throw new TypeError(
+      `Gecko profile ${table.name} table schema has no valid required "${field}" column.`,
+    );
   }
-  const column = integer(schemaValue[field]);
-  if (column === null || column < 0) {
-    throw new TypeError(`Gecko profile table schema has no valid ${field} column.`);
-  }
-  return column;
+  return { kind: 'required', table: table.name, field, index };
 }
 
-function tableData(value: unknown, name: string): {
-  readonly schema: JsonRecord;
-  readonly rows: readonly unknown[];
-} {
+function tableData(value: unknown, name: string): GeckoTable {
   if (!isJsonRecord(value) || !isJsonRecord(value.schema)) {
     throw new TypeError(`Gecko profile ${name} table is missing its schema.`);
   }
@@ -233,25 +282,39 @@ function tableData(value: unknown, name: string): {
   if (rows === null) {
     throw new TypeError(`Gecko profile ${name} table is missing its data array.`);
   }
-  return { schema: value.schema, rows };
+  return { name, schema: value.schema, rows };
 }
 
-function optionalSchemaColumn(schema: JsonRecord, field: string): number | null {
-  const value = schema[field];
+function optionalSchemaColumn(table: GeckoTable, field: string): GeckoTableColumn | null {
+  const value = table.schema[field];
   if (value === undefined || value === null) return null;
-  const column = integer(value);
-  if (column === null || column < 0) {
-    throw new TypeError(`Gecko profile table schema has an invalid ${field} column.`);
+  const index = integer(value);
+  if (index === null || index < 0) {
+    throw new TypeError(
+      `Gecko profile ${table.name} table schema has an invalid optional "${field}" column.`,
+    );
   }
-  return column;
+  return { kind: 'optional', table: table.name, field, index };
 }
 
-function tableCell(rowValue: unknown, column: number, label: string): unknown {
+function tableCell(
+  rowValue: unknown,
+  column: GeckoTableColumn,
+  rowIndex: number | null,
+): unknown {
   const row = asArray(rowValue);
-  if (row === null || column >= row.length) {
-    throw new TypeError(`Gecko profile ${label} row does not contain column ${column}.`);
+  const rowLabel = rowIndex === null ? 'row with unknown index' : `row ${rowIndex}`;
+  if (row === null) {
+    throw new TypeError(
+      `Gecko profile ${column.table} ${rowLabel} is not an array for schema field "${column.field}" (column ${column.index}).`,
+    );
   }
-  return row[column];
+  if (column.index >= row.length) {
+    throw new TypeError(
+      `Gecko profile ${column.table} ${rowLabel} has ${row.length} cells; schema field "${column.field}" maps to column ${column.index}.`,
+    );
+  }
+  return row[column.index];
 }
 
 function percentile(sorted: readonly number[], fraction: number): number | null {
@@ -312,24 +375,24 @@ function analyzeGeckoThread(
     throw new TypeError(`Gecko profile thread at ${profilePath} has no stringTable.`);
   }
 
-  const sampleStackColumn = schemaColumn(samples.schema, 'stack');
-  const sampleTimeColumn = optionalSchemaColumn(samples.schema, 'time');
-  const rawSampleTimeDeltasColumn = optionalSchemaColumn(samples.schema, 'timeDeltas');
+  const sampleStackColumn = schemaColumn(samples, 'stack');
+  const sampleTimeColumn = optionalSchemaColumn(samples, 'time');
+  const rawSampleTimeDeltasColumn = optionalSchemaColumn(samples, 'timeDeltas');
   const sampleTimeDeltasColumn = sampleTimeColumn === null
     ? rawSampleTimeDeltasColumn
     : null;
   if (sampleTimeColumn === null && sampleTimeDeltasColumn === null) {
     throw new TypeError('Gecko samples table must provide either time or timeDeltas.');
   }
-  const sampleDelayColumn = optionalSchemaColumn(samples.schema, 'eventDelay');
-  const frameLocationColumn = schemaColumn(frames.schema, 'location');
+  const sampleDelayColumn = optionalSchemaColumn(samples, 'eventDelay');
+  const frameLocationColumn = schemaColumn(frames, 'location');
   const profileMeta = isJsonRecord(profile.meta) ? profile.meta : {};
   const intervalMs = finiteNumber(profileMeta.interval);
-  const frameCategoryColumn = optionalSchemaColumn(frames.schema, 'category');
-  const frameSubcategoryColumn = optionalSchemaColumn(frames.schema, 'subcategory');
+  const frameCategoryColumn = optionalSchemaColumn(frames, 'category');
+  const frameSubcategoryColumn = optionalSchemaColumn(frames, 'subcategory');
   const categories = asArray(profileMeta.categories);
-  const stackFrameColumn = schemaColumn(stacks.schema, 'frame');
-  const stackPrefixColumn = schemaColumn(stacks.schema, 'prefix');
+  const stackFrameColumn = schemaColumn(stacks, 'frame');
+  const stackPrefixColumn = schemaColumn(stacks, 'prefix');
   const sampleTimes: number[] = [];
   const eventDelays: number[] = [];
   const selfCounts = new Map<string, number>();
@@ -356,7 +419,7 @@ function analyzeGeckoThread(
     if (frameRow === undefined) {
       throw new RangeError(`Gecko stack references absent frame index ${frameIndex}.`);
     }
-    const locationIndex = integer(tableCell(frameRow, frameLocationColumn, 'frameTable'));
+    const locationIndex = integer(tableCell(frameRow, frameLocationColumn, frameIndex));
     if (locationIndex === null || locationIndex < 0) {
       throw new TypeError(`Gecko frame ${frameIndex} has an invalid location string index.`);
     }
@@ -383,12 +446,12 @@ function analyzeGeckoThread(
       if (row === undefined) {
         throw new RangeError(`Gecko sample references absent stack index ${cursor}.`);
       }
-      const frameIndex = integer(tableCell(row, stackFrameColumn, 'stackTable'));
+      const frameIndex = integer(tableCell(row, stackFrameColumn, cursor));
       if (frameIndex === null || frameIndex < 0) {
         throw new TypeError(`Gecko stack ${cursor} has an invalid frame index.`);
       }
       path.push(readFrameLocation(frameIndex));
-      const prefix = tableCell(row, stackPrefixColumn, 'stackTable');
+      const prefix = tableCell(row, stackPrefixColumn, cursor);
       if (prefix === null) cursor = null;
       else {
         const parsedPrefix = integer(prefix);
@@ -404,7 +467,7 @@ function analyzeGeckoThread(
 
   for (const [sampleIndex, sampleRow] of samples.rows.entries()) {
     if (sampleTimeColumn !== null) {
-      const sampleTime = finiteNumber(tableCell(sampleRow, sampleTimeColumn, 'samples'));
+      const sampleTime = finiteNumber(tableCell(sampleRow, sampleTimeColumn, sampleIndex));
       if (sampleTime === null) {
         throw new TypeError(`Gecko sample ${sampleIndex} has an invalid timestamp.`);
       }
@@ -414,7 +477,7 @@ function analyzeGeckoThread(
       lastSampleTime = sampleTime;
       sampleTimes.push(sampleTime);
     } else if (sampleTimeDeltasColumn !== null) {
-      const sampleDelta = finiteNumber(tableCell(sampleRow, sampleTimeDeltasColumn, 'samples'));
+      const sampleDelta = finiteNumber(tableCell(sampleRow, sampleTimeDeltasColumn, sampleIndex));
       if (sampleDelta === null || sampleDelta < 0) {
         throw new TypeError(`Gecko sample ${sampleIndex} has an invalid timestamp delta.`);
       }
@@ -426,10 +489,10 @@ function analyzeGeckoThread(
       sampleTimes.push(accumulatedSampleTime);
     }
     if (sampleDelayColumn !== null) {
-      const delay = finiteNumber(tableCell(sampleRow, sampleDelayColumn, 'samples'));
+      const delay = finiteNumber(tableCell(sampleRow, sampleDelayColumn, sampleIndex));
       if (delay !== null && delay >= 0) eventDelays.push(delay);
     }
-    const stackValue = tableCell(sampleRow, sampleStackColumn, 'samples');
+    const stackValue = tableCell(sampleRow, sampleStackColumn, sampleIndex);
     if (stackValue === null) continue;
     const stackIndex = integer(stackValue);
     if (stackIndex === null || stackIndex < 0) {
@@ -448,7 +511,7 @@ function analyzeGeckoThread(
       if (stackRow === undefined) {
         throw new RangeError(`Gecko sample references absent stack index ${stackIndex}.`);
       }
-      const leafFrameIndex = integer(tableCell(stackRow, stackFrameColumn, 'stackTable'));
+      const leafFrameIndex = integer(tableCell(stackRow, stackFrameColumn, stackIndex));
       if (leafFrameIndex === null || leafFrameIndex < 0) {
         throw new TypeError(`Gecko stack ${stackIndex} has an invalid leaf frame index.`);
       }
@@ -456,7 +519,7 @@ function analyzeGeckoThread(
       if (leafFrame === undefined) {
         throw new RangeError(`Gecko stack references absent leaf frame index ${leafFrameIndex}.`);
       }
-      const rawCategoryIndex = tableCell(leafFrame, frameCategoryColumn, 'frameTable');
+      const rawCategoryIndex = tableCell(leafFrame, frameCategoryColumn, leafFrameIndex);
       const categoryIndex = rawCategoryIndex === null
         ? null
         : integer(rawCategoryIndex);
@@ -470,7 +533,7 @@ function analyzeGeckoThread(
         }
         let subcategoryName: string | null = null;
         if (frameSubcategoryColumn !== null) {
-          const rawSubcategoryIndex = tableCell(leafFrame, frameSubcategoryColumn, 'frameTable');
+          const rawSubcategoryIndex = tableCell(leafFrame, frameSubcategoryColumn, leafFrameIndex);
           const subcategoryIndex = rawSubcategoryIndex === null
             ? null
             : integer(rawSubcategoryIndex);
@@ -527,12 +590,12 @@ function analyzeGeckoThread(
     }
   }
 
-  const markerNameColumn = schemaColumn(markers.schema, 'name');
-  const markerDataColumn = integer(markers.schema.data);
+  const markerNameColumn = schemaColumn(markers, 'name');
+  const markerDataColumn = schemaColumn(markers, 'data');
   if (markerDataColumn === null || markerDataColumn < 0) {
     throw new TypeError('Gecko marker table has no valid data column.');
   }
-  const markerTimeColumn = schemaColumn(markers.schema, 'time');
+  const markerTimeColumn = schemaColumn(markers, 'time');
   const markerCounts = new Map<string, number>();
   const userTimingCounts = new Map<string, number>();
   const userTimingEntries: GeckoUserTimingEntry[] = [];
@@ -544,8 +607,8 @@ function analyzeGeckoThread(
     readonly durations: number[];
     unmatchedEndCount: number;
   }>();
-  for (const markerRow of markers.rows) {
-    const nameValue = tableCell(markerRow, markerNameColumn, 'markers');
+  for (const [markerIndex, markerRow] of markers.rows.entries()) {
+    const nameValue = tableCell(markerRow, markerNameColumn, markerIndex);
     const nameIndex = integer(nameValue);
     if (nameIndex === null || nameIndex < 0) {
       throw new TypeError('Gecko marker has an invalid string-table name index.');
@@ -555,11 +618,11 @@ function analyzeGeckoThread(
       throw new RangeError(`Gecko marker references absent string index ${nameIndex}.`);
     }
     markerCounts.set(markerName, (markerCounts.get(markerName) ?? 0) + 1);
-    const payloadValue = tableCell(markerRow, markerDataColumn, 'markers');
+    const payloadValue = tableCell(markerRow, markerDataColumn, markerIndex);
     const payload = isJsonRecord(payloadValue) ? payloadValue : null;
     const payloadType = stringValue(payload?.type);
     const payloadName = stringValue(payload?.name);
-    const rawTimestamp = tableCell(markerRow, markerTimeColumn, 'markers');
+    const rawTimestamp = tableCell(markerRow, markerTimeColumn, markerIndex);
     const markerTimestamp = finiteNumber(rawTimestamp);
     if (markerTimestamp === null) {
       throw new TypeError(`Gecko marker ${markerName} has an invalid timestamp.`);
@@ -1288,6 +1351,210 @@ function jsonEqual(left: unknown, right: unknown): boolean {
 }
 
 function workloadSignature(summary: JsonRecord, scenario: WorkloadComparison['scenario']): JsonRecord | null {
+
+function compactDistribution(
+  value: unknown,
+  expectedSampleCount: number,
+): CompactDistribution | null {
+  if (!isJsonRecord(value)) return null;
+  const sampleCount = integer(value.sampleCount);
+  const median = finiteNumber(value.median);
+  const p90 = finiteNumber(value.p90);
+  if (
+    sampleCount !== expectedSampleCount ||
+    median === null || median < 0 ||
+    p90 === null || p90 < median
+  ) return null;
+  return { sampleCount, median, p90 };
+}
+
+/**
+ * Decode page-driven timed-autorepeat evidence independently of the
+ * fixed-command workload comparator. Repetition-to-repetition variation in
+ * processed work is retained as an input-path observation; it is not silently
+ * treated as equivalent application work.
+ *
+ * Older schema-3 summaries lack an explicit stimulus discriminant. For this
+ * named scenario, its repeat schedule and per-event evidence identify the
+ * legacy synthetic timed-autorepeat protocol.
+ */
+export function decodeTimedAutorepeatEvidence(
+  value: unknown,
+): TimedAutorepeatEvidenceResult {
+  const reasons: string[] = [];
+  if (!isJsonRecord(value)) {
+    return { kind: 'rejected', reasons: ['keyboard summary is not an object.'] };
+  }
+  if (value.scenario !== 'keyboard-autorepeat') reasons.push('summary scenario is not keyboard-autorepeat.');
+  const stimulus = isJsonRecord(value.stimulus) ? value.stimulus : null;
+  if (stimulus !== null && stimulus.kind !== 'synthetic-timed-autorepeat') {
+    reasons.push('keyboard summary declares an unsupported stimulus kind.');
+  }
+  const graphWitness = isJsonRecord(value.graphWitness) ? value.graphWitness : null;
+  const graphStructuralChecksum = stringValue(graphWitness?.structuralChecksum);
+  if (graphStructuralChecksum === null || graphStructuralChecksum.length === 0) {
+    reasons.push('keyboard summary has no graph structural checksum.');
+  }
+  const environment = isJsonRecord(value.environment) ? value.environment : null;
+  const viewportValue = isJsonRecord(environment?.viewport) ? environment.viewport : null;
+  const platform = stringValue(environment?.platform);
+  const hardwareConcurrency = integer(environment?.hardwareConcurrency);
+  const viewportWidth = integer(viewportValue?.width);
+  const viewportHeight = integer(viewportValue?.height);
+  const deviceScaleFactor = finiteNumber(environment?.deviceScaleFactor);
+  if (
+    platform === null || platform.length === 0 ||
+    hardwareConcurrency === null || hardwareConcurrency < 1 ||
+    viewportWidth === null || viewportWidth < 1 ||
+    viewportHeight === null || viewportHeight < 1 ||
+    deviceScaleFactor === null || deviceScaleFactor <= 0
+  ) reasons.push('keyboard summary environment witness is incomplete.');
+
+  const initialDelayMs = finiteNumber(value.initialDelayMs);
+  const requestedRepeatHz = finiteNumber(value.repeatHz);
+  const requestedKeydownsPerSample = integer(value.requestedKeydownsPerSample);
+  const repeatsPerSample = integer(value.repeatsPerSample);
+  const mainlineNodeCount = integer(value.mainlineNodeCount);
+  const warmupCount = integer(value.warmupCount);
+  const repetitionCount = integer(value.repetitionCount);
+  const measured = asArray(value.measured);
+  if (
+    initialDelayMs === null || initialDelayMs <= 0 ||
+    requestedRepeatHz === null || requestedRepeatHz <= 0 ||
+    requestedKeydownsPerSample === null || requestedKeydownsPerSample < 1 ||
+    repeatsPerSample === null || repeatsPerSample < 0 ||
+    requestedKeydownsPerSample !== repeatsPerSample + 1 ||
+    mainlineNodeCount === null || mainlineNodeCount < 2 ||
+    warmupCount === null || warmupCount < 0 ||
+    repetitionCount === null || repetitionCount < 5 ||
+    measured === null || measured.length !== repetitionCount
+  ) reasons.push('keyboard summary has invalid requested schedule or repetition metadata.');
+
+  const samples: TimedAutorepeatSampleEvidence[] = [];
+  if (measured !== null) {
+    for (const [sampleIndex, sampleValue] of measured.entries()) {
+      if (!isJsonRecord(sampleValue)) {
+        reasons.push(`keyboard measured sample ${sampleIndex + 1} is not an object.`);
+        continue;
+      }
+      const delivered = integer(sampleValue.deliveredKeydownCount);
+      const claimed = integer(sampleValue.claimedKeydownCount);
+      const prevented = integer(sampleValue.browserDefaultPreventedCount);
+      const invocations = integer(sampleValue.navigationHandlerInvocationCount);
+      const transitions = integer(sampleValue.cursorTransitionCount);
+      const steps = integer(sampleValue.actualNavigationSteps);
+      const finalCursorIndex = integer(sampleValue.finalCursorIndex);
+      const availableMainlineSteps = integer(sampleValue.availableMainlineSteps);
+      const coalesced = integer(sampleValue.coalescedKeydownCount);
+      const coalescingRatio = finiteNumber(sampleValue.coalescingRatio);
+      const registryClaims = asArray(sampleValue.registryClaimedEventIndices);
+      const navigationEvents = asArray(sampleValue.navigationEventIndices);
+      const cursorPath = asArray(sampleValue.resultingCursorPathIndices);
+      const processed = asArray(sampleValue.processedCursorIndices);
+      const expectedDeliveryCount = requestedKeydownsPerSample ?? -1;
+
+      const orderedIndices = (indices: readonly unknown[], maximum: number): boolean =>
+        indices.every((entry, index) => {
+          const parsed = integer(entry);
+          const previous = index === 0 ? -1 : integer(indices[index - 1]);
+          return parsed !== null && parsed >= 0 && parsed < maximum &&
+            previous !== null && parsed > previous;
+        });
+      const exactSequence = (actual: readonly unknown[], expected: readonly number[]): boolean =>
+        actual.length === expected.length &&
+        actual.every((entry, index) => integer(entry) === expected[index]);
+
+      const interArrival = compactDistribution(
+        sampleValue.interArrivalMs,
+        Math.max(0, expectedDeliveryCount - 1),
+      );
+      const dispatchDuration = compactDistribution(
+        sampleValue.dispatchDurationMs,
+        expectedDeliveryCount,
+      );
+      const sampleValid =
+        delivered !== null && delivered === expectedDeliveryCount &&
+        claimed !== null && claimed === delivered &&
+        prevented !== null && prevented === claimed &&
+        invocations !== null && transitions !== null && steps !== null &&
+        finalCursorIndex !== null && finalCursorIndex === steps &&
+        availableMainlineSteps !== null &&
+        availableMainlineSteps === (mainlineNodeCount ?? -1) - 1 &&
+        steps >= 0 && steps <= availableMainlineSteps &&
+        invocations <= claimed && transitions === invocations && steps === transitions &&
+        coalesced !== null && coalesced === claimed - invocations &&
+        coalescingRatio !== null && coalescingRatio >= 0 && coalescingRatio <= 1 &&
+        Math.abs(coalescingRatio - (claimed === 0 ? 0 : coalesced / claimed)) < 1e-9 &&
+        registryClaims !== null && registryClaims.length === claimed &&
+        orderedIndices(registryClaims, delivered) &&
+        navigationEvents !== null && navigationEvents.length === invocations &&
+        navigationEvents.every(entry => registryClaims.includes(entry)) &&
+        orderedIndices(navigationEvents, delivered) &&
+        cursorPath !== null && exactSequence(
+          cursorPath,
+          Array.from({ length: Math.max(0, steps + 1) }, (_unused, index) => index),
+        ) &&
+        processed !== null && exactSequence(
+          processed,
+          Array.from({ length: Math.max(0, transitions) }, (_unused, index) => index + 1),
+        ) &&
+        interArrival !== null && dispatchDuration !== null &&
+        finiteNumber(sampleValue.elapsedMs) !== null &&
+        (sampleValue.initialDelayObservedMs === null ||
+          (finiteNumber(sampleValue.initialDelayObservedMs) !== null &&
+            (finiteNumber(sampleValue.initialDelayObservedMs) ?? -1) >= 0));
+
+      if (!sampleValid) {
+        reasons.push(
+          `keyboard measured sample ${sampleIndex + 1} has inconsistent delivery, claim, handler, cursor, or timing evidence.`,
+        );
+        continue;
+      }
+      samples.push({
+        sampleIndex,
+        deliveredKeydownCount: delivered!,
+        claimedKeydownCount: claimed!,
+        navigationHandlerInvocationCount: invocations!,
+        actualNavigationSteps: steps!,
+        coalescedKeydownCount: coalesced!,
+        coalescingRatio: coalescingRatio!,
+        interArrivalMs: interArrival!,
+        dispatchDurationMs: dispatchDuration!,
+      });
+    }
+  }
+
+  if (typeof value.navigationWorkloadEquivalent !== 'boolean') {
+    reasons.push('keyboard summary does not report its within-browser repetition-equivalence result.');
+  }
+  if (reasons.length > 0) return { kind: 'rejected', reasons: [...new Set(reasons)] };
+
+  return {
+    kind: 'admitted',
+    evidence: {
+      kind: 'synthetic-timed-autorepeat',
+      graphStructuralChecksum: graphStructuralChecksum!,
+      platform: platform!,
+      hardwareConcurrency: hardwareConcurrency!,
+      viewport: { width: viewportWidth!, height: viewportHeight! },
+      deviceScaleFactor: deviceScaleFactor!,
+      initialDelayMs: initialDelayMs!,
+      requestedRepeatHz: requestedRepeatHz!,
+      requestedIntervalMs: 1000 / requestedRepeatHz!,
+      requestedKeydownsPerSample: requestedKeydownsPerSample!,
+      mainlineNodeCount: mainlineNodeCount!,
+      withinBrowserSamplesEquivalent: value.navigationWorkloadEquivalent as boolean,
+      samples,
+      actualNavigationSteps: summarizeNumbers(samples.map(sample => sample.actualNavigationSteps)),
+      navigationHandlerInvocations: summarizeNumbers(samples.map(sample => sample.navigationHandlerInvocationCount)),
+      coalescingRatio: summarizeNumbers(samples.map(sample => sample.coalescingRatio)),
+      interArrivalMedianMs: summarizeNumbers(samples.map(sample => sample.interArrivalMs.median)),
+      dispatchDurationMedianMs: summarizeNumbers(samples.map(sample => sample.dispatchDurationMs.median)),
+    },
+  };
+}
+
+
   const graphWitness = isJsonRecord(summary.graphWitness) ? summary.graphWitness : null;
   const graphChecksum = stringValue(graphWitness?.structuralChecksum);
   const environment = isJsonRecord(summary.environment) ? summary.environment : null;
@@ -1445,6 +1712,21 @@ function workloadSignature(summary: JsonRecord, scenario: WorkloadComparison['sc
 
 /** Compare workload structure only. It never interprets timing differences. */
 export function compareWorkloadSummaries(
+export type TreeExpansionEvidenceResult =
+  | { readonly kind: 'admitted'; readonly signature: JsonRecord }
+  | { readonly kind: 'rejected'; readonly reasons: readonly string[] };
+
+/** Decode one tree summary without borrowing the cross-browser comparator. */
+export function decodeTreeExpansionEvidence(value: unknown): TreeExpansionEvidenceResult {
+  if (!isJsonRecord(value)) {
+    return { kind: 'rejected', reasons: ['tree summary is not an object.'] };
+  }
+  const signature = workloadSignature(value, 'tree-expand-collapse');
+  return signature === null
+    ? { kind: 'rejected', reasons: ['tree summary lacks a complete engine/DOM workload witness.'] }
+    : { kind: 'admitted', signature };
+}
+
   summaries: readonly {
     readonly browser: string;
     readonly scenario: WorkloadComparison['scenario'];

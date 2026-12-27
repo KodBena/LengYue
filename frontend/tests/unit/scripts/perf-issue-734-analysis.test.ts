@@ -11,6 +11,8 @@ import {
   analyzeChromiumTrace,
   analyzeGeckoProfile,
   compareWorkloadSummaries,
+  decodeTimedAutorepeatEvidence,
+  decodeTreeExpansionEvidence,
 } from '../../../scripts/perf-issue-734-analysis';
 
 function browserEnvironment() {
@@ -28,24 +30,39 @@ function keyboardSummary(overrides: Record<string, unknown> = {}) {
     scenario: 'keyboard-autorepeat',
     environment: browserEnvironment(),
     graphWitness: { structuralChecksum: 'graph-734-checksum' },
+    stimulus: {
+      kind: 'synthetic-timed-autorepeat',
+      source: 'window.KeyboardEvent',
+      eventTrust: 'untrusted',
+      schedule: 'absolute-deadline',
+    },
     navigationWorkloadEquivalent: true,
     mainlineNodeCount: 20,
     initialDelayMs: 195,
     repeatHz: 62,
     repeatsPerSample: 4,
+    requestedKeydownsPerSample: 5,
     warmupCount: 1,
     repetitionCount: 5,
     measured: Array.from({ length: 5 }, () => ({
+      elapsedMs: 200,
       deliveredKeydownCount: 5,
       claimedKeydownCount: 5,
       registryClaimedEventIndices: [0, 1, 2, 3, 4],
       browserDefaultPreventedCount: 5,
       navigationHandlerInvocationCount: 3,
       cursorTransitionCount: 3,
-      actualNavigationSteps: 3,
+      coalescedKeydownCount: 2,
+      coalescingRatio: 0.4,
       navigationEventIndices: [0, 2, 4],
-      processedCursorIndices: [1, 2, 3],
+      availableMainlineSteps: 19,
+      actualNavigationSteps: 3,
+      finalCursorIndex: 3,
       resultingCursorPathIndices: [0, 1, 2, 3],
+      processedCursorIndices: [1, 2, 3],
+      dispatchDurationMs: { sampleCount: 5, median: 0.1, p90: 0.2 },
+      interArrivalMs: { sampleCount: 4, median: 16.1, p90: 16.2 },
+      initialDelayObservedMs: 195,
     })),
     ...overrides,
   };
@@ -292,6 +309,19 @@ describe('Issue #734 Gecko raw-profile analysis', () => {
   });
 
   it('refuses a sample that references an absent stack entry', () => {
+  it('identifies the exact schema field and row when a sample row is short', () => {
+    const profile = geckoProfile();
+    const firstThread = profile.threads[0];
+    const firstSample = firstThread?.samples.data[0];
+    if (!firstThread || !firstSample) throw new Error('test profile has no first sample');
+    firstSample.pop();
+
+    expect(() => analyzeGeckoProfile(profile)).toThrow(
+      'Gecko profile samples row 0 has 2 cells; schema field "eventDelay" maps to column 2.',
+    );
+  });
+
+
     const profile = geckoProfile();
     const thread = profile.threads[0];
     const sampleRow = thread?.samples.data[0];
@@ -507,6 +537,61 @@ describe('Issue #734 workload comparability', () => {
   });
 
   it('requires complete matching tree fork and collapsed/expanded witnesses', () => {
+  it('admits a valid timed-autorepeat input path without requiring equal processed work', () => {
+    const template = keyboardSummary().measured[0];
+    if (!template) throw new Error('test keyboard summary has no sample');
+    const stepsPerSample = [3, 2, 4, 1, 3];
+    const summary = keyboardSummary({
+      navigationWorkloadEquivalent: false,
+      measured: stepsPerSample.map(steps => ({
+        ...template,
+        navigationHandlerInvocationCount: steps,
+        cursorTransitionCount: steps,
+        actualNavigationSteps: steps,
+        finalCursorIndex: steps,
+        coalescedKeydownCount: 5 - steps,
+        coalescingRatio: (5 - steps) / 5,
+        navigationEventIndices: Array.from({ length: steps }, (_unused, index) =>
+          Math.floor(index * 4 / Math.max(1, steps - 1)),
+        ),
+        processedCursorIndices: Array.from({ length: steps }, (_unused, index) => index + 1),
+        resultingCursorPathIndices: Array.from({ length: steps + 1 }, (_unused, index) => index),
+      })),
+    });
+
+    const decoded = decodeTimedAutorepeatEvidence(summary);
+    expect(decoded.kind).toBe('admitted');
+    if (decoded.kind !== 'admitted') throw new Error(decoded.reasons.join('; '));
+    expect(decoded.evidence.kind).toBe('synthetic-timed-autorepeat');
+    expect(decoded.evidence.withinBrowserSamplesEquivalent).toBe(false);
+    expect(decoded.evidence.actualNavigationSteps).toMatchObject({
+      sampleCount: 5,
+      median: 3,
+      p90: 4,
+    });
+
+    const comparison = compareWorkloadSummaries([
+      { browser: 'chromium', scenario: 'keyboard-autorepeat', summary },
+      { browser: 'firefox', scenario: 'keyboard-autorepeat', summary: structuredClone(summary) },
+    ], 'keyboard-autorepeat');
+    expect(comparison.comparable).toBe(false);
+  });
+
+  it('rejects timed-autorepeat evidence when event indices contradict delivery counts', () => {
+    const summary = keyboardSummary();
+    summary.measured[0]!.navigationEventIndices = [5, 6, 7];
+    const decoded = decodeTimedAutorepeatEvidence(summary);
+    expect(decoded.kind).toBe('rejected');
+  });
+
+  it('decodes an individual tree summary independently of cross-browser comparison', () => {
+    expect(decodeTreeExpansionEvidence(treeSummary()).kind).toBe('admitted');
+    expect(decodeTreeExpansionEvidence(treeSummary({
+      expandedWitness: { visibleNodeCount: 20, visibleEdgeCount: 19, layoutChecksum: '' },
+    })).kind).toBe('rejected');
+  });
+
+
     const summary = treeSummary();
     const comparison = compareWorkloadSummaries([
       { browser: 'chromium', scenario: 'tree-expand-collapse', summary },
