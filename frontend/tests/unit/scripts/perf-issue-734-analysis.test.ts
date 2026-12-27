@@ -329,6 +329,41 @@ describe('Issue #734 Chromium trace analysis', () => {
         ts: 200000,
       },
       {
+        name: 'UpdateCounters',
+        cat: 'devtools.timeline',
+        ph: 'I',
+        ts: 40000,
+        pid: 1,
+        args: { data: { jsHeapSizeUsed: 1024, nodes: 25, jsEventListeners: 8, documents: 1 } },
+      },
+      {
+        name: 'UpdateCounters',
+        cat: 'devtools.timeline',
+        ph: 'I',
+        ts: 41000,
+        pid: 2,
+        args: { data: { jsHeapSizeUsed: 512, nodes: 10, jsEventListeners: 3, documents: 1 } },
+      },
+      {
+        name: 'MajorGC',
+        cat: 'devtools.timeline,v8',
+        ph: 'X',
+        ts: 60000,
+        dur: 2000,
+        pid: 1,
+        tid: 2,
+        args: { usedHeapSizeBefore: 2048, usedHeapSizeAfter: 1024, type: 'test GC' },
+      },
+      {
+        name: 'V8.GC_SCAVENGER',
+        cat: 'disabled-by-default-v8.gc',
+        ph: 'X',
+        ts: 61000,
+        dur: 500,
+        pid: 1,
+        tid: 2,
+      },
+      {
         name: 'Profile',
         cat: 'disabled-by-default-v8.cpu_profiler',
         ph: 'P',
@@ -364,6 +399,27 @@ describe('Issue #734 Chromium trace analysis', () => {
     expect(analysis.longTaskTotalMs).toBe(60);
     expect(analysis.vueRenderCount).toBe(1);
     expect(analysis.vuePatchCount).toBe(1);
+    expect(analysis.memoryCountersAvailable).toBe(true);
+    expect(analysis.memoryCounters.sampleCount).toBe(2);
+    expect(analysis.memoryCounters.processes).toHaveLength(2);
+    expect(analysis.memoryCounters.processes.find(process => process.pid === 1)?.jsHeapUsedBytes.median).toBe(1024);
+    expect(analysis.memoryCounters.processes.find(process => process.pid === 2)?.jsHeapUsedBytes.median).toBe(512);
+    expect(analysis.gcCollectorEventsObserved).toBe(true);
+    expect(analysis.gcCollectorEvents).toContainEqual(expect.objectContaining({
+      pid: 1,
+      name: 'MajorGC',
+      eventCount: 1,
+      durationMs: expect.objectContaining({ sampleCount: 1, median: 2 }),
+      usedHeapSizeBeforeBytes: expect.objectContaining({ median: 2048 }),
+      usedHeapSizeAfterBytes: expect.objectContaining({ median: 1024 }),
+    }));
+    expect(analysis.gcPhaseEventsObserved).toBe(true);
+    expect(analysis.gcPhaseEvents).toContainEqual(expect.objectContaining({
+      pid: 1,
+      name: 'V8.GC_SCAVENGER',
+      eventCount: 1,
+      durationMs: expect.objectContaining({ median: 0.5 }),
+    }));
     expect(analysis.v8CpuProfiles[0]?.topFunctions[0]).toMatchObject({
       functionName: 'navigateNext',
       sampleCount: 2,
