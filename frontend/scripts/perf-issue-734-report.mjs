@@ -375,10 +375,19 @@ function compareNodeBaseline(baseline, captures) {
   };
 }
 
-function aggregatePhaseDistributions(captures) {
+function aggregatePhaseDistributions(captures, workloadComparisons) {
+  const comparableScenarios = new Set(
+    workloadComparisons
+      .filter(comparison => comparison.comparable)
+      .map(comparison => comparison.scenario),
+  );
   const grouped = new Map();
   for (const capture of captures) {
-    if (capture.status !== 'valid' || !isJsonRecord(capture.analysis)) continue;
+    if (
+      capture.status !== 'valid' ||
+      !comparableScenarios.has(capture.scenario) ||
+      !isJsonRecord(capture.analysis)
+    ) continue;
     const distributions = isJsonRecord(capture.analysis.measuredPhaseMs)
       ? capture.analysis.measuredPhaseMs
       : {};
@@ -456,7 +465,7 @@ function buildMarkdown(report) {
   }
   lines.push('', '## Measured phase distributions', '');
   if (report.phaseDistributions.length === 0) {
-    lines.push('No valid phase distributions were available.');
+    lines.push('No phase distributions were emitted: at least one browser capture is missing or the workload witnesses are not cross-browser comparable. Per-capture diagnostic analyses remain in the JSON report.');
   } else {
     lines.push('| Scenario | Browser | Phase | n | Median (ms) | p90 (ms) |', '| --- | --- | --- | ---: | ---: | ---: |');
     for (const item of report.phaseDistributions) {
@@ -596,7 +605,7 @@ async function main() {
   const workloadComparisons = SCENARIOS.map(scenario =>
     compareWorkloadSummaries(validSummaries, scenario),
   );
-  const phaseDistributions = aggregatePhaseDistributions(captures);
+  const phaseDistributions = aggregatePhaseDistributions(captures, workloadComparisons);
   const abba = SCENARIOS.map(scenario => ({ scenario, ...abbaOrder(captures, scenario) }));
 
   let nodeBaseline = null;
