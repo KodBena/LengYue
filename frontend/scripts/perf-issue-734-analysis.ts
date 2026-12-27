@@ -70,6 +70,7 @@ export interface GeckoProfileAnalysis {
   readonly sampleCount: number;
   readonly markerCount: number;
   readonly userTimingCount: number;
+  readonly measuredPhaseMs: Readonly<Record<string, Distribution>>;
   readonly gcMarkerCandidateCount: number;
   readonly threads: readonly GeckoThreadAnalysis[];
   readonly limitations: readonly string[];
@@ -369,6 +370,35 @@ function analyzeGeckoThread(
     finiteNumber(tableCell(markerRow, markerTimeColumn, 'markers'));
   }
 
+  const measuredStarts = new Map<string, number>();
+  const measuredEnds = new Map<string, number>();
+  const measuredValues = new Map<string, number[]>();
+  for (const thread of threads) {
+    for (const entry of thread.userTimingEntries) {
+      const measureName = /^scenario:(keyboard-autorepeat|tree-expand-collapse):(sample-[1-9][0-9]*)$/.exec(entry.name);
+      if (measureName?.[0] && entry.entryType === 'measure' && entry.durationMs !== null) {
+        const values = measuredValues.get(measureName[0]) ?? [];
+        values.push(entry.durationMs);
+        measuredValues.set(measureName[0], values);
+      }
+      const markName = /^(scenario:(?:keyboard-autorepeat|tree-expand-collapse):sample-[1-9][0-9]*):(start|end)$/.exec(entry.name);
+      if (markName?.[1] && markName[2] && entry.entryType === 'mark') {
+        const target = markName[2] === 'start' ? measuredStarts : measuredEnds;
+        target.set(markName[1], entry.startTimeMs);
+      }
+    }
+  }
+  for (const [phase, startTime] of measuredStarts) {
+    if (measuredValues.has(phase)) continue;
+    const endTime = measuredEnds.get(phase);
+    if (endTime !== undefined && endTime >= startTime) {
+      measuredValues.set(phase, [endTime - startTime]);
+    }
+  }
+  const measuredPhaseMs = Object.fromEntries(
+    [...measuredValues.entries()].map(([phase, values]) => [phase, summarizeNumbers(values)]),
+  );
+
   const meta = isJsonRecord(profile.meta) ? profile.meta : {};
   const intervalMs = finiteNumber(meta.interval);
   const sampledWindowMs = sampleTimes.length > 1
@@ -466,6 +496,7 @@ export function analyzeGeckoProfile(
     sampleCount: total(thread => thread.sampleCount),
     markerCount: total(thread => thread.markerCount),
     userTimingCount: total(thread => thread.userTimingCount),
+    measuredPhaseMs,
     gcMarkerCandidateCount: total(thread => thread.gcMarkerCandidates.reduce((sum, item) => sum + item.count, 0)),
     threads,
     limitations,
