@@ -315,8 +315,12 @@ describe('Issue #734 Gecko raw-profile analysis', () => {
     const badPhaseRow = badPhaseThread?.markers.data[0];
     if (!badPhaseThread || !badPhaseRow) throw new Error('test profile has no marker row');
     badPhaseRow[3] = 4;
-    expect(() => analyzeGeckoProfile(badPhaseProfile)).toThrow(
-      'thread "GeckoMain" (pid 101, tid 202) markers row 0 field "phase" (column 3) has unsupported phase value 4',
+    expect(() => analyzeGeckoProfile(
+      badPhaseProfile,
+      20,
+      '/captures/firefox/keyboard-autorepeat.profile.json',
+    )).toThrow(
+      '/captures/firefox/keyboard-autorepeat.profile.json#root.threads[0] process "Content Process" thread "GeckoMain" (pid 101, tid 202) markers row 0 field "phase" (column 3) has unsupported phase value 4',
     );
 
     const missingEndProfile = geckoV32Profile();
