@@ -890,15 +890,20 @@ npm run perf:issue-734:gecko -- "$OUT"/firefox/*.profile.json \
 
 The Gecko analyzer follows the raw, de-duplicated Gecko profile tables:
 `samples`, `stackTable`, `frameTable`, `markers`, and `stringTable`.
-It reports per-process/per-thread top self and inclusive stacks, sample
-counts, interval-weighted sampled-time estimates, event-delay distributions,
-User Timing markers, and marker names that look like GC events. It does not
-flatten parent and content processes into one call tree. Its stack times are
-statistical estimates (sample count × configured interval), not exact
-function wall-clock time. GC marker-name matches are candidates only; marker
-counts are not GC pause durations. Gecko profile structure is versioned; the
-analyzer validates the tables it consumes rather than claiming to understand
-every optional field in every future profile version. See the [Gecko profile
+It accepts either absolute sample `time` values or the alternative
+`timeDeltas` column; `eventDelay` and frame category/subcategory columns are
+optional. It reports per-process/per-thread top self and inclusive stacks,
+sample counts, sample-weighted time estimates (explicit deltas when available,
+otherwise the profile sampling interval), event-delay distributions when
+present, User Timing markers/measures, leaf-frame category samples, and marker
+names that look like GC events. It does not flatten parent and content
+processes into one call tree. Sample-weighted stack/category times are
+statistical estimates, not exact function wall-clock or pause durations.
+GC/CC category samples and GC-like marker names are separate evidence classes;
+neither is a complete GC pause-duration measure. Gecko profile structure is
+versioned; the analyzer validates the tables and optional columns it consumes
+rather than claiming to understand every field in every future profile
+version. See the [Gecko profile
 format](https://github.com/firefox-devtools/profiler/blob/main/docs-developer/gecko-profile-format.md)
 and [Firefox Profiler JavaScript instrumentation
 guide](https://source.firefox.dev/docs/tools/profiler/instrumenting-javascript.html).
@@ -956,16 +961,29 @@ Order is derived from the sidecar completion timestamps; a missing ABBA block
 does not invalidate an individual capture, but it means the repeated-order
 campaign is not yet complete.
 
-The report's `phaseDistributions` combine the measured sample windows from
+The #734 Chromium capture explicitly enables the
+`disabled-by-default-v8.gc` trace category in addition to the ordinary
+DevTools timeline categories. The category list is recorded in the matching
+sidecar. This detailed category is enabled for both #734 workloads; do not
+compare captures made with different category sets as though profiler
+instrumentation were identical.
+
+The report's `phaseDistributions` combine measured sample windows from
 Chromium traces and Firefox User Timing markers. Additional per-capture detail
-is retained in JSON: Chromium PipelineReporter frame latency, Blink LongTasks,
-Vue render/patch marks, V8 CPU sample profiles; Firefox per-thread sampled
-stacks, User Timing markers, event delays, and GC-marker candidates. Interpret
-each evidence class according to its own semantics. PipelineReporter is
-latency-to-present, not CPU time; LongTasks are not GC; profiler samples are
-not exact function duration; marker-name counts are not measured GC pauses;
-and CPU/profile sampling alone is not allocation-stack evidence. Missing
-tracks are represented as missing data, never as zero work.
+is retained in JSON and summarized in Markdown: Chromium PipelineReporter
+frame latency, Blink LongTasks, Vue render/patch marks, V8 CPU sample profiles,
+`UpdateCounters` heap/DOM samples grouped by process, MajorGC/MinorGC
+collector spans, and detailed V8 GC phase spans grouped by process; Firefox
+per-thread sampled stacks, User Timing markers, event delays, leaf-frame
+categories (including GC/CC category samples when exposed), and GC-marker
+candidates. Interpret each evidence class according to its own semantics.
+PipelineReporter is latency-to-present, not CPU time; LongTasks are not GC;
+UpdateCounters are sampled counters, not allocation stacks or retained heap;
+V8/Gecko profiler samples are not exact function execution duration; nested
+GC phases must not be summed as disjoint pauses; GC marker/category samples
+are not complete GC pause durations; and CPU/profile sampling alone is not
+allocation-stack evidence. Missing tracks are represented as missing data,
+never as zero work.
 
 This report is descriptive. It will not declare a faster browser or attribute
 a difference to V8, SpiderMonkey, Vue, or rendering. That judgement still
