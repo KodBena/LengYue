@@ -36,5 +36,7 @@
     "tests/unit/scripts/sgf-import-memory-contract.test.ts",
     "tests/unit/scripts/perf-browser-session.test.ts",
     "tests/unit/scripts/perf-browser-api.test.ts",
+    "scripts/perf-issue-734-analysis.ts",
+    "tests/unit/scripts/perf-issue-734-analysis.test.ts",
   ]
 }
