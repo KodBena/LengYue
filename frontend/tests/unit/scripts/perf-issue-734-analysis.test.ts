@@ -207,7 +207,9 @@ describe('Issue #734 Gecko raw-profile analysis', () => {
     const profile = geckoProfile();
     const thread = profile.threads[0];
     if (!thread) throw new Error('test profile has no thread');
-    thread.frameTable.data[0]![0] = 1;
+    const rootFrameRow = thread.frameTable.data[0];
+    if (!rootFrameRow) throw new Error('test profile has no root frame');
+    rootFrameRow[0] = 1;
 
     const analysis = analyzeGeckoProfile(profile);
     expect(analysis.threads[0]?.topSelfFrames[0]).toMatchObject({
@@ -252,13 +254,19 @@ describe('Issue #734 Gecko raw-profile analysis', () => {
 
   it('refuses a sample that references an absent stack entry', () => {
     const profile = geckoProfile();
-    profile.threads[0]!.samples.data[0]![0] = 999;
+    const thread = profile.threads[0];
+    const sampleRow = thread?.samples.data[0];
+    if (!thread || !sampleRow) throw new Error('test profile has no first sample');
+    sampleRow[0] = 999;
     expect(() => analyzeGeckoProfile(profile)).toThrow('absent stack index 999');
   });
 
   it('refuses a cyclic stack-prefix relation rather than looping forever', () => {
     const profile = geckoProfile();
-    profile.threads[0]!.stackTable.data[0]![1] = 0;
+    const thread = profile.threads[0];
+    const firstStackRow = thread?.stackTable.data[0];
+    if (!thread || !firstStackRow) throw new Error('test profile has no first stack');
+    firstStackRow[1] = 0;
     expect(() => analyzeGeckoProfile(profile)).toThrow('prefix cycle');
   });
 });
