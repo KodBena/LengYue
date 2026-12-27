@@ -140,6 +140,12 @@ function parseArguments(args) {
     throw new TypeError('--headed cannot be combined with --connect; the connected browser owns its display mode.');
   }
 
+  const blocks = integer('--blocks', 2, 2);
+  const expectedTaskCount = 1 + scenarios.length * blocks * abbaOrder.length;
+  if (!Number.isSafeInteger(expectedTaskCount)) {
+    throw new RangeError('--blocks produces a campaign task count outside the safe integer range.');
+  }
+
   return {
     help: false,
     outputRoot: resolve(process.cwd(), value(
@@ -157,7 +163,7 @@ function parseArguments(args) {
     expansionCycles: integer('--expansion-cycles', 10, 1),
     keyInitialDelayMs: positiveFinite('--key-initial-delay-ms', 195),
     keyRepeatHz: positiveFinite('--key-repeat-hz', 62),
-    blocks: integer('--blocks', 2, 2),
+    blocks,
   };
 }
 
@@ -428,11 +434,7 @@ async function main() {
   await mkdir(logsDirectory, { recursive: true });
   const closeProducerLogs = installProducerOutputLogs(options.outputRoot);
   const manifestPath = join(options.outputRoot, 'campaign-manifest.json');
-  const browserSequence = [];
-  for (let block = 1; block <= options.blocks; block += 1) {
-    browserSequence.push(...abbaOrder.map(browser => ({ browser, block })));
-  }
-  const expectedTaskCount = 1 + scenarios.length * browserSequence.length;
+  const expectedTaskCount = 1 + scenarios.length * options.blocks * abbaOrder.length;
   const manifest = {
     schemaVersion: 1,
     benchmark: 'issue-734-capture-campaign',
@@ -493,41 +495,42 @@ async function main() {
     });
 
     for (const scenario of scenarios) {
-      for (const scheduled of browserSequence) {
-        if (receivedSignal !== null) {
-          throw new Error('Campaign interrupted by ' + receivedSignal + '.');
+      for (let block = 1; block <= options.blocks; block += 1) {
+        for (const browser of abbaOrder) {
+          if (receivedSignal !== null) {
+            throw new Error('Campaign interrupted by ' + receivedSignal + '.');
+          }
+          const script = browser === 'chromium'
+            ? join(scriptsRoot, 'perf-capture.mjs')
+            : join(scriptsRoot, 'perf-capture-firefox.mjs');
+          const args = [
+            scenario,
+            '--out', options.outputRoot,
+            '--url', options.url,
+            '--warmups', String(options.warmups),
+            '--repetitions', String(options.repetitions),
+            '--expansion-cycles', String(options.expansionCycles),
+          ];
+          if (options.apiOrigin !== null) args.push('--api-origin', options.apiOrigin);
+          if (scenario === 'keyboard-autorepeat') {
+            args.push('--key-initial-delay-ms', String(options.keyInitialDelayMs));
+            args.push('--key-repeat-hz', String(options.keyRepeatHz));
+          }
+          if (browser === 'chromium') {
+            args.push('--cpu-profile');
+            if (options.connectUrl !== null) args.push('--connect', options.connectUrl);
+            if (options.headed) args.push('--headed');
+          }
+          const label = scenario + '-block-' + block + '-' + browser;
+          await runChildTask(manifest, manifestPath, options.outputRoot, {
+            id: label,
+            kind: 'browser-capture',
+            browser,
+            scenario,
+            script,
+            args,
+          });
         }
-        const browser = scheduled.browser;
-        const script = browser === 'chromium'
-          ? join(scriptsRoot, 'perf-capture.mjs')
-          : join(scriptsRoot, 'perf-capture-firefox.mjs');
-        const args = [
-          scenario,
-          '--out', options.outputRoot,
-          '--url', options.url,
-          '--warmups', String(options.warmups),
-          '--repetitions', String(options.repetitions),
-          '--expansion-cycles', String(options.expansionCycles),
-        ];
-        if (options.apiOrigin !== null) args.push('--api-origin', options.apiOrigin);
-        if (scenario === 'keyboard-autorepeat') {
-          args.push('--key-initial-delay-ms', String(options.keyInitialDelayMs));
-          args.push('--key-repeat-hz', String(options.keyRepeatHz));
-        }
-        if (browser === 'chromium') {
-          args.push('--cpu-profile');
-          if (options.connectUrl !== null) args.push('--connect', options.connectUrl);
-          if (options.headed) args.push('--headed');
-        }
-        const label = scenario + '-block-' + scheduled.block + '-' + browser;
-        await runChildTask(manifest, manifestPath, options.outputRoot, {
-          id: label,
-          kind: 'browser-capture',
-          browser,
-          scenario,
-          script,
-          args,
-        });
       }
     }
 
