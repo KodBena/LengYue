@@ -535,14 +535,21 @@ function buildBrowserAttribution(captures, campaignManifest) {
     .filter(value => typeof value === 'string');
   const uniqueHostFingerprints = [...new Set(hostFingerprints)];
   let sameHost = null;
-  if (uniqueHostFingerprints.length > 1) {
+  const captureHostsComplete =
+    captures.length > 0 &&
+    captures.every(capture => capture.captureHostStatus === 'admitted');
+  const captureHostDiffersFromManifest =
+    manifestHost !== null &&
+    uniqueHostFingerprints.length === 1 &&
+    uniqueHostFingerprints[0] !== manifestHost.fingerprint;
+  if (uniqueHostFingerprints.length > 1 || captureHostDiffersFromManifest) {
     sameHost = false;
-    reasons.push('capture sidecars were produced on different host fingerprints.');
+    reasons.push('capture sidecar host fingerprints disagree with each other or the campaign manifest.');
   } else if (
     manifestHost !== null &&
     uniqueHostFingerprints.length === 1 &&
     uniqueHostFingerprints[0] === manifestHost.fingerprint &&
-    captures.every(capture => capture.captureHostStatus === 'admitted')
+    captureHostsComplete
   ) {
     const everyBrowserLocal = rows.every(row => row.product?.executionHost === 'capture-host');
     sameHost = everyBrowserLocal ? true : null;
@@ -690,8 +697,7 @@ function aggregatePhaseDistributions(captures, workloadComparisons, performanceC
   );
 }
 
-function aggregateSpaPhaseDistributions(captures, workloadComparisons, performanceComparisonEligible) {
-  if (!performanceComparisonEligible) return [];
+function aggregateSpaPhaseDistributions(captures, workloadComparisons) {
   const treeComparison = workloadComparisons.find(comparison => comparison.scenario === 'tree-expand-collapse');
   if (!treeComparison?.comparable) return [];
   const result = [];
@@ -1034,11 +1040,7 @@ async function main() {
     workloadComparisons,
     browserAttribution.performanceComparisonEligible,
   );
-  const spaPhaseDistributions = aggregateSpaPhaseDistributions(
-    captures,
-    workloadComparisons,
-    browserAttribution.performanceComparisonEligible,
-  );
+  const spaPhaseDistributions = aggregateSpaPhaseDistributions(captures, workloadComparisons);
   const keyboardInputPathEvidence = buildKeyboardInputPathEvidence(captures);
   const abba = SCENARIOS.map(scenario => ({ scenario, ...abbaOrder(captures, scenario) }));
 
@@ -1204,7 +1206,9 @@ async function main() {
     spaEvidenceAdmissible,
     spaEvidenceFailures,
     nativeProfilerEvidenceAdmissible,
-    browserAttributionAdmissible: browserAttribution.identityAdmissible && browserAttribution.sameHost === true,
+    browserAttributionAdmissible: browserAttribution.identityAdmissible &&
+      browserAttribution.sameHost === true &&
+      browserAttribution.performanceComparisonEligible,
     performanceComparisonEligible: browserAttribution.performanceComparisonEligible,
     browserAttribution,
     admissionFailures,
