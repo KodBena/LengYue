@@ -569,9 +569,9 @@ function analyzeGeckoThread(
       const timingName = payloadName ?? markerName;
       userTimingCounts.set(timingName, (userTimingCounts.get(timingName) ?? 0) + 1);
       userTimingEntries.push({
-          name: timingName,
-          entryType: stringValue(payload?.entryType),
-          startTimeMs: markerTimestamp,
+        name: timingName,
+        entryType: stringValue(payload?.entryType),
+        startTimeMs: markerTimestamp,
         durationMs: finiteNumber(payload?.duration),
       });
     }
@@ -605,8 +605,11 @@ function analyzeGeckoThread(
   }
 
   const meta = profileMeta;
-  const sampledWindowMs = sampleTimes.length > 1
-    ? sampleTimes[sampleTimes.length - 1]! - sampleTimes[0]!
+  const firstSampleTime = sampleTimes[0];
+  const lastSampleTime = sampleTimes[sampleTimes.length - 1];
+  const sampledWindowMs = firstSampleTime !== undefined && lastSampleTime !== undefined &&
+    sampleTimes.length > 1
+    ? lastSampleTime - firstSampleTime
     : null;
 
   return {
