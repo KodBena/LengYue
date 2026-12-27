@@ -58,21 +58,24 @@ silently promoted by this script.
 
 Gecko raw profiles are de-duplicated tables. The analyzer follows each sample's
 stack index through the stack-prefix and frame tables to the string table. It
-reports sample counts, top self/inclusive frame sample counts, and sample-
-weighted timing estimates. Explicit `timeDeltas` are used when present;
-otherwise sample weights use the profile's configured sampling interval.
-Event-delay distributions are included only when the optional `eventDelay`
-column is present. It extracts User Timing marker names and phase measures
+reports sample counts, top self/inclusive frame sample counts, and
+interval-weighted timing estimates. `timeDeltas` reconstruct the sample
+timestamps; the profile's configured sampling interval provides the nominal
+time weight for each sample. Event-delay distributions are included only when
+the optional `eventDelay` column is present. It extracts User Timing marker names and phase measures
 from the raw marker table where available. When `performance.measure` duration
 payload is absent, it pairs the matching `:start` and `:end` marks. Optional
 frame category/subcategory columns expose sampled leaf-frame categories such
 as GC/CC when the profile contains them. Processes and threads remain
 separate; their sample counts are not added into a single fictitious thread.
 
-GC/CC category samples and GC-like marker names are separate evidence
-surfaces. Category samples are sampled execution attribution, not complete
-pause durations; marker-name matches are candidates only. Neither is promoted
-to an exact GC pause measurement. Sample weights are statistical estimates,
+GC/CC category samples, GC-like marker-name candidates, and explicit paired
+GC/CC tracing-marker intervals are separate evidence surfaces. Category
+samples are sampled execution attribution, not complete pause durations;
+marker-name matches without paired interval endpoints are candidates only.
+Paired marker intervals report their recorded start/end duration and retain
+unmatched endpoint counts; they do not prove that the profile observed every
+GC/CC pause. Sample weights are statistical estimates,
 not exact function wall time. No allocation-stack attribution is claimed. The
 report retains thread-level category samples, marker names, and sampled stacks
 so a later investigator can inspect the native profile with version-aware
