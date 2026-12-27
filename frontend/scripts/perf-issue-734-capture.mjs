@@ -53,7 +53,7 @@ function usage() {
     '  --connect CDP_URL            Attach Chromium to a live CDP browser (binary path then remains unknown)',
     '  --chromium-executable PATH   Launch this Chromium/Chrome binary (default /usr/bin/chromium)',
     '  --firefox-executable PATH    Launch this Firefox binary (default Playwright-managed Firefox)',
-    '  --headed                     Launch Chromium visibly (not with --connect)',
+    '  --headed                     Run both browser families headed (not with --connect)',
     '  --warmups N                  Unmeasured repetitions (default 1)',
     '  --repetitions N              Measured repetitions, minimum 5 (default 5)',
     '  --expansion-cycles N         Expand/collapse pairs per tree repetition (default 10)',
