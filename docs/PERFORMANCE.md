@@ -911,7 +911,7 @@ placeholder.
 Chromium captures enable both V8 CPU sampling and the detailed
 disabled-by-default-v8.gc category. Firefox captures use the native Gecko
 startup/shutdown profiler and retain the raw profile JSON. Every capture
-retains its schema-3 isolation sidecar and structured in-SPA workload
+retains its versioned isolation sidecar (schema 3 or 4) and structured in-SPA workload
 summary. The producer's --blocks option can increase the number of complete
 ABBA blocks, but cannot reduce it below two. --headed and --connect control
 the Chromium presentation mode; --connect attaches to a browser the
@@ -928,7 +928,7 @@ arms does not turn a partial result into a successful comparison. Use
 `--fail-fast` only for targeted diagnosis when stopping at the first failed
 child is preferable. Unless `--firefox-executable PATH` is supplied, the
 producer launches the Playwright-managed Firefox binary selected by
-`playwright-core). The explicit option or `FIREFOX_EXECUTABLE` environment
+`playwright-core`. The explicit option or `FIREFOX_EXECUTABLE` environment
 override is recorded in the manifest. The producer prints the exact analyser
 command for its generated output directory, including when child tasks fail.
 Its output directory contains:
