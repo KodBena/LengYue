@@ -180,7 +180,8 @@ function geckoV32Profile() {
   });
   const thread = profile.threads[0];
   if (!thread) throw new Error('test profile has no thread');
-  thread.stringTable.push('GCSlice', 'Awake');
+  // Marker names and row semantics are taken from the captured Firefox v32 profile.
+  thread.stringTable.push('GCSlice', 'Awake', 'CC', 'ReadAheadLib');
   Object.assign(thread.markers, {
     schema: {
       name: 0,
@@ -207,14 +208,15 @@ function geckoV32Profile() {
         entryType: 'mark',
       }],
       [3, 12.4, 0, 0, 2, { type: 'tracing', category: 'GC' }],
-      // The trailing payload cell is absent in real v32 rows when it is null.
-      [7, 13, 0, 2, 2],
+      [10, 13, 0, 2, 2, { type: 'CC' }],
       // For phase 3, startTime is only a placeholder; endTime is authoritative.
-      [7, 0, 14.4, 3, 2],
+      [10, 0, 14.4, 3, 2, { type: 'CC' }],
       [8, 15, 15.25, 1, 2, { type: 'GCSlice' }],
+      // The captured profile has rows with the trailing optional payload cell absent.
+      [11, 16, 16.01, 1, 1],
       // Awake markers also exercise phase-specific endpoint interpretation.
-      [9, 16, 0, 2, 0],
-      [9, 0, 16.1, 3, 0],
+      [9, 17, 0, 2, 1],
+      [9, 0, 17.1, 3, 1],
     ],
   });
   return profile;
@@ -286,7 +288,7 @@ describe('Issue #734 Gecko raw-profile analysis', () => {
     });
 
     const pairedInterval = thread?.gcMarkerIntervals.find(
-      interval => interval.name === 'GarbageCollection',
+      interval => interval.name === 'CC',
     );
     expect(pairedInterval).toMatchObject({
       category: 'GC / CC',
