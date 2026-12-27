@@ -140,6 +140,7 @@ const TRACE_CATEGORIES = [
   'toplevel',
   'blink',
   'cc',
+  ...(issue734Scenario ? ['disabled-by-default-v8.gc'] : []),
   ...(cpuProfile ? ['disabled-by-default-v8.cpu_profiler'] : []),
 ].join(',');
 
@@ -201,6 +202,7 @@ async function writeIssue734IsolationAudit() {
       path: outPath,
       exists: issue734TraceWritten,
       bytes: issue734TraceBytes,
+      categories: TRACE_CATEGORIES.split(','),
     },
     scenarioCompleted: issue734ScenarioCompleted,
     scenarioSummaryAvailable: issue734ScenarioSummary !== null,
