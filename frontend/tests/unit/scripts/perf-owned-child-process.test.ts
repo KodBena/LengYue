@@ -7,6 +7,7 @@
  * License: Public Domain (The Unlicense)
  */
 import { spawn, spawnSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import { once } from 'node:events';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
@@ -17,8 +18,15 @@ const captureUrl = new URL('../../../scripts/perf-issue-734-capture.mjs', import
 const chromiumUrl = new URL('../../../scripts/perf-capture.mjs', import.meta.url);
 const firefoxUrl = new URL('../../../scripts/perf-capture-firefox.mjs', import.meta.url);
 const ownedProcessUrl = new URL('../../../scripts/perf-owned-child-process.ts', import.meta.url);
+const packageJson = JSON.parse(readFileSync(new URL('../../../package.json', import.meta.url), 'utf8'));
 
 describe('Issue #734 command process boundaries', () => {
+  it('exposes the standalone Firefox capture command documented for diagnostics', () => {
+    expect(packageJson.scripts['perf:capture:firefox']).toBe(
+      'node scripts/perf-capture-firefox.mjs',
+    );
+  });
+
   it.each([analyzerUrl, captureUrl, chromiumUrl, firefoxUrl])(
     'keeps JavaScript entry point %s syntactically valid before runtime',
     scriptUrl => {
