@@ -275,6 +275,21 @@ export function isJsonRecord(value: unknown): value is JsonRecord {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
+export function describeIssue734Failure(value: unknown): string {
+  if (typeof value === 'string') return value;
+  if (isJsonRecord(value)) {
+    const kind = stringValue(value.kind);
+    const message = stringValue(value.message);
+    const errorName = stringValue(value.errorName);
+    const detail = [kind, message, errorName].filter(part => part !== null).join(': ');
+    return detail.length > 0
+      ? detail
+      : JSON.stringify(value) ?? 'unserializable failure payload';
+  }
+  if (value === null || value === undefined) return 'no failure detail';
+  return String(value);
+}
+
 function asArray(value: unknown): readonly unknown[] | null {
   return Array.isArray(value) ? value : null;
 }
