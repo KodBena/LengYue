@@ -205,8 +205,16 @@ function listNetworkPolicyFailures(sidecar) {
 
 function sidecarProblems(sidecar) {
   const problems = [];
-  if (![3, 4].includes(sidecar.schemaVersion)) {
-    problems.push(`sidecar schema ${String(sidecar.schemaVersion)} is not an admitted Issue #734 schema (3 or 4)`);
+  if (![3, 4, 5].includes(sidecar.schemaVersion)) {
+    problems.push(`sidecar schema ${String(sidecar.schemaVersion)} is not an admitted Issue #734 schema (3, 4, or 5)`);
+  }
+  if (
+    sidecar.schemaVersion === 5 &&
+    sidecar.browserMode !== 'headed' &&
+    sidecar.browserMode !== 'headless' &&
+    sidecar.browserMode !== 'attached-cdp'
+  ) {
+    problems.push('schema-5 sidecar is missing a valid browser presentation-mode discriminator');
   }
   if (sidecar.benchmark !== 'issue-734-browser-isolation') {
     problems.push('sidecar benchmark identity is not issue-734-browser-isolation');
@@ -423,6 +431,7 @@ async function analyzeCapture(inputRoot, sidecarPath, topN) {
   return {
     sidecarPath,
     browser: sidecar.browser,
+    browserMode: sidecar.browserMode ?? null,
     browserVersion: sidecar.browserVersion ?? null,
     scenario: sidecar.scenario,
     generatedAt: typeof sidecar.generatedAt === 'string' ? sidecar.generatedAt : null,
@@ -896,7 +905,9 @@ async function main() {
     .map(capture => ({
       browser: capture.browser,
       scenario: capture.scenario,
-      summary: capture.scenarioSummary,
+      summary: isJsonRecord(capture.scenarioSummary)
+        ? { ...capture.scenarioSummary, browserMode: capture.browserMode }
+        : capture.scenarioSummary,
     }));
   const workloadComparisons = SCENARIOS.map(scenario =>
     compareWorkloadSummaries(validSummaries, scenario),
