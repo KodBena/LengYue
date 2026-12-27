@@ -82,7 +82,8 @@ export interface GeckoProfileAnalysis {
   readonly userTimingCount: number;
   readonly measuredPhaseMs: Readonly<Record<string, Distribution>>;
   readonly gcMarkerCandidateCount: number;
-  readonly gcCategorySampleCount: number;
+  readonly gcCategorySamplesAvailable: boolean;
+  readonly gcCategorySampleCount: number | null;
   readonly gcCategoryEstimatedSampledMs: number | null;
   readonly threads: readonly GeckoThreadAnalysis[];
   readonly limitations: readonly string[];
@@ -595,10 +596,11 @@ function analyzeGeckoThread(
 }
 
 /**
- * Analyze a raw Gecko profile. The sampler is statistical: estimated time is
- * sample count × configured interval, not exact function execution duration.
- * Marker name matches for GC are candidates only; marker payloads are preserved
- * by count, not reinterpreted as measured pause durations.
+ * Analyze a raw Gecko profile. Sample weights use explicit timeDeltas when
+ * available, otherwise the profile's configured sampling interval. These are
+ * statistical estimates, not exact function execution durations. GC/CC leaf
+ * frame categories and marker-name candidates are separate observations; neither
+ * is silently promoted to an exact pause-duration measurement.
  */
 export function analyzeGeckoProfile(
   value: unknown,
@@ -659,18 +661,23 @@ export function analyzeGeckoProfile(
 
   const total = (select: (thread: GeckoThreadAnalysis) => number): number =>
     threads.reduce((sum, thread) => sum + select(thread), 0);
+  const gcCategorySamplesAvailable = threads.length > 0 &&
+    threads.every(thread => thread.categorySamplesAvailable);
   const gcCategoryThreads = threads.flatMap(thread =>
     thread.categorySamples.filter(category => /gc|garbage|cycle.?collector/i.test(category.category)),
   );
-  const gcCategorySampleCount = gcCategoryThreads.reduce((sum, category) => sum + category.samples, 0);
-  const gcCategoryEstimatedSampledMs = threads.every(thread =>
-    thread.categorySamplesAvailable && thread.categorySamples.every(category => category.estimatedSampledMs !== null),
-  )
+  const gcCategorySampleCount = gcCategorySamplesAvailable
+    ? gcCategoryThreads.reduce((sum, category) => sum + category.samples, 0)
+    : null;
+  const gcCategoryEstimatedSampledMs = gcCategorySamplesAvailable &&
+    threads.every(thread =>
+      thread.categorySamples.every(category => category.estimatedSampledMs !== null),
+    )
     ? gcCategoryThreads.reduce((sum, category) => sum + (category.estimatedSampledMs ?? 0), 0)
     : null;
   const limitations = [
-    'Gecko samples are statistical observations; estimated sampled milliseconds equal sample count multiplied by the configured sampling interval.',
-    'Frame categories are attributed from the sampled leaf frame. GC/CC category sample counts are statistical evidence of sampled execution in those categories, not complete pause durations.',
+    'Gecko samples are statistical observations; sample weights use timeDeltas when present, otherwise the configured profile interval. Neither is exact function wall time.',
+    'Frame categories are attributed from the sampled leaf frame. GC/CC category sample counts are evidence of sampled execution in those categories, not complete pause durations.',
     'Raw profile markers are counted by their recorded name/type. GC marker-name matches are candidates, not measured GC pause durations.',
     'Raw Gecko profiles do not necessarily preserve PerformanceMark detail objects; obtain workload witnesses from the capture sidecar.',
     'Multiple processes are included separately. Do not combine parent/content thread sample totals as if they were one execution thread.',
@@ -690,6 +697,7 @@ export function analyzeGeckoProfile(
     userTimingCount: total(thread => thread.userTimingCount),
     measuredPhaseMs,
     gcMarkerCandidateCount: total(thread => thread.gcMarkerCandidates.reduce((sum, item) => sum + item.count, 0)),
+    gcCategorySamplesAvailable,
     gcCategorySampleCount,
     gcCategoryEstimatedSampledMs,
     threads,
