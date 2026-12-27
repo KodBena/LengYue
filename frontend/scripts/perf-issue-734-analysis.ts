@@ -858,10 +858,18 @@ function workloadSignature(summary: JsonRecord, scenario: WorkloadComparison['sc
     const repeatHz = finiteNumber(summary.repeatHz);
     const repeatsPerSample = integer(summary.repeatsPerSample);
     const mainlineNodeCount = integer(summary.mainlineNodeCount);
+    const warmupCount = integer(summary.warmupCount);
+    const repetitionCount = integer(summary.repetitionCount);
     if (
-      measured === null || measured.length === 0 || summary.navigationWorkloadEquivalent !== true ||
-      initialDelayMs === null || repeatHz === null || repeatsPerSample === null ||
-      mainlineNodeCount === null
+      measured === null || measured.length < 5 ||
+      summary.navigationWorkloadEquivalent !== true ||
+      initialDelayMs === null || initialDelayMs <= 0 ||
+      repeatHz === null || repeatHz <= 0 ||
+      repeatsPerSample === null || repeatsPerSample < 0 ||
+      mainlineNodeCount === null || mainlineNodeCount < 2 ||
+      warmupCount === null || warmupCount < 0 ||
+      repetitionCount === null || repetitionCount < 5 ||
+      measured.length !== repetitionCount
     ) {
       return null;
     }
@@ -878,7 +886,9 @@ function workloadSignature(summary: JsonRecord, scenario: WorkloadComparison['sc
         delivered === null || claimed === null || invocations === null ||
         transitions === null || steps === null || defaultPrevented === null ||
         claimed !== delivered || defaultPrevented !== claimed ||
-        invocations > claimed || transitions !== invocations || steps !== transitions
+        delivered !== repeatsPerSample + 1 ||
+        invocations > claimed || transitions !== invocations || steps !== transitions ||
+        steps > mainlineNodeCount - 1
       ) return null;
       const registryClaims = asArray(sampleValue.registryClaimedEventIndices);
       const navigationEvents = asArray(sampleValue.navigationEventIndices);
@@ -902,6 +912,7 @@ function workloadSignature(summary: JsonRecord, scenario: WorkloadComparison['sc
       const expectedProcessed = Array.from({ length: steps }, (_unused, index) => index + 1);
       if (
         !allIndicesAreIntegers ||
+        registryClaims.length !== claimed ||
         !claimsAreOrdered ||
         !invocationsAreClaimedAndOrdered ||
         navigationEvents.length !== invocations ||
@@ -943,6 +954,8 @@ function workloadSignature(summary: JsonRecord, scenario: WorkloadComparison['sc
   const warmupCount = integer(summary.warmupCount);
   const repetitionCount = integer(summary.repetitionCount);
   const screen = isJsonRecord(summary.screen) ? summary.screen : null;
+  const screenOrientation = stringValue(screen?.orientation);
+  const screenCellSize = finiteNumber(screen?.cellSizePx);
   const witnessIsComplete = (witness: JsonRecord): boolean =>
     integer(witness.visibleNodeCount) !== null &&
     integer(witness.visibleEdgeCount) !== null &&
@@ -953,6 +966,8 @@ function workloadSignature(summary: JsonRecord, scenario: WorkloadComparison['sc
     cyclesPerRepetition === null || cyclesPerRepetition < 1 ||
     warmupCount === null || repetitionCount === null || repetitionCount < 5 ||
     screen === null ||
+    (screenOrientation !== 'horizontal' && screenOrientation !== 'vertical') ||
+    screenCellSize === null || screenCellSize <= 0 ||
     forkChildCount < 3 || variationChildCount !== forkChildCount - 1 ||
     !witnessIsComplete(collapsed) || !witnessIsComplete(expanded) ||
     integer(expanded.visibleNodeCount) === null ||
