@@ -926,7 +926,12 @@ the prescribed order, and attempts the complete 17-task matrix. The campaign
 remains failed and inadmissible if any task fails; collecting the remaining
 arms does not turn a partial result into a successful comparison. Use
 `--fail-fast` only for targeted diagnosis when stopping at the first failed
-child is preferable. Its output directory contains:
+child is preferable. Unless `--firefox-executable PATH` is supplied, the
+producer launches the Playwright-managed Firefox binary selected by
+`playwright-core). The explicit option or `FIREFOX_EXECUTABLE` environment
+override is recorded in the manifest. The producer prints the exact analyser
+command for its generated output directory, including when child tasks fail.
+Its output directory contains:
 
 - campaign-manifest.json: configuration, expected task count, ordered task
   ledger, process exit statuses, and failure information;
@@ -977,8 +982,9 @@ averaged away. The analyser also checks for two complete ABBA blocks for
 each scenario based on sidecar completion timestamps.
 
 The complete producer is the only command needed for an ordinary campaign.
-Its output directory is timestamped automatically and printed at startup.
-Individual drivers remain available for focused smoke tests and diagnostics:
+Its output directory is timestamped automatically and printed at startup; it
+also prints the matching analyser command when collection ends. Individual
+drivers remain available for focused smoke tests and diagnostics:
 `npm run perf:capture -- <scenario>` for Chromium and
 `npm run perf:capture:firefox -- <scenario>` for Firefox. Those one-arm runs
 are diagnostic inputs, not replacements for the complete ABBA campaign.
