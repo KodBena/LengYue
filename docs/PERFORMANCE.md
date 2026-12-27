@@ -911,11 +911,17 @@ placeholder.
 Chromium captures enable both V8 CPU sampling and the detailed
 disabled-by-default-v8.gc category. Firefox captures use the native Gecko
 startup/shutdown profiler and retain the raw profile JSON. Every capture
-retains its versioned isolation sidecar (schema 3 or 4) and structured in-SPA workload
-summary. The producer's --blocks option can increase the number of complete
-ABBA blocks, but cannot reduce it below two. --headed and --connect control
-the Chromium presentation mode; --connect attaches to a browser the
-maintainer launched and does not change or close its pre-existing contexts.
+retains its versioned isolation sidecar (schema 3, 4, or 5) and structured in-SPA
+workload summary. Schema 5 records the browser presentation mode; the analyser
+requires a verified, matching headed/headless mode before comparing workloads. The producer's --blocks option can increase the number of complete
+ABBA blocks, but cannot reduce it below two. The default campaign launches both
+engines headless; `--headed` launches both headed so that they share a display
+mode. This distinction matters for requestAnimationFrame scheduling and the
+visible rendering path. The standalone Firefox command remains headed by
+default; use its `--headless` option for an isolated headless smoke capture.
+The campaign's `--connect` option remains available for diagnostics, but an
+attached Chromium process has an unverified presentation mode and is therefore
+not admitted for strict cross-browser workload comparability.
 
 The producer stops on a failed preflight or a campaign-infrastructure
 failure, because it cannot safely launch a meaningful matrix without the
@@ -962,7 +968,7 @@ There is no standalone Gecko-parser step and no separately supplied
 --node-baseline argument.
 
 **Admission is fail-closed.** A browser capture is admitted only when its
-schema-3 or schema-4 sidecar identifies the expected browser and scenario, attests to
+schema-3, schema-4, or schema-5 sidecar identifies the expected browser and scenario, attests to
 the isolated synthetic-identity and closed-network audit, records scenario
 completion and a structured workload summary, records no refused API route,
 external HTTP request, or non-app WebSocket, and names an existing non-empty
@@ -982,8 +988,10 @@ averaged away. The analyser also checks for two complete ABBA blocks for
 each scenario based on sidecar completion timestamps.
 
 The complete producer is the only command needed for an ordinary campaign.
-Its output directory is timestamped automatically and printed at startup; it
-also prints the matching analyser command when collection ends. Individual
+It launches both browser families with matching presentation modes (headless
+by default, headed with `--headed`). Its output directory is timestamped
+automatically and printed at startup; it also prints the matching analyser
+command when collection ends. Individual
 drivers remain available for focused smoke tests and diagnostics:
 `npm run perf:capture -- <scenario>` for Chromium and
 `npm run perf:capture:firefox -- <scenario>` for Firefox. Those one-arm runs
