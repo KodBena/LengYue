@@ -566,6 +566,8 @@ function pairDurations(
   events: readonly unknown[],
   predicate: (event: JsonRecord) => boolean,
   window: TraceTimeWindow | null = null,
+  keyForEvent?: (event: JsonRecord) => string,
+  windowPolicy: 'both-endpoints' | 'begin-timestamp' = 'both-endpoints',
 ): number[] {
   const completed: number[] = [];
   const starts = new Map<string, number[]>();
@@ -582,8 +584,11 @@ function pairDurations(
       }
       continue;
     }
-    const key = `${integer(value.pid) ?? 0}:${integer(value.tid) ?? 0}:${name}`;
+    const key = keyForEvent?.(value) ??
+      `${integer(value.pid) ?? 0}:${integer(value.tid) ?? 0}:${name}`;
     if (phase === 'b') {
+      if (windowPolicy === 'both-endpoints' && !isWithinTraceWindow(timestamp, window)) continue;
+      if (windowPolicy === 'begin-timestamp' && !isWithinTraceWindow(timestamp, window)) continue;
       const previous = starts.get(key) ?? [];
       previous.push(timestamp);
       starts.set(key, previous);
@@ -594,7 +599,7 @@ function pairDurations(
         start !== undefined &&
         timestamp >= start &&
         isWithinTraceWindow(start, window) &&
-        isWithinTraceWindow(timestamp, window)
+        (windowPolicy === 'begin-timestamp' || isWithinTraceWindow(timestamp, window))
       ) {
         completed.push((timestamp - start) / 1000);
       }
@@ -774,6 +779,12 @@ export function analyzeChromiumTrace(
       typeof event.cat === 'string' &&
       event.cat.includes('disabled-by-default-devtools.timeline.frame'),
     traceWindow,
+    event => {
+      const id2 = isJsonRecord(event.id2) ? event.id2 : null;
+      const frameId = id2?.local ?? event.id;
+      return `${integer(event.pid) ?? 0}:${String(frameId ?? `${integer(event.tid) ?? 0}:${String(event.name)}`)}`;
+    },
+    'begin-timestamp',
   );
   let longTaskCount = 0;
   let longTaskTotalMs = 0;
