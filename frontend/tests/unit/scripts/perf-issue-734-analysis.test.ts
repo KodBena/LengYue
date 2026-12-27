@@ -185,7 +185,7 @@ describe('Issue #734 Gecko raw-profile analysis', () => {
     if (!thread) throw new Error('test profile has no thread');
     profile.meta.interval = 10;
     Object.assign(thread.samples, {
-      schema: { stack: 0, timeDeltas: 1 },
+      schema: { stack: 0, timeDeltas: 1, eventDelay: null },
       data: [[1, 0.5], [1, 1.5]],
     });
 
