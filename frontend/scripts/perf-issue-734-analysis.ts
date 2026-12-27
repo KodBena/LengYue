@@ -53,6 +53,7 @@ export interface GeckoThreadAnalysis {
   readonly tid: number | null;
   readonly sampleCount: number;
   readonly sampledWindowMs: number | null;
+  readonly sampleWeightsAvailable: boolean;
   readonly eventDelayAvailable: boolean;
   readonly eventDelayMs: Distribution;
   readonly categorySamplesAvailable: boolean;
@@ -332,6 +333,7 @@ function analyzeGeckoThread(
     sampledMs: number;
   }>();
   let completeSampleWeights = true;
+  let stackedSampleCount = 0;
   let accumulatedSampleTime = 0;
   const frameCache = new Map<number, string>();
   const stackCache = new Map<number, readonly string[]>();
@@ -415,6 +417,7 @@ function analyzeGeckoThread(
       throw new TypeError(`Gecko sample ${sampleIndex} has an invalid stack index.`);
     }
     const callPath = readStack(stackIndex);
+    stackedSampleCount += 1;
     if (sampleWeightMs === null) completeSampleWeights = false;
 
     if (
@@ -433,16 +436,31 @@ function analyzeGeckoThread(
       if (leafFrame === undefined) {
         throw new RangeError(`Gecko stack references absent leaf frame index ${leafFrameIndex}.`);
       }
-      const categoryIndex = integer(tableCell(leafFrame, frameCategoryColumn, 'frameTable'));
-      if (categoryIndex !== null && categoryIndex >= 0) {
+      const rawCategoryIndex = tableCell(leafFrame, frameCategoryColumn, 'frameTable');
+      const categoryIndex = rawCategoryIndex === null
+        ? null
+        : integer(rawCategoryIndex);
+      if (rawCategoryIndex !== null && (categoryIndex === null || categoryIndex < 0)) {
+        throw new TypeError(`Gecko frame ${leafFrameIndex} has an invalid category index.`);
+      }
+      if (categoryIndex !== null) {
         const categoryRecord = categories[categoryIndex];
         if (!isJsonRecord(categoryRecord) || typeof categoryRecord.name !== 'string') {
           throw new RangeError(`Gecko frame ${leafFrameIndex} references absent category index ${categoryIndex}.`);
         }
         let subcategoryName: string | null = null;
         if (frameSubcategoryColumn !== null) {
-          const subcategoryIndex = integer(tableCell(leafFrame, frameSubcategoryColumn, 'frameTable'));
-          if (subcategoryIndex !== null && subcategoryIndex >= 0) {
+          const rawSubcategoryIndex = tableCell(leafFrame, frameSubcategoryColumn, 'frameTable');
+          const subcategoryIndex = rawSubcategoryIndex === null
+            ? null
+            : integer(rawSubcategoryIndex);
+          if (
+            rawSubcategoryIndex !== null &&
+            (subcategoryIndex === null || subcategoryIndex < 0)
+          ) {
+            throw new TypeError(`Gecko frame ${leafFrameIndex} has an invalid subcategory index.`);
+          }
+          if (subcategoryIndex !== null) {
             const subcategories = asArray(categoryRecord.subcategories);
             const parsedSubcategory = subcategories === null
               ? null
@@ -553,6 +571,7 @@ function analyzeGeckoThread(
     tid: integer(threadValue.tid),
     sampleCount: samples.rows.length,
     sampledWindowMs,
+    sampleWeightsAvailable: stackedSampleCount > 0 && completeSampleWeights,
     eventDelayAvailable: sampleDelayColumn !== null,
     eventDelayMs: summarizeNumbers(eventDelays),
     categorySamplesAvailable: frameCategoryColumn !== null && categories !== null,
@@ -664,18 +683,17 @@ export function analyzeGeckoProfile(
 
   const total = (select: (thread: GeckoThreadAnalysis) => number): number =>
     threads.reduce((sum, thread) => sum + select(thread), 0);
-  const gcCategorySamplesAvailable = threads.length > 0 &&
-    threads.every(thread => thread.categorySamplesAvailable);
-  const gcCategoryThreads = threads.flatMap(thread =>
+  const sampledThreads = threads.filter(thread => thread.sampleCount > 0);
+  const gcCategorySamplesAvailable = sampledThreads.length > 0 &&
+    sampledThreads.every(thread => thread.categorySamplesAvailable);
+  const gcCategoryThreads = sampledThreads.flatMap(thread =>
     thread.categorySamples.filter(category => /gc|garbage|cycle.?collector/i.test(category.category)),
   );
   const gcCategorySampleCount = gcCategorySamplesAvailable
     ? gcCategoryThreads.reduce((sum, category) => sum + category.samples, 0)
     : null;
   const gcCategoryEstimatedSampledMs = gcCategorySamplesAvailable &&
-    threads.every(thread =>
-      thread.categorySamples.every(category => category.estimatedSampledMs !== null),
-    )
+    sampledThreads.every(thread => thread.sampleWeightsAvailable)
     ? gcCategoryThreads.reduce((sum, category) => sum + (category.estimatedSampledMs ?? 0), 0)
     : null;
   const limitations = [
