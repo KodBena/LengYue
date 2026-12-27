@@ -528,7 +528,7 @@ function buildMarkdown(report) {
         if (!isJsonRecord(thread)) continue;
         const gcCategories = Array.isArray(thread.categorySamples)
           ? thread.categorySamples.filter(category =>
-            isJsonRecord(category) && /gc|garbage|cycle.?collector/i.test(String(category.category)),
+            isJsonRecord(category) && /\bgc\b|\bgc(?=[A-Z])|garbage.?collect|cycle.?collector/i.test(String(category.category)),
           )
           : [];
         const markers = Array.isArray(thread.gcMarkerCandidates) ? thread.gcMarkerCandidates : [];
