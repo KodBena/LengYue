@@ -90,6 +90,7 @@ export interface GeckoProfileAnalysis {
 }
 
 export interface ChromiumGcCollectorAnalysis {
+  readonly pid: number | null;
   readonly name: 'MajorGC' | 'MinorGC' | 'GCEvent';
   readonly eventCount: number;
   readonly durationMs: Distribution;
@@ -98,12 +99,14 @@ export interface ChromiumGcCollectorAnalysis {
 }
 
 export interface ChromiumGcPhaseAnalysis {
+  readonly pid: number | null;
   readonly name: string;
   readonly eventCount: number;
   readonly durationMs: Distribution;
 }
 
-export interface ChromiumMemoryCounters {
+export interface ChromiumMemoryProcessCounters {
+  readonly pid: number | null;
   readonly sampleCount: number;
   readonly jsHeapUsedBytes: Distribution;
   readonly domNodes: Distribution;
@@ -111,6 +114,11 @@ export interface ChromiumMemoryCounters {
   readonly documents: Distribution;
   readonly firstToLastHeapDeltaBytes: number | null;
   readonly peakHeapUsedBytes: number | null;
+}
+
+export interface ChromiumMemoryCounters {
+  readonly sampleCount: number;
+  readonly processes: readonly ChromiumMemoryProcessCounters[];
 }
 
 export interface ChromiumTraceAnalysis {
@@ -131,9 +139,9 @@ export interface ChromiumTraceAnalysis {
   readonly vuePatchCount: number;
   readonly memoryCountersAvailable: boolean;
   readonly memoryCounters: ChromiumMemoryCounters;
-  readonly gcCollectorEventsAvailable: boolean;
+  readonly gcCollectorEventsObserved: boolean;
   readonly gcCollectorEvents: readonly ChromiumGcCollectorAnalysis[];
-  readonly gcPhaseEventsAvailable: boolean;
+  readonly gcPhaseEventsObserved: boolean;
   readonly gcPhaseEvents: readonly ChromiumGcPhaseAnalysis[];
   readonly v8CpuProfiles: readonly V8CpuProfileAnalysis[];
   readonly limitations: readonly string[];
@@ -1018,6 +1026,7 @@ export function analyzeChromiumTrace(
   let vueRenderCount = 0;
   let vuePatchCount = 0;
   const memorySamples: Array<{
+    readonly pid: number | null;
     readonly timestamp: number;
     readonly heapUsedBytes: number;
     readonly domNodes: number | null;
@@ -1044,6 +1053,7 @@ export function analyzeChromiumTrace(
       const heapUsedBytes = finiteNumber(data.jsHeapSizeUsed);
       if (heapUsedBytes !== null && heapUsedBytes >= 0) {
         memorySamples.push({
+          pid: integer(eventValue.pid),
           timestamp: eventTimestamp,
           heapUsedBytes,
           domNodes: finiteNumber(data.nodes),
@@ -1054,38 +1064,66 @@ export function analyzeChromiumTrace(
     }
   }
 
-  const memoryHeapValues = memorySamples.map(sample => sample.heapUsedBytes);
-  const optionalMemoryDistribution = (select: (sample: typeof memorySamples[number]) => number | null): Distribution =>
-    summarizeNumbers(memorySamples.flatMap(sample => {
-      const value = select(sample);
-      return value === null ? [] : [value];
-    }));
+  const memoryGroups = new Map<string, { readonly pid: number | null; readonly samples: typeof memorySamples }>();
+  for (const sample of memorySamples) {
+    const key = sample.pid === null ? 'unknown' : String(sample.pid);
+    const group = memoryGroups.get(key) ?? { pid: sample.pid, samples: [] };
+    group.samples.push(sample);
+    memoryGroups.set(key, group);
+  }
+  const memoryProcesses: ChromiumMemoryProcessCounters[] = [...memoryGroups.values()]
+    .map(group => {
+      const samples = [...group.samples].sort((left, right) => left.timestamp - right.timestamp);
+      const heapValues = samples.map(sample => sample.heapUsedBytes);
+      const optionalDistribution = (select: (sample: typeof samples[number]) => number | null): Distribution =>
+        summarizeNumbers(samples.flatMap(sample => {
+          const value = select(sample);
+          return value === null ? [] : [value];
+        }));
+      return {
+        pid: group.pid,
+        sampleCount: samples.length,
+        jsHeapUsedBytes: summarizeNumbers(heapValues),
+        domNodes: optionalDistribution(sample => sample.domNodes),
+        jsEventListeners: optionalDistribution(sample => sample.jsEventListeners),
+        documents: optionalDistribution(sample => sample.documents),
+        firstToLastHeapDeltaBytes: heapValues.length > 1
+          ? (heapValues[heapValues.length - 1] ?? 0) - (heapValues[0] ?? 0)
+          : null,
+        peakHeapUsedBytes: heapValues.length > 0 ? Math.max(...heapValues) : null,
+      };
+    })
+    .sort((left, right) => (left.pid ?? -1) - (right.pid ?? -1));
   const memoryCounters: ChromiumMemoryCounters = {
     sampleCount: memorySamples.length,
-    jsHeapUsedBytes: summarizeNumbers(memoryHeapValues),
-    domNodes: optionalMemoryDistribution(sample => sample.domNodes),
-    jsEventListeners: optionalMemoryDistribution(sample => sample.jsEventListeners),
-    documents: optionalMemoryDistribution(sample => sample.documents),
-    firstToLastHeapDeltaBytes: memoryHeapValues.length > 1
-      ? (memoryHeapValues[memoryHeapValues.length - 1] ?? 0) - (memoryHeapValues[0] ?? 0)
-      : null,
-    peakHeapUsedBytes: memoryHeapValues.length > 0
-      ? Math.max(...memoryHeapValues)
-      : null,
+    processes: memoryProcesses,
   };
 
   const collectorNames = ['MajorGC', 'MinorGC', 'GCEvent'] as const;
-  const gcCollectorEvents: ChromiumGcCollectorAnalysis[] = collectorNames
-    .map(name => {
+  const collectorPids = new Set<number | null>();
+  for (const value of events) {
+    if (
+      isJsonRecord(value) &&
+      collectorNames.includes(value.name as typeof collectorNames[number]) &&
+      typeof value.cat === 'string' &&
+      value.cat.includes('v8')
+    ) {
+      collectorPids.add(integer(value.pid));
+    }
+  }
+  const gcCollectorEvents: ChromiumGcCollectorAnalysis[] = [...collectorPids]
+    .flatMap(pid => collectorNames.map(name => {
       const matchingEvents = events.filter(value =>
         isJsonRecord(value) &&
         value.name === name &&
+        integer(value.pid) === pid &&
         typeof value.cat === 'string' &&
         value.cat.includes('v8'),
       );
       const durationMs = pairDurations(
         events,
         event => event.name === name &&
+          integer(event.pid) === pid &&
           typeof event.cat === 'string' &&
           event.cat.includes('v8'),
         traceWindow,
@@ -1104,21 +1142,23 @@ export function analyzeChromiumTrace(
           ? [value]
           : [];
       });
+      const eventCount = matchingEvents.filter(event => {
+        const timestamp = finiteNumber(event.ts);
+        return timestamp !== null && isWithinTraceWindow(timestamp, traceWindow) &&
+          (event.ph === 'X' || event.ph === 'b');
+      }).length;
       return {
+        pid,
         name,
-        eventCount: matchingEvents.filter(event => {
-          const timestamp = finiteNumber(event.ts);
-          return timestamp !== null && isWithinTraceWindow(timestamp, traceWindow) &&
-            (event.ph === 'X' || event.ph === 'b');
-        }).length,
+        eventCount,
         durationMs: summarizeNumbers(durationMs),
         usedHeapSizeBeforeBytes: summarizeNumbers(heapBefore),
         usedHeapSizeAfterBytes: summarizeNumbers(heapAfter),
       };
-    })
+    }))
     .filter(item => item.eventCount > 0 || item.durationMs.sampleCount > 0);
 
-  const gcPhaseNames = new Set<string>();
+  const gcPhaseKeys = new Set<string>();
   for (const value of events) {
     if (
       isJsonRecord(value) &&
@@ -1127,18 +1167,24 @@ export function analyzeChromiumTrace(
       typeof value.cat === 'string' &&
       value.cat.includes('v8.gc')
     ) {
-      gcPhaseNames.add(value.name);
+      gcPhaseKeys.add(`${integer(value.pid) ?? 'unknown'}:${value.name}`);
     }
   }
-  const gcPhaseEvents: ChromiumGcPhaseAnalysis[] = [...gcPhaseNames].sort().map(name => {
+  const gcPhaseEvents: ChromiumGcPhaseAnalysis[] = [...gcPhaseKeys].sort().map(key => {
+    const separator = key.indexOf(':');
+    const pidToken = key.slice(0, separator);
+    const name = key.slice(separator + 1);
+    const pid = pidToken === 'unknown' ? null : Number(pidToken);
     const durations = pairDurations(
       events,
       event => event.name === name &&
+        integer(event.pid) === pid &&
         typeof event.cat === 'string' &&
         event.cat.includes('v8.gc'),
       traceWindow,
     );
     return {
+      pid,
       name,
       eventCount: durations.length,
       durationMs: summarizeNumbers(durations),
@@ -1163,9 +1209,9 @@ export function analyzeChromiumTrace(
     vuePatchCount,
     memoryCountersAvailable: memorySamples.length > 0,
     memoryCounters,
-    gcCollectorEventsAvailable: gcCollectorEvents.length > 0,
+    gcCollectorEventsObserved: gcCollectorEvents.length > 0,
     gcCollectorEvents,
-    gcPhaseEventsAvailable: gcPhaseEvents.length > 0,
+    gcPhaseEventsObserved: gcPhaseEvents.length > 0,
     gcPhaseEvents,
     v8CpuProfiles: analyzeV8Profiles(events, topN),
     limitations: [
