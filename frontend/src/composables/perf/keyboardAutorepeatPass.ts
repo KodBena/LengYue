@@ -17,6 +17,7 @@ import {
   assertActiveBenchmarkBoard,
   frame,
   mainlinePath,
+  settleTwoFrames,
   summarize,
   waitUntil,
   type NumericSummary,
