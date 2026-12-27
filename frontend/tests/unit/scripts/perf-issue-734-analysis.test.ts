@@ -309,15 +309,36 @@ describe('Issue #734 Gecko raw-profile analysis', () => {
     expect(() => analyzeGeckoProfile(badTimeProfile)).toThrow('invalid timestamp');
   });
 
-  it('identifies the exact schema field and row when a sample row is short', () => {
+  it('normalizes omitted trailing sample cells to null without inventing event delay', () => {
     const profile = geckoProfile();
     const firstThread = profile.threads[0];
     const firstSample = firstThread?.samples.data[0];
     if (!firstThread || !firstSample) throw new Error('test profile has no first sample');
     firstSample.pop();
 
+    const analysis = analyzeGeckoProfile(profile);
+    expect(analysis.sampleCount).toBe(2);
+    expect(analysis.threads[0]).toMatchObject({
+      eventDelayAvailable: true,
+      eventDelayMs: {
+        sampleCount: 1,
+        min: 1.5,
+        median: 1.5,
+        p90: 1.5,
+        max: 1.5,
+      },
+    });
+  });
+
+  it('still rejects a sample whose required timestamp cell is absent', () => {
+    const profile = geckoProfile();
+    const firstThread = profile.threads[0];
+    const firstSample = firstThread?.samples.data[0];
+    if (!firstThread || !firstSample) throw new Error('test profile has no first sample');
+    firstSample.length = 1;
+
     expect(() => analyzeGeckoProfile(profile)).toThrow(
-      'Gecko profile samples row 0 has 2 cells; schema field "eventDelay" maps to column 2.',
+      'Gecko sample 0 has an invalid timestamp.',
     );
   });
 

@@ -17,9 +17,11 @@ interface GeckoTable {
   readonly rows: readonly unknown[];
 }
 
-type GeckoTableColumn =
-  | { readonly kind: 'required'; readonly table: string; readonly field: string; readonly index: number }
-  | { readonly kind: 'optional'; readonly table: string; readonly field: string; readonly index: number };
+interface GeckoTableColumn {
+  readonly table: string;
+  readonly field: string;
+  readonly index: number;
+}
 
 interface CompactDistribution {
   readonly sampleCount: number;
@@ -273,7 +275,7 @@ function schemaColumn(table: GeckoTable, field: string): GeckoTableColumn {
       `Gecko profile ${table.name} table schema has no valid required "${field}" column.`,
     );
   }
-  return { kind: 'required', table: table.name, field, index };
+  return { table: table.name, field, index };
 }
 
 function tableData(value: unknown, name: string): GeckoTable {
@@ -296,7 +298,7 @@ function optionalSchemaColumn(table: GeckoTable, field: string): GeckoTableColum
       `Gecko profile ${table.name} table schema has an invalid optional "${field}" column.`,
     );
   }
-  return { kind: 'optional', table: table.name, field, index };
+  return { table: table.name, field, index };
 }
 
 function tableCell(
@@ -311,12 +313,10 @@ function tableCell(
       `Gecko profile ${column.table} ${rowLabel} is not an array for schema field "${column.field}" (column ${column.index}).`,
     );
   }
-  if (column.index >= row.length) {
-    throw new TypeError(
-      `Gecko profile ${column.table} ${rowLabel} has ${row.length} cells; schema field "${column.field}" maps to column ${column.index}.`,
-    );
-  }
-  return row[column.index];
+  // Match Firefox Profiler's raw-table normalization: absent row cells map
+  // to null. Requiredness is enforced by the consumer of the field value,
+  // while optional per-sample values remain absent rather than becoming zero.
+  return column.index in row ? row[column.index] : null;
 }
 
 function percentile(sorted: readonly number[], fraction: number): number | null {
