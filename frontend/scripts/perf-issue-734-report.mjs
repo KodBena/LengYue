@@ -495,7 +495,7 @@ function buildMarkdown(report) {
         ? capture.analysis.gcCollectorEvents
         : [];
       if (collectors.length === 0) {
-        lines.push('No MajorGC/MinorGC collector spans were observed in the scenario window.');
+        lines.push('No MajorGC/MinorGC/GCEvent collector spans were observed in the scenario window.');
       } else {
         for (const event of collectors) {
           if (!isJsonRecord(event) || !isJsonRecord(event.durationMs)) continue;
@@ -535,6 +535,19 @@ function buildMarkdown(report) {
         lines.push(
           `- ${String(thread.processName ?? thread.processType ?? 'process')} / ${String(thread.threadName)}: eventDelay samples=${String(isJsonRecord(thread.eventDelayMs) ? thread.eventDelayMs.sampleCount : 0)}; GC/CC frame categories=${gcCategories.map(category => isJsonRecord(category) ? `${String(category.category)} / ${String(category.subcategory ?? 'Other')} (n=${String(category.samples)})` : '').join(', ') || 'none observed'}; marker candidates=${markers.map(marker => isJsonRecord(marker) ? `${String(marker.name)} (n=${String(marker.count)})` : '').join(', ') || 'none observed'}.`,
         );
+        const markerIntervals = Array.isArray(thread.gcMarkerIntervals) ? thread.gcMarkerIntervals : [];
+        for (const interval of markerIntervals) {
+          if (!isJsonRecord(interval) || !isJsonRecord(interval.durationMs)) continue;
+          lines.push(
+            '  - GC/CC marker interval ' + String(interval.name) +
+            ' [' + String(interval.category ?? 'uncategorized') + ']: matched=' +
+            String(interval.matchedIntervals) + ', duration median/p90=' +
+            String(interval.durationMs.median ?? 'n/a') + '/' +
+            String(interval.durationMs.p90 ?? 'n/a') + ' ms, unmatched start/end=' +
+            String(interval.unmatchedStartCount) + '/' +
+            String(interval.unmatchedEndCount) + '.',
+          );
+        }
       }
     }
     lines.push('');
