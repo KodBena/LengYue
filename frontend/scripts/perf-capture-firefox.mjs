@@ -130,6 +130,7 @@ async function writeAudit() {
   await writeFile(auditPath, JSON.stringify({
     schemaVersion: 3,
     benchmark: 'issue-734-browser-isolation',
+    generatedAt: new Date().toISOString(),
     browser: 'firefox',
     browserVersion,
     scenario,
