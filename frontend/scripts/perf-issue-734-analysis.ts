@@ -346,6 +346,7 @@ function analyzeGeckoThread(
   let completeSampleWeights = true;
   let stackedSampleCount = 0;
   let accumulatedSampleTime = 0;
+  let lastSampleTime: number | null = null;
   const frameCache = new Map<number, string>();
   const stackCache = new Map<number, readonly string[]>();
 
@@ -408,6 +409,10 @@ function analyzeGeckoThread(
       if (sampleTime === null) {
         throw new TypeError(`Gecko sample ${sampleIndex} has an invalid timestamp.`);
       }
+      if (lastSampleTime !== null && sampleTime < lastSampleTime) {
+        throw new TypeError(`Gecko sample ${sampleIndex} timestamp moved backwards.`);
+      }
+      lastSampleTime = sampleTime;
       sampleTimes.push(sampleTime);
     } else if (sampleTimeDeltasColumn !== null) {
       const sampleDelta = finiteNumber(tableCell(sampleRow, sampleTimeDeltasColumn, 'samples'));
@@ -415,6 +420,10 @@ function analyzeGeckoThread(
         throw new TypeError(`Gecko sample ${sampleIndex} has an invalid timestamp delta.`);
       }
       accumulatedSampleTime += sampleDelta;
+      if (lastSampleTime !== null && accumulatedSampleTime < lastSampleTime) {
+        throw new TypeError(`Gecko sample ${sampleIndex} timestamp delta moved backwards.`);
+      }
+      lastSampleTime = accumulatedSampleTime;
       sampleTimes.push(accumulatedSampleTime);
     }
     if (sampleDelayColumn !== null) {
@@ -559,14 +568,12 @@ function analyzeGeckoThread(
     if (payloadType === 'UserTiming' || markerName === 'UserTiming') {
       const timingName = payloadName ?? markerName;
       userTimingCounts.set(timingName, (userTimingCounts.get(timingName) ?? 0) + 1);
-      if (markerTimestamp !== null) {
-        userTimingEntries.push({
+      userTimingEntries.push({
           name: timingName,
           entryType: stringValue(payload?.entryType),
           startTimeMs: markerTimestamp,
-          durationMs: finiteNumber(payload?.duration),
-        });
-      }
+        durationMs: finiteNumber(payload?.duration),
+      });
     }
     const category = stringValue(payload?.category);
     const gcText = `${markerName} ${payloadType ?? ''} ${category ?? ''} ${payloadName ?? ''}`;
@@ -598,12 +605,9 @@ function analyzeGeckoThread(
   }
 
   const meta = profileMeta;
-  const sampledWindowMs = sampleTimeColumn === null
-    ? accumulatedSampleTime
-    : sampleTimes.length > 1
-      ? sampleTimes.reduce((maximum, time) => Math.max(maximum, time), -Infinity) -
-        sampleTimes.reduce((minimum, time) => Math.min(minimum, time), Infinity)
-      : null;
+  const sampledWindowMs = sampleTimes.length > 1
+    ? sampleTimes[sampleTimes.length - 1]! - sampleTimes[0]!
+    : null;
 
   return {
     profilePath,
