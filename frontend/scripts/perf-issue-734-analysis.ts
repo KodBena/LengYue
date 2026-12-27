@@ -30,6 +30,13 @@ export interface GeckoMarkerCount {
   readonly count: number;
 }
 
+export interface GeckoUserTimingEntry {
+  readonly name: string;
+  readonly entryType: string | null;
+  readonly startTimeMs: number;
+  readonly durationMs: number | null;
+}
+
 export interface GeckoThreadAnalysis {
   readonly profilePath: string;
   readonly processName: string | null;
@@ -46,6 +53,7 @@ export interface GeckoThreadAnalysis {
   readonly markerNames: readonly GeckoMarkerCount[];
   readonly userTimingCount: number;
   readonly userTimingNames: readonly GeckoMarkerCount[];
+  readonly userTimingEntries: readonly GeckoUserTimingEntry[];
   readonly gcMarkerCandidates: readonly GeckoMarkerCount[];
 }
 
@@ -76,6 +84,8 @@ export interface ChromiumTraceAnalysis {
   readonly scenarioMarkNames: readonly string[];
   readonly measuredPhaseMs: Readonly<Record<string, Distribution>>;
   readonly frames: Distribution;
+  readonly overBudgetFrames60Hz: number;
+  readonly overBudgetFrames2x: number;
   readonly longTaskCount: number;
   readonly longTaskTotalMs: number;
   readonly vueRenderCount: number;
@@ -323,6 +333,7 @@ function analyzeGeckoThread(
   const markerTimeColumn = schemaColumn(markers.schema, 'time');
   const markerCounts = new Map<string, number>();
   const userTimingCounts = new Map<string, number>();
+  const userTimingEntries: GeckoUserTimingEntry[] = [];
   const gcCounts = new Map<string, number>();
   for (const markerRow of markers.rows) {
     const nameValue = tableCell(markerRow, markerNameColumn, 'markers');
@@ -339,6 +350,15 @@ function analyzeGeckoThread(
     if (payloadType === 'UserTiming' || markerName === 'UserTiming') {
       const timingName = payloadName ?? markerName;
       userTimingCounts.set(timingName, (userTimingCounts.get(timingName) ?? 0) + 1);
+      const startTimeMs = finiteNumber(tableCell(markerRow, markerTimeColumn, 'markers'));
+      if (startTimeMs !== null) {
+        userTimingEntries.push({
+          name: timingName,
+          entryType: stringValue(payload?.entryType),
+          startTimeMs,
+          durationMs: finiteNumber(payload?.duration),
+        });
+      }
     }
     const gcText = `${markerName} ${payloadType ?? ''} ${stringValue(payload?.category) ?? ''} ${payloadName ?? ''}`;
     if (/gc|garbage.?collect/i.test(gcText)) {
@@ -352,7 +372,8 @@ function analyzeGeckoThread(
   const meta = isJsonRecord(profile.meta) ? profile.meta : {};
   const intervalMs = finiteNumber(meta.interval);
   const sampledWindowMs = sampleTimes.length > 1
-    ? Math.max(...sampleTimes) - Math.min(...sampleTimes)
+    ? sampleTimes.reduce((maximum, time) => Math.max(maximum, time), -Infinity) -
+      sampleTimes.reduce((minimum, time) => Math.min(minimum, time), Infinity)
     : null;
 
   return {
@@ -385,6 +406,7 @@ function analyzeGeckoThread(
     markerNames: mapCounts(markerCounts, topN),
     userTimingCount: [...userTimingCounts.values()].reduce((sum, count) => sum + count, 0),
     userTimingNames: mapCounts(userTimingCounts, topN),
+    userTimingEntries,
     gcMarkerCandidates: mapCounts(gcCounts, topN),
   };
 }
@@ -707,6 +729,8 @@ export function analyzeChromiumTrace(
     scenarioMarkNames: [...marks].sort(),
     measuredPhaseMs,
     frames: summarizeNumbers(frameDurations),
+    overBudgetFrames60Hz: frameDurations.filter(duration => duration > FRAME_BUDGET_60HZ_MS).length,
+    overBudgetFrames2x: frameDurations.filter(duration => duration > FRAME_BUDGET_2X_MS).length,
     longTaskCount,
     longTaskTotalMs,
     vueRenderCount,
@@ -720,10 +744,6 @@ export function analyzeChromiumTrace(
       'Chrome trace event names, categories, and phase encodings are versioned browser output; missing tracks are reported as absent rather than as zero-cost work.',
     ],
   };
-}
-
-function arrayEqual(left: readonly unknown[], right: readonly unknown[]): boolean {
-  return left.length === right.length && left.every((value, index) => value === right[index]);
 }
 
 function jsonEqual(left: unknown, right: unknown): boolean {
