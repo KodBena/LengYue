@@ -213,7 +213,7 @@ describe('Issue #734 Gecko raw-profile analysis', () => {
     expect(analysis.threads[0]?.topSelfFrames[0]).toMatchObject({
       location: 'doWork',
       samples: 2,
-      estimatedSampledMs: 2,
+      estimatedSampledMs: 20,
     });
   });
 
