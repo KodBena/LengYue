@@ -613,6 +613,9 @@ async function main() {
       }
     }
 
+    if (receivedSignal !== null) {
+      throw new Error('Campaign interrupted by ' + receivedSignal + '.');
+    }
     const campaignSummary = summarizeCampaignOutcomes(taskOutcomes);
     manifest.status = campaignSummary.kind === 'completed' ? 'completed' : 'failed';
     manifest.finishedAt = new Date().toISOString();
