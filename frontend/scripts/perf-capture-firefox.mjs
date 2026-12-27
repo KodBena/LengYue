@@ -37,6 +37,9 @@ import {
 
 const argv = process.argv.slice(2);
 const scenario = argv[0];
+// Standalone Firefox capture remains headed by default; the full campaign
+// explicitly supplies --headless to match its default Chromium launch.
+const headless = argv.includes('--headless');
 if (scenario !== 'keyboard-autorepeat' && scenario !== 'tree-expand-collapse') {
   console.error(
     'usage: npm run perf:capture:firefox -- <keyboard-autorepeat|tree-expand-collapse> [--url URL] [--api-origin URL] [--warmups N] [--repetitions N] [--expansion-cycles N] [--key-repeats N] [--key-initial-delay-ms N] [--key-repeat-hz N]',
@@ -144,10 +147,11 @@ async function writeAudit() {
     scenarioSummary !== null;
   await mkdir(dirname(auditPath), { recursive: true });
   await writeFile(auditPath, JSON.stringify({
-    schemaVersion: 4,
+    schemaVersion: 5,
     benchmark: 'issue-734-browser-isolation',
     generatedAt: new Date().toISOString(),
     browser: 'firefox',
+    browserMode: headless ? 'headless' : 'headed',
     browserVersion,
     browserIdentity,
     browserIdentityFailure,
@@ -192,7 +196,7 @@ try {
   const profilerEnvironment = createIssue734FirefoxProfilerEnvironment(process.env, profilePath);
   profilerEnvironmentConfigured = true;
   const launchOptions = {
-    headless: false,
+    headless,
     env: profilerEnvironment,
     ...(executablePath === undefined ? {} : { executablePath: resolvedExecutablePath }),
   };
