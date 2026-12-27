@@ -1348,12 +1348,6 @@ export function analyzeChromiumTrace(
   };
 }
 
-function jsonEqual(left: unknown, right: unknown): boolean {
-  return JSON.stringify(left) === JSON.stringify(right);
-}
-
-function workloadSignature(summary: JsonRecord, scenario: WorkloadComparison['scenario']): JsonRecord | null {
-
 function compactDistribution(
   value: unknown,
   expectedSampleCount: number,
@@ -1573,6 +1567,13 @@ export function decodeTimedAutorepeatEvidence(
 }
 
 
+
+function jsonEqual(left: unknown, right: unknown): boolean {
+  return JSON.stringify(left) === JSON.stringify(right);
+}
+
+function workloadSignature(summary: JsonRecord, scenario: WorkloadComparison['scenario']): JsonRecord | null {
+
   const graphWitness = isJsonRecord(summary.graphWitness) ? summary.graphWitness : null;
   const graphChecksum = stringValue(graphWitness?.structuralChecksum);
   const environment = isJsonRecord(summary.environment) ? summary.environment : null;
@@ -1730,20 +1731,6 @@ export function decodeTimedAutorepeatEvidence(
 
 /** Compare workload structure only. It never interprets timing differences. */
 export function compareWorkloadSummaries(
-export type TreeExpansionEvidenceResult =
-  | { readonly kind: 'admitted'; readonly signature: JsonRecord }
-  | { readonly kind: 'rejected'; readonly reasons: readonly string[] };
-
-/** Decode one tree summary without borrowing the cross-browser comparator. */
-export function decodeTreeExpansionEvidence(value: unknown): TreeExpansionEvidenceResult {
-  if (!isJsonRecord(value)) {
-    return { kind: 'rejected', reasons: ['tree summary is not an object.'] };
-  }
-  const signature = workloadSignature(value, 'tree-expand-collapse');
-  return signature === null
-    ? { kind: 'rejected', reasons: ['tree summary lacks a complete engine/DOM workload witness.'] }
-    : { kind: 'admitted', signature };
-}
 
   summaries: readonly {
     readonly browser: string;
@@ -1789,6 +1776,22 @@ export function decodeTreeExpansionEvidence(value: unknown): TreeExpansionEviden
     referenceWorkload: reference,
   };
 }
+
+export type TreeExpansionEvidenceResult =
+  | { readonly kind: 'admitted'; readonly signature: JsonRecord }
+  | { readonly kind: 'rejected'; readonly reasons: readonly string[] };
+
+/** Decode one tree summary without borrowing the cross-browser comparator. */
+export function decodeTreeExpansionEvidence(value: unknown): TreeExpansionEvidenceResult {
+  if (!isJsonRecord(value)) {
+    return { kind: 'rejected', reasons: ['tree summary is not an object.'] };
+  }
+  const signature = workloadSignature(value, 'tree-expand-collapse');
+  return signature === null
+    ? { kind: 'rejected', reasons: ['tree summary lacks a complete engine/DOM workload witness.'] }
+    : { kind: 'admitted', signature };
+}
+
 
 export function isGeckoProfile(value: unknown): boolean {
   return isJsonRecord(value) &&

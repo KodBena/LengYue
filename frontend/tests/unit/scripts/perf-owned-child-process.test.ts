@@ -11,6 +11,7 @@ import { once } from 'node:events';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
+const analysisUrl = new URL('../../../scripts/perf-issue-734-analysis.ts', import.meta.url);
 const analyzerUrl = new URL('../../../scripts/perf-issue-734-analyze.mjs', import.meta.url);
 const captureUrl = new URL('../../../scripts/perf-issue-734-capture.mjs', import.meta.url);
 const chromiumUrl = new URL('../../../scripts/perf-capture.mjs', import.meta.url);
@@ -18,7 +19,7 @@ const firefoxUrl = new URL('../../../scripts/perf-capture-firefox.mjs', import.m
 const ownedProcessUrl = new URL('../../../scripts/perf-owned-child-process.ts', import.meta.url);
 
 describe('Issue #734 command process boundaries', () => {
-  it.each([analyzerUrl, captureUrl, chromiumUrl, firefoxUrl])(
+  it.each([analysisUrl, analyzerUrl, captureUrl, chromiumUrl, firefoxUrl])(
     'keeps %s syntactically valid before runtime',
     scriptUrl => {
       const scriptPath = fileURLToPath(scriptUrl);
