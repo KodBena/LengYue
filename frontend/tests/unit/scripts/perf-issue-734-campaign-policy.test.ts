@@ -48,12 +48,28 @@ describe('Issue #734 campaign task outcomes', () => {
       { kind: 'failed', taskId: '005-chromium-tree', reason: 'trace export failed' },
     ])).toEqual({
       kind: 'failed',
+      failureKind: 'child-task-failures',
       taskCount: 4,
       failedTaskIds: ['003-firefox-keyboard', '005-chromium-tree'],
       failures: [
         { kind: 'failed', taskId: '003-firefox-keyboard', reason: 'launch failed' },
         { kind: 'failed', taskId: '005-chromium-tree', reason: 'trace export failed' },
       ],
+    });
+  });
+
+  it('classifies diagnostic-storage failure as campaign infrastructure failure', () => {
+    expect(summarizeCampaignOutcomes([
+      { kind: 'succeeded', taskId: '001-node-baseline' },
+      {
+        kind: 'infrastructure-failure',
+        taskId: '002-chromium-keyboard',
+        reason: 'events log write failed',
+      },
+    ])).toMatchObject({
+      kind: 'failed',
+      failureKind: 'campaign-infrastructure-failure',
+      failedTaskIds: ['002-chromium-keyboard'],
     });
   });
 
