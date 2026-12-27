@@ -639,21 +639,24 @@ function buildMarkdown(report) {
     '## Analysis gate',
     '',
     report.admissible
-      ? 'Admissible: the campaign, captures, workload witnesses, ABBA order, and Node baseline passed the evidence gate.'
-      : 'Not admissible: one or more campaign/evidence requirements failed.',
+      ? 'Full campaign admissible: producer ledger, sidecars, SPA workloads, native profiles, ABBA blocks, and baseline evidence passed.'
+      : 'Full profiler campaign NOT admissible: one or more required evidence surfaces remain incomplete.',
+    `Independent SPA evidence: **${report.spaEvidenceAdmissible ? 'admitted' : 'not admitted'}** (${report.scenarioEvidenceAdmittedCount}/${report.captureCount} capture summaries admitted).`,
+    `Native profiler evidence: **${report.nativeProfilerEvidenceAdmissible ? 'admitted' : 'not admitted'}** (${report.nativeAnalysisAdmittedCount}/${report.captureCount} raw profiles/traces admitted).`,
+    '',
   );
   for (const failure of report.admissionFailures) lines.push('- ' + failure);
   lines.push(
     '',
     '## Capture admission',
     '',
-    '| Browser | Scenario | Status | Artefact | Reason(s) |',
-    '| --- | --- | --- | --- | --- |',
+    '| Browser | Scenario | Overall | Sidecar | SPA evidence | Native analysis | Artefact | Reason(s) |',
+    '| --- | --- | --- | --- | --- | --- | --- | --- |',
   );
   for (const capture of report.captures) {
     const reasons = capture.problems.length > 0 ? capture.problems.join('; ') : '—';
     lines.push(
-      `| ${capture.browser ?? 'unknown'} | ${capture.scenario ?? 'unknown'} | ${capture.status} | ${capture.artifactPath ? capture.artifactPath.split(sep).at(-1) : 'missing'} | ${reasons.replaceAll('|', '\\|')} |`,
+      `| ${capture.browser ?? 'unknown'} | ${capture.scenario ?? 'unknown'} | ${capture.status} | ${capture.sidecarStatus ?? '—'} | ${capture.scenarioEvidenceStatus ?? '—'} | ${capture.nativeAnalysisStatus ?? '—'} | ${capture.artifactPath ? capture.artifactPath.split(sep).at(-1) : 'missing'} | ${reasons.replaceAll('|', '\\|')} |`,
     );
   }
   lines.push('', '## Workload equivalence', '', '| Scenario | Comparable | Captures | Browsers | Reason(s) |', '| --- | --- | ---: | --- | --- |');
@@ -662,9 +665,54 @@ function buildMarkdown(report) {
       `| ${comparison.scenario} | ${comparison.comparable ? 'yes' : 'no'} | ${comparison.captureCount} | ${comparison.browserNames.join(', ') || '—'} | ${comparison.reasons.join('; ') || '—'} |`,
     );
   }
-  lines.push('', '## Measured phase distributions', '');
+  lines.push('', '## Workload equivalence', '', '| Scenario | Comparable | Captures | Browsers | Reason(s) |', '| --- | --- | ---: | --- | --- |');
+  for (const comparison of report.workloadComparisons) {
+    lines.push(
+      `| ${comparison.scenario} | ${comparison.comparable ? 'yes' : 'no'} | ${comparison.captureCount} | ${comparison.browserNames.join(', ') || '—'} | ${comparison.reasons.join('; ') || '—'} |`,
+    );
+  }
+  lines.push(
+    '',
+    'The timed-autorepeat result is an input-path characterization, not an equivalent fixed-command application workload. The comparator remains false unless processed command/path witnesses actually match.',
+    '',
+    '## Synthetic timed-autorepeat input path',
+    '',
+    '| Browser | Capture | Requested | Delivered / claimed | Handler / steps (median) | Coalescing (median) | Inter-arrival median / p90 (ms) | Dispatch median (ms) | Schedule offset median / p90 (ms) | Repeat stability |',
+    '| --- | --- | --- | --- | --- | --- | --- | ---: | --- | --- |',
+  );
+  for (const item of report.keyboardInputPathEvidence) {
+    const evidence = item.evidence;
+    const summarize = key => summarizeNumbers(evidence.samples.map(sample => sample[key]));
+    const delivered = summarize('deliveredKeydownCount');
+    const claimed = summarize('claimedKeydownCount');
+    const lateness = evidence.scheduleLatenessMedianMs;
+    lines.push(
+      `| ${item.browser} | ${item.capture} | ${evidence.initialDelayMs} ms / ${evidence.requestedRepeatHz} Hz (${evidence.requestedKeydownsPerSample} keydowns) | ${delivered.median} / ${claimed.median} | ${evidence.navigationHandlerInvocations.median} / ${evidence.actualNavigationSteps.median} | ${evidence.coalescingRatio.median?.toFixed(3) ?? 'n/a'} | ${evidence.interArrivalMedianMs.median?.toFixed(3) ?? 'n/a'} / ${evidence.interArrivalMedianMs.p90?.toFixed(3) ?? 'n/a'} | ${evidence.dispatchDurationMedianMs.median?.toFixed(3) ?? 'n/a'} | ${lateness === null ? 'not present in this capture' : `${lateness.median?.toFixed(3) ?? 'n/a'} / ${lateness.p90?.toFixed(3) ?? 'n/a'}`} | ${evidence.withinBrowserSamplesEquivalent ? 'stable' : 'variable'} |`,
+    );
+  }
+  lines.push(
+    '',
+    'Delivered, claimed, invoked, and processed counts are separate stages. Inter-arrival describes observed delivery; it is not the requested cadence. The original campaign predates schedule-offset recording, so its dispatch offset is explicitly unavailable.',
+    '',
+    '## SPA User Timing distributions',
+    '',
+  );
+  if (report.spaPhaseDistributions.length === 0) {
+    lines.push('No independently admitted SPA User Timing distributions were available with an equivalent tree workload witness.');
+  } else {
+    lines.push(
+      '| Browser | Capture | Phase | Cycles | Median (ms) | p90 (ms) |',
+      '| --- | --- | --- | ---: | ---: | ---: |',
+    );
+    for (const item of report.spaPhaseDistributions) {
+      lines.push(
+        `| ${item.browser} | ${item.capture} | ${item.phase} | ${item.sampleCount} | ${item.medianMs.toFixed(3)} | ${item.p90Ms.toFixed(3)} |`,
+      );
+    }
+  }
+  lines.push('', '## Native profiler phase distributions', '');
   if (report.phaseDistributions.length === 0) {
-    lines.push('No phase distributions were emitted: at least one browser capture is missing or the workload witnesses are not cross-browser comparable. Per-capture diagnostic analyses remain in the JSON report.');
+    lines.push('No cross-browser native-profiler phase distributions were emitted: the workload must match and every contributing Chromium and Firefox native trace/profile must decode successfully. Per-capture SPA evidence and parser diagnostics remain available above and in the JSON report.');
   } else {
     lines.push('| Scenario | Browser | Phase | n | Median (ms) | p90 (ms) |', '| --- | --- | --- | ---: | ---: | ---: |');
     for (const item of report.phaseDistributions) {
@@ -674,9 +722,9 @@ function buildMarkdown(report) {
     }
   }
   lines.push('', '## Memory and garbage-collection evidence', '');
-  const validCaptures = report.captures.filter(capture => capture.status === 'valid');
+  const validCaptures = report.captures.filter(capture => capture.nativeAnalysisStatus === 'admitted');
   if (validCaptures.length === 0) {
-    lines.push('No valid browser captures were available for memory/GC analysis.');
+    lines.push('No native-profiler captures were admitted for memory/GC analysis.');
   }
   for (const capture of validCaptures) {
     lines.push(
@@ -773,7 +821,8 @@ function buildMarkdown(report) {
       : 'Node baseline was not admitted: ' + report.nodeBaselineFailure);
   } else {
     lines.push(
-      `Comparable: **${report.nodeBaseline.comparable ? 'yes' : 'no'}**. Valid browser captures checked: ${report.nodeBaseline.browserCaptureCount}.`,
+`Comparable for graph/tree structure only: **${report.nodeBaseline.comparable ? 'yes' : 'no'}**. SPA summaries checked: ${report.nodeBaseline.browserCaptureCount}; tree captures: ${report.nodeBaseline.treeCaptureCount}.`,
+      `Keyboard navigation comparison: **not comparable by design** — ${report.nodeBaseline.navigationComparison.reason}`,
     );
     for (const reason of report.nodeBaseline.reasons) lines.push(`- ${reason}`);
   }
@@ -999,8 +1048,9 @@ async function main() {
   await writeFile(options.markdownOut, buildMarkdown(report) + '\n', 'utf8');
 
   console.log(
-    `[perf:#734:analyze] ${report.validCaptureCount}/${report.captureCount} captures admitted; ` +
-    `keyboard comparable=${workloadComparisons[0]?.comparable ?? false}; ` +
+    `[perf:#734:analyze] ${report.validCaptureCount}/${report.captureCount} captures fully admitted; ` +
+    `SPA evidence=${spaEvidenceAdmissible}; native profiler evidence=${nativeProfilerEvidenceAdmissible}; ` +
+    `keyboard workload-equivalent=${workloadComparisons[0]?.comparable ?? false}; ` +
     `tree comparable=${workloadComparisons[1]?.comparable ?? false}`,
   );
   for (const capture of captures) {
