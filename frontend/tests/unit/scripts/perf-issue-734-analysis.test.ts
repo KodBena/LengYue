@@ -197,6 +197,12 @@ describe('Issue #734 Chromium trace analysis', () => {
     const summary = keyboardSummary();
     const trace = [
       {
+        name: 'scenario:keyboard-autorepeat:start',
+        cat: 'blink.user_timing',
+        ph: 'I',
+        ts: 1,
+      },
+      {
         name: 'scenario:keyboard-autorepeat:keyboard-summary',
         cat: 'blink.user_timing',
         ph: 'I',
@@ -246,6 +252,12 @@ describe('Issue #734 Chromium trace analysis', () => {
       { name: 'vue-render-1', cat: 'blink.user_timing', ph: 'I', ts: 2000 },
       { name: 'vue-patch-1', cat: 'blink.user_timing', ph: 'I', ts: 3000 },
       {
+        name: 'scenario:keyboard-autorepeat:end',
+        cat: 'blink.user_timing',
+        ph: 'I',
+        ts: 200000,
+      },
+      {
         name: 'Profile',
         cat: 'disabled-by-default-v8.cpu_profiler',
         ph: 'P',
@@ -269,6 +281,7 @@ describe('Issue #734 Chromium trace analysis', () => {
 
     const analysis = analyzeChromiumTrace(trace, 'keyboard-autorepeat');
     expect(analysis.summary).toEqual(summary);
+    expect(analysis.scenarioWindowAvailable).toBe(true);
     expect(analysis.measuredPhaseMs['sample-1']).toMatchObject({
       sampleCount: 1,
       median: 150,
