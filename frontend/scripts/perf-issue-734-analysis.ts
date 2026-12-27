@@ -189,7 +189,7 @@ export interface WorkloadComparison {
 
 const FRAME_BUDGET_60HZ_MS = 1000 / 60;
 const FRAME_BUDGET_2X_MS = 2 * FRAME_BUDGET_60HZ_MS;
-const GC_MARKER_PATTERN = /\\bgc\\b|\\bgc(?=[A-Z])|garbage.?collect|cycle.?collector/iu;
+const GC_MARKER_PATTERN = /\bgc\b|\bgc(?=[A-Z])|garbage.?collect|cycle.?collector/iu;
 
 export function isJsonRecord(value: unknown): value is JsonRecord {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
