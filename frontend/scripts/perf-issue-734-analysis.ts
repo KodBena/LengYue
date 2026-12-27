@@ -604,12 +604,14 @@ function analyzeGeckoThread(
   }
 
   const meta = profileMeta;
-  const firstSampleTime = sampleTimes[0];
-  const lastSampleTime = sampleTimes[sampleTimes.length - 1];
-  const sampledWindowMs = firstSampleTime !== undefined && lastSampleTime !== undefined &&
+  const firstSampleTimestamp = sampleTimes[0];
+  const finalSampleTimestamp = sampleTimes[sampleTimes.length - 1];
+  const sampledWindowMs =
+    firstSampleTimestamp !== undefined &&
+    finalSampleTimestamp !== undefined &&
     sampleTimes.length > 1
-    ? lastSampleTime - firstSampleTime
-    : null;
+      ? finalSampleTimestamp - firstSampleTimestamp
+      : null;
 
   return {
     profilePath,
