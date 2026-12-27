@@ -1080,7 +1080,7 @@ export function analyzeChromiumTrace(
   }
   const gcCollectorEvents: ChromiumGcCollectorAnalysis[] = [...collectorPids]
     .flatMap(pid => collectorNames.map(name => {
-      const matchingEvents = events.filter(value =>
+      const matchingEvents = events.filter((value): value is JsonRecord =>
         isJsonRecord(value) &&
         value.name === name &&
         integer(value.pid) === pid &&
