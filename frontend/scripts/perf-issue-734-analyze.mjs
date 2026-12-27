@@ -384,7 +384,7 @@ async function analyzeCapture(inputRoot, sidecarPath, topN) {
         analysis = analyzeChromiumTrace(parsed, sidecar.scenario, topN);
       } else if (sidecar.browser === 'firefox') {
         if (!isGeckoProfile(parsed)) throw new TypeError('raw Firefox artefact is not a Gecko profile');
-        analysis = analyzeGeckoProfile(parsed, topN);
+        analysis = analyzeGeckoProfile(parsed, topN, artifactPath);
       } else {
         throw new TypeError('raw artefact has no supported browser decoder');
       }
