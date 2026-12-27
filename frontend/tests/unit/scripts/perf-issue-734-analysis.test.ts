@@ -309,6 +309,26 @@ describe('Issue #734 Gecko raw-profile analysis', () => {
     expect(thread?.gcMarkerIntervals.find(interval => interval.name === 'Awake')).toBeUndefined();
   });
 
+  it('pairs phased interval markers by name rather than category', () => {
+    const profile = geckoV32Profile();
+    const thread = profile.threads[0];
+    const endMarker = thread?.markers.data[5];
+    if (!thread || !endMarker) throw new Error('test profile has no interval-end marker');
+    endMarker[4] = 1; // The end category differs; Gecko still pairs by marker name.
+
+    const analysis = analyzeGeckoProfile(profile);
+    const completed = analysis.threads[0]?.gcMarkerIntervals.find(
+      interval => interval.name === 'CC' && interval.matchedIntervals === 1,
+    );
+    expect(completed).toMatchObject({
+      category: 'Other',
+      matchedIntervals: 1,
+      durationMs: { sampleCount: 1, median: 1.4 },
+      unmatchedStartCount: 0,
+      unmatchedEndCount: 0,
+    });
+  });
+
   it('fails closed on malformed v32 marker phases and their phase-required endpoints', () => {
     const badPhaseProfile = geckoV32Profile();
     const badPhaseThread = badPhaseProfile.threads[0];
