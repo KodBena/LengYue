@@ -12,7 +12,7 @@ import { getPath } from '../../engine/navigator';
 import { computeLayout, filterToExpandedSubtree } from '../../engine/tree';
 import { useTreeExpansion } from '../forest/useTreeExpansion';
 import type { BoardState, NodeId } from '../../types';
-import type { PerfScenario } from './types';
+import type { PerfScenario, ScenarioContext } from './types';
 import { Issue734ScenarioError } from './issue734Failure';
 import {
   assertActiveBenchmarkBoard,
@@ -33,7 +33,11 @@ import {
   readDomWitness,
   visibleTreeSvg,
 } from './treeScreenWitness';
-import type { TreeLayoutWitness, TreeScreenCalibration } from '../../engine/tree-layout-witness';
+import {
+  getTreeLayoutWitness,
+  type TreeLayoutWitness,
+  type TreeScreenCalibration,
+} from '../../engine/tree-layout-witness';
 
 const DEFAULT_EXPANSION_CYCLES = 10;
 
