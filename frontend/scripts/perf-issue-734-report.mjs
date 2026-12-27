@@ -143,7 +143,7 @@ function listNetworkPolicyFailures(sidecar) {
   return failures;
 }
 
-function sidecarProblems(sidecar, expectedScenario) {
+function sidecarProblems(sidecar) {
   const problems = [];
   if (sidecar.schemaVersion !== 3) {
     problems.push(`sidecar schema ${String(sidecar.schemaVersion)} is not evidence-complete schema 3`);
@@ -153,7 +153,6 @@ function sidecarProblems(sidecar, expectedScenario) {
   }
   if (!BROWSERS.includes(sidecar.browser)) problems.push('unknown or missing browser discriminator');
   if (!SCENARIOS.includes(sidecar.scenario)) problems.push('unknown or missing scenario discriminator');
-  if (sidecar.scenario !== expectedScenario) problems.push('scenario discriminator disagrees with file content');
   if (typeof sidecar.browserVersion !== 'string' || sidecar.browserVersion.length === 0) {
     problems.push('browser version is missing');
   }
@@ -182,7 +181,7 @@ function sidecarProblems(sidecar, expectedScenario) {
   return problems;
 }
 
-function artifactDetails(sidecar, sidecarPath) {
+function artifactDetails(sidecar) {
   if (sidecar.browser === 'chromium') {
     const trace = isJsonRecord(sidecar.trace) ? sidecar.trace : null;
     return {
@@ -231,8 +230,8 @@ async function analyzeCapture(inputRoot, sidecarPath, topN) {
     };
   }
 
-  const artifact = artifactDetails(sidecar, sidecarPath);
-  const problems = sidecarProblems(sidecar, sidecar.scenario);
+  const artifact = artifactDetails(sidecar);
+  const problems = sidecarProblems(sidecar);
   let artifactPath = null;
   let artifactBytes = null;
   let artifactExists = false;
