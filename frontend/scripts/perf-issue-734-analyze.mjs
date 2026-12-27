@@ -27,6 +27,10 @@ import {
 } from 'node:path';
 import { errorToMessage } from '../src/lib/error-message.ts';
 import {
+  validateBrowserIdentity,
+  validateCaptureHostIdentity,
+} from '../src/composables/perf/browserProvenance.ts';
+import {
   analyzeChromiumTrace,
   analyzeGeckoProfile,
   decodeTimedAutorepeatEvidence,
@@ -98,7 +102,7 @@ async function loadCampaignManifest(inputRoot) {
   const manifest = JSON.parse(serialized);
   if (
     !isJsonRecord(manifest) ||
-    manifest.schemaVersion !== 1 ||
+    ![1, 2].includes(manifest.schemaVersion) ||
     manifest.benchmark !== 'issue-734-capture-campaign' ||
     !Array.isArray(manifest.tasks) ||
     !['running', 'completed', 'failed', 'interrupted'].includes(String(manifest.status))
@@ -199,8 +203,8 @@ function listNetworkPolicyFailures(sidecar) {
 
 function sidecarProblems(sidecar) {
   const problems = [];
-  if (sidecar.schemaVersion !== 3) {
-    problems.push(`sidecar schema ${String(sidecar.schemaVersion)} is not evidence-complete schema 3`);
+  if (![3, 4].includes(sidecar.schemaVersion)) {
+    problems.push(`sidecar schema ${String(sidecar.schemaVersion)} is not an admitted Issue #734 schema (3 or 4)`);
   }
   if (sidecar.benchmark !== 'issue-734-browser-isolation') {
     problems.push('sidecar benchmark identity is not issue-734-browser-isolation');
@@ -288,9 +292,11 @@ async function analyzeCapture(inputRoot, sidecarPath, topN) {
     return {
       sidecarPath, browser: null, scenario: null, status: 'invalid',
       sidecarStatus: 'rejected', scenarioEvidenceStatus: 'rejected',
+      browserIdentityStatus: 'not-established', captureHostStatus: 'not-established',
       nativeAnalysisStatus: 'not-attempted', problems: [message],
       sidecarProblems: [message], scenarioEvidenceProblems: [],
       nativeAnalysisProblems: [], artifactIntegrityProblems: [],
+      browserIdentityFailure: null, browserIdentity: null, captureHost: null,
       scenarioEvidence: null, analysis: null, scenarioSummary: null,
     };
   }
@@ -298,11 +304,13 @@ async function analyzeCapture(inputRoot, sidecarPath, topN) {
     return {
       sidecarPath, browser: null, scenario: null, status: 'invalid',
       sidecarStatus: 'rejected', scenarioEvidenceStatus: 'rejected',
+      browserIdentityStatus: 'not-established', captureHostStatus: 'not-established',
       nativeAnalysisStatus: 'not-attempted',
       problems: ['sidecar JSON is not an object'],
       sidecarProblems: ['sidecar JSON is not an object'],
       scenarioEvidenceProblems: [], nativeAnalysisProblems: [],
-      artifactIntegrityProblems: [], scenarioEvidence: null,
+      artifactIntegrityProblems: [], browserIdentityFailure: null,
+      browserIdentity: null, captureHost: null, scenarioEvidence: null,
       analysis: null, scenarioSummary: null,
     };
   }
@@ -313,6 +321,21 @@ async function analyzeCapture(inputRoot, sidecarPath, topN) {
     ? traceMetadata.categories.filter(value => typeof value === 'string')
     : [];
   const isolationProblems = sidecarProblems(sidecar);
+  const browserIdentityResult = validateBrowserIdentity(sidecar.browserIdentity);
+  const captureHostResult = validateCaptureHostIdentity(sidecar.captureHost);
+  const browserIdentity = browserIdentityResult.kind === 'admitted'
+    ? browserIdentityResult.identity
+    : null;
+  const captureHost = captureHostResult.kind === 'admitted'
+    ? captureHostResult.identity
+    : null;
+  const browserIdentityStatus = browserIdentity === null ? 'not-established' : 'admitted';
+  const captureHostStatus = captureHost === null ? 'not-established' : 'admitted';
+  const browserIdentityFailure = browserIdentity === null
+    ? (typeof sidecar.browserIdentityFailure === 'string'
+        ? sidecar.browserIdentityFailure
+        : browserIdentityResult.kind === 'rejected' ? browserIdentityResult.reason : null)
+    : null;
   const scenarioSummary = isJsonRecord(sidecar.scenarioSummary) ? sidecar.scenarioSummary : null;
   const decodedScenario = inspectScenarioSummary(sidecar.scenario, scenarioSummary);
   const scenarioEvidenceProblems = [...decodedScenario.problems];
@@ -402,6 +425,11 @@ async function analyzeCapture(inputRoot, sidecarPath, topN) {
     status,
     sidecarStatus,
     scenarioEvidenceStatus,
+    browserIdentityStatus,
+    browserIdentityFailure,
+    browserIdentity,
+    captureHostStatus,
+    captureHost,
     nativeAnalysisStatus,
     problems: [...new Set(problems)],
     sidecarProblems: [...new Set(isolationProblems)],
@@ -418,6 +446,153 @@ async function analyzeCapture(inputRoot, sidecarPath, topN) {
   };
 }
 
+
+
+function browserProductDetails(identity) {
+  if (identity === null) return null;
+  if (identity.engine === 'firefox') {
+    return {
+      engine: 'firefox',
+      kind: identity.product.kind,
+      name: identity.product.name,
+      version: identity.version,
+      executableKind: identity.executable.kind,
+      executablePath: identity.executable.path,
+      executableSource: identity.executable.kind === 'explicit-path'
+        ? 'explicit-path'
+        : 'playwright-managed',
+      executionHost: 'capture-host',
+    };
+  }
+  return {
+    engine: 'chromium',
+    kind: identity.product.kind,
+    name: identity.product.rawProduct.split('/')[0] ?? identity.product.kind,
+    version: identity.product.version,
+    rawProduct: identity.product.rawProduct,
+    executableKind: identity.executable.kind,
+    executablePath: identity.executable.path,
+    executableSource: identity.executable.kind === 'launched'
+      ? identity.executable.source
+      : 'attached-binary-unknown',
+    executionHost: identity.executable.kind === 'launched'
+      ? 'capture-host'
+      : 'unverified-cdp-peer',
+  };
+}
+
+function buildBrowserAttribution(captures, campaignManifest) {
+  const reasons = [];
+  const manifestHostResult = validateCaptureHostIdentity(campaignManifest?.captureHost);
+  const manifestHost = manifestHostResult.kind === 'admitted'
+    ? manifestHostResult.identity
+    : null;
+  if (manifestHost === null) reasons.push('campaign manifest has no valid capture-host fingerprint.');
+
+  const rows = captures.map(capture => {
+    const identity = capture.browserIdentity;
+    const product = browserProductDetails(identity);
+    const identityMatchesBrowser =
+      identity !== null &&
+      ((capture.browser === 'chromium' && identity.engine === 'chromium') ||
+        (capture.browser === 'firefox' && identity.engine === 'firefox'));
+    if (capture.browserIdentityStatus !== 'admitted' || !identityMatchesBrowser) {
+      reasons.push(
+        String(capture.browser ?? 'unknown') + '/' + String(capture.scenario ?? 'unknown') +
+        ': product identity is not established or does not match the capture engine.',
+      );
+    }
+    if (capture.captureHostStatus !== 'admitted' || capture.captureHost === null) {
+      reasons.push(
+        String(capture.browser ?? 'unknown') + '/' + String(capture.scenario ?? 'unknown') +
+        ': capture-host fingerprint is not established.',
+      );
+    } else if (manifestHost !== null &&
+      capture.captureHost.fingerprint !== manifestHost.fingerprint) {
+      reasons.push(
+        String(capture.browser ?? 'unknown') + '/' + String(capture.scenario ?? 'unknown') +
+        ': sidecar capture host differs from campaign host.',
+      );
+    }
+    if (product?.executionHost === 'unverified-cdp-peer') {
+      reasons.push(
+        String(capture.browser ?? 'unknown') + '/' + String(capture.scenario ?? 'unknown') +
+        ': CDP attach identifies the browser product but cannot prove that the browser process runs on the capture host.',
+      );
+    }
+    return {
+      browser: capture.browser,
+      scenario: capture.scenario,
+      product,
+      identityStatus: capture.browserIdentityStatus,
+      identityFailure: capture.browserIdentityFailure,
+      captureHostStatus: capture.captureHostStatus,
+    };
+  });
+
+  const hostFingerprints = captures
+    .map(capture => capture.captureHost?.fingerprint)
+    .filter(value => typeof value === 'string');
+  const uniqueHostFingerprints = [...new Set(hostFingerprints)];
+  let sameHost = null;
+  if (uniqueHostFingerprints.length > 1) {
+    sameHost = false;
+    reasons.push('capture sidecars were produced on different host fingerprints.');
+  } else if (
+    manifestHost !== null &&
+    uniqueHostFingerprints.length === 1 &&
+    uniqueHostFingerprints[0] === manifestHost.fingerprint &&
+    captures.every(capture => capture.captureHostStatus === 'admitted')
+  ) {
+    const everyBrowserLocal = rows.every(row => row.product?.executionHost === 'capture-host');
+    sameHost = everyBrowserLocal ? true : null;
+  }
+
+  const identitiesAdmitted =
+    captures.length > 0 &&
+    rows.every(row => row.identityStatus === 'admitted' && row.product !== null);
+  const engines = new Set(rows.map(row => row.product?.engine).filter(Boolean));
+  const versionsConsistent = ['chromium', 'firefox'].every(engine => {
+    const fingerprints = rows
+      .filter(row => row.product?.engine === engine)
+      .map(row => [
+        row.product.kind,
+        row.product.version,
+        row.product.executableKind,
+        row.product.executablePath ?? '',
+        row.product.executableSource,
+      ].join('|'));
+    return fingerprints.length > 0 && new Set(fingerprints).size === 1;
+  });
+  const bothEnginesPresent = engines.has('chromium') && engines.has('firefox');
+  if (!bothEnginesPresent) reasons.push('both Chromium and Firefox identities are not present.');
+  if (!versionsConsistent) reasons.push('browser product, version, or executable provenance varies within one engine campaign.');
+  const productRows = rows.map(row => row.product).filter(Boolean);
+  const googleChromePresent = productRows.some(product =>
+    product.engine === 'chromium' && product.kind === 'google-chrome',
+  );
+  const performanceComparisonEligible =
+    identitiesAdmitted &&
+    bothEnginesPresent &&
+    versionsConsistent &&
+    sameHost === true;
+
+  if (sameHost !== true) {
+    reasons.push(sameHost === false
+      ? 'same-host comparison is rejected because host fingerprints differ.'
+      : 'same-host comparison is not established for every browser process.');
+  }
+  return {
+    identityAdmissible: identitiesAdmitted,
+    sameHost,
+    performanceComparisonEligible,
+    googleChromeVsFirefoxEligible: performanceComparisonEligible && googleChromePresent,
+    chromiumProduct: productRows.find(product => product.engine === 'chromium') ?? null,
+    firefoxProduct: productRows.find(product => product.engine === 'firefox') ?? null,
+    captures: rows,
+    reasons: [...new Set(reasons)],
+  };
+}
 
 function compareNodeBaseline(baseline, captures) {
   const reasons = [];
@@ -470,7 +645,8 @@ function compareNodeBaseline(baseline, captures) {
 }
 
 
-function aggregatePhaseDistributions(captures, workloadComparisons) {
+function aggregatePhaseDistributions(captures, workloadComparisons, performanceComparisonEligible) {
+  if (!performanceComparisonEligible) return [];
   const comparableScenarios = new Set(
     workloadComparisons
       .filter(comparison => comparison.comparable)
@@ -514,7 +690,8 @@ function aggregatePhaseDistributions(captures, workloadComparisons) {
   );
 }
 
-function aggregateSpaPhaseDistributions(captures, workloadComparisons) {
+function aggregateSpaPhaseDistributions(captures, workloadComparisons, performanceComparisonEligible) {
+  if (!performanceComparisonEligible) return [];
   const treeComparison = workloadComparisons.find(comparison => comparison.scenario === 'tree-expand-collapse');
   if (!treeComparison?.comparable) return [];
   const result = [];
@@ -851,8 +1028,17 @@ async function main() {
   const workloadComparisons = SCENARIOS.map(scenario =>
     compareWorkloadSummaries(validSummaries, scenario),
   );
-  const phaseDistributions = aggregatePhaseDistributions(captures, workloadComparisons);
-  const spaPhaseDistributions = aggregateSpaPhaseDistributions(captures, workloadComparisons);
+  const browserAttribution = buildBrowserAttribution(captures, campaignManifest);
+  const phaseDistributions = aggregatePhaseDistributions(
+    captures,
+    workloadComparisons,
+    browserAttribution.performanceComparisonEligible,
+  );
+  const spaPhaseDistributions = aggregateSpaPhaseDistributions(
+    captures,
+    workloadComparisons,
+    browserAttribution.performanceComparisonEligible,
+  );
   const keyboardInputPathEvidence = buildKeyboardInputPathEvidence(captures);
   const abba = SCENARIOS.map(scenario => ({ scenario, ...abbaOrder(captures, scenario) }));
 
@@ -903,6 +1089,9 @@ async function main() {
     producerStderrLog: campaignManifest.producerStderrLog ?? null,
     configuration: isJsonRecord(campaignManifest.configuration) ? campaignManifest.configuration : null,
     runtime: isJsonRecord(campaignManifest.runtime) ? campaignManifest.runtime : null,
+    captureHostStatus: validateCaptureHostIdentity(campaignManifest.captureHost).kind === 'admitted'
+      ? 'admitted'
+      : 'not-established',
     nodeBaselinePath: campaignManifest.nodeBaselinePath ?? null,
     tasks: campaignManifest.tasks,
   };
@@ -938,6 +1127,12 @@ async function main() {
     }
   }
   if (captures.length === 0) admissionFailures.push('no browser capture sidecars were available for analysis.');
+  if (!browserAttribution.performanceComparisonEligible) {
+    admissionFailures.push(
+      'browser identity and same-host provenance are insufficient for cross-browser performance attribution: ' +
+      browserAttribution.reasons.join('; '),
+    );
+  }
   for (const capture of captures) {
     const label = String(capture.browser ?? 'unknown') + '/' + String(capture.scenario ?? 'unknown');
     if (capture.sidecarStatus !== 'admitted') {
@@ -1009,6 +1204,9 @@ async function main() {
     spaEvidenceAdmissible,
     spaEvidenceFailures,
     nativeProfilerEvidenceAdmissible,
+    browserAttributionAdmissible: browserAttribution.identityAdmissible && browserAttribution.sameHost === true,
+    performanceComparisonEligible: browserAttribution.performanceComparisonEligible,
+    browserAttribution,
     admissionFailures,
     captureCount: captures.length,
     validCaptureCount: captures.filter(capture => capture.status === 'valid').length,
@@ -1030,6 +1228,7 @@ async function main() {
       'Gecko GC-like marker names are candidates only; marker counts are not GC pause durations unless a separately validated duration field is available.',
       'Chromium LongTasks are not GC events. V8 CPU sample weights, Gecko stack samples, browser frame latency, and DOM/Vue measures are separate evidence surfaces.',
       'The pure Node fixed-command navigation baseline is not compared with browser timed-autorepeat. Node/browser structural comparison is limited to the graph and tree expansion witnesses.',
+      'Cross-browser timing attribution requires explicit product/version/executable identity and proof that both browser processes ran on the same capture host; CDP attachment does not establish the peer process host.',
       'This report never declares a browser faster. Interpretation requires the matching fixture, environment, phase windows, repeated distributions, and ADR-0009 review.',
     ],
   };
