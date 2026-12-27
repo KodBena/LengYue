@@ -624,8 +624,13 @@ async function main() {
     manifest.status = campaignSummary.kind === 'completed' ? 'completed' : 'failed';
     manifest.finishedAt = new Date().toISOString();
     if (campaignSummary.kind === 'failed') {
+      const infrastructureFailure = campaignSummary.failures.some(
+        failure => failure.kind === 'infrastructure-failure',
+      );
       manifest.failure = {
-        kind: 'child-task-failures',
+        kind: infrastructureFailure
+          ? 'campaign-infrastructure-failure'
+          : 'child-task-failures',
         message: campaignSummary.failures.length + ' campaign task(s) failed.',
         failedTaskIds: [...campaignSummary.failedTaskIds],
         failures: [...campaignSummary.failures],
@@ -636,7 +641,12 @@ async function main() {
     }
     await writeManifest(manifestPath, manifest);
     if (campaignSummary.kind === 'failed') {
-      process.stderr.write('[perf:#734:capture] completed task collection with ' +
+      const stoppingReason = infrastructureFailure
+        ? 'stopped after diagnostic-storage infrastructure failure'
+        : options.failFast
+          ? 'stopped by --fail-fast after a child-task failure'
+          : 'finished the full task matrix with child-task failures';
+      process.stderr.write('[perf:#734:capture] ' + stoppingReason + '; ' +
         campaignSummary.failures.length + ' failed task(s); attempted ' +
         campaignSummary.taskCount + '/' + expectedTaskCount + '.\n');
       for (const failure of campaignSummary.failures) {
