@@ -224,6 +224,16 @@ function tableData(value: unknown, name: string): {
   return { schema: value.schema, rows };
 }
 
+function optionalSchemaColumn(schema: JsonRecord, field: string): number | null {
+  const value = schema[field];
+  if (value === undefined || value === null) return null;
+  const column = integer(value);
+  if (column === null || column < 0) {
+    throw new TypeError(`Gecko profile table schema has an invalid ${field} column.`);
+  }
+  return column;
+}
+
 function tableCell(rowValue: unknown, column: number, label: string): unknown {
   const row = asArray(rowValue);
   if (row === null || column >= row.length) {
@@ -291,63 +301,18 @@ function analyzeGeckoThread(
   }
 
   const sampleStackColumn = schemaColumn(samples.schema, 'stack');
-  const rawSampleTimeColumn = samples.schema.time;
-  const sampleTimeColumn = rawSampleTimeColumn === undefined
-    ? null
-    : integer(rawSampleTimeColumn);
-  if (
-    rawSampleTimeColumn !== undefined &&
-    (sampleTimeColumn === null || sampleTimeColumn < 0)
-  ) {
-    throw new TypeError('Gecko samples table has an invalid time column.');
-  }
-  const rawSampleTimeDeltasColumn = samples.schema.timeDeltas;
-  const sampleTimeDeltasColumn = sampleTimeColumn !== null
-    ? null
-    : rawSampleTimeDeltasColumn === undefined
-      ? null
-      : integer(rawSampleTimeDeltasColumn);
-  if (
-    rawSampleTimeDeltasColumn !== undefined &&
-    sampleTimeColumn === null &&
-    (sampleTimeDeltasColumn === null || sampleTimeDeltasColumn < 0)
-  ) {
-    throw new TypeError('Gecko samples table has an invalid timeDeltas column.');
-  }
+  const sampleTimeColumn = optionalSchemaColumn(samples.schema, 'time');
+  const rawSampleTimeDeltasColumn = optionalSchemaColumn(samples.schema, 'timeDeltas');
+  const sampleTimeDeltasColumn = sampleTimeColumn === null
+    ? rawSampleTimeDeltasColumn
+    : null;
   if (sampleTimeColumn === null && sampleTimeDeltasColumn === null) {
     throw new TypeError('Gecko samples table must provide either time or timeDeltas.');
   }
-  const rawSampleDelayColumn = samples.schema.eventDelay;
-  const sampleDelayColumn = rawSampleDelayColumn === undefined
-    ? null
-    : integer(rawSampleDelayColumn);
-  if (
-    rawSampleDelayColumn !== undefined &&
-    (sampleDelayColumn === null || sampleDelayColumn < 0)
-  ) {
-    throw new TypeError('Gecko samples table has an invalid eventDelay column.');
-  }
+  const sampleDelayColumn = optionalSchemaColumn(samples.schema, 'eventDelay');
   const frameLocationColumn = schemaColumn(frames.schema, 'location');
-  const rawFrameCategoryColumn = frames.schema.category;
-  const frameCategoryColumn = rawFrameCategoryColumn === undefined
-    ? null
-    : integer(rawFrameCategoryColumn);
-  if (
-    rawFrameCategoryColumn !== undefined &&
-    (frameCategoryColumn === null || frameCategoryColumn < 0)
-  ) {
-    throw new TypeError('Gecko frameTable has an invalid category column.');
-  }
-  const rawFrameSubcategoryColumn = frames.schema.subcategory;
-  const frameSubcategoryColumn = rawFrameSubcategoryColumn === undefined
-    ? null
-    : integer(rawFrameSubcategoryColumn);
-  if (
-    rawFrameSubcategoryColumn !== undefined &&
-    (frameSubcategoryColumn === null || frameSubcategoryColumn < 0)
-  ) {
-    throw new TypeError('Gecko frameTable has an invalid subcategory column.');
-  }
+  const frameCategoryColumn = optionalSchemaColumn(frames.schema, 'category');
+  const frameSubcategoryColumn = optionalSchemaColumn(frames.schema, 'subcategory');
   const categories = asArray(profileMeta.categories);
   const stackFrameColumn = schemaColumn(stacks.schema, 'frame');
   const stackPrefixColumn = schemaColumn(stacks.schema, 'prefix');
