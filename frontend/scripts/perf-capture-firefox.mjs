@@ -42,7 +42,7 @@ const scenario = argv[0];
 const headless = argv.includes('--headless');
 if (scenario !== 'keyboard-autorepeat' && scenario !== 'tree-expand-collapse') {
   console.error(
-    'usage: npm run perf:capture:firefox -- <keyboard-autorepeat|tree-expand-collapse> [--url URL] [--api-origin URL] [--warmups N] [--repetitions N] [--expansion-cycles N] [--key-repeats N] [--key-initial-delay-ms N] [--key-repeat-hz N]',
+    'usage: npm run perf:capture:firefox -- <keyboard-autorepeat|tree-expand-collapse> [--url URL] [--api-origin URL] [--warmups N] [--repetitions N] [--expansion-cycles N] [--key-repeats N] [--key-initial-delay-ms N] [--key-repeat-hz N] [--headless]',
   );
   process.exit(2);
 }
