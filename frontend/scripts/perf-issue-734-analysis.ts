@@ -587,8 +587,7 @@ function pairDurations(
     const key = keyForEvent?.(value) ??
       `${integer(value.pid) ?? 0}:${integer(value.tid) ?? 0}:${name}`;
     if (phase === 'b') {
-      if (windowPolicy === 'both-endpoints' && !isWithinTraceWindow(timestamp, window)) continue;
-      if (windowPolicy === 'begin-timestamp' && !isWithinTraceWindow(timestamp, window)) continue;
+      if (!isWithinTraceWindow(timestamp, window)) continue;
       const previous = starts.get(key) ?? [];
       previous.push(timestamp);
       starts.set(key, previous);
