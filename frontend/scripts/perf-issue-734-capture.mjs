@@ -550,6 +550,9 @@ async function main() {
 
   try {
     await preflight(options);
+    if (receivedSignal !== null) {
+      throw new Error('Campaign interrupted by ' + receivedSignal + '.');
+    }
 
     const baselineArgs = [
       '--navigation-steps', 'auto',
