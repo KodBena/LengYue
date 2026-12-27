@@ -29,6 +29,8 @@ import { errorToMessage } from '../src/lib/error-message.ts';
 import {
   analyzeChromiumTrace,
   analyzeGeckoProfile,
+  decodeTimedAutorepeatEvidence,
+  decodeTreeExpansionEvidence,
   compareWorkloadSummaries,
   isChromiumTrace,
   isGeckoProfile,
@@ -261,30 +263,47 @@ function artifactDetails(sidecar) {
   return { storedPath: null, sidecarExists: false, sidecarBytes: null, kind: 'unknown' };
 }
 
+function inspectScenarioSummary(scenario, summary) {
+  if (scenario === 'keyboard-autorepeat') {
+    const decoded = decodeTimedAutorepeatEvidence(summary);
+    return decoded.kind === 'admitted'
+      ? { status: 'admitted', evidence: decoded.evidence, problems: [] }
+      : { status: 'rejected', evidence: null, problems: decoded.reasons };
+  }
+  if (scenario === 'tree-expand-collapse') {
+    const decoded = decodeTreeExpansionEvidence(summary);
+    return decoded.kind === 'admitted'
+      ? { status: 'admitted', evidence: decoded.signature, problems: [] }
+      : { status: 'rejected', evidence: null, problems: decoded.reasons };
+  }
+  return { status: 'rejected', evidence: null, problems: ['scenario has no typed SPA evidence decoder'] };
+}
+
 async function analyzeCapture(inputRoot, sidecarPath, topN) {
   let sidecar;
   try {
     sidecar = JSON.parse(await readFile(sidecarPath, 'utf8'));
   } catch (error) {
+    const message = 'could not read JSON sidecar: ' + errorToMessage(error);
     return {
-      sidecarPath,
-      browser: null,
-      scenario: null,
-      status: 'invalid',
-      problems: [`could not read JSON sidecar: ${errorToMessage(error)}`],
-      analysis: null,
-      scenarioSummary: null,
+      sidecarPath, browser: null, scenario: null, status: 'invalid',
+      sidecarStatus: 'rejected', scenarioEvidenceStatus: 'rejected',
+      nativeAnalysisStatus: 'not-attempted', problems: [message],
+      sidecarProblems: [message], scenarioEvidenceProblems: [],
+      nativeAnalysisProblems: [], artifactIntegrityProblems: [],
+      scenarioEvidence: null, analysis: null, scenarioSummary: null,
     };
   }
   if (!isJsonRecord(sidecar)) {
     return {
-      sidecarPath,
-      browser: null,
-      scenario: null,
-      status: 'invalid',
+      sidecarPath, browser: null, scenario: null, status: 'invalid',
+      sidecarStatus: 'rejected', scenarioEvidenceStatus: 'rejected',
+      nativeAnalysisStatus: 'not-attempted',
       problems: ['sidecar JSON is not an object'],
-      analysis: null,
-      scenarioSummary: null,
+      sidecarProblems: ['sidecar JSON is not an object'],
+      scenarioEvidenceProblems: [], nativeAnalysisProblems: [],
+      artifactIntegrityProblems: [], scenarioEvidence: null,
+      analysis: null, scenarioSummary: null,
     };
   }
 
@@ -293,63 +312,87 @@ async function analyzeCapture(inputRoot, sidecarPath, topN) {
   const traceCategories = Array.isArray(traceMetadata?.categories)
     ? traceMetadata.categories.filter(value => typeof value === 'string')
     : [];
-  const problems = sidecarProblems(sidecar);
+  const isolationProblems = sidecarProblems(sidecar);
+  const scenarioSummary = isJsonRecord(sidecar.scenarioSummary) ? sidecar.scenarioSummary : null;
+  const decodedScenario = inspectScenarioSummary(sidecar.scenario, scenarioSummary);
+  const scenarioEvidenceProblems = [...decodedScenario.problems];
   let artifactPath = null;
   let artifactBytes = null;
   let artifactExists = false;
   let analysis = null;
-  let scenarioSummary = isJsonRecord(sidecar.scenarioSummary) ? sidecar.scenarioSummary : null;
+  const artifactIntegrityProblems = [];
+  const nativeAnalysisProblems = [];
+
   try {
     artifactPath = await safeArtifactPath(inputRoot, sidecarPath, artifact.storedPath);
     const fileInfo = await stat(artifactPath);
     artifactExists = fileInfo.isFile();
     artifactBytes = fileInfo.size;
-    if (!artifactExists || artifactBytes <= 0) {
-      problems.push('raw artefact is absent or empty');
-    }
-    if (artifact.sidecarExists !== true) problems.push('sidecar does not attest that the raw artefact was written');
+    if (!artifactExists || artifactBytes <= 0) artifactIntegrityProblems.push('raw artefact is absent or empty');
+    if (artifact.sidecarExists !== true) artifactIntegrityProblems.push('sidecar does not attest that the raw artefact was written');
     if (artifact.sidecarBytes !== null && artifactBytes !== artifact.sidecarBytes) {
-      problems.push(`artefact size mismatch (sidecar ${artifact.sidecarBytes}, file ${artifactBytes})`);
+      artifactIntegrityProblems.push('artefact size mismatch (sidecar ' + artifact.sidecarBytes + ', file ' + artifactBytes + ')');
     }
-    const filenamePrefix = `${sidecar.scenario}-`;
+    const filenamePrefix = sidecar.scenario + '-';
     const artifactName = artifactPath.split(sep).at(-1) ?? '';
-    if (!artifactName.startsWith(filenamePrefix)) {
-      problems.push('raw artefact filename does not match the scenario');
-    }
+    if (!artifactName.startsWith(filenamePrefix)) artifactIntegrityProblems.push('raw artefact filename does not match the scenario');
     if (sidecar.browser === 'firefox') {
       const profile = isJsonRecord(sidecar.profile) ? sidecar.profile : {};
-      if (!artifactName.endsWith('.profile.json')) problems.push('Firefox artefact is not a raw .profile.json export');
+      if (!artifactName.endsWith('.profile.json')) artifactIntegrityProblems.push('Firefox artefact is not a raw .profile.json export');
       if (profile.environmentConfigured !== true || profile.mode !== 'MOZ_PROFILER_STARTUP + MOZ_PROFILER_SHUTDOWN') {
-        problems.push('Firefox native profiler startup/shutdown configuration was not confirmed');
+        artifactIntegrityProblems.push('Firefox native profiler startup/shutdown configuration was not confirmed');
       }
       if (profile.jsonObjectParsed !== true || profile.writtenAtBrowserShutdown !== true) {
-        problems.push('Firefox profile did not pass shutdown-write and JSON-object checks');
+        artifactIntegrityProblems.push('Firefox profile did not pass shutdown-write and JSON-object checks');
       }
     } else if (sidecar.browser === 'chromium' && !artifactName.endsWith('.json')) {
-      problems.push('Chromium artefact is not a JSON trace');
+      artifactIntegrityProblems.push('Chromium artefact is not a JSON trace');
     }
-    if (artifactExists && artifactBytes > 0) {
+  } catch (error) {
+    artifactIntegrityProblems.push('raw artefact integrity check failed: ' + errorToMessage(error));
+  }
+
+  if (artifactIntegrityProblems.length === 0 && artifactExists && artifactPath !== null) {
+    try {
       const parsed = JSON.parse(await readFile(artifactPath, 'utf8'));
       if (sidecar.browser === 'chromium') {
         if (!isChromiumTrace(parsed)) throw new TypeError('raw Chromium artefact is not a traceEvents document');
         analysis = analyzeChromiumTrace(parsed, sidecar.scenario, topN);
-        scenarioSummary ??= analysis.summary;
       } else if (sidecar.browser === 'firefox') {
         if (!isGeckoProfile(parsed)) throw new TypeError('raw Firefox artefact is not a Gecko profile');
         analysis = analyzeGeckoProfile(parsed, topN);
+      } else {
+        throw new TypeError('raw artefact has no supported browser decoder');
       }
+    } catch (error) {
+      nativeAnalysisProblems.push('raw native-profiler analysis failed: ' + errorToMessage(error));
     }
-  } catch (error) {
-    problems.push(`raw artefact analysis failed: ${errorToMessage(error)}`);
+  } else {
+    nativeAnalysisProblems.push(...artifactIntegrityProblems);
   }
 
-  const status = !artifactExists
-    ? 'incomplete'
-    : problems.length > 0
+  const sidecarStatus = isolationProblems.length === 0 ? 'admitted' : 'rejected';
+  const scenarioEvidenceStatus =
+    sidecarStatus === 'admitted' && scenarioEvidenceProblems.length === 0
+      ? 'admitted'
+      : 'rejected';
+  const nativeAnalysisStatus =
+    artifactIntegrityProblems.length === 0 && analysis !== null && nativeAnalysisProblems.length === 0
+      ? 'admitted'
+      : 'rejected';
+  const status =
+    sidecarStatus !== 'admitted' || scenarioEvidenceStatus !== 'admitted'
       ? 'invalid'
-      : analysis === null || scenarioSummary === null
-        ? 'analysis-error'
-        : 'valid';
+      : nativeAnalysisStatus === 'admitted'
+        ? 'valid'
+        : 'partial';
+
+  const problems = [
+    ...isolationProblems,
+    ...scenarioEvidenceProblems,
+    ...artifactIntegrityProblems,
+    ...nativeAnalysisProblems,
+  ];
   return {
     sidecarPath,
     browser: sidecar.browser,
@@ -357,15 +400,24 @@ async function analyzeCapture(inputRoot, sidecarPath, topN) {
     scenario: sidecar.scenario,
     generatedAt: typeof sidecar.generatedAt === 'string' ? sidecar.generatedAt : null,
     status,
+    sidecarStatus,
+    scenarioEvidenceStatus,
+    nativeAnalysisStatus,
     problems: [...new Set(problems)],
+    sidecarProblems: [...new Set(isolationProblems)],
+    scenarioEvidenceProblems: [...new Set(scenarioEvidenceProblems)],
+    artifactIntegrityProblems: [...new Set(artifactIntegrityProblems)],
+    nativeAnalysisProblems: [...new Set(nativeAnalysisProblems)],
     artifactPath,
     artifactBytes,
     traceCategories,
     detailedV8GcEnabled: traceCategories.includes('disabled-by-default-v8.gc'),
+    scenarioEvidence: decodedScenario.evidence,
     scenarioSummary,
     analysis,
   };
 }
+
 
 function compareNodeBaseline(baseline, captures) {
   const reasons = [];
@@ -373,32 +425,22 @@ function compareNodeBaseline(baseline, captures) {
   const graph = isJsonRecord(structural?.graph) ? structural.graph : null;
   const checksum = typeof graph?.structuralChecksum === 'string' ? graph.structuralChecksum : null;
   if (checksum === null) reasons.push('Node baseline has no graph structural checksum.');
-  const validCaptures = captures.filter(capture => capture.status === 'valid');
-  if (validCaptures.length === 0) reasons.push('No valid browser captures are available.');
-  for (const capture of validCaptures) {
+  const admittedCaptures = captures.filter(capture =>
+    capture.scenarioEvidenceStatus === 'admitted' && isJsonRecord(capture.scenarioSummary),
+  );
+  if (admittedCaptures.length === 0) reasons.push('No browser SPA workload summaries were admitted.');
+  let treeCaptureCount = 0;
+  for (const capture of admittedCaptures) {
     const summary = capture.scenarioSummary;
-    if (!isJsonRecord(summary) || !isJsonRecord(summary.graphWitness)) {
-      reasons.push(`${capture.browser}/${capture.scenario}: workload graph witness is missing.`);
+    if (!isJsonRecord(summary.graphWitness)) {
+      reasons.push(capture.browser + '/' + capture.scenario + ': workload graph witness is missing.');
       continue;
     }
     if (checksum !== null && summary.graphWitness.structuralChecksum !== checksum) {
-      reasons.push(`${capture.browser}/${capture.scenario}: graph checksum differs from the Node baseline.`);
-    }
-    if (capture.scenario === 'keyboard-autorepeat' && isJsonRecord(structural)) {
-      const expectedSteps = structural.navigationSteps;
-      const measured = Array.isArray(summary.measured) ? summary.measured : [];
-      for (const [index, sample] of measured.entries()) {
-        if (
-          !isJsonRecord(sample) ||
-          sample.navigationHandlerInvocationCount !== expectedSteps ||
-          JSON.stringify(sample.resultingCursorPathIndices) !==
-            JSON.stringify(structural.resultingCursorPathIndices)
-        ) {
-          reasons.push(`${capture.browser}: keyboard measured sample ${index + 1} differs from the Node command count or cursor path.`);
-        }
-      }
+      reasons.push(capture.browser + '/' + capture.scenario + ': graph checksum differs from the Node baseline.');
     }
     if (capture.scenario === 'tree-expand-collapse' && isJsonRecord(structural)) {
+      treeCaptureCount += 1;
       if (
         structural.forkChildCount !== summary.forkChildCount ||
         !isJsonRecord(structural.collapsed) ||
@@ -408,28 +450,45 @@ function compareNodeBaseline(baseline, captures) {
         structural.collapsed.layoutChecksum !== summary.collapsedWitness.layoutChecksum ||
         structural.expanded.layoutChecksum !== summary.expandedWitness.layoutChecksum
       ) {
-        reasons.push(`${capture.browser}: tree fork/layout witnesses differ from the Node baseline.`);
+        reasons.push(capture.browser + ': tree fork/layout witnesses differ from the Node baseline.');
       }
     }
   }
+  if (treeCaptureCount === 0) reasons.push('No admitted tree-expansion captures are available for the Node structural comparison.');
   return {
-    comparable: reasons.length === 0 && checksum !== null && validCaptures.length > 0,
+    comparable: reasons.length === 0 && checksum !== null && treeCaptureCount > 0,
+    scope: 'graph-and-tree-structure-only',
     graphStructuralChecksum: checksum,
-    browserCaptureCount: validCaptures.length,
+    browserCaptureCount: admittedCaptures.length,
+    treeCaptureCount,
+    navigationComparison: {
+      kind: 'not-comparable-by-design',
+      reason: 'The Node baseline executes a fixed number of navigation commands; browser keyboard-autorepeat is a timed synthetic event stream whose processed command count is measured, not fixed.',
+    },
     reasons: [...new Set(reasons)],
   };
 }
+
 
 function aggregatePhaseDistributions(captures, workloadComparisons) {
   const comparableScenarios = new Set(
     workloadComparisons
       .filter(comparison => comparison.comparable)
+      .filter(comparison => {
+        const admitted = captures.filter(capture =>
+          capture.scenario === comparison.scenario &&
+          capture.scenarioEvidenceStatus === 'admitted',
+        );
+        const browsers = new Set(admitted.map(capture => capture.browser));
+        return admitted.length > 0 && browsers.has('chromium') && browsers.has('firefox') &&
+          admitted.every(capture => capture.nativeAnalysisStatus === 'admitted');
+      })
       .map(comparison => comparison.scenario),
   );
   const grouped = new Map();
   for (const capture of captures) {
     if (
-      capture.status !== 'valid' ||
+      capture.nativeAnalysisStatus !== 'admitted' ||
       !comparableScenarios.has(capture.scenario) ||
       !isJsonRecord(capture.analysis)
     ) continue;
@@ -439,7 +498,7 @@ function aggregatePhaseDistributions(captures, workloadComparisons) {
     for (const [rawName, distribution] of Object.entries(distributions)) {
       if (!isJsonRecord(distribution) || typeof distribution.median !== 'number') continue;
       const phase = rawName.split(':').at(-1) ?? rawName;
-      const key = `${capture.scenario}|${capture.browser}|${phase}`;
+      const key = capture.scenario + '|' + capture.browser + '|' + phase;
       const values = grouped.get(key) ?? [];
       values.push(distribution.median);
       grouped.set(key, values);
@@ -455,9 +514,65 @@ function aggregatePhaseDistributions(captures, workloadComparisons) {
   );
 }
 
+function aggregateSpaPhaseDistributions(captures, workloadComparisons) {
+  const treeComparison = workloadComparisons.find(comparison => comparison.scenario === 'tree-expand-collapse');
+  if (!treeComparison?.comparable) return [];
+  const result = [];
+  const phaseNames = [
+    'expandDispatchMs', 'expandVueFlushMs', 'expandTwoFrameMs',
+    'collapseDispatchMs', 'collapseVueFlushMs', 'collapseTwoFrameMs',
+  ];
+  for (const capture of captures) {
+    if (
+      capture.scenario !== 'tree-expand-collapse' ||
+      capture.scenarioEvidenceStatus !== 'admitted' ||
+      !isJsonRecord(capture.scenarioSummary) ||
+      !isJsonRecord(capture.scenarioSummary.aggregate)
+    ) continue;
+    for (const phase of phaseNames) {
+      const distribution = capture.scenarioSummary.aggregate[phase];
+      if (
+        !isJsonRecord(distribution) ||
+        !Number.isSafeInteger(distribution.sampleCount) ||
+        typeof distribution.median !== 'number' ||
+        typeof distribution.p90 !== 'number'
+      ) continue;
+      result.push({
+        scenario: capture.scenario,
+        browser: capture.browser,
+        capture: capture.sidecarPath.split(sep).at(-1) ?? capture.sidecarPath,
+        phase,
+        sampleCount: distribution.sampleCount,
+        medianMs: distribution.median,
+        p90Ms: distribution.p90,
+      });
+    }
+  }
+  return result.sort((left, right) =>
+    String(left.browser).localeCompare(String(right.browser)) ||
+    String(left.capture).localeCompare(String(right.capture)) ||
+    String(left.phase).localeCompare(String(right.phase)),
+  );
+}
+
+function buildKeyboardInputPathEvidence(captures) {
+  return captures.filter(capture =>
+    capture.scenario === 'keyboard-autorepeat' &&
+    capture.scenarioEvidenceStatus === 'admitted' &&
+    isJsonRecord(capture.scenarioEvidence) &&
+    capture.scenarioEvidence.kind === 'synthetic-timed-autorepeat',
+  ).map(capture => ({
+    browser: capture.browser,
+    browserVersion: capture.browserVersion,
+    capture: capture.sidecarPath.split(sep).at(-1) ?? capture.sidecarPath,
+    evidence: capture.scenarioEvidence,
+  }));
+}
+
+
 function abbaOrder(captures, scenario) {
   const sequence = captures
-    .filter(capture => capture.status === 'valid' && capture.scenario === scenario)
+    .filter(capture => capture.scenarioEvidenceStatus === 'admitted' && capture.scenario === scenario)
     .slice()
     .sort((left, right) => {
       const leftTime = Date.parse(left.generatedAt ?? '') || 0;
@@ -686,7 +801,7 @@ async function main() {
   }
 
   const validSummaries = captures
-    .filter(capture => capture.status === 'valid' && isJsonRecord(capture.scenarioSummary))
+    .filter(capture => capture.scenarioEvidenceStatus === 'admitted' && isJsonRecord(capture.scenarioSummary))
     .map(capture => ({
       browser: capture.browser,
       scenario: capture.scenario,
@@ -696,6 +811,8 @@ async function main() {
     compareWorkloadSummaries(validSummaries, scenario),
   );
   const phaseDistributions = aggregatePhaseDistributions(captures, workloadComparisons);
+  const spaPhaseDistributions = aggregateSpaPhaseDistributions(captures, workloadComparisons);
+  const keyboardInputPathEvidence = buildKeyboardInputPathEvidence(captures);
   const abba = SCENARIOS.map(scenario => ({ scenario, ...abbaOrder(captures, scenario) }));
 
   let nodeBaseline = null;
@@ -781,17 +898,23 @@ async function main() {
   }
   if (captures.length === 0) admissionFailures.push('no browser capture sidecars were available for analysis.');
   for (const capture of captures) {
-    if (capture.status !== 'valid') {
-      admissionFailures.push(
-        String(capture.browser ?? 'unknown') + '/' + String(capture.scenario ?? 'unknown') +
-        ' capture is ' + capture.status + ': ' + capture.problems.join('; '),
-      );
+    const label = String(capture.browser ?? 'unknown') + '/' + String(capture.scenario ?? 'unknown');
+    if (capture.sidecarStatus !== 'admitted') {
+      admissionFailures.push(label + ' sidecar/isolation evidence was rejected: ' + capture.sidecarProblems.join('; '));
+    }
+    if (capture.scenarioEvidenceStatus !== 'admitted') {
+      admissionFailures.push(label + ' SPA workload evidence was rejected: ' + capture.scenarioEvidenceProblems.join('; '));
+    }
+    if (capture.nativeAnalysisStatus !== 'admitted') {
+      admissionFailures.push(label + ' native profiler analysis was rejected: ' + [
+        ...capture.artifactIntegrityProblems, ...capture.nativeAnalysisProblems,
+      ].join('; '));
     }
   }
   for (const comparison of workloadComparisons) {
-    if (!comparison.comparable) {
+    if (comparison.scenario === 'tree-expand-collapse' && !comparison.comparable) {
       admissionFailures.push(
-        comparison.scenario + ' workload is not cross-browser comparable: ' +
+        comparison.scenario + ' SPA workload is not cross-browser comparable: ' +
         comparison.reasons.join('; '),
       );
     }
@@ -809,6 +932,31 @@ async function main() {
     admissionFailures.push('the pure Node baseline is not comparable: ' + nodeBaseline.reasons.join('; '));
   }
 
+  const spaEvidenceFailures = [];
+  if (captures.length === 0) spaEvidenceFailures.push('no browser captures are available');
+  for (const capture of captures) {
+    if (capture.sidecarStatus !== 'admitted' || capture.scenarioEvidenceStatus !== 'admitted') {
+      spaEvidenceFailures.push(
+        String(capture.browser ?? 'unknown') + '/' + String(capture.scenario ?? 'unknown') +
+        ' sidecar or SPA workload evidence is not admitted',
+      );
+    }
+  }
+  const treeWorkloadComparison = workloadComparisons.find(
+    comparison => comparison.scenario === 'tree-expand-collapse',
+  );
+  if (!treeWorkloadComparison?.comparable) {
+    spaEvidenceFailures.push('tree SPA workload is not cross-browser comparable');
+  }
+  for (const item of abba) {
+    if (!item.twoBlockCampaignOrderPresent) {
+      spaEvidenceFailures.push(item.scenario + ' lacks two complete sidecar-valid ABBA blocks');
+    }
+  }
+  const spaEvidenceAdmissible = spaEvidenceFailures.length === 0;
+  const nativeProfilerEvidenceAdmissible =
+    captures.length > 0 && captures.every(capture => capture.nativeAnalysisStatus === 'admitted');
+
   const report = {
     schemaVersion: 1,
     benchmark: 'issue-734-capture-campaign-analysis',
@@ -817,22 +965,30 @@ async function main() {
     campaign,
     nodeBaselineFailure,
     admissible: admissionFailures.length === 0,
+    spaEvidenceAdmissible,
+    spaEvidenceFailures,
+    nativeProfilerEvidenceAdmissible,
     admissionFailures,
     captureCount: captures.length,
     validCaptureCount: captures.filter(capture => capture.status === 'valid').length,
+    scenarioEvidenceAdmittedCount: captures.filter(capture => capture.scenarioEvidenceStatus === 'admitted').length,
+    nativeAnalysisAdmittedCount: captures.filter(capture => capture.nativeAnalysisStatus === 'admitted').length,
     captures,
     workloadComparisons,
+    keyboardInputPathEvidence,
+    spaPhaseDistributions,
     phaseDistributions,
     abbaOrder: abba,
     nodeBaseline,
     limitations: [
-      'Only captures with a schema-3 sidecar, valid isolation audit, completed scenario, structured summary, existing raw artefact, and successful parser validation are admitted.',
+      'Isolation sidecar, typed SPA workload summary, raw artefact integrity, and native-profiler decoding are independent evidence admissions; native parsing failure does not invalidate an independently captured User Timing summary.',
       'Campaign execution status and exact subprocess diagnostics are recorded in campaign-manifest.json; stdout/stderr and chronological event logs remain beside the raw captures.',
-      'A workload is cross-browser comparable only when both Chromium and Firefox are present and all admitted summaries agree on graph and workload witnesses.',
+      'Tree workloads are cross-browser comparable only when both browsers agree on graph, fork, viewport, collapsed/expanded DOM and layout witnesses. Timed autorepeat is separately characterized as delivered input and processed navigation; it is not an equivalent fixed-command workload when the resulting paths differ.',
       'Chromium PipelineReporter measures browser pipeline latency-to-present, not isolated CPU or paint time.',
       'Gecko function costs are statistical sampler estimates (sample count multiplied by the configured interval), not exact function execution durations.',
       'Gecko GC-like marker names are candidates only; marker counts are not GC pause durations unless a separately validated duration field is available.',
       'Chromium LongTasks are not GC events. V8 CPU sample weights, Gecko stack samples, browser frame latency, and DOM/Vue measures are separate evidence surfaces.',
+      'The pure Node fixed-command navigation baseline is not compared with browser timed-autorepeat. Node/browser structural comparison is limited to the graph and tree expansion witnesses.',
       'This report never declares a browser faster. Interpretation requires the matching fixture, environment, phase windows, repeated distributions, and ADR-0009 review.',
     ],
   };
