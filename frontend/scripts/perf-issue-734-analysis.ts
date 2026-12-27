@@ -189,6 +189,7 @@ export interface WorkloadComparison {
 
 const FRAME_BUDGET_60HZ_MS = 1000 / 60;
 const FRAME_BUDGET_2X_MS = 2 * FRAME_BUDGET_60HZ_MS;
+const GC_MARKER_PATTERN = /\\bgc\\b|\\bgc(?=[A-Z])|garbage.?collect|cycle.?collector/iu;
 
 export function isJsonRecord(value: unknown): value is JsonRecord {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -569,7 +570,7 @@ function analyzeGeckoThread(
     }
     const category = stringValue(payload?.category);
     const gcText = `${markerName} ${payloadType ?? ''} ${category ?? ''} ${payloadName ?? ''}`;
-    if (/gc|garbage.?collect/i.test(gcText)) {
+    if (GC_MARKER_PATTERN.test(gcText)) {
       gcCounts.set(markerName, (gcCounts.get(markerName) ?? 0) + 1);
       const interval = stringValue(payload?.interval);
       if (interval === 'start' || interval === 'end') {
@@ -748,7 +749,7 @@ export function analyzeGeckoProfile(
   const gcCategorySamplesAvailable = sampledThreads.length > 0 &&
     sampledThreads.every(thread => thread.categorySamplesAvailable);
   const gcCategoryThreads = sampledThreads.flatMap(thread =>
-    thread.categorySamples.filter(category => /gc|garbage|cycle.?collector/i.test(category.category)),
+    thread.categorySamples.filter(category => GC_MARKER_PATTERN.test(category.category)),
   );
   const gcCategorySampleCount = gcCategorySamplesAvailable
     ? gcCategoryThreads.reduce((sum, category) => sum + category.samples, 0)
