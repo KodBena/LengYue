@@ -65,7 +65,7 @@ export interface GeckoProfileAnalysis {
   readonly platform: string | null;
   readonly oscpu: string | null;
   readonly intervalMs: number | null;
-  readonly profilePathCount: number;
+  readonly profileContainerCount: number;
   readonly threadCount: number;
   readonly sampleCount: number;
   readonly markerCount: number;
@@ -409,8 +409,11 @@ function analyzeGeckoThread(
 
   return {
     profilePath,
-    processName: stringValue(threadValue.processName),
-    processType: stringValue(threadValue.processType),
+    processName: stringValue(threadValue.processName) ?? stringValue(meta.processName),
+    processType: stringValue(threadValue.processType) ??
+      (typeof meta.processType === 'number' && Number.isFinite(meta.processType)
+        ? String(meta.processType)
+        : stringValue(meta.processType)),
     threadName: stringValue(threadValue.name) ?? '(unnamed thread)',
     pid: integer(threadValue.pid),
     tid: integer(threadValue.tid),
@@ -492,7 +495,7 @@ export function analyzeGeckoProfile(
     platform: stringValue(meta.platform),
     oscpu: stringValue(meta.oscpu),
     intervalMs: finiteNumber(meta.interval),
-    profilePathCount: profileContainers.length,
+    profileContainerCount: profileContainers.length,
     threadCount: threads.length,
     sampleCount: total(thread => thread.sampleCount),
     markerCount: total(thread => thread.markerCount),
@@ -816,7 +819,8 @@ export function analyzeChromiumTrace(
       'Blink LongTask values are long-task observations; they are not GC pause measurements.',
       'V8 CPU profile durations are sample-weight estimates and are not exact function wall-clock durations.',
       'CPU profiles cover the capture interval; do not attribute every sample to the SPA scenario without a matching time window.',
-      'Scenario-scoped frame, LongTask, Vue, and phase measures require scenario start/end marks; without them the analyzer retains no scenario-scoped timeline counts.',
+      'When scenario start/end marks are absent, frame, LongTask, and Vue counts cover the complete trace and cannot be attributed to the scenario.',
+      'Scenario sample spans are extracted from their own User Timing phase markers, not inferred from whole-trace duration.',
       'V8 CPU profiles cover the capture interval; do not attribute every sample to the SPA scenario without a matching profiler time window.',
       'Chrome trace event names, categories, and phase encodings are versioned browser output; missing tracks are reported as absent rather than as zero-cost work.',
     ],
