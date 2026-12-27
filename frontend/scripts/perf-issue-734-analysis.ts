@@ -46,6 +46,7 @@ export interface GeckoThreadAnalysis {
   readonly tid: number | null;
   readonly sampleCount: number;
   readonly sampledWindowMs: number | null;
+  readonly eventDelayAvailable: boolean;
   readonly eventDelayMs: Distribution;
   readonly topSelfFrames: readonly GeckoFrameCount[];
   readonly topInclusiveFrames: readonly GeckoFrameCount[];
@@ -240,16 +241,35 @@ function analyzeGeckoThread(
   }
 
   const sampleStackColumn = schemaColumn(samples.schema, 'stack');
-  const sampleTimeColumn = schemaColumn(samples.schema, 'time');
+  const sampleTimeColumn = integer(samples.schema.time);
+  const sampleTimeDeltasColumn = integer(samples.schema.timeDeltas);
+  if (sampleTimeColumn === null && sampleTimeDeltasColumn === null) {
+    throw new TypeError('Gecko samples table must provide either time or timeDeltas.');
+  }
+  if (
+    (sampleTimeColumn !== null && sampleTimeColumn < 0) ||
+    (sampleTimeDeltasColumn !== null && sampleTimeDeltasColumn < 0)
+  ) {
+    throw new TypeError('Gecko samples table has an invalid time/timeDeltas column.');
+  }
   const sampleDelayColumn = integer(samples.schema.eventDelay);
+  if (sampleDelayColumn !== null && sampleDelayColumn < 0) {
+    throw new TypeError('Gecko samples table has an invalid eventDelay column.');
+  }
   const frameLocationColumn = schemaColumn(frames.schema, 'location');
   const stackFrameColumn = schemaColumn(stacks.schema, 'frame');
   const stackPrefixColumn = schemaColumn(stacks.schema, 'prefix');
 
+  const profileMeta = isJsonRecord(profile.meta) ? profile.meta : {};
+  const intervalMs = finiteNumber(profileMeta.interval);
   const sampleTimes: number[] = [];
   const eventDelays: number[] = [];
   const selfCounts = new Map<string, number>();
   const inclusiveCounts = new Map<string, number>();
+  const selfSampledMs = new Map<string, number>();
+  const inclusiveSampledMs = new Map<string, number>();
+  let completeSampleWeights = true;
+  let accumulatedSampleTime = 0;
   const frameCache = new Map<number, string>();
   const stackCache = new Map<number, readonly string[]>();
 
@@ -307,8 +327,20 @@ function analyzeGeckoThread(
   };
 
   for (const [sampleIndex, sampleRow] of samples.rows.entries()) {
-    const sampleTime = finiteNumber(tableCell(sampleRow, sampleTimeColumn, 'samples'));
-    if (sampleTime !== null) sampleTimes.push(sampleTime);
+    let sampleWeightMs = intervalMs;
+    if (sampleTimeColumn !== null) {
+      const sampleTime = finiteNumber(tableCell(sampleRow, sampleTimeColumn, 'samples'));
+      if (sampleTime !== null) sampleTimes.push(sampleTime);
+    } else if (sampleTimeDeltasColumn !== null) {
+      const sampleDelta = finiteNumber(tableCell(sampleRow, sampleTimeDeltasColumn, 'samples'));
+      if (sampleDelta === null || sampleDelta < 0) {
+        sampleWeightMs = null;
+      } else {
+        sampleWeightMs = sampleDelta;
+        accumulatedSampleTime += sampleDelta;
+        sampleTimes.push(accumulatedSampleTime);
+      }
+    }
     if (sampleDelayColumn !== null) {
       const delay = finiteNumber(tableCell(sampleRow, sampleDelayColumn, 'samples'));
       if (delay !== null && delay >= 0) eventDelays.push(delay);
@@ -320,10 +352,21 @@ function analyzeGeckoThread(
       throw new TypeError(`Gecko sample ${sampleIndex} has an invalid stack index.`);
     }
     const callPath = readStack(stackIndex);
+    if (sampleWeightMs === null) completeSampleWeights = false;
     const self = callPath[0];
-    if (self !== undefined) selfCounts.set(self, (selfCounts.get(self) ?? 0) + 1);
-    for (const location of new Set(callPath)) {
+    if (self !== undefined) {
+      selfCounts.set(self, (selfCounts.get(self) ?? 0) + 1);
+      if (sampleWeightMs !== null) {
+        selfSampledMs.set(self, (selfSampledMs.get(self) ?? 0) + sampleWeightMs);
+      }
+    }
+    // Count each stack frame, including recursive occurrences of the same
+    // location; a Set would collapse recursion and undercount inclusive cost.
+    for (const location of callPath) {
       inclusiveCounts.set(location, (inclusiveCounts.get(location) ?? 0) + 1);
+      if (sampleWeightMs !== null) {
+        inclusiveSampledMs.set(location, (inclusiveSampledMs.get(location) ?? 0) + sampleWeightMs);
+      }
     }
   }
 
@@ -371,41 +414,13 @@ function analyzeGeckoThread(
     finiteNumber(tableCell(markerRow, markerTimeColumn, 'markers'));
   }
 
-  const measuredStarts = new Map<string, number>();
-  const measuredEnds = new Map<string, number>();
-  const measuredValues = new Map<string, number[]>();
-  for (const thread of threads) {
-    for (const entry of thread.userTimingEntries) {
-      const measureName = /^scenario:(keyboard-autorepeat|tree-expand-collapse):(sample-[1-9][0-9]*)$/.exec(entry.name);
-      if (measureName?.[0] && entry.entryType === 'measure' && entry.durationMs !== null) {
-        const values = measuredValues.get(measureName[0]) ?? [];
-        values.push(entry.durationMs);
-        measuredValues.set(measureName[0], values);
-      }
-      const markName = /^(scenario:(?:keyboard-autorepeat|tree-expand-collapse):sample-[1-9][0-9]*):(start|end)$/.exec(entry.name);
-      if (markName?.[1] && markName[2] && entry.entryType === 'mark') {
-        const target = markName[2] === 'start' ? measuredStarts : measuredEnds;
-        target.set(markName[1], entry.startTimeMs);
-      }
-    }
-  }
-  for (const [phase, startTime] of measuredStarts) {
-    if (measuredValues.has(phase)) continue;
-    const endTime = measuredEnds.get(phase);
-    if (endTime !== undefined && endTime >= startTime) {
-      measuredValues.set(phase, [endTime - startTime]);
-    }
-  }
-  const measuredPhaseMs = Object.fromEntries(
-    [...measuredValues.entries()].map(([phase, values]) => [phase, summarizeNumbers(values)]),
-  );
-
-  const meta = isJsonRecord(profile.meta) ? profile.meta : {};
-  const intervalMs = finiteNumber(meta.interval);
+  const meta = profileMeta;
   const sampledWindowMs = sampleTimes.length > 1
     ? sampleTimes.reduce((maximum, time) => Math.max(maximum, time), -Infinity) -
       sampleTimes.reduce((minimum, time) => Math.min(minimum, time), Infinity)
-    : null;
+    : sampleTimes.length === 1 && sampleTimeDeltasColumn !== null
+      ? accumulatedSampleTime
+      : null;
 
   return {
     profilePath,
@@ -419,12 +434,15 @@ function analyzeGeckoThread(
     tid: integer(threadValue.tid),
     sampleCount: samples.rows.length,
     sampledWindowMs,
+    eventDelayAvailable: sampleDelayColumn !== null,
     eventDelayMs: summarizeNumbers(eventDelays),
     topSelfFrames: [...selfCounts.entries()]
       .map(([location, samplesCount]) => ({
         location,
         samples: samplesCount,
-        estimatedSampledMs: intervalMs === null ? null : samplesCount * intervalMs,
+        estimatedSampledMs: completeSampleWeights
+          ? selfSampledMs.get(location) ?? 0
+          : null,
       }))
       .sort((left, right) => right.samples - left.samples || left.location.localeCompare(right.location))
       .slice(0, topN),
@@ -432,7 +450,9 @@ function analyzeGeckoThread(
       .map(([location, samplesCount]) => ({
         location,
         samples: samplesCount,
-        estimatedSampledMs: intervalMs === null ? null : samplesCount * intervalMs,
+        estimatedSampledMs: completeSampleWeights
+          ? inclusiveSampledMs.get(location) ?? 0
+          : null,
       }))
       .sort((left, right) => right.samples - left.samples || left.location.localeCompare(right.location))
       .slice(0, topN),
@@ -479,6 +499,35 @@ export function analyzeGeckoProfile(
       ));
     });
   }
+  const measuredStarts = new Map<string, number>();
+  const measuredEnds = new Map<string, number>();
+  const measuredValues = new Map<string, number[]>();
+  for (const thread of threads) {
+    for (const entry of thread.userTimingEntries) {
+      const measureName = /^scenario:(keyboard-autorepeat|tree-expand-collapse):(sample-[1-9][0-9]*)$/u.exec(entry.name);
+      if (measureName?.[0] && entry.entryType === 'measure' && entry.durationMs !== null) {
+        const values = measuredValues.get(measureName[0]) ?? [];
+        values.push(entry.durationMs);
+        measuredValues.set(measureName[0], values);
+      }
+      const markName = /^(scenario:(?:keyboard-autorepeat|tree-expand-collapse):sample-[1-9][0-9]*):(start|end)$/u.exec(entry.name);
+      if (markName?.[1] && markName[2] && entry.entryType === 'mark') {
+        const target = markName[2] === 'start' ? measuredStarts : measuredEnds;
+        target.set(markName[1], entry.startTimeMs);
+      }
+    }
+  }
+  for (const [phase, startTime] of measuredStarts) {
+    if (measuredValues.has(phase)) continue;
+    const endTime = measuredEnds.get(phase);
+    if (endTime !== undefined && endTime >= startTime) {
+      measuredValues.set(phase, [endTime - startTime]);
+    }
+  }
+  const measuredPhaseMs = Object.fromEntries(
+    [...measuredValues.entries()].map(([phase, values]) => [phase, summarizeNumbers(values)]),
+  );
+
   const total = <T>(select: (thread: GeckoThreadAnalysis) => number): number =>
     threads.reduce((sum, thread) => sum + select(thread), 0);
   const limitations = [
