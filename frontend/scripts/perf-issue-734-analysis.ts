@@ -323,14 +323,13 @@ function analyzeGeckoThread(
   }
   const sampleDelayColumn = optionalSchemaColumn(samples.schema, 'eventDelay');
   const frameLocationColumn = schemaColumn(frames.schema, 'location');
+  const profileMeta = isJsonRecord(profile.meta) ? profile.meta : {};
+  const intervalMs = finiteNumber(profileMeta.interval);
   const frameCategoryColumn = optionalSchemaColumn(frames.schema, 'category');
   const frameSubcategoryColumn = optionalSchemaColumn(frames.schema, 'subcategory');
   const categories = asArray(profileMeta.categories);
   const stackFrameColumn = schemaColumn(stacks.schema, 'frame');
   const stackPrefixColumn = schemaColumn(stacks.schema, 'prefix');
-
-  const profileMeta = isJsonRecord(profile.meta) ? profile.meta : {};
-  const intervalMs = finiteNumber(profileMeta.interval);
   const sampleTimes: number[] = [];
   const eventDelays: number[] = [];
   const selfCounts = new Map<string, number>();
