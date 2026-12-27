@@ -320,12 +320,12 @@ made. The workload and its observer run only in a DEV build.
 
 #### Capture campaign commands and artefacts
 
-Before starting a capture campaign, verify that the exact checked-out commit
-has a successful required frontend CI run, including project typecheck, tests,
-lint, and production build. A pending or failed required check is a hard
-precondition failure: do not use a browser smoke run as a substitute for source
-verification. Re-run the gate after any subsequent source change before
-continuing with captures.
+Before starting a capture campaign, verify that the checked-out frontend
+source tree matches a revision with successful required frontend CI, including
+project typecheck, tests, lint, and production build. A pending or failed
+required check is a hard precondition failure: do not use a browser smoke run as
+a substitute for source verification. Any subsequent frontend-source change
+invalidates that evidence; rerun the gate before continuing with captures.
 
 Run the commands from `frontend/`. Keep the captures outside the checkout and
 keep the browser traces, isolation sidecars, terminal output, and environment
