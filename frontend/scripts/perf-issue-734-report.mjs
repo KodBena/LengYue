@@ -246,7 +246,7 @@ async function analyzeCapture(inputRoot, sidecarPath, topN) {
   const artifact = artifactDetails(sidecar);
   const traceMetadata = isJsonRecord(sidecar.trace) ? sidecar.trace : null;
   const traceCategories = Array.isArray(traceMetadata?.categories)
-    ? traceMetadata.categories.filter((value): value is string => typeof value === 'string')
+    ? traceMetadata.categories.filter(value => typeof value === 'string')
     : [];
   const problems = sidecarProblems(sidecar);
   let artifactPath = null;
