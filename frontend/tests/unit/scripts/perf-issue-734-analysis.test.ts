@@ -35,7 +35,7 @@ function keyboardSummary(overrides: Record<string, unknown> = {}) {
     repeatsPerSample: 4,
     warmupCount: 1,
     repetitionCount: 5,
-    measured: [{
+    measured: Array.from({ length: 5 }, () => ({
       deliveredKeydownCount: 5,
       claimedKeydownCount: 5,
       registryClaimedEventIndices: [0, 1, 2, 3, 4],
@@ -46,7 +46,7 @@ function keyboardSummary(overrides: Record<string, unknown> = {}) {
       navigationEventIndices: [0, 2, 4],
       processedCursorIndices: [1, 2, 3],
       resultingCursorPathIndices: [0, 1, 2, 3],
-    }],
+    })),
     ...overrides,
   };
 }
