@@ -1912,6 +1912,8 @@ function jsonEqual(left: unknown, right: unknown): boolean {
 }
 
 function workloadSignature(summary: JsonRecord, scenario: WorkloadComparison['scenario']): JsonRecord | null {
+  const browserMode = stringValue(summary.browserMode);
+  if (browserMode !== 'headed' && browserMode !== 'headless') return null;
 
   const graphWitness = isJsonRecord(summary.graphWitness) ? summary.graphWitness : null;
   const graphChecksum = stringValue(graphWitness?.structuralChecksum);
@@ -1928,6 +1930,7 @@ function workloadSignature(summary: JsonRecord, scenario: WorkloadComparison['sc
     deviceScaleFactor === null || hardwareConcurrency === null || platform === null
   ) return null;
   const environmentSignature = {
+    browserMode,
     platform,
     hardwareConcurrency,
     viewport: { width: viewportWidth, height: viewportHeight },
@@ -2087,6 +2090,18 @@ export function compareWorkloadSummaries(
       : null,
   }));
   const browserNames = [...new Set(selected.map(item => item.browser))].sort();
+  const browserModes = selected.map(item =>
+    isJsonRecord(item.summary) ? stringValue(item.summary.browserMode) : null,
+  );
+  if (browserModes.some(mode => mode !== 'headed' && mode !== 'headless')) {
+    reasons.push('One or more captures lack a verified headed/headless presentation mode.');
+  }
+  const comparableModes = [...new Set(browserModes.filter(
+    (mode): mode is 'headed' | 'headless' => mode === 'headed' || mode === 'headless',
+  ))];
+  if (comparableModes.length > 1) {
+    reasons.push('Browser presentation modes differ: ' + comparableModes.join(', ') + '.');
+  }
   if (selected.length < 2) reasons.push('At least two evidence-bearing browser captures are required.');
   if (!browserNames.includes('chromium') || !browserNames.includes('firefox')) {
     reasons.push('Both Chromium and Firefox captures are required for a cross-browser comparison.');
