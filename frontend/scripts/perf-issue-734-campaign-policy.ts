@@ -9,7 +9,17 @@
 
 export type CampaignTaskOutcome =
   | { readonly kind: 'succeeded'; readonly taskId: string }
-  | { readonly kind: 'failed'; readonly taskId: string; readonly reason: string };
+  | { readonly kind: 'failed'; readonly taskId: string; readonly reason: string }
+  | {
+      readonly kind: 'infrastructure-failure';
+      readonly taskId: string;
+      readonly reason: string;
+    };
+
+export type CampaignTaskFailure = Extract<
+  CampaignTaskOutcome,
+  { readonly kind: 'failed' | 'infrastructure-failure' }
+>;
 
 export type CampaignFailurePolicy = 'continue' | 'fail-fast';
 
@@ -19,10 +29,7 @@ export type CampaignSummary =
       readonly kind: 'failed';
       readonly taskCount: number;
       readonly failedTaskIds: readonly string[];
-      readonly failures: readonly {
-        readonly taskId: string;
-        readonly reason: string;
-      }[];
+      readonly failures: readonly CampaignTaskFailure[];
     };
 
 export function assertCampaignTaskOutcome(
@@ -40,12 +47,12 @@ export function assertCampaignTaskOutcome(
   }
   if (value.kind === 'succeeded') return;
   if (
-    value.kind === 'failed' &&
+    (value.kind === 'failed' || value.kind === 'infrastructure-failure') &&
     'reason' in value &&
     typeof value.reason === 'string' &&
     value.reason.length > 0
   ) return;
-  throw new TypeError('Campaign task outcome must be succeeded or failed with a non-empty reason.');
+  throw new TypeError('Campaign task outcome must be succeeded, failed, or infrastructure-failure with a non-empty reason.');
 }
 
 export function shouldContinueCampaign(
@@ -56,7 +63,8 @@ export function shouldContinueCampaign(
   if (policy !== 'continue' && policy !== 'fail-fast') {
     throw new TypeError('Campaign failure policy must be continue or fail-fast.');
   }
-  return outcome.kind === 'succeeded' || policy === 'continue';
+  return outcome.kind === 'succeeded' ||
+    (outcome.kind === 'failed' && policy === 'continue');
 }
 
 export function summarizeCampaignOutcomes(
@@ -67,9 +75,7 @@ export function summarizeCampaignOutcomes(
   }
   for (const outcome of outcomes) assertCampaignTaskOutcome(outcome);
   const failures = outcomes.flatMap(outcome =>
-    outcome.kind === 'failed'
-      ? [{ taskId: outcome.taskId, reason: outcome.reason }]
-      : [],
+    outcome.kind === 'succeeded' ? [] : [outcome],
   );
   return failures.length === 0
     ? { kind: 'completed', taskCount: outcomes.length }
