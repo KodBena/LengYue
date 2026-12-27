@@ -1414,8 +1414,11 @@ export function decodeTimedAutorepeatEvidence(
 
   const initialDelayMs = finiteNumber(value.initialDelayMs);
   const requestedRepeatHz = finiteNumber(value.repeatHz);
-  const requestedKeydownsPerSample = integer(value.requestedKeydownsPerSample);
   const repeatsPerSample = integer(value.repeatsPerSample);
+  const requestedKeydownsPerSample =
+    value.requestedKeydownsPerSample === undefined
+      ? (repeatsPerSample === null ? null : repeatsPerSample + 1)
+      : integer(value.requestedKeydownsPerSample);
   const mainlineNodeCount = integer(value.mainlineNodeCount);
   const warmupCount = integer(value.warmupCount);
   const repetitionCount = integer(value.repetitionCount);

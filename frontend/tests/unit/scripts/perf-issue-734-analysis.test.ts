@@ -577,6 +577,16 @@ describe('Issue #734 workload comparability', () => {
     expect(comparison.comparable).toBe(false);
   });
 
+  it('decodes legacy timed-autorepeat summaries from the recorded repeat count', () => {
+    const summary = keyboardSummary();
+    const legacySummary = { ...summary, requestedKeydownsPerSample: undefined };
+
+    const decoded = decodeTimedAutorepeatEvidence(legacySummary);
+    expect(decoded.kind).toBe('admitted');
+    if (decoded.kind !== 'admitted') throw new Error(decoded.reasons.join('; '));
+    expect(decoded.evidence.requestedKeydownsPerSample).toBe(summary.repeatsPerSample + 1);
+  });
+
   it('rejects timed-autorepeat evidence when event indices contradict delivery counts', () => {
     const summary = keyboardSummary();
     summary.measured[0]!.navigationEventIndices = [5, 6, 7];
