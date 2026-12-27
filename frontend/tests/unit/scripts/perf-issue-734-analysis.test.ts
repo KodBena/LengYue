@@ -29,6 +29,7 @@ function browserEnvironment() {
 function keyboardSummary(overrides: Record<string, unknown> = {}) {
   return {
     scenario: 'keyboard-autorepeat',
+    browserMode: 'headless',
     environment: browserEnvironment(),
     graphWitness: { structuralChecksum: 'graph-734-checksum' },
     stimulus: {
@@ -73,6 +74,7 @@ function keyboardSummary(overrides: Record<string, unknown> = {}) {
 function treeSummary(overrides: Record<string, unknown> = {}) {
   return {
     scenario: 'tree-expand-collapse',
+    browserMode: 'headless',
     environment: browserEnvironment(),
     graphWitness: { structuralChecksum: 'graph-734-checksum' },
     forkChildCount: 4,
@@ -720,6 +722,39 @@ describe('Issue #734 workload comparability', () => {
       { browser: 'firefox', scenario: 'keyboard-autorepeat', summary: mismatched },
     ], 'keyboard-autorepeat');
     expect(mismatch.comparable).toBe(false);
+  });
+
+  it('rejects unknown, attached, or mismatched browser presentation modes', () => {
+    const keyboard = keyboardSummary();
+    const unknownMode = compareWorkloadSummaries([
+      { browser: 'chromium', scenario: 'keyboard-autorepeat', summary: keyboard },
+      {
+        browser: 'firefox',
+        scenario: 'keyboard-autorepeat',
+        summary: { ...structuredClone(keyboard), browserMode: 'attached-cdp' },
+      },
+    ], 'keyboard-autorepeat');
+    expect(unknownMode.comparable).toBe(false);
+    expect(unknownMode.reasons.some(reason => reason.includes('verified headed/headless'))).toBe(true);
+
+    const mismatchedMode = compareWorkloadSummaries([
+      { browser: 'chromium', scenario: 'keyboard-autorepeat', summary: keyboard },
+      {
+        browser: 'firefox',
+        scenario: 'keyboard-autorepeat',
+        summary: { ...structuredClone(keyboard), browserMode: 'headed' },
+      },
+    ], 'keyboard-autorepeat');
+    expect(mismatchedMode.comparable).toBe(false);
+    expect(mismatchedMode.reasons.some(reason => reason.includes('presentation modes differ'))).toBe(true);
+
+    const missingMode = { ...structuredClone(keyboard) } as Record<string, unknown>;
+    delete missingMode.browserMode;
+    const missingModeComparison = compareWorkloadSummaries([
+      { browser: 'chromium', scenario: 'keyboard-autorepeat', summary: missingMode },
+      { browser: 'firefox', scenario: 'keyboard-autorepeat', summary: keyboard },
+    ], 'keyboard-autorepeat');
+    expect(missingModeComparison.comparable).toBe(false);
   });
 
   it('requires complete matching tree fork and collapsed/expanded witnesses', () => {
