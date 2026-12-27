@@ -25,6 +25,7 @@ import {
   resolve,
   sep,
 } from 'node:path';
+import { errorToMessage } from '../src/lib/error-message.ts';
 import {
   analyzeChromiumTrace,
   analyzeGeckoProfile,
@@ -213,7 +214,7 @@ async function analyzeCapture(inputRoot, sidecarPath, topN) {
       browser: null,
       scenario: null,
       status: 'invalid',
-      problems: [`could not read JSON sidecar: ${error instanceof Error ? error.message : String(error)}`],
+      problems: [`could not read JSON sidecar: ${errorToMessage(error)}`],
       analysis: null,
       scenarioSummary: null,
     };
@@ -275,7 +276,7 @@ async function analyzeCapture(inputRoot, sidecarPath, topN) {
       }
     }
   } catch (error) {
-    problems.push(`raw artefact analysis failed: ${error instanceof Error ? error.message : String(error)}`);
+    problems.push(`raw artefact analysis failed: ${errorToMessage(error)}`);
   }
 
   const status = problems.length === 0 && analysis !== null && scenarioSummary !== null
@@ -545,6 +546,6 @@ async function main() {
 }
 
 main().catch(error => {
-  console.error(`[perf:#734:report] FAILED: ${error instanceof Error ? error.message : String(error)}`);
+  console.error(`[perf:#734:report] FAILED: ${errorToMessage(error)}`);
   process.exitCode = 1;
 });
