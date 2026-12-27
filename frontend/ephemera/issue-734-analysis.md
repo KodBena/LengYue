@@ -1,0 +1,1233 @@
+# Issue #734 capture analysis
+
+Generated: 2026-12-27T04:06:35.841Z
+Input: `/home/bork/wt2/123/LengYue/frontend/.benchmarks/issue-734/run-20261227T035708Z`
+
+## Campaign execution
+
+Status: **completed**. Completed tasks: 17/17.
+Manifest: `/home/bork/wt2/123/LengYue/frontend/.benchmarks/issue-734/run-20261227T035708Z/campaign-manifest.json`
+Producer stdout: `logs/producer.stdout.log`
+Producer stderr: `logs/producer.stderr.log`
+
+| Task | Kind | Browser | Scenario | Status | Exit | Diagnostics |
+| --- | --- | --- | --- | --- | ---: | --- |
+| 001-node-baseline | node-baseline | — | — | succeeded | 0 | logs/001-node-baseline.stdout.log<br>logs/001-node-baseline.stderr.log<br>logs/001-node-baseline.events.jsonl |
+| 002-keyboard-autorepeat-block-1-chromium | browser-capture | chromium | keyboard-autorepeat | succeeded | 0 | logs/002-keyboard-autorepeat-block-1-chromium.stdout.log<br>logs/002-keyboard-autorepeat-block-1-chromium.stderr.log<br>logs/002-keyboard-autorepeat-block-1-chromium.events.jsonl |
+| 003-keyboard-autorepeat-block-1-firefox | browser-capture | firefox | keyboard-autorepeat | succeeded | 0 | logs/003-keyboard-autorepeat-block-1-firefox.stdout.log<br>logs/003-keyboard-autorepeat-block-1-firefox.stderr.log<br>logs/003-keyboard-autorepeat-block-1-firefox.events.jsonl |
+| 004-keyboard-autorepeat-block-1-firefox | browser-capture | firefox | keyboard-autorepeat | succeeded | 0 | logs/004-keyboard-autorepeat-block-1-firefox.stdout.log<br>logs/004-keyboard-autorepeat-block-1-firefox.stderr.log<br>logs/004-keyboard-autorepeat-block-1-firefox.events.jsonl |
+| 005-keyboard-autorepeat-block-1-chromium | browser-capture | chromium | keyboard-autorepeat | succeeded | 0 | logs/005-keyboard-autorepeat-block-1-chromium.stdout.log<br>logs/005-keyboard-autorepeat-block-1-chromium.stderr.log<br>logs/005-keyboard-autorepeat-block-1-chromium.events.jsonl |
+| 006-keyboard-autorepeat-block-2-chromium | browser-capture | chromium | keyboard-autorepeat | succeeded | 0 | logs/006-keyboard-autorepeat-block-2-chromium.stdout.log<br>logs/006-keyboard-autorepeat-block-2-chromium.stderr.log<br>logs/006-keyboard-autorepeat-block-2-chromium.events.jsonl |
+| 007-keyboard-autorepeat-block-2-firefox | browser-capture | firefox | keyboard-autorepeat | succeeded | 0 | logs/007-keyboard-autorepeat-block-2-firefox.stdout.log<br>logs/007-keyboard-autorepeat-block-2-firefox.stderr.log<br>logs/007-keyboard-autorepeat-block-2-firefox.events.jsonl |
+| 008-keyboard-autorepeat-block-2-firefox | browser-capture | firefox | keyboard-autorepeat | succeeded | 0 | logs/008-keyboard-autorepeat-block-2-firefox.stdout.log<br>logs/008-keyboard-autorepeat-block-2-firefox.stderr.log<br>logs/008-keyboard-autorepeat-block-2-firefox.events.jsonl |
+| 009-keyboard-autorepeat-block-2-chromium | browser-capture | chromium | keyboard-autorepeat | succeeded | 0 | logs/009-keyboard-autorepeat-block-2-chromium.stdout.log<br>logs/009-keyboard-autorepeat-block-2-chromium.stderr.log<br>logs/009-keyboard-autorepeat-block-2-chromium.events.jsonl |
+| 010-tree-expand-collapse-block-1-chromium | browser-capture | chromium | tree-expand-collapse | succeeded | 0 | logs/010-tree-expand-collapse-block-1-chromium.stdout.log<br>logs/010-tree-expand-collapse-block-1-chromium.stderr.log<br>logs/010-tree-expand-collapse-block-1-chromium.events.jsonl |
+| 011-tree-expand-collapse-block-1-firefox | browser-capture | firefox | tree-expand-collapse | succeeded | 0 | logs/011-tree-expand-collapse-block-1-firefox.stdout.log<br>logs/011-tree-expand-collapse-block-1-firefox.stderr.log<br>logs/011-tree-expand-collapse-block-1-firefox.events.jsonl |
+| 012-tree-expand-collapse-block-1-firefox | browser-capture | firefox | tree-expand-collapse | succeeded | 0 | logs/012-tree-expand-collapse-block-1-firefox.stdout.log<br>logs/012-tree-expand-collapse-block-1-firefox.stderr.log<br>logs/012-tree-expand-collapse-block-1-firefox.events.jsonl |
+| 013-tree-expand-collapse-block-1-chromium | browser-capture | chromium | tree-expand-collapse | succeeded | 0 | logs/013-tree-expand-collapse-block-1-chromium.stdout.log<br>logs/013-tree-expand-collapse-block-1-chromium.stderr.log<br>logs/013-tree-expand-collapse-block-1-chromium.events.jsonl |
+| 014-tree-expand-collapse-block-2-chromium | browser-capture | chromium | tree-expand-collapse | succeeded | 0 | logs/014-tree-expand-collapse-block-2-chromium.stdout.log<br>logs/014-tree-expand-collapse-block-2-chromium.stderr.log<br>logs/014-tree-expand-collapse-block-2-chromium.events.jsonl |
+| 015-tree-expand-collapse-block-2-firefox | browser-capture | firefox | tree-expand-collapse | succeeded | 0 | logs/015-tree-expand-collapse-block-2-firefox.stdout.log<br>logs/015-tree-expand-collapse-block-2-firefox.stderr.log<br>logs/015-tree-expand-collapse-block-2-firefox.events.jsonl |
+| 016-tree-expand-collapse-block-2-firefox | browser-capture | firefox | tree-expand-collapse | succeeded | 0 | logs/016-tree-expand-collapse-block-2-firefox.stdout.log<br>logs/016-tree-expand-collapse-block-2-firefox.stderr.log<br>logs/016-tree-expand-collapse-block-2-firefox.events.jsonl |
+| 017-tree-expand-collapse-block-2-chromium | browser-capture | chromium | tree-expand-collapse | succeeded | 0 | logs/017-tree-expand-collapse-block-2-chromium.stdout.log<br>logs/017-tree-expand-collapse-block-2-chromium.stderr.log<br>logs/017-tree-expand-collapse-block-2-chromium.events.jsonl |
+
+## Analysis gate
+
+Not admissible: one or more campaign/evidence requirements failed.
+- firefox/keyboard-autorepeat capture is invalid: raw artefact analysis failed: Gecko profile samples row does not contain column 2.
+- firefox/keyboard-autorepeat capture is invalid: raw artefact analysis failed: Gecko profile samples row does not contain column 2.
+- firefox/keyboard-autorepeat capture is invalid: raw artefact analysis failed: Gecko profile samples row does not contain column 2.
+- firefox/keyboard-autorepeat capture is invalid: raw artefact analysis failed: Gecko profile samples row does not contain column 2.
+- firefox/tree-expand-collapse capture is invalid: raw artefact analysis failed: Gecko profile samples row does not contain column 2.
+- firefox/tree-expand-collapse capture is invalid: raw artefact analysis failed: Gecko profile samples row does not contain column 2.
+- firefox/tree-expand-collapse capture is invalid: raw artefact analysis failed: Gecko profile samples row does not contain column 2.
+- firefox/tree-expand-collapse capture is invalid: raw artefact analysis failed: Gecko profile samples row does not contain column 2.
+- keyboard-autorepeat workload is not cross-browser comparable: Both Chromium and Firefox captures are required for a cross-browser comparison.; One or more captures lack a complete, internally equivalent workload summary.
+- tree-expand-collapse workload is not cross-browser comparable: Both Chromium and Firefox captures are required for a cross-browser comparison.
+- keyboard-autorepeat does not contain two complete Chromium-Firefox-Firefox-Chromium blocks.
+- tree-expand-collapse does not contain two complete Chromium-Firefox-Firefox-Chromium blocks.
+- the pure Node baseline is not comparable: chromium: keyboard measured sample 1 differs from the Node command count or cursor path.; chromium: keyboard measured sample 2 differs from the Node command count or cursor path.; chromium: keyboard measured sample 3 differs from the Node command count or cursor path.; chromium: keyboard measured sample 4 differs from the Node command count or cursor path.; chromium: keyboard measured sample 5 differs from the Node command count or cursor path.
+
+## Capture admission
+
+| Browser | Scenario | Status | Artefact | Reason(s) |
+| --- | --- | --- | --- | --- |
+| chromium | keyboard-autorepeat | valid | keyboard-autorepeat-2026-12-27T03-57-13-269Z.json | — |
+| firefox | keyboard-autorepeat | invalid | keyboard-autorepeat-2026-12-27T03-58-09-434Z-240716.profile.json | raw artefact analysis failed: Gecko profile samples row does not contain column 2. |
+| firefox | keyboard-autorepeat | invalid | keyboard-autorepeat-2026-12-27T03-58-51-598Z-241003.profile.json | raw artefact analysis failed: Gecko profile samples row does not contain column 2. |
+| chromium | keyboard-autorepeat | valid | keyboard-autorepeat-2026-12-27T03-59-33-887Z.json | — |
+| chromium | keyboard-autorepeat | valid | keyboard-autorepeat-2026-12-27T04-00-29-837Z.json | — |
+| firefox | keyboard-autorepeat | invalid | keyboard-autorepeat-2026-12-27T04-01-26-135Z-241398.profile.json | raw artefact analysis failed: Gecko profile samples row does not contain column 2. |
+| firefox | keyboard-autorepeat | invalid | keyboard-autorepeat-2026-12-27T04-02-08-545Z-241688.profile.json | raw artefact analysis failed: Gecko profile samples row does not contain column 2. |
+| chromium | keyboard-autorepeat | valid | keyboard-autorepeat-2026-12-27T04-02-50-796Z.json | — |
+| chromium | tree-expand-collapse | valid | tree-expand-collapse-2026-12-27T04-03-46-711Z.json | — |
+| firefox | tree-expand-collapse | invalid | tree-expand-collapse-2026-12-27T04-04-02-473Z-242110.profile.json | raw artefact analysis failed: Gecko profile samples row does not contain column 2. |
+| firefox | tree-expand-collapse | invalid | tree-expand-collapse-2026-12-27T04-04-17-040Z-242376.profile.json | raw artefact analysis failed: Gecko profile samples row does not contain column 2. |
+| chromium | tree-expand-collapse | valid | tree-expand-collapse-2026-12-27T04-04-31-525Z.json | — |
+| chromium | tree-expand-collapse | valid | tree-expand-collapse-2026-12-27T04-04-47-099Z.json | — |
+| firefox | tree-expand-collapse | invalid | tree-expand-collapse-2026-12-27T04-05-03-209Z-242726.profile.json | raw artefact analysis failed: Gecko profile samples row does not contain column 2. |
+| firefox | tree-expand-collapse | invalid | tree-expand-collapse-2026-12-27T04-05-17-877Z-242994.profile.json | raw artefact analysis failed: Gecko profile samples row does not contain column 2. |
+| chromium | tree-expand-collapse | valid | tree-expand-collapse-2026-12-27T04-05-32-228Z.json | — |
+
+## Workload equivalence
+
+| Scenario | Comparable | Captures | Browsers | Reason(s) |
+| --- | --- | ---: | --- | --- |
+| keyboard-autorepeat | no | 4 | chromium | Both Chromium and Firefox captures are required for a cross-browser comparison.; One or more captures lack a complete, internally equivalent workload summary. |
+| tree-expand-collapse | no | 4 | chromium | Both Chromium and Firefox captures are required for a cross-browser comparison. |
+
+## Measured phase distributions
+
+No phase distributions were emitted: at least one browser capture is missing or the workload witnesses are not cross-browser comparable. Per-capture diagnostic analyses remain in the JSON report.
+
+## Memory and garbage-collection evidence
+
+### chromium / keyboard-autorepeat (keyboard-autorepeat-2026-12-27T03-57-13-269Z.json)
+
+Heap and DOM counters are kept process-scoped:
+- PID 240687: n=5901, JS heap median/p90=73250400/90099880 bytes, first-to-last delta=27370864 bytes, peak=105160132 bytes.
+- MajorGC PID 240687: n=5, duration median/p90=8.676/11.789 ms; heap before/after median=89337008/46695976 bytes.
+- MinorGC PID 240687: n=57, duration median/p90=2.171/3.321 ms; heap before/after median=86345576/48814856 bytes.
+Detailed V8 GC phase spans (do not sum nested phases):
+- PID 240687 V8.GCDeoptMarkedAllocationSites: n=10, median/p90=0.036/0.039 ms.
+- PID 240687 V8.GCEvaluateOldSpaceLocalPretenuring: n=0, median/p90=n/a/n/a ms.
+- PID 240687 V8.GCHandleGCRequest: n=3, median/p90=8.724/10.283 ms.
+- PID 240687 V8.GCMarkCompactorMarkingSummary: n=0, median/p90=n/a/n/a ms.
+- PID 240687 V8.GCMarkCompactorSummary: n=0, median/p90=n/a/n/a ms.
+- PID 240687 V8.GCMarkTransitiveClosureFixpoint: n=83, median/p90=0.014/0.04 ms.
+- PID 240687 V8.GCPretenuringFeedback: n=0, median/p90=n/a/n/a ms.
+- PID 240687 V8.GCPretenuringSummary: n=0, median/p90=n/a/n/a ms.
+- PID 240687 V8.GCReachTransitiveClosureWithEmbedder: n=87, median/p90=0.005/0.013 ms.
+- PID 240687 V8.GCShouldWaitForTask: n=0, median/p90=n/a/n/a ms.
+- PID 240687 V8.GCSpeedSummary: n=0, median/p90=n/a/n/a ms.
+- PID 240687 V8.GCTraceGCNVP: n=0, median/p90=n/a/n/a ms.
+- PID 240687 V8.GCTryInitializeTaskTimeout: n=0, median/p90=n/a/n/a ms.
+- PID 240687 V8.GCUpdateAllocationLimits: n=0, median/p90=n/a/n/a ms.
+- PID 240687 V8.GC_BACKGROUND_FULL_ARRAY_BUFFER_SWEEP: n=5, median/p90=0.008/0.017 ms.
+- PID 240687 V8.GC_BACKGROUND_SAFEPOINT: n=2, median/p90=1.57/3.525 ms.
+- PID 240687 V8.GC_BACKGROUND_UNPARK: n=3, median/p90=1.132/1.952 ms.
+- PID 240687 V8.GC_CONSERVATIVE_STACK_SCANNING: n=5, median/p90=0.003/0.006 ms.
+- PID 240687 V8.GC_HEAP_DUMP_STATISTICS: n=62, median/p90=0.002/0.003 ms.
+- PID 240687 V8.GC_HEAP_EMBEDDER_TRACING_EPILOGUE: n=5, median/p90=0.205/0.492 ms.
+- PID 240687 V8.GC_HEAP_ENSURE_SWEEPING_COMPLETED: n=10, median/p90=0.01/0.276 ms.
+- PID 240687 V8.GC_HEAP_EPILOGUE: n=62, median/p90=0.005/0.009 ms.
+- PID 240687 V8.GC_HEAP_EPILOGUE_SAFEPOINT: n=62, median/p90=0.007/0.011 ms.
+- PID 240687 V8.GC_HEAP_EXTERNAL_EPILOGUE: n=62, median/p90=0.008/0.014 ms.
+- PID 240687 V8.GC_HEAP_EXTERNAL_PROLOGUE: n=62, median/p90=0.006/0.011 ms.
+- PID 240687 V8.GC_HEAP_EXTERNAL_SECOND_PASS_CALLBACKS: n=5, median/p90=0.005/0.009 ms.
+- PID 240687 V8.GC_HEAP_EXTERNAL_WEAK_GLOBAL_HANDLES: n=5, median/p90=0.007/0.015 ms.
+- PID 240687 V8.GC_HEAP_PROLOGUE: n=62, median/p90=0.003/0.006 ms.
+- PID 240687 V8.GC_HEAP_PROLOGUE_SAFEPOINT: n=62, median/p90=0.002/0.006 ms.
+- PID 240687 V8.GC_Heap_Stats: n=0, median/p90=n/a/n/a ms.
+- PID 240687 V8.GC_MARK_COMPACTOR: n=5, median/p90=8.395/11.6 ms.
+- PID 240687 V8.GC_MC_BACKGROUND_EVACUATE_COPY: n=12, median/p90=0.869/1.092 ms.
+- PID 240687 V8.GC_MC_BACKGROUND_EVACUATE_UPDATE_POINTERS: n=14, median/p90=0.249/0.363 ms.
+- PID 240687 V8.GC_MC_BACKGROUND_MARKING: n=99, median/p90=0.167/11.985 ms.
+- PID 240687 V8.GC_MC_BACKGROUND_SWEEPING: n=47, median/p90=0.069/4.513 ms.
+- PID 240687 V8.GC_MC_CLEAR: n=5, median/p90=1.324/2.381 ms.
+- PID 240687 V8.GC_MC_CLEAR_EXTERNAL_STRING_TABLE: n=5, median/p90=0.346/1.577 ms.
+- PID 240687 V8.GC_MC_CLEAR_FLUSHABLE_BYTECODE: n=5, median/p90=0.002/0.003 ms.
+- PID 240687 V8.GC_MC_CLEAR_FLUSHED_JS_FUNCTIONS: n=5, median/p90=0.002/0.003 ms.
+- PID 240687 V8.GC_MC_CLEAR_JOIN_JOB: n=5, median/p90=1.112/2.204 ms.
+- PID 240687 V8.GC_MC_CLEAR_JS_WEAK_REFERENCES: n=5, median/p90=0.003/0.003 ms.
+- PID 240687 V8.GC_MC_CLEAR_MAPS: n=5, median/p90=0.07/0.122 ms.
+- PID 240687 V8.GC_MC_CLEAR_STRING_TABLE: n=40, median/p90=0.107/0.154 ms.
+- PID 240687 V8.GC_MC_CLEAR_SWEEP_CODE_POINTER_TABLE: n=5, median/p90=0.008/0.02 ms.
+- PID 240687 V8.GC_MC_CLEAR_SWEEP_EXTERNAL_POINTER_TABLE: n=5, median/p90=0.079/0.18 ms.
+- PID 240687 V8.GC_MC_CLEAR_SWEEP_JS_DISPATCH_TABLE: n=5, median/p90=0.069/0.083 ms.
+- PID 240687 V8.GC_MC_CLEAR_SWEEP_TRUSTED_POINTER_TABLE: n=5, median/p90=0.038/0.053 ms.
+- PID 240687 V8.GC_MC_CLEAR_SWEEP_WASM_CODE_POINTER_TABLE: n=5, median/p90=0.003/0.003 ms.
+- PID 240687 V8.GC_MC_CLEAR_WEAK_COLLECTIONS: n=5, median/p90=0.441/0.481 ms.
+- PID 240687 V8.GC_MC_CLEAR_WEAK_GLOBAL_HANDLES: n=5, median/p90=0.168/0.174 ms.
+- PID 240687 V8.GC_MC_CLEAR_WEAK_LISTS: n=5, median/p90=0.026/0.031 ms.
+- PID 240687 V8.GC_MC_CLEAR_WEAK_REFERENCES_NON_TRIVIAL: n=5, median/p90=0.041/0.058 ms.
+- PID 240687 V8.GC_MC_CLEAR_WEAK_REFERENCES_TRIVIAL: n=5, median/p90=0.258/0.46 ms.
+- PID 240687 V8.GC_MC_CLEAR_WEAK_REFERENCES_TRUSTED: n=5, median/p90=0.003/0.006 ms.
+- PID 240687 V8.GC_MC_COMPLETE_SWEEPING: n=5, median/p90=0.009/0.024 ms.
+- PID 240687 V8.GC_MC_COMPLETE_SWEEP_ARRAY_BUFFERS: n=5, median/p90=0.01/0.022 ms.
+- PID 240687 V8.GC_MC_EPILOGUE: n=5, median/p90=0.004/0.005 ms.
+- PID 240687 V8.GC_MC_EVACUATE: n=10, median/p90=0.007/4.136 ms.
+- PID 240687 V8.GC_MC_EVACUATE_CLEAN_UP: n=5, median/p90=0.007/0.014 ms.
+- PID 240687 V8.GC_MC_EVACUATE_COPY: n=5, median/p90=1.13/2.107 ms.
+- PID 240687 V8.GC_MC_EVACUATE_COPY_PARALLEL: n=5, median/p90=1.051/2.043 ms.
+- PID 240687 V8.GC_MC_EVACUATE_EPILOGUE: n=5, median/p90=0.041/0.123 ms.
+- PID 240687 V8.GC_MC_EVACUATE_PROLOGUE: n=5, median/p90=0.044/0.057 ms.
+- PID 240687 V8.GC_MC_EVACUATE_REBALANCE: n=5, median/p90=0.003/0.004 ms.
+- PID 240687 V8.GC_MC_EVACUATE_UPDATE_POINTERS: n=5, median/p90=2.68/3.086 ms.
+- PID 240687 V8.GC_MC_EVACUATE_UPDATE_POINTERS_CLIENT_HEAPS: n=5, median/p90=0.006/0.007 ms.
+- PID 240687 V8.GC_MC_EVACUATE_UPDATE_POINTERS_PARALLEL: n=5, median/p90=0.319/0.366 ms.
+- PID 240687 V8.GC_MC_EVACUATE_UPDATE_POINTERS_POINTER_TABLES: n=5, median/p90=0.333/0.404 ms.
+- PID 240687 V8.GC_MC_EVACUATE_UPDATE_POINTERS_SLOTS_MAIN: n=5, median/p90=0.385/0.48 ms.
+- PID 240687 V8.GC_MC_EVACUATE_UPDATE_POINTERS_TO_NEW_ROOTS: n=5, median/p90=1.819/2.258 ms.
+- PID 240687 V8.GC_MC_EVACUATE_UPDATE_POINTERS_WEAK: n=5, median/p90=0.031/0.045 ms.
+- PID 240687 V8.GC_MC_FINISH: n=5, median/p90=0.399/3.473 ms.
+- PID 240687 V8.GC_MC_FINISH_SWEEP_ARRAY_BUFFERS: n=5, median/p90=0.01/0.026 ms.
+- PID 240687 V8.GC_MC_INCREMENTAL: n=260, median/p90=0.057/0.221 ms.
+- PID 240687 V8.GC_MC_INCREMENTAL_EMBEDDER_TRACING: n=260, median/p90=0.01/0.098 ms.
+- PID 240687 V8.GC_MC_INCREMENTAL_EXTERNAL_EPILOGUE: n=5, median/p90=0.009/0.016 ms.
+- PID 240687 V8.GC_MC_INCREMENTAL_EXTERNAL_PROLOGUE: n=5, median/p90=0.009/0.025 ms.
+- PID 240687 V8.GC_MC_INCREMENTAL_START: n=5, median/p90=0.487/0.643 ms.
+- PID 240687 V8.GC_MC_MARK: n=5, median/p90=1.009/2.322 ms.
+- PID 240687 V8.GC_MC_MARK_CLIENT_HEAPS: n=5, median/p90=0.003/0.003 ms.
+- PID 240687 V8.GC_MC_MARK_EMBEDDER_PROLOGUE: n=10, median/p90=0.007/0.038 ms.
+- PID 240687 V8.GC_MC_MARK_EMBEDDER_TRACING: n=87, median/p90=0.002/0.006 ms.
+- PID 240687 V8.GC_MC_MARK_FINISH_INCREMENTAL: n=5, median/p90=0.005/0.021 ms.
+- PID 240687 V8.GC_MC_MARK_FULL_CLOSURE_PARALLEL: n=5, median/p90=0.573/1.783 ms.
+- PID 240687 V8.GC_MC_MARK_FULL_CLOSURE_SERIAL: n=5, median/p90=0.194/0.393 ms.
+- PID 240687 V8.GC_MC_MARK_RETAIN_MAPS: n=5, median/p90=0.013/0.035 ms.
+- PID 240687 V8.GC_MC_MARK_ROOTS: n=15, median/p90=0.054/0.086 ms.
+- PID 240687 V8.GC_MC_MARK_WEAK_CLOSURE_EPHEMERON_LINEAR: n=4, median/p90=0.025/0.055 ms.
+- PID 240687 V8.GC_MC_MARK_WEAK_CLOSURE_EPHEMERON_MARKING: n=83, median/p90=0.008/0.018 ms.
+- PID 240687 V8.GC_MC_PROLOGUE: n=5, median/p90=0.013/0.041 ms.
+- PID 240687 V8.GC_MC_SWEEP: n=22, median/p90=0.009/0.049 ms.
+- PID 240687 V8.GC_MC_SWEEP_NEW_LO: n=5, median/p90=0.018/0.02 ms.
+- PID 240687 V8.GC_MC_SWEEP_START_JOBS: n=5, median/p90=0.011/2.928 ms.
+- PID 240687 V8.GC_SCAVENGER: n=57, median/p90=1.979/3.191 ms.
+- PID 240687 V8.GC_SCAVENGER_BACKGROUND_SCAVENGE_PARALLEL: n=123, median/p90=0.261/1.679 ms.
+- PID 240687 V8.GC_SCAVENGER_BACKGROUND_TRACED_HANDLES_COMPUTE_WEAKNESS_PARALLEL: n=24, median/p90=0.027/0.058 ms.
+- PID 240687 V8.GC_SCAVENGER_BACKGROUND_TRACED_HANDLES_RESET_PARALLEL: n=32, median/p90=0.053/0.085 ms.
+- PID 240687 V8.GC_SCAVENGER_FREE_REMEMBERED_SET: n=57, median/p90=0.049/0.093 ms.
+- PID 240687 V8.GC_SCAVENGER_RESIZE_NEW_SPACE: n=57, median/p90=0.003/0.007 ms.
+- PID 240687 V8.GC_SCAVENGER_SCAVENGE: n=57, median/p90=1.888/3.171 ms.
+- PID 240687 V8.GC_SCAVENGER_SCAVENGE_COLLECT_OLD_TO_NEW_PAGES: n=57, median/p90=0.025/0.042 ms.
+- PID 240687 V8.GC_SCAVENGER_SCAVENGE_FINALIZE: n=57, median/p90=0.038/0.074 ms.
+- PID 240687 V8.GC_SCAVENGER_SCAVENGE_PARALLEL: n=62, median/p90=0.877/2.142 ms.
+- PID 240687 V8.GC_SCAVENGER_SCAVENGE_PARALLEL_PHASE: n=57, median/p90=1.341/2.903 ms.
+- PID 240687 V8.GC_SCAVENGER_SCAVENGE_RESTORE_AND_QUARANTINE_PINNED: n=57, median/p90=0.014/0.025 ms.
+- PID 240687 V8.GC_SCAVENGER_SCAVENGE_ROOTS: n=57, median/p90=0.098/0.29 ms.
+- PID 240687 V8.GC_SCAVENGER_SCAVENGE_WEAK_GLOBAL_HANDLES_IDENTIFY: n=57, median/p90=0.086/0.135 ms.
+- PID 240687 V8.GC_SCAVENGER_SCAVENGE_WEAK_GLOBAL_HANDLES_PROCESS: n=57, median/p90=0.089/0.171 ms.
+- PID 240687 V8.GC_SCAVENGER_TRACED_HANDLES_COMPUTE_WEAKNESS_PARALLEL: n=39, median/p90=0.058/0.102 ms.
+- PID 240687 V8.GC_SCAVENGER_TRACED_HANDLES_RESET_PARALLEL: n=40, median/p90=0.075/0.129 ms.
+- PID 240687 V8.GC_TIME_TO_SAFEPOINT: n=67, median/p90=0.002/0.006 ms.
+
+### chromium / keyboard-autorepeat (keyboard-autorepeat-2026-12-27T03-59-33-887Z.json)
+
+Heap and DOM counters are kept process-scoped:
+- PID 241302: n=5903, JS heap median/p90=71389452/88205120 bytes, first-to-last delta=29438688 bytes, peak=101968776 bytes.
+- MajorGC PID 241302: n=5, duration median/p90=8.251/12.173 ms; heap before/after median=67818848/46588620 bytes.
+- MinorGC PID 241302: n=58, duration median/p90=2.181/3.913 ms; heap before/after median=86266172/48551340 bytes.
+Detailed V8 GC phase spans (do not sum nested phases):
+- PID 241302 V8.GCDeoptMarkedAllocationSites: n=10, median/p90=0.039/0.054 ms.
+- PID 241302 V8.GCEnsureMinimumRemainingAllocationLimit: n=0, median/p90=n/a/n/a ms.
+- PID 241302 V8.GCEvaluateOldSpaceLocalPretenuring: n=0, median/p90=n/a/n/a ms.
+- PID 241302 V8.GCHandleGCRequest: n=1, median/p90=8.303/8.303 ms.
+- PID 241302 V8.GCMarkCompactorMarkingSummary: n=0, median/p90=n/a/n/a ms.
+- PID 241302 V8.GCMarkCompactorSummary: n=0, median/p90=n/a/n/a ms.
+- PID 241302 V8.GCMarkTransitiveClosureFixpoint: n=100, median/p90=0.016/0.031 ms.
+- PID 241302 V8.GCPretenuringFeedback: n=0, median/p90=n/a/n/a ms.
+- PID 241302 V8.GCPretenuringSummary: n=0, median/p90=n/a/n/a ms.
+- PID 241302 V8.GCReachTransitiveClosureWithEmbedder: n=105, median/p90=0.005/0.013 ms.
+- PID 241302 V8.GCShouldWaitForTask: n=0, median/p90=n/a/n/a ms.
+- PID 241302 V8.GCSpeedSummary: n=0, median/p90=n/a/n/a ms.
+- PID 241302 V8.GCTraceGCNVP: n=0, median/p90=n/a/n/a ms.
+- PID 241302 V8.GCTryInitializeTaskTimeout: n=0, median/p90=n/a/n/a ms.
+- PID 241302 V8.GCUpdateAllocationLimits: n=0, median/p90=n/a/n/a ms.
+- PID 241302 V8.GC_BACKGROUND_FULL_ARRAY_BUFFER_SWEEP: n=5, median/p90=0.008/0.009 ms.
+- PID 241302 V8.GC_BACKGROUND_SAFEPOINT: n=2, median/p90=0.397/1.853 ms.
+- PID 241302 V8.GC_BACKGROUND_UNPARK: n=2, median/p90=0.73/1.294 ms.
+- PID 241302 V8.GC_CONSERVATIVE_STACK_SCANNING: n=5, median/p90=0.003/0.006 ms.
+- PID 241302 V8.GC_HEAP_DUMP_STATISTICS: n=63, median/p90=0.002/0.003 ms.
+- PID 241302 V8.GC_HEAP_EMBEDDER_TRACING_EPILOGUE: n=5, median/p90=0.169/0.472 ms.
+- PID 241302 V8.GC_HEAP_ENSURE_SWEEPING_COMPLETED: n=10, median/p90=0.013/0.235 ms.
+- PID 241302 V8.GC_HEAP_EPILOGUE: n=63, median/p90=0.005/0.009 ms.
+- PID 241302 V8.GC_HEAP_EPILOGUE_SAFEPOINT: n=63, median/p90=0.007/0.013 ms.
+- PID 241302 V8.GC_HEAP_EXTERNAL_EPILOGUE: n=63, median/p90=0.008/0.015 ms.
+- PID 241302 V8.GC_HEAP_EXTERNAL_PROLOGUE: n=63, median/p90=0.006/0.011 ms.
+- PID 241302 V8.GC_HEAP_EXTERNAL_SECOND_PASS_CALLBACKS: n=5, median/p90=0.006/0.01 ms.
+- PID 241302 V8.GC_HEAP_EXTERNAL_WEAK_GLOBAL_HANDLES: n=5, median/p90=0.009/0.14 ms.
+- PID 241302 V8.GC_HEAP_PROLOGUE: n=63, median/p90=0.003/0.006 ms.
+- PID 241302 V8.GC_HEAP_PROLOGUE_SAFEPOINT: n=63, median/p90=0.002/0.004 ms.
+- PID 241302 V8.GC_Heap_Stats: n=0, median/p90=n/a/n/a ms.
+- PID 241302 V8.GC_MARK_COMPACTOR: n=5, median/p90=7.993/11.929 ms.
+- PID 241302 V8.GC_MC_BACKGROUND_EVACUATE_COPY: n=9, median/p90=0.921/1.264 ms.
+- PID 241302 V8.GC_MC_BACKGROUND_EVACUATE_UPDATE_POINTERS: n=14, median/p90=0.217/0.292 ms.
+- PID 241302 V8.GC_MC_BACKGROUND_MARKING: n=87, median/p90=0.158/12.867 ms.
+- PID 241302 V8.GC_MC_BACKGROUND_SWEEPING: n=42, median/p90=0.067/4.642 ms.
+- PID 241302 V8.GC_MC_CLEAR: n=5, median/p90=1.733/1.916 ms.
+- PID 241302 V8.GC_MC_CLEAR_EXTERNAL_STRING_TABLE: n=5, median/p90=0.324/1.002 ms.
+- PID 241302 V8.GC_MC_CLEAR_FLUSHABLE_BYTECODE: n=5, median/p90=0.003/0.003 ms.
+- PID 241302 V8.GC_MC_CLEAR_FLUSHED_JS_FUNCTIONS: n=5, median/p90=0.002/0.002 ms.
+- PID 241302 V8.GC_MC_CLEAR_JOIN_JOB: n=5, median/p90=1.516/1.742 ms.
+- PID 241302 V8.GC_MC_CLEAR_JS_WEAK_REFERENCES: n=5, median/p90=0.002/0.003 ms.
+- PID 241302 V8.GC_MC_CLEAR_MAPS: n=5, median/p90=0.095/0.103 ms.
+- PID 241302 V8.GC_MC_CLEAR_STRING_TABLE: n=40, median/p90=0.091/0.141 ms.
+- PID 241302 V8.GC_MC_CLEAR_SWEEP_CODE_POINTER_TABLE: n=5, median/p90=0.009/0.02 ms.
+- PID 241302 V8.GC_MC_CLEAR_SWEEP_EXTERNAL_POINTER_TABLE: n=5, median/p90=0.07/0.14 ms.
+- PID 241302 V8.GC_MC_CLEAR_SWEEP_JS_DISPATCH_TABLE: n=5, median/p90=0.083/0.103 ms.
+- PID 241302 V8.GC_MC_CLEAR_SWEEP_TRUSTED_POINTER_TABLE: n=5, median/p90=0.042/0.059 ms.
+- PID 241302 V8.GC_MC_CLEAR_SWEEP_WASM_CODE_POINTER_TABLE: n=5, median/p90=0.003/0.003 ms.
+- PID 241302 V8.GC_MC_CLEAR_WEAK_COLLECTIONS: n=5, median/p90=0.434/0.585 ms.
+- PID 241302 V8.GC_MC_CLEAR_WEAK_GLOBAL_HANDLES: n=5, median/p90=0.174/0.258 ms.
+- PID 241302 V8.GC_MC_CLEAR_WEAK_LISTS: n=5, median/p90=0.025/0.038 ms.
+- PID 241302 V8.GC_MC_CLEAR_WEAK_REFERENCES_NON_TRIVIAL: n=5, median/p90=0.042/0.075 ms.
+- PID 241302 V8.GC_MC_CLEAR_WEAK_REFERENCES_TRIVIAL: n=5, median/p90=0.233/0.343 ms.
+- PID 241302 V8.GC_MC_CLEAR_WEAK_REFERENCES_TRUSTED: n=5, median/p90=0.003/0.003 ms.
+- PID 241302 V8.GC_MC_COMPLETE_SWEEPING: n=5, median/p90=0.009/0.017 ms.
+- PID 241302 V8.GC_MC_COMPLETE_SWEEP_ARRAY_BUFFERS: n=5, median/p90=0.009/0.022 ms.
+- PID 241302 V8.GC_MC_EPILOGUE: n=5, median/p90=0.004/0.011 ms.
+- PID 241302 V8.GC_MC_EVACUATE: n=10, median/p90=0.007/4.337 ms.
+- PID 241302 V8.GC_MC_EVACUATE_CLEAN_UP: n=5, median/p90=0.005/0.009 ms.
+- PID 241302 V8.GC_MC_EVACUATE_COPY: n=5, median/p90=1.22/1.631 ms.
+- PID 241302 V8.GC_MC_EVACUATE_COPY_PARALLEL: n=5, median/p90=0.909/1.094 ms.
+- PID 241302 V8.GC_MC_EVACUATE_EPILOGUE: n=5, median/p90=0.003/0.035 ms.
+- PID 241302 V8.GC_MC_EVACUATE_PROLOGUE: n=5, median/p90=0.045/0.048 ms.
+- PID 241302 V8.GC_MC_EVACUATE_REBALANCE: n=5, median/p90=0.003/0.004 ms.
+- PID 241302 V8.GC_MC_EVACUATE_UPDATE_POINTERS: n=5, median/p90=2.64/3.206 ms.
+- PID 241302 V8.GC_MC_EVACUATE_UPDATE_POINTERS_CLIENT_HEAPS: n=5, median/p90=0.007/0.01 ms.
+- PID 241302 V8.GC_MC_EVACUATE_UPDATE_POINTERS_PARALLEL: n=4, median/p90=0.242/0.279 ms.
+- PID 241302 V8.GC_MC_EVACUATE_UPDATE_POINTERS_POINTER_TABLES: n=5, median/p90=0.369/0.477 ms.
+- PID 241302 V8.GC_MC_EVACUATE_UPDATE_POINTERS_SLOTS_MAIN: n=5, median/p90=0.357/0.438 ms.
+- PID 241302 V8.GC_MC_EVACUATE_UPDATE_POINTERS_TO_NEW_ROOTS: n=5, median/p90=1.873/2.347 ms.
+- PID 241302 V8.GC_MC_EVACUATE_UPDATE_POINTERS_WEAK: n=5, median/p90=0.029/0.044 ms.
+- PID 241302 V8.GC_MC_FINISH: n=5, median/p90=0.323/3.131 ms.
+- PID 241302 V8.GC_MC_FINISH_SWEEP_ARRAY_BUFFERS: n=5, median/p90=0.01/0.014 ms.
+- PID 241302 V8.GC_MC_INCREMENTAL: n=223, median/p90=0.074/0.259 ms.
+- PID 241302 V8.GC_MC_INCREMENTAL_EMBEDDER_TRACING: n=223, median/p90=0.018/0.14 ms.
+- PID 241302 V8.GC_MC_INCREMENTAL_EXTERNAL_EPILOGUE: n=5, median/p90=0.011/0.021 ms.
+- PID 241302 V8.GC_MC_INCREMENTAL_EXTERNAL_PROLOGUE: n=5, median/p90=0.008/0.013 ms.
+- PID 241302 V8.GC_MC_INCREMENTAL_START: n=5, median/p90=0.465/1.597 ms.
+- PID 241302 V8.GC_MC_MARK: n=5, median/p90=0.777/2.679 ms.
+- PID 241302 V8.GC_MC_MARK_CLIENT_HEAPS: n=5, median/p90=0.003/0.004 ms.
+- PID 241302 V8.GC_MC_MARK_EMBEDDER_PROLOGUE: n=10, median/p90=0.007/0.049 ms.
+- PID 241302 V8.GC_MC_MARK_EMBEDDER_TRACING: n=105, median/p90=0.002/0.006 ms.
+- PID 241302 V8.GC_MC_MARK_FINISH_INCREMENTAL: n=5, median/p90=0.005/0.008 ms.
+- PID 241302 V8.GC_MC_MARK_FULL_CLOSURE_PARALLEL: n=5, median/p90=0.29/2.248 ms.
+- PID 241302 V8.GC_MC_MARK_FULL_CLOSURE_SERIAL: n=5, median/p90=0.24/0.314 ms.
+- PID 241302 V8.GC_MC_MARK_RETAIN_MAPS: n=5, median/p90=0.011/0.02 ms.
+- PID 241302 V8.GC_MC_MARK_ROOTS: n=15, median/p90=0.047/0.1 ms.
+- PID 241302 V8.GC_MC_MARK_WEAK_CLOSURE_EPHEMERON_LINEAR: n=5, median/p90=0.032/0.05 ms.
+- PID 241302 V8.GC_MC_MARK_WEAK_CLOSURE_EPHEMERON_MARKING: n=100, median/p90=0.008/0.019 ms.
+- PID 241302 V8.GC_MC_PROLOGUE: n=5, median/p90=0.015/0.514 ms.
+- PID 241302 V8.GC_MC_SWEEP: n=23, median/p90=0.008/0.05 ms.
+- PID 241302 V8.GC_MC_SWEEP_NEW_LO: n=5, median/p90=0.009/0.024 ms.
+- PID 241302 V8.GC_MC_SWEEP_START_JOBS: n=5, median/p90=0.013/2.56 ms.
+- PID 241302 V8.GC_SCAVENGER: n=58, median/p90=1.998/3.76 ms.
+- PID 241302 V8.GC_SCAVENGER_BACKGROUND_SCAVENGE_PARALLEL: n=119, median/p90=0.236/1.967 ms.
+- PID 241302 V8.GC_SCAVENGER_BACKGROUND_TRACED_HANDLES_COMPUTE_WEAKNESS_PARALLEL: n=28, median/p90=0.029/0.06 ms.
+- PID 241302 V8.GC_SCAVENGER_BACKGROUND_TRACED_HANDLES_RESET_PARALLEL: n=23, median/p90=0.049/0.087 ms.
+- PID 241302 V8.GC_SCAVENGER_FREE_REMEMBERED_SET: n=58, median/p90=0.038/0.087 ms.
+- PID 241302 V8.GC_SCAVENGER_RESIZE_NEW_SPACE: n=58, median/p90=0.003/0.006 ms.
+- PID 241302 V8.GC_SCAVENGER_SCAVENGE: n=58, median/p90=1.935/3.68 ms.
+- PID 241302 V8.GC_SCAVENGER_SCAVENGE_COLLECT_OLD_TO_NEW_PAGES: n=58, median/p90=0.026/0.041 ms.
+- PID 241302 V8.GC_SCAVENGER_SCAVENGE_FINALIZE: n=58, median/p90=0.034/0.061 ms.
+- PID 241302 V8.GC_SCAVENGER_SCAVENGE_PARALLEL: n=63, median/p90=0.427/2.073 ms.
+- PID 241302 V8.GC_SCAVENGER_SCAVENGE_PARALLEL_PHASE: n=58, median/p90=1.41/2.67 ms.
+- PID 241302 V8.GC_SCAVENGER_SCAVENGE_RESTORE_AND_QUARANTINE_PINNED: n=58, median/p90=0.013/0.024 ms.
+- PID 241302 V8.GC_SCAVENGER_SCAVENGE_ROOTS: n=58, median/p90=0.075/0.256 ms.
+- PID 241302 V8.GC_SCAVENGER_SCAVENGE_WEAK_GLOBAL_HANDLES_IDENTIFY: n=58, median/p90=0.095/0.133 ms.
+- PID 241302 V8.GC_SCAVENGER_SCAVENGE_WEAK_GLOBAL_HANDLES_PROCESS: n=58, median/p90=0.087/0.159 ms.
+- PID 241302 V8.GC_SCAVENGER_TRACED_HANDLES_COMPUTE_WEAKNESS_PARALLEL: n=39, median/p90=0.057/0.088 ms.
+- PID 241302 V8.GC_SCAVENGER_TRACED_HANDLES_RESET_PARALLEL: n=39, median/p90=0.069/0.127 ms.
+- PID 241302 V8.GC_TIME_TO_SAFEPOINT: n=68, median/p90=0.002/0.007 ms.
+
+### chromium / keyboard-autorepeat (keyboard-autorepeat-2026-12-27T04-00-29-837Z.json)
+
+Heap and DOM counters are kept process-scoped:
+- PID 236260: n=2, JS heap median/p90=7548020/7953936 bytes, first-to-last delta=-405916 bytes, peak=7953936 bytes.
+- PID 236281: n=2, JS heap median/p90=3010380/3142344 bytes, first-to-last delta=-131964 bytes, peak=3142344 bytes.
+- PID 241353: n=5917, JS heap median/p90=70631380/87618008 bytes, first-to-last delta=20970540 bytes, peak=99929944 bytes.
+- MajorGC PID 241353: n=6, duration median/p90=8.542/11.15 ms; heap before/after median=66887960/46595420 bytes.
+- MinorGC PID 241353: n=59, duration median/p90=2.105/3.655 ms; heap before/after median=85593268/48639248 bytes.
+- MajorGC PID 236260: n=1, duration median/p90=8.041/8.041 ms; heap before/after median=7953936/7548020 bytes.
+- MajorGC PID 236281: n=1, duration median/p90=2.753/2.753 ms; heap before/after median=3142344/3010380 bytes.
+Detailed V8 GC phase spans (do not sum nested phases):
+- PID 236260 V8.GCEvaluateOldSpaceLocalPretenuring: n=0, median/p90=n/a/n/a ms.
+- PID 236260 V8.GCMarkCompactorMarkingSummary: n=0, median/p90=n/a/n/a ms.
+- PID 236260 V8.GCMarkCompactorSummary: n=0, median/p90=n/a/n/a ms.
+- PID 236260 V8.GCMarkTransitiveClosureFixpoint: n=3, median/p90=0.012/0.023 ms.
+- PID 236260 V8.GCReachTransitiveClosureWithEmbedder: n=3, median/p90=0.005/0.013 ms.
+- PID 236260 V8.GCSpeedSummary: n=0, median/p90=n/a/n/a ms.
+- PID 236260 V8.GCTraceGCNVP: n=0, median/p90=n/a/n/a ms.
+- PID 236260 V8.GCUpdateAllocationLimits: n=0, median/p90=n/a/n/a ms.
+- PID 236260 V8.GC_CONSERVATIVE_STACK_SCANNING: n=1, median/p90=0.002/0.002 ms.
+- PID 236260 V8.GC_FULL_ARRAY_BUFFER_SWEEP: n=1, median/p90=0.025/0.025 ms.
+- PID 236260 V8.GC_HEAP_DUMP_STATISTICS: n=1, median/p90=0.002/0.002 ms.
+- PID 236260 V8.GC_HEAP_EMBEDDER_TRACING_EPILOGUE: n=1, median/p90=0.042/0.042 ms.
+- PID 236260 V8.GC_HEAP_ENSURE_SWEEPING_COMPLETED: n=1, median/p90=0.093/0.093 ms.
+- PID 236260 V8.GC_HEAP_EPILOGUE: n=1, median/p90=0.007/0.007 ms.
+- PID 236260 V8.GC_HEAP_EPILOGUE_SAFEPOINT: n=1, median/p90=0.578/0.578 ms.
+- PID 236260 V8.GC_HEAP_EXTERNAL_EPILOGUE: n=1, median/p90=0.02/0.02 ms.
+- PID 236260 V8.GC_HEAP_EXTERNAL_PROLOGUE: n=1, median/p90=0.01/0.01 ms.
+- PID 236260 V8.GC_HEAP_EXTERNAL_SECOND_PASS_CALLBACKS: n=1, median/p90=0.006/0.006 ms.
+- PID 236260 V8.GC_HEAP_EXTERNAL_WEAK_GLOBAL_HANDLES: n=1, median/p90=0.007/0.007 ms.
+- PID 236260 V8.GC_HEAP_PROLOGUE: n=1, median/p90=0.003/0.003 ms.
+- PID 236260 V8.GC_HEAP_PROLOGUE_SAFEPOINT: n=1, median/p90=0.003/0.003 ms.
+- PID 236260 V8.GC_Heap_Stats: n=0, median/p90=n/a/n/a ms.
+- PID 236260 V8.GC_MARK_COMPACTOR: n=1, median/p90=7.287/7.287 ms.
+- PID 236260 V8.GC_MC_BACKGROUND_EVACUATE_UPDATE_POINTERS: n=3, median/p90=0.1/0.11 ms.
+- PID 236260 V8.GC_MC_BACKGROUND_MARKING: n=4, median/p90=12.055/14.216 ms.
+- PID 236260 V8.GC_MC_BACKGROUND_SWEEPING: n=3, median/p90=1.863/1.954 ms.
+- PID 236260 V8.GC_MC_CLEAR: n=1, median/p90=1.926/1.926 ms.
+- PID 236260 V8.GC_MC_CLEAR_EXTERNAL_STRING_TABLE: n=1, median/p90=0.032/0.032 ms.
+- PID 236260 V8.GC_MC_CLEAR_FLUSHABLE_BYTECODE: n=1, median/p90=0.003/0.003 ms.
+- PID 236260 V8.GC_MC_CLEAR_FLUSHED_JS_FUNCTIONS: n=1, median/p90=0.003/0.003 ms.
+- PID 236260 V8.GC_MC_CLEAR_JOIN_JOB: n=1, median/p90=1.76/1.76 ms.
+- PID 236260 V8.GC_MC_CLEAR_JS_WEAK_REFERENCES: n=1, median/p90=0.003/0.003 ms.
+- PID 236260 V8.GC_MC_CLEAR_MAPS: n=1, median/p90=0.024/0.024 ms.
+- PID 236260 V8.GC_MC_CLEAR_STRING_TABLE: n=8, median/p90=0.023/0.113 ms.
+- PID 236260 V8.GC_MC_CLEAR_SWEEP_CODE_POINTER_TABLE: n=1, median/p90=0.005/0.005 ms.
+- PID 236260 V8.GC_MC_CLEAR_SWEEP_EXTERNAL_POINTER_TABLE: n=1, median/p90=0.064/0.064 ms.
+- PID 236260 V8.GC_MC_CLEAR_SWEEP_JS_DISPATCH_TABLE: n=1, median/p90=0.181/0.181 ms.
+- PID 236260 V8.GC_MC_CLEAR_SWEEP_TRUSTED_POINTER_TABLE: n=1, median/p90=0.019/0.019 ms.
+- PID 236260 V8.GC_MC_CLEAR_SWEEP_WASM_CODE_POINTER_TABLE: n=1, median/p90=0.003/0.003 ms.
+- PID 236260 V8.GC_MC_CLEAR_WEAK_COLLECTIONS: n=1, median/p90=0.027/0.027 ms.
+- PID 236260 V8.GC_MC_CLEAR_WEAK_GLOBAL_HANDLES: n=1, median/p90=0.045/0.045 ms.
+- PID 236260 V8.GC_MC_CLEAR_WEAK_LISTS: n=1, median/p90=0.006/0.006 ms.
+- PID 236260 V8.GC_MC_CLEAR_WEAK_REFERENCES_NON_TRIVIAL: n=1, median/p90=0.021/0.021 ms.
+- PID 236260 V8.GC_MC_CLEAR_WEAK_REFERENCES_TRIVIAL: n=1, median/p90=0.204/0.204 ms.
+- PID 236260 V8.GC_MC_CLEAR_WEAK_REFERENCES_TRUSTED: n=1, median/p90=0.002/0.002 ms.
+- PID 236260 V8.GC_MC_COMPLETE_SWEEPING: n=1, median/p90=0.012/0.012 ms.
+- PID 236260 V8.GC_MC_EPILOGUE: n=1, median/p90=0.003/0.003 ms.
+- PID 236260 V8.GC_MC_EVACUATE: n=2, median/p90=0.019/2.941 ms.
+- PID 236260 V8.GC_MC_EVACUATE_CLEAN_UP: n=1, median/p90=0.004/0.004 ms.
+- PID 236260 V8.GC_MC_EVACUATE_COPY: n=1, median/p90=1.866/1.866 ms.
+- PID 236260 V8.GC_MC_EVACUATE_COPY_PARALLEL: n=1, median/p90=1.781/1.781 ms.
+- PID 236260 V8.GC_MC_EVACUATE_EPILOGUE: n=1, median/p90=0.034/0.034 ms.
+- PID 236260 V8.GC_MC_EVACUATE_PROLOGUE: n=1, median/p90=0.003/0.003 ms.
+- PID 236260 V8.GC_MC_EVACUATE_REBALANCE: n=1, median/p90=0.015/0.015 ms.
+- PID 236260 V8.GC_MC_EVACUATE_UPDATE_POINTERS: n=1, median/p90=1.019/1.019 ms.
+- PID 236260 V8.GC_MC_EVACUATE_UPDATE_POINTERS_CLIENT_HEAPS: n=1, median/p90=0.006/0.006 ms.
+- PID 236260 V8.GC_MC_EVACUATE_UPDATE_POINTERS_PARALLEL: n=1, median/p90=0.144/0.144 ms.
+- PID 236260 V8.GC_MC_EVACUATE_UPDATE_POINTERS_POINTER_TABLES: n=1, median/p90=0.335/0.335 ms.
+- PID 236260 V8.GC_MC_EVACUATE_UPDATE_POINTERS_SLOTS_MAIN: n=1, median/p90=0.18/0.18 ms.
+- PID 236260 V8.GC_MC_EVACUATE_UPDATE_POINTERS_TO_NEW_ROOTS: n=1, median/p90=0.434/0.434 ms.
+- PID 236260 V8.GC_MC_EVACUATE_UPDATE_POINTERS_WEAK: n=1, median/p90=0.016/0.016 ms.
+- PID 236260 V8.GC_MC_FINISH: n=1, median/p90=0.099/0.099 ms.
+- PID 236260 V8.GC_MC_FINISH_SWEEP_ARRAY_BUFFERS: n=1, median/p90=0.076/0.076 ms.
+- PID 236260 V8.GC_MC_INCREMENTAL: n=3, median/p90=0.046/0.265 ms.
+- PID 236260 V8.GC_MC_INCREMENTAL_EMBEDDER_TRACING: n=3, median/p90=0.032/0.055 ms.
+- PID 236260 V8.GC_MC_INCREMENTAL_EXTERNAL_EPILOGUE: n=1, median/p90=0.013/0.013 ms.
+- PID 236260 V8.GC_MC_INCREMENTAL_EXTERNAL_PROLOGUE: n=1, median/p90=0.009/0.009 ms.
+- PID 236260 V8.GC_MC_INCREMENTAL_START: n=1, median/p90=0.256/0.256 ms.
+- PID 236260 V8.GC_MC_MARK: n=1, median/p90=0.302/0.302 ms.
+- PID 236260 V8.GC_MC_MARK_CLIENT_HEAPS: n=1, median/p90=0.004/0.004 ms.
+- PID 236260 V8.GC_MC_MARK_EMBEDDER_PROLOGUE: n=2, median/p90=0.034/0.052 ms.
+- PID 236260 V8.GC_MC_MARK_EMBEDDER_TRACING: n=3, median/p90=0.002/0.003 ms.
+- PID 236260 V8.GC_MC_MARK_FINISH_INCREMENTAL: n=1, median/p90=0.005/0.005 ms.
+- PID 236260 V8.GC_MC_MARK_FULL_CLOSURE_PARALLEL: n=1, median/p90=0.054/0.054 ms.
+- PID 236260 V8.GC_MC_MARK_FULL_CLOSURE_SERIAL: n=1, median/p90=0.015/0.015 ms.
+- PID 236260 V8.GC_MC_MARK_RETAIN_MAPS: n=1, median/p90=0.005/0.005 ms.
+- PID 236260 V8.GC_MC_MARK_ROOTS: n=3, median/p90=0.05/0.176 ms.
+- PID 236260 V8.GC_MC_MARK_WEAK_CLOSURE_EPHEMERON_MARKING: n=3, median/p90=0.009/0.016 ms.
+- PID 236260 V8.GC_MC_PROLOGUE: n=1, median/p90=0.009/0.009 ms.
+- PID 236260 V8.GC_MC_SWEEP: n=6, median/p90=0.071/0.307 ms.
+- PID 236260 V8.GC_MC_SWEEP_NEW_LO: n=1, median/p90=0.003/0.003 ms.
+- PID 236260 V8.GC_MC_SWEEP_START_JOBS: n=1, median/p90=0.012/0.012 ms.
+- PID 236260 V8.GC_TIME_TO_SAFEPOINT: n=2, median/p90=0.002/0.002 ms.
+- PID 236281 V8.GCEvaluateOldSpaceLocalPretenuring: n=0, median/p90=n/a/n/a ms.
+- PID 236281 V8.GCMarkCompactorMarkingSummary: n=0, median/p90=n/a/n/a ms.
+- PID 236281 V8.GCMarkCompactorSummary: n=0, median/p90=n/a/n/a ms.
+- PID 236281 V8.GCMarkTransitiveClosureFixpoint: n=3, median/p90=0.012/0.054 ms.
+- PID 236281 V8.GCReachTransitiveClosureWithEmbedder: n=3, median/p90=0.005/0.044 ms.
+- PID 236281 V8.GCSpeedSummary: n=0, median/p90=n/a/n/a ms.
+- PID 236281 V8.GCTraceGCNVP: n=0, median/p90=n/a/n/a ms.
+- PID 236281 V8.GCUpdateAllocationLimits: n=0, median/p90=n/a/n/a ms.
+- PID 236281 V8.GC_CONSERVATIVE_STACK_SCANNING: n=1, median/p90=0.003/0.003 ms.
+- PID 236281 V8.GC_HEAP_DUMP_STATISTICS: n=1, median/p90=0.003/0.003 ms.
+- PID 236281 V8.GC_HEAP_EMBEDDER_TRACING_EPILOGUE: n=1, median/p90=0.026/0.026 ms.
+- PID 236281 V8.GC_HEAP_ENSURE_SWEEPING_COMPLETED: n=1, median/p90=0.091/0.091 ms.
+- PID 236281 V8.GC_HEAP_EPILOGUE: n=1, median/p90=0.01/0.01 ms.
+- PID 236281 V8.GC_HEAP_EPILOGUE_SAFEPOINT: n=1, median/p90=0.008/0.008 ms.
+- PID 236281 V8.GC_HEAP_EXTERNAL_EPILOGUE: n=1, median/p90=0.011/0.011 ms.
+- PID 236281 V8.GC_HEAP_EXTERNAL_PROLOGUE: n=1, median/p90=0.006/0.006 ms.
+- PID 236281 V8.GC_HEAP_PROLOGUE: n=1, median/p90=0.002/0.002 ms.
+- PID 236281 V8.GC_HEAP_PROLOGUE_SAFEPOINT: n=1, median/p90=0.003/0.003 ms.
+- PID 236281 V8.GC_Heap_Stats: n=0, median/p90=n/a/n/a ms.
+- PID 236281 V8.GC_MARK_COMPACTOR: n=1, median/p90=2.58/2.58 ms.
+- PID 236281 V8.GC_MC_BACKGROUND_EVACUATE_UPDATE_POINTERS: n=1, median/p90=0.021/0.021 ms.
+- PID 236281 V8.GC_MC_BACKGROUND_MARKING: n=8, median/p90=0.01/2.642 ms.
+- PID 236281 V8.GC_MC_BACKGROUND_SWEEPING: n=1, median/p90=1.099/1.099 ms.
+- PID 236281 V8.GC_MC_CLEAR: n=1, median/p90=1.477/1.477 ms.
+- PID 236281 V8.GC_MC_CLEAR_EXTERNAL_STRING_TABLE: n=1, median/p90=0.006/0.006 ms.
+- PID 236281 V8.GC_MC_CLEAR_FLUSHABLE_BYTECODE: n=1, median/p90=0.002/0.002 ms.
+- PID 236281 V8.GC_MC_CLEAR_FLUSHED_JS_FUNCTIONS: n=1, median/p90=0.002/0.002 ms.
+- PID 236281 V8.GC_MC_CLEAR_JOIN_JOB: n=1, median/p90=1.427/1.427 ms.
+- PID 236281 V8.GC_MC_CLEAR_JS_WEAK_REFERENCES: n=1, median/p90=0.002/0.002 ms.
+- PID 236281 V8.GC_MC_CLEAR_MAPS: n=1, median/p90=0.013/0.013 ms.
+- PID 236281 V8.GC_MC_CLEAR_STRING_TABLE: n=8, median/p90=0.013/0.719 ms.
+- PID 236281 V8.GC_MC_CLEAR_SWEEP_CODE_POINTER_TABLE: n=1, median/p90=0.004/0.004 ms.
+- PID 236281 V8.GC_MC_CLEAR_SWEEP_EXTERNAL_POINTER_TABLE: n=1, median/p90=0.041/0.041 ms.
+- PID 236281 V8.GC_MC_CLEAR_SWEEP_JS_DISPATCH_TABLE: n=1, median/p90=0.028/0.028 ms.
+- PID 236281 V8.GC_MC_CLEAR_SWEEP_TRUSTED_POINTER_TABLE: n=1, median/p90=0.011/0.011 ms.
+- PID 236281 V8.GC_MC_CLEAR_SWEEP_WASM_CODE_POINTER_TABLE: n=1, median/p90=0.017/0.017 ms.
+- PID 236281 V8.GC_MC_CLEAR_WEAK_COLLECTIONS: n=1, median/p90=0.008/0.008 ms.
+- PID 236281 V8.GC_MC_CLEAR_WEAK_GLOBAL_HANDLES: n=1, median/p90=0.01/0.01 ms.
+- PID 236281 V8.GC_MC_CLEAR_WEAK_LISTS: n=1, median/p90=0.004/0.004 ms.
+- PID 236281 V8.GC_MC_CLEAR_WEAK_REFERENCES_NON_TRIVIAL: n=1, median/p90=0.01/0.01 ms.
+- PID 236281 V8.GC_MC_CLEAR_WEAK_REFERENCES_TRIVIAL: n=1, median/p90=0.019/0.019 ms.
+- PID 236281 V8.GC_MC_CLEAR_WEAK_REFERENCES_TRUSTED: n=1, median/p90=0.002/0.002 ms.
+- PID 236281 V8.GC_MC_COMPLETE_SWEEPING: n=1, median/p90=0.012/0.012 ms.
+- PID 236281 V8.GC_MC_EPILOGUE: n=1, median/p90=0.002/0.002 ms.
+- PID 236281 V8.GC_MC_EVACUATE: n=2, median/p90=0.012/0.673 ms.
+- PID 236281 V8.GC_MC_EVACUATE_CLEAN_UP: n=1, median/p90=0.003/0.003 ms.
+- PID 236281 V8.GC_MC_EVACUATE_COPY: n=1, median/p90=0.294/0.294 ms.
+- PID 236281 V8.GC_MC_EVACUATE_COPY_PARALLEL: n=1, median/p90=0.262/0.262 ms.
+- PID 236281 V8.GC_MC_EVACUATE_EPILOGUE: n=1, median/p90=0.002/0.002 ms.
+- PID 236281 V8.GC_MC_EVACUATE_PROLOGUE: n=1, median/p90=0.003/0.003 ms.
+- PID 236281 V8.GC_MC_EVACUATE_REBALANCE: n=1, median/p90=0.009/0.009 ms.
+- PID 236281 V8.GC_MC_EVACUATE_UPDATE_POINTERS: n=1, median/p90=0.36/0.36 ms.
+- PID 236281 V8.GC_MC_EVACUATE_UPDATE_POINTERS_CLIENT_HEAPS: n=1, median/p90=0.002/0.002 ms.
+- PID 236281 V8.GC_MC_EVACUATE_UPDATE_POINTERS_PARALLEL: n=1, median/p90=0.053/0.053 ms.
+- PID 236281 V8.GC_MC_EVACUATE_UPDATE_POINTERS_POINTER_TABLES: n=1, median/p90=0.131/0.131 ms.
+- PID 236281 V8.GC_MC_EVACUATE_UPDATE_POINTERS_SLOTS_MAIN: n=1, median/p90=0.071/0.071 ms.
+- PID 236281 V8.GC_MC_EVACUATE_UPDATE_POINTERS_TO_NEW_ROOTS: n=1, median/p90=0.137/0.137 ms.
+- PID 236281 V8.GC_MC_EVACUATE_UPDATE_POINTERS_WEAK: n=1, median/p90=0.004/0.004 ms.
+- PID 236281 V8.GC_MC_FINISH: n=1, median/p90=0.015/0.015 ms.
+- PID 236281 V8.GC_MC_INCREMENTAL: n=5, median/p90=0.034/2.846 ms.
+- PID 236281 V8.GC_MC_INCREMENTAL_EMBEDDER_TRACING: n=5, median/p90=0.027/2.833 ms.
+- PID 236281 V8.GC_MC_INCREMENTAL_EXTERNAL_EPILOGUE: n=1, median/p90=0.013/0.013 ms.
+- PID 236281 V8.GC_MC_INCREMENTAL_EXTERNAL_PROLOGUE: n=1, median/p90=0.006/0.006 ms.
+- PID 236281 V8.GC_MC_INCREMENTAL_START: n=1, median/p90=0.178/0.178 ms.
+- PID 236281 V8.GC_MC_MARK: n=1, median/p90=0.216/0.216 ms.
+- PID 236281 V8.GC_MC_MARK_CLIENT_HEAPS: n=1, median/p90=0.002/0.002 ms.
+- PID 236281 V8.GC_MC_MARK_EMBEDDER_PROLOGUE: n=2, median/p90=0.016/0.035 ms.
+- PID 236281 V8.GC_MC_MARK_EMBEDDER_TRACING: n=3, median/p90=0.002/0.003 ms.
+- PID 236281 V8.GC_MC_MARK_FINISH_INCREMENTAL: n=1, median/p90=0.004/0.004 ms.
+- PID 236281 V8.GC_MC_MARK_FULL_CLOSURE_PARALLEL: n=1, median/p90=0.128/0.128 ms.
+- PID 236281 V8.GC_MC_MARK_FULL_CLOSURE_SERIAL: n=1, median/p90=0.015/0.015 ms.
+- PID 236281 V8.GC_MC_MARK_RETAIN_MAPS: n=1, median/p90=0.004/0.004 ms.
+- PID 236281 V8.GC_MC_MARK_ROOTS: n=3, median/p90=0.024/0.035 ms.
+- PID 236281 V8.GC_MC_MARK_WEAK_CLOSURE_EPHEMERON_MARKING: n=3, median/p90=0.008/0.047 ms.
+- PID 236281 V8.GC_MC_PROLOGUE: n=1, median/p90=0.008/0.008 ms.
+- PID 236281 V8.GC_MC_SWEEP: n=4, median/p90=0.006/0.071 ms.
+- PID 236281 V8.GC_MC_SWEEP_NEW_LO: n=1, median/p90=0.002/0.002 ms.
+- PID 236281 V8.GC_MC_SWEEP_START_JOBS: n=1, median/p90=0.008/0.008 ms.
+- PID 236281 V8.GC_TIME_TO_SAFEPOINT: n=2, median/p90=0.002/0.002 ms.
+- PID 241353 V8.GCDeoptMarkedAllocationSites: n=10, median/p90=0.034/0.039 ms.
+- PID 241353 V8.GCEnsureMinimumRemainingAllocationLimit: n=0, median/p90=n/a/n/a ms.
+- PID 241353 V8.GCEvaluateOldSpaceLocalPretenuring: n=0, median/p90=n/a/n/a ms.
+- PID 241353 V8.GCHandleGCRequest: n=3, median/p90=8.958/10.103 ms.
+- PID 241353 V8.GCMarkCompactorMarkingSummary: n=0, median/p90=n/a/n/a ms.
+- PID 241353 V8.GCMarkCompactorSummary: n=0, median/p90=n/a/n/a ms.
+- PID 241353 V8.GCMarkTransitiveClosureFixpoint: n=120, median/p90=0.014/0.026 ms.
+- PID 241353 V8.GCPretenuringFeedback: n=0, median/p90=n/a/n/a ms.
+- PID 241353 V8.GCPretenuringSummary: n=0, median/p90=n/a/n/a ms.
+- PID 241353 V8.GCReachTransitiveClosureWithEmbedder: n=126, median/p90=0.005/0.01 ms.
+- PID 241353 V8.GCShouldWaitForTask: n=0, median/p90=n/a/n/a ms.
+- PID 241353 V8.GCSpeedSummary: n=0, median/p90=n/a/n/a ms.
+- PID 241353 V8.GCTraceGCNVP: n=0, median/p90=n/a/n/a ms.
+- PID 241353 V8.GCTryInitializeTaskTimeout: n=0, median/p90=n/a/n/a ms.
+- PID 241353 V8.GCUpdateAllocationLimits: n=0, median/p90=n/a/n/a ms.
+- PID 241353 V8.GC_BACKGROUND_FULL_ARRAY_BUFFER_SWEEP: n=6, median/p90=0.008/0.015 ms.
+- PID 241353 V8.GC_BACKGROUND_SAFEPOINT: n=4, median/p90=0.556/3.516 ms.
+- PID 241353 V8.GC_BACKGROUND_UNPARK: n=3, median/p90=1.016/1.638 ms.
+- PID 241353 V8.GC_CONSERVATIVE_STACK_SCANNING: n=6, median/p90=0.003/0.006 ms.
+- PID 241353 V8.GC_HEAP_DUMP_STATISTICS: n=65, median/p90=0.002/0.003 ms.
+- PID 241353 V8.GC_HEAP_EMBEDDER_TRACING_EPILOGUE: n=6, median/p90=0.144/0.479 ms.
+- PID 241353 V8.GC_HEAP_ENSURE_SWEEPING_COMPLETED: n=11, median/p90=0.019/0.26 ms.
+- PID 241353 V8.GC_HEAP_EPILOGUE: n=65, median/p90=0.005/0.009 ms.
+- PID 241353 V8.GC_HEAP_EPILOGUE_SAFEPOINT: n=65, median/p90=0.007/0.011 ms.
+- PID 241353 V8.GC_HEAP_EXTERNAL_EPILOGUE: n=65, median/p90=0.008/0.015 ms.
+- PID 241353 V8.GC_HEAP_EXTERNAL_PROLOGUE: n=65, median/p90=0.006/0.009 ms.
+- PID 241353 V8.GC_HEAP_EXTERNAL_SECOND_PASS_CALLBACKS: n=6, median/p90=0.005/0.01 ms.
+- PID 241353 V8.GC_HEAP_EXTERNAL_WEAK_GLOBAL_HANDLES: n=6, median/p90=0.007/0.015 ms.
+- PID 241353 V8.GC_HEAP_PROLOGUE: n=65, median/p90=0.003/0.007 ms.
+- PID 241353 V8.GC_HEAP_PROLOGUE_SAFEPOINT: n=65, median/p90=0.002/0.006 ms.
+- PID 241353 V8.GC_Heap_Stats: n=0, median/p90=n/a/n/a ms.
+- PID 241353 V8.GC_MARK_COMPACTOR: n=6, median/p90=8.364/10.879 ms.
+- PID 241353 V8.GC_MC_BACKGROUND_EVACUATE_COPY: n=14, median/p90=0.639/1.702 ms.
+- PID 241353 V8.GC_MC_BACKGROUND_EVACUATE_UPDATE_POINTERS: n=15, median/p90=0.231/0.381 ms.
+- PID 241353 V8.GC_MC_BACKGROUND_MARKING: n=89, median/p90=0.059/22.385 ms.
+- PID 241353 V8.GC_MC_BACKGROUND_SWEEPING: n=42, median/p90=0.061/5.231 ms.
+- PID 241353 V8.GC_MC_CLEAR: n=6, median/p90=1.106/2.143 ms.
+- PID 241353 V8.GC_MC_CLEAR_EXTERNAL_STRING_TABLE: n=6, median/p90=0.273/0.359 ms.
+- PID 241353 V8.GC_MC_CLEAR_FLUSHABLE_BYTECODE: n=6, median/p90=0.003/0.411 ms.
+- PID 241353 V8.GC_MC_CLEAR_FLUSHED_JS_FUNCTIONS: n=6, median/p90=0.002/0.005 ms.
+- PID 241353 V8.GC_MC_CLEAR_JOIN_JOB: n=6, median/p90=0.905/1.972 ms.
+- PID 241353 V8.GC_MC_CLEAR_JS_WEAK_REFERENCES: n=6, median/p90=0.003/0.007 ms.
+- PID 241353 V8.GC_MC_CLEAR_MAPS: n=6, median/p90=0.061/0.121 ms.
+- PID 241353 V8.GC_MC_CLEAR_STRING_TABLE: n=48, median/p90=0.091/0.122 ms.
+- PID 241353 V8.GC_MC_CLEAR_SWEEP_CODE_POINTER_TABLE: n=6, median/p90=0.008/0.018 ms.
+- PID 241353 V8.GC_MC_CLEAR_SWEEP_EXTERNAL_POINTER_TABLE: n=6, median/p90=0.071/0.073 ms.
+- PID 241353 V8.GC_MC_CLEAR_SWEEP_JS_DISPATCH_TABLE: n=6, median/p90=0.07/0.108 ms.
+- PID 241353 V8.GC_MC_CLEAR_SWEEP_TRUSTED_POINTER_TABLE: n=6, median/p90=0.039/0.051 ms.
+- PID 241353 V8.GC_MC_CLEAR_SWEEP_WASM_CODE_POINTER_TABLE: n=6, median/p90=0.003/0.009 ms.
+- PID 241353 V8.GC_MC_CLEAR_WEAK_COLLECTIONS: n=6, median/p90=0.415/0.509 ms.
+- PID 241353 V8.GC_MC_CLEAR_WEAK_GLOBAL_HANDLES: n=6, median/p90=0.166/0.25 ms.
+- PID 241353 V8.GC_MC_CLEAR_WEAK_LISTS: n=6, median/p90=0.025/0.037 ms.
+- PID 241353 V8.GC_MC_CLEAR_WEAK_REFERENCES_NON_TRIVIAL: n=6, median/p90=0.038/0.16 ms.
+- PID 241353 V8.GC_MC_CLEAR_WEAK_REFERENCES_TRIVIAL: n=6, median/p90=0.219/0.347 ms.
+- PID 241353 V8.GC_MC_CLEAR_WEAK_REFERENCES_TRUSTED: n=6, median/p90=0.003/0.006 ms.
+- PID 241353 V8.GC_MC_COMPLETE_SWEEPING: n=5, median/p90=0.009/0.013 ms.
+- PID 241353 V8.GC_MC_COMPLETE_SWEEP_ARRAY_BUFFERS: n=5, median/p90=0.008/0.012 ms.
+- PID 241353 V8.GC_MC_EPILOGUE: n=6, median/p90=0.003/0.004 ms.
+- PID 241353 V8.GC_MC_EVACUATE: n=12, median/p90=0.011/4.571 ms.
+- PID 241353 V8.GC_MC_EVACUATE_CLEAN_UP: n=6, median/p90=0.005/0.008 ms.
+- PID 241353 V8.GC_MC_EVACUATE_COPY: n=6, median/p90=1.184/3.017 ms.
+- PID 241353 V8.GC_MC_EVACUATE_COPY_PARALLEL: n=6, median/p90=1.072/1.477 ms.
+- PID 241353 V8.GC_MC_EVACUATE_EPILOGUE: n=6, median/p90=0.017/0.562 ms.
+- PID 241353 V8.GC_MC_EVACUATE_PROLOGUE: n=6, median/p90=0.041/0.055 ms.
+- PID 241353 V8.GC_MC_EVACUATE_REBALANCE: n=6, median/p90=0.003/0.004 ms.
+- PID 241353 V8.GC_MC_EVACUATE_UPDATE_POINTERS: n=6, median/p90=2.584/2.858 ms.
+- PID 241353 V8.GC_MC_EVACUATE_UPDATE_POINTERS_CLIENT_HEAPS: n=6, median/p90=0.006/0.015 ms.
+- PID 241353 V8.GC_MC_EVACUATE_UPDATE_POINTERS_PARALLEL: n=6, median/p90=0.258/0.421 ms.
+- PID 241353 V8.GC_MC_EVACUATE_UPDATE_POINTERS_POINTER_TABLES: n=6, median/p90=0.331/0.344 ms.
+- PID 241353 V8.GC_MC_EVACUATE_UPDATE_POINTERS_SLOTS_MAIN: n=6, median/p90=0.385/0.529 ms.
+- PID 241353 V8.GC_MC_EVACUATE_UPDATE_POINTERS_TO_NEW_ROOTS: n=6, median/p90=1.778/1.921 ms.
+- PID 241353 V8.GC_MC_EVACUATE_UPDATE_POINTERS_WEAK: n=6, median/p90=0.03/0.046 ms.
+- PID 241353 V8.GC_MC_FINISH: n=6, median/p90=0.308/0.606 ms.
+- PID 241353 V8.GC_MC_FINISH_SWEEP_ARRAY_BUFFERS: n=6, median/p90=0.01/0.013 ms.
+- PID 241353 V8.GC_MC_INCREMENTAL: n=364, median/p90=0.063/0.23 ms.
+- PID 241353 V8.GC_MC_INCREMENTAL_EMBEDDER_TRACING: n=364, median/p90=0.016/0.111 ms.
+- PID 241353 V8.GC_MC_INCREMENTAL_EXTERNAL_EPILOGUE: n=6, median/p90=0.012/0.016 ms.
+- PID 241353 V8.GC_MC_INCREMENTAL_EXTERNAL_PROLOGUE: n=6, median/p90=0.009/0.014 ms.
+- PID 241353 V8.GC_MC_INCREMENTAL_START: n=6, median/p90=0.451/0.569 ms.
+- PID 241353 V8.GC_MC_MARK: n=6, median/p90=2.043/2.595 ms.
+- PID 241353 V8.GC_MC_MARK_CLIENT_HEAPS: n=6, median/p90=0.003/0.008 ms.
+- PID 241353 V8.GC_MC_MARK_EMBEDDER_PROLOGUE: n=12, median/p90=0.009/0.041 ms.
+- PID 241353 V8.GC_MC_MARK_EMBEDDER_TRACING: n=126, median/p90=0.002/0.005 ms.
+- PID 241353 V8.GC_MC_MARK_FINISH_INCREMENTAL: n=6, median/p90=0.005/0.008 ms.
+- PID 241353 V8.GC_MC_MARK_FULL_CLOSURE_PARALLEL: n=6, median/p90=1.417/2.215 ms.
+- PID 241353 V8.GC_MC_MARK_FULL_CLOSURE_SERIAL: n=6, median/p90=0.172/0.216 ms.
+- PID 241353 V8.GC_MC_MARK_RETAIN_MAPS: n=6, median/p90=0.015/0.028 ms.
+- PID 241353 V8.GC_MC_MARK_ROOTS: n=18, median/p90=0.056/0.219 ms.
+- PID 241353 V8.GC_MC_MARK_WEAK_CLOSURE_EPHEMERON_LINEAR: n=6, median/p90=0.013/0.033 ms.
+- PID 241353 V8.GC_MC_MARK_WEAK_CLOSURE_EPHEMERON_MARKING: n=120, median/p90=0.008/0.016 ms.
+- PID 241353 V8.GC_MC_PROLOGUE: n=6, median/p90=0.013/0.019 ms.
+- PID 241353 V8.GC_MC_SWEEP: n=28, median/p90=0.01/0.048 ms.
+- PID 241353 V8.GC_MC_SWEEP_NEW_LO: n=6, median/p90=0.01/0.027 ms.
+- PID 241353 V8.GC_MC_SWEEP_START_JOBS: n=6, median/p90=0.011/0.014 ms.
+- PID 241353 V8.GC_SCAVENGER: n=59, median/p90=1.882/3.469 ms.
+- PID 241353 V8.GC_SCAVENGER_BACKGROUND_SCAVENGE_PARALLEL: n=111, median/p90=0.275/2.498 ms.
+- PID 241353 V8.GC_SCAVENGER_BACKGROUND_TRACED_HANDLES_COMPUTE_WEAKNESS_PARALLEL: n=20, median/p90=0.045/0.078 ms.
+- PID 241353 V8.GC_SCAVENGER_BACKGROUND_TRACED_HANDLES_RESET_PARALLEL: n=25, median/p90=0.058/0.08 ms.
+- PID 241353 V8.GC_SCAVENGER_FREE_REMEMBERED_SET: n=59, median/p90=0.036/0.07 ms.
+- PID 241353 V8.GC_SCAVENGER_RESIZE_NEW_SPACE: n=59, median/p90=0.003/0.004 ms.
+- PID 241353 V8.GC_SCAVENGER_SCAVENGE: n=59, median/p90=1.841/3.418 ms.
+- PID 241353 V8.GC_SCAVENGER_SCAVENGE_COLLECT_OLD_TO_NEW_PAGES: n=59, median/p90=0.024/0.041 ms.
+- PID 241353 V8.GC_SCAVENGER_SCAVENGE_FINALIZE: n=59, median/p90=0.036/0.061 ms.
+- PID 241353 V8.GC_SCAVENGER_SCAVENGE_PARALLEL: n=67, median/p90=0.661/1.827 ms.
+- PID 241353 V8.GC_SCAVENGER_SCAVENGE_PARALLEL_PHASE: n=59, median/p90=1.37/2.921 ms.
+- PID 241353 V8.GC_SCAVENGER_SCAVENGE_RESTORE_AND_QUARANTINE_PINNED: n=59, median/p90=0.014/0.025 ms.
+- PID 241353 V8.GC_SCAVENGER_SCAVENGE_ROOTS: n=59, median/p90=0.077/0.248 ms.
+- PID 241353 V8.GC_SCAVENGER_SCAVENGE_WEAK_GLOBAL_HANDLES_IDENTIFY: n=59, median/p90=0.088/0.153 ms.
+- PID 241353 V8.GC_SCAVENGER_SCAVENGE_WEAK_GLOBAL_HANDLES_PROCESS: n=59, median/p90=0.096/0.161 ms.
+- PID 241353 V8.GC_SCAVENGER_TRACED_HANDLES_COMPUTE_WEAKNESS_PARALLEL: n=36, median/p90=0.061/0.114 ms.
+- PID 241353 V8.GC_SCAVENGER_TRACED_HANDLES_RESET_PARALLEL: n=42, median/p90=0.075/0.134 ms.
+- PID 241353 V8.GC_TIME_TO_SAFEPOINT: n=71, median/p90=0.003/0.009 ms.
+
+### chromium / keyboard-autorepeat (keyboard-autorepeat-2026-12-27T04-02-50-796Z.json)
+
+Heap and DOM counters are kept process-scoped:
+- PID 242026: n=5884, JS heap median/p90=72063572/89564200 bytes, first-to-last delta=46877712 bytes, peak=102478576 bytes.
+- MajorGC PID 242026: n=5, duration median/p90=9.303/11.642 ms; heap before/after median=72266560/46671636 bytes.
+- MinorGC PID 242026: n=58, duration median/p90=2.084/3.387 ms; heap before/after median=85678796/48653760 bytes.
+Detailed V8 GC phase spans (do not sum nested phases):
+- PID 242026 V8.GCDeoptMarkedAllocationSites: n=10, median/p90=0.033/0.046 ms.
+- PID 242026 V8.GCEnsureMinimumRemainingAllocationLimit: n=0, median/p90=n/a/n/a ms.
+- PID 242026 V8.GCEvaluateOldSpaceLocalPretenuring: n=0, median/p90=n/a/n/a ms.
+- PID 242026 V8.GCHandleGCRequest: n=1, median/p90=9.352/9.352 ms.
+- PID 242026 V8.GCMarkCompactorMarkingSummary: n=0, median/p90=n/a/n/a ms.
+- PID 242026 V8.GCMarkCompactorSummary: n=0, median/p90=n/a/n/a ms.
+- PID 242026 V8.GCMarkTransitiveClosureFixpoint: n=83, median/p90=0.013/0.031 ms.
+- PID 242026 V8.GCPretenuringFeedback: n=0, median/p90=n/a/n/a ms.
+- PID 242026 V8.GCPretenuringSummary: n=0, median/p90=n/a/n/a ms.
+- PID 242026 V8.GCReachTransitiveClosureWithEmbedder: n=87, median/p90=0.005/0.014 ms.
+- PID 242026 V8.GCShouldWaitForTask: n=0, median/p90=n/a/n/a ms.
+- PID 242026 V8.GCSpeedSummary: n=0, median/p90=n/a/n/a ms.
+- PID 242026 V8.GCTraceGCNVP: n=0, median/p90=n/a/n/a ms.
+- PID 242026 V8.GCTryInitializeTaskTimeout: n=0, median/p90=n/a/n/a ms.
+- PID 242026 V8.GCUpdateAllocationLimits: n=0, median/p90=n/a/n/a ms.
+- PID 242026 V8.GC_BACKGROUND_FULL_ARRAY_BUFFER_SWEEP: n=5, median/p90=0.008/0.01 ms.
+- PID 242026 V8.GC_BACKGROUND_SAFEPOINT: n=1, median/p90=0.373/0.373 ms.
+- PID 242026 V8.GC_BACKGROUND_UNPARK: n=1, median/p90=1.44/1.44 ms.
+- PID 242026 V8.GC_CONSERVATIVE_STACK_SCANNING: n=5, median/p90=0.003/0.006 ms.
+- PID 242026 V8.GC_HEAP_DUMP_STATISTICS: n=63, median/p90=0.002/0.004 ms.
+- PID 242026 V8.GC_HEAP_EMBEDDER_TRACING_EPILOGUE: n=5, median/p90=0.178/0.578 ms.
+- PID 242026 V8.GC_HEAP_ENSURE_SWEEPING_COMPLETED: n=10, median/p90=0.013/0.277 ms.
+- PID 242026 V8.GC_HEAP_EPILOGUE: n=63, median/p90=0.005/0.009 ms.
+- PID 242026 V8.GC_HEAP_EPILOGUE_SAFEPOINT: n=63, median/p90=0.006/0.01 ms.
+- PID 242026 V8.GC_HEAP_EXTERNAL_EPILOGUE: n=63, median/p90=0.008/0.014 ms.
+- PID 242026 V8.GC_HEAP_EXTERNAL_PROLOGUE: n=63, median/p90=0.006/0.012 ms.
+- PID 242026 V8.GC_HEAP_EXTERNAL_SECOND_PASS_CALLBACKS: n=5, median/p90=0.006/0.03 ms.
+- PID 242026 V8.GC_HEAP_EXTERNAL_WEAK_GLOBAL_HANDLES: n=5, median/p90=0.01/0.014 ms.
+- PID 242026 V8.GC_HEAP_PROLOGUE: n=63, median/p90=0.003/0.005 ms.
+- PID 242026 V8.GC_HEAP_PROLOGUE_SAFEPOINT: n=63, median/p90=0.002/0.004 ms.
+- PID 242026 V8.GC_Heap_Stats: n=0, median/p90=n/a/n/a ms.
+- PID 242026 V8.GC_MARK_COMPACTOR: n=5, median/p90=9.13/11.456 ms.
+- PID 242026 V8.GC_MC_BACKGROUND_EVACUATE_COPY: n=14, median/p90=0.573/0.807 ms.
+- PID 242026 V8.GC_MC_BACKGROUND_EVACUATE_UPDATE_POINTERS: n=15, median/p90=0.239/0.313 ms.
+- PID 242026 V8.GC_MC_BACKGROUND_MARKING: n=107, median/p90=0.191/9.201 ms.
+- PID 242026 V8.GC_MC_BACKGROUND_SWEEPING: n=41, median/p90=0.384/3.928 ms.
+- PID 242026 V8.GC_MC_CLEAR: n=5, median/p90=1.297/2.059 ms.
+- PID 242026 V8.GC_MC_CLEAR_EXTERNAL_STRING_TABLE: n=5, median/p90=0.346/0.907 ms.
+- PID 242026 V8.GC_MC_CLEAR_FLUSHABLE_BYTECODE: n=5, median/p90=0.003/0.007 ms.
+- PID 242026 V8.GC_MC_CLEAR_FLUSHED_JS_FUNCTIONS: n=5, median/p90=0.002/0.004 ms.
+- PID 242026 V8.GC_MC_CLEAR_JOIN_JOB: n=5, median/p90=0.984/1.682 ms.
+- PID 242026 V8.GC_MC_CLEAR_JS_WEAK_REFERENCES: n=5, median/p90=0.003/0.003 ms.
+- PID 242026 V8.GC_MC_CLEAR_MAPS: n=5, median/p90=0.068/0.1 ms.
+- PID 242026 V8.GC_MC_CLEAR_STRING_TABLE: n=40, median/p90=0.093/0.134 ms.
+- PID 242026 V8.GC_MC_CLEAR_SWEEP_CODE_POINTER_TABLE: n=5, median/p90=0.014/0.021 ms.
+- PID 242026 V8.GC_MC_CLEAR_SWEEP_EXTERNAL_POINTER_TABLE: n=5, median/p90=0.09/0.143 ms.
+- PID 242026 V8.GC_MC_CLEAR_SWEEP_JS_DISPATCH_TABLE: n=5, median/p90=0.072/0.081 ms.
+- PID 242026 V8.GC_MC_CLEAR_SWEEP_TRUSTED_POINTER_TABLE: n=5, median/p90=0.041/0.053 ms.
+- PID 242026 V8.GC_MC_CLEAR_SWEEP_WASM_CODE_POINTER_TABLE: n=5, median/p90=0.003/0.003 ms.
+- PID 242026 V8.GC_MC_CLEAR_WEAK_COLLECTIONS: n=5, median/p90=0.473/0.577 ms.
+- PID 242026 V8.GC_MC_CLEAR_WEAK_GLOBAL_HANDLES: n=5, median/p90=0.185/0.218 ms.
+- PID 242026 V8.GC_MC_CLEAR_WEAK_LISTS: n=5, median/p90=0.024/0.03 ms.
+- PID 242026 V8.GC_MC_CLEAR_WEAK_REFERENCES_NON_TRIVIAL: n=5, median/p90=0.045/0.063 ms.
+- PID 242026 V8.GC_MC_CLEAR_WEAK_REFERENCES_TRIVIAL: n=5, median/p90=0.25/0.39 ms.
+- PID 242026 V8.GC_MC_CLEAR_WEAK_REFERENCES_TRUSTED: n=5, median/p90=0.003/0.003 ms.
+- PID 242026 V8.GC_MC_COMPLETE_SWEEPING: n=5, median/p90=0.008/0.011 ms.
+- PID 242026 V8.GC_MC_COMPLETE_SWEEP_ARRAY_BUFFERS: n=5, median/p90=0.011/0.015 ms.
+- PID 242026 V8.GC_MC_EPILOGUE: n=5, median/p90=0.004/0.004 ms.
+- PID 242026 V8.GC_MC_EVACUATE: n=10, median/p90=0.007/3.844 ms.
+- PID 242026 V8.GC_MC_EVACUATE_CLEAN_UP: n=5, median/p90=0.005/0.006 ms.
+- PID 242026 V8.GC_MC_EVACUATE_COPY: n=5, median/p90=0.886/1.023 ms.
+- PID 242026 V8.GC_MC_EVACUATE_COPY_PARALLEL: n=5, median/p90=0.644/0.775 ms.
+- PID 242026 V8.GC_MC_EVACUATE_EPILOGUE: n=5, median/p90=0.036/0.125 ms.
+- PID 242026 V8.GC_MC_EVACUATE_PROLOGUE: n=5, median/p90=0.048/0.089 ms.
+- PID 242026 V8.GC_MC_EVACUATE_REBALANCE: n=5, median/p90=0.003/0.003 ms.
+- PID 242026 V8.GC_MC_EVACUATE_UPDATE_POINTERS: n=5, median/p90=2.667/3.774 ms.
+- PID 242026 V8.GC_MC_EVACUATE_UPDATE_POINTERS_CLIENT_HEAPS: n=5, median/p90=0.005/0.007 ms.
+- PID 242026 V8.GC_MC_EVACUATE_UPDATE_POINTERS_PARALLEL: n=5, median/p90=0.286/0.34 ms.
+- PID 242026 V8.GC_MC_EVACUATE_UPDATE_POINTERS_POINTER_TABLES: n=5, median/p90=0.336/0.378 ms.
+- PID 242026 V8.GC_MC_EVACUATE_UPDATE_POINTERS_SLOTS_MAIN: n=5, median/p90=0.35/0.506 ms.
+- PID 242026 V8.GC_MC_EVACUATE_UPDATE_POINTERS_TO_NEW_ROOTS: n=5, median/p90=1.867/2.975 ms.
+- PID 242026 V8.GC_MC_EVACUATE_UPDATE_POINTERS_WEAK: n=5, median/p90=0.029/0.033 ms.
+- PID 242026 V8.GC_MC_FINISH: n=5, median/p90=0.387/2.77 ms.
+- PID 242026 V8.GC_MC_FINISH_SWEEP_ARRAY_BUFFERS: n=5, median/p90=0.01/0.011 ms.
+- PID 242026 V8.GC_MC_INCREMENTAL: n=457, median/p90=0.026/0.228 ms.
+- PID 242026 V8.GC_MC_INCREMENTAL_EMBEDDER_TRACING: n=457, median/p90=0.004/0.099 ms.
+- PID 242026 V8.GC_MC_INCREMENTAL_EXTERNAL_EPILOGUE: n=5, median/p90=0.012/0.016 ms.
+- PID 242026 V8.GC_MC_INCREMENTAL_EXTERNAL_PROLOGUE: n=5, median/p90=0.01/0.014 ms.
+- PID 242026 V8.GC_MC_INCREMENTAL_START: n=5, median/p90=0.506/1.431 ms.
+- PID 242026 V8.GC_MC_MARK: n=5, median/p90=2.599/2.745 ms.
+- PID 242026 V8.GC_MC_MARK_CLIENT_HEAPS: n=5, median/p90=0.003/0.003 ms.
+- PID 242026 V8.GC_MC_MARK_EMBEDDER_PROLOGUE: n=10, median/p90=0.009/0.05 ms.
+- PID 242026 V8.GC_MC_MARK_EMBEDDER_TRACING: n=87, median/p90=0.002/0.006 ms.
+- PID 242026 V8.GC_MC_MARK_FINISH_INCREMENTAL: n=5, median/p90=0.005/0.008 ms.
+- PID 242026 V8.GC_MC_MARK_FULL_CLOSURE_PARALLEL: n=5, median/p90=2.254/2.39 ms.
+- PID 242026 V8.GC_MC_MARK_FULL_CLOSURE_SERIAL: n=5, median/p90=0.185/0.361 ms.
+- PID 242026 V8.GC_MC_MARK_RETAIN_MAPS: n=5, median/p90=0.01/0.017 ms.
+- PID 242026 V8.GC_MC_MARK_ROOTS: n=15, median/p90=0.056/0.08 ms.
+- PID 242026 V8.GC_MC_MARK_WEAK_CLOSURE_EPHEMERON_LINEAR: n=4, median/p90=0.023/0.036 ms.
+- PID 242026 V8.GC_MC_MARK_WEAK_CLOSURE_EPHEMERON_MARKING: n=83, median/p90=0.008/0.022 ms.
+- PID 242026 V8.GC_MC_PROLOGUE: n=5, median/p90=0.013/0.026 ms.
+- PID 242026 V8.GC_MC_SWEEP: n=24, median/p90=0.018/0.051 ms.
+- PID 242026 V8.GC_MC_SWEEP_NEW_LO: n=5, median/p90=0.013/0.024 ms.
+- PID 242026 V8.GC_MC_SWEEP_START_JOBS: n=5, median/p90=0.016/2.462 ms.
+- PID 242026 V8.GC_SCAVENGER: n=58, median/p90=1.766/3.251 ms.
+- PID 242026 V8.GC_SCAVENGER_BACKGROUND_SCAVENGE_PARALLEL: n=137, median/p90=0.246/1.871 ms.
+- PID 242026 V8.GC_SCAVENGER_BACKGROUND_TRACED_HANDLES_COMPUTE_WEAKNESS_PARALLEL: n=27, median/p90=0.027/0.083 ms.
+- PID 242026 V8.GC_SCAVENGER_BACKGROUND_TRACED_HANDLES_RESET_PARALLEL: n=35, median/p90=0.052/0.063 ms.
+- PID 242026 V8.GC_SCAVENGER_FREE_REMEMBERED_SET: n=58, median/p90=0.037/0.077 ms.
+- PID 242026 V8.GC_SCAVENGER_RESIZE_NEW_SPACE: n=58, median/p90=0.003/0.004 ms.
+- PID 242026 V8.GC_SCAVENGER_SCAVENGE: n=58, median/p90=1.708/3.232 ms.
+- PID 242026 V8.GC_SCAVENGER_SCAVENGE_COLLECT_OLD_TO_NEW_PAGES: n=58, median/p90=0.024/0.041 ms.
+- PID 242026 V8.GC_SCAVENGER_SCAVENGE_FINALIZE: n=58, median/p90=0.035/0.053 ms.
+- PID 242026 V8.GC_SCAVENGER_SCAVENGE_PARALLEL: n=68, median/p90=0.185/1.752 ms.
+- PID 242026 V8.GC_SCAVENGER_SCAVENGE_PARALLEL_PHASE: n=58, median/p90=1.319/2.744 ms.
+- PID 242026 V8.GC_SCAVENGER_SCAVENGE_RESTORE_AND_QUARANTINE_PINNED: n=58, median/p90=0.014/0.017 ms.
+- PID 242026 V8.GC_SCAVENGER_SCAVENGE_ROOTS: n=58, median/p90=0.076/0.272 ms.
+- PID 242026 V8.GC_SCAVENGER_SCAVENGE_WEAK_GLOBAL_HANDLES_IDENTIFY: n=58, median/p90=0.083/0.144 ms.
+- PID 242026 V8.GC_SCAVENGER_SCAVENGE_WEAK_GLOBAL_HANDLES_PROCESS: n=58, median/p90=0.084/0.148 ms.
+- PID 242026 V8.GC_SCAVENGER_TRACED_HANDLES_COMPUTE_WEAKNESS_PARALLEL: n=38, median/p90=0.054/0.114 ms.
+- PID 242026 V8.GC_SCAVENGER_TRACED_HANDLES_RESET_PARALLEL: n=39, median/p90=0.065/0.116 ms.
+- PID 242026 V8.GC_TIME_TO_SAFEPOINT: n=68, median/p90=0.002/0.004 ms.
+
+### chromium / tree-expand-collapse (tree-expand-collapse-2026-12-27T04-03-46-711Z.json)
+
+Heap and DOM counters are kept process-scoped:
+- PID 242076: n=2221, JS heap median/p90=72059620/89261520 bytes, first-to-last delta=60689300 bytes, peak=97823660 bytes.
+- MajorGC PID 242076: n=1, duration median/p90=8.487/8.487 ms; heap before/after median=60474340/39418868 bytes.
+- MinorGC PID 242076: n=33, duration median/p90=1.217/3.597 ms; heap before/after median=58968196/43429228 bytes.
+Detailed V8 GC phase spans (do not sum nested phases):
+- PID 242076 V8.GCDeoptMarkedAllocationSites: n=7, median/p90=0.035/0.049 ms.
+- PID 242076 V8.GCEvaluateOldSpaceLocalPretenuring: n=0, median/p90=n/a/n/a ms.
+- PID 242076 V8.GCHandleGCRequest: n=1, median/p90=8.536/8.536 ms.
+- PID 242076 V8.GCMarkCompactorMarkingSummary: n=0, median/p90=n/a/n/a ms.
+- PID 242076 V8.GCMarkCompactorSummary: n=0, median/p90=n/a/n/a ms.
+- PID 242076 V8.GCMarkTransitiveClosureFixpoint: n=20, median/p90=0.011/0.029 ms.
+- PID 242076 V8.GCPretenuringFeedback: n=0, median/p90=n/a/n/a ms.
+- PID 242076 V8.GCPretenuringSummary: n=0, median/p90=n/a/n/a ms.
+- PID 242076 V8.GCReachTransitiveClosureWithEmbedder: n=21, median/p90=0.005/0.016 ms.
+- PID 242076 V8.GCShouldWaitForTask: n=0, median/p90=n/a/n/a ms.
+- PID 242076 V8.GCSpeedSummary: n=0, median/p90=n/a/n/a ms.
+- PID 242076 V8.GCTraceGCNVP: n=0, median/p90=n/a/n/a ms.
+- PID 242076 V8.GCTryInitializeTaskTimeout: n=0, median/p90=n/a/n/a ms.
+- PID 242076 V8.GCUpdateAllocationLimits: n=0, median/p90=n/a/n/a ms.
+- PID 242076 V8.GC_BACKGROUND_FULL_ARRAY_BUFFER_SWEEP: n=1, median/p90=0.008/0.008 ms.
+- PID 242076 V8.GC_BACKGROUND_SAFEPOINT: n=2, median/p90=0.342/3.677 ms.
+- PID 242076 V8.GC_BACKGROUND_UNPARK: n=1, median/p90=0.681/0.681 ms.
+- PID 242076 V8.GC_CONSERVATIVE_STACK_SCANNING: n=1, median/p90=0.003/0.003 ms.
+- PID 242076 V8.GC_HEAP_DUMP_STATISTICS: n=34, median/p90=0.002/0.003 ms.
+- PID 242076 V8.GC_HEAP_EMBEDDER_TRACING_EPILOGUE: n=1, median/p90=0.485/0.485 ms.
+- PID 242076 V8.GC_HEAP_ENSURE_SWEEPING_COMPLETED: n=2, median/p90=0.006/0.024 ms.
+- PID 242076 V8.GC_HEAP_EPILOGUE: n=34, median/p90=0.005/0.006 ms.
+- PID 242076 V8.GC_HEAP_EPILOGUE_SAFEPOINT: n=34, median/p90=0.005/0.009 ms.
+- PID 242076 V8.GC_HEAP_EXTERNAL_EPILOGUE: n=34, median/p90=0.008/0.025 ms.
+- PID 242076 V8.GC_HEAP_EXTERNAL_PROLOGUE: n=34, median/p90=0.005/0.009 ms.
+- PID 242076 V8.GC_HEAP_EXTERNAL_SECOND_PASS_CALLBACKS: n=1, median/p90=0.01/0.01 ms.
+- PID 242076 V8.GC_HEAP_EXTERNAL_WEAK_GLOBAL_HANDLES: n=1, median/p90=0.023/0.023 ms.
+- PID 242076 V8.GC_HEAP_PROLOGUE: n=34, median/p90=0.003/0.004 ms.
+- PID 242076 V8.GC_HEAP_PROLOGUE_SAFEPOINT: n=34, median/p90=0.002/0.002 ms.
+- PID 242076 V8.GC_Heap_Stats: n=0, median/p90=n/a/n/a ms.
+- PID 242076 V8.GC_MARK_COMPACTOR: n=1, median/p90=8.228/8.228 ms.
+- PID 242076 V8.GC_MC_BACKGROUND_EVACUATE_COPY: n=3, median/p90=0.717/0.801 ms.
+- PID 242076 V8.GC_MC_BACKGROUND_EVACUATE_UPDATE_POINTERS: n=3, median/p90=0.132/0.144 ms.
+- PID 242076 V8.GC_MC_BACKGROUND_MARKING: n=32, median/p90=0.52/5.525 ms.
+- PID 242076 V8.GC_MC_BACKGROUND_SWEEPING: n=14, median/p90=0.185/1.114 ms.
+- PID 242076 V8.GC_MC_CLEAR: n=1, median/p90=0.695/0.695 ms.
+- PID 242076 V8.GC_MC_CLEAR_EXTERNAL_STRING_TABLE: n=1, median/p90=0.071/0.071 ms.
+- PID 242076 V8.GC_MC_CLEAR_FLUSHABLE_BYTECODE: n=1, median/p90=0.002/0.002 ms.
+- PID 242076 V8.GC_MC_CLEAR_FLUSHED_JS_FUNCTIONS: n=1, median/p90=0.003/0.003 ms.
+- PID 242076 V8.GC_MC_CLEAR_JOIN_JOB: n=1, median/p90=0.541/0.541 ms.
+- PID 242076 V8.GC_MC_CLEAR_JS_WEAK_REFERENCES: n=1, median/p90=0.002/0.002 ms.
+- PID 242076 V8.GC_MC_CLEAR_MAPS: n=1, median/p90=0.097/0.097 ms.
+- PID 242076 V8.GC_MC_CLEAR_STRING_TABLE: n=8, median/p90=0.121/0.136 ms.
+- PID 242076 V8.GC_MC_CLEAR_SWEEP_CODE_POINTER_TABLE: n=1, median/p90=0.018/0.018 ms.
+- PID 242076 V8.GC_MC_CLEAR_SWEEP_EXTERNAL_POINTER_TABLE: n=1, median/p90=0.053/0.053 ms.
+- PID 242076 V8.GC_MC_CLEAR_SWEEP_JS_DISPATCH_TABLE: n=1, median/p90=0.076/0.076 ms.
+- PID 242076 V8.GC_MC_CLEAR_SWEEP_TRUSTED_POINTER_TABLE: n=1, median/p90=0.055/0.055 ms.
+- PID 242076 V8.GC_MC_CLEAR_SWEEP_WASM_CODE_POINTER_TABLE: n=1, median/p90=0.002/0.002 ms.
+- PID 242076 V8.GC_MC_CLEAR_WEAK_COLLECTIONS: n=1, median/p90=0.02/0.02 ms.
+- PID 242076 V8.GC_MC_CLEAR_WEAK_GLOBAL_HANDLES: n=1, median/p90=0.097/0.097 ms.
+- PID 242076 V8.GC_MC_CLEAR_WEAK_LISTS: n=1, median/p90=0.016/0.016 ms.
+- PID 242076 V8.GC_MC_CLEAR_WEAK_REFERENCES_NON_TRIVIAL: n=1, median/p90=0.054/0.054 ms.
+- PID 242076 V8.GC_MC_CLEAR_WEAK_REFERENCES_TRIVIAL: n=1, median/p90=0.17/0.17 ms.
+- PID 242076 V8.GC_MC_CLEAR_WEAK_REFERENCES_TRUSTED: n=1, median/p90=0.002/0.002 ms.
+- PID 242076 V8.GC_MC_COMPLETE_SWEEPING: n=1, median/p90=0.007/0.007 ms.
+- PID 242076 V8.GC_MC_COMPLETE_SWEEP_ARRAY_BUFFERS: n=1, median/p90=0.008/0.008 ms.
+- PID 242076 V8.GC_MC_EPILOGUE: n=1, median/p90=0.003/0.003 ms.
+- PID 242076 V8.GC_MC_EVACUATE: n=2, median/p90=0.006/3.091 ms.
+- PID 242076 V8.GC_MC_EVACUATE_CLEAN_UP: n=1, median/p90=0.005/0.005 ms.
+- PID 242076 V8.GC_MC_EVACUATE_COPY: n=1, median/p90=0.901/0.901 ms.
+- PID 242076 V8.GC_MC_EVACUATE_COPY_PARALLEL: n=1, median/p90=0.531/0.531 ms.
+- PID 242076 V8.GC_MC_EVACUATE_EPILOGUE: n=1, median/p90=0.003/0.003 ms.
+- PID 242076 V8.GC_MC_EVACUATE_PROLOGUE: n=1, median/p90=0.033/0.033 ms.
+- PID 242076 V8.GC_MC_EVACUATE_REBALANCE: n=1, median/p90=0.003/0.003 ms.
+- PID 242076 V8.GC_MC_EVACUATE_UPDATE_POINTERS: n=1, median/p90=2.139/2.139 ms.
+- PID 242076 V8.GC_MC_EVACUATE_UPDATE_POINTERS_CLIENT_HEAPS: n=1, median/p90=0.004/0.004 ms.
+- PID 242076 V8.GC_MC_EVACUATE_UPDATE_POINTERS_PARALLEL: n=1, median/p90=0.156/0.156 ms.
+- PID 242076 V8.GC_MC_EVACUATE_UPDATE_POINTERS_POINTER_TABLES: n=1, median/p90=0.307/0.307 ms.
+- PID 242076 V8.GC_MC_EVACUATE_UPDATE_POINTERS_SLOTS_MAIN: n=1, median/p90=0.214/0.214 ms.
+- PID 242076 V8.GC_MC_EVACUATE_UPDATE_POINTERS_TO_NEW_ROOTS: n=1, median/p90=1.572/1.572 ms.
+- PID 242076 V8.GC_MC_EVACUATE_UPDATE_POINTERS_WEAK: n=1, median/p90=0.021/0.021 ms.
+- PID 242076 V8.GC_MC_FINISH: n=1, median/p90=0.219/0.219 ms.
+- PID 242076 V8.GC_MC_FINISH_SWEEP_ARRAY_BUFFERS: n=1, median/p90=0.009/0.009 ms.
+- PID 242076 V8.GC_MC_INCREMENTAL: n=18, median/p90=0.03/0.137 ms.
+- PID 242076 V8.GC_MC_INCREMENTAL_EMBEDDER_TRACING: n=18, median/p90=0.012/0.121 ms.
+- PID 242076 V8.GC_MC_INCREMENTAL_EXTERNAL_EPILOGUE: n=1, median/p90=0.011/0.011 ms.
+- PID 242076 V8.GC_MC_INCREMENTAL_EXTERNAL_PROLOGUE: n=1, median/p90=0.023/0.023 ms.
+- PID 242076 V8.GC_MC_INCREMENTAL_START: n=1, median/p90=0.328/0.328 ms.
+- PID 242076 V8.GC_MC_MARK: n=1, median/p90=1.001/1.001 ms.
+- PID 242076 V8.GC_MC_MARK_CLIENT_HEAPS: n=1, median/p90=0.002/0.002 ms.
+- PID 242076 V8.GC_MC_MARK_EMBEDDER_PROLOGUE: n=2, median/p90=0.004/0.029 ms.
+- PID 242076 V8.GC_MC_MARK_EMBEDDER_TRACING: n=21, median/p90=0.002/0.002 ms.
+- PID 242076 V8.GC_MC_MARK_FINISH_INCREMENTAL: n=1, median/p90=0.004/0.004 ms.
+- PID 242076 V8.GC_MC_MARK_FULL_CLOSURE_PARALLEL: n=1, median/p90=0.564/0.564 ms.
+- PID 242076 V8.GC_MC_MARK_FULL_CLOSURE_SERIAL: n=1, median/p90=0.217/0.217 ms.
+- PID 242076 V8.GC_MC_MARK_RETAIN_MAPS: n=1, median/p90=0.005/0.005 ms.
+- PID 242076 V8.GC_MC_MARK_ROOTS: n=3, median/p90=0.053/0.072 ms.
+- PID 242076 V8.GC_MC_MARK_WEAK_CLOSURE_EPHEMERON_LINEAR: n=1, median/p90=0.018/0.018 ms.
+- PID 242076 V8.GC_MC_MARK_WEAK_CLOSURE_EPHEMERON_MARKING: n=20, median/p90=0.008/0.02 ms.
+- PID 242076 V8.GC_MC_PROLOGUE: n=1, median/p90=0.013/0.013 ms.
+- PID 242076 V8.GC_MC_SWEEP: n=4, median/p90=0.006/0.031 ms.
+- PID 242076 V8.GC_MC_SWEEP_NEW_LO: n=1, median/p90=0.003/0.003 ms.
+- PID 242076 V8.GC_MC_SWEEP_START_JOBS: n=1, median/p90=0.011/0.011 ms.
+- PID 242076 V8.GC_SCAVENGER: n=33, median/p90=1.082/3.434 ms.
+- PID 242076 V8.GC_SCAVENGER_BACKGROUND_SCAVENGE_PARALLEL: n=121, median/p90=0.152/2.069 ms.
+- PID 242076 V8.GC_SCAVENGER_BACKGROUND_TRACED_HANDLES_COMPUTE_WEAKNESS_PARALLEL: n=14, median/p90=0.049/0.194 ms.
+- PID 242076 V8.GC_SCAVENGER_BACKGROUND_TRACED_HANDLES_RESET_PARALLEL: n=16, median/p90=0.078/0.21 ms.
+- PID 242076 V8.GC_SCAVENGER_FREE_REMEMBERED_SET: n=33, median/p90=0.018/0.082 ms.
+- PID 242076 V8.GC_SCAVENGER_RESIZE_NEW_SPACE: n=33, median/p90=0.002/0.004 ms.
+- PID 242076 V8.GC_SCAVENGER_SCAVENGE: n=33, median/p90=1.053/3.406 ms.
+- PID 242076 V8.GC_SCAVENGER_SCAVENGE_COLLECT_OLD_TO_NEW_PAGES: n=33, median/p90=0.016/0.029 ms.
+- PID 242076 V8.GC_SCAVENGER_SCAVENGE_FINALIZE: n=33, median/p90=0.031/0.061 ms.
+- PID 242076 V8.GC_SCAVENGER_SCAVENGE_PARALLEL: n=42, median/p90=0.073/2.051 ms.
+- PID 242076 V8.GC_SCAVENGER_SCAVENGE_PARALLEL_PHASE: n=33, median/p90=0.68/2.697 ms.
+- PID 242076 V8.GC_SCAVENGER_SCAVENGE_RESTORE_AND_QUARANTINE_PINNED: n=33, median/p90=0.006/0.016 ms.
+- PID 242076 V8.GC_SCAVENGER_SCAVENGE_ROOTS: n=33, median/p90=0.081/0.278 ms.
+- PID 242076 V8.GC_SCAVENGER_SCAVENGE_WEAK_GLOBAL_HANDLES_IDENTIFY: n=33, median/p90=0.019/0.182 ms.
+- PID 242076 V8.GC_SCAVENGER_SCAVENGE_WEAK_GLOBAL_HANDLES_PROCESS: n=33, median/p90=0.018/0.246 ms.
+- PID 242076 V8.GC_SCAVENGER_TRACED_HANDLES_COMPUTE_WEAKNESS_PARALLEL: n=16, median/p90=0.047/0.235 ms.
+- PID 242076 V8.GC_SCAVENGER_TRACED_HANDLES_RESET_PARALLEL: n=16, median/p90=0.041/0.223 ms.
+- PID 242076 V8.GC_TIME_TO_SAFEPOINT: n=35, median/p90=0.002/0.009 ms.
+
+### chromium / tree-expand-collapse (tree-expand-collapse-2026-12-27T04-04-31-525Z.json)
+
+Heap and DOM counters are kept process-scoped:
+- PID 242650: n=2218, JS heap median/p90=72073292/89275336 bytes, first-to-last delta=60679332 bytes, peak=97837220 bytes.
+- MajorGC PID 242650: n=1, duration median/p90=9.31/9.31 ms; heap before/after median=60907004/39430536 bytes.
+- MinorGC PID 242650: n=33, duration median/p90=1.206/3.284 ms; heap before/after median=58981540/43419104 bytes.
+Detailed V8 GC phase spans (do not sum nested phases):
+- PID 242650 V8.GCDeoptMarkedAllocationSites: n=7, median/p90=0.035/0.055 ms.
+- PID 242650 V8.GCEnsureMinimumRemainingAllocationLimit: n=0, median/p90=n/a/n/a ms.
+- PID 242650 V8.GCEvaluateOldSpaceLocalPretenuring: n=0, median/p90=n/a/n/a ms.
+- PID 242650 V8.GCHandleGCRequest: n=1, median/p90=9.366/9.366 ms.
+- PID 242650 V8.GCMarkCompactorMarkingSummary: n=0, median/p90=n/a/n/a ms.
+- PID 242650 V8.GCMarkCompactorSummary: n=0, median/p90=n/a/n/a ms.
+- PID 242650 V8.GCMarkTransitiveClosureFixpoint: n=20, median/p90=0.011/0.019 ms.
+- PID 242650 V8.GCPretenuringFeedback: n=0, median/p90=n/a/n/a ms.
+- PID 242650 V8.GCPretenuringSummary: n=0, median/p90=n/a/n/a ms.
+- PID 242650 V8.GCReachTransitiveClosureWithEmbedder: n=21, median/p90=0.005/0.006 ms.
+- PID 242650 V8.GCShouldWaitForTask: n=0, median/p90=n/a/n/a ms.
+- PID 242650 V8.GCSpeedSummary: n=0, median/p90=n/a/n/a ms.
+- PID 242650 V8.GCTraceGCNVP: n=0, median/p90=n/a/n/a ms.
+- PID 242650 V8.GCTryInitializeTaskTimeout: n=0, median/p90=n/a/n/a ms.
+- PID 242650 V8.GCUpdateAllocationLimits: n=0, median/p90=n/a/n/a ms.
+- PID 242650 V8.GC_BACKGROUND_FULL_ARRAY_BUFFER_SWEEP: n=1, median/p90=0.008/0.008 ms.
+- PID 242650 V8.GC_BACKGROUND_SAFEPOINT: n=2, median/p90=2.223/2.269 ms.
+- PID 242650 V8.GC_BACKGROUND_UNPARK: n=1, median/p90=1.257/1.257 ms.
+- PID 242650 V8.GC_CONSERVATIVE_STACK_SCANNING: n=1, median/p90=0.002/0.002 ms.
+- PID 242650 V8.GC_HEAP_DUMP_STATISTICS: n=34, median/p90=0.002/0.002 ms.
+- PID 242650 V8.GC_HEAP_EMBEDDER_TRACING_EPILOGUE: n=1, median/p90=0.584/0.584 ms.
+- PID 242650 V8.GC_HEAP_ENSURE_SWEEPING_COMPLETED: n=2, median/p90=0.008/0.084 ms.
+- PID 242650 V8.GC_HEAP_EPILOGUE: n=34, median/p90=0.005/0.006 ms.
+- PID 242650 V8.GC_HEAP_EPILOGUE_SAFEPOINT: n=34, median/p90=0.005/0.007 ms.
+- PID 242650 V8.GC_HEAP_EXTERNAL_EPILOGUE: n=34, median/p90=0.007/0.013 ms.
+- PID 242650 V8.GC_HEAP_EXTERNAL_PROLOGUE: n=34, median/p90=0.005/0.011 ms.
+- PID 242650 V8.GC_HEAP_EXTERNAL_SECOND_PASS_CALLBACKS: n=1, median/p90=0.01/0.01 ms.
+- PID 242650 V8.GC_HEAP_EXTERNAL_WEAK_GLOBAL_HANDLES: n=1, median/p90=0.015/0.015 ms.
+- PID 242650 V8.GC_HEAP_PROLOGUE: n=34, median/p90=0.003/0.004 ms.
+- PID 242650 V8.GC_HEAP_PROLOGUE_SAFEPOINT: n=34, median/p90=0.002/0.002 ms.
+- PID 242650 V8.GC_Heap_Stats: n=0, median/p90=n/a/n/a ms.
+- PID 242650 V8.GC_MARK_COMPACTOR: n=1, median/p90=8.993/8.993 ms.
+- PID 242650 V8.GC_MC_BACKGROUND_EVACUATE_COPY: n=3, median/p90=0.845/0.901 ms.
+- PID 242650 V8.GC_MC_BACKGROUND_EVACUATE_UPDATE_POINTERS: n=3, median/p90=0.162/0.173 ms.
+- PID 242650 V8.GC_MC_BACKGROUND_MARKING: n=30, median/p90=0.398/3.676 ms.
+- PID 242650 V8.GC_MC_BACKGROUND_SWEEPING: n=13, median/p90=0.109/1.364 ms.
+- PID 242650 V8.GC_MC_CLEAR: n=1, median/p90=0.926/0.926 ms.
+- PID 242650 V8.GC_MC_CLEAR_EXTERNAL_STRING_TABLE: n=1, median/p90=0.085/0.085 ms.
+- PID 242650 V8.GC_MC_CLEAR_FLUSHABLE_BYTECODE: n=1, median/p90=0.003/0.003 ms.
+- PID 242650 V8.GC_MC_CLEAR_FLUSHED_JS_FUNCTIONS: n=1, median/p90=0.002/0.002 ms.
+- PID 242650 V8.GC_MC_CLEAR_JOIN_JOB: n=1, median/p90=0.771/0.771 ms.
+- PID 242650 V8.GC_MC_CLEAR_JS_WEAK_REFERENCES: n=1, median/p90=0.003/0.003 ms.
+- PID 242650 V8.GC_MC_CLEAR_MAPS: n=1, median/p90=0.105/0.105 ms.
+- PID 242650 V8.GC_MC_CLEAR_STRING_TABLE: n=8, median/p90=0.124/0.257 ms.
+- PID 242650 V8.GC_MC_CLEAR_SWEEP_CODE_POINTER_TABLE: n=1, median/p90=0.02/0.02 ms.
+- PID 242650 V8.GC_MC_CLEAR_SWEEP_EXTERNAL_POINTER_TABLE: n=1, median/p90=0.055/0.055 ms.
+- PID 242650 V8.GC_MC_CLEAR_SWEEP_JS_DISPATCH_TABLE: n=1, median/p90=0.081/0.081 ms.
+- PID 242650 V8.GC_MC_CLEAR_SWEEP_TRUSTED_POINTER_TABLE: n=1, median/p90=0.064/0.064 ms.
+- PID 242650 V8.GC_MC_CLEAR_SWEEP_WASM_CODE_POINTER_TABLE: n=1, median/p90=0.003/0.003 ms.
+- PID 242650 V8.GC_MC_CLEAR_WEAK_COLLECTIONS: n=1, median/p90=0.022/0.022 ms.
+- PID 242650 V8.GC_MC_CLEAR_WEAK_GLOBAL_HANDLES: n=1, median/p90=0.092/0.092 ms.
+- PID 242650 V8.GC_MC_CLEAR_WEAK_LISTS: n=1, median/p90=0.019/0.019 ms.
+- PID 242650 V8.GC_MC_CLEAR_WEAK_REFERENCES_NON_TRIVIAL: n=1, median/p90=0.078/0.078 ms.
+- PID 242650 V8.GC_MC_CLEAR_WEAK_REFERENCES_TRIVIAL: n=1, median/p90=0.225/0.225 ms.
+- PID 242650 V8.GC_MC_CLEAR_WEAK_REFERENCES_TRUSTED: n=1, median/p90=0.003/0.003 ms.
+- PID 242650 V8.GC_MC_COMPLETE_SWEEPING: n=1, median/p90=0.008/0.008 ms.
+- PID 242650 V8.GC_MC_COMPLETE_SWEEP_ARRAY_BUFFERS: n=1, median/p90=0.008/0.008 ms.
+- PID 242650 V8.GC_MC_EPILOGUE: n=1, median/p90=0.003/0.003 ms.
+- PID 242650 V8.GC_MC_EVACUATE: n=2, median/p90=0.006/3.259 ms.
+- PID 242650 V8.GC_MC_EVACUATE_CLEAN_UP: n=1, median/p90=0.005/0.005 ms.
+- PID 242650 V8.GC_MC_EVACUATE_COPY: n=1, median/p90=0.996/0.996 ms.
+- PID 242650 V8.GC_MC_EVACUATE_COPY_PARALLEL: n=1, median/p90=0.77/0.77 ms.
+- PID 242650 V8.GC_MC_EVACUATE_EPILOGUE: n=1, median/p90=0.038/0.038 ms.
+- PID 242650 V8.GC_MC_EVACUATE_PROLOGUE: n=1, median/p90=0.021/0.021 ms.
+- PID 242650 V8.GC_MC_EVACUATE_REBALANCE: n=1, median/p90=0.003/0.003 ms.
+- PID 242650 V8.GC_MC_EVACUATE_UPDATE_POINTERS: n=1, median/p90=2.187/2.187 ms.
+- PID 242650 V8.GC_MC_EVACUATE_UPDATE_POINTERS_CLIENT_HEAPS: n=1, median/p90=0.005/0.005 ms.
+- PID 242650 V8.GC_MC_EVACUATE_UPDATE_POINTERS_PARALLEL: n=1, median/p90=0.275/0.275 ms.
+- PID 242650 V8.GC_MC_EVACUATE_UPDATE_POINTERS_POINTER_TABLES: n=1, median/p90=0.339/0.339 ms.
+- PID 242650 V8.GC_MC_EVACUATE_UPDATE_POINTERS_SLOTS_MAIN: n=1, median/p90=0.326/0.326 ms.
+- PID 242650 V8.GC_MC_EVACUATE_UPDATE_POINTERS_TO_NEW_ROOTS: n=1, median/p90=1.477/1.477 ms.
+- PID 242650 V8.GC_MC_EVACUATE_UPDATE_POINTERS_WEAK: n=1, median/p90=0.023/0.023 ms.
+- PID 242650 V8.GC_MC_FINISH: n=1, median/p90=0.289/0.289 ms.
+- PID 242650 V8.GC_MC_FINISH_SWEEP_ARRAY_BUFFERS: n=1, median/p90=0.037/0.037 ms.
+- PID 242650 V8.GC_MC_INCREMENTAL: n=19, median/p90=0.036/0.291 ms.
+- PID 242650 V8.GC_MC_INCREMENTAL_EMBEDDER_TRACING: n=19, median/p90=0.015/0.278 ms.
+- PID 242650 V8.GC_MC_INCREMENTAL_EXTERNAL_EPILOGUE: n=1, median/p90=0.011/0.011 ms.
+- PID 242650 V8.GC_MC_INCREMENTAL_EXTERNAL_PROLOGUE: n=1, median/p90=0.014/0.014 ms.
+- PID 242650 V8.GC_MC_INCREMENTAL_START: n=1, median/p90=0.339/0.339 ms.
+- PID 242650 V8.GC_MC_MARK: n=1, median/p90=1.16/1.16 ms.
+- PID 242650 V8.GC_MC_MARK_CLIENT_HEAPS: n=1, median/p90=0.003/0.003 ms.
+- PID 242650 V8.GC_MC_MARK_EMBEDDER_PROLOGUE: n=2, median/p90=0.003/0.042 ms.
+- PID 242650 V8.GC_MC_MARK_EMBEDDER_TRACING: n=21, median/p90=0.002/0.002 ms.
+- PID 242650 V8.GC_MC_MARK_FINISH_INCREMENTAL: n=1, median/p90=0.005/0.005 ms.
+- PID 242650 V8.GC_MC_MARK_FULL_CLOSURE_PARALLEL: n=1, median/p90=0.768/0.768 ms.
+- PID 242650 V8.GC_MC_MARK_FULL_CLOSURE_SERIAL: n=1, median/p90=0.153/0.153 ms.
+- PID 242650 V8.GC_MC_MARK_RETAIN_MAPS: n=1, median/p90=0.007/0.007 ms.
+- PID 242650 V8.GC_MC_MARK_ROOTS: n=3, median/p90=0.055/0.09 ms.
+- PID 242650 V8.GC_MC_MARK_WEAK_CLOSURE_EPHEMERON_LINEAR: n=1, median/p90=0.013/0.013 ms.
+- PID 242650 V8.GC_MC_MARK_WEAK_CLOSURE_EPHEMERON_MARKING: n=20, median/p90=0.008/0.015 ms.
+- PID 242650 V8.GC_MC_PROLOGUE: n=1, median/p90=0.013/0.013 ms.
+- PID 242650 V8.GC_MC_SWEEP: n=5, median/p90=0.026/0.073 ms.
+- PID 242650 V8.GC_MC_SWEEP_NEW_LO: n=1, median/p90=0.002/0.002 ms.
+- PID 242650 V8.GC_MC_SWEEP_START_JOBS: n=1, median/p90=0.018/0.018 ms.
+- PID 242650 V8.GC_SCAVENGER: n=33, median/p90=1.024/3.165 ms.
+- PID 242650 V8.GC_SCAVENGER_BACKGROUND_SCAVENGE_PARALLEL: n=103, median/p90=0.175/1.772 ms.
+- PID 242650 V8.GC_SCAVENGER_BACKGROUND_TRACED_HANDLES_COMPUTE_WEAKNESS_PARALLEL: n=10, median/p90=0.035/0.102 ms.
+- PID 242650 V8.GC_SCAVENGER_BACKGROUND_TRACED_HANDLES_RESET_PARALLEL: n=17, median/p90=0.123/0.227 ms.
+- PID 242650 V8.GC_SCAVENGER_FREE_REMEMBERED_SET: n=33, median/p90=0.016/0.07 ms.
+- PID 242650 V8.GC_SCAVENGER_RESIZE_NEW_SPACE: n=33, median/p90=0.002/0.004 ms.
+- PID 242650 V8.GC_SCAVENGER_SCAVENGE: n=33, median/p90=0.989/3.097 ms.
+- PID 242650 V8.GC_SCAVENGER_SCAVENGE_COLLECT_OLD_TO_NEW_PAGES: n=33, median/p90=0.017/0.029 ms.
+- PID 242650 V8.GC_SCAVENGER_SCAVENGE_FINALIZE: n=33, median/p90=0.031/0.058 ms.
+- PID 242650 V8.GC_SCAVENGER_SCAVENGE_PARALLEL: n=46, median/p90=0.094/1.523 ms.
+- PID 242650 V8.GC_SCAVENGER_SCAVENGE_PARALLEL_PHASE: n=33, median/p90=0.899/2.382 ms.
+- PID 242650 V8.GC_SCAVENGER_SCAVENGE_RESTORE_AND_QUARANTINE_PINNED: n=33, median/p90=0.006/0.015 ms.
+- PID 242650 V8.GC_SCAVENGER_SCAVENGE_ROOTS: n=33, median/p90=0.082/0.242 ms.
+- PID 242650 V8.GC_SCAVENGER_SCAVENGE_WEAK_GLOBAL_HANDLES_IDENTIFY: n=33, median/p90=0.017/0.195 ms.
+- PID 242650 V8.GC_SCAVENGER_SCAVENGE_WEAK_GLOBAL_HANDLES_PROCESS: n=33, median/p90=0.017/0.23 ms.
+- PID 242650 V8.GC_SCAVENGER_TRACED_HANDLES_COMPUTE_WEAKNESS_PARALLEL: n=16, median/p90=0.043/0.187 ms.
+- PID 242650 V8.GC_SCAVENGER_TRACED_HANDLES_RESET_PARALLEL: n=16, median/p90=0.044/0.244 ms.
+- PID 242650 V8.GC_TIME_TO_SAFEPOINT: n=35, median/p90=0.002/0.003 ms.
+
+### chromium / tree-expand-collapse (tree-expand-collapse-2026-12-27T04-04-47-099Z.json)
+
+Heap and DOM counters are kept process-scoped:
+- PID 242695: n=2218, JS heap median/p90=72141208/89321680 bytes, first-to-last delta=60785844 bytes, peak=97906892 bytes.
+- MajorGC PID 242695: n=1, duration median/p90=9.806/9.806 ms; heap before/after median=61430812/39556516 bytes.
+- MinorGC PID 242695: n=33, duration median/p90=1.291/3.147 ms; heap before/after median=59064544/43403096 bytes.
+Detailed V8 GC phase spans (do not sum nested phases):
+- PID 242695 V8.GCDeoptMarkedAllocationSites: n=7, median/p90=0.04/0.05 ms.
+- PID 242695 V8.GCEnsureMinimumRemainingAllocationLimit: n=0, median/p90=n/a/n/a ms.
+- PID 242695 V8.GCEvaluateOldSpaceLocalPretenuring: n=0, median/p90=n/a/n/a ms.
+- PID 242695 V8.GCHandleGCRequest: n=1, median/p90=9.861/9.861 ms.
+- PID 242695 V8.GCMarkCompactorMarkingSummary: n=0, median/p90=n/a/n/a ms.
+- PID 242695 V8.GCMarkCompactorSummary: n=0, median/p90=n/a/n/a ms.
+- PID 242695 V8.GCMarkTransitiveClosureFixpoint: n=20, median/p90=0.011/0.031 ms.
+- PID 242695 V8.GCPretenuringFeedback: n=0, median/p90=n/a/n/a ms.
+- PID 242695 V8.GCPretenuringSummary: n=0, median/p90=n/a/n/a ms.
+- PID 242695 V8.GCReachTransitiveClosureWithEmbedder: n=21, median/p90=0.005/0.025 ms.
+- PID 242695 V8.GCShouldWaitForTask: n=0, median/p90=n/a/n/a ms.
+- PID 242695 V8.GCSpeedSummary: n=0, median/p90=n/a/n/a ms.
+- PID 242695 V8.GCTraceGCNVP: n=0, median/p90=n/a/n/a ms.
+- PID 242695 V8.GCTryInitializeTaskTimeout: n=0, median/p90=n/a/n/a ms.
+- PID 242695 V8.GCUpdateAllocationLimits: n=0, median/p90=n/a/n/a ms.
+- PID 242695 V8.GC_BACKGROUND_FULL_ARRAY_BUFFER_SWEEP: n=1, median/p90=0.008/0.008 ms.
+- PID 242695 V8.GC_BACKGROUND_SAFEPOINT: n=1, median/p90=1.182/1.182 ms.
+- PID 242695 V8.GC_BACKGROUND_UNPARK: n=5, median/p90=1.521/1.917 ms.
+- PID 242695 V8.GC_CONSERVATIVE_STACK_SCANNING: n=1, median/p90=0.002/0.002 ms.
+- PID 242695 V8.GC_HEAP_DUMP_STATISTICS: n=34, median/p90=0.002/0.003 ms.
+- PID 242695 V8.GC_HEAP_EMBEDDER_TRACING_EPILOGUE: n=1, median/p90=0.595/0.595 ms.
+- PID 242695 V8.GC_HEAP_ENSURE_SWEEPING_COMPLETED: n=2, median/p90=0.007/0.029 ms.
+- PID 242695 V8.GC_HEAP_EPILOGUE: n=34, median/p90=0.005/0.006 ms.
+- PID 242695 V8.GC_HEAP_EPILOGUE_SAFEPOINT: n=34, median/p90=0.005/0.007 ms.
+- PID 242695 V8.GC_HEAP_EXTERNAL_EPILOGUE: n=34, median/p90=0.007/0.009 ms.
+- PID 242695 V8.GC_HEAP_EXTERNAL_PROLOGUE: n=34, median/p90=0.005/0.008 ms.
+- PID 242695 V8.GC_HEAP_EXTERNAL_SECOND_PASS_CALLBACKS: n=1, median/p90=0.012/0.012 ms.
+- PID 242695 V8.GC_HEAP_EXTERNAL_WEAK_GLOBAL_HANDLES: n=1, median/p90=0.014/0.014 ms.
+- PID 242695 V8.GC_HEAP_PROLOGUE: n=34, median/p90=0.003/0.004 ms.
+- PID 242695 V8.GC_HEAP_PROLOGUE_SAFEPOINT: n=34, median/p90=0.002/0.002 ms.
+- PID 242695 V8.GC_Heap_Stats: n=0, median/p90=n/a/n/a ms.
+- PID 242695 V8.GC_MARK_COMPACTOR: n=1, median/p90=9.477/9.477 ms.
+- PID 242695 V8.GC_MC_BACKGROUND_EVACUATE_COPY: n=3, median/p90=0.936/1.133 ms.
+- PID 242695 V8.GC_MC_BACKGROUND_EVACUATE_UPDATE_POINTERS: n=3, median/p90=0.123/0.141 ms.
+- PID 242695 V8.GC_MC_BACKGROUND_MARKING: n=30, median/p90=0.775/3.204 ms.
+- PID 242695 V8.GC_MC_BACKGROUND_SWEEPING: n=17, median/p90=0.076/1.269 ms.
+- PID 242695 V8.GC_MC_CLEAR: n=1, median/p90=0.857/0.857 ms.
+- PID 242695 V8.GC_MC_CLEAR_EXTERNAL_STRING_TABLE: n=1, median/p90=0.085/0.085 ms.
+- PID 242695 V8.GC_MC_CLEAR_FLUSHABLE_BYTECODE: n=1, median/p90=0.002/0.002 ms.
+- PID 242695 V8.GC_MC_CLEAR_FLUSHED_JS_FUNCTIONS: n=1, median/p90=0.003/0.003 ms.
+- PID 242695 V8.GC_MC_CLEAR_JOIN_JOB: n=1, median/p90=0.702/0.702 ms.
+- PID 242695 V8.GC_MC_CLEAR_JS_WEAK_REFERENCES: n=1, median/p90=0.002/0.002 ms.
+- PID 242695 V8.GC_MC_CLEAR_MAPS: n=1, median/p90=0.101/0.101 ms.
+- PID 242695 V8.GC_MC_CLEAR_STRING_TABLE: n=8, median/p90=0.134/0.217 ms.
+- PID 242695 V8.GC_MC_CLEAR_SWEEP_CODE_POINTER_TABLE: n=1, median/p90=0.041/0.041 ms.
+- PID 242695 V8.GC_MC_CLEAR_SWEEP_EXTERNAL_POINTER_TABLE: n=1, median/p90=0.048/0.048 ms.
+- PID 242695 V8.GC_MC_CLEAR_SWEEP_JS_DISPATCH_TABLE: n=1, median/p90=0.085/0.085 ms.
+- PID 242695 V8.GC_MC_CLEAR_SWEEP_TRUSTED_POINTER_TABLE: n=1, median/p90=0.045/0.045 ms.
+- PID 242695 V8.GC_MC_CLEAR_SWEEP_WASM_CODE_POINTER_TABLE: n=1, median/p90=0.002/0.002 ms.
+- PID 242695 V8.GC_MC_CLEAR_WEAK_COLLECTIONS: n=1, median/p90=0.045/0.045 ms.
+- PID 242695 V8.GC_MC_CLEAR_WEAK_GLOBAL_HANDLES: n=1, median/p90=0.093/0.093 ms.
+- PID 242695 V8.GC_MC_CLEAR_WEAK_LISTS: n=1, median/p90=0.018/0.018 ms.
+- PID 242695 V8.GC_MC_CLEAR_WEAK_REFERENCES_NON_TRIVIAL: n=1, median/p90=0.07/0.07 ms.
+- PID 242695 V8.GC_MC_CLEAR_WEAK_REFERENCES_TRIVIAL: n=1, median/p90=0.201/0.201 ms.
+- PID 242695 V8.GC_MC_CLEAR_WEAK_REFERENCES_TRUSTED: n=1, median/p90=0.003/0.003 ms.
+- PID 242695 V8.GC_MC_COMPLETE_SWEEPING: n=1, median/p90=0.008/0.008 ms.
+- PID 242695 V8.GC_MC_COMPLETE_SWEEP_ARRAY_BUFFERS: n=1, median/p90=0.008/0.008 ms.
+- PID 242695 V8.GC_MC_EPILOGUE: n=1, median/p90=0.003/0.003 ms.
+- PID 242695 V8.GC_MC_EVACUATE: n=2, median/p90=0.005/3.426 ms.
+- PID 242695 V8.GC_MC_EVACUATE_CLEAN_UP: n=1, median/p90=0.004/0.004 ms.
+- PID 242695 V8.GC_MC_EVACUATE_COPY: n=1, median/p90=1.235/1.235 ms.
+- PID 242695 V8.GC_MC_EVACUATE_COPY_PARALLEL: n=1, median/p90=0.646/0.646 ms.
+- PID 242695 V8.GC_MC_EVACUATE_EPILOGUE: n=1, median/p90=0.036/0.036 ms.
+- PID 242695 V8.GC_MC_EVACUATE_PROLOGUE: n=1, median/p90=0.022/0.022 ms.
+- PID 242695 V8.GC_MC_EVACUATE_REBALANCE: n=1, median/p90=0.003/0.003 ms.
+- PID 242695 V8.GC_MC_EVACUATE_UPDATE_POINTERS: n=1, median/p90=2.117/2.117 ms.
+- PID 242695 V8.GC_MC_EVACUATE_UPDATE_POINTERS_CLIENT_HEAPS: n=1, median/p90=0.004/0.004 ms.
+- PID 242695 V8.GC_MC_EVACUATE_UPDATE_POINTERS_PARALLEL: n=1, median/p90=0.145/0.145 ms.
+- PID 242695 V8.GC_MC_EVACUATE_UPDATE_POINTERS_POINTER_TABLES: n=1, median/p90=0.346/0.346 ms.
+- PID 242695 V8.GC_MC_EVACUATE_UPDATE_POINTERS_SLOTS_MAIN: n=1, median/p90=0.234/0.234 ms.
+- PID 242695 V8.GC_MC_EVACUATE_UPDATE_POINTERS_TO_NEW_ROOTS: n=1, median/p90=1.487/1.487 ms.
+- PID 242695 V8.GC_MC_EVACUATE_UPDATE_POINTERS_WEAK: n=1, median/p90=0.021/0.021 ms.
+- PID 242695 V8.GC_MC_FINISH: n=1, median/p90=0.268/0.268 ms.
+- PID 242695 V8.GC_MC_FINISH_SWEEP_ARRAY_BUFFERS: n=1, median/p90=0.01/0.01 ms.
+- PID 242695 V8.GC_MC_INCREMENTAL: n=19, median/p90=0.022/0.129 ms.
+- PID 242695 V8.GC_MC_INCREMENTAL_EMBEDDER_TRACING: n=19, median/p90=0.01/0.115 ms.
+- PID 242695 V8.GC_MC_INCREMENTAL_EXTERNAL_EPILOGUE: n=1, median/p90=0.012/0.012 ms.
+- PID 242695 V8.GC_MC_INCREMENTAL_EXTERNAL_PROLOGUE: n=1, median/p90=0.014/0.014 ms.
+- PID 242695 V8.GC_MC_INCREMENTAL_START: n=1, median/p90=0.368/0.368 ms.
+- PID 242695 V8.GC_MC_MARK: n=1, median/p90=1.421/1.421 ms.
+- PID 242695 V8.GC_MC_MARK_CLIENT_HEAPS: n=1, median/p90=0.003/0.003 ms.
+- PID 242695 V8.GC_MC_MARK_EMBEDDER_PROLOGUE: n=2, median/p90=0.004/0.035 ms.
+- PID 242695 V8.GC_MC_MARK_EMBEDDER_TRACING: n=21, median/p90=0.002/0.002 ms.
+- PID 242695 V8.GC_MC_MARK_FINISH_INCREMENTAL: n=1, median/p90=0.004/0.004 ms.
+- PID 242695 V8.GC_MC_MARK_FULL_CLOSURE_PARALLEL: n=1, median/p90=0.932/0.932 ms.
+- PID 242695 V8.GC_MC_MARK_FULL_CLOSURE_SERIAL: n=1, median/p90=0.183/0.183 ms.
+- PID 242695 V8.GC_MC_MARK_RETAIN_MAPS: n=1, median/p90=0.008/0.008 ms.
+- PID 242695 V8.GC_MC_MARK_ROOTS: n=3, median/p90=0.061/0.087 ms.
+- PID 242695 V8.GC_MC_MARK_WEAK_CLOSURE_EPHEMERON_LINEAR: n=1, median/p90=0.013/0.013 ms.
+- PID 242695 V8.GC_MC_MARK_WEAK_CLOSURE_EPHEMERON_MARKING: n=20, median/p90=0.008/0.028 ms.
+- PID 242695 V8.GC_MC_PROLOGUE: n=1, median/p90=0.014/0.014 ms.
+- PID 242695 V8.GC_MC_SWEEP: n=5, median/p90=0.026/0.058 ms.
+- PID 242695 V8.GC_MC_SWEEP_NEW_LO: n=1, median/p90=0.002/0.002 ms.
+- PID 242695 V8.GC_MC_SWEEP_START_JOBS: n=1, median/p90=0.018/0.018 ms.
+- PID 242695 V8.GC_SCAVENGER: n=33, median/p90=1.135/2.999 ms.
+- PID 242695 V8.GC_SCAVENGER_BACKGROUND_SCAVENGE_PARALLEL: n=109, median/p90=0.16/1.878 ms.
+- PID 242695 V8.GC_SCAVENGER_BACKGROUND_TRACED_HANDLES_COMPUTE_WEAKNESS_PARALLEL: n=9, median/p90=0.057/0.118 ms.
+- PID 242695 V8.GC_SCAVENGER_BACKGROUND_TRACED_HANDLES_RESET_PARALLEL: n=15, median/p90=0.12/0.199 ms.
+- PID 242695 V8.GC_SCAVENGER_FREE_REMEMBERED_SET: n=33, median/p90=0.018/0.067 ms.
+- PID 242695 V8.GC_SCAVENGER_RESIZE_NEW_SPACE: n=33, median/p90=0.002/0.003 ms.
+- PID 242695 V8.GC_SCAVENGER_SCAVENGE: n=33, median/p90=1.102/2.958 ms.
+- PID 242695 V8.GC_SCAVENGER_SCAVENGE_COLLECT_OLD_TO_NEW_PAGES: n=33, median/p90=0.02/0.027 ms.
+- PID 242695 V8.GC_SCAVENGER_SCAVENGE_FINALIZE: n=33, median/p90=0.031/0.061 ms.
+- PID 242695 V8.GC_SCAVENGER_SCAVENGE_PARALLEL: n=40, median/p90=0.096/2.248 ms.
+- PID 242695 V8.GC_SCAVENGER_SCAVENGE_PARALLEL_PHASE: n=33, median/p90=1.01/2.602 ms.
+- PID 242695 V8.GC_SCAVENGER_SCAVENGE_RESTORE_AND_QUARANTINE_PINNED: n=33, median/p90=0.006/0.015 ms.
+- PID 242695 V8.GC_SCAVENGER_SCAVENGE_ROOTS: n=33, median/p90=0.077/0.272 ms.
+- PID 242695 V8.GC_SCAVENGER_SCAVENGE_WEAK_GLOBAL_HANDLES_IDENTIFY: n=33, median/p90=0.023/0.16 ms.
+- PID 242695 V8.GC_SCAVENGER_SCAVENGE_WEAK_GLOBAL_HANDLES_PROCESS: n=33, median/p90=0.017/0.224 ms.
+- PID 242695 V8.GC_SCAVENGER_TRACED_HANDLES_COMPUTE_WEAKNESS_PARALLEL: n=16, median/p90=0.059/0.211 ms.
+- PID 242695 V8.GC_SCAVENGER_TRACED_HANDLES_RESET_PARALLEL: n=16, median/p90=0.04/0.219 ms.
+- PID 242695 V8.GC_TIME_TO_SAFEPOINT: n=35, median/p90=0.002/0.004 ms.
+
+### chromium / tree-expand-collapse (tree-expand-collapse-2026-12-27T04-05-32-228Z.json)
+
+Heap and DOM counters are kept process-scoped:
+- PID 243260: n=2218, JS heap median/p90=72766100/91767284 bytes, first-to-last delta=40038824 bytes, peak=100520792 bytes.
+- MajorGC PID 243260: n=1, duration median/p90=11.738/11.738 ms; heap before/after median=63756372/41575632 bytes.
+- MinorGC PID 243260: n=33, duration median/p90=1.619/3.766 ms; heap before/after median=60005700/43395772 bytes.
+Detailed V8 GC phase spans (do not sum nested phases):
+- PID 243260 V8.GCDeoptMarkedAllocationSites: n=8, median/p90=0.033/0.048 ms.
+- PID 243260 V8.GCEnsureMinimumRemainingAllocationLimit: n=0, median/p90=n/a/n/a ms.
+- PID 243260 V8.GCEvaluateOldSpaceLocalPretenuring: n=0, median/p90=n/a/n/a ms.
+- PID 243260 V8.GCHandleGCRequest: n=1, median/p90=11.791/11.791 ms.
+- PID 243260 V8.GCMarkCompactorMarkingSummary: n=0, median/p90=n/a/n/a ms.
+- PID 243260 V8.GCMarkCompactorSummary: n=0, median/p90=n/a/n/a ms.
+- PID 243260 V8.GCMarkTransitiveClosureFixpoint: n=20, median/p90=0.011/0.022 ms.
+- PID 243260 V8.GCPretenuringFeedback: n=0, median/p90=n/a/n/a ms.
+- PID 243260 V8.GCPretenuringSummary: n=0, median/p90=n/a/n/a ms.
+- PID 243260 V8.GCReachTransitiveClosureWithEmbedder: n=21, median/p90=0.005/0.012 ms.
+- PID 243260 V8.GCShouldWaitForTask: n=0, median/p90=n/a/n/a ms.
+- PID 243260 V8.GCSpeedSummary: n=0, median/p90=n/a/n/a ms.
+- PID 243260 V8.GCTraceGCNVP: n=0, median/p90=n/a/n/a ms.
+- PID 243260 V8.GCTryInitializeTaskTimeout: n=0, median/p90=n/a/n/a ms.
+- PID 243260 V8.GCUpdateAllocationLimits: n=0, median/p90=n/a/n/a ms.
+- PID 243260 V8.GC_BACKGROUND_FULL_ARRAY_BUFFER_SWEEP: n=1, median/p90=0.008/0.008 ms.
+- PID 243260 V8.GC_BACKGROUND_SAFEPOINT: n=5, median/p90=1.324/3.388 ms.
+- PID 243260 V8.GC_BACKGROUND_UNPARK: n=5, median/p90=3.051/5.648 ms.
+- PID 243260 V8.GC_CONSERVATIVE_STACK_SCANNING: n=1, median/p90=0.003/0.003 ms.
+- PID 243260 V8.GC_HEAP_DUMP_STATISTICS: n=34, median/p90=0.002/0.003 ms.
+- PID 243260 V8.GC_HEAP_EMBEDDER_TRACING_EPILOGUE: n=1, median/p90=0.509/0.509 ms.
+- PID 243260 V8.GC_HEAP_ENSURE_SWEEPING_COMPLETED: n=2, median/p90=0.007/0.696 ms.
+- PID 243260 V8.GC_HEAP_EPILOGUE: n=34, median/p90=0.005/0.01 ms.
+- PID 243260 V8.GC_HEAP_EPILOGUE_SAFEPOINT: n=34, median/p90=0.006/0.009 ms.
+- PID 243260 V8.GC_HEAP_EXTERNAL_EPILOGUE: n=34, median/p90=0.008/0.018 ms.
+- PID 243260 V8.GC_HEAP_EXTERNAL_PROLOGUE: n=34, median/p90=0.006/0.012 ms.
+- PID 243260 V8.GC_HEAP_EXTERNAL_SECOND_PASS_CALLBACKS: n=1, median/p90=0.008/0.008 ms.
+- PID 243260 V8.GC_HEAP_EXTERNAL_WEAK_GLOBAL_HANDLES: n=1, median/p90=0.015/0.015 ms.
+- PID 243260 V8.GC_HEAP_PROLOGUE: n=34, median/p90=0.003/0.005 ms.
+- PID 243260 V8.GC_HEAP_PROLOGUE_SAFEPOINT: n=34, median/p90=0.002/0.003 ms.
+- PID 243260 V8.GC_Heap_Stats: n=0, median/p90=n/a/n/a ms.
+- PID 243260 V8.GC_MARK_COMPACTOR: n=1, median/p90=11.468/11.468 ms.
+- PID 243260 V8.GC_MC_BACKGROUND_EVACUATE_COPY: n=2, median/p90=2.021/2.189 ms.
+- PID 243260 V8.GC_MC_BACKGROUND_EVACUATE_UPDATE_POINTERS: n=3, median/p90=0.377/0.382 ms.
+- PID 243260 V8.GC_MC_BACKGROUND_MARKING: n=23, median/p90=0.324/10.752 ms.
+- PID 243260 V8.GC_MC_BACKGROUND_SWEEPING: n=9, median/p90=0.058/5.595 ms.
+- PID 243260 V8.GC_MC_CLEAR: n=1, median/p90=0.947/0.947 ms.
+- PID 243260 V8.GC_MC_CLEAR_EXTERNAL_STRING_TABLE: n=1, median/p90=0.077/0.077 ms.
+- PID 243260 V8.GC_MC_CLEAR_FLUSHABLE_BYTECODE: n=1, median/p90=0.003/0.003 ms.
+- PID 243260 V8.GC_MC_CLEAR_FLUSHED_JS_FUNCTIONS: n=1, median/p90=0.003/0.003 ms.
+- PID 243260 V8.GC_MC_CLEAR_JOIN_JOB: n=1, median/p90=0.778/0.778 ms.
+- PID 243260 V8.GC_MC_CLEAR_JS_WEAK_REFERENCES: n=1, median/p90=0.011/0.011 ms.
+- PID 243260 V8.GC_MC_CLEAR_MAPS: n=1, median/p90=0.103/0.103 ms.
+- PID 243260 V8.GC_MC_CLEAR_STRING_TABLE: n=8, median/p90=0.126/0.144 ms.
+- PID 243260 V8.GC_MC_CLEAR_SWEEP_CODE_POINTER_TABLE: n=1, median/p90=0.023/0.023 ms.
+- PID 243260 V8.GC_MC_CLEAR_SWEEP_EXTERNAL_POINTER_TABLE: n=1, median/p90=0.047/0.047 ms.
+- PID 243260 V8.GC_MC_CLEAR_SWEEP_JS_DISPATCH_TABLE: n=1, median/p90=0.075/0.075 ms.
+- PID 243260 V8.GC_MC_CLEAR_SWEEP_TRUSTED_POINTER_TABLE: n=1, median/p90=0.053/0.053 ms.
+- PID 243260 V8.GC_MC_CLEAR_SWEEP_WASM_CODE_POINTER_TABLE: n=1, median/p90=0.004/0.004 ms.
+- PID 243260 V8.GC_MC_CLEAR_WEAK_COLLECTIONS: n=1, median/p90=0.02/0.02 ms.
+- PID 243260 V8.GC_MC_CLEAR_WEAK_GLOBAL_HANDLES: n=1, median/p90=0.094/0.094 ms.
+- PID 243260 V8.GC_MC_CLEAR_WEAK_LISTS: n=1, median/p90=0.017/0.017 ms.
+- PID 243260 V8.GC_MC_CLEAR_WEAK_REFERENCES_NON_TRIVIAL: n=1, median/p90=0.069/0.069 ms.
+- PID 243260 V8.GC_MC_CLEAR_WEAK_REFERENCES_TRIVIAL: n=1, median/p90=0.232/0.232 ms.
+- PID 243260 V8.GC_MC_CLEAR_WEAK_REFERENCES_TRUSTED: n=1, median/p90=0.002/0.002 ms.
+- PID 243260 V8.GC_MC_COMPLETE_SWEEPING: n=1, median/p90=0.009/0.009 ms.
+- PID 243260 V8.GC_MC_COMPLETE_SWEEP_ARRAY_BUFFERS: n=1, median/p90=0.006/0.006 ms.
+- PID 243260 V8.GC_MC_EPILOGUE: n=1, median/p90=0.003/0.003 ms.
+- PID 243260 V8.GC_MC_EVACUATE: n=2, median/p90=0.006/4.985 ms.
+- PID 243260 V8.GC_MC_EVACUATE_CLEAN_UP: n=1, median/p90=0.006/0.006 ms.
+- PID 243260 V8.GC_MC_EVACUATE_COPY: n=1, median/p90=2.297/2.297 ms.
+- PID 243260 V8.GC_MC_EVACUATE_COPY_PARALLEL: n=1, median/p90=2.006/2.006 ms.
+- PID 243260 V8.GC_MC_EVACUATE_EPILOGUE: n=1, median/p90=0.035/0.035 ms.
+- PID 243260 V8.GC_MC_EVACUATE_PROLOGUE: n=1, median/p90=0.027/0.027 ms.
+- PID 243260 V8.GC_MC_EVACUATE_REBALANCE: n=1, median/p90=0.003/0.003 ms.
+- PID 243260 V8.GC_MC_EVACUATE_UPDATE_POINTERS: n=1, median/p90=2.606/2.606 ms.
+- PID 243260 V8.GC_MC_EVACUATE_UPDATE_POINTERS_CLIENT_HEAPS: n=1, median/p90=0.004/0.004 ms.
+- PID 243260 V8.GC_MC_EVACUATE_UPDATE_POINTERS_PARALLEL: n=1, median/p90=0.405/0.405 ms.
+- PID 243260 V8.GC_MC_EVACUATE_UPDATE_POINTERS_POINTER_TABLES: n=1, median/p90=0.307/0.307 ms.
+- PID 243260 V8.GC_MC_EVACUATE_UPDATE_POINTERS_SLOTS_MAIN: n=1, median/p90=0.504/0.504 ms.
+- PID 243260 V8.GC_MC_EVACUATE_UPDATE_POINTERS_TO_NEW_ROOTS: n=1, median/p90=1.745/1.745 ms.
+- PID 243260 V8.GC_MC_EVACUATE_UPDATE_POINTERS_WEAK: n=1, median/p90=0.025/0.025 ms.
+- PID 243260 V8.GC_MC_FINISH: n=1, median/p90=0.326/0.326 ms.
+- PID 243260 V8.GC_MC_FINISH_SWEEP_ARRAY_BUFFERS: n=1, median/p90=0.01/0.01 ms.
+- PID 243260 V8.GC_MC_INCREMENTAL: n=52, median/p90=0.012/0.085 ms.
+- PID 243260 V8.GC_MC_INCREMENTAL_EMBEDDER_TRACING: n=52, median/p90=0.003/0.069 ms.
+- PID 243260 V8.GC_MC_INCREMENTAL_EXTERNAL_EPILOGUE: n=1, median/p90=0.011/0.011 ms.
+- PID 243260 V8.GC_MC_INCREMENTAL_EXTERNAL_PROLOGUE: n=1, median/p90=0.014/0.014 ms.
+- PID 243260 V8.GC_MC_INCREMENTAL_START: n=1, median/p90=0.378/0.378 ms.
+- PID 243260 V8.GC_MC_MARK: n=1, median/p90=1.951/1.951 ms.
+- PID 243260 V8.GC_MC_MARK_CLIENT_HEAPS: n=1, median/p90=0.003/0.003 ms.
+- PID 243260 V8.GC_MC_MARK_EMBEDDER_PROLOGUE: n=2, median/p90=0.004/0.034 ms.
+- PID 243260 V8.GC_MC_MARK_EMBEDDER_TRACING: n=21, median/p90=0.002/0.002 ms.
+- PID 243260 V8.GC_MC_MARK_FINISH_INCREMENTAL: n=1, median/p90=0.004/0.004 ms.
+- PID 243260 V8.GC_MC_MARK_FULL_CLOSURE_PARALLEL: n=1, median/p90=0.837/0.837 ms.
+- PID 243260 V8.GC_MC_MARK_FULL_CLOSURE_SERIAL: n=1, median/p90=0.147/0.147 ms.
+- PID 243260 V8.GC_MC_MARK_RETAIN_MAPS: n=1, median/p90=0.005/0.005 ms.
+- PID 243260 V8.GC_MC_MARK_ROOTS: n=3, median/p90=0.062/0.797 ms.
+- PID 243260 V8.GC_MC_MARK_WEAK_CLOSURE_EPHEMERON_LINEAR: n=1, median/p90=0.013/0.013 ms.
+- PID 243260 V8.GC_MC_MARK_WEAK_CLOSURE_EPHEMERON_MARKING: n=20, median/p90=0.008/0.015 ms.
+- PID 243260 V8.GC_MC_PROLOGUE: n=1, median/p90=0.014/0.014 ms.
+- PID 243260 V8.GC_MC_SWEEP: n=5, median/p90=0.015/0.053 ms.
+- PID 243260 V8.GC_MC_SWEEP_NEW_LO: n=1, median/p90=0.003/0.003 ms.
+- PID 243260 V8.GC_MC_SWEEP_START_JOBS: n=1, median/p90=0.01/0.01 ms.
+- PID 243260 V8.GC_SCAVENGER: n=33, median/p90=1.472/3.597 ms.
+- PID 243260 V8.GC_SCAVENGER_BACKGROUND_SCAVENGE_PARALLEL: n=96, median/p90=0.249/2.339 ms.
+- PID 243260 V8.GC_SCAVENGER_BACKGROUND_TRACED_HANDLES_COMPUTE_WEAKNESS_PARALLEL: n=11, median/p90=0.075/0.118 ms.
+- PID 243260 V8.GC_SCAVENGER_BACKGROUND_TRACED_HANDLES_RESET_PARALLEL: n=17, median/p90=0.132/0.235 ms.
+- PID 243260 V8.GC_SCAVENGER_FREE_REMEMBERED_SET: n=33, median/p90=0.011/0.094 ms.
+- PID 243260 V8.GC_SCAVENGER_RESIZE_NEW_SPACE: n=33, median/p90=0.002/0.003 ms.
+- PID 243260 V8.GC_SCAVENGER_SCAVENGE: n=33, median/p90=1.432/3.578 ms.
+- PID 243260 V8.GC_SCAVENGER_SCAVENGE_COLLECT_OLD_TO_NEW_PAGES: n=33, median/p90=0.018/0.027 ms.
+- PID 243260 V8.GC_SCAVENGER_SCAVENGE_FINALIZE: n=33, median/p90=0.027/0.056 ms.
+- PID 243260 V8.GC_SCAVENGER_SCAVENGE_PARALLEL: n=46, median/p90=0.093/2.237 ms.
+- PID 243260 V8.GC_SCAVENGER_SCAVENGE_PARALLEL_PHASE: n=33, median/p90=1.182/3.33 ms.
+- PID 243260 V8.GC_SCAVENGER_SCAVENGE_RESTORE_AND_QUARANTINE_PINNED: n=33, median/p90=0.006/0.016 ms.
+- PID 243260 V8.GC_SCAVENGER_SCAVENGE_ROOTS: n=33, median/p90=0.083/0.23 ms.
+- PID 243260 V8.GC_SCAVENGER_SCAVENGE_WEAK_GLOBAL_HANDLES_IDENTIFY: n=33, median/p90=0.021/0.216 ms.
+- PID 243260 V8.GC_SCAVENGER_SCAVENGE_WEAK_GLOBAL_HANDLES_PROCESS: n=33, median/p90=0.017/0.27 ms.
+- PID 243260 V8.GC_SCAVENGER_TRACED_HANDLES_COMPUTE_WEAKNESS_PARALLEL: n=15, median/p90=0.078/0.216 ms.
+- PID 243260 V8.GC_SCAVENGER_TRACED_HANDLES_RESET_PARALLEL: n=15, median/p90=0.05/0.26 ms.
+- PID 243260 V8.GC_TIME_TO_SAFEPOINT: n=35, median/p90=0.002/0.021 ms.
+
+
+## Repeated ABBA order
+
+- keyboard-autorepeat: chromium → chromium → chromium → chromium; complete ABBA blocks: 0; two-block campaign: not yet present.
+- tree-expand-collapse: chromium → chromium → chromium → chromium; complete ABBA blocks: 0; two-block campaign: not yet present.
+
+## Pure Node baseline
+
+Comparable: **no**. Valid browser captures checked: 8.
+- chromium: keyboard measured sample 1 differs from the Node command count or cursor path.
+- chromium: keyboard measured sample 2 differs from the Node command count or cursor path.
+- chromium: keyboard measured sample 3 differs from the Node command count or cursor path.
+- chromium: keyboard measured sample 4 differs from the Node command count or cursor path.
+- chromium: keyboard measured sample 5 differs from the Node command count or cursor path.
+
+## Interpretation constraints
+
+- Only captures with a schema-3 sidecar, valid isolation audit, completed scenario, structured summary, existing raw artefact, and successful parser validation are admitted.
+- Campaign execution status and exact subprocess diagnostics are recorded in campaign-manifest.json; stdout/stderr and chronological event logs remain beside the raw captures.
+- A workload is cross-browser comparable only when both Chromium and Firefox are present and all admitted summaries agree on graph and workload witnesses.
+- Chromium PipelineReporter measures browser pipeline latency-to-present, not isolated CPU or paint time.
+- Gecko function costs are statistical sampler estimates (sample count multiplied by the configured interval), not exact function execution durations.
+- Gecko GC-like marker names are candidates only; marker counts are not GC pause durations unless a separately validated duration field is available.
+- Chromium LongTasks are not GC events. V8 CPU sample weights, Gecko stack samples, browser frame latency, and DOM/Vue measures are separate evidence surfaces.
+- This report never declares a browser faster. Interpretation requires the matching fixture, environment, phase windows, repeated distributions, and ADR-0009 review.
+
