@@ -440,15 +440,21 @@ function analyzeGeckoThread(
           const subcategoryIndex = integer(tableCell(leafFrame, frameSubcategoryColumn, 'frameTable'));
           if (subcategoryIndex !== null && subcategoryIndex >= 0) {
             const subcategories = asArray(categoryRecord.subcategories);
-            if (subcategories === null || typeof subcategories[subcategoryIndex] !== 'string') {
+            const parsedSubcategory = subcategories === null
+              ? null
+              : stringValue(subcategories[subcategoryIndex]);
+            if (parsedSubcategory === null) {
               throw new RangeError(
                 `Gecko frame ${leafFrameIndex} references absent subcategory index ${subcategoryIndex}.`,
               );
             }
-            subcategoryName = subcategories[subcategoryIndex] as string;
+            subcategoryName = parsedSubcategory;
           }
         }
-        const categoryName = categoryRecord.name;
+        const categoryName = stringValue(categoryRecord.name);
+        if (categoryName === null) {
+          throw new TypeError(`Gecko category ${categoryIndex} has no name.`);
+        }
         const key = JSON.stringify([categoryName, subcategoryName]);
         const summary = categorySampleCounts.get(key) ?? {
           category: categoryName,
