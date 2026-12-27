@@ -195,8 +195,13 @@ describe('Issue #734 Gecko raw-profile analysis', () => {
       sampleCount: 1,
       median: 2.1,
     });
-    expect(analysis.gcMarkerCandidateCount).toBe(1);
-    expect(thread?.gcMarkerCandidates).toContainEqual({ name: 'GC', count: 1 });
+    // Candidate count is matching raw marker records: one GC marker plus
+    // both endpoints of the GarbageCollection interval.
+    expect(analysis.gcMarkerCandidateCount).toBe(3);
+    expect(thread?.gcMarkerCandidates).toEqual([
+      { name: 'GarbageCollection', count: 2 },
+      { name: 'GC', count: 1 },
+    ]);
     const gcInterval = thread?.gcMarkerIntervals.find(
       interval => interval.name === 'GarbageCollection',
     );
@@ -558,6 +563,27 @@ describe('Issue #734 workload comparability', () => {
   });
 
   it('requires complete matching tree fork and collapsed/expanded witnesses', () => {
+    const summary = treeSummary();
+    const comparison = compareWorkloadSummaries([
+      { browser: 'chromium', scenario: 'tree-expand-collapse', summary },
+      { browser: 'firefox', scenario: 'tree-expand-collapse', summary: structuredClone(summary) },
+    ], 'tree-expand-collapse');
+    expect(comparison.comparable).toBe(true);
+
+    const wrongLayout = treeSummary({
+      expandedWitness: {
+        visibleNodeCount: 25,
+        visibleEdgeCount: 24,
+        layoutChecksum: 'different-layout',
+      },
+    });
+    const mismatch = compareWorkloadSummaries([
+      { browser: 'chromium', scenario: 'tree-expand-collapse', summary },
+      { browser: 'firefox', scenario: 'tree-expand-collapse', summary: wrongLayout },
+    ], 'tree-expand-collapse');
+    expect(mismatch.comparable).toBe(false);
+  });
+
   it('admits a valid timed-autorepeat input path without requiring equal processed work', () => {
     const template = keyboardSummary().measured[0];
     if (!template) throw new Error('test keyboard summary has no sample');
@@ -620,28 +646,6 @@ describe('Issue #734 workload comparability', () => {
     expect(decodeTreeExpansionEvidence(treeSummary({
       expandedWitness: { visibleNodeCount: 20, visibleEdgeCount: 19, layoutChecksum: '' },
     })).kind).toBe('rejected');
-  });
-
-
-    const summary = treeSummary();
-    const comparison = compareWorkloadSummaries([
-      { browser: 'chromium', scenario: 'tree-expand-collapse', summary },
-      { browser: 'firefox', scenario: 'tree-expand-collapse', summary: structuredClone(summary) },
-    ], 'tree-expand-collapse');
-    expect(comparison.comparable).toBe(true);
-
-    const wrongLayout = treeSummary({
-      expandedWitness: {
-        visibleNodeCount: 25,
-        visibleEdgeCount: 24,
-        layoutChecksum: 'different-layout',
-      },
-    });
-    const mismatch = compareWorkloadSummaries([
-      { browser: 'chromium', scenario: 'tree-expand-collapse', summary },
-      { browser: 'firefox', scenario: 'tree-expand-collapse', summary: wrongLayout },
-    ], 'tree-expand-collapse');
-    expect(mismatch.comparable).toBe(false);
   });
 
   it('refuses a keyboard summary that says its repetitions are not equivalent', () => {

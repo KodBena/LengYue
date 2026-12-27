@@ -17,11 +17,9 @@ interface GeckoTable {
   readonly rows: readonly unknown[];
 }
 
-interface GeckoTableColumn {
-  readonly table: string;
-  readonly field: string;
-  readonly index: number;
-}
+type GeckoTableColumn =
+  | { readonly kind: 'required'; readonly table: string; readonly field: string; readonly index: number }
+  | { readonly kind: 'optional'; readonly table: string; readonly field: string; readonly index: number };
 
 interface CompactDistribution {
   readonly sampleCount: number;
@@ -275,7 +273,7 @@ function schemaColumn(table: GeckoTable, field: string): GeckoTableColumn {
       `Gecko profile ${table.name} table schema has no valid required "${field}" column.`,
     );
   }
-  return { table: table.name, field, index };
+  return { kind: 'required', table: table.name, field, index };
 }
 
 function tableData(value: unknown, name: string): GeckoTable {
@@ -298,7 +296,7 @@ function optionalSchemaColumn(table: GeckoTable, field: string): GeckoTableColum
       `Gecko profile ${table.name} table schema has an invalid optional "${field}" column.`,
     );
   }
-  return { table: table.name, field, index };
+  return { kind: 'optional', table: table.name, field, index };
 }
 
 function tableCell(
@@ -594,9 +592,6 @@ function analyzeGeckoThread(
 
   const markerNameColumn = schemaColumn(markers, 'name');
   const markerDataColumn = schemaColumn(markers, 'data');
-  if (markerDataColumn === null || markerDataColumn < 0) {
-    throw new TypeError('Gecko marker table has no valid data column.');
-  }
   const markerTimeColumn = schemaColumn(markers, 'time');
   const markerCounts = new Map<string, number>();
   const userTimingCounts = new Map<string, number>();
