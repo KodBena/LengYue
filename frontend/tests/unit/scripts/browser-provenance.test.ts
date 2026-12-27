@@ -12,6 +12,7 @@ import {
   decodeFirefoxBrowserIdentity,
   validateBrowserIdentity,
   validateCaptureHostIdentity,
+  assessBrowserAttribution,
 } from '../../../src/composables/perf/browserProvenance';
 
 const chromiumVersion = {
@@ -139,6 +140,106 @@ describe('browser provenance', () => {
       kind: 'rejected',
       reason: 'Chromium browserIdentity product, CDP version evidence, or executable provenance is inconsistent.',
     });
+  });
+
+
+  it('admits Chrome versus Firefox performance attribution on one launched host', () => {
+    const hostA = validateCaptureHostIdentity({
+      fingerprint: 'a'.repeat(64),
+      platform: 'linux',
+      kernelRelease: '6.12.0',
+      architecture: 'x64',
+    });
+    const chromium = decodeChromiumBrowserIdentity(chromiumVersion, {
+      kind: 'launched',
+      path: '/usr/bin/google-chrome',
+      source: 'explicit-cli',
+    });
+    const firefox = decodeFirefoxBrowserIdentity('162.0.1', {
+      kind: 'explicit-path',
+      path: '/usr/bin/firefox',
+      source: 'explicit-cli',
+    });
+    const result = assessBrowserAttribution({
+      campaignHost: hostA,
+      captures: [
+        { browser: 'chromium', scenario: 'tree-expand-collapse', browserIdentity: chromium, captureHost: hostA },
+        { browser: 'firefox', scenario: 'tree-expand-collapse', browserIdentity: firefox, captureHost: hostA },
+      ],
+    });
+
+    expect(result).toMatchObject({
+      identityAdmissible: true,
+      sameHost: true,
+      performanceComparisonEligible: true,
+      googleChromeVsFirefoxEligible: true,
+      chromiumProduct: { kind: 'google-chrome', version: '148.0.7778.215' },
+      firefoxProduct: { kind: 'mozilla-firefox', version: '162.0.1' },
+    });
+  });
+
+  it('does not infer the browser process host from a CDP attachment', () => {
+    const host = validateCaptureHostIdentity({
+      fingerprint: 'a'.repeat(64),
+      platform: 'linux',
+      kernelRelease: '6.12.0',
+      architecture: 'x64',
+    });
+    const attachedChromium = decodeChromiumBrowserIdentity(chromiumVersion, {
+      kind: 'cdp-attached',
+      path: null,
+    });
+    const firefox = decodeFirefoxBrowserIdentity('162.0.1', {
+      kind: 'playwright-managed',
+      path: '/opt/playwright/firefox/firefox',
+    });
+    const result = assessBrowserAttribution({
+      campaignHost: host,
+      captures: [
+        { browser: 'chromium', scenario: 'tree-expand-collapse', browserIdentity: attachedChromium, captureHost: host },
+        { browser: 'firefox', scenario: 'tree-expand-collapse', browserIdentity: firefox, captureHost: host },
+      ],
+    });
+
+    expect(result.identityAdmissible).toBe(true);
+    expect(result.sameHost).toBeNull();
+    expect(result.performanceComparisonEligible).toBe(false);
+    expect(result.reasons.join(' ')).toContain('cannot prove that the browser process runs on the capture host');
+  });
+
+  it('rejects sidecar host fingerprints that disagree with the campaign manifest', () => {
+    const campaignHost = validateCaptureHostIdentity({
+      fingerprint: 'a'.repeat(64),
+      platform: 'linux',
+      kernelRelease: '6.12.0',
+      architecture: 'x64',
+    });
+    const otherHost = validateCaptureHostIdentity({
+      fingerprint: 'b'.repeat(64),
+      platform: 'linux',
+      kernelRelease: '6.12.0',
+      architecture: 'x64',
+    });
+    const chromium = decodeChromiumBrowserIdentity(chromiumVersion, {
+      kind: 'launched',
+      path: '/usr/bin/chromium',
+      source: 'default-system',
+    });
+    const firefox = decodeFirefoxBrowserIdentity('162.0.1', {
+      kind: 'playwright-managed',
+      path: '/opt/playwright/firefox/firefox',
+    });
+    const result = assessBrowserAttribution({
+      campaignHost,
+      captures: [
+        { browser: 'chromium', scenario: 'tree-expand-collapse', browserIdentity: chromium, captureHost: campaignHost },
+        { browser: 'firefox', scenario: 'tree-expand-collapse', browserIdentity: firefox, captureHost: otherHost },
+      ],
+    });
+
+    expect(result.identityAdmissible).toBe(true);
+    expect(result.sameHost).toBe(false);
+    expect(result.performanceComparisonEligible).toBe(false);
   });
 
   it('validates a non-reversible capture-host fingerprint and rejects malformed values', () => {

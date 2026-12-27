@@ -328,3 +328,259 @@ export function validateCaptureHostIdentity(value: unknown): CaptureHostIdentity
     identity: { fingerprint, platform, kernelRelease, architecture },
   };
 }
+
+
+export type BrowserEngine = 'chromium' | 'firefox';
+
+export interface BrowserAttributionCaptureInput {
+  readonly browser: BrowserEngine | null;
+  readonly scenario: string | null;
+  readonly browserIdentity: BrowserIdentityDecodeResult;
+  readonly captureHost: CaptureHostIdentityDecodeResult;
+}
+
+export interface BrowserAttributionInput {
+  readonly campaignHost: CaptureHostIdentityDecodeResult;
+  readonly captures: readonly BrowserAttributionCaptureInput[];
+}
+
+export type AttributedBrowserProduct =
+  | {
+      readonly engine: 'chromium';
+      readonly kind: ChromiumProductIdentity['kind'];
+      readonly name: string;
+      readonly version: string | null;
+      readonly rawProduct: string;
+      readonly executableKind: ChromiumExecutableProvenance['kind'];
+      readonly executablePath: string | null;
+      readonly executableSource: 'default-system' | 'explicit-cli' | 'explicit-environment' | 'attached-binary-unknown';
+      readonly executionHost: 'capture-host' | 'unverified-cdp-peer';
+    }
+  | {
+      readonly engine: 'firefox';
+      readonly kind: 'mozilla-firefox';
+      readonly name: 'Firefox';
+      readonly version: string;
+      readonly executableKind: FirefoxExecutableProvenance['kind'];
+      readonly executablePath: string;
+      readonly executableSource: 'playwright-managed' | 'explicit-cli' | 'explicit-environment';
+      readonly executionHost: 'capture-host';
+    };
+
+export interface BrowserAttributionCapture {
+  readonly browser: BrowserEngine | null;
+  readonly scenario: string | null;
+  readonly product: AttributedBrowserProduct | null;
+  readonly identityStatus: 'admitted' | 'not-established';
+  readonly identityFailure: string | null;
+  readonly captureHostStatus: 'admitted' | 'not-established';
+}
+
+export interface BrowserAttributionResult {
+  readonly identityAdmissible: boolean;
+  readonly sameHost: boolean | null;
+  readonly performanceComparisonEligible: boolean;
+  readonly googleChromeVsFirefoxEligible: boolean;
+  readonly chromiumProduct: AttributedBrowserProduct | null;
+  readonly firefoxProduct: AttributedBrowserProduct | null;
+  readonly captures: readonly BrowserAttributionCapture[];
+  readonly reasons: readonly string[];
+}
+
+function attributedProduct(identity: CapturedBrowserIdentity): AttributedBrowserProduct {
+  if (identity.engine === 'firefox') {
+    return {
+      engine: 'firefox',
+      kind: identity.product.kind,
+      name: identity.product.name,
+      version: identity.version,
+      executableKind: identity.executable.kind,
+      executablePath: identity.executable.path,
+      executableSource: identity.executable.kind === 'explicit-path'
+        ? identity.executable.source
+        : 'playwright-managed',
+      executionHost: 'capture-host',
+    };
+  }
+  return {
+    engine: 'chromium',
+    kind: identity.product.kind,
+    name: identity.product.rawProduct.split('/')[0] ?? identity.product.kind,
+    version: identity.product.version,
+    rawProduct: identity.product.rawProduct,
+    executableKind: identity.executable.kind,
+    executablePath: identity.executable.path,
+    executableSource: identity.executable.kind === 'launched'
+      ? identity.executable.source
+      : 'attached-binary-unknown',
+    executionHost: identity.executable.kind === 'launched'
+      ? 'capture-host'
+      : 'unverified-cdp-peer',
+  };
+}
+
+function productFingerprint(product: AttributedBrowserProduct): string {
+  return [
+    product.kind,
+    product.version ?? '',
+    product.executableKind,
+    product.executablePath ?? '',
+    product.executableSource,
+  ].join('|');
+}
+
+/**
+ * Assess product attribution and same-host comparability from validated evidence.
+ * Missing or unproven evidence is represented as unknown, never inferred.
+ */
+export function assessBrowserAttribution(
+  input: BrowserAttributionInput,
+): BrowserAttributionResult {
+  const reasons: string[] = [];
+  const campaignHost = input.campaignHost.kind === 'admitted'
+    ? input.campaignHost.identity
+    : null;
+  if (campaignHost === null) {
+    reasons.push('campaign manifest has no valid capture-host fingerprint.');
+  }
+
+  const captures: BrowserAttributionCapture[] = input.captures.map(capture => {
+    const identity = capture.browserIdentity.kind === 'admitted'
+      ? capture.browserIdentity.identity
+      : null;
+    const matchesEngine =
+      identity !== null &&
+      ((capture.browser === 'chromium' && identity.engine === 'chromium') ||
+        (capture.browser === 'firefox' && identity.engine === 'firefox'));
+    const product = matchesEngine && identity !== null ? attributedProduct(identity) : null;
+    const identityStatus = product === null ? 'not-established' : 'admitted';
+    const captureHost = capture.captureHost.kind === 'admitted'
+      ? capture.captureHost.identity
+      : null;
+    const captureHostStatus = captureHost === null ? 'not-established' : 'admitted';
+
+    if (product === null) {
+      const identityReason = capture.browserIdentity.kind === 'rejected'
+        ? capture.browserIdentity.reason
+        : 'browser product identity does not match the capture engine.';
+      reasons.push(
+        (capture.browser ?? 'unknown') + '/' + (capture.scenario ?? 'unknown') +
+        ': product identity is not established: ' + identityReason,
+      );
+    }
+    if (captureHost === null) {
+      const hostReason = capture.captureHost.kind === 'rejected'
+        ? capture.captureHost.reason
+        : 'capture-host fingerprint is missing.';
+      reasons.push(
+        (capture.browser ?? 'unknown') + '/' + (capture.scenario ?? 'unknown') +
+        ': capture-host identity is not established: ' + hostReason,
+      );
+    } else if (campaignHost !== null && captureHost.fingerprint !== campaignHost.fingerprint) {
+      reasons.push(
+        (capture.browser ?? 'unknown') + '/' + (capture.scenario ?? 'unknown') +
+        ': sidecar capture host differs from campaign host.',
+      );
+    }
+    if (product?.executionHost === 'unverified-cdp-peer') {
+      reasons.push(
+        (capture.browser ?? 'unknown') + '/' + (capture.scenario ?? 'unknown') +
+        ': CDP attach identifies the browser product but cannot prove that the browser process runs on the capture host.',
+      );
+    }
+
+    return {
+      browser: capture.browser,
+      scenario: capture.scenario,
+      product,
+      identityStatus,
+      identityFailure: product === null
+        ? (capture.browserIdentity.kind === 'rejected' ? capture.browserIdentity.reason : 'browser identity does not match the capture engine.')
+        : null,
+      captureHostStatus,
+    };
+  });
+
+  const sidecarHostResults = input.captures.map(capture =>
+    capture.captureHost.kind === 'admitted' ? capture.captureHost.identity : null,
+  );
+  const knownHostFingerprints = sidecarHostResults
+    .filter((host): host is CaptureHostIdentity => host !== null)
+    .map(host => host.fingerprint);
+  const uniqueHostFingerprints = [...new Set(knownHostFingerprints)];
+  const allCaptureHostsKnown =
+    input.captures.length > 0 &&
+    sidecarHostResults.every(host => host !== null);
+
+  let sameHost: boolean | null = null;
+  const manifestMismatch =
+    campaignHost !== null &&
+    uniqueHostFingerprints.length > 0 &&
+    uniqueHostFingerprints.some(fingerprint => fingerprint !== campaignHost.fingerprint);
+  if (uniqueHostFingerprints.length > 1 || manifestMismatch) {
+    sameHost = false;
+    reasons.push('capture sidecar host fingerprints disagree with each other or the campaign manifest.');
+  } else if (
+    campaignHost !== null &&
+    uniqueHostFingerprints.length === 1 &&
+    uniqueHostFingerprints[0] === campaignHost.fingerprint &&
+    allCaptureHostsKnown
+  ) {
+    sameHost = captures.every(capture =>
+      capture.product?.executionHost === 'capture-host',
+    ) ? true : null;
+  }
+
+  const identityAdmissible =
+    captures.length > 0 &&
+    captures.every(capture =>
+      capture.identityStatus === 'admitted' &&
+      capture.product !== null,
+    );
+  const engines = new Set(
+    captures.map(capture => capture.product?.engine).filter(
+      (engine): engine is BrowserEngine => engine !== undefined,
+    ),
+  );
+  const bothEnginesPresent = engines.has('chromium') && engines.has('firefox');
+  if (!bothEnginesPresent) {
+    reasons.push('both Chromium and Firefox identities are not present.');
+  }
+
+  const versionsConsistent = (['chromium', 'firefox'] as const).every(engine => {
+    const fingerprints = captures
+      .filter(capture => capture.product?.engine === engine)
+      .map(capture => productFingerprint(capture.product!));
+    return fingerprints.length > 0 && new Set(fingerprints).size === 1;
+  });
+  if (!versionsConsistent) {
+    reasons.push('browser product, version, or executable provenance varies within one engine campaign.');
+  }
+  if (sameHost !== true) {
+    reasons.push(sameHost === false
+      ? 'same-host comparison is rejected because host fingerprints differ.'
+      : 'same-host comparison is not established for every browser process.');
+  }
+
+  const products = captures
+    .map(capture => capture.product)
+    .filter((product): product is AttributedBrowserProduct => product !== null);
+  const chromiumProduct = products.find(product => product.engine === 'chromium') ?? null;
+  const firefoxProduct = products.find(product => product.engine === 'firefox') ?? null;
+  const performanceComparisonEligible =
+    identityAdmissible &&
+    bothEnginesPresent &&
+    versionsConsistent &&
+    sameHost === true;
+  return {
+    identityAdmissible,
+    sameHost,
+    performanceComparisonEligible,
+    googleChromeVsFirefoxEligible:
+      performanceComparisonEligible && chromiumProduct?.kind === 'google-chrome',
+    chromiumProduct,
+    firefoxProduct,
+    captures,
+    reasons: [...new Set(reasons)],
+  };
+}
