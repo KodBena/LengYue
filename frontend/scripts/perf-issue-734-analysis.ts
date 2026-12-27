@@ -415,11 +415,11 @@ function analyzeGeckoThread(
   }
 
   const meta = profileMeta;
-  const sampledWindowMs = sampleTimes.length > 1
-    ? sampleTimes.reduce((maximum, time) => Math.max(maximum, time), -Infinity) -
-      sampleTimes.reduce((minimum, time) => Math.min(minimum, time), Infinity)
-    : sampleTimes.length === 1 && sampleTimeDeltasColumn !== null
-      ? accumulatedSampleTime
+  const sampledWindowMs = sampleTimeDeltasColumn !== null
+    ? accumulatedSampleTime
+    : sampleTimes.length > 1
+      ? sampleTimes.reduce((maximum, time) => Math.max(maximum, time), -Infinity) -
+        sampleTimes.reduce((minimum, time) => Math.min(minimum, time), Infinity)
       : null;
 
   return {
