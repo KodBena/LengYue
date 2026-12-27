@@ -843,6 +843,31 @@ describe('Issue #734 workload comparability', () => {
     })).kind).toBe('rejected');
   });
 
+  it('reports the exact missing tree evidence field instead of a generic rejection', () => {
+    const decoded = decodeTreeExpansionEvidence(treeSummary({
+      screen: { orientation: 'vertical' },
+    }));
+    expect(decoded.kind).toBe('rejected');
+    if (decoded.kind !== 'rejected') throw new Error('incomplete tree evidence was unexpectedly admitted');
+    expect(decoded.reasons).toContain('summary.screen.cellSizePx must be finite and positive');
+  });
+
+  it('reports malformed engine and DOM witness members by field path', () => {
+    const decoded = decodeTreeExpansionEvidence(treeSummary({
+      collapsedWitness: { visibleNodeCount: 20, layoutChecksum: 'collapsed-layout' },
+      forkChildCount: 4,
+      variationChildCount: 1,
+    }));
+    expect(decoded.kind).toBe('rejected');
+    if (decoded.kind !== 'rejected') throw new Error('incomplete tree evidence was unexpectedly admitted');
+    expect(decoded.reasons).toContain(
+      'summary.collapsedWitness.visibleEdgeCount must be a non-negative safe integer',
+    );
+    expect(decoded.reasons).toContain(
+      'summary.variationChildCount must equal summary.forkChildCount - 1',
+    );
+  });
+
   it('refuses a keyboard summary that says its repetitions are not equivalent', () => {
     const summary = keyboardSummary({ navigationWorkloadEquivalent: false });
     const comparison = compareWorkloadSummaries([
