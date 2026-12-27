@@ -21,6 +21,31 @@ type GeckoTableColumn =
   | { readonly kind: 'required'; readonly table: string; readonly field: string; readonly index: number }
   | { readonly kind: 'optional'; readonly table: string; readonly field: string; readonly index: number };
 
+type GeckoMarkerTiming =
+  | { readonly kind: 'legacy'; readonly timestampMs: number }
+  | { readonly kind: 'instant'; readonly timestampMs: number }
+  | { readonly kind: 'interval'; readonly startTimeMs: number; readonly endTimeMs: number }
+  | { readonly kind: 'interval-start'; readonly startTimeMs: number }
+  | { readonly kind: 'interval-end'; readonly endTimeMs: number };
+
+type GeckoMarkerTableSchema =
+  | {
+      readonly kind: 'legacy-time';
+      readonly name: GeckoTableColumn;
+      readonly time: GeckoTableColumn;
+      readonly category: GeckoTableColumn | null;
+      readonly data: GeckoTableColumn | null;
+    }
+  | {
+      readonly kind: 'phased';
+      readonly name: GeckoTableColumn;
+      readonly startTime: GeckoTableColumn;
+      readonly endTime: GeckoTableColumn;
+      readonly phase: GeckoTableColumn;
+      readonly category: GeckoTableColumn;
+      readonly data: GeckoTableColumn;
+    };
+
 interface CompactDistribution {
   readonly sampleCount: number;
   readonly median: number;
@@ -297,6 +322,76 @@ function optionalSchemaColumn(table: GeckoTable, field: string): GeckoTableColum
     );
   }
   return { kind: 'optional', table: table.name, field, index };
+}
+
+/**
+ * Gecko marker table version 20 introduced phase-discriminated start/end
+ * timestamps. Older profiles use a single time column. The profile version
+ * selects the contract; the schema indices select the physical cells.
+ */
+function geckoMarkerTableSchema(
+  table: GeckoTable,
+  profileVersion: number | null,
+): GeckoMarkerTableSchema {
+  const hasPhase = Object.hasOwn(table.schema, 'phase');
+  let selected: GeckoMarkerTableSchema;
+  if (profileVersion !== null && profileVersion >= 20) {
+    selected = {
+      kind: 'phased',
+      name: schemaColumn(table, 'name'),
+      startTime: schemaColumn(table, 'startTime'),
+      endTime: schemaColumn(table, 'endTime'),
+      phase: schemaColumn(table, 'phase'),
+      category: schemaColumn(table, 'category'),
+      data: schemaColumn(table, 'data'),
+    };
+  } else if (profileVersion !== null && profileVersion < 20) {
+    if (hasPhase) {
+      throw new TypeError(
+        `Gecko profile v${profileVersion} markers table exposes a phase column, which is not valid for the legacy time-column contract.`,
+      );
+    }
+    selected = {
+      kind: 'legacy-time',
+      name: schemaColumn(table, 'name'),
+      time: schemaColumn(table, 'time'),
+      category: optionalSchemaColumn(table, 'category'),
+      data: optionalSchemaColumn(table, 'data'),
+    };
+  } else if (hasPhase) {
+    selected = {
+      kind: 'phased',
+      name: schemaColumn(table, 'name'),
+      startTime: schemaColumn(table, 'startTime'),
+      endTime: schemaColumn(table, 'endTime'),
+      phase: schemaColumn(table, 'phase'),
+      category: schemaColumn(table, 'category'),
+      data: schemaColumn(table, 'data'),
+    };
+  } else {
+    selected = {
+      kind: 'legacy-time',
+      name: schemaColumn(table, 'name'),
+      time: schemaColumn(table, 'time'),
+      category: optionalSchemaColumn(table, 'category'),
+      data: optionalSchemaColumn(table, 'data'),
+    };
+  }
+
+  const columns: GeckoTableColumn[] = selected.kind === 'phased'
+    ? [selected.name, selected.startTime, selected.endTime, selected.phase, selected.category, selected.data]
+    : [selected.name, selected.time, ...(selected.category === null ? [] : [selected.category]), ...(selected.data === null ? [] : [selected.data])];
+  const fieldByIndex = new Map<number, string>();
+  for (const column of columns) {
+    const previousField = fieldByIndex.get(column.index);
+    if (previousField !== undefined) {
+      throw new TypeError(
+        `Gecko profile ${table.name} table schema maps "${previousField}" and "${column.field}" to the same column ${column.index}.`,
+      );
+    }
+    fieldByIndex.set(column.index, column.field);
+  }
+  return selected;
 }
 
 function tableCell(
@@ -590,9 +685,20 @@ function analyzeGeckoThread(
     }
   }
 
-  const markerNameColumn = schemaColumn(markers, 'name');
-  const markerDataColumn = schemaColumn(markers, 'data');
-  const markerTimeColumn = schemaColumn(markers, 'time');
+  const markerContext = `${profilePath} process "${
+    stringValue(threadValue.processName) ?? stringValue(profileMeta.processName) ?? '(unknown process)'
+  }" thread "${stringValue(threadValue.name) ?? '(unnamed thread)'}" (pid ${
+    integer(threadValue.pid) ?? 'unknown'
+  }, tid ${integer(threadValue.tid) ?? 'unknown'})`;
+  let markerSchema: GeckoMarkerTableSchema;
+  try {
+    markerSchema = geckoMarkerTableSchema(markers, integer(profileMeta.version));
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : String(error);
+    throw new TypeError(`Gecko profile ${markerContext}: ${detail}`);
+  }
+  const markerNameColumn = markerSchema.name;
+  const markerDataColumn = markerSchema.data;
   const markerCounts = new Map<string, number>();
   const userTimingCounts = new Map<string, number>();
   const userTimingEntries: GeckoUserTimingEntry[] = [];
@@ -604,62 +710,252 @@ function analyzeGeckoThread(
     readonly durations: number[];
     unmatchedEndCount: number;
   }>();
+
+  const markerFieldFailure = (
+    rowIndex: number,
+    field: string,
+    column: GeckoTableColumn | null,
+    reason: string,
+  ): never => {
+    const columnDescription = column === null ? 'no schema column' : `column ${column.index}`;
+    throw new TypeError(
+      `Gecko profile ${markerContext} markers row ${rowIndex} field "${field}" (${columnDescription}) ${reason}.`,
+    );
+  };
+  const readMarkerCell = (
+    row: unknown,
+    column: GeckoTableColumn,
+    rowIndex: number,
+  ): unknown => {
+    try {
+      return tableCell(row, column, rowIndex);
+    } catch (error) {
+      const detail = error instanceof Error ? error.message : String(error);
+      throw new TypeError(`Gecko profile ${markerContext}: ${detail}`);
+    }
+  };
+  const readMarkerTimestamp = (
+    row: unknown,
+    rowIndex: number,
+    field: string,
+    column: GeckoTableColumn,
+  ): number => {
+    const value = finiteNumber(readMarkerCell(row, column, rowIndex));
+    if (value === null || value < 0) {
+      return markerFieldFailure(rowIndex, field, column, 'must contain a finite non-negative timestamp');
+    }
+    return value;
+  };
+  const readMarkerCategory = (
+    row: unknown,
+    rowIndex: number,
+    column: GeckoTableColumn,
+    categoryTable: readonly unknown[] | null,
+  ): string => {
+    const categoryIndex = integer(readMarkerCell(row, column, rowIndex));
+    if (categoryIndex === null || categoryIndex < 0) {
+      return markerFieldFailure(rowIndex, 'category', column, 'must contain a non-negative category index');
+    }
+    const categoryValue = categoryTable?.[categoryIndex];
+    if (!isJsonRecord(categoryValue) || stringValue(categoryValue.name) === null) {
+      return markerFieldFailure(rowIndex, 'category', column, `references absent category index ${categoryIndex}`);
+    }
+    return stringValue(categoryValue.name)!;
+  };
+
+  const profileCategories = asArray(profileMeta.categories);
   for (const [markerIndex, markerRow] of markers.rows.entries()) {
-    const nameValue = tableCell(markerRow, markerNameColumn, markerIndex);
+    const nameValue = readMarkerCell(markerRow, markerNameColumn, markerIndex);
     const nameIndex = integer(nameValue);
     if (nameIndex === null || nameIndex < 0) {
-      throw new TypeError('Gecko marker has an invalid string-table name index.');
+      markerFieldFailure(markerIndex, 'name', markerNameColumn, 'must contain a non-negative string-table index');
     }
     const markerName = stringValue(stringTable[nameIndex]);
     if (markerName === null) {
-      throw new RangeError(`Gecko marker references absent string index ${nameIndex}.`);
+      markerFieldFailure(markerIndex, 'name', markerNameColumn, `references absent string index ${nameIndex}`);
     }
     markerCounts.set(markerName, (markerCounts.get(markerName) ?? 0) + 1);
-    const payloadValue = tableCell(markerRow, markerDataColumn, markerIndex);
+
+    const payloadValue = markerDataColumn === null
+      ? null
+      : readMarkerCell(markerRow, markerDataColumn, markerIndex);
     const payload = isJsonRecord(payloadValue) ? payloadValue : null;
     const payloadType = stringValue(payload?.type);
     const payloadName = stringValue(payload?.name);
-    const rawTimestamp = tableCell(markerRow, markerTimeColumn, markerIndex);
-    const markerTimestamp = finiteNumber(rawTimestamp);
-    if (markerTimestamp === null) {
-      throw new TypeError(`Gecko marker ${markerName} has an invalid timestamp.`);
+
+    let category: string | null = null;
+    let markerTiming: GeckoMarkerTiming;
+    if (markerSchema.kind === 'legacy-time') {
+      if (markerSchema.category !== null) {
+        const rawCategory = readMarkerCell(markerRow, markerSchema.category, markerIndex);
+        if (rawCategory !== null) {
+          category = readMarkerCategory(
+            markerRow,
+            markerIndex,
+            markerSchema.category,
+            profileCategories,
+          );
+        }
+      }
+      category ??= stringValue(payload?.category);
+      markerTiming = {
+        kind: 'legacy',
+        timestampMs: readMarkerTimestamp(markerRow, markerIndex, 'time', markerSchema.time),
+      };
+    } else {
+      category = readMarkerCategory(
+        markerRow,
+        markerIndex,
+        markerSchema.category,
+        profileCategories,
+      );
+      const phaseValue = integer(readMarkerCell(markerRow, markerSchema.phase, markerIndex));
+      if (phaseValue === null) {
+        markerFieldFailure(markerIndex, 'phase', markerSchema.phase, 'must contain an integer phase');
+      }
+      switch (phaseValue) {
+        case 0:
+          markerTiming = {
+            kind: 'instant',
+            timestampMs: readMarkerTimestamp(markerRow, markerIndex, 'startTime', markerSchema.startTime),
+          };
+          break;
+        case 1: {
+          const startTimeMs = readMarkerTimestamp(
+            markerRow,
+            markerIndex,
+            'startTime',
+            markerSchema.startTime,
+          );
+          const endTimeMs = readMarkerTimestamp(
+            markerRow,
+            markerIndex,
+            'endTime',
+            markerSchema.endTime,
+          );
+          if (endTimeMs < startTimeMs) {
+            markerFieldFailure(
+              markerIndex,
+              'endTime',
+              markerSchema.endTime,
+              `precedes startTime ${startTimeMs}`,
+            );
+          }
+          markerTiming = { kind: 'interval', startTimeMs, endTimeMs };
+          break;
+        }
+        case 2:
+          markerTiming = {
+            kind: 'interval-start',
+            startTimeMs: readMarkerTimestamp(
+              markerRow,
+              markerIndex,
+              'startTime',
+              markerSchema.startTime,
+            ),
+          };
+          break;
+        case 3:
+          markerTiming = {
+            kind: 'interval-end',
+            endTimeMs: readMarkerTimestamp(
+              markerRow,
+              markerIndex,
+              'endTime',
+              markerSchema.endTime,
+            ),
+          };
+          break;
+        default:
+          markerFieldFailure(
+            markerIndex,
+            'phase',
+            markerSchema.phase,
+            `has unsupported phase value ${phaseValue}; expected 0, 1, 2, or 3`,
+          );
+      }
     }
+
     if (payloadType === 'UserTiming' || markerName === 'UserTiming') {
-      const timingName = payloadName ?? markerName;
-      userTimingCounts.set(timingName, (userTimingCounts.get(timingName) ?? 0) + 1);
+      if (payloadType !== 'UserTiming' || payloadName === null) {
+        markerFieldFailure(
+          markerIndex,
+          'data',
+          markerDataColumn,
+          'must contain a UserTiming payload with a string name',
+        );
+      }
+      const entryType = stringValue(payload?.entryType);
+      if (entryType !== 'mark' && entryType !== 'measure') {
+        markerFieldFailure(
+          markerIndex,
+          'data.entryType',
+          markerDataColumn,
+          'must be "mark" or "measure" for a UserTiming payload',
+        );
+      }
+      let startTimeMs: number;
+      let durationMs: number | null = null;
+      if (markerTiming.kind === 'legacy') {
+        startTimeMs = markerTiming.timestampMs;
+      } else if (entryType === 'mark' && markerTiming.kind === 'instant') {
+        startTimeMs = markerTiming.timestampMs;
+      } else if (entryType === 'measure' && markerTiming.kind === 'interval') {
+        startTimeMs = markerTiming.startTimeMs;
+        durationMs = markerTiming.endTimeMs - markerTiming.startTimeMs;
+      } else {
+        markerFieldFailure(
+          markerIndex,
+          'phase',
+          markerSchema.kind === 'phased' ? markerSchema.phase : null,
+          `is incompatible with UserTiming entryType "${entryType}"`,
+        );
+      }
+      userTimingCounts.set(payloadName, (userTimingCounts.get(payloadName) ?? 0) + 1);
       userTimingEntries.push({
-        name: timingName,
-        entryType: stringValue(payload?.entryType),
-        startTimeMs: markerTimestamp,
-        durationMs: finiteNumber(payload?.duration),
+        name: payloadName,
+        entryType,
+        startTimeMs,
+        durationMs,
       });
     }
-    const category = stringValue(payload?.category);
+
     const gcText = `${markerName} ${payloadType ?? ''} ${category ?? ''} ${payloadName ?? ''}`;
     if (GC_MARKER_PATTERN.test(gcText)) {
       gcCounts.set(markerName, (gcCounts.get(markerName) ?? 0) + 1);
-      const interval = stringValue(payload?.interval);
-      if (interval === 'start' || interval === 'end') {
-        const key = JSON.stringify([markerName, category]);
-        const group = gcIntervalGroups.get(key) ?? {
-          name: markerName,
-          category,
-          starts: [],
-          durations: [],
-          unmatchedEndCount: 0,
-        };
-        if (interval === 'start') {
-          if (markerTimestamp !== null) group.starts.push(markerTimestamp);
+      const key = JSON.stringify([markerName, category]);
+      const group = gcIntervalGroups.get(key) ?? {
+        name: markerName,
+        category,
+        starts: [],
+        durations: [],
+        unmatchedEndCount: 0,
+      };
+      if (markerTiming.kind === 'interval') {
+        group.durations.push(markerTiming.endTimeMs - markerTiming.startTimeMs);
+      } else if (markerTiming.kind === 'interval-start') {
+        group.starts.push(markerTiming.startTimeMs);
+      } else if (markerTiming.kind === 'interval-end') {
+        const startTime = group.starts.pop();
+        if (startTime === undefined || markerTiming.endTimeMs < startTime) {
+          group.unmatchedEndCount += 1;
         } else {
+          group.durations.push(markerTiming.endTimeMs - startTime);
+        }
+      } else if (markerTiming.kind === 'legacy') {
+        const interval = stringValue(payload?.interval);
+        if (interval === 'start') {
+          group.starts.push(markerTiming.timestampMs);
+        } else if (interval === 'end') {
           const startTime = group.starts.pop();
-          if (startTime === undefined || markerTimestamp === null || markerTimestamp < startTime) {
+          if (startTime === undefined || markerTiming.timestampMs < startTime) {
             group.unmatchedEndCount += 1;
           } else {
-            group.durations.push(markerTimestamp - startTime);
+            group.durations.push(markerTiming.timestampMs - startTime);
           }
         }
-        gcIntervalGroups.set(key, group);
       }
+      gcIntervalGroups.set(key, group);
     }
   }
 
