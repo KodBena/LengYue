@@ -202,10 +202,11 @@ async function writeIssue734IsolationAudit() {
     issue734ScenarioSummary !== null;
   await mkdir(outDir, { recursive: true });
   await writeFile(auditPath, JSON.stringify({
-    schemaVersion: 4,
+    schemaVersion: 5,
     benchmark: 'issue-734-browser-isolation',
     generatedAt: new Date().toISOString(),
     browser: 'chromium',
+    browserMode: connectUrl !== undefined ? 'attached-cdp' : headed ? 'headed' : 'headless',
     browserVersion,
     browserIdentity,
     browserIdentityFailure,
