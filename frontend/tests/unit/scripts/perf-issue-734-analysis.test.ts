@@ -99,6 +99,7 @@ function geckoProfile() {
         'scenario:keyboard-autorepeat:sample-1:start',
         'scenario:keyboard-autorepeat:sample-1:end',
         'scenario:keyboard-autorepeat:sample-1',
+        'GarbageCollection',
       ],
       samples: {
         schema: { stack: 0, time: 1, eventDelay: 2 },
@@ -141,6 +142,8 @@ function geckoProfile() {
             duration: 2.1,
           }],
           [3, 12.4, { type: 'tracing', category: 'GC' }],
+          [7, 13, { type: 'tracing', category: 'GC', interval: 'start' }],
+          [7, 14.4, { type: 'tracing', category: 'GC', interval: 'end' }],
         ],
       },
     }],
@@ -176,7 +179,21 @@ describe('Issue #734 Gecko raw-profile analysis', () => {
     });
     expect(analysis.gcMarkerCandidateCount).toBe(1);
     expect(thread?.gcMarkerCandidates).toContainEqual({ name: 'GC', count: 1 });
-    expect(analysis.limitations.some(item => item.includes('not measured GC pause durations'))).toBe(true);
+    expect(thread?.gcMarkerIntervals).toContainEqual({
+      name: 'GarbageCollection',
+      category: 'GC',
+      matchedIntervals: 1,
+      durationMs: {
+        sampleCount: 1,
+        min: 1.4000000000000004,
+        median: 1.4000000000000004,
+        p90: 1.4000000000000004,
+        max: 1.4000000000000004,
+      },
+      unmatchedStartCount: 0,
+      unmatchedEndCount: 0,
+    });
+    expect(analysis.limitations.some(item => item.includes('not complete pause durations'))).toBe(true);
   });
 
   it('accepts timeDeltas when timestamps and eventDelay are omitted', () => {
