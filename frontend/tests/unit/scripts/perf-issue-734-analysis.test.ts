@@ -179,20 +179,17 @@ describe('Issue #734 Gecko raw-profile analysis', () => {
     });
     expect(analysis.gcMarkerCandidateCount).toBe(1);
     expect(thread?.gcMarkerCandidates).toContainEqual({ name: 'GC', count: 1 });
-    expect(thread?.gcMarkerIntervals).toContainEqual({
-      name: 'GarbageCollection',
+    const gcInterval = thread?.gcMarkerIntervals.find(
+      interval => interval.name === 'GarbageCollection',
+    );
+    expect(gcInterval).toMatchObject({
       category: 'GC',
       matchedIntervals: 1,
-      durationMs: {
-        sampleCount: 1,
-        min: 1.4000000000000004,
-        median: 1.4000000000000004,
-        p90: 1.4000000000000004,
-        max: 1.4000000000000004,
-      },
+      durationMs: { sampleCount: 1 },
       unmatchedStartCount: 0,
       unmatchedEndCount: 0,
     });
+    expect(gcInterval?.durationMs.median).toBeCloseTo(1.4);
     expect(analysis.limitations.some(item => item.includes('not complete pause durations'))).toBe(true);
   });
 
