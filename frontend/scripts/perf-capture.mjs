@@ -159,6 +159,7 @@ let issue734AuditWritten = false;
 let issue734CaptureFailure = null;
 let issue734ScenarioFailure = null;
 let issue734IsolationFailure = null;
+let issue734ScenarioSummary = null;
 let issue734ScenarioCompleted = false;
 let issue734TraceWritten = false;
 let issue734TraceBytes = 0;
@@ -177,10 +178,11 @@ async function writeIssue734IsolationAudit() {
     issue734TraceWritten &&
     issue734ScenarioFailure === null &&
     issue734IsolationFailure === null &&
-    issue734CaptureFailure === null;
+    issue734CaptureFailure === null &&
+    issue734ScenarioSummary !== null;
   await mkdir(outDir, { recursive: true });
   await writeFile(auditPath, JSON.stringify({
-    schemaVersion: 2,
+    schemaVersion: 3,
     benchmark: 'issue-734-browser-isolation',
     browser: 'chromium',
     browserVersion,
@@ -200,6 +202,8 @@ async function writeIssue734IsolationAudit() {
       bytes: issue734TraceBytes,
     },
     scenarioCompleted: issue734ScenarioCompleted,
+    scenarioSummaryAvailable: issue734ScenarioSummary !== null,
+    scenarioSummary: issue734ScenarioSummary,
     scenarioFailure: issue734ScenarioFailure,
     isolationFailure: issue734IsolationFailure,
     captureFailure: issue734CaptureFailure,
@@ -282,7 +286,32 @@ try {
       ({ name, c }) => window.__perfScenario.run(name, c),
       { name: scenario, c: cfg },
     );
-    if (issue734Scenario) issue734ScenarioCompleted = true;
+    if (issue734Scenario) {
+      issue734ScenarioCompleted = true;
+      const summaryMarkName = issue734ScenarioName === 'keyboard-autorepeat'
+        ? 'scenario:keyboard-autorepeat:keyboard-summary'
+        : 'scenario:tree-expand-collapse:tree-expansion-summary';
+      try {
+        issue734ScenarioSummary = await page.evaluate(markName => {
+          const entries = performance.getEntriesByName(markName, 'mark');
+          const detail = entries[entries.length - 1]?.detail;
+          return typeof detail === 'object' && detail !== null && !Array.isArray(detail)
+            ? detail
+            : null;
+        }, summaryMarkName);
+      } catch {
+        issue734ScenarioSummary = null;
+      }
+      if (issue734ScenarioSummary === null && issue734ScenarioName !== null) {
+        issue734CaptureFailure = createIssue734Failure(
+          issue734ScenarioName,
+          'capture-finalization',
+          `Completed ${scenario} without its required structured User Timing summary mark (${summaryMarkName}).`,
+          'MissingScenarioSummary',
+        );
+        console.error(`[perf:capture] capture invalid: ${issue734CaptureFailure.message}`);
+      }
+    }
   } catch (error) {
     if (issue734ScenarioName !== null) {
       let rawFailure = null;
