@@ -54,6 +54,7 @@ export type FirefoxExecutableProvenance =
   | {
       readonly kind: 'explicit-path';
       readonly path: string;
+      readonly source: 'explicit-cli' | 'explicit-environment';
     };
 
 export interface FirefoxBrowserIdentity {
@@ -150,8 +151,11 @@ function decodeFirefoxExecutable(value: unknown): FirefoxExecutableProvenance | 
   if (value.kind === 'playwright-managed') {
     return { kind: 'playwright-managed', path };
   }
-  if (value.kind === 'explicit-path') {
-    return { kind: 'explicit-path', path };
+  if (
+    value.kind === 'explicit-path' &&
+    (value.source === 'explicit-cli' || value.source === 'explicit-environment')
+  ) {
+    return { kind: 'explicit-path', path, source: value.source };
   }
   return null;
 }

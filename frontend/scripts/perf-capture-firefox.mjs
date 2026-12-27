@@ -67,9 +67,14 @@ const executableArgument = flag('executable', undefined);
 const executableEnvironment = process.env.FIREFOX_EXECUTABLE;
 const executablePath = executableArgument ?? executableEnvironment;
 const resolvedExecutablePath = resolve(executablePath ?? firefox.executablePath());
-const firefoxExecutableProvenance = executablePath === undefined
+const firefoxExecutableSource = executableArgument !== undefined
+  ? 'explicit-cli'
+  : executableEnvironment !== undefined
+    ? 'explicit-environment'
+    : 'playwright-managed';
+const firefoxExecutableProvenance = firefoxExecutableSource === 'playwright-managed'
   ? { kind: 'playwright-managed', path: resolvedExecutablePath }
-  : { kind: 'explicit-path', path: resolvedExecutablePath };
+  : { kind: 'explicit-path', path: resolvedExecutablePath, source: firefoxExecutableSource };
 const captureHost = currentCaptureHostIdentity();
 const outDir = resolve(flag('out', join(frontendRoot, '.benchmarks', 'firefox_profiles')));
 const cfg = {};

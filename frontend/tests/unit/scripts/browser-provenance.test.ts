@@ -88,6 +88,7 @@ describe('browser provenance', () => {
     const explicit = decodeFirefoxBrowserIdentity('162.0.1', {
       kind: 'explicit-path',
       path: '/usr/bin/firefox',
+      source: 'explicit-environment',
     });
     expect(managed).toMatchObject({
       kind: 'admitted',
@@ -98,8 +99,16 @@ describe('browser provenance', () => {
     });
     expect(explicit).toMatchObject({
       kind: 'admitted',
-      identity: { executable: { kind: 'explicit-path', path: '/usr/bin/firefox' } },
+      identity: { executable: { kind: 'explicit-path', path: '/usr/bin/firefox', source: 'explicit-environment' } },
     });
+  });
+
+  it('rejects an explicit Firefox path without a typed selection source', () => {
+    expect(decodeFirefoxBrowserIdentity('162.0.1', {
+      kind: 'explicit-path',
+      path: '/usr/bin/firefox',
+      source: 'unknown',
+    }).kind).toBe('rejected');
   });
 
   it('rejects browser labels that disagree with the decoded product', () => {

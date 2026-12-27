@@ -459,7 +459,7 @@ function browserProductDetails(identity) {
       executableKind: identity.executable.kind,
       executablePath: identity.executable.path,
       executableSource: identity.executable.kind === 'explicit-path'
-        ? 'explicit-path'
+        ? identity.executable.source
         : 'playwright-managed',
       executionHost: 'capture-host',
     };
