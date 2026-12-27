@@ -2135,14 +2135,117 @@ export type TreeExpansionEvidenceResult =
   | { readonly kind: 'admitted'; readonly signature: JsonRecord }
   | { readonly kind: 'rejected'; readonly reasons: readonly string[] };
 
+function treeExpansionSummaryProblems(summary: JsonRecord): string[] {
+  const problems: string[] = [];
+  const browserMode = stringValue(summary.browserMode);
+  if (browserMode !== 'headed' && browserMode !== 'headless') {
+    problems.push('summary.browserMode must be headed or headless');
+  }
+
+  const graphWitness = isJsonRecord(summary.graphWitness) ? summary.graphWitness : null;
+  if (graphWitness === null || (stringValue(graphWitness.structuralChecksum) ?? '').length === 0) {
+    problems.push('summary.graphWitness.structuralChecksum is missing or empty');
+  }
+
+  const environment = isJsonRecord(summary.environment) ? summary.environment : null;
+  const viewport = isJsonRecord(environment?.viewport) ? environment.viewport : null;
+  if (environment === null) problems.push('summary.environment must be an object');
+  if (stringValue(environment?.platform) === null) {
+    problems.push('summary.environment.platform must be a string');
+  }
+  if (integer(environment?.hardwareConcurrency) === null) {
+    problems.push('summary.environment.hardwareConcurrency must be a safe integer');
+  }
+  if (integer(viewport?.width) === null || (integer(viewport?.width) ?? 0) <= 0) {
+    problems.push('summary.environment.viewport.width must be a positive safe integer');
+  }
+  if (integer(viewport?.height) === null || (integer(viewport?.height) ?? 0) <= 0) {
+    problems.push('summary.environment.viewport.height must be a positive safe integer');
+  }
+  if (finiteNumber(environment?.deviceScaleFactor) === null ||
+      (finiteNumber(environment?.deviceScaleFactor) ?? 0) <= 0) {
+    problems.push('summary.environment.deviceScaleFactor must be finite and positive');
+  }
+
+  const collapsed = isJsonRecord(summary.collapsedWitness) ? summary.collapsedWitness : null;
+  const expanded = isJsonRecord(summary.expandedWitness) ? summary.expandedWitness : null;
+  for (const [label, witness] of [['collapsedWitness', collapsed], ['expandedWitness', expanded]] as const) {
+    if (witness === null) {
+      problems.push(`summary.${label} must be an object`);
+      continue;
+    }
+    if (integer(witness.visibleNodeCount) === null || (integer(witness.visibleNodeCount) ?? -1) < 1) {
+      problems.push(`summary.${label}.visibleNodeCount must be a positive safe integer`);
+    }
+    if (integer(witness.visibleEdgeCount) === null || (integer(witness.visibleEdgeCount) ?? -1) < 0) {
+      problems.push(`summary.${label}.visibleEdgeCount must be a non-negative safe integer`);
+    }
+    if ((stringValue(witness.layoutChecksum) ?? '').length === 0) {
+      problems.push(`summary.${label}.layoutChecksum must be a non-empty string`);
+    }
+  }
+
+  const forkChildCount = integer(summary.forkChildCount);
+  const variationChildCount = integer(summary.variationChildCount);
+  const cyclesPerRepetition = integer(summary.cyclesPerRepetition);
+  const warmupCount = integer(summary.warmupCount);
+  const repetitionCount = integer(summary.repetitionCount);
+  if (forkChildCount === null || forkChildCount < 3) {
+    problems.push('summary.forkChildCount must be a safe integer >= 3');
+  }
+  if (variationChildCount === null || variationChildCount < 2) {
+    problems.push('summary.variationChildCount must be a safe integer >= 2');
+  }
+  if (
+    forkChildCount !== null && variationChildCount !== null &&
+    variationChildCount !== forkChildCount - 1
+  ) {
+    problems.push('summary.variationChildCount must equal summary.forkChildCount - 1');
+  }
+  if (cyclesPerRepetition === null || cyclesPerRepetition < 1) {
+    problems.push('summary.cyclesPerRepetition must be a safe integer >= 1');
+  }
+  if (warmupCount === null || warmupCount < 0) {
+    problems.push('summary.warmupCount must be a non-negative safe integer');
+  }
+  if (repetitionCount === null || repetitionCount < 5) {
+    problems.push('summary.repetitionCount must be a safe integer >= 5');
+  }
+
+  const screen = isJsonRecord(summary.screen) ? summary.screen : null;
+  if (screen === null) {
+    problems.push('summary.screen must be an object');
+  } else {
+    const orientation = stringValue(screen.orientation);
+    if (orientation !== 'horizontal' && orientation !== 'vertical') {
+      problems.push('summary.screen.orientation must be horizontal or vertical');
+    }
+    const cellSizePx = finiteNumber(screen.cellSizePx);
+    if (cellSizePx === null || cellSizePx <= 0) {
+      problems.push('summary.screen.cellSizePx must be finite and positive');
+    }
+  }
+
+  if (collapsed !== null && expanded !== null) {
+    const collapsedNodes = integer(collapsed.visibleNodeCount);
+    const expandedNodes = integer(expanded.visibleNodeCount);
+    if (collapsedNodes !== null && expandedNodes !== null && expandedNodes <= collapsedNodes) {
+      problems.push('summary.expandedWitness.visibleNodeCount must exceed summary.collapsedWitness.visibleNodeCount');
+    }
+  }
+  return problems;
+}
+
 /** Decode one tree summary without borrowing the cross-browser comparator. */
 export function decodeTreeExpansionEvidence(value: unknown): TreeExpansionEvidenceResult {
   if (!isJsonRecord(value)) {
     return { kind: 'rejected', reasons: ['tree summary is not an object.'] };
   }
+  const problems = treeExpansionSummaryProblems(value);
+  if (problems.length > 0) return { kind: 'rejected', reasons: problems };
   const signature = workloadSignature(value, 'tree-expand-collapse');
   return signature === null
-    ? { kind: 'rejected', reasons: ['tree summary lacks a complete engine/DOM workload witness.'] }
+    ? { kind: 'rejected', reasons: ['tree workload signature failed after its required fields were validated; inspect the shared workload-signature contract.'] }
     : { kind: 'admitted', signature };
 }
 
