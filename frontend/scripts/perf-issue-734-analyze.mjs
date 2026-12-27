@@ -665,14 +665,6 @@ function buildMarkdown(report) {
       `| ${comparison.scenario} | ${comparison.comparable ? 'yes' : 'no'} | ${comparison.captureCount} | ${comparison.browserNames.join(', ') || '—'} | ${comparison.reasons.join('; ') || '—'} |`,
     );
   }
-  lines.push('', '## Workload equivalence', '', '| Scenario | Comparable | Captures | Browsers | Reason(s) |', '| --- | --- | ---: | --- | --- |');
-  for (const comparison of report.workloadComparisons) {
-    lines.push(
-      `| ${comparison.scenario} | ${comparison.comparable ? 'yes' : 'no'} | ${comparison.captureCount} | ${comparison.browserNames.join(', ') || '—'} | ${comparison.reasons.join('; ') || '—'} |`,
-    );
-  }
-  lines.push(
-    '',
     'The timed-autorepeat result is an input-path characterization, not an equivalent fixed-command application workload. The comparator remains false unless processed command/path witnesses actually match.',
     '',
     '## Synthetic timed-autorepeat input path',
@@ -821,8 +813,8 @@ function buildMarkdown(report) {
       : 'Node baseline was not admitted: ' + report.nodeBaselineFailure);
   } else {
     lines.push(
-`Comparable for graph/tree structure only: **${report.nodeBaseline.comparable ? 'yes' : 'no'}**. SPA summaries checked: ${report.nodeBaseline.browserCaptureCount}; tree captures: ${report.nodeBaseline.treeCaptureCount}.`,
-      `Keyboard navigation comparison: **not comparable by design** — ${report.nodeBaseline.navigationComparison.reason}`,
+      `Comparable for graph/tree structure only: **${report.nodeBaseline.comparable ? 'yes' : 'no'}**. SPA summaries checked: ${report.nodeBaseline.browserCaptureCount}; tree captures: ${report.nodeBaseline.treeCaptureCount ?? 'unavailable'}.`,
+      `Keyboard navigation comparison: **not comparable by design** — ${report.nodeBaseline.navigationComparison?.reason ?? 'the Node baseline is fixed-command while browser autorepeat is a timed synthetic event stream'}`,
     );
     for (const reason of report.nodeBaseline.reasons) lines.push(`- ${reason}`);
   }
