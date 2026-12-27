@@ -157,6 +157,12 @@ function sidecarProblems(sidecar) {
   if (typeof sidecar.browserVersion !== 'string' || sidecar.browserVersion.length === 0) {
     problems.push('browser version is missing');
   }
+  if (
+    typeof sidecar.generatedAt !== 'string' ||
+    !Number.isFinite(Date.parse(sidecar.generatedAt))
+  ) {
+    problems.push('sidecar completion timestamp is missing or invalid');
+  }
   if (sidecar.auditInstalled !== true) problems.push('closed isolation policy was not confirmed installed');
   if (sidecar.persistentStorageClearedBeforeBootstrap !== true) {
     problems.push('persistent browser storage clearing was not confirmed');
@@ -258,6 +264,9 @@ async function analyzeCapture(inputRoot, sidecarPath, topN) {
     if (sidecar.browser === 'firefox') {
       const profile = isJsonRecord(sidecar.profile) ? sidecar.profile : {};
       if (!artifactName.endsWith('.profile.json')) problems.push('Firefox artefact is not a raw .profile.json export');
+      if (profile.environmentConfigured !== true || profile.mode !== 'MOZ_PROFILER_STARTUP + MOZ_PROFILER_SHUTDOWN') {
+        problems.push('Firefox native profiler startup/shutdown configuration was not confirmed');
+      }
       if (profile.jsonObjectParsed !== true || profile.writtenAtBrowserShutdown !== true) {
         problems.push('Firefox profile did not pass shutdown-write and JSON-object checks');
       }
@@ -279,15 +288,13 @@ async function analyzeCapture(inputRoot, sidecarPath, topN) {
     problems.push(`raw artefact analysis failed: ${errorToMessage(error)}`);
   }
 
-  const status = problems.length === 0 && analysis !== null && scenarioSummary !== null
-    ? 'valid'
-    : !artifactExists
-      ? 'incomplete'
-      : sidecar.valid !== true
-        ? 'invalid'
-        : analysis === null
-          ? 'analysis-error'
-          : 'incomplete';
+  const status = !artifactExists
+    ? 'incomplete'
+    : problems.length > 0
+      ? 'invalid'
+      : analysis === null || scenarioSummary === null
+        ? 'analysis-error'
+        : 'valid';
   return {
     sidecarPath,
     browser: sidecar.browser,
