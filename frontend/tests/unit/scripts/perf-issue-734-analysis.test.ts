@@ -94,10 +94,12 @@ function treeSummary(overrides: Record<string, unknown> = {}) {
   };
 }
 
-function geckoProfile() {
+function geckoProfile<Version extends number = 5>(
+  version: Version = 5 as Version,
+) {
   return {
     meta: {
-      version: 5,
+      version,
       product: 'Firefox',
       platform: 'Linux',
       oscpu: 'Linux x86_64',
@@ -169,9 +171,8 @@ function geckoProfile() {
 
 
 function geckoV32Profile() {
-  const profile = geckoProfile();
+  const profile = geckoProfile(32);
   Object.assign(profile.meta, {
-    version: 32,
     categories: [
       { name: 'JavaScript', subcategories: ['Other'] },
       { name: 'Other', subcategories: ['Other'] },
@@ -248,7 +249,6 @@ describe('Issue #734 Gecko raw-profile analysis', () => {
     });
     expect(thread?.topInclusiveFrames.map(frame => frame.location)).toContain('(root)');
     expect(analysis.userTimingCount).toBe(3);
-    expect(thread?.markerNames).toContainEqual({ name: 'ReadAheadLib', count: 1 });
     expect(thread?.userTimingEntries.find(entry => entry.entryType === 'measure')?.durationMs).toBeNull();
     expect(analysis.measuredPhaseMs['scenario:keyboard-autorepeat:sample-1']).toMatchObject({
       sampleCount: 1,
@@ -281,11 +281,13 @@ describe('Issue #734 Gecko raw-profile analysis', () => {
     const thread = analysis.threads[0];
     expect(analysis.profileVersion).toBe(32);
     expect(analysis.userTimingCount).toBe(3);
-    expect(thread?.userTimingEntries.find(entry => entry.entryType === 'measure')).toMatchObject({
+    expect(thread?.markerNames).toContainEqual({ name: 'ReadAheadLib', count: 1 });
+    const measure = thread?.userTimingEntries.find(entry => entry.entryType === 'measure');
+    expect(measure).toMatchObject({
       name: 'scenario:keyboard-autorepeat:sample-1',
       startTimeMs: 10.1,
-      durationMs: 2.1,
     });
+    expect(measure?.durationMs).toBeCloseTo(2.1, 10);
     expect(analysis.measuredPhaseMs['scenario:keyboard-autorepeat:sample-1']).toMatchObject({
       sampleCount: 1,
       median: 2.1,
@@ -323,10 +325,11 @@ describe('Issue #734 Gecko raw-profile analysis', () => {
     expect(completed).toMatchObject({
       category: 'Other',
       matchedIntervals: 1,
-      durationMs: { sampleCount: 1, median: 1.4 },
+      durationMs: { sampleCount: 1 },
       unmatchedStartCount: 0,
       unmatchedEndCount: 0,
     });
+    expect(completed?.durationMs.median).toBeCloseTo(1.4, 10);
   });
 
   it('fails closed on malformed v32 marker phases and their phase-required endpoints', () => {
