@@ -37,6 +37,15 @@ export interface GeckoCategorySamples {
   readonly estimatedSampledMs: number | null;
 }
 
+export interface GeckoGcMarkerInterval {
+  readonly name: string;
+  readonly category: string | null;
+  readonly matchedIntervals: number;
+  readonly durationMs: Distribution;
+  readonly unmatchedStartCount: number;
+  readonly unmatchedEndCount: number;
+}
+
 export interface GeckoUserTimingEntry {
   readonly name: string;
   readonly entryType: string | null;
@@ -66,6 +75,7 @@ export interface GeckoThreadAnalysis {
   readonly userTimingNames: readonly GeckoMarkerCount[];
   readonly userTimingEntries: readonly GeckoUserTimingEntry[];
   readonly gcMarkerCandidates: readonly GeckoMarkerCount[];
+  readonly gcMarkerIntervals: readonly GeckoGcMarkerInterval[];
 }
 
 export interface GeckoProfileAnalysis {
@@ -517,6 +527,13 @@ function analyzeGeckoThread(
   const userTimingCounts = new Map<string, number>();
   const userTimingEntries: GeckoUserTimingEntry[] = [];
   const gcCounts = new Map<string, number>();
+  const gcIntervalGroups = new Map<string, {
+    readonly name: string;
+    readonly category: string | null;
+    readonly starts: number[];
+    readonly durations: number[];
+    unmatchedEndCount: number;
+  }>();
   for (const markerRow of markers.rows) {
     const nameValue = tableCell(markerRow, markerNameColumn, 'markers');
     const nameIndex = integer(nameValue);
@@ -529,26 +546,46 @@ function analyzeGeckoThread(
     const payload = isJsonRecord(payloadValue) ? payloadValue : null;
     const payloadType = stringValue(payload?.type);
     const payloadName = stringValue(payload?.name);
+    const markerTimestamp = finiteNumber(tableCell(markerRow, markerTimeColumn, 'markers'));
     if (payloadType === 'UserTiming' || markerName === 'UserTiming') {
       const timingName = payloadName ?? markerName;
       userTimingCounts.set(timingName, (userTimingCounts.get(timingName) ?? 0) + 1);
-      const startTimeMs = finiteNumber(tableCell(markerRow, markerTimeColumn, 'markers'));
-      if (startTimeMs !== null) {
+      if (markerTimestamp !== null) {
         userTimingEntries.push({
           name: timingName,
           entryType: stringValue(payload?.entryType),
-          startTimeMs,
+          startTimeMs: markerTimestamp,
           durationMs: finiteNumber(payload?.duration),
         });
       }
     }
-    const gcText = `${markerName} ${payloadType ?? ''} ${stringValue(payload?.category) ?? ''} ${payloadName ?? ''}`;
+    const category = stringValue(payload?.category);
+    const gcText = `${markerName} ${payloadType ?? ''} ${category ?? ''} ${payloadName ?? ''}`;
     if (/gc|garbage.?collect/i.test(gcText)) {
       gcCounts.set(markerName, (gcCounts.get(markerName) ?? 0) + 1);
+      const interval = stringValue(payload?.interval);
+      if (interval === 'start' || interval === 'end') {
+        const key = JSON.stringify([markerName, category]);
+        const group = gcIntervalGroups.get(key) ?? {
+          name: markerName,
+          category,
+          starts: [],
+          durations: [],
+          unmatchedEndCount: 0,
+        };
+        if (interval === 'start') {
+          if (markerTimestamp !== null) group.starts.push(markerTimestamp);
+        } else {
+          const startTime = group.starts.pop();
+          if (startTime === undefined || markerTimestamp === null || markerTimestamp < startTime) {
+            group.unmatchedEndCount += 1;
+          } else {
+            group.durations.push(markerTimestamp - startTime);
+          }
+        }
+        gcIntervalGroups.set(key, group);
+      }
     }
-    // Reading the marker timestamp verifies the raw column shape, but marker
-    // ranges are deliberately not inferred from unpaired start/end payloads.
-    finiteNumber(tableCell(markerRow, markerTimeColumn, 'markers'));
   }
 
   const meta = profileMeta;
@@ -614,6 +651,21 @@ function analyzeGeckoThread(
     userTimingNames: mapCounts(userTimingCounts, topN),
     userTimingEntries,
     gcMarkerCandidates: mapCounts(gcCounts, topN),
+    gcMarkerIntervals: [...gcIntervalGroups.values()]
+      .map(group => ({
+        name: group.name,
+        category: group.category,
+        matchedIntervals: group.durations.length,
+        durationMs: summarizeNumbers(group.durations),
+        unmatchedStartCount: group.starts.length,
+        unmatchedEndCount: group.unmatchedEndCount,
+      }))
+      .sort((left, right) =>
+        right.matchedIntervals - left.matchedIntervals ||
+        left.name.localeCompare(right.name) ||
+        (left.category ?? '').localeCompare(right.category ?? ''),
+      )
+      .slice(0, topN),
   };
 }
 
