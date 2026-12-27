@@ -889,7 +889,8 @@ npm run perf:issue-734:capture
 # Use --headed when reproducing visible, compositor/vsync-sensitive behaviour.
 # npm run perf:issue-734:capture -- --headed
 
-# Optional: attach Chromium to a live CDP browser instead of launching it.
+# Diagnostic only: an attached browser's presentation mode is not attestable,
+# so this cannot produce an admitted cross-browser workload comparison.
 # npm run perf:issue-734:capture -- --connect http://localhost:9222
 ~~~
 
