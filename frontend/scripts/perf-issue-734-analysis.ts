@@ -1100,14 +1100,14 @@ export function analyzeChromiumTrace(
   };
 
   const collectorNames = ['MajorGC', 'MinorGC', 'GCEvent'] as const;
+  const hasCollectorCategory = (event: JsonRecord, name: typeof collectorNames[number]): boolean =>
+    typeof event.cat === 'string' &&
+    (event.cat.includes('v8') || (name === 'GCEvent' && event.cat.includes('devtools.timeline')));
   const collectorPids = new Set<number | null>();
   for (const value of events) {
     if (
       isJsonRecord(value) &&
-      collectorNames.some(name => value.name === name) &&
-      typeof value.cat === 'string' &&
-      (value.cat.includes('v8') ||
-        (value.name === 'GCEvent' && value.cat.includes('devtools.timeline')))
+      collectorNames.some(name => value.name === name && hasCollectorCategory(value, name))
     ) {
       collectorPids.add(integer(value.pid));
     }
@@ -1118,15 +1118,13 @@ export function analyzeChromiumTrace(
         isJsonRecord(value) &&
         value.name === name &&
         integer(value.pid) === pid &&
-        typeof value.cat === 'string' &&
-        value.cat.includes('v8'),
+        hasCollectorCategory(value, name),
       );
       const durationMs = pairDurations(
         events,
         event => event.name === name &&
           integer(event.pid) === pid &&
-          typeof event.cat === 'string' &&
-          event.cat.includes('v8'),
+          hasCollectorCategory(event, name),
         traceWindow,
       );
       const heapBefore = matchingEvents.flatMap(event => {
