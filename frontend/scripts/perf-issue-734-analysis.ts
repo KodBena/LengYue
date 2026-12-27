@@ -402,19 +402,19 @@ function analyzeGeckoThread(
   };
 
   for (const [sampleIndex, sampleRow] of samples.rows.entries()) {
-    let sampleWeightMs = intervalMs;
     if (sampleTimeColumn !== null) {
       const sampleTime = finiteNumber(tableCell(sampleRow, sampleTimeColumn, 'samples'));
-      if (sampleTime !== null) sampleTimes.push(sampleTime);
+      if (sampleTime === null) {
+        throw new TypeError(`Gecko sample ${sampleIndex} has an invalid timestamp.`);
+      }
+      sampleTimes.push(sampleTime);
     } else if (sampleTimeDeltasColumn !== null) {
       const sampleDelta = finiteNumber(tableCell(sampleRow, sampleTimeDeltasColumn, 'samples'));
       if (sampleDelta === null || sampleDelta < 0) {
-        sampleWeightMs = null;
-      } else {
-        sampleWeightMs = sampleDelta;
-        accumulatedSampleTime += sampleDelta;
-        sampleTimes.push(accumulatedSampleTime);
+        throw new TypeError(`Gecko sample ${sampleIndex} has an invalid timestamp delta.`);
       }
+      accumulatedSampleTime += sampleDelta;
+      sampleTimes.push(accumulatedSampleTime);
     }
     if (sampleDelayColumn !== null) {
       const delay = finiteNumber(tableCell(sampleRow, sampleDelayColumn, 'samples'));
@@ -428,6 +428,7 @@ function analyzeGeckoThread(
     }
     const callPath = readStack(stackIndex);
     stackedSampleCount += 1;
+    const sampleWeightMs = intervalMs;
     if (sampleWeightMs === null) completeSampleWeights = false;
 
     if (
@@ -670,9 +671,10 @@ function analyzeGeckoThread(
 }
 
 /**
- * Analyze a raw Gecko profile. Sample weights use explicit timeDeltas when
- * available, otherwise the profile's configured sampling interval. These are
- * statistical estimates, not exact function execution durations. GC/CC leaf
+ * Analyze a raw Gecko profile. timeDeltas reconstruct sample timestamps; the
+ * profile's configured interval supplies the nominal time weight for each
+ * sample. These are statistical estimates, not exact function execution durations.
+ * GC/CC leaf
  * frame categories and marker-name candidates are separate observations; neither
  * is silently promoted to an exact pause-duration measurement.
  */
@@ -749,7 +751,7 @@ export function analyzeGeckoProfile(
     ? gcCategoryThreads.reduce((sum, category) => sum + (category.estimatedSampledMs ?? 0), 0)
     : null;
   const limitations = [
-    'Gecko samples are statistical observations; sample weights use timeDeltas when present, otherwise the configured profile interval. Neither is exact function wall time.',
+    'Gecko timeDeltas are used only to reconstruct timestamps. Estimated sample time uses the configured sampling interval and is a statistical estimate, not exact function wall time.',
     'Frame categories are attributed from the sampled leaf frame. GC/CC category sample counts are evidence of sampled execution in those categories, not complete pause durations.',
     'Raw profile markers are counted by their recorded name/type. GC marker-name matches are candidates, not measured GC pause durations.',
     'Raw Gecko profiles do not necessarily preserve PerformanceMark detail objects; obtain workload witnesses from the capture sidecar.',
