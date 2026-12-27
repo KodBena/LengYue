@@ -217,6 +217,11 @@ async function writeManifest(manifestPath, manifest) {
   await rename(temporaryPath, manifestPath);
 }
 
+function printAnalyzerCommand(outputRoot) {
+  process.stdout.write('[perf:#734:capture] analyse with: npm run perf:issue-734:analyze -- --input "' +
+    outputRoot + '"\n');
+}
+
 function installProducerOutputLogs(outputRoot) {
   const logsDirectory = join(outputRoot, 'logs');
   const stdoutPath = join(logsDirectory, 'producer.stdout.log');
@@ -632,13 +637,13 @@ async function main() {
       }
       process.stderr.write('[perf:#734:capture] raw artefacts and diagnostics are preserved in ' +
         options.outputRoot + '\n');
+      printAnalyzerCommand(options.outputRoot);
       process.exitCode = 1;
     } else {
       process.stdout.write('[perf:#734:capture] completed ' + manifest.tasks.length +
         ' tasks. Raw traces, raw Gecko profiles, sidecars, Node baseline, manifest, and logs are in ' +
         options.outputRoot + '\n');
-      process.stdout.write('[perf:#734:capture] analyse with: npm run perf:issue-734:analyze -- --input "' +
-        options.outputRoot + '"\n');
+      printAnalyzerCommand(options.outputRoot);
     }
   } catch (error) {
     manifest.status = receivedSignal !== null ? 'interrupted' : 'failed';
@@ -655,6 +660,7 @@ async function main() {
     await writeManifest(manifestPath, manifest);
     process.stderr.write('[perf:#734:capture] STOPPED: ' + manifest.failure.message + '\n');
     process.stderr.write('[perf:#734:capture] diagnostics preserved in ' + options.outputRoot + '\n');
+    printAnalyzerCommand(options.outputRoot);
     process.exitCode = receivedSignal === 'SIGINT' ? 130
       : receivedSignal === 'SIGTERM' ? 143
         : receivedSignal === 'SIGHUP' ? 129 : 1;
