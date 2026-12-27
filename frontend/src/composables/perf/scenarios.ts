@@ -58,6 +58,11 @@ import {
 } from './keyboardTreeInteraction';
 import type { BoardId } from '../../types';
 import type { PerfScenario, ScenarioContext } from './types';
+import {
+  isIssue734ScenarioName,
+  serializeIssue734ScenarioFailure,
+  type Issue734FailurePayload,
+} from './issue734Failure';
 
 /** Per-run configuration shared by the built-in scenario factories. */
 export interface ScenarioConfig {
@@ -296,6 +301,8 @@ declare global {
     __perfScenario?: PerfScenarioGlobal;
     /** Optional one-shot config read by the dev-only #734 in-SPA controls. */
     __issue734BenchmarkConfig?: ScenarioConfig;
+    /** Last typed #734 failure, retained across the Playwright boundary. */
+    __issue734LastFailure?: Issue734FailurePayload | null;
   }
 }
 
@@ -307,8 +314,23 @@ declare global {
 export function installPerfScenarios(): void {
   if (!import.meta.env.DEV) return;
   installSgfLoadBrowserBenchmark();
+  window.__issue734LastFailure = null;
   window.__perfScenario = {
-    run: (name, cfg) => runScenarioByName(name, cfg),
+    run: async (name, cfg) => {
+      const issue734Scenario = isIssue734ScenarioName(name) ? name : null;
+      if (issue734Scenario !== null) window.__issue734LastFailure = null;
+      try {
+        await runScenarioByName(name, cfg);
+      } catch (error) {
+        if (issue734Scenario !== null) {
+          window.__issue734LastFailure = serializeIssue734ScenarioFailure(
+            issue734Scenario,
+            error,
+          );
+        }
+        throw error;
+      }
+    },
     list: () => listScenarios(),
     disconnect: () => analysisService.disconnect(),
   };

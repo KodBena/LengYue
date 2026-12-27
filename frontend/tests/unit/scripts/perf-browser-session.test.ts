@@ -80,16 +80,27 @@ describe('CDP benchmark drivers', () => {
     expect(source).toMatch(/benchmarkSession(?:\?\.)?close\(\)/);
   });
 
-  it('writes the Chromium API audit after failed captures as well as successful traces', async () => {
+  it('writes the Chromium API audit only after the capture owner has closed', async () => {
     const source = await readFile(
       new URL('../../../scripts/perf-capture.mjs', import.meta.url),
       'utf8',
     );
 
-    expect(source).toContain('async function writeIssue734IsolationAudit(failure)');
-    expect(source).toContain("capture did not complete before trace finalization");
-    expect(source).toMatch(/if \(issue734ApiAudit && !issue734AuditWritten\)/);
-    expect(source).toContain('issue734CaptureFailure = errorToMessage(error)');
+    expect(source).toContain('async function writeIssue734IsolationAudit()');
+    expect(source).toContain('issue734ScenarioCompleted &&');
+    expect(source).toContain('issue734TraceWritten &&');
+    expect(source).toContain('issue734ApiAudit !== null &&');
+    expect(source).toContain('trace: {');
+    expect(source).toContain('await benchmarkSession?.close()');
+    expect(source).toContain('assertIssue734ApiAuditClean(issue734ApiAudit)');
+    expect(source).toContain('await writeIssue734IsolationAudit()');
+
+    const ownerClosedAt = source.indexOf('await benchmarkSession?.close()');
+    const policyCheckedAt = source.indexOf('assertIssue734ApiAuditClean(issue734ApiAudit)', ownerClosedAt);
+    const auditWrittenAt = source.indexOf('await writeIssue734IsolationAudit()', policyCheckedAt);
+    expect(ownerClosedAt).toBeGreaterThanOrEqual(0);
+    expect(policyCheckedAt).toBeGreaterThan(ownerClosedAt);
+    expect(auditWrittenAt).toBeGreaterThan(policyCheckedAt);
   });
 
   it('exposes both #734 workloads through the dev-only in-SPA debug menu', async () => {
@@ -105,21 +116,38 @@ describe('CDP benchmark drivers', () => {
     expect(source).toContain("if (open.value) toggleMenu()");
   });
 
-  it('runs Firefox with the same API isolation policy and manual DevTools gate', async () => {
+  it('exports Firefox profiles locally without widening the app network policy', async () => {
     const source = await readFile(
       new URL('../../../scripts/perf-capture-firefox.mjs', import.meta.url),
+      'utf8',
+    );
+    const profilerEnvironment = await readFile(
+      new URL('../../../scripts/perf-firefox-profiler.ts', import.meta.url),
       'utf8',
     );
 
     expect(source).toContain("import { firefox } from 'playwright-core'");
     expect(source).toContain('installIssue734BrowserIsolation(context, url, apiBaseUrl)');
     expect(source).toContain('assertIssue734ApiAuditClean(audit)');
-    expect(source).toContain('open DevTools → Performance');
-    expect(source).toContain('Press ENTER here to start the scenario');
+    expect(source).toContain('createIssue734FirefoxProfilerEnvironment(process.env, profilePath)');
+    expect(profilerEnvironment).toContain("environment.MOZ_PROFILER_STARTUP = '1'");
+    expect(profilerEnvironment).toContain('environment.MOZ_PROFILER_SHUTDOWN = profilePath');
+    expect(source).toContain('const profile = await stat(profilePath)');
+    expect(source).toContain('parseIssue734FailurePayload');
     expect(source).toContain("getByRole('button', { name: 'DEBUG' })");
     expect(source).toContain("getByTestId(`issue734-run-${scenario}`)");
-    expect(source).toContain('issue734-benchmark-status');
+    expect(source).toContain('data-failure-payload');
+    expect(source).not.toContain('profiler.firefox.com');
+    expect(source).not.toContain('readline');
+    expect(source).not.toContain('open DevTools → Performance');
     expect(source).not.toMatch(/browser\.contexts\s*\(/);
+
+    const ownerClosedAt = source.indexOf('await browser?.close()');
+    const profileInspectedAt = source.indexOf('const profile = await stat(profilePath)');
+    const auditWrittenAt = source.indexOf('await writeAudit()');
+    expect(ownerClosedAt).toBeGreaterThanOrEqual(0);
+    expect(profileInspectedAt).toBeGreaterThan(ownerClosedAt);
+    expect(auditWrittenAt).toBeGreaterThan(profileInspectedAt);
   });
 
   it('keeps the existing SGF browser runner on a fresh context', async () => {

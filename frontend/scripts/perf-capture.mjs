@@ -49,6 +49,10 @@ import { loadEnv } from 'vite';
 import { basename, dirname, extname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { errorToMessage } from '../src/lib/error-message.ts';
+import {
+  createIssue734Failure,
+  parseIssue734FailurePayload,
+} from '../src/composables/perf/issue734Failure.ts';
 import { createOwnedBenchmarkBrowserSession } from './perf-browser-session.ts';
 import {
   assertIssue734ApiAuditClean,
@@ -82,7 +86,12 @@ const apiBaseUrl = flag(
   'api-origin',
   viteEnvironment.VITE_API_BASE_URL ?? 'http://localhost:8764',
 );
-const issue734Scenario = scenario === 'keyboard-autorepeat' || scenario === 'tree-expand-collapse';
+const issue734ScenarioName = scenario === 'keyboard-autorepeat'
+  ? 'keyboard-autorepeat'
+  : scenario === 'tree-expand-collapse'
+    ? 'tree-expand-collapse'
+    : null;
+const issue734Scenario = issue734ScenarioName !== null;
 // The analysis scenarios connect the engine themselves (ctx.connectEngine);
 // this optional pre-wait is only for scenarios that assume an already-connected
 // engine. Default 0 (off).
@@ -142,39 +151,70 @@ console.log(`[perf-capture] scenario=${scenario} url=${url} out=${outPath} ${con
 // Attach to a user-launched Chromium or launch our own. In either mode the
 // session factory creates a fresh non-persistent context; a CDP connection's
 // pre-existing contexts are deliberately outside this driver's capability.
-const browser = connectUrl
-  ? await chromium.connectOverCDP(connectUrl)
-  : await chromium.launch({ executablePath: '/usr/bin/chromium', headless: !headed });
-
+let browser;
+let browserVersion = null;
 let benchmarkSession = null;
 let issue734ApiAudit = null;
 let issue734AuditWritten = false;
 let issue734CaptureFailure = null;
+let issue734ScenarioFailure = null;
+let issue734IsolationFailure = null;
+let issue734ScenarioCompleted = false;
+let issue734TraceWritten = false;
+let issue734TraceBytes = 0;
+let appPageLoaded = false;
+let captureStage = 'capture-setup';
 let page = null;
 
-async function writeIssue734IsolationAudit(failure) {
-  if (!issue734ApiAudit || issue734AuditWritten) return;
+async function writeIssue734IsolationAudit() {
+  if (!issue734Scenario || issue734AuditWritten) return;
   const auditPath = outPath.replace(/\.json$/u, '.isolation.json');
+  const failure =
+    issue734ScenarioFailure ?? issue734IsolationFailure ?? issue734CaptureFailure;
+  const valid =
+    issue734ApiAudit !== null &&
+    issue734ScenarioCompleted &&
+    issue734TraceWritten &&
+    issue734ScenarioFailure === null &&
+    issue734IsolationFailure === null &&
+    issue734CaptureFailure === null;
   await mkdir(outDir, { recursive: true });
   await writeFile(auditPath, JSON.stringify({
-    schemaVersion: 1,
+    schemaVersion: 2,
     benchmark: 'issue-734-browser-isolation',
-    apiOrigin: issue734ApiAudit.apiOrigin,
-    appOrigin: issue734ApiAudit.appOrigin,
+    browser: 'chromium',
+    browserVersion,
+    scenario: issue734ScenarioName,
+    apiOrigin: issue734ApiAudit?.apiOrigin ?? null,
+    appOrigin: issue734ApiAudit?.appOrigin ?? null,
+    auditInstalled: issue734ApiAudit !== null,
     syntheticIdentity: 'local_user (in-memory API stub only)',
-    persistentStorageClearedBeforeBootstrap: true,
+    persistentStorageClearedBeforeBootstrap: issue734ApiAudit !== null,
     realBackendRequests: 0,
-    requests: issue734ApiAudit.requests,
-    webSockets: issue734ApiAudit.webSockets,
-    externalReadsRefused: issue734ApiAudit.externalReadsRefused,
-    valid: failure === null,
+    requests: issue734ApiAudit?.requests ?? [],
+    webSockets: issue734ApiAudit?.webSockets ?? [],
+    externalReadsRefused: issue734ApiAudit?.externalReadsRefused ?? [],
+    trace: {
+      path: outPath,
+      exists: issue734TraceWritten,
+      bytes: issue734TraceBytes,
+    },
+    scenarioCompleted: issue734ScenarioCompleted,
+    scenarioFailure: issue734ScenarioFailure,
+    isolationFailure: issue734IsolationFailure,
+    captureFailure: issue734CaptureFailure,
     failure,
+    valid,
   }, null, 2) + '\n', 'utf8');
   issue734AuditWritten = true;
   console.log(`[perf-capture] wrote isolation audit → ${auditPath}`);
 }
 
 try {
+  browser = connectUrl
+    ? await chromium.connectOverCDP(connectUrl)
+    : await chromium.launch({ executablePath: '/usr/bin/chromium', headless: !headed });
+  browserVersion = browser.version();
   benchmarkSession = await createOwnedBenchmarkBrowserSession(browser);
   const context = benchmarkSession.context;
   if (issue734Scenario) {
@@ -189,6 +229,7 @@ try {
 
   console.log('[perf-capture] loading app…');
   await page.goto(url, { waitUntil: 'load', timeout: 30_000 });
+  appPageLoaded = true;
 
   // The DEV gate installs window.__perfScenario at bootstrap.
   await page.waitForFunction(() => !!window.__perfScenario, null, { timeout: 30_000 });
@@ -235,10 +276,32 @@ try {
   });
 
   console.log('[perf-capture] running scenario…');
-  await page.evaluate(
-    ({ name, c }) => window.__perfScenario.run(name, c),
-    { name: scenario, c: cfg },
-  );
+  captureStage = 'scenario';
+  try {
+    await page.evaluate(
+      ({ name, c }) => window.__perfScenario.run(name, c),
+      { name: scenario, c: cfg },
+    );
+    if (issue734Scenario) issue734ScenarioCompleted = true;
+  } catch (error) {
+    if (issue734ScenarioName !== null) {
+      let rawFailure = null;
+      try {
+        rawFailure = await page.evaluate(() => window.__issue734LastFailure ?? null);
+      } catch {
+        rawFailure = null;
+      }
+      issue734ScenarioFailure = parseIssue734FailurePayload(rawFailure, issue734ScenarioName) ??
+        createIssue734Failure(
+          issue734ScenarioName,
+          'scenario-execution',
+          errorToMessage(error),
+          error instanceof Error ? error.name : 'NonErrorThrown',
+        );
+    }
+    throw error;
+  }
+  captureStage = 'trace-finalization';
   console.log('[perf-capture] scenario complete; ending trace…');
 
   // Stop tracing and drain the trace stream (robust for large traces).
@@ -258,21 +321,25 @@ try {
 
   await mkdir(outDir, { recursive: true });
   await writeFile(outPath, data);
-  const mb = (Buffer.byteLength(data) / (1024 * 1024)).toFixed(1);
+  issue734TraceWritten = issue734Scenario;
+  issue734TraceBytes = Buffer.byteLength(data);
+  const mb = (issue734TraceBytes / (1024 * 1024)).toFixed(1);
   console.log(`[perf-capture] wrote ${mb} MB → ${outPath}`);
-  if (issue734ApiAudit) {
-    let isolationFailure = null;
-    try {
-      assertIssue734ApiAuditClean(issue734ApiAudit);
-    } catch (error) {
-      isolationFailure = errorToMessage(error);
-    }
-    await writeIssue734IsolationAudit(isolationFailure);
-    if (isolationFailure !== null) throw new Error(isolationFailure);
-  }
   console.log(`[perf-capture] analyze: node scripts/perf-trace-parse.mjs ${outPath}`);
 } catch (error) {
-  issue734CaptureFailure = errorToMessage(error);
+  if (issue734ScenarioName !== null) {
+    if (issue734ScenarioFailure === null) {
+      const kind = captureStage === 'trace-finalization' ? 'capture-finalization' : 'capture-setup';
+      issue734CaptureFailure = createIssue734Failure(
+        issue734ScenarioName,
+        kind,
+        errorToMessage(error),
+        error instanceof Error ? error.name : 'NonErrorThrown',
+      );
+    }
+  } else {
+    issue734CaptureFailure = errorToMessage(error);
+  }
   throw error;
 } finally {
   // Terminate any in-flight query before tearing down: disconnect implicitly
@@ -287,30 +354,82 @@ try {
   } catch (err) {
     console.warn(`[perf-capture] disconnect on teardown failed: ${errorToMessage(err)}`);
   }
-  // Close the exact isolated context acquired above. This also closes its
-  // page; browser.close() then disconnects in CDP mode or stops our own launch.
-  if (issue734ApiAudit && !issue734AuditWritten) {
-    let auditFailure = issue734CaptureFailure ??
-      'capture did not complete before trace finalization';
+  // Close the exact isolated context acquired above before evaluating the
+  // audit: route logs are final only after this owner has released the page.
+  try {
+    await benchmarkSession?.close();
+  } catch (error) {
+    if (issue734CaptureFailure === null && issue734ScenarioName !== null) {
+      issue734CaptureFailure = createIssue734Failure(
+        issue734ScenarioName,
+        'capture-finalization',
+        `benchmark BrowserContext close failed: ${errorToMessage(error)}`,
+        error instanceof Error ? error.name : 'NonErrorThrown',
+      );
+    }
+  }
+  try {
+    await browser?.close();
+  } catch (error) {
+    if (issue734CaptureFailure === null && issue734ScenarioName !== null) {
+      issue734CaptureFailure = createIssue734Failure(
+        issue734ScenarioName,
+        'capture-finalization',
+        `browser close failed: ${errorToMessage(error)}`,
+        error instanceof Error ? error.name : 'NonErrorThrown',
+      );
+    }
+  }
+
+  if (issue734ApiAudit) {
     try {
       assertIssue734ApiAuditClean(issue734ApiAudit);
     } catch (error) {
-      const policyFailure = errorToMessage(error);
-      auditFailure = `${auditFailure}; ${policyFailure}`;
+      issue734IsolationFailure = issue734ScenarioName === null
+        ? errorToMessage(error)
+        : createIssue734Failure(
+          issue734ScenarioName,
+          'isolation-audit',
+          errorToMessage(error),
+          error instanceof Error ? error.name : 'NonErrorThrown',
+        );
     }
     try {
-      await writeIssue734IsolationAudit(auditFailure);
+      await writeIssue734IsolationAudit();
     } catch (error) {
       console.error(
         `[perf-capture] failed to write isolation audit: ${errorToMessage(error)}`,
       );
-      if (issue734CaptureFailure === null) throw error;
+      if (issue734CaptureFailure === null && issue734ScenarioName !== null) {
+        issue734CaptureFailure = createIssue734Failure(
+          issue734ScenarioName,
+          'capture-finalization',
+          `isolation sidecar write failed: ${errorToMessage(error)}`,
+          error instanceof Error ? error.name : 'NonErrorThrown',
+        );
+      }
+    }
+  } else if (issue734Scenario) {
+    try {
+      await writeIssue734IsolationAudit();
+    } catch (error) {
+      issue734CaptureFailure = createIssue734Failure(
+        issue734ScenarioName,
+        'capture-finalization',
+        `setup-failure isolation sidecar write failed: ${errorToMessage(error)}`,
+        error instanceof Error ? error.name : 'NonErrorThrown',
+      );
+      console.error(`[perf-capture] unable to write setup-failure isolation sidecar: ${errorToMessage(error)}`);
     }
   }
+}
 
-  try {
-    await benchmarkSession?.close();
-  } finally {
-    await browser.close();
+if (issue734ScenarioName !== null) {
+  const finalFailure =
+    issue734ScenarioFailure ?? issue734IsolationFailure ?? issue734CaptureFailure;
+  if (finalFailure !== null) {
+    throw new Error(
+      typeof finalFailure === 'string' ? finalFailure : finalFailure.message,
+    );
   }
 }
