@@ -174,8 +174,9 @@ function geckoV32Profile() {
     version: 32,
     categories: [
       { name: 'JavaScript', subcategories: ['Other'] },
-      { name: 'DOM', subcategories: ['Other'] },
+      { name: 'Other', subcategories: ['Other'] },
       { name: 'GC / CC', subcategories: ['Minor GC', 'Major GC'] },
+      { name: 'DOM', subcategories: ['Other'] },
     ],
   });
   const thread = profile.threads[0];
@@ -192,17 +193,17 @@ function geckoV32Profile() {
       data: 5,
     },
     data: [
-      [2, 10.1, 0, 0, 1, {
+      [2, 10.1, 0, 0, 3, {
         type: 'UserTiming',
         name: 'scenario:keyboard-autorepeat:sample-1:start',
         entryType: 'mark',
       }],
-      [2, 10.1, 12.2, 1, 1, {
+      [2, 10.1, 12.2, 1, 3, {
         type: 'UserTiming',
         name: 'scenario:keyboard-autorepeat:sample-1',
         entryType: 'measure',
       }],
-      [2, 12.2, 0, 0, 1, {
+      [2, 12.2, 0, 0, 3, {
         type: 'UserTiming',
         name: 'scenario:keyboard-autorepeat:sample-1:end',
         entryType: 'mark',
@@ -245,6 +246,7 @@ describe('Issue #734 Gecko raw-profile analysis', () => {
     });
     expect(thread?.topInclusiveFrames.map(frame => frame.location)).toContain('(root)');
     expect(analysis.userTimingCount).toBe(3);
+    expect(thread?.markerNames).toContainEqual({ name: 'ReadAheadLib', count: 1 });
     expect(thread?.userTimingEntries.find(entry => entry.entryType === 'measure')?.durationMs).toBeNull();
     expect(analysis.measuredPhaseMs['scenario:keyboard-autorepeat:sample-1']).toMatchObject({
       sampleCount: 1,
