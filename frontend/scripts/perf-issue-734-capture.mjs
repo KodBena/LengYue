@@ -507,6 +507,7 @@ async function main() {
       chromiumCpuProfile: true,
       chromiumDetailedGcCategory: true,
       chromiumMode: options.connectUrl !== null ? 'connected-cdp' : options.headed ? 'headed' : 'headless',
+      firefoxMode: options.headed ? 'headed' : 'headless',
       chromiumConnectUrl: options.connectUrl,
       chromiumExecutable: options.connectUrl !== null
         ? { kind: 'cdp-attached', path: null }
@@ -595,8 +596,11 @@ async function main() {
                 args.push('--executable', options.chromiumExecutableArgument);
               }
               if (options.headed) args.push('--headed');
-            } else if (options.firefoxExecutableArgument !== null) {
-              args.push('--executable', options.firefoxExecutableArgument);
+            } else {
+              if (options.firefoxExecutableArgument !== null) {
+                args.push('--executable', options.firefoxExecutableArgument);
+              }
+              if (!options.headed) args.push('--headless');
             }
             const label = scenario + '-block-' + block + '-' + browser;
             const continueAfterCapture = await runCampaignTask({
