@@ -179,6 +179,47 @@ describe('Issue #734 Gecko raw-profile analysis', () => {
     expect(analysis.limitations.some(item => item.includes('not measured GC pause durations'))).toBe(true);
   });
 
+  it('accepts timeDeltas when timestamps and eventDelay are omitted', () => {
+    const profile = geckoProfile();
+    const thread = profile.threads[0];
+    if (!thread) throw new Error('test profile has no thread');
+    profile.meta.interval = 10;
+    Object.assign(thread.samples, {
+      schema: { stack: 0, timeDeltas: 1 },
+      data: [[1, 0.5], [1, 1.5]],
+    });
+
+    const analysis = analyzeGeckoProfile(profile);
+    expect(analysis.threads[0]).toMatchObject({
+      sampleCount: 2,
+      sampledWindowMs: 2,
+      eventDelayAvailable: false,
+      eventDelayMs: { sampleCount: 0, median: null, p90: null },
+    });
+    expect(analysis.threads[0]?.topSelfFrames[0]).toMatchObject({
+      location: 'doWork',
+      samples: 2,
+      estimatedSampledMs: 2,
+    });
+  });
+
+  it('counts recursive locations once per stack frame in inclusive samples', () => {
+    const profile = geckoProfile();
+    const thread = profile.threads[0];
+    if (!thread) throw new Error('test profile has no thread');
+    thread.frameTable.data[0]![0] = 1;
+
+    const analysis = analyzeGeckoProfile(profile);
+    expect(analysis.threads[0]?.topSelfFrames[0]).toMatchObject({
+      location: 'doWork',
+      samples: 2,
+    });
+    expect(analysis.threads[0]?.topInclusiveFrames[0]).toMatchObject({
+      location: 'doWork',
+      samples: 4,
+    });
+  });
+
   it('refuses a sample that references an absent stack entry', () => {
     const profile = geckoProfile();
     profile.threads[0]!.samples.data[0]![0] = 999;
@@ -317,11 +358,13 @@ describe('Issue #734 workload comparability', () => {
     ], 'keyboard-autorepeat');
     expect(crossBrowser.comparable).toBe(true);
 
+    const referenceSample = keyboardSummary().measured[0];
+    if (!referenceSample) throw new Error('test keyboard summary has no measured sample');
     const mismatched = keyboardSummary({
-      measured: [{
-        ...((keyboardSummary().measured as Array<Record<string, unknown>>)[0]),
+      measured: Array.from({ length: 5 }, () => ({
+        ...referenceSample,
         resultingCursorPathIndices: [0, 1, 2],
-      }],
+      })),
     });
     const mismatch = compareWorkloadSummaries([
       { browser: 'chromium', scenario: 'keyboard-autorepeat', summary },
