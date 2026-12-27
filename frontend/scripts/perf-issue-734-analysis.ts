@@ -1082,12 +1082,16 @@ function analyzeGeckoThread(
 export function analyzeGeckoProfile(
   value: unknown,
   topN = 20,
+  profileSource = '<in-memory Gecko profile>',
 ): GeckoProfileAnalysis {
   if (!isJsonRecord(value)) {
     throw new TypeError('Gecko profile must be a top-level JSON object.');
   }
   if (!Number.isSafeInteger(topN) || topN < 1) {
     throw new RangeError('topN must be a positive safe integer.');
+  }
+  if (typeof profileSource !== 'string' || profileSource.trim().length === 0) {
+    throw new TypeError('profileSource must be a non-empty profile artifact path or source label.');
   }
   const meta = isJsonRecord(value.meta) ? value.meta : null;
   if (meta === null) throw new TypeError('Gecko profile is missing its meta object.');
@@ -1102,7 +1106,7 @@ export function analyzeGeckoProfile(
       threads.push(analyzeGeckoThread(
         thread,
         container.profile,
-        `${container.path}.threads[${index}]`,
+        `${profileSource}#${container.path}.threads[${index}]`,
         topN,
       ));
     });
