@@ -11,6 +11,7 @@ import {
   analyzeChromiumTrace,
   analyzeGeckoProfile,
   compareWorkloadSummaries,
+  describeIssue734Failure,
   decodeTimedAutorepeatEvidence,
   decodeTreeExpansionEvidence,
 } from '../../../scripts/perf-issue-734-analysis';
@@ -227,6 +228,25 @@ function geckoV32Profile() {
 }
 
 describe('Issue #734 Gecko raw-profile analysis', () => {
+  it('renders structured capture failures without collapsing them to [object Object]', () => {
+    expect(describeIssue734Failure({
+      schemaVersion: 1,
+      scenario: 'keyboard-autorepeat',
+      kind: 'capture-setup',
+      message: 'browserType.launch: Failed to launch the browser process.',
+      errorName: 'Error',
+      witness: null,
+    })).toBe(
+      'capture-setup: browserType.launch: Failed to launch the browser process.: Error',
+    );
+  });
+
+  it('preserves unknown structured failure fields when no standard message exists', () => {
+    expect(describeIssue734Failure({ code: 'ERR_LAUNCH', detail: 'process exited' })).toBe(
+      '{"code":"ERR_LAUNCH","detail":"process exited"}',
+    );
+  });
+
   it('reconstructs sample stacks, event delay, User Timing, and GC-marker candidates', () => {
     const analysis = analyzeGeckoProfile(geckoProfile());
     const thread = analysis.threads[0];
