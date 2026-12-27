@@ -157,7 +157,6 @@ function geckoProfile() {
             type: 'UserTiming',
             name: 'scenario:keyboard-autorepeat:sample-1',
             entryType: 'measure',
-            duration: 2.1,
           }],
           [3, 12.4, { type: 'tracing', category: 'GC' }],
           [7, 13, { type: 'tracing', category: 'GC', interval: 'start' }],
@@ -166,6 +165,59 @@ function geckoProfile() {
       },
     }],
   };
+}
+
+
+function geckoV32Profile() {
+  const profile = geckoProfile();
+  Object.assign(profile.meta, {
+    version: 32,
+    categories: [
+      { name: 'JavaScript', subcategories: ['Other'] },
+      { name: 'DOM', subcategories: ['Other'] },
+      { name: 'GC / CC', subcategories: ['Minor GC', 'Major GC'] },
+    ],
+  });
+  const thread = profile.threads[0];
+  if (!thread) throw new Error('test profile has no thread');
+  thread.stringTable.push('GCSlice', 'Awake');
+  Object.assign(thread.markers, {
+    schema: {
+      name: 0,
+      startTime: 1,
+      endTime: 2,
+      phase: 3,
+      category: 4,
+      data: 5,
+    },
+    data: [
+      [2, 10.1, 0, 0, 1, {
+        type: 'UserTiming',
+        name: 'scenario:keyboard-autorepeat:sample-1:start',
+        entryType: 'mark',
+      }],
+      [2, 10.1, 12.2, 1, 1, {
+        type: 'UserTiming',
+        name: 'scenario:keyboard-autorepeat:sample-1',
+        entryType: 'measure',
+      }],
+      [2, 12.2, 0, 0, 1, {
+        type: 'UserTiming',
+        name: 'scenario:keyboard-autorepeat:sample-1:end',
+        entryType: 'mark',
+      }],
+      [3, 12.4, 0, 0, 2, { type: 'tracing', category: 'GC' }],
+      // The trailing payload cell is absent in real v32 rows when it is null.
+      [7, 13, 0, 2, 2],
+      // For phase 3, startTime is only a placeholder; endTime is authoritative.
+      [7, 0, 14.4, 3, 2],
+      [8, 15, 15.25, 1, 2, { type: 'GCSlice' }],
+      // Awake markers also exercise phase-specific endpoint interpretation.
+      [9, 16, 0, 2, 0],
+      [9, 0, 16.1, 3, 0],
+    ],
+  });
+  return profile;
 }
 
 describe('Issue #734 Gecko raw-profile analysis', () => {
@@ -191,6 +243,7 @@ describe('Issue #734 Gecko raw-profile analysis', () => {
     });
     expect(thread?.topInclusiveFrames.map(frame => frame.location)).toContain('(root)');
     expect(analysis.userTimingCount).toBe(3);
+    expect(thread?.userTimingEntries.find(entry => entry.entryType === 'measure')?.durationMs).toBeNull();
     expect(analysis.measuredPhaseMs['scenario:keyboard-autorepeat:sample-1']).toMatchObject({
       sampleCount: 1,
       median: 2.1,
@@ -214,6 +267,60 @@ describe('Issue #734 Gecko raw-profile analysis', () => {
     });
     expect(gcInterval?.durationMs.median).toBeCloseTo(1.4);
     expect(analysis.limitations.some(item => item.includes('not complete pause durations'))).toBe(true);
+  });
+
+
+  it('decodes v32 marker phases without treating unused endpoint placeholders as timestamps', () => {
+    const analysis = analyzeGeckoProfile(geckoV32Profile());
+    const thread = analysis.threads[0];
+    expect(analysis.profileVersion).toBe(32);
+    expect(analysis.userTimingCount).toBe(3);
+    expect(thread?.userTimingEntries.find(entry => entry.entryType === 'measure')).toMatchObject({
+      name: 'scenario:keyboard-autorepeat:sample-1',
+      startTimeMs: 10.1,
+      durationMs: 2.1,
+    });
+    expect(analysis.measuredPhaseMs['scenario:keyboard-autorepeat:sample-1']).toMatchObject({
+      sampleCount: 1,
+      median: 2.1,
+    });
+
+    const pairedInterval = thread?.gcMarkerIntervals.find(
+      interval => interval.name === 'GarbageCollection',
+    );
+    expect(pairedInterval).toMatchObject({
+      category: 'GC / CC',
+      matchedIntervals: 1,
+      durationMs: { sampleCount: 1 },
+      unmatchedStartCount: 0,
+      unmatchedEndCount: 0,
+    });
+    expect(pairedInterval?.durationMs.median).toBeCloseTo(1.4);
+    expect(thread?.gcMarkerIntervals.find(interval => interval.name === 'GCSlice')).toMatchObject({
+      matchedIntervals: 1,
+      durationMs: { sampleCount: 1, median: 0.25 },
+    });
+    expect(thread?.gcMarkerIntervals.find(interval => interval.name === 'Awake')).toBeUndefined();
+  });
+
+  it('fails closed on malformed v32 marker phases and their phase-required endpoints', () => {
+    const badPhaseProfile = geckoV32Profile();
+    const badPhaseThread = badPhaseProfile.threads[0];
+    const badPhaseRow = badPhaseThread?.markers.data[0];
+    if (!badPhaseThread || !badPhaseRow) throw new Error('test profile has no marker row');
+    badPhaseRow[3] = 4;
+    expect(() => analyzeGeckoProfile(badPhaseProfile)).toThrow(
+      'thread "GeckoMain" (pid 101, tid 202) markers row 0 field "phase" (column 3) has unsupported phase value 4',
+    );
+
+    const missingEndProfile = geckoV32Profile();
+    const missingEndThread = missingEndProfile.threads[0];
+    const intervalRow = missingEndThread?.markers.data[1];
+    if (!missingEndThread || !intervalRow) throw new Error('test profile has no interval row');
+    intervalRow[2] = null;
+    expect(() => analyzeGeckoProfile(missingEndProfile)).toThrow(
+      'markers row 1 field "endTime" (column 2) must contain a finite non-negative timestamp',
+    );
   });
 
   it('accepts timeDeltas when timestamps and eventDelay are omitted', () => {
@@ -311,7 +418,9 @@ describe('Issue #734 Gecko raw-profile analysis', () => {
     const badTimeRow = badTimeThread?.markers.data[0];
     if (!badTimeThread || !badTimeRow) throw new Error('test profile has no marker row');
     badTimeRow[1] = 'not-a-timestamp';
-    expect(() => analyzeGeckoProfile(badTimeProfile)).toThrow('invalid timestamp');
+    expect(() => analyzeGeckoProfile(badTimeProfile)).toThrow(
+      'markers row 0 field "time" (column 1) must contain a finite non-negative timestamp',
+    );
   });
 
   it('normalizes omitted trailing sample cells to null without inventing event delay', () => {
