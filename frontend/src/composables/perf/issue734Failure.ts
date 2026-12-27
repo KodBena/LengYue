@@ -22,7 +22,7 @@ export type Issue734FailureKind =
   | 'isolation-audit'
   | 'profile-export';
 
-function isIssue734ScenarioName(value: unknown): value is Issue734ScenarioName {
+export function isIssue734ScenarioName(value: unknown): value is Issue734ScenarioName {
   return value === 'keyboard-autorepeat' || value === 'tree-expand-collapse';
 }
 
