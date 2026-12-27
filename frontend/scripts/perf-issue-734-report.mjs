@@ -16,7 +16,7 @@
  *
  * License: Public Domain (The Unlicense)
  */
-import { readdir, readFile, stat, writeFile, mkdir } from 'node:fs/promises';
+import { readdir, readFile, stat, lstat, realpath, writeFile, mkdir } from 'node:fs/promises';
 import {
   dirname,
   isAbsolute,
@@ -93,22 +93,28 @@ async function walkFiles(directory) {
   return result;
 }
 
-function safeArtifactPath(root, sidecarPath, storedPath) {
+async function safeArtifactPath(root, sidecarPath, storedPath) {
   if (typeof storedPath !== 'string' || storedPath.length === 0) {
     throw new TypeError('sidecar does not contain an artefact path.');
   }
   const candidate = isAbsolute(storedPath)
     ? resolve(storedPath)
     : resolve(dirname(sidecarPath), storedPath);
-  const relativePath = relative(root, candidate);
+  const realRoot = await realpath(root);
+  const realCandidate = await realpath(candidate);
+  const relativePath = relative(realRoot, realCandidate);
   if (
     relativePath === '..' ||
     relativePath.startsWith(`..${sep}`) ||
     isAbsolute(relativePath)
   ) {
-    throw new Error(`artefact path escapes the selected input directory: ${candidate}`);
+    throw new Error(`artefact path escapes the selected input directory: ${realCandidate}`);
   }
-  return candidate;
+  const linkInfo = await lstat(candidate);
+  if (linkInfo.isSymbolicLink()) {
+    throw new Error(`raw artefact must not be a symbolic link: ${candidate}`);
+  }
+  return realCandidate;
 }
 
 function listNetworkPolicyFailures(sidecar) {
@@ -245,7 +251,7 @@ async function analyzeCapture(inputRoot, sidecarPath, topN) {
   let analysis = null;
   let scenarioSummary = isJsonRecord(sidecar.scenarioSummary) ? sidecar.scenarioSummary : null;
   try {
-    artifactPath = safeArtifactPath(inputRoot, sidecarPath, artifact.storedPath);
+    artifactPath = await safeArtifactPath(inputRoot, sidecarPath, artifact.storedPath);
     const fileInfo = await stat(artifactPath);
     artifactExists = fileInfo.isFile();
     artifactBytes = fileInfo.size;
