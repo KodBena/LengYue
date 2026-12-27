@@ -156,3 +156,69 @@ binding to `finalSampleTimestamp`. A source re-read confirms there is exactly
 one lexical declaration of `lastSampleTime`. The branch has no GitHub push
 workflow run or combined commit status for this correction; the reporter's
 CLI and analysis tests therefore remain unverified until run on the checkout.
+
+
+## Addendum — two-command campaign and navigation-count input (2026-12-27)
+
+The initial keyboard-tree CLI accepted a non-negative integer for the
+--navigation-steps option; the literal N in the usage example was schematic,
+not an executable value. The invocation that supplied N was therefore
+rejected at the argument boundary before the benchmark started. The
+benchmark's default path already selected the complete fixture mainline, so
+manually supplying that count was unnecessary.
+
+The CLI now models the input as the discriminated choice auto or a validated
+non-negative safe integer. Auto (also the default when the option is omitted)
+selects the complete mainline. A literal N remains invalid and is rejected
+with an actionable message; accepting it would merely replace a useful
+boundary rejection with an ambiguous or guessed workload size.
+
+The generalized failure class was a schematic placeholder exposed at a
+command boundary without being clearly distinguished from a runnable
+argument. The type-level contract is NavigationSteps = Auto |
+NonNegativeSafeInteger, constructed only by the CLI parser; arbitrary strings
+cannot inhabit either case. The operational lapse was that the docs showed N
+beside runnable commands without also providing the no-option/default
+invocation, and the capture protocol required several independent manual
+commands whose settings could drift.
+
+The workflow is consolidated into two user-facing commands:
+
+- perf:issue-734:capture performs preflight, the Node baseline, and two full
+  Chromium–Firefox–Firefox–Chromium ABBA blocks for each of the two scenarios.
+  Its defaults produce sixteen browser captures and one Node baseline.
+- perf:issue-734:analyze discovers the manifest and Node baseline, validates
+  all sidecars/raw artefacts, analyses Chromium and Gecko data, checks
+  comparability and ABBA order, and writes the JSON/Markdown report.
+
+The standalone Gecko parsing invocation and separate report invocation are
+removed. The existing Chromium and Firefox capture drivers and pure Node
+baseline remain subordinate implementation workers; they are no longer
+exposed as separate Issue #734 npm commands.
+
+The producer preflights the dev server and browser executables, refuses to
+reuse an output directory, enables Chromium V8 CPU sampling and detailed GC
+events, and stops on the first failure. Each child process has exact
+stdout/stderr log files and a timestamped event-order log; output is also
+streamed live. The atomically updated campaign manifest records the intended
+task count, configuration, command/cwd, exit status, duration, log paths, and
+the first failure. Already-written traces, profiles, sidecars and logs are
+retained. The analyser accepts a failed/incomplete manifest and writes a
+partial diagnostic report rather than misrepresenting the campaign as
+complete.
+
+Verification status: this change has been authored through the GitHub Git
+data API. No local execution of the producer, browser capture, analyser,
+analysis tests, strict typecheck, build, lint, or hosted CI has yet been
+performed for this addendum. In particular, the target-machine Firefox
+shutdown smoke behavior remains unverified. The campaign tooling must not be
+treated as validated until the two commands and the repository checks have
+actually run on the target checkout.
+
+
+The analyser treats evidence-gate failure as a non-zero command result. It
+still writes JSON and Markdown diagnostics first, including capture admission
+reasons and the manifest task/log ledger. This makes partial campaign analysis
+useful without allowing an incomplete campaign to be mistaken for a successful
+result. The producer's own stdout/stderr transcript is retained separately
+from each child task's exact stdout/stderr and timestamped event-order log.

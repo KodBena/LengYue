@@ -11,7 +11,7 @@
  * Usage (from frontend/):
  *   node scripts/keyboard-tree-baseline.mjs
  *     [--fixture public/performance/sgf-load/fixtures/shared/variation-rich.sgf]
- *     [--navigation-steps N] [--warmups 1] [--repetitions 5] [--cycles 10]
+ *     [--navigation-steps COUNT|auto] [--warmups 1] [--repetitions 5] [--cycles 10]
  *     [--json-out .benchmarks/keyboard-tree/node-baseline.json]
  *
  * License: Public Domain (The Unlicense)
@@ -38,6 +38,22 @@ function integerOption(name, fallback, minimum) {
   const value = Number(raw);
   if (!Number.isSafeInteger(value) || value < minimum) {
     throw new RangeError(`--${name} must be a safe integer >= ${minimum}; received ${raw}.`);
+  }
+  return value;
+}
+
+function navigationStepsOption() {
+  const raw = option('navigation-steps', 'auto');
+  if (raw === 'auto') return null;
+  if (!/^(0|[1-9][0-9]*)$/u.test(raw)) {
+    throw new TypeError(
+      `--navigation-steps must be 'auto' or a non-negative safe integer; received ${JSON.stringify(raw)}. ` +
+      `Omit the option or use 'auto' to select the complete fixture mainline.`,
+    );
+  }
+  const value = Number(raw);
+  if (!Number.isSafeInteger(value)) {
+    throw new RangeError(`--navigation-steps exceeds the safe integer range; received ${raw}.`);
   }
   return value;
 }
@@ -71,11 +87,7 @@ const fixturePath = resolve(process.cwd(), option(
 const warmupCount = integerOption('warmups', 1, 0);
 const repetitionCount = integerOption('repetitions', 5, 5);
 const cycles = integerOption('cycles', 10, 1);
-const requestedNavigationSteps = integerOption(
-  'navigation-steps',
-  Number.MAX_SAFE_INTEGER,
-  0,
-);
+const requestedNavigationSteps = navigationStepsOption();
 const outputPath = resolve(process.cwd(), option(
   'json-out',
   '.benchmarks/keyboard-tree/node-baseline.json',
@@ -120,9 +132,7 @@ try {
     if (path.length < 2) throw new Error('Issue #734 fixture has no navigable mainline.');
 
     const availableNavigationSteps = path.length - 1;
-    const navigationSteps = requestedNavigationSteps === Number.MAX_SAFE_INTEGER
-      ? availableNavigationSteps
-      : requestedNavigationSteps;
+    const navigationSteps = requestedNavigationSteps ?? availableNavigationSteps;
     if (navigationSteps > availableNavigationSteps) {
       throw new RangeError(
         `--navigation-steps (${navigationSteps}) exceeds the fixture mainline (${availableNavigationSteps}).`,
@@ -304,7 +314,7 @@ try {
       frontendGitStatus: gitObservation(['status', '--porcelain=v2', '--', 'frontend']),
     },
     comparability: {
-      navigation: 'exactly navigationSteps production navigateNext operations over the same active-mainline prefix; pass the processed keyboard command count observed in the browser; excludes keyboard dispatch and Vue/browser work',
+      navigation: 'exactly navigationSteps production navigateNext operations over the same active-mainline prefix; auto selects the complete fixture mainline; excludes keyboard dispatch and Vue/browser work',
       expansion: 'production useTreeExpansion.toggle + filterToExpandedSubtree + computeLayout; excludes Vue rendering, DOM, style/layout, and paint',
       layoutWitness: 'NodeId-independent visible grid coordinates and edge/node counts',
     },

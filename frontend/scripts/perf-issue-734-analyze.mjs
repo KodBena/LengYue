@@ -8,8 +8,8 @@
  * infer GC pause cost from sample counts, long tasks, or marker names.
  *
  * Usage (from frontend/):
- *   npm run perf:issue-734:report -- --input "$OUT"
- *   npm run perf:issue-734:report -- --input "$OUT" \
+ *   npm run perf:issue-734:analyze -- --input "$OUT"
+ *   npm run perf:issue-734:analyze -- --input "$OUT" \
  *     --node-baseline "$OUT/node-baseline.json"
  *
  * Outputs default to issue-734-analysis.json/.md inside the input directory.
@@ -80,6 +80,51 @@ function parseArguments(args) {
   markdownOut ??= join(inputRoot, 'issue-734-analysis.md');
   if (jsonOut === markdownOut) throw new Error('--json-out and --markdown-out must be different files.');
   return { inputRoot, nodeBaselinePath, topN, jsonOut, markdownOut };
+}
+
+async function loadCampaignManifest(inputRoot) {
+  const manifestPath = join(inputRoot, 'campaign-manifest.json');
+  let serialized;
+  try {
+    serialized = await readFile(manifestPath, 'utf8');
+  } catch (error) {
+    if (error && typeof error === 'object' && 'code' in error && error.code === 'ENOENT') {
+      return null;
+    }
+    throw error;
+  }
+  const manifest = JSON.parse(serialized);
+  if (
+    !isJsonRecord(manifest) ||
+    manifest.schemaVersion !== 1 ||
+    manifest.benchmark !== 'issue-734-capture-campaign' ||
+    !Array.isArray(manifest.tasks) ||
+    !['running', 'completed', 'failed', 'interrupted'].includes(String(manifest.status))
+  ) {
+    throw new TypeError('campaign-manifest.json does not satisfy the Issue #734 campaign schema.');
+  }
+  if (!manifest.tasks.every(isJsonRecord)) {
+    throw new TypeError('campaign-manifest.json contains a malformed task record.');
+  }
+  return { manifestPath, manifest };
+}
+
+async function resolveManifestBaselinePath(inputRoot, storedPath) {
+  if (typeof storedPath !== 'string' || storedPath.length === 0 || isAbsolute(storedPath)) {
+    throw new TypeError('campaign manifest Node baseline path must be a non-empty relative path.');
+  }
+  const root = resolve(inputRoot);
+  const candidate = resolve(root, storedPath);
+  const lexicalRelative = relative(root, candidate);
+  if (lexicalRelative === '..' || lexicalRelative.startsWith('..' + sep) || isAbsolute(lexicalRelative)) {
+    throw new TypeError('campaign manifest Node baseline path escapes the input directory.');
+  }
+  const [realRoot, realCandidate] = await Promise.all([realpath(root), realpath(candidate)]);
+  const realRelative = relative(realRoot, realCandidate);
+  if (realRelative === '..' || realRelative.startsWith('..' + sep) || isAbsolute(realRelative)) {
+    throw new TypeError('campaign manifest Node baseline resolves outside the input directory.');
+  }
+  return realCandidate;
 }
 
 async function walkFiles(directory) {
@@ -446,11 +491,50 @@ function buildMarkdown(report) {
     `Generated: ${report.generatedAt}`,
     `Input: \`${report.inputRoot}\``,
     '',
+    '## Campaign execution',
+    '',
+  ];
+  if (report.campaign === null) {
+    lines.push('No campaign manifest was found; legacy input-directory analysis was used.');
+  } else {
+    const campaign = report.campaign;
+    lines.push(
+      `Status: **${campaign.status}**. Completed tasks: ${campaign.completedTaskCount}/${campaign.expectedTaskCount}.`,
+      `Manifest: \`${campaign.manifestPath}\``,
+      `Producer stdout: \`${String(campaign.producerStdoutLog ?? 'unavailable')}\``,
+      `Producer stderr: \`${String(campaign.producerStderrLog ?? 'unavailable')}\``,
+      '',
+      '| Task | Kind | Browser | Scenario | Status | Exit | Diagnostics |',
+      '| --- | --- | --- | --- | --- | ---: | --- |',
+    );
+    for (const task of campaign.tasks) {
+      if (!isJsonRecord(task)) continue;
+      const diagnostics = [task.stdoutLog, task.stderrLog, task.eventsLog]
+        .filter(value => typeof value === 'string').join('<br>');
+      lines.push(
+        `| ${String(task.id ?? 'unknown')} | ${String(task.kind ?? 'unknown')} | ${String(task.browser ?? '—')} | ${String(task.scenario ?? '—')} | ${String(task.status ?? 'unknown')} | ${String(task.exitCode ?? '—')} | ${diagnostics} |`,
+      );
+    }
+    if (campaign.failure !== null) {
+      lines.push('', `Failure: ${String(campaign.failure?.message ?? 'unclassified campaign failure')}`);
+    }
+  }
+  lines.push(
+    '',
+    '## Analysis gate',
+    '',
+    report.admissible
+      ? 'Admissible: the campaign, captures, workload witnesses, ABBA order, and Node baseline passed the evidence gate.'
+      : 'Not admissible: one or more campaign/evidence requirements failed.',
+  );
+  for (const failure of report.admissionFailures) lines.push('- ' + failure);
+  lines.push(
+    '',
     '## Capture admission',
     '',
     '| Browser | Scenario | Status | Artefact | Reason(s) |',
     '| --- | --- | --- | --- | --- |',
-  ];
+  );
   for (const capture of report.captures) {
     const reasons = capture.problems.length > 0 ? capture.problems.join('; ') : '—';
     lines.push(
@@ -569,7 +653,9 @@ function buildMarkdown(report) {
   }
   lines.push('', '## Pure Node baseline', '');
   if (report.nodeBaseline === null) {
-    lines.push('No Node baseline was supplied.');
+    lines.push(report.nodeBaselineFailure === null
+      ? 'No Node baseline was supplied.'
+      : 'Node baseline was not admitted: ' + report.nodeBaselineFailure);
   } else {
     lines.push(
       `Comparable: **${report.nodeBaseline.comparable ? 'yes' : 'no'}**. Valid browser captures checked: ${report.nodeBaseline.browserCaptureCount}.`,
@@ -586,9 +672,13 @@ async function main() {
   const options = parseArguments(process.argv.slice(2));
   const rootInfo = await stat(options.inputRoot);
   if (!rootInfo.isDirectory()) throw new TypeError('--input must refer to a directory.');
+  const loadedCampaign = await loadCampaignManifest(options.inputRoot);
+  const campaignManifest = loadedCampaign?.manifest ?? null;
   const files = await walkFiles(options.inputRoot);
   const sidecars = files.filter(path => path.endsWith('.isolation.json')).sort();
-  if (sidecars.length === 0) throw new Error('No *.isolation.json sidecars were found under --input.');
+  if (sidecars.length === 0 && campaignManifest === null) {
+    throw new Error('No *.isolation.json sidecars or campaign-manifest.json were found under --input.');
+  }
 
   const captures = [];
   for (const sidecarPath of sidecars) {
@@ -609,13 +699,114 @@ async function main() {
   const abba = SCENARIOS.map(scenario => ({ scenario, ...abbaOrder(captures, scenario) }));
 
   let nodeBaseline = null;
-  if (options.nodeBaselinePath !== null) {
-    const parsedBaseline = JSON.parse(await readFile(options.nodeBaselinePath, 'utf8'));
-    if (!isJsonRecord(parsedBaseline) || parsedBaseline.benchmark !== 'issue-734-keyboard-tree-node-baseline') {
-      throw new TypeError('Node baseline is not an issue-734-keyboard-tree-node-baseline JSON report.');
+  let nodeBaselineFailure = null;
+  let nodeBaselinePath = options.nodeBaselinePath;
+  if (nodeBaselinePath === null && campaignManifest !== null && campaignManifest.nodeBaselinePath !== undefined) {
+    try {
+      nodeBaselinePath = await resolveManifestBaselinePath(options.inputRoot, campaignManifest.nodeBaselinePath);
+    } catch (error) {
+      nodeBaselineFailure = errorToMessage(error);
     }
-    nodeBaseline = compareNodeBaseline(parsedBaseline, captures);
-    nodeBaseline.path = options.nodeBaselinePath;
+  }
+  if (nodeBaselinePath !== null) {
+    try {
+      const parsedBaseline = JSON.parse(await readFile(nodeBaselinePath, 'utf8'));
+      if (!isJsonRecord(parsedBaseline) || parsedBaseline.benchmark !== 'issue-734-keyboard-tree-node-baseline') {
+        throw new TypeError('Node baseline is not an issue-734-keyboard-tree-node-baseline JSON report.');
+      }
+      nodeBaseline = compareNodeBaseline(parsedBaseline, captures);
+      nodeBaseline.path = nodeBaselinePath;
+    } catch (error) {
+      nodeBaselineFailure = errorToMessage(error);
+      nodeBaseline = {
+        comparable: false,
+        browserCaptureCount: 0,
+        reasons: ['Node baseline could not be admitted: ' + nodeBaselineFailure],
+        path: nodeBaselinePath,
+      };
+    }
+  } else if (campaignManifest !== null && nodeBaselineFailure !== null) {
+    nodeBaseline = {
+      comparable: false,
+      browserCaptureCount: 0,
+      reasons: ['Campaign Node baseline path is invalid: ' + nodeBaselineFailure],
+      path: null,
+    };
+  }
+
+  const campaign = campaignManifest === null ? null : {
+    manifestPath: loadedCampaign.manifestPath,
+    status: campaignManifest.status,
+    expectedTaskCount: Number.isSafeInteger(campaignManifest.expectedTaskCount) ? campaignManifest.expectedTaskCount : campaignManifest.tasks.length,
+    completedTaskCount: campaignManifest.tasks.filter(task => task.status === 'succeeded').length,
+    failedTaskCount: campaignManifest.tasks.filter(task => task.status === 'failed').length,
+    failure: isJsonRecord(campaignManifest.failure) ? campaignManifest.failure : null,
+    producerStdoutLog: campaignManifest.producerStdoutLog ?? null,
+    producerStderrLog: campaignManifest.producerStderrLog ?? null,
+    configuration: isJsonRecord(campaignManifest.configuration) ? campaignManifest.configuration : null,
+    runtime: isJsonRecord(campaignManifest.runtime) ? campaignManifest.runtime : null,
+    nodeBaselinePath: campaignManifest.nodeBaselinePath ?? null,
+    tasks: campaignManifest.tasks,
+  };
+
+  const admissionFailures = [];
+  if (campaignManifest === null) {
+    admissionFailures.push('campaign-manifest.json is missing; the producer task ledger cannot be verified.');
+  } else {
+    if (campaignManifest.status !== 'completed') {
+      admissionFailures.push('producer campaign status is ' + String(campaignManifest.status) + ', not completed.');
+    }
+    const expectedTaskCount = campaignManifest.expectedTaskCount;
+    if (!Number.isSafeInteger(expectedTaskCount) || expectedTaskCount < 1) {
+      admissionFailures.push('campaign manifest has an invalid expectedTaskCount.');
+    } else if (campaignManifest.tasks.length !== expectedTaskCount) {
+      admissionFailures.push(
+        'campaign task ledger contains ' + campaignManifest.tasks.length +
+        ' tasks; expected ' + expectedTaskCount + '.',
+      );
+    }
+    const failedTasks = campaignManifest.tasks.filter(task => task.status !== 'succeeded');
+    if (failedTasks.length > 0) {
+      admissionFailures.push(
+        failedTasks.length + ' producer task(s) did not succeed: ' +
+        failedTasks.map(task => String(task.id ?? 'unknown') + '=' + String(task.status ?? 'missing')).join(', ') + '.',
+      );
+    }
+    const expectedBrowserTasks = campaignManifest.tasks.filter(task => task.kind === 'browser-capture').length;
+    if (captures.length !== expectedBrowserTasks) {
+      admissionFailures.push(
+        'campaign has ' + captures.length + ' sidecars for ' + expectedBrowserTasks + ' browser-capture tasks.',
+      );
+    }
+  }
+  if (captures.length === 0) admissionFailures.push('no browser capture sidecars were available for analysis.');
+  for (const capture of captures) {
+    if (capture.status !== 'valid') {
+      admissionFailures.push(
+        String(capture.browser ?? 'unknown') + '/' + String(capture.scenario ?? 'unknown') +
+        ' capture is ' + capture.status + ': ' + capture.problems.join('; '),
+      );
+    }
+  }
+  for (const comparison of workloadComparisons) {
+    if (!comparison.comparable) {
+      admissionFailures.push(
+        comparison.scenario + ' workload is not cross-browser comparable: ' +
+        comparison.reasons.join('; '),
+      );
+    }
+  }
+  for (const item of abba) {
+    if (!item.twoBlockCampaignOrderPresent) {
+      admissionFailures.push(
+        item.scenario + ' does not contain two complete Chromium-Firefox-Firefox-Chromium blocks.',
+      );
+    }
+  }
+  if (nodeBaseline === null) {
+    admissionFailures.push('the pure Node baseline could not be admitted.');
+  } else if (!nodeBaseline.comparable) {
+    admissionFailures.push('the pure Node baseline is not comparable: ' + nodeBaseline.reasons.join('; '));
   }
 
   const report = {
@@ -623,6 +814,10 @@ async function main() {
     benchmark: 'issue-734-capture-campaign-analysis',
     generatedAt: new Date().toISOString(),
     inputRoot: options.inputRoot,
+    campaign,
+    nodeBaselineFailure,
+    admissible: admissionFailures.length === 0,
+    admissionFailures,
     captureCount: captures.length,
     validCaptureCount: captures.filter(capture => capture.status === 'valid').length,
     captures,
@@ -632,6 +827,7 @@ async function main() {
     nodeBaseline,
     limitations: [
       'Only captures with a schema-3 sidecar, valid isolation audit, completed scenario, structured summary, existing raw artefact, and successful parser validation are admitted.',
+      'Campaign execution status and exact subprocess diagnostics are recorded in campaign-manifest.json; stdout/stderr and chronological event logs remain beside the raw captures.',
       'A workload is cross-browser comparable only when both Chromium and Firefox are present and all admitted summaries agree on graph and workload witnesses.',
       'Chromium PipelineReporter measures browser pipeline latency-to-present, not isolated CPU or paint time.',
       'Gecko function costs are statistical sampler estimates (sample count multiplied by the configured interval), not exact function execution durations.',
@@ -647,7 +843,7 @@ async function main() {
   await writeFile(options.markdownOut, buildMarkdown(report) + '\n', 'utf8');
 
   console.log(
-    `[perf:#734:report] ${report.validCaptureCount}/${report.captureCount} captures admitted; ` +
+    `[perf:#734:analyze] ${report.validCaptureCount}/${report.captureCount} captures admitted; ` +
     `keyboard comparable=${workloadComparisons[0]?.comparable ?? false}; ` +
     `tree comparable=${workloadComparisons[1]?.comparable ?? false}`,
   );
@@ -656,11 +852,16 @@ async function main() {
       `  ${capture.status.padEnd(12)} ${String(capture.browser ?? 'unknown').padEnd(8)} ${String(capture.scenario ?? 'unknown').padEnd(22)} ${capture.artifactPath ?? capture.sidecarPath}`,
     );
   }
-  console.log(`[perf:#734:report] wrote ${options.jsonOut}`);
-  console.log(`[perf:#734:report] wrote ${options.markdownOut}`);
+  console.log(`[perf:#734:analyze] wrote ${options.jsonOut}`);
+  console.log(`[perf:#734:analyze] wrote ${options.markdownOut}`);
+  if (!report.admissible) {
+    console.error('[perf:#734:analyze] NOT ADMISSIBLE: ' + admissionFailures.length + ' evidence-gate failure(s).');
+    for (const failure of admissionFailures) console.error('  - ' + failure);
+    process.exitCode = 1;
+  }
 }
 
 main().catch(error => {
-  console.error(`[perf:#734:report] FAILED: ${errorToMessage(error)}`);
+  console.error(`[perf:#734:analyze] FAILED: ${errorToMessage(error)}`);
   process.exitCode = 1;
 });

@@ -874,124 +874,125 @@ as an explicit fallback failure; it is never promoted to success.
 
 
 
-## Issue #734: offline capture analysis
+## Issue #734: two-command evidence campaign
 
-Capture analysis is separate from capture execution. It consumes the raw
-Chromium traces, raw Gecko profiler JSON exports, and their matching
-`.isolation.json` sidecars. Run these commands from `frontend/` after the
-browser captures and the pure Node baseline have been collected.
-
-Analyze one or more raw Firefox profiles directly:
-
-~~~sh
-npm run perf:issue-734:gecko -- "$OUT"/firefox/*.profile.json \
-  --top 20 --json-out "$OUT/firefox-profile-analysis.json"
-~~~
-
-The Gecko analyzer follows the raw, de-duplicated Gecko profile tables:
-`samples`, `stackTable`, `frameTable`, `markers`, and `stringTable`.
-It accepts either absolute sample `time` values or the alternative
-`timeDeltas` column; `timeDeltas` reconstruct timestamps only. The profile's
-configured sampling interval supplies the nominal time weight for each
-sample. `eventDelay` and frame category/subcategory columns are optional. It
-reports per-process/per-thread top self and inclusive stacks, sample counts,
-interval-weighted time estimates, event-delay distributions when present,
-User Timing markers/measures, leaf-frame category samples, and marker names
-that look like GC events. It does not flatten parent and content processes
-into one call tree. Sample-weighted stack/category times are statistical
-estimates, not exact function wall-clock or pause durations. GC/CC category
-samples, GC-like marker-name candidates, and explicit paired GC/CC
-tracing-marker intervals are separate evidence classes. Category samples are
-not complete pause-duration measures; marker intervals report only recorded
-paired endpoints and can omit unobserved pauses. Gecko profile structure is
-versioned; the analyzer validates the tables and optional columns it consumes
-rather than claiming to understand every field in every future profile
-version. See the [Gecko profile
-format](https://github.com/firefox-devtools/profiler/blob/main/docs-developer/gecko-profile-format.md)
-and [Firefox Profiler JavaScript instrumentation
-guide](https://source.firefox.dev/docs/tools/profiler/instrumenting-javascript.html).
-
-Build the combined campaign report:
+Issue #734 has exactly two user-facing commands: one producer and one
+analyser. Run them from frontend/ after starting the development server.
+The producer owns the complete collection protocol; individual browser
+drivers and the pure Node baseline are implementation details, not separate
+manual steps.
 
 ~~~sh
-npm run perf:issue-734:report -- --input "$OUT" \
-  --node-baseline "$OUT/node-baseline.json"
+OUT=".benchmarks/issue-734/run-$(date -u +%Y%m%dT%H%M%SZ)"
+
+# Optional: launch Chromium with --remote-debugging-port=9222 first.
+npm run perf:issue-734:capture -- --out "$OUT" --connect http://localhost:9222
+
+# Without a live Chromium window, omit --connect; the producer launches it.
+# npm run perf:issue-734:capture -- --out "$OUT"
+
+npm run perf:issue-734:analyze -- --input "$OUT"
 ~~~
 
-The input directory is scanned recursively for `.isolation.json` sidecars.
-The command writes `issue-734-analysis.json` and `issue-734-analysis.md`
-inside that directory by default. Override those paths with `--json-out` and
-`--markdown-out`. The Node baseline is optional; when supplied, the report
-checks its graph checksum and the exact keyboard command count/cursor-path or
-tree fork/layout witnesses against each admitted browser capture.
+The producer performs preflight checks, then creates the pure Node navigation
+and tree baseline and captures both workloads:
 
-**Admission is fail-closed.** The report admits a capture only when its
-schema-3 sidecar says the isolated scenario completed and `valid: true`, the
-sidecar includes the structured scenario summary, the closed isolation audit
-is clean, and the matching raw artefact exists, is non-empty, and parses as
-the expected browser format. It also checks the profile/trace byte count
-against the sidecar. Schema-1/2 sidecars from earlier attempts are retained as
-historical evidence, but are classified incomplete by this report; they did
-not carry the structured workload summary needed for this evidence contract.
-A candidate trace that cannot meet these conditions must not enter timing
-comparisons.
+- keyboard-autorepeat;
+- tree-expand-collapse.
 
-The capture drivers now copy the actual `keyboard-summary` or
-`tree-expansion-summary` User Timing detail into schema-3 sidecars before the
-browser context closes. This is intentional: raw Gecko profiles preserve
-User Timing markers, but do not provide a reliable substitute for the SPA's
-machine-readable graph and workload witness. The sidecar preserves this
-summary alongside the exact native Gecko profile or Chrome trace.
+For each workload it performs two complete Chromium–Firefox–Firefox–Chromium
+ABBA blocks. That is sixteen browser captures plus one Node baseline in the
+default campaign. The defaults are one warmup, five measured repetitions,
+ten tree expand/collapse cycles per repetition, and the X11 keyboard repeat
+configuration of 195 ms initial delay at 62 Hz. Both browser engines receive
+the same workload settings. The Node baseline selects the complete fixture
+mainline automatically; there is no hand-entered navigation count or N
+placeholder.
+
+Chromium captures enable both V8 CPU sampling and the detailed
+disabled-by-default-v8.gc category. Firefox captures use the native Gecko
+startup/shutdown profiler and retain the raw profile JSON. Every capture
+retains its schema-3 isolation sidecar and structured in-SPA workload
+summary. The producer's --blocks option can increase the number of complete
+ABBA blocks, but cannot reduce it below two. --headed and --connect control
+the Chromium presentation mode; --connect attaches to a browser the
+maintainer launched and does not change or close its pre-existing contexts.
+
+The producer stops at the first preflight or capture failure. It does not
+discard earlier output or continue with a campaign whose ordering/evidence
+has been interrupted. Its output directory contains:
+
+- campaign-manifest.json: configuration, expected task count, ordered task
+  ledger, process exit statuses, and failure information;
+- node-baseline.json: pure Node graph, cursor-path and tree-layout witnesses;
+- raw Chromium trace JSON and raw Firefox .profile.json exports;
+- matching .isolation.json sidecars;
+- logs/*.stdout.log and logs/*.stderr.log: exact child-process output streams;
+- logs/*.events.jsonl: timestamped stdout/stderr chunk order for reconstruction.
+
+The child processes' stdout and stderr are also forwarded live to the terminal. The producer's own
+transcript is retained in logs/producer.stdout.log and logs/producer.stderr.log.
+The output directory must not already exist; the producer refuses to mix a new
+campaign with old captures. A failed campaign exits non-zero, writes its
+failure into the manifest, and preserves every diagnostic artefact already
+created. Run the analyser on that directory even after a producer failure to
+obtain a partial report that makes the incomplete campaign explicit. The
+analyser exits non-zero when the campaign, any capture, workload equivalence,
+ABBA sequence, or Node-baseline comparison fails the evidence gate; it writes
+the JSON/Markdown report and diagnostic reasons before returning that status.
+
+The analyser discovers the campaign manifest and Node baseline automatically.
+It scans all isolation sidecars, validates the sidecar-to-raw-artefact
+relationship, parses Chromium traces and raw Gecko profiles, and emits
+issue-734-analysis.json and issue-734-analysis.md in the campaign directory.
+It includes the ordered subprocess ledger and paths to the preserved logs.
+There is no standalone Gecko-parser step and no separately supplied
+--node-baseline argument.
+
+**Admission is fail-closed.** A browser capture is admitted only when its
+schema-3 sidecar identifies the expected browser and scenario, attests to
+the isolated synthetic-identity and closed-network audit, records scenario
+completion and a structured workload summary, records no refused API route,
+external HTTP request, or non-app WebSocket, and names an existing non-empty
+raw artefact whose byte count and browser-format parse match the sidecar.
+Schema-1/2 sidecars remain historical evidence and are classified incomplete;
+they do not carry the workload witness required for comparison.
 
 The cross-browser comparator requires both Chromium and Firefox and matching
-workload evidence:
+workload evidence. Keyboard checks include graph checksum, viewport/device
+scale and host environment, keyboard delay/rate, delivered and claimed
+keydown indices, browser default-prevention count, actual navigation-handler
+indices, processed cursor indices, and final path. Tree checks include graph
+checksum, selected fork fan-out, expansion-cycle/repetition configuration,
+screen calibration, and collapsed/expanded node-edge-layout witnesses. A
+workload mismatch suppresses cross-browser phase aggregation; it is not
+averaged away. The analyser also checks for two complete ABBA blocks for
+each scenario based on sidecar completion timestamps.
 
-- Keyboard: graph checksum, viewport/device scale and host environment,
-  configured initial delay/rate/repeat count, delivered and claimed keydown
-  indices, browser default-prevention count, actual navigation-handler
-  invocation indices, processed cursor indices, final path, and equivalent
-  measured repetitions.
-- Tree: graph checksum, viewport/device scale and host environment, selected
-  fork fan-out, expansion-cycle/repetition configuration, screen calibration,
-  and collapsed/expanded node/edge/layout witnesses.
+The report retains per-capture detail: Chromium PipelineReporter frame
+latency, Blink LongTasks, Vue render/patch marks, V8 CPU samples,
+process-scoped UpdateCounters heap/DOM samples, MajorGC/MinorGC collector
+spans, and detailed V8 GC phase spans; Firefox per-thread sampled stacks,
+User Timing markers, event delays, frame categories (including GC/CC samples
+when exposed), and GC-marker candidates. Interpret each evidence class
+according to its own semantics. PipelineReporter is latency-to-present, not
+CPU; LongTasks are not GC; UpdateCounters are sampled counters, not allocation
+stacks or retained heap; profiler sample weights are estimates, not exact
+function execution time; nested V8 GC phases must not be summed; and GC
+marker/category samples are not complete GC pause durations. Missing tracks
+remain missing data, never zero work.
 
-A mismatch is reported as **not comparable**; it is not averaged away or
-normalized into an apparently equal workload. In particular, differing rAF
-coalescing or cursor paths are workload differences, not browser timing
-differences. The report also checks whether the valid captures form two
-complete Chromium–Firefox–Firefox–Chromium ABBA blocks for each scenario.
-Order is derived from the sidecar completion timestamps; a missing ABBA block
-does not invalidate an individual capture, but it means the repeated-order
-campaign is not yet complete.
-
-The #734 Chromium capture explicitly enables the
-`disabled-by-default-v8.gc` trace category in addition to the ordinary
-DevTools timeline categories. The category list is recorded in the matching
-sidecar. This detailed category is enabled for both #734 workloads; do not
-compare captures made with different category sets as though profiler
-instrumentation were identical.
-
-The report's `phaseDistributions` combine measured sample windows from
-Chromium traces and Firefox User Timing markers. Additional per-capture detail
-is retained in JSON and summarized in Markdown: Chromium PipelineReporter
-frame latency, Blink LongTasks, Vue render/patch marks, V8 CPU sample profiles,
-`UpdateCounters` heap/DOM samples grouped by process, MajorGC/MinorGC
-collector spans, and detailed V8 GC phase spans grouped by process; Firefox
-per-thread sampled stacks, User Timing markers, event delays, leaf-frame
-categories (including GC/CC category samples when exposed), and GC-marker
-candidates. Interpret each evidence class according to its own semantics.
-PipelineReporter is latency-to-present, not CPU time; LongTasks are not GC;
-UpdateCounters are sampled counters, not allocation stacks or retained heap;
-V8/Gecko profiler samples are not exact function execution duration; nested
-GC phases must not be summed as disjoint pauses; GC marker/category samples
-are not complete GC pause durations; and CPU/profile sampling alone is not
-allocation-stack evidence. Missing tracks are represented as missing data,
-never as zero work.
+The Node baseline uses the same production SGF parser, navigation operations,
+and pure tree expansion/filter/layout primitives. It excludes keyboard
+dispatch, Vue rendering, DOM, browser style/layout, and paint. The report
+checks its graph checksum and exact keyboard cursor-path / tree layout
+witnesses against the browser summaries; it does not conflate Node elapsed
+time with browser phase timings.
 
 This report is descriptive. It will not declare a faster browser or attribute
 a difference to V8, SpiderMonkey, Vue, or rendering. That judgement still
-requires the matched workload, environment, phase windows, repeated
-distributions, and interpretation discipline in ADR-0009.
+requires matched workload, environment, phase windows, repeated distributions,
+and interpretation discipline in ADR-0009.
 
 ## Comparing captures and making claims
 
