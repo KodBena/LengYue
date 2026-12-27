@@ -250,10 +250,9 @@ describe('Issue #734 Gecko raw-profile analysis', () => {
     expect(thread?.topInclusiveFrames.map(frame => frame.location)).toContain('(root)');
     expect(analysis.userTimingCount).toBe(3);
     expect(thread?.userTimingEntries.find(entry => entry.entryType === 'measure')?.durationMs).toBeNull();
-    expect(analysis.measuredPhaseMs['scenario:keyboard-autorepeat:sample-1']).toMatchObject({
-      sampleCount: 1,
-      median: 2.1,
-    });
+    const measuredPhase = analysis.measuredPhaseMs['scenario:keyboard-autorepeat:sample-1'];
+    expect(measuredPhase?.sampleCount).toBe(1);
+    expect(measuredPhase?.median).toBeCloseTo(2.1, 10);
     // Candidate count is matching raw marker records: one GC marker plus
     // both endpoints of the GarbageCollection interval.
     expect(analysis.gcMarkerCandidateCount).toBe(3);
@@ -288,10 +287,9 @@ describe('Issue #734 Gecko raw-profile analysis', () => {
       startTimeMs: 10.1,
     });
     expect(measure?.durationMs).toBeCloseTo(2.1, 10);
-    expect(analysis.measuredPhaseMs['scenario:keyboard-autorepeat:sample-1']).toMatchObject({
-      sampleCount: 1,
-      median: 2.1,
-    });
+    const measuredPhase = analysis.measuredPhaseMs['scenario:keyboard-autorepeat:sample-1'];
+    expect(measuredPhase?.sampleCount).toBe(1);
+    expect(measuredPhase?.median).toBeCloseTo(2.1, 10);
 
     const pairedInterval = thread?.gcMarkerIntervals.find(
       interval => interval.name === 'CC',
