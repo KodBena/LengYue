@@ -194,3 +194,30 @@ and the sidecar is written only after process shutdown and file inspection.
 - The split made the expansion runner's existing `TreeLayoutWitness` parameter
   explicit in its new module. Added the type-only import at the new owner
   boundary; no runtime behavior or witness semantics changed.
+
+
+### 2026-12-27 — extracted module dependency omissions caught by typecheck
+
+- Generalized defect: a module extraction can leave dependencies as unresolved
+  lexical references or stale imports rather than making the module's actual
+  dependency set explicit. The module boundary is its import contract; every
+  value and type used by the module must resolve there. The existing
+  `vue-tsc -b` project check makes unresolved names and stale imports
+  unrepresentable at the checked boundary.
+- Operational lapse: hosted PR run 818 at head
+  `145520bdc2ac987557d3fcae933f8fcd40aceea1` failed at the typecheck step.
+  I did not inspect and honor that red result before telling the operator to
+  proceed with browser captures. The operator's subsequent Chromium smoke run
+  exposed the same missing `settleTwoFrames` binding at runtime.
+- The complete CI diagnostic set also identified missing `ScenarioContext`
+  and `getTreeLayoutWitness` imports in the expansion owner, and a missing
+  `Issue734ScenarioError` import plus an unused `getTreeLayoutWitness`
+  import in the screen-witness module. The keyboard scenario owner also
+  retained an unused `settleTwoFrames` import after the pass implementation
+  moved.
+- Corrective change: reconcile those imports at their owning module
+  boundaries. No workload, event cadence, witness predicate, production
+  dispatcher, or capture policy is changed.
+- The operator's 2026-12-27 keyboard run failed before scenario completion and
+  emitted no Chrome trace; its isolation sidecar is a failure record only.
+  It is not benchmark evidence and must not enter the #734 comparison set.
