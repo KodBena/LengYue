@@ -538,16 +538,23 @@ function analyzeGeckoThread(
   for (const markerRow of markers.rows) {
     const nameValue = tableCell(markerRow, markerNameColumn, 'markers');
     const nameIndex = integer(nameValue);
-    const markerName = nameIndex === null
-      ? stringValue(nameValue)
-      : stringValue(stringTable[nameIndex]);
-    if (markerName === null) continue;
+    if (nameIndex === null || nameIndex < 0) {
+      throw new TypeError('Gecko marker has an invalid string-table name index.');
+    }
+    const markerName = stringValue(stringTable[nameIndex]);
+    if (markerName === null) {
+      throw new RangeError(`Gecko marker references absent string index ${nameIndex}.`);
+    }
     markerCounts.set(markerName, (markerCounts.get(markerName) ?? 0) + 1);
     const payloadValue = tableCell(markerRow, markerDataColumn, 'markers');
     const payload = isJsonRecord(payloadValue) ? payloadValue : null;
     const payloadType = stringValue(payload?.type);
     const payloadName = stringValue(payload?.name);
-    const markerTimestamp = finiteNumber(tableCell(markerRow, markerTimeColumn, 'markers'));
+    const rawTimestamp = tableCell(markerRow, markerTimeColumn, 'markers');
+    const markerTimestamp = finiteNumber(rawTimestamp);
+    if (markerTimestamp === null) {
+      throw new TypeError(`Gecko marker ${markerName} has an invalid timestamp.`);
+    }
     if (payloadType === 'UserTiming' || markerName === 'UserTiming') {
       const timingName = payloadName ?? markerName;
       userTimingCounts.set(timingName, (userTimingCounts.get(timingName) ?? 0) + 1);
