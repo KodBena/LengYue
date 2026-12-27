@@ -58,26 +58,37 @@ silently promoted by this script.
 
 Gecko raw profiles are de-duplicated tables. The analyzer follows each sample's
 stack index through the stack-prefix and frame tables to the string table. It
-reports sample counts, top self/inclusive frame sample counts, estimated
-sample-weight time using the profile sampling interval, and event-delay
-distributions. It extracts User Timing marker names and phase measures from
-the raw marker table where available. When `performance.measure` duration
-payload is absent, it pairs the matching `:start` and `:end` marks. It keeps
-processes and threads separate; their sample counts are not added into a
-single fictitious thread.
+reports sample counts, top self/inclusive frame sample counts, and sample-
+weighted timing estimates. Explicit `timeDeltas` are used when present;
+otherwise sample weights use the profile's configured sampling interval.
+Event-delay distributions are included only when the optional `eventDelay`
+column is present. It extracts User Timing marker names and phase measures
+from the raw marker table where available. When `performance.measure` duration
+payload is absent, it pairs the matching `:start` and `:end` marks. Optional
+frame category/subcategory columns expose sampled leaf-frame categories such
+as GC/CC when the profile contains them. Processes and threads remain
+separate; their sample counts are not added into a single fictitious thread.
 
-GC-like marker names are emitted only as candidates. Marker counts and stack
-sample weights are not GC pause durations. No allocation-stack attribution is
-claimed. The report retains thread-level marker names and sampled stacks so a
-later investigator can inspect the native profile with the appropriate
-version-aware tooling.
+GC/CC category samples and GC-like marker names are separate evidence
+surfaces. Category samples are sampled execution attribution, not complete
+pause durations; marker-name matches are candidates only. Neither is promoted
+to an exact GC pause measurement. Sample weights are statistical estimates,
+not exact function wall time. No allocation-stack attribution is claimed. The
+report retains thread-level category samples, marker names, and sampled stacks
+so a later investigator can inspect the native profile with version-aware
+tooling.
 
 Chromium analysis is scoped to the `scenario:<name>:start/end` marks when
 available. It reports sample spans, PipelineReporter latency-to-present,
-Blink LongTask count/duration, Vue render/patch instant marks, and V8 CPU
-profile sample weights separately. Frame latency is not CPU time; LongTasks
-are not GC. V8 sample weights are estimates and are not exact function
-wall-clock durations. Missing or absent tracks remain missing data.
+Blink LongTask count/duration, Vue render/patch instant marks, V8 CPU profile
+sample weights, process-scoped `UpdateCounters` heap/DOM samples,
+MajorGC/MinorGC collector spans, and separately identified detailed V8 GC
+phase spans. The #734 capture enables `disabled-by-default-v8.gc` and records
+the category set in its sidecar. Frame latency is not CPU time; LongTasks are
+not GC. V8 sample weights are estimates and are not exact function wall-clock
+durations. Memory counters are not allocation stacks or retained-heap data;
+nested GC phases must not be summed as disjoint pauses. Missing or absent
+tracks remain missing data.
 
 The workload comparator refuses to compare unless both Chromium and Firefox
 are represented, environment and configuration signatures match, and each
