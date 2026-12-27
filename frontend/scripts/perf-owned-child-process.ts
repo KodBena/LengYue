@@ -21,7 +21,10 @@ export interface OwnedChildExit {
  * capability. It never receives the raw ChildProcess (and therefore cannot
  * accidentally signal an ambient process group).
  */
+const ownedChildProcessCapability: unique symbol = Symbol('owned-child-process-capability');
+
 export interface OwnedChildProcess {
+  readonly [ownedChildProcessCapability]: true;
   readonly pid: number | undefined;
   readonly stdout: Readable;
   readonly stderr: Readable;
@@ -66,6 +69,7 @@ export function spawnOwnedChildProcess(
   });
 
   return Object.freeze({
+    [ownedChildProcessCapability]: true as const,
     pid: child.pid,
     stdout: child.stdout,
     stderr: child.stderr,
@@ -78,7 +82,7 @@ export function spawnOwnedChildProcess(
       if (exited || pid === undefined) return;
 
       if (!hasIsolatedProcessGroup) {
-        child.kill(signal);
+        child.kill(signal === 'SIGHUP' ? 'SIGTERM' : signal);
         return;
       }
 
