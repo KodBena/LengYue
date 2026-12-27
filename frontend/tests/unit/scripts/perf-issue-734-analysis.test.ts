@@ -1,0 +1,350 @@
+/**
+ * Contract tests for the #734 Chromium trace and Gecko raw-profile analyzers.
+ *
+ * These tests verify source-format decoding, workload witness admission, and
+ * the deliberate separation of sample estimates from exact browser timings.
+ *
+ * License: Public Domain (The Unlicense)
+ */
+import { describe, expect, it } from 'vitest';
+import {
+  analyzeChromiumTrace,
+  analyzeGeckoProfile,
+  compareWorkloadSummaries,
+} from '../../../scripts/perf-issue-734-analysis';
+
+function browserEnvironment() {
+  return {
+    userAgent: 'test browser',
+    platform: 'Linux x86_64',
+    hardwareConcurrency: 8,
+    viewport: { width: 1280, height: 720 },
+    deviceScaleFactor: 1,
+  };
+}
+
+function keyboardSummary(overrides: Record<string, unknown> = {}) {
+  return {
+    scenario: 'keyboard-autorepeat',
+    environment: browserEnvironment(),
+    graphWitness: { structuralChecksum: 'graph-734-checksum' },
+    navigationWorkloadEquivalent: true,
+    mainlineNodeCount: 20,
+    initialDelayMs: 195,
+    repeatHz: 62,
+    repeatsPerSample: 4,
+    warmupCount: 1,
+    repetitionCount: 5,
+    measured: [{
+      deliveredKeydownCount: 5,
+      claimedKeydownCount: 5,
+      registryClaimedEventIndices: [0, 1, 2, 3, 4],
+      browserDefaultPreventedCount: 5,
+      navigationHandlerInvocationCount: 3,
+      cursorTransitionCount: 3,
+      actualNavigationSteps: 3,
+      navigationEventIndices: [0, 2, 4],
+      processedCursorIndices: [1, 2, 3],
+      resultingCursorPathIndices: [0, 1, 2, 3],
+    }],
+    ...overrides,
+  };
+}
+
+function treeSummary(overrides: Record<string, unknown> = {}) {
+  return {
+    scenario: 'tree-expand-collapse',
+    environment: browserEnvironment(),
+    graphWitness: { structuralChecksum: 'graph-734-checksum' },
+    forkChildCount: 4,
+    variationChildCount: 3,
+    warmupCount: 1,
+    repetitionCount: 5,
+    cyclesPerRepetition: 10,
+    collapsedWitness: {
+      visibleNodeCount: 20,
+      visibleEdgeCount: 19,
+      layoutChecksum: 'collapsed-layout',
+    },
+    expandedWitness: {
+      visibleNodeCount: 24,
+      visibleEdgeCount: 23,
+      layoutChecksum: 'expanded-layout',
+    },
+    screen: { orientation: 'vertical', cellSizePx: 20 },
+    ...overrides,
+  };
+}
+
+function geckoProfile() {
+  return {
+    meta: {
+      version: 5,
+      product: 'Firefox',
+      platform: 'Linux',
+      oscpu: 'Linux x86_64',
+      interval: 1,
+    },
+    threads: [{
+      name: 'GeckoMain',
+      processName: 'Content Process',
+      processType: 'tab',
+      pid: 101,
+      tid: 202,
+      stringTable: [
+        '(root)',
+        'doWork',
+        'UserTiming',
+        'GC',
+        'scenario:keyboard-autorepeat:sample-1:start',
+        'scenario:keyboard-autorepeat:sample-1:end',
+        'scenario:keyboard-autorepeat:sample-1',
+      ],
+      samples: {
+        schema: { stack: 0, time: 1, eventDelay: 2 },
+        data: [
+          [1, 10, 0.5],
+          [1, 11, 1.5],
+        ],
+      },
+      frameTable: {
+        schema: { location: 0 },
+        data: [
+          [0],
+          [1],
+        ],
+      },
+      stackTable: {
+        schema: { frame: 0, prefix: 1 },
+        data: [
+          [0, null],
+          [1, 0],
+        ],
+      },
+      markers: {
+        schema: { name: 0, time: 1, data: 2 },
+        data: [
+          [2, 10.1, {
+            type: 'UserTiming',
+            name: 'scenario:keyboard-autorepeat:sample-1:start',
+            entryType: 'mark',
+          }],
+          [2, 12.2, {
+            type: 'UserTiming',
+            name: 'scenario:keyboard-autorepeat:sample-1:end',
+            entryType: 'mark',
+          }],
+          [2, 12.3, {
+            type: 'UserTiming',
+            name: 'scenario:keyboard-autorepeat:sample-1',
+            entryType: 'measure',
+            duration: 2.1,
+          }],
+          [3, 12.4, { type: 'tracing', category: 'GC' }],
+        ],
+      },
+    }],
+  };
+}
+
+describe('Issue #734 Gecko raw-profile analysis', () => {
+  it('reconstructs sample stacks, event delay, User Timing, and GC-marker candidates', () => {
+    const analysis = analyzeGeckoProfile(geckoProfile());
+    const thread = analysis.threads[0];
+
+    expect(analysis.profileVersion).toBe(5);
+    expect(analysis.product).toBe('Firefox');
+    expect(analysis.threadCount).toBe(1);
+    expect(analysis.sampleCount).toBe(2);
+    expect(thread?.threadName).toBe('GeckoMain');
+    expect(thread?.sampledWindowMs).toBe(1);
+    expect(thread?.eventDelayMs).toMatchObject({
+      sampleCount: 2,
+      median: 0.5,
+      p90: 1.5,
+    });
+    expect(thread?.topSelfFrames[0]).toMatchObject({
+      location: 'doWork',
+      samples: 2,
+      estimatedSampledMs: 2,
+    });
+    expect(thread?.topInclusiveFrames.map(frame => frame.location)).toContain('(root)');
+    expect(analysis.userTimingCount).toBe(3);
+    expect(analysis.measuredPhaseMs['scenario:keyboard-autorepeat:sample-1']).toMatchObject({
+      sampleCount: 1,
+      median: 2.1,
+    });
+    expect(analysis.gcMarkerCandidateCount).toBe(1);
+    expect(thread?.gcMarkerCandidates).toContainEqual({ name: 'GC', count: 1 });
+    expect(analysis.limitations.some(item => item.includes('not measured GC pause durations'))).toBe(true);
+  });
+
+  it('refuses a sample that references an absent stack entry', () => {
+    const profile = geckoProfile();
+    profile.threads[0]!.samples.data[0]![0] = 999;
+    expect(() => analyzeGeckoProfile(profile)).toThrow('absent stack index 999');
+  });
+
+  it('refuses a cyclic stack-prefix relation rather than looping forever', () => {
+    const profile = geckoProfile();
+    profile.threads[0]!.stackTable.data[0]![1] = 0;
+    expect(() => analyzeGeckoProfile(profile)).toThrow('prefix cycle');
+  });
+});
+
+describe('Issue #734 Chromium trace analysis', () => {
+  it('extracts summary, sample spans, frame latency, LongTasks, Vue counts, and V8 profile samples', () => {
+    const summary = keyboardSummary();
+    const trace = [
+      {
+        name: 'scenario:keyboard-autorepeat:keyboard-summary',
+        cat: 'blink.user_timing',
+        ph: 'I',
+        args: { data: { detail: summary } },
+      },
+      {
+        name: 'scenario:keyboard-autorepeat:sample-1',
+        cat: 'blink.user_timing',
+        ph: 'b',
+        ts: 100,
+        pid: 1,
+        tid: 2,
+      },
+      {
+        name: 'scenario:keyboard-autorepeat:sample-1',
+        cat: 'blink.user_timing',
+        ph: 'e',
+        ts: 150100,
+        pid: 1,
+        tid: 2,
+      },
+      {
+        name: 'PipelineReporter',
+        cat: 'disabled-by-default-devtools.timeline.frame',
+        ph: 'b',
+        ts: 200,
+        pid: 1,
+        tid: 2,
+        id: 'frame-1',
+      },
+      {
+        name: 'PipelineReporter',
+        cat: 'disabled-by-default-devtools.timeline.frame',
+        ph: 'e',
+        ts: 50200,
+        pid: 1,
+        tid: 2,
+        id: 'frame-1',
+      },
+      {
+        name: 'LongTask',
+        cat: 'blink',
+        ph: 'I',
+        ts: 1000,
+        args: { data: { duration: 0.06 } },
+      },
+      { name: 'vue-render-1', cat: 'blink.user_timing', ph: 'I', ts: 2000 },
+      { name: 'vue-patch-1', cat: 'blink.user_timing', ph: 'I', ts: 3000 },
+      {
+        name: 'Profile',
+        cat: 'disabled-by-default-v8.cpu_profiler',
+        ph: 'P',
+        pid: 1,
+        tid: 2,
+        id: 'cpu-1',
+        args: {
+          data: {
+            cpuProfile: {
+              nodes: [
+                { id: 1, callFrame: { functionName: 'root', url: 'app.js' }, children: [2] },
+                { id: 2, callFrame: { functionName: 'navigateNext', url: 'navigator.ts' }, children: [] },
+              ],
+              samples: [2, 2, 1],
+              timeDeltas: [1000, 1000, 1000],
+            },
+          },
+        },
+      },
+    ];
+
+    const analysis = analyzeChromiumTrace(trace, 'keyboard-autorepeat');
+    expect(analysis.summary).toEqual(summary);
+    expect(analysis.measuredPhaseMs['sample-1']).toMatchObject({
+      sampleCount: 1,
+      median: 150,
+    });
+    expect(analysis.frames).toMatchObject({ sampleCount: 1, median: 50 });
+    expect(analysis.overBudgetFrames60Hz).toBe(1);
+    expect(analysis.overBudgetFrames2x).toBe(1);
+    expect(analysis.longTaskCount).toBe(1);
+    expect(analysis.longTaskTotalMs).toBe(60);
+    expect(analysis.vueRenderCount).toBe(1);
+    expect(analysis.vuePatchCount).toBe(1);
+    expect(analysis.v8CpuProfiles[0]?.topFunctions[0]).toMatchObject({
+      functionName: 'navigateNext',
+      sampleCount: 2,
+      estimatedSelfMs: 2,
+    });
+  });
+});
+
+describe('Issue #734 workload comparability', () => {
+  it('requires both browser families and identical keyboard command/path witnesses', () => {
+    const summary = keyboardSummary();
+    const sameBrowserOnly = compareWorkloadSummaries([
+      { browser: 'chromium', scenario: 'keyboard-autorepeat', summary },
+      { browser: 'chromium', scenario: 'keyboard-autorepeat', summary },
+    ], 'keyboard-autorepeat');
+    expect(sameBrowserOnly.comparable).toBe(false);
+    expect(sameBrowserOnly.reasons.some(reason => reason.includes('Both Chromium and Firefox'))).toBe(true);
+
+    const crossBrowser = compareWorkloadSummaries([
+      { browser: 'chromium', scenario: 'keyboard-autorepeat', summary },
+      { browser: 'firefox', scenario: 'keyboard-autorepeat', summary: structuredClone(summary) },
+    ], 'keyboard-autorepeat');
+    expect(crossBrowser.comparable).toBe(true);
+
+    const mismatched = keyboardSummary({
+      measured: [{
+        ...((keyboardSummary().measured as Array<Record<string, unknown>>)[0]),
+        resultingCursorPathIndices: [0, 1, 2],
+      }],
+    });
+    const mismatch = compareWorkloadSummaries([
+      { browser: 'chromium', scenario: 'keyboard-autorepeat', summary },
+      { browser: 'firefox', scenario: 'keyboard-autorepeat', summary: mismatched },
+    ], 'keyboard-autorepeat');
+    expect(mismatch.comparable).toBe(false);
+  });
+
+  it('requires complete matching tree fork and collapsed/expanded witnesses', () => {
+    const summary = treeSummary();
+    const comparison = compareWorkloadSummaries([
+      { browser: 'chromium', scenario: 'tree-expand-collapse', summary },
+      { browser: 'firefox', scenario: 'tree-expand-collapse', summary: structuredClone(summary) },
+    ], 'tree-expand-collapse');
+    expect(comparison.comparable).toBe(true);
+
+    const wrongLayout = treeSummary({
+      expandedWitness: {
+        visibleNodeCount: 25,
+        visibleEdgeCount: 24,
+        layoutChecksum: 'different-layout',
+      },
+    });
+    const mismatch = compareWorkloadSummaries([
+      { browser: 'chromium', scenario: 'tree-expand-collapse', summary },
+      { browser: 'firefox', scenario: 'tree-expand-collapse', summary: wrongLayout },
+    ], 'tree-expand-collapse');
+    expect(mismatch.comparable).toBe(false);
+  });
+
+  it('refuses a keyboard summary that says its repetitions are not equivalent', () => {
+    const summary = keyboardSummary({ navigationWorkloadEquivalent: false });
+    const comparison = compareWorkloadSummaries([
+      { browser: 'chromium', scenario: 'keyboard-autorepeat', summary },
+      { browser: 'firefox', scenario: 'keyboard-autorepeat', summary },
+    ], 'keyboard-autorepeat');
+    expect(comparison.comparable).toBe(false);
+  });
+});
