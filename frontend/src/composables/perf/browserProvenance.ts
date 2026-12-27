@@ -547,10 +547,14 @@ export function assessBrowserAttribution(
     reasons.push('both Chromium and Firefox identities are not present.');
   }
 
-  const versionsConsistent = (['chromium', 'firefox'] as const).every(engine => {
+  const enginesToCompare: readonly BrowserEngine[] = ['chromium', 'firefox'];
+  const versionsConsistent = enginesToCompare.every(engine => {
     const fingerprints = captures
-      .filter(capture => capture.product?.engine === engine)
-      .map(capture => productFingerprint(capture.product!));
+      .map(capture => capture.product)
+      .filter((product): product is AttributedBrowserProduct =>
+        product !== null && product.engine === engine,
+      )
+      .map(productFingerprint);
     return fingerprints.length > 0 && new Set(fingerprints).size === 1;
   });
   if (!versionsConsistent) {
