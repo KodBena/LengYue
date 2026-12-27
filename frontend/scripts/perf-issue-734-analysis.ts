@@ -784,10 +784,35 @@ function jsonEqual(left: unknown, right: unknown): boolean {
 function workloadSignature(summary: JsonRecord, scenario: WorkloadComparison['scenario']): JsonRecord | null {
   const graphWitness = isJsonRecord(summary.graphWitness) ? summary.graphWitness : null;
   const graphChecksum = stringValue(graphWitness?.structuralChecksum);
-  if (graphWitness === null || graphChecksum === null || graphChecksum.length === 0) return null;
+  const environment = isJsonRecord(summary.environment) ? summary.environment : null;
+  const viewport = isJsonRecord(environment?.viewport) ? environment.viewport : null;
+  const viewportWidth = integer(viewport?.width);
+  const viewportHeight = integer(viewport?.height);
+  const deviceScaleFactor = finiteNumber(environment?.deviceScaleFactor);
+  const hardwareConcurrency = integer(environment?.hardwareConcurrency);
+  const platform = stringValue(environment?.platform);
+  if (
+    graphWitness === null || graphChecksum === null || graphChecksum.length === 0 ||
+    environment === null || viewportWidth === null || viewportHeight === null ||
+    deviceScaleFactor === null || hardwareConcurrency === null || platform === null
+  ) return null;
+  const environmentSignature = {
+    platform,
+    hardwareConcurrency,
+    viewport: { width: viewportWidth, height: viewportHeight },
+    deviceScaleFactor,
+  };
   if (scenario === 'keyboard-autorepeat') {
     const measured = asArray(summary.measured);
-    if (measured === null || measured.length === 0 || summary.navigationWorkloadEquivalent !== true) {
+    const initialDelayMs = finiteNumber(summary.initialDelayMs);
+    const repeatHz = finiteNumber(summary.repeatHz);
+    const repeatsPerSample = integer(summary.repeatsPerSample);
+    const mainlineNodeCount = integer(summary.mainlineNodeCount);
+    if (
+      measured === null || measured.length === 0 || summary.navigationWorkloadEquivalent !== true ||
+      initialDelayMs === null || repeatHz === null || repeatsPerSample === null ||
+      mainlineNodeCount === null
+    ) {
       return null;
     }
     const signatures: JsonRecord[] = [];
@@ -849,13 +874,25 @@ function workloadSignature(summary: JsonRecord, scenario: WorkloadComparison['sc
       });
     }
     if (!signatures.every(signature => jsonEqual(signature, signatures[0]))) return null;
-    return { graphStructuralChecksum: graphChecksum, samples: signatures };
+    return {
+      graphStructuralChecksum: graphChecksum,
+      environment: environmentSignature,
+      initialDelayMs,
+      repeatHz,
+      repeatsPerSample,
+      mainlineNodeCount,
+      samples: signatures,
+    };
   }
   const collapsed = isJsonRecord(summary.collapsedWitness) ? summary.collapsedWitness : null;
   const expanded = isJsonRecord(summary.expandedWitness) ? summary.expandedWitness : null;
   if (collapsed === null || expanded === null) return null;
   const forkChildCount = integer(summary.forkChildCount);
   const variationChildCount = integer(summary.variationChildCount);
+  const cyclesPerRepetition = integer(summary.cyclesPerRepetition);
+  const warmupCount = integer(summary.warmupCount);
+  const repetitionCount = integer(summary.repetitionCount);
+  const screen = isJsonRecord(summary.screen) ? summary.screen : null;
   const witnessIsComplete = (witness: JsonRecord): boolean =>
     integer(witness.visibleNodeCount) !== null &&
     integer(witness.visibleEdgeCount) !== null &&
@@ -863,6 +900,9 @@ function workloadSignature(summary: JsonRecord, scenario: WorkloadComparison['sc
     witness.layoutChecksum.length > 0;
   if (
     forkChildCount === null || variationChildCount === null ||
+    cyclesPerRepetition === null || cyclesPerRepetition < 1 ||
+    warmupCount === null || repetitionCount === null || repetitionCount < 5 ||
+    screen === null ||
     forkChildCount < 3 || variationChildCount !== forkChildCount - 1 ||
     !witnessIsComplete(collapsed) || !witnessIsComplete(expanded) ||
     integer(expanded.visibleNodeCount) === null ||
@@ -870,8 +910,13 @@ function workloadSignature(summary: JsonRecord, scenario: WorkloadComparison['sc
   ) return null;
   return {
     graphStructuralChecksum: graphChecksum,
+    environment: environmentSignature,
     forkChildCount,
     variationChildCount,
+    cyclesPerRepetition,
+    warmupCount,
+    repetitionCount,
+    screen,
     collapsedWitness: collapsed,
     expandedWitness: expanded,
   };
