@@ -14,6 +14,7 @@
  */
 import { readFile, mkdir, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
+import { errorToMessage } from '../src/lib/error-message.ts';
 import {
   analyzeGeckoProfile,
   isGeckoProfile,
@@ -89,7 +90,7 @@ for (const inputPath of files) {
   } catch (error) {
     failed = true;
     console.error(
-      `[perf:#734:gecko] FAILED ${profilePath}: ${error instanceof Error ? error.message : String(error)}`,
+      `[perf:#734:gecko] FAILED ${profilePath}: ${errorToMessage(error)}`,
     );
   }
 }
