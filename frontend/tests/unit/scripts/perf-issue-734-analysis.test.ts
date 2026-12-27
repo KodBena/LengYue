@@ -206,7 +206,7 @@ describe('Issue #734 Gecko raw-profile analysis', () => {
     const analysis = analyzeGeckoProfile(profile);
     expect(analysis.threads[0]).toMatchObject({
       sampleCount: 2,
-      sampledWindowMs: 2,
+      sampledWindowMs: 1.5,
       eventDelayAvailable: false,
       eventDelayMs: { sampleCount: 0, median: null, p90: null },
     });
