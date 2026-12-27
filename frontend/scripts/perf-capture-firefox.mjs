@@ -86,6 +86,7 @@ let benchmarkSession;
 let page;
 let audit = null;
 let browserVersion = null;
+let scenarioSummary = null;
 let scenarioCompleted = false;
 let scenarioFailure = null;
 let captureFailure = null;
@@ -123,10 +124,11 @@ async function writeAudit() {
     audit !== null &&
     profileExists &&
     profileBytes > 0 &&
-    profileJsonObjectParsed;
+    profileJsonObjectParsed &&
+    scenarioSummary !== null;
   await mkdir(dirname(auditPath), { recursive: true });
   await writeFile(auditPath, JSON.stringify({
-    schemaVersion: 2,
+    schemaVersion: 3,
     benchmark: 'issue-734-browser-isolation',
     browser: 'firefox',
     browserVersion,
@@ -151,6 +153,8 @@ async function writeAudit() {
     },
     applicationPageLoaded: appPageLoaded,
     scenarioCompleted,
+    scenarioSummaryAvailable: scenarioSummary !== null,
+    scenarioSummary,
     scenarioFailure,
     isolationFailure,
     profileFailure,
@@ -227,6 +231,28 @@ try {
       console.error(`[perf:#734:firefox] scenario failed: ${scenarioFailure.message}`);
     } else {
       scenarioCompleted = true;
+      const summaryMarkName = scenario === 'keyboard-autorepeat'
+        ? 'scenario:keyboard-autorepeat:keyboard-summary'
+        : 'scenario:tree-expand-collapse:tree-expansion-summary';
+      try {
+        scenarioSummary = await page.evaluate(markName => {
+          const entries = performance.getEntriesByName(markName, 'mark');
+          const detail = entries[entries.length - 1]?.detail;
+          return typeof detail === 'object' && detail !== null && !Array.isArray(detail)
+            ? detail
+            : null;
+        }, summaryMarkName);
+      } catch {
+        scenarioSummary = null;
+      }
+      if (scenarioSummary === null) {
+        captureFailure = typedFailure(
+          'capture-finalization',
+          `Completed ${scenario} without its required structured User Timing summary mark (${summaryMarkName}).`,
+          'MissingScenarioSummary',
+        );
+        console.error(`[perf:#734:firefox] capture invalid: ${captureFailure.message}`);
+      }
     }
   } catch (error) {
     scenarioFailure ??= typedFailure(
