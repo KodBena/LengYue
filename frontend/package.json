@@ -32,7 +32,9 @@
     "perf:sgf-import": "node scripts/run-sgf-import-memory-benchmark.ts",
     "perf:sgf-import:browser": "node scripts/sgf-load-browser.mjs --import-files 20000 --out .benchmarks/sgf-import/browser.json",
     "perf:keyboard-tree": "node scripts/keyboard-tree-baseline.mjs",
-    "perf:capture:firefox": "node scripts/perf-capture-firefox.mjs"
+    "perf:capture:firefox": "node scripts/perf-capture-firefox.mjs",
+    "perf:issue-734:gecko": "node scripts/perf-issue-734-gecko-parse.mjs",
+    "perf:issue-734:report": "node scripts/perf-issue-734-report.mjs"
   },
   "dependencies": {
     "@codemirror/lang-python": "^6.2.1",
