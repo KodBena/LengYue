@@ -133,3 +133,26 @@ performed for this branch. The Gecko `MOZ_PROFILER_SHUTDOWN` smoke behavior
 merged in #740 also remains a target-machine verification item. Do not treat
 the presence of scripts or synthetic unit fixtures as evidence that the actual
 machine's Firefox export path works.
+
+
+## Addendum — Gecko analysis module parse failure (2026-12-27)
+
+The first local invocation of `perf:issue-734:gecko` failed while Node was
+loading `perf-issue-734-analysis.ts`, before either raw profile was read. The
+cause was a duplicate lexical declaration: the mutable `lastSampleTime`
+binding used to validate sample chronology was redeclared as a `const` for
+the final timestamp in the same function scope.
+
+The defect class is a lexical binding collision in executable source. A
+domain-level data type cannot make malformed ECMAScript syntax unrepresentable;
+the relevant admission boundary is a successfully parsed and typechecked
+module. The operational lapse was that automated source edits introduced the
+second declaration while the existing binding remained, and the final handoff
+checks inspected text but did not execute a module parse, the strict Node
+TypeScript check, or the CLI.
+
+Commit `226a478f7fafb401e8c9113eb5870876356bf542` renames the terminal sample
+binding to `finalSampleTimestamp`. A source re-read confirms there is exactly
+one lexical declaration of `lastSampleTime`. The branch has no GitHub push
+workflow run or combined commit status for this correction; the reporter's
+CLI and analysis tests therefore remain unverified until run on the checkout.
