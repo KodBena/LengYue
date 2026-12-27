@@ -8,8 +8,9 @@
  * - two or more Chromium-Firefox-Firefox-Chromium ABBA blocks per workload;
  * - a durable campaign manifest and per-process stdout/stderr/event logs.
  *
- * Capture execution is fail-fast. A failed stage stops the campaign; already
- * written raw artefacts, isolation sidecars, logs, and the manifest are kept.
+ * The default campaign is exhaustive: a failed child capture is recorded and
+ * independent matrix tasks continue. Preflight/infrastructure failures still
+ * stop the campaign. Pass --fail-fast for targeted diagnosis.
  *
  * Run from frontend/:
  *   npm run perf:issue-734:capture -- --out .benchmarks/issue-734/run-01
@@ -25,6 +26,10 @@ import { constants as fsConstants } from 'node:fs';
 import { dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { firefox } from 'playwright-core';
+import {
+  shouldContinueCampaign,
+  summarizeCampaignOutcomes,
+} from './perf-issue-734-campaign-policy.ts';
 import { currentCaptureHostIdentity } from './perf-capture-host.mjs';
 
 const frontendRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -54,6 +59,7 @@ function usage() {
     '  --key-initial-delay-ms N     Initial keyboard repeat delay (default 195)',
     '  --key-repeat-hz N            Keyboard repeat frequency (default 62)',
     '  --blocks N                   Full ABBA blocks per scenario, minimum 2 (default 2)',
+    '  --fail-fast                  Stop after the first failed child task (default: finish the matrix)',
     '',
     'The Node baseline uses the complete fixture mainline automatically.',
     'Each browser workload runs Chromium, Firefox, Firefox, Chromium per block.',
@@ -65,7 +71,7 @@ function usage() {
 function parseArguments(args) {
   const values = new Map();
   const switches = new Set();
-  const switchesAllowed = new Set(['--headed', '--help']);
+  const switchesAllowed = new Set(['--headed', '--help', '--fail-fast']);
   const valuesAllowed = new Set([
     '--out', '--url', '--api-origin', '--connect', '--warmups',
     '--repetitions', '--expansion-cycles', '--key-initial-delay-ms',
@@ -196,6 +202,7 @@ function parseArguments(args) {
     keyInitialDelayMs: positiveFinite('--key-initial-delay-ms', 195),
     keyRepeatHz: positiveFinite('--key-repeat-hz', 62),
     blocks,
+    failFast: switches.has('--fail-fast'),
   };
 }
 
@@ -425,10 +432,14 @@ async function runChildTask(manifest, manifestPath, outputRoot, taskSpec) {
       exit.code === 0 ? null : 'exit code: ' + String(exit.code),
       exit.signal === null ? null : 'signal: ' + exit.signal,
     ].filter(Boolean);
-    throw new Error(task.id + ' failed (' + problems.join('; ') + '). Logs: ' +
-      task.stdoutLog + ', ' + task.stderrLog + ', ' + task.eventsLog);
+    return {
+      kind: 'failed',
+      taskId: task.id,
+      reason: task.id + ' failed (' + problems.join('; ') + '). Logs: ' +
+        task.stdoutLog + ', ' + task.stderrLog + ', ' + task.eventsLog,
+    };
   }
-  return task;
+  return { kind: 'succeeded', taskId: task.id };
 }
 
 async function main() {
@@ -520,6 +531,14 @@ async function main() {
   process.stdout.write('[perf:#734:capture] workloads=' + scenarios.join(', ') +
     '; ABBA blocks per workload=' + options.blocks + '; expected tasks=' + expectedTaskCount + '\n');
 
+  const taskOutcomes = [];
+  const failurePolicy = options.failFast ? 'fail-fast' : 'continue';
+  async function runCampaignTask(taskSpec) {
+    const outcome = await runChildTask(manifest, manifestPath, options.outputRoot, taskSpec);
+    taskOutcomes.push(outcome);
+    return shouldContinueCampaign(outcome, failurePolicy);
+  }
+
   try {
     await preflight(options);
 
@@ -530,75 +549,105 @@ async function main() {
       '--cycles', String(options.expansionCycles),
       '--json-out', join(options.outputRoot, 'node-baseline.json'),
     ];
-    await runChildTask(manifest, manifestPath, options.outputRoot, {
+    const continueAfterBaseline = await runCampaignTask({
       id: 'node-baseline',
       kind: 'node-baseline',
       script: join(scriptsRoot, 'keyboard-tree-baseline.mjs'),
       args: baselineArgs,
     });
 
-    for (const scenario of scenarios) {
-      for (let block = 1; block <= options.blocks; block += 1) {
-        for (const browser of abbaOrder) {
-          if (receivedSignal !== null) {
-            throw new Error('Campaign interrupted by ' + receivedSignal + '.');
-          }
-          const script = browser === 'chromium'
-            ? join(scriptsRoot, 'perf-capture.mjs')
-            : join(scriptsRoot, 'perf-capture-firefox.mjs');
-          const args = [
-            scenario,
-            '--out', options.outputRoot,
-            '--url', options.url,
-            '--warmups', String(options.warmups),
-            '--repetitions', String(options.repetitions),
-            '--expansion-cycles', String(options.expansionCycles),
-          ];
-          if (options.apiOrigin !== null) args.push('--api-origin', options.apiOrigin);
-          if (scenario === 'keyboard-autorepeat') {
-            args.push('--key-initial-delay-ms', String(options.keyInitialDelayMs));
-            args.push('--key-repeat-hz', String(options.keyRepeatHz));
-          }
-          if (browser === 'chromium') {
-            args.push('--cpu-profile');
-            if (options.connectUrl !== null) {
-              args.push('--connect', options.connectUrl);
-            } else if (options.chromiumExecutableArgument !== null) {
-              args.push('--executable', options.chromiumExecutableArgument);
+    if (continueAfterBaseline) {
+      campaignTasks: for (const scenario of scenarios) {
+        for (let block = 1; block <= options.blocks; block += 1) {
+          for (const browser of abbaOrder) {
+            if (receivedSignal !== null) {
+              throw new Error('Campaign interrupted by ' + receivedSignal + '.');
             }
-            if (options.headed) args.push('--headed');
-          } else if (options.firefoxExecutableArgument !== null) {
-            args.push('--executable', options.firefoxExecutableArgument);
+            const script = browser === 'chromium'
+              ? join(scriptsRoot, 'perf-capture.mjs')
+              : join(scriptsRoot, 'perf-capture-firefox.mjs');
+            const args = [
+              scenario,
+              '--out', options.outputRoot,
+              '--url', options.url,
+              '--warmups', String(options.warmups),
+              '--repetitions', String(options.repetitions),
+              '--expansion-cycles', String(options.expansionCycles),
+            ];
+            if (options.apiOrigin !== null) args.push('--api-origin', options.apiOrigin);
+            if (scenario === 'keyboard-autorepeat') {
+              args.push('--key-initial-delay-ms', String(options.keyInitialDelayMs));
+              args.push('--key-repeat-hz', String(options.keyRepeatHz));
+            }
+            if (browser === 'chromium') {
+              args.push('--cpu-profile');
+              if (options.connectUrl !== null) {
+                args.push('--connect', options.connectUrl);
+              } else if (options.chromiumExecutableArgument !== null) {
+                args.push('--executable', options.chromiumExecutableArgument);
+              }
+              if (options.headed) args.push('--headed');
+            } else if (options.firefoxExecutableArgument !== null) {
+              args.push('--executable', options.firefoxExecutableArgument);
+            }
+            const label = scenario + '-block-' + block + '-' + browser;
+            const continueAfterCapture = await runCampaignTask({
+              id: label,
+              kind: 'browser-capture',
+              browser,
+              scenario,
+              script,
+              args,
+            });
+            if (!continueAfterCapture) break campaignTasks;
           }
-          const label = scenario + '-block-' + block + '-' + browser;
-          await runChildTask(manifest, manifestPath, options.outputRoot, {
-            id: label,
-            kind: 'browser-capture',
-            browser,
-            scenario,
-            script,
-            args,
-          });
         }
       }
     }
 
-    manifest.status = 'completed';
+    const campaignSummary = summarizeCampaignOutcomes(taskOutcomes);
+    manifest.status = campaignSummary.kind === 'completed' ? 'completed' : 'failed';
     manifest.finishedAt = new Date().toISOString();
+    if (campaignSummary.kind === 'failed') {
+      manifest.failure = {
+        kind: 'child-task-failures',
+        message: campaignSummary.failures.length + ' campaign task(s) failed.',
+        failedTaskIds: [...campaignSummary.failedTaskIds],
+        failures: [...campaignSummary.failures],
+        failurePolicy,
+        expectedTaskCount,
+        attemptedTaskCount: campaignSummary.taskCount,
+      };
+    }
     await writeManifest(manifestPath, manifest);
-    process.stdout.write('[perf:#734:capture] completed ' + manifest.tasks.length +
-      ' tasks. Raw traces, raw Gecko profiles, sidecars, Node baseline, manifest, and logs are in ' +
-      options.outputRoot + '\n');
-    process.stdout.write('[perf:#734:capture] analyse with: npm run perf:issue-734:analyze -- --input "' +
-      options.outputRoot + '"\n');
+    if (campaignSummary.kind === 'failed') {
+      process.stderr.write('[perf:#734:capture] completed task collection with ' +
+        campaignSummary.failures.length + ' failed task(s); attempted ' +
+        campaignSummary.taskCount + '/' + expectedTaskCount + '.\n');
+      for (const failure of campaignSummary.failures) {
+        process.stderr.write('  - ' + failure.taskId + ': ' + failure.reason + '\n');
+      }
+      process.stderr.write('[perf:#734:capture] raw artefacts and diagnostics are preserved in ' +
+        options.outputRoot + '\n');
+      process.exitCode = 1;
+    } else {
+      process.stdout.write('[perf:#734:capture] completed ' + manifest.tasks.length +
+        ' tasks. Raw traces, raw Gecko profiles, sidecars, Node baseline, manifest, and logs are in ' +
+        options.outputRoot + '\n');
+      process.stdout.write('[perf:#734:capture] analyse with: npm run perf:issue-734:analyze -- --input "' +
+        options.outputRoot + '"\n');
+    }
   } catch (error) {
     manifest.status = receivedSignal !== null ? 'interrupted' : 'failed';
     manifest.finishedAt = new Date().toISOString();
     manifest.failure = {
+      kind: receivedSignal !== null ? 'campaign-interrupted' : 'campaign-execution',
       message: error instanceof Error ? error.message : String(error),
       name: error instanceof Error ? error.name : 'NonErrorThrown',
       signal: receivedSignal,
-      failedTaskId: manifest.tasks.find(task => task.status === 'failed')?.id ?? null,
+      failedTaskIds: manifest.tasks
+        .filter(task => task.status === 'failed')
+        .map(task => task.id),
     };
     await writeManifest(manifestPath, manifest);
     process.stderr.write('[perf:#734:capture] STOPPED: ' + manifest.failure.message + '\n');
