@@ -25,6 +25,7 @@ import { constants as fsConstants } from 'node:fs';
 import { dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { firefox } from 'playwright-core';
+import { currentCaptureHostIdentity } from './perf-capture-host.mjs';
 
 const frontendRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const scriptsRoot = join(frontendRoot, 'scripts');
@@ -43,7 +44,9 @@ function usage() {
     '  --out DIR                    New output directory (must not exist)',
     '  --url URL                    Running development app (default ' + defaultUrl + ')',
     '  --api-origin URL             Optional API origin override',
-    '  --connect CDP_URL            Attach Chromium to a live CDP browser',
+    '  --connect CDP_URL            Attach Chromium to a live CDP browser (binary path then remains unknown)',
+    '  --chromium-executable PATH   Launch this Chromium/Chrome binary (default /usr/bin/chromium)',
+    '  --firefox-executable PATH    Launch this Firefox binary (default Playwright-managed Firefox)',
     '  --headed                     Launch Chromium visibly (not with --connect)',
     '  --warmups N                  Unmeasured repetitions (default 1)',
     '  --repetitions N              Measured repetitions, minimum 5 (default 5)',
@@ -66,7 +69,7 @@ function parseArguments(args) {
   const valuesAllowed = new Set([
     '--out', '--url', '--api-origin', '--connect', '--warmups',
     '--repetitions', '--expansion-cycles', '--key-initial-delay-ms',
-    '--key-repeat-hz', '--blocks',
+    '--key-repeat-hz', '--blocks', '--chromium-executable', '--firefox-executable',
   ]);
 
   for (let index = 0; index < args.length; index += 1) {
@@ -139,6 +142,29 @@ function parseArguments(args) {
   if (connectUrl !== null && switches.has('--headed')) {
     throw new TypeError('--headed cannot be combined with --connect; the connected browser owns its display mode.');
   }
+  const chromiumExecutableArgument = values.get('--chromium-executable') ?? null;
+  const chromiumExecutableEnvironment = process.env.CHROMIUM_EXECUTABLE ?? null;
+  if (connectUrl !== null && (chromiumExecutableArgument !== null || chromiumExecutableEnvironment !== null)) {
+    throw new TypeError('--connect cannot be combined with --chromium-executable or CHROMIUM_EXECUTABLE; the attached browser owns its binary.');
+  }
+  const chromiumExecutablePath = resolve(
+    chromiumExecutableArgument ?? chromiumExecutableEnvironment ?? '/usr/bin/chromium',
+  );
+  const chromiumExecutableSource = chromiumExecutableArgument !== null
+    ? 'explicit-cli'
+    : chromiumExecutableEnvironment !== null
+      ? 'explicit-environment'
+      : 'default-system';
+  const firefoxExecutableArgument = values.get('--firefox-executable') ?? null;
+  const firefoxExecutableEnvironment = process.env.FIREFOX_EXECUTABLE ?? null;
+  const firefoxExecutablePath = resolve(
+    firefoxExecutableArgument ?? firefoxExecutableEnvironment ?? firefox.executablePath(),
+  );
+  const firefoxExecutableSource = firefoxExecutableArgument !== null
+    ? 'explicit-cli'
+    : firefoxExecutableEnvironment !== null
+      ? 'explicit-environment'
+      : 'playwright-managed';
 
   const blocks = integer('--blocks', 2, 2);
   const expectedTaskCount = 1 + scenarios.length * blocks * abbaOrder.length;
@@ -158,6 +184,12 @@ function parseArguments(args) {
       : null,
     connectUrl,
     headed: switches.has('--headed'),
+    chromiumExecutablePath,
+    chromiumExecutableSource,
+    chromiumExecutableArgument,
+    firefoxExecutablePath,
+    firefoxExecutableSource,
+    firefoxExecutableArgument,
     warmups: integer('--warmups', 1, 0),
     repetitions: integer('--repetitions', 5, 5),
     expansionCycles: integer('--expansion-cycles', 10, 1),
@@ -239,14 +271,13 @@ async function preflight(options) {
     throw new Error('Development server preflight returned HTTP ' + response.status + ' for ' + options.url + '.');
   }
 
-  const firefoxExecutable = firefox.executablePath();
-  await access(firefoxExecutable, fsConstants.X_OK).catch(() => {
-    throw new Error('Playwright Firefox executable is unavailable: ' + firefoxExecutable + '. Install the repository Playwright Firefox browser before capture.');
+  await access(options.firefoxExecutablePath, fsConstants.X_OK).catch(() => {
+    throw new Error('Firefox executable is unavailable: ' + options.firefoxExecutablePath + '. Install the repository Playwright Firefox browser or select an executable with --firefox-executable.');
   });
 
   if (options.connectUrl === null) {
-    await access('/usr/bin/chromium', fsConstants.X_OK).catch(() => {
-      throw new Error('Chromium launch path /usr/bin/chromium is unavailable. Start a CDP browser and pass --connect URL, or install the expected Chromium executable.');
+    await access(options.chromiumExecutablePath, fsConstants.X_OK).catch(() => {
+      throw new Error('Chromium executable is unavailable: ' + options.chromiumExecutablePath + '. Select a valid --chromium-executable or use --connect URL.');
     });
   }
 
@@ -436,8 +467,9 @@ async function main() {
   const manifestPath = join(options.outputRoot, 'campaign-manifest.json');
   const expectedTaskCount = 1 + scenarios.length * options.blocks * abbaOrder.length;
   const manifest = {
-    schemaVersion: 1,
+    schemaVersion: 2,
     benchmark: 'issue-734-capture-campaign',
+    captureHost: currentCaptureHostIdentity(),
     status: 'running',
     startedAt: new Date().toISOString(),
     finishedAt: null,
@@ -461,6 +493,20 @@ async function main() {
       chromiumDetailedGcCategory: true,
       chromiumMode: options.connectUrl !== null ? 'connected-cdp' : options.headed ? 'headed' : 'headless',
       chromiumConnectUrl: options.connectUrl,
+      chromiumExecutable: options.connectUrl !== null
+        ? { kind: 'cdp-attached', path: null }
+        : {
+            kind: 'launched',
+            path: options.chromiumExecutablePath,
+            source: options.chromiumExecutableSource,
+          },
+      firefoxExecutable: options.firefoxExecutableSource === 'playwright-managed'
+        ? { kind: 'playwright-managed', path: options.firefoxExecutablePath }
+        : {
+            kind: 'explicit-path',
+            path: options.firefoxExecutablePath,
+            source: options.firefoxExecutableSource,
+          },
     },
     runtime: {
       node: process.versions.node,
@@ -518,8 +564,14 @@ async function main() {
           }
           if (browser === 'chromium') {
             args.push('--cpu-profile');
-            if (options.connectUrl !== null) args.push('--connect', options.connectUrl);
+            if (options.connectUrl !== null) {
+              args.push('--connect', options.connectUrl);
+            } else if (options.chromiumExecutableArgument !== null) {
+              args.push('--executable', options.chromiumExecutableArgument);
+            }
             if (options.headed) args.push('--headed');
+          } else if (options.firefoxExecutableArgument !== null) {
+            args.push('--executable', options.firefoxExecutableArgument);
           }
           const label = scenario + '-block-' + block + '-' + browser;
           await runChildTask(manifest, manifestPath, options.outputRoot, {
