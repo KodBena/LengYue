@@ -266,6 +266,31 @@ describe('Issue #734 Gecko raw-profile analysis', () => {
     expect(analysis.gcCategoryEstimatedSampledMs).toBe(2);
   });
 
+  it('keeps elapsed-time estimates unavailable when the profile interval is absent', () => {
+    const profile = geckoProfile();
+    profile.meta.interval = Number.NaN;
+
+    const analysis = analyzeGeckoProfile(profile);
+    expect(analysis.threads[0]?.sampleWeightsAvailable).toBe(false);
+    expect(analysis.threads[0]?.topSelfFrames[0]?.estimatedSampledMs).toBeNull();
+  });
+
+  it('rejects invalid marker string-table indices and timestamps', () => {
+    const badNameProfile = geckoProfile();
+    const badNameThread = badNameProfile.threads[0];
+    const badNameRow = badNameThread?.markers.data[0];
+    if (!badNameThread || !badNameRow) throw new Error('test profile has no marker row');
+    badNameRow[0] = 999;
+    expect(() => analyzeGeckoProfile(badNameProfile)).toThrow('absent string index 999');
+
+    const badTimeProfile = geckoProfile();
+    const badTimeThread = badTimeProfile.threads[0];
+    const badTimeRow = badTimeThread?.markers.data[0];
+    if (!badTimeThread || !badTimeRow) throw new Error('test profile has no marker row');
+    badTimeRow[1] = 'not-a-timestamp';
+    expect(() => analyzeGeckoProfile(badTimeProfile)).toThrow('invalid timestamp');
+  });
+
   it('refuses a sample that references an absent stack entry', () => {
     const profile = geckoProfile();
     const thread = profile.threads[0];
