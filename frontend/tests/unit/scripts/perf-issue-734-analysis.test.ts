@@ -29,8 +29,22 @@ function browserEnvironment() {
   };
 }
 
-function keyboardSummary(overrides: Record<string, unknown> = {}) {
-  return {
+interface KeyboardSummaryFixture extends Record<string, unknown> {
+  readonly presentationMilestone: unknown;
+  readonly measured: Array<Record<string, unknown> & {
+    navigationEventIndices: number[];
+  }>;
+}
+
+interface KeyboardSummaryOverrides extends Record<string, unknown> {
+  readonly presentationMilestone?: unknown;
+  readonly measured?: KeyboardSummaryFixture['measured'];
+}
+
+function keyboardSummary(
+  overrides: KeyboardSummaryOverrides = {},
+): KeyboardSummaryFixture {
+  const base = {
     scenario: 'keyboard-autorepeat',
     browserMode: 'headless',
     environment: browserEnvironment(),
@@ -42,6 +56,7 @@ function keyboardSummary(overrides: Record<string, unknown> = {}) {
       schedule: 'absolute-deadline',
     },
     navigationWorkloadEquivalent: true,
+    presentationMilestone: null,
     mainlineNodeCount: 20,
     initialDelayMs: 195,
     repeatHz: 62,
@@ -71,6 +86,12 @@ function keyboardSummary(overrides: Record<string, unknown> = {}) {
       initialDelayObservedMs: 195,
     })),
     ...overrides,
+  };
+  return {
+    ...base,
+    ...overrides,
+    measured: overrides.measured ?? base.measured,
+    presentationMilestone: overrides.presentationMilestone ?? base.presentationMilestone,
   };
 }
 
@@ -425,7 +446,9 @@ describe('Issue #734 Gecko raw-profile analysis', () => {
     const missingEndThread = missingEndProfile.threads[0];
     const intervalRow = missingEndThread?.markers.data[1];
     if (!missingEndThread || !intervalRow) throw new Error('test profile has no interval row');
-    intervalRow[2] = null;
+    // The profile is external JSON: use the wire-cell type for malformed-row tests.
+    const untrustedIntervalRow: unknown[] = intervalRow;
+    untrustedIntervalRow[2] = null;
     expect(() => analyzeGeckoProfile(missingEndProfile)).toThrow(
       'markers row 1 field "endTime" (column 2) must contain a finite non-negative timestamp',
     );
@@ -525,7 +548,9 @@ describe('Issue #734 Gecko raw-profile analysis', () => {
     const badTimeThread = badTimeProfile.threads[0];
     const badTimeRow = badTimeThread?.markers.data[0];
     if (!badTimeThread || !badTimeRow) throw new Error('test profile has no marker row');
-    badTimeRow[1] = 'not-a-timestamp';
+    // The decoder consumes untrusted profile rows, so this cell is not number-only.
+    const untrustedBadTimeRow: unknown[] = badTimeRow;
+    untrustedBadTimeRow[1] = 'not-a-timestamp';
     expect(() => analyzeGeckoProfile(badTimeProfile)).toThrow(
       'markers row 0 field "time" (column 1) must contain a finite non-negative timestamp',
     );

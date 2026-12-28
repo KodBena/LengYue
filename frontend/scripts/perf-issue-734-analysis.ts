@@ -9,6 +9,8 @@
  * License: Public Domain (The Unlicense)
  */
 
+import { errorToMessage } from '../src/lib/error-message';
+
 type JsonRecord = Record<string, unknown>;
 
 interface GeckoTable {
@@ -868,7 +870,7 @@ function analyzeGeckoThread(
   try {
     markerSchema = geckoMarkerTableSchema(markers, integer(profileMeta.version));
   } catch (error) {
-    const detail = error instanceof Error ? error.message : String(error);
+    const detail = errorToMessage(error);
     throw new TypeError(`Gecko profile ${markerContext}: ${detail}`);
   }
   const markerNameColumn = markerSchema.name;
@@ -924,7 +926,7 @@ function analyzeGeckoThread(
     try {
       return tableCell(row, column, rowIndex);
     } catch (error) {
-      const detail = error instanceof Error ? error.message : String(error);
+      const detail = errorToMessage(error);
       throw new TypeError(`Gecko profile ${markerContext}: ${detail}`);
     }
   };
@@ -962,16 +964,43 @@ function analyzeGeckoThread(
   };
 
   const profileCategories = asArray(profileMeta.categories);
+  const readMarkerTiming = (
+    row: unknown,
+    rowIndex: number,
+    schema: GeckoMarkerTableSchema,
+    payloadCategory: string | null,
+  ): { readonly category: string | null; readonly timing: GeckoMarkerTiming } => {
+    if (schema.kind === 'legacy-time') {
+      let category: string | null = null;
+      if (schema.category !== null) {
+        const rawCategory = readMarkerCell(row, schema.category, rowIndex);
+        if (rawCategory !== null) {
+          category = readMarkerCategory(row, rowIndex, schema.category, profileCategories);
+        }
+      }
+      return {
+        category: category ?? payloadCategory,
+        timing: {
+          kind: 'legacy',
+          timestampMs: readMarkerTimestamp(row, rowIndex, 'time', schema.time),
+        },
+      };
+    }
+
+    return {
+      category: readMarkerCategory(row, rowIndex, schema.category, profileCategories),
+      timing: readPhasedMarkerTiming(row, rowIndex, schema),
+    };
+  };
+
   for (const [markerIndex, markerRow] of markers.rows.entries()) {
     const nameValue = readMarkerCell(markerRow, markerNameColumn, markerIndex);
-    const nameIndex = integer(nameValue);
-    if (nameIndex === null || nameIndex < 0) {
-      markerFieldFailure(markerIndex, 'name', markerNameColumn, 'must contain a non-negative string-table index');
-    }
-    const markerName = stringValue(stringTable[nameIndex]);
-    if (markerName === null) {
+    const nameIndexValue = integer(nameValue);
+    const nameIndex = nameIndexValue !== null && nameIndexValue >= 0
+      ? nameIndexValue
+      : markerFieldFailure(markerIndex, 'name', markerNameColumn, 'must contain a non-negative string-table index');
+    const markerName = stringValue(stringTable[nameIndex]) ??
       markerFieldFailure(markerIndex, 'name', markerNameColumn, `references absent string index ${nameIndex}`);
-    }
     markerCounts.set(markerName, (markerCounts.get(markerName) ?? 0) + 1);
 
     const payloadValue = markerDataColumn === null
@@ -981,140 +1010,73 @@ function analyzeGeckoThread(
     const payloadType = stringValue(payload?.type);
     const payloadName = stringValue(payload?.name);
 
-    let category: string | null = null;
-    let markerTiming: GeckoMarkerTiming;
-    if (markerSchema.kind === 'legacy-time') {
-      if (markerSchema.category !== null) {
-        const rawCategory = readMarkerCell(markerRow, markerSchema.category, markerIndex);
-        if (rawCategory !== null) {
-          category = readMarkerCategory(
-            markerRow,
-            markerIndex,
-            markerSchema.category,
-            profileCategories,
-          );
-        }
-      }
-      category ??= stringValue(payload?.category);
-      markerTiming = {
-        kind: 'legacy',
-        timestampMs: readMarkerTimestamp(markerRow, markerIndex, 'time', markerSchema.time),
-      };
-    } else {
-      category = readMarkerCategory(
-        markerRow,
-        markerIndex,
-        markerSchema.category,
-        profileCategories,
-      );
-      const phaseValue = integer(readMarkerCell(markerRow, markerSchema.phase, markerIndex));
-      if (phaseValue === null) {
-        markerFieldFailure(markerIndex, 'phase', markerSchema.phase, 'must contain an integer phase');
-      }
-      switch (phaseValue) {
-        case 0:
-          markerTiming = {
-            kind: 'instant',
-            timestampMs: readMarkerTimestamp(markerRow, markerIndex, 'startTime', markerSchema.startTime),
-          };
-          break;
-        case 1: {
-          const startTimeMs = readMarkerTimestamp(
-            markerRow,
-            markerIndex,
-            'startTime',
-            markerSchema.startTime,
-          );
-          const endTimeMs = readMarkerTimestamp(
-            markerRow,
-            markerIndex,
-            'endTime',
-            markerSchema.endTime,
-          );
-          if (endTimeMs < startTimeMs) {
-            markerFieldFailure(
-              markerIndex,
-              'endTime',
-              markerSchema.endTime,
-              `precedes startTime ${startTimeMs}`,
-            );
-          }
-          markerTiming = { kind: 'interval', startTimeMs, endTimeMs };
-          break;
-        }
-        case 2:
-          markerTiming = {
-            kind: 'interval-start',
-            startTimeMs: readMarkerTimestamp(
-              markerRow,
-              markerIndex,
-              'startTime',
-              markerSchema.startTime,
-            ),
-          };
-          break;
-        case 3:
-          markerTiming = {
-            kind: 'interval-end',
-            endTimeMs: readMarkerTimestamp(
-              markerRow,
-              markerIndex,
-              'endTime',
-              markerSchema.endTime,
-            ),
-          };
-          break;
-        default:
-          markerFieldFailure(
-            markerIndex,
-            'phase',
-            markerSchema.phase,
-            `has unsupported phase value ${phaseValue}; expected 0, 1, 2, or 3`,
-          );
-      }
-    }
+    const { category, timing: markerTiming } = readMarkerTiming(
+      markerRow,
+      markerIndex,
+      markerSchema,
+      stringValue(payload?.category),
+    );
 
     if (payloadType === 'UserTiming' || markerName === 'UserTiming') {
-      if (payloadType !== 'UserTiming' || payloadName === null) {
-        markerFieldFailure(
-          markerIndex,
-          'data',
-          markerDataColumn,
-          'must contain a UserTiming payload with a string name',
-        );
-      }
-      const entryType = stringValue(payload?.entryType);
-      if (entryType !== 'mark' && entryType !== 'measure') {
-        markerFieldFailure(
-          markerIndex,
-          'data.entryType',
-          markerDataColumn,
-          'must be "mark" or "measure" for a UserTiming payload',
-        );
-      }
-      let startTimeMs: number;
-      let durationMs: number | null = null;
-      if (markerTiming.kind === 'legacy') {
-        startTimeMs = markerTiming.timestampMs;
-      } else if (entryType === 'mark' && markerTiming.kind === 'instant') {
-        startTimeMs = markerTiming.timestampMs;
-      } else if (entryType === 'measure' && markerTiming.kind === 'interval') {
-        startTimeMs = markerTiming.startTimeMs;
-        durationMs = markerTiming.endTimeMs - markerTiming.startTimeMs;
-      } else {
-        markerFieldFailure(
-          markerIndex,
-          'phase',
-          markerSchema.kind === 'phased' ? markerSchema.phase : null,
-          `is incompatible with UserTiming entryType "${entryType}"`,
-        );
-      }
-      userTimingCounts.set(payloadName, (userTimingCounts.get(payloadName) ?? 0) + 1);
+      const userTimingName = payloadType === 'UserTiming' && payloadName !== null
+        ? payloadName
+        : markerFieldFailure(
+            markerIndex,
+            'data',
+            markerDataColumn,
+            'must contain a UserTiming payload with a string name',
+          );
+      const rawEntryType = stringValue(payload?.entryType);
+      const entryType = rawEntryType === 'mark' || rawEntryType === 'measure'
+        ? rawEntryType
+        : markerFieldFailure(
+            markerIndex,
+            'data.entryType',
+            markerDataColumn,
+            'must be "mark" or "measure" for a UserTiming payload',
+          );
+      const timingObservation: { readonly startTimeMs: number; readonly durationMs: number | null } =
+        (() => {
+          switch (markerTiming.kind) {
+            case 'legacy':
+              return { startTimeMs: markerTiming.timestampMs, durationMs: null };
+            case 'instant':
+              return entryType === 'mark'
+                ? { startTimeMs: markerTiming.timestampMs, durationMs: null }
+                : markerFieldFailure(
+                    markerIndex,
+                    'phase',
+                    markerSchema.kind === 'phased' ? markerSchema.phase : null,
+                    'is incompatible with UserTiming entryType "measure"',
+                  );
+            case 'interval':
+              return entryType === 'measure'
+                ? {
+                    startTimeMs: markerTiming.startTimeMs,
+                    durationMs: markerTiming.endTimeMs - markerTiming.startTimeMs,
+                  }
+                : markerFieldFailure(
+                    markerIndex,
+                    'phase',
+                    markerSchema.kind === 'phased' ? markerSchema.phase : null,
+                    'is incompatible with UserTiming entryType "mark"',
+                  );
+            case 'interval-start':
+            case 'interval-end':
+              return markerFieldFailure(
+                markerIndex,
+                'phase',
+                markerSchema.kind === 'phased' ? markerSchema.phase : null,
+                `is incompatible with UserTiming entryType "${entryType}"`,
+              );
+          }
+        })();
+      userTimingCounts.set(userTimingName, (userTimingCounts.get(userTimingName) ?? 0) + 1);
       userTimingEntries.push({
-        name: payloadName,
+        name: userTimingName,
         entryType,
-        startTimeMs,
-        durationMs,
+        startTimeMs: timingObservation.startTimeMs,
+        durationMs: timingObservation.durationMs,
       });
     }
 

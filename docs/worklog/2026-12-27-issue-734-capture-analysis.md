@@ -340,3 +340,54 @@ report now labels a decoded value from a rejected sidecar as untrusted and
 counts only sidecar-admitted milestones. The operational lapse was reusing the
 decoder status for a downstream admission count without applying its provenance
 precondition.
+
+
+## Addendum — strict Gecko decoder and error-boundary verification repair (2026-12-28)
+
+The target checkout's `vue-tsc -b` run exposed 54 errors in the new/previous
+#734 branch. The Gecko marker-decoder diagnostics were present already at
+parent commit `a767111`; this session's presentation-witness change did not
+introduce them. The diagnostics nevertheless prevented the current branch
+from meeting its verification bar.
+
+**Defect class:** untrusted profiler table cells and discriminated marker
+phases were validated procedurally but not translated into fully narrowed
+values before downstream use. Nullable string-table indices/names reached
+collection operations, and a mutable `GeckoMarkerTiming` local could remain
+unassigned on a control-flow path the compiler could not prove unreachable.
+The same class appears in test fixtures when malformed external JSON rows are
+represented by an over-specific inferred tuple/union rather than untrusted
+cells.
+
+**Type/contract:** the Gecko decoder now has a schema-discriminated
+`readMarkerTiming` boundary. It accepts an untrusted row plus a
+`GeckoMarkerTableSchema` and returns one complete
+`{ category: string | null; timing: GeckoMarkerTiming }` observation.
+Phased records are translated by a separate function whose return type is the
+`GeckoMarkerTiming` discriminated union; each supported phase returns its
+corresponding case, while unsupported phases refuse at the boundary. Marker
+string-table indices and resolved names are constructed as validated
+`number`/`string` values before collection use. User Timing's entry type is
+narrowed to `'mark' | 'measure'`, then paired with the marker-timing union to
+produce a complete typed start/duration observation. A missing phase or
+incompatible interval/entry-type pair cannot become an uninitialized local.
+
+Malformed profile tests now explicitly treat mutable row cells as
+`unknown[]`, matching the decoder's external JSON boundary. The keyboard
+summary fixture explicitly owns its separate presentation-milestone field
+and keeps measured samples typed when an override replaces them.
+
+**Operational lapse:** the Gecko decoder's strict TypeScript build had not
+been run against the target package toolchain before the earlier source work
+was committed. The full repository lint was also not run; two conversions in
+the analyzer and seven in the capture producer duplicated the
+unknown-to-message logic instead of using the repository's shared
+`errorToMessage` boundary. The latest full build/lint output now exposed
+both the older parser debt and the test-fixture typing gaps. The conversions
+have been routed through the shared helper; caller-specific failure
+classification and the fatal stack output remain at their owners.
+
+Verification status: these changes are committed as source and regression
+tests only after the maintainer's reported build/lint failure. No successful
+target-machine build, test run or lint run is claimed until the commands are
+rerun on the Node 26 checkout.

@@ -20,6 +20,7 @@
  * License: Public Domain (The Unlicense)
  */
 import { spawnOwnedChildProcess } from './perf-owned-child-process.ts';
+import { errorToMessage } from '../src/lib/error-message.ts';
 import { createWriteStream } from 'node:fs';
 import { finished } from 'node:stream/promises';
 import { open, access, mkdir, rename, writeFile } from 'node:fs/promises';
@@ -364,7 +365,7 @@ async function runChildTask(manifest, manifestPath, outputRoot, taskSpec) {
     await Promise.all([stdoutFile?.close(), stderrFile?.close(), eventsFile?.close()]);
     task.status = 'failed';
     task.finishedAt = new Date().toISOString();
-    task.logError = 'unable to create diagnostic logs: ' + (error instanceof Error ? error.message : String(error));
+    task.logError = 'unable to create diagnostic logs: ' + errorToMessage(error);
     await writeManifest(manifestPath, manifest);
     throw new Error(task.id + ' could not create diagnostic logs: ' + task.logError);
   }
@@ -383,7 +384,7 @@ async function runChildTask(manifest, manifestPath, outputRoot, taskSpec) {
     activeChild = child;
     task.pid = child.pid ?? null;
   } catch (error) {
-    spawnError = error instanceof Error ? error.message : String(error);
+    spawnError = errorToMessage(error);
   }
 
   function recordChunk(streamName, chunk) {
@@ -406,7 +407,7 @@ async function runChildTask(manifest, manifestPath, outputRoot, taskSpec) {
       await writeAll(isStdout ? stdoutFile : stderrFile, chunk);
       await writeAll(eventsFile, Buffer.from(event, 'utf8'));
     }).catch(error => {
-      outputError = error instanceof Error ? error.message : String(error);
+      outputError = errorToMessage(error);
       if (child) child.signal('SIGTERM');
     });
   }
@@ -416,7 +417,7 @@ async function runChildTask(manifest, manifestPath, outputRoot, taskSpec) {
     child.stdout.on('data', chunk => recordChunk('stdout', chunk));
     child.stderr.on('data', chunk => recordChunk('stderr', chunk));
     child.onError(error => {
-      spawnError = error instanceof Error ? error.message : String(error);
+      spawnError = errorToMessage(error);
     });
     exit = await child.closed;
   }
@@ -466,7 +467,7 @@ async function main() {
     options = parseArguments(process.argv.slice(2));
   } catch (error) {
     process.stderr.write('[perf:#734:capture] argument error: ' +
-      (error instanceof Error ? error.message : String(error)) + '\n');
+      errorToMessage(error) + '\n');
     usage();
     process.exitCode = 2;
     return;
@@ -678,7 +679,7 @@ async function main() {
     manifest.finishedAt = new Date().toISOString();
     manifest.failure = {
       kind: receivedSignal !== null ? 'campaign-interrupted' : 'campaign-execution',
-      message: error instanceof Error ? error.message : String(error),
+      message: errorToMessage(error),
       name: error instanceof Error ? error.name : 'NonErrorThrown',
       signal: receivedSignal,
       failedTaskIds: manifest.tasks
@@ -697,7 +698,7 @@ async function main() {
     await closeProducerLogs();
   } catch (error) {
     process.stderr.write('[perf:#734:capture] diagnostic log finalization failed: ' +
-      (error instanceof Error ? error.message : String(error)) + '\n');
+      errorToMessage(error) + '\n');
     process.exitCode = 1;
   }
 }
