@@ -321,3 +321,10 @@ graph and resolves its position in the same filtered layout. The selected
 cursor path remains the independent set used to classify viewport-visible
 nodes. This keeps coordinate calibration valid when the active path follows a
 variation.
+
+
+A focused regression test now pins the calibration case: root and its first
+rendered child define a vertical 24px grid, while the selected cursor path
+enters the root's second child at a different grid coordinate. Calibration
+must still resolve the rendered orientation and cell size from the actual
+first-child SVG order.
