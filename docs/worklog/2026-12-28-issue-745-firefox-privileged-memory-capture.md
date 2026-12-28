@@ -1,0 +1,48 @@
+# Issue #745 — Firefox privileged memory-report capture
+
+## Resume here
+
+- **Repository:** `KodBena/LengYue`
+- **Branch:** `investigation/745-allocation-retention-capture`
+- **Base branch:** `investigation/745-gecko-gc-window-durations`
+- **Base revision:** `ae6b6b471facccfc83ec66101b7d536bc1515eab`
+- **Workstream start revision:** `8e87b7a99c95b54292729bfbd0e46fabec7f01a3`
+- **Latest verified revision at this checkpoint:** `8e87b7a99c95b54292729bfbd0e46fabec7f01a3`
+- **PRs:** [#758](https://github.com/KodBena/LengYue/pull/758) (GC window duration evidence); [#759](https://github.com/KodBena/LengYue/pull/759) (allocation/retention capture implementation).
+- **Issue:** [#745](https://github.com/KodBena/LengYue/issues/745).
+- **Scope:** make the existing Firefox allocation + post-GC retained-heap capture executable without changing the #734 workload, relaxing the app's network policy, or replacing its Playwright workload driver.
+- **Invariants:** keep Chromium artifacts untouched; preserve every failed Firefox attempt; no allocation/retention conclusions until both browser artifacts and their audits are valid; no cross-browser comparison of unlike absolute heap counters; no force push/history rewrite.
+- **Current evidence:** c5 established GC/CC contribution to Firefox's slow tail (comment 8148644526 on #745). Chromium's new #745 capture exists locally and must be preserved; its isolation audit still needs inspection. Firefox attempts at `firefox/`, `firefox-retry/`, and `firefox-system-access/` all failed in setup before running the workload.
+- **Current unresolved boundary:** Playwright 1.66.1's Firefox launch path uses Juggler (`-juggler-pipe`). A call to `about:memory` through Juggler timed out without a main-frame navigation. `MOZ_REMOTE_ALLOW_SYSTEM_ACCESS=1` alone was ineffective because it configures Mozilla's Remote Agent, which had not been started. The next candidate is to start the loopback-only Remote Agent in the same Firefox process and drive only the privileged report page over WebDriver BiDi, leaving the workload and network isolation under Juggler.
+- **Next steps:** implement a bounded, local dual-protocol smoke probe; prove Juggler can still drive the isolated SPA while BiDi opens `about:memory` and its report contains the SPA origin; run CI; then ask for exactly one machine-local smoke command. Only after that succeeds should the normal Firefox memory-report capture be migrated to BiDi and the full Firefox workload rerun.
+
+## Chronological record
+
+### 2026-12-28 — investigation resumed after third Firefox capture failure
+
+Observed: the third attempt, on revision `00134bde`, again timed out at `page.goto('about:memory', waitUntil: 'commit')`. The app loaded, but the memory report never started and the tree workload did not run. The associated isolation audit is a failure record, not #745 evidence.
+
+Correction to prior diagnosis: setting `MOZ_REMOTE_ALLOW_SYSTEM_ACCESS=1` did not fix the Juggler navigation. The variable is a Mozilla Remote Agent system-access control; it does not itself start Remote Agent. The prior change was removed in append-only commits. The earlier conclusion that the environment variable alone corrected the defect was wrong.
+
+Source inspection:
+- Playwright 1.66.1's default Firefox launch arguments include `-juggler-pipe`; its Juggler `Page.navigate` is separate from Mozilla Remote Agent.
+- Firefox Remote Agent starts only when `--remote-debugging-port` is passed, exposes a loopback WebDriver BiDi endpoint, and uses `MOZ_REMOTE_ALLOW_SYSTEM_ACCESS=1` to enable privileged Gecko access.
+- Playwright 1.66.1 supports passing additional Firefox launch args while retaining its Juggler transport. This makes a same-process dual-protocol probe plausible, but coexistence and visibility of the Juggler workload page through `about:memory` are not yet established.
+
+References: Mozilla Remote Agent security documentation; MDN's WebDriver BiDi connection guide; Playwright 1.66.1 sources for `firefox.ts`, `bidiFirefox.ts`, and `browserType.ts`.
+
+No local browser probe was run in this execution environment; the capture host's Firefox installation is not mounted here. Do not claim runtime success from source inspection or hosted CI.
+
+### 2026-12-28 — prior invalid attempts retained
+
+- Initial Firefox attempt failed while navigating to `about:memory` in the routed workload context.
+- Second attempt moved the report to an unrouted sibling BrowserContext; navigation still timed out.
+- Third attempt set `MOZ_REMOTE_ALLOW_SYSTEM_ACCESS=1`; navigation still timed out.
+- All three attempts stopped before workload execution. Preserve all output directories and audits. Do not rerun or overwrite Chromium.
+
+### 2026-12-28 — existing evidence and implementation boundary
+
+- PR #758 carries the c5 Firefox GC/CC slow-tail evidence. Do not duplicate its capture work.
+- PR #759 carries Chromium V8 sampling and post-GC heap measurement plus the initial Firefox Gecko allocation/about:memory path. It remains open and stacked on #758.
+- Hosted CI passed on head `8e87b7a99c95b54292729bfbd0e46fabec7f01a3` after removing the ineffective Remote Agent environment-only change.
+- No allocation attribution, Firefox retained-heap result, or production memory optimization is justified until the missing Firefox evidence is captured and inspected.
