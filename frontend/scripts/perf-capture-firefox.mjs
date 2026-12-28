@@ -153,6 +153,11 @@ async function writeIssue745MemoryArtifact() {
     benchmark: 'issue-745-allocation-retention',
     browser: 'firefox',
     scenario: 'tree-expand-collapse',
+    privilegedPageAccess: {
+      environmentVariable: 'MOZ_REMOTE_ALLOW_SYSTEM_ACCESS',
+      enabled: true,
+      purpose: 'Open Firefox about:memory in the isolated sibling BrowserContext.',
+    },
     scope: {
       kind: 'scenario-run',
       allocationProfileWindow: [
