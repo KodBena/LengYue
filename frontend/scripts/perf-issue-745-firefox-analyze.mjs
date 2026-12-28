@@ -465,6 +465,6 @@ async function main() {
 
 main().catch(error => {
   process.stderr.write('Issue #745 Firefox analysis failed closed: ' +
-    (error instanceof Error ? error.message : String(error)) + '\n');
+    errorToMessage(error) + '\n');
   process.exitCode = 1;
 });
