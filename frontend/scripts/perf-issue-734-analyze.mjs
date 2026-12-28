@@ -205,16 +205,55 @@ function listNetworkPolicyFailures(sidecar) {
 
 function sidecarProblems(sidecar) {
   const problems = [];
-  if (![3, 4, 5].includes(sidecar.schemaVersion)) {
-    problems.push(`sidecar schema ${String(sidecar.schemaVersion)} is not an admitted Issue #734 schema (3, 4, or 5)`);
+  if (![3, 4, 5, 6].includes(sidecar.schemaVersion)) {
+    problems.push(`sidecar schema ${String(sidecar.schemaVersion)} is not an admitted Issue #734 schema (3, 4, 5, or 6)`);
   }
   if (
-    sidecar.schemaVersion === 5 &&
+    sidecar.schemaVersion >= 5 &&
     sidecar.browserMode !== 'headed' &&
     sidecar.browserMode !== 'headless' &&
     sidecar.browserMode !== 'attached-cdp'
   ) {
-    problems.push('schema-5 sidecar is missing a valid browser presentation-mode discriminator');
+    problems.push('sidecar is missing a valid browser presentation-mode discriminator');
+  }
+  if (sidecar.schemaVersion >= 6 && sidecar.browserMode === 'headed') {
+    const display = isJsonRecord(sidecar.x11Display) ? sidecar.x11Display : null;
+    const outputs = Array.isArray(display?.connectedOutputs) ? display.connectedOutputs : [];
+    const activeOutputs = outputs.filter(output =>
+      isJsonRecord(output) &&
+      typeof output.name === 'string' &&
+      typeof output.geometry === 'string' &&
+      /^\\d+x\\d+\\+\\d+\\+\\d+$/u.test(output.geometry),
+    );
+    if (
+      display === null ||
+      display.backend !== 'x11' ||
+      display.probe !== 'xrandr --query' ||
+      typeof display.display !== 'string' ||
+      display.display.length === 0 ||
+      !Number.isSafeInteger(display.screenWidth) ||
+      display.screenWidth <= 0 ||
+      !Number.isSafeInteger(display.screenHeight) ||
+      display.screenHeight <= 0 ||
+      activeOutputs.length === 0
+    ) {
+      problems.push('headed capture lacks a successful XRandR attestation with an active connected X11 output');
+    }
+    const presentation = isJsonRecord(sidecar.pagePresentation) ? sidecar.pagePresentation : null;
+    if (
+      presentation === null ||
+      presentation.visibilityState !== 'visible' ||
+      !Number.isFinite(presentation.outerWidth) ||
+      presentation.outerWidth <= 0 ||
+      !Number.isFinite(presentation.outerHeight) ||
+      presentation.outerHeight <= 0 ||
+      !Number.isFinite(presentation.screenWidth) ||
+      presentation.screenWidth <= 0 ||
+      !Number.isFinite(presentation.screenHeight) ||
+      presentation.screenHeight <= 0
+    ) {
+      problems.push('headed capture lacks a visible browser-window and screen-dimensions witness');
+    }
   }
   if (sidecar.benchmark !== 'issue-734-browser-isolation') {
     problems.push('sidecar benchmark identity is not issue-734-browser-isolation');
@@ -432,6 +471,8 @@ async function analyzeCapture(inputRoot, sidecarPath, topN) {
     sidecarPath,
     browser: sidecar.browser,
     browserMode: sidecar.browserMode ?? null,
+    x11Display: isJsonRecord(sidecar.x11Display) ? sidecar.x11Display : null,
+    pagePresentation: isJsonRecord(sidecar.pagePresentation) ? sidecar.pagePresentation : null,
     browserVersion: sidecar.browserVersion ?? null,
     scenario: sidecar.scenario,
     generatedAt: typeof sidecar.generatedAt === 'string' ? sidecar.generatedAt : null,
@@ -906,7 +947,12 @@ async function main() {
       browser: capture.browser,
       scenario: capture.scenario,
       summary: isJsonRecord(capture.scenarioSummary)
-        ? { ...capture.scenarioSummary, browserMode: capture.browserMode }
+        ? {
+            ...capture.scenarioSummary,
+            browserMode: capture.browserMode,
+            x11Display: capture.x11Display,
+            pagePresentation: capture.pagePresentation,
+          }
         : capture.scenarioSummary,
     }));
   const workloadComparisons = SCENARIOS.map(scenario =>
