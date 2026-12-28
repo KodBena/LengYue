@@ -2028,15 +2028,114 @@ type V8ProfileChunk =
       readonly timeDeltas: readonly unknown[] | null;
     });
 
+interface V8ProfileNodeCallFrame {
+  readonly functionName: string | null;
+  readonly url: string | null;
+  readonly scriptId: string | null;
+  readonly lineNumber: number | null;
+  readonly columnNumber: number | null;
+}
+
+/** Chromium trace PartialNode contract: each node points to its parent ID. */
+interface V8ProfileNode {
+  readonly id: number;
+  readonly parent: number | null;
+  readonly callFrame: V8ProfileNodeCallFrame;
+}
+
+type V8ProfileNodeDecode =
+  | { readonly kind: 'admitted'; readonly node: V8ProfileNode }
+  | { readonly kind: 'rejected'; readonly reason: string };
+
 interface V8ProfileAccumulator {
   readonly id: string;
   readonly pid: number | null;
   tid: number | null;
   profileStartTraceTimeUs: number | null;
   profileAnchorCount: number;
-  readonly nodes: Map<number, JsonRecord>;
+  readonly nodes: Map<number, V8ProfileNode>;
   readonly chunks: V8ProfileChunk[];
   readonly problems: string[];
+}
+
+function decodeV8ProfileNode(value: unknown): V8ProfileNodeDecode {
+  if (!isJsonRecord(value)) {
+    return { kind: 'rejected', reason: 'ProfileChunk contains a non-object V8 profile node.' };
+  }
+  const id = integer(value.id);
+  if (id === null || id < 0) {
+    return { kind: 'rejected', reason: 'ProfileChunk contains a V8 profile node with an invalid ID.' };
+  }
+  if (!isJsonRecord(value.callFrame)) {
+    return {
+      kind: 'rejected',
+      reason: 'V8 profile node ' + id + ' has no callFrame object.',
+    };
+  }
+  const rawParent = value.parent;
+  const parent = rawParent === undefined || rawParent === null
+    ? null
+    : integer(rawParent);
+  if (rawParent !== undefined && rawParent !== null && (parent === null || parent < 0)) {
+    return {
+      kind: 'rejected',
+      reason: 'V8 profile node ' + id + ' has an invalid parent node ID.',
+    };
+  }
+  return {
+    kind: 'admitted',
+    node: {
+      id,
+      parent,
+      callFrame: {
+        functionName: stringValue(value.callFrame.functionName),
+        url: stringValue(value.callFrame.url),
+        scriptId: stringValue(value.callFrame.scriptId),
+        lineNumber: integer(value.callFrame.lineNumber),
+        columnNumber: integer(value.callFrame.columnNumber),
+      },
+    },
+  };
+}
+
+function sameV8ProfileNode(left: V8ProfileNode, right: V8ProfileNode): boolean {
+  return left.parent === right.parent &&
+    left.callFrame.functionName === right.callFrame.functionName &&
+    left.callFrame.url === right.callFrame.url &&
+    left.callFrame.scriptId === right.callFrame.scriptId &&
+    left.callFrame.lineNumber === right.callFrame.lineNumber &&
+    left.callFrame.columnNumber === right.callFrame.columnNumber;
+}
+
+/** Validate the streamed parent graph after all node-update chunks are accumulated. */
+function validateV8ProfileNodeGraph(nodes: ReadonlyMap<number, V8ProfileNode>): string[] {
+  const problems: string[] = [];
+  for (const node of nodes.values()) {
+    if (node.parent !== null && !nodes.has(node.parent)) {
+      problems.push(
+        'V8 profile node ' + node.id + ' references absent parent node ' + node.parent + '.',
+      );
+    }
+  }
+
+  const completed = new Set<number>();
+  for (const nodeId of nodes.keys()) {
+    const visiting = new Set<number>();
+    let cursor: number | null = nodeId;
+    while (cursor !== null) {
+      if (visiting.has(cursor)) {
+        problems.push('V8 profile parent links contain a cycle at node ' + cursor + '.');
+        break;
+      }
+      if (completed.has(cursor)) break;
+      visiting.add(cursor);
+      const node = nodes.get(cursor);
+      if (node === undefined) break;
+      cursor = node.parent;
+    }
+    for (const visited of visiting) completed.add(visited);
+  }
+  return [...new Set(problems)];
 }
 
 type SignedSampleTimeDeltaUs = number & {
@@ -2184,19 +2283,19 @@ type V8WindowSampleSummary = Omit<V8SampleSummary, 'workloadWindowDurationMs'> &
 
 function summarizeV8Samples(
   observations: readonly V8CpuSampleObservation[],
-  nodes: ReadonlyMap<number, JsonRecord>,
+  nodes: ReadonlyMap<number, V8ProfileNode>,
   topN: number,
   window: ChromiumTraceWorkloadWindow,
 ): V8WindowSampleSummary;
 function summarizeV8Samples(
   observations: readonly V8CpuSampleObservation[],
-  nodes: ReadonlyMap<number, JsonRecord>,
+  nodes: ReadonlyMap<number, V8ProfileNode>,
   topN: number,
   window: null,
 ): V8SampleSummary;
 function summarizeV8Samples(
   observations: readonly V8CpuSampleObservation[],
-  nodes: ReadonlyMap<number, JsonRecord>,
+  nodes: ReadonlyMap<number, V8ProfileNode>,
   topN: number,
   window: ChromiumTraceWorkloadWindow | null,
 ): V8SampleSummary {
@@ -2210,15 +2309,6 @@ function summarizeV8Samples(
   const sampleWeightMs = workloadWindowDurationMs !== null && selected.length > 0
     ? workloadWindowDurationMs / selected.length
     : null;
-
-  const parentById = new Map<number, number>();
-  for (const [nodeId, node] of nodes) {
-    const children = asArray(node.children) ?? [];
-    for (const childValue of children) {
-      const child = integer(childValue);
-      if (child !== null) parentById.set(child, nodeId);
-    }
-  }
 
   const selfCounts = new Map<number, number>();
   const inclusiveCounts = new Map<number, number>();
@@ -2236,17 +2326,15 @@ function summarizeV8Samples(
       visited.add(cursor);
       inclusiveCounts.set(cursor, (inclusiveCounts.get(cursor) ?? 0) + 1);
       const node = nodes.get(cursor);
-      if (node !== undefined) {
-        const callFrame = isJsonRecord(node.callFrame) ? node.callFrame : {};
-        framesLeafToRoot.push({
-          functionName: stringValue(callFrame.functionName) ?? '(anonymous)',
-          url: stringValue(callFrame.url) ?? '',
-          scriptId: stringValue(callFrame.scriptId),
-          lineNumberZeroBased: integer(callFrame.lineNumber),
-          columnNumberZeroBased: integer(callFrame.columnNumber),
-        });
-      }
-      cursor = parentById.get(cursor);
+      if (node === undefined) break;
+      framesLeafToRoot.push({
+        functionName: node.callFrame.functionName ?? '(anonymous)',
+        url: node.callFrame.url ?? '',
+        scriptId: node.callFrame.scriptId,
+        lineNumberZeroBased: node.callFrame.lineNumber,
+        columnNumberZeroBased: node.callFrame.columnNumber,
+      });
+      cursor = node.parent ?? undefined;
     }
     if (framesLeafToRoot.length > 0) {
       const key = JSON.stringify(framesLeafToRoot);
@@ -2260,14 +2348,14 @@ function summarizeV8Samples(
     .filter(nodeId => (selfCounts.get(nodeId) ?? 0) > 0)
     .map(nodeId => {
       const node = nodes.get(nodeId);
-      const callFrame = isJsonRecord(node?.callFrame) ? node.callFrame : {};
+      const callFrame = node?.callFrame;
       const selfSampleCount = selfCounts.get(nodeId) ?? 0;
       const inclusiveSampleCount = inclusiveCounts.get(nodeId) ?? 0;
       return {
-        functionName: stringValue(callFrame.functionName) ?? '(anonymous)',
-        url: stringValue(callFrame.url) ?? '',
-        lineNumber: integer(callFrame.lineNumber),
-        columnNumber: integer(callFrame.columnNumber),
+        functionName: callFrame?.functionName ?? '(anonymous)',
+        url: callFrame?.url ?? '',
+        lineNumber: callFrame?.lineNumber ?? null,
+        columnNumber: callFrame?.columnNumber ?? null,
         sampleCount: selfSampleCount,
         estimatedSelfMs: sampleWeightMs === null
           ? null
@@ -2431,9 +2519,20 @@ function analyzeV8Profiles(
       });
     }
     for (const nodeValue of nodes) {
-      if (!isJsonRecord(nodeValue)) continue;
-      const nodeId = integer(nodeValue.id);
-      if (nodeId !== null) profile.nodes.set(nodeId, nodeValue);
+      const decodedNode = decodeV8ProfileNode(nodeValue);
+      if (decodedNode.kind === 'rejected') {
+        profile.problems.push(decodedNode.reason);
+        continue;
+      }
+      const existing = profile.nodes.get(decodedNode.node.id);
+      if (existing !== undefined && !sameV8ProfileNode(existing, decodedNode.node)) {
+        profile.problems.push(
+          'V8 profile node ' + decodedNode.node.id +
+          ' has conflicting definitions across ProfileChunks.',
+        );
+        continue;
+      }
+      profile.nodes.set(decodedNode.node.id, decodedNode.node);
     }
   }
 
@@ -2448,6 +2547,8 @@ function analyzeV8Profiles(
       problems.push('The sampled thread identity is unavailable from the Profile anchor event.');
     }
     if (profile.chunks.length === 0) problems.push('No ProfileChunk events were found.');
+    const nodeGraphProblems = validateV8ProfileNodeGraph(profile.nodes);
+    problems.push(...nodeGraphProblems);
 
     const orderedChunks = [...profile.chunks].sort((left, right) =>
       (left.traceTimestampUs ?? Number.POSITIVE_INFINITY) -
@@ -2456,7 +2557,7 @@ function analyzeV8Profiles(
     );
     const observations: V8CpuSampleObservation[] = [];
     let cumulativeDeltaUs = 0;
-    let sequenceValid = profile.profileStartTraceTimeUs !== null;
+    let sequenceValid = profile.profileStartTraceTimeUs !== null && nodeGraphProblems.length === 0;
     let rawSampleCount = 0;
     let negativeTimeDeltaCount = 0;
     let sampleTimestampRegressionCount = 0;
@@ -2478,6 +2579,11 @@ function analyzeV8Profiles(
         const deltaUs = decodeSignedSampleTimeDeltaUs(chunk.timeDeltas[sampleIndex]);
         if (nodeId === null || nodeId < 0) {
           problems.push('A ProfileChunk sample has an invalid V8 node ID.');
+          sequenceValid = false;
+          continue;
+        }
+        if (!profile.nodes.has(nodeId)) {
+          problems.push('A ProfileChunk sample references absent V8 node ID ' + nodeId + '.');
           sequenceValid = false;
           continue;
         }
