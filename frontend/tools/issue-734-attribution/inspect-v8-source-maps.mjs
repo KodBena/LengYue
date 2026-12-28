@@ -50,7 +50,7 @@ function sha256(value) {
 }
 
 function sourceMappingReference(source) {
-  const matches = [...source.matchAll(/[#@]\\s*sourceMappingURL=([^\\s*]+)/gu)];
+  const matches = [...source.matchAll(/[#@]\s*sourceMappingURL=([^\s*]+)/gu)];
   return matches.at(-1)?.[1] ?? null;
 }
 
@@ -174,8 +174,8 @@ async function inspectModule(moduleUrl, frames, workspaceSource) {
           const sourceContent = sourceContentFor(traceMap, original.source);
           if (typeof sourceContent === 'string') {
             mapped.sourceContentSha256 = sha256(sourceContent);
-            mapped.originalLineText = sourceContent.split(/\\r?\\n/u)[original.line - 1] ?? null;
-            if (original.source.replaceAll('\\\\', '/').includes(
+            mapped.originalLineText = sourceContent.split(/\r?\n/u)[original.line - 1] ?? null;
+            if (original.source.replaceAll('\\', '/').includes(
               'src/composables/forest/useTreeLayout.ts',
             )) {
               mapped.sourceContentMatchesWorkspace = sourceContent === workspaceSource;
@@ -200,7 +200,7 @@ async function main() {
   const inputValue = optionValue('--input');
   if (inputValue === null) {
     process.stderr.write(
-      'Usage: node tools/issue-734-attribution/inspect-v8-source-maps.mjs --input /path/to/c3\\n',
+      'Usage: node tools/issue-734-attribution/inspect-v8-source-maps.mjs --input /path/to/c3\n',
     );
     process.exitCode = 2;
     return;
@@ -269,7 +269,7 @@ async function main() {
     ],
   };
   const outputPath = resolve(inputRoot, 'issue-744-v8-source-map-audit.json');
-  await writeFile(outputPath, JSON.stringify(report, null, 2) + '\\n', 'utf8');
+  await writeFile(outputPath, JSON.stringify(report, null, 2) + '\n', 'utf8');
 
   const mappedCount = captures.reduce((total, capture) =>
     total + capture.modules.reduce((subtotal, module) =>
@@ -281,7 +281,7 @@ async function main() {
     '[perf:#744:source-map] captures=' + captures.length +
     '; mapped frames=' + mappedCount +
     '; source-content matches=' + matchingCount +
-    '; wrote ' + outputPath + '\\n',
+    '; wrote ' + outputPath + '\n',
   );
   for (const capture of captures) {
     for (const module of capture.modules) {
@@ -289,7 +289,7 @@ async function main() {
         '  ' + capture.capture + ': ' + module.moduleUrl +
         '; sourceMap=' + module.sourceMapStatus +
         '; ' + module.mappedFrames.length + ' frame coordinates' +
-        (module.failure === null ? '' : '; ' + module.failure) + '\\n',
+        (module.failure === null ? '' : '; ' + module.failure) + '\n',
       );
       for (const frame of module.mappedFrames) {
         process.stdout.write(
@@ -298,7 +298,7 @@ async function main() {
           ' → ' + String(frame.originalSource) + ':' +
           String(frame.originalLine) + ':' + String(frame.originalColumn) +
           '; workspace-source-match=' + String(frame.sourceContentMatchesWorkspace) +
-          '; ' + String(frame.originalLineText ?? '') + '\\n',
+          '; ' + String(frame.originalLineText ?? '') + '\n',
         );
       }
     }
@@ -308,7 +308,7 @@ async function main() {
 await main().catch(error => {
   process.stderr.write(
     '[perf:#744:source-map] failed: ' +
-    (error instanceof Error ? error.stack ?? error.message : String(error)) + '\\n',
+    (error instanceof Error ? error.stack ?? error.message : String(error)) + '\n',
   );
   process.exitCode = 1;
 });
