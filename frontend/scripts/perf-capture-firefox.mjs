@@ -26,6 +26,7 @@ import {
   parseIssue734FailurePayload,
 } from '../src/composables/perf/issue734Failure.ts';
 import { createOwnedBenchmarkBrowserSession } from './perf-browser-session.ts';
+import { inspectX11Display } from './perf-x11-display.mjs';
 import {
   assertIssue734ApiAuditClean,
   installIssue734BrowserIsolation,
@@ -117,6 +118,8 @@ let profileExists = false;
 let profileJsonObjectParsed = false;
 let appPageLoaded = false;
 let profilerEnvironmentConfigured = false;
+let x11DisplayAttestation = null;
+let pagePresentation = null;
 let phase = 'capture-setup';
 
 function typedFailure(kind, message, errorName = 'Error') {
@@ -147,11 +150,13 @@ async function writeAudit() {
     scenarioSummary !== null;
   await mkdir(dirname(auditPath), { recursive: true });
   await writeFile(auditPath, JSON.stringify({
-    schemaVersion: 5,
+    schemaVersion: 6,
     benchmark: 'issue-734-browser-isolation',
     generatedAt: new Date().toISOString(),
     browser: 'firefox',
     browserMode: headless ? 'headless' : 'headed',
+    x11Display: x11DisplayAttestation,
+    pagePresentation,
     browserVersion,
     browserIdentity,
     browserIdentityFailure,
@@ -193,7 +198,15 @@ async function writeAudit() {
 
 try {
   await mkdir(outDir, { recursive: true });
+  if (!headless) {
+    const display = inspectX11Display();
+    if (display.kind === 'rejected') {
+      throw new Error('Headed Firefox capture requires an attested X11 display: ' + display.reason);
+    }
+    x11DisplayAttestation = display.evidence;
+  }
   const profilerEnvironment = createIssue734FirefoxProfilerEnvironment(process.env, profilePath);
+  if (!headless) profilerEnvironment.GDK_BACKEND = 'x11';
   profilerEnvironmentConfigured = true;
   const launchOptions = {
     headless,
@@ -225,6 +238,22 @@ try {
   console.log(`[perf:#734:firefox] loading ${url}`);
   await page.goto(url, { waitUntil: 'load', timeout: 30_000 });
   appPageLoaded = true;
+  pagePresentation = await page.evaluate(() => ({
+    visibilityState: document.visibilityState,
+    outerWidth: window.outerWidth,
+    outerHeight: window.outerHeight,
+    screenWidth: window.screen.width,
+    screenHeight: window.screen.height,
+  }));
+  if (!headless && (
+    pagePresentation.visibilityState !== 'visible' ||
+    pagePresentation.outerWidth <= 0 ||
+    pagePresentation.outerHeight <= 0 ||
+    pagePresentation.screenWidth <= 0 ||
+    pagePresentation.screenHeight <= 0
+  )) {
+    throw new Error('Headed Firefox page did not expose a visible, non-zero X11 window/screen witness.');
+  }
   await page.waitForFunction(() => !!window.__perfScenario, null, { timeout: 30_000 });
   const scenarios = await page.evaluate(() => window.__perfScenario.list());
   if (!scenarios.includes(scenario)) {
