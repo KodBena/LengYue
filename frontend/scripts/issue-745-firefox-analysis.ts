@@ -397,7 +397,6 @@ function decodeAllocationStack(
 
 function readAllocationEvents(
   container: ProfileContainer,
-  rootStartTimeMs: number,
 ): { readonly events: readonly AllocationEvent[]; readonly recordCount: number } {
   const profileMeta = isRecord(container.profile.meta) ? container.profile.meta : {};
   const rawVersion = profileMeta.version;
@@ -458,9 +457,15 @@ function readAllocationEvents(
       if (localTime < 0) {
         throw new TypeError(context + ' JS allocation timestamp must not be negative.');
       }
-      const className = requiredString(payloadValue.className, context + ' JS allocation className');
-      const typeName = requiredString(payloadValue.typeName, context + ' JS allocation typeName');
-      const coarseType = requiredString(payloadValue.coarseType, context + ' JS allocation coarseType');
+      const className = payloadValue.className === undefined || payloadValue.className === ''
+        ? '(class name not recorded)'
+        : requiredString(payloadValue.className, context + ' JS allocation className');
+      const typeName = payloadValue.typeName === undefined || payloadValue.typeName === ''
+        ? '(type name not recorded)'
+        : requiredString(payloadValue.typeName, context + ' JS allocation typeName');
+      const coarseType = payloadValue.coarseType === undefined || payloadValue.coarseType === ''
+        ? '(coarse type not recorded)'
+        : requiredString(payloadValue.coarseType, context + ' JS allocation coarseType');
       const sizeBytes = safeInteger(payloadValue.size, context + ' JS allocation size');
       if (sizeBytes < 0) {
         throw new TypeError(context + ' JS allocation size must not be negative.');
@@ -583,7 +588,7 @@ export function analyzeIssue745GeckoAllocations(
   const allEvents: AllocationEvent[] = [];
   let declaredRecords = 0;
   for (const container of containers) {
-    const decoded = readAllocationEvents(container, rootStartTimeMs);
+    const decoded = readAllocationEvents(container);
     allEvents.push(...decoded.events);
     declaredRecords = checkedAdd(declaredRecords, decoded.recordCount, 'JS allocation marker count');
   }
