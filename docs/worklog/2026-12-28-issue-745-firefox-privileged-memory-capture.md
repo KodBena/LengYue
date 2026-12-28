@@ -7,16 +7,27 @@
 - **Base branch:** `investigation/745-gecko-gc-window-durations`
 - **Base revision:** `ae6b6b471facccfc83ec66101b7d536bc1515eab`
 - **Workstream start revision:** `8e87b7a99c95b54292729bfbd0e46fabec7f01a3`
-- **Latest verified revision at this checkpoint:** `6bdad51172f476cc27cd63100b2b88606e1f57f4` (source checkpoint; CI pending)
+- **Latest source revision at this checkpoint:** `79203afa5266b6a024b28a8cc9911e678b7ccec2` (CI pending)
 - **PRs:** [#758](https://github.com/KodBena/LengYue/pull/758) (GC window duration evidence); [#759](https://github.com/KodBena/LengYue/pull/759) (allocation/retention capture implementation).
 - **Issue:** [#745](https://github.com/KodBena/LengYue/issues/745).
 - **Scope:** make the existing Firefox allocation + post-GC retained-heap capture executable without changing the #734 workload, relaxing the app's network policy, or replacing its Playwright workload driver.
 - **Invariants:** keep Chromium artifacts untouched; preserve every failed Firefox attempt; no allocation/retention conclusions until both browser artifacts and their audits are valid; no cross-browser comparison of unlike absolute heap counters; no force push/history rewrite.
 - **Current evidence:** c5 established GC/CC contribution to Firefox's slow tail (comment 8148644526 on #745). Chromium's new #745 capture exists locally and must be preserved; its isolation audit still needs inspection. Firefox attempts at `firefox/`, `firefox-retry/`, and `firefox-system-access/` all failed in setup before running the workload.
-- **Current unresolved boundary:** Playwright 1.66.1's Firefox launch path uses Juggler (`-juggler-pipe`). A call to `about:memory` through Juggler timed out without a main-frame navigation. `MOZ_REMOTE_ALLOW_SYSTEM_ACCESS=1` alone was ineffective because it configures Mozilla's Remote Agent, which had not been started. The next candidate is to start the loopback-only Remote Agent in the same Firefox process and drive only the privileged report page over WebDriver BiDi, leaving the workload and network isolation under Juggler.
-- **Next steps:** implement a bounded, local dual-protocol smoke probe; prove Juggler can still drive the isolated SPA while BiDi opens `about:memory` and its report contains the SPA origin; run CI; then ask for exactly one machine-local smoke command. Only after that succeeds should the normal Firefox memory-report capture be migrated to BiDi and the full Firefox workload rerun.
+- **Current unresolved boundary:** the same-process Juggler + WebDriver BiDi implementation is now present in the smoke probe and Firefox capture driver. Actual coexistence, privileged navigation, and cross-context visibility on Firefox 162.0.1 remain unproven until the capture-host smoke command succeeds.
+- **Next steps:** verify CI on the current head; run `node scripts/perf-issue-745-firefox-bidi-smoke.mjs` from `frontend/` (40-second overall deadline; no capture artefacts); only after it passes, run the Firefox tree workload once to the new `firefox-system-access` output directory and inspect the audit/profile/sidecar. Preserve the Chromium capture and all three previous failed Firefox directories.
 
 ## Chronological record
+
+### 2026-12-28 — integrate the dual-protocol reporter into the real Firefox capture
+
+- Replaced the failed Playwright `page.goto('about:memory')` path. `captureFirefoxMemoryReport` now delegates to the typed BiDi reporter; the workload stays in its original Playwright-owned isolated BrowserContext.
+- Firefox memory mode now reserves a loopback port, creates a discriminated `issue-745-memory-report` launch mode that includes the port, derives the Remote Agent argument and system-access environment from that mode, and connects to the same-process BiDi endpoint. Standard Firefox captures do not receive the argument or system-access grant.
+- The raw sidecar and isolation audit record the BiDi protocol, loopback address/port, privileged-access mode, and whether the session was admitted. Capture validity requires the BiDi connection witness and both retained-heap reports. README now documents this architecture and requires the smoke probe before a workload capture.
+- The BiDi report readiness loop now polls a boolean over `textContent`, transferring the full (potentially large, URL-bearing) report exactly once after readiness. This limits profiler/transport self-overhead.
+- The smoke probe now uses Playwright `BrowserServer`, with explicit graceful close and process-kill fallback, plus a 40-second overall deadline. It creates no profile, trace, sidecar or audit artefacts.
+- CI on intermediate source checkpoints exposed and corrected: TypeScript erasable-syntax constructor restrictions; stale test fixtures for the new port-bearing mode; and a stale source assertion that still expected a boolean mode. These failed runs are retained in Actions history. The latest source head at this entry is `79203afa5266b6a024b28a8cc9911e678b7ccec2`; its CI result remains pending at this checkpoint.
+- No Firefox runtime smoke or workload was run in this session. The three invalid Firefox attempt directories and successful Chromium capture remain untouched.
+
 
 ### 2026-12-28 — build the same-process dual-protocol smoke probe
 
