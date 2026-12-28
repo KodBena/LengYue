@@ -44,7 +44,7 @@ describe('Issue-734 Firefox profiler environment', () => {
         MOZ_PROFILER_STARTUP_FEATURES: 'nativeallocations',
       },
       '/tmp/tree-expand-collapse.profile.json',
-      { kind: 'issue-745-memory-report' },
+      { kind: 'issue-745-memory-report', port: 45_321 },
     );
     expect(environment.MOZ_REMOTE_ALLOW_SYSTEM_ACCESS).toBe('1');
     expect(environment.MOZ_PROFILER_STARTUP_FEATURES).toBe('default,jsallocations');
@@ -63,7 +63,7 @@ describe('Issue-734 Firefox profiler environment', () => {
   it('grants system access only to the explicit Issue #745 mode', () => {
     const environment = createFirefoxRemoteAgentEnvironment(
       { PATH: '/usr/bin', MOZ_REMOTE_ALLOW_SYSTEM_ACCESS: '0' },
-      { kind: 'issue-745-memory-report' },
+      { kind: 'issue-745-memory-report', port: 45_321 },
     );
     expect(environment.MOZ_REMOTE_ALLOW_SYSTEM_ACCESS).toBe('1');
   });
