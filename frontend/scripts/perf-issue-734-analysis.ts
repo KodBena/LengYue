@@ -294,6 +294,31 @@ export function isAdmittedSpaCapture(value: unknown): value is AdmittedSpaCaptur
     isJsonRecord(value.scenarioSummary);
 }
 
+/**
+ * Bind profiler/capture context to a raw SPA User Timing summary before
+ * workload validation. browserMode and X11/window witnesses are authored by
+ * the capture driver in the sidecar, not by the in-page scenario itself.
+ */
+export function bindScenarioSummaryToCapture(
+  summaryValue: unknown,
+  sidecarValue: unknown,
+): JsonRecord | null {
+  if (!isJsonRecord(summaryValue)) return null;
+  if (!isJsonRecord(sidecarValue)) return { ...summaryValue };
+
+  const bound: JsonRecord = { ...summaryValue };
+  const browserMode = stringValue(sidecarValue.browserMode);
+  if (browserMode !== null) bound.browserMode = browserMode;
+
+  if (isJsonRecord(sidecarValue.x11Display)) {
+    bound.x11Display = sidecarValue.x11Display;
+  }
+  if (isJsonRecord(sidecarValue.pagePresentation)) {
+    bound.pagePresentation = sidecarValue.pagePresentation;
+  }
+  return bound;
+}
+
 export function describeIssue734Failure(value: unknown): string {
   if (typeof value === 'string') return value;
   if (isJsonRecord(value)) {
