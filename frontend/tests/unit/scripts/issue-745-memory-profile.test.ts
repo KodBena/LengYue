@@ -134,7 +134,7 @@ describe('Issue #745 Firefox post-GC memory report boundary', () => {
       kind: 'firefox-about-memory-report',
       phase: 'baseline',
       appOrigin: 'http://localhost:5173',
-      collectionSequence: ['GC', 'CC', 'GC'],
+      collectionOperation: 'global-heap-minimization',
     });
   });
 
