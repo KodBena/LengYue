@@ -129,7 +129,6 @@ function decodePathSegment(segment: string): AboutMemoryPathSegment {
   return { kind: 'other', value: segment };
 }
 
-function parseAboutMemoryNodes(
 function parseAboutMemoryNodes(reportText: string): readonly AboutMemoryNode[] {
   const nodes: AboutMemoryNode[] = [];
   reportText.split(/\r?\n/u).forEach((line, lineIndex) => {

@@ -517,7 +517,7 @@ describe('Issue #745 about:memory analysis', () => {
     }, APP_ORIGIN)).toThrow('no top(app origin) descendant');
   });
 
-  it('does not admit an app-origin top row outside the window-objects subtree', () => {  it('does not admit an app-origin top row outside the window-objects subtree', () => {
+  it('does not admit an app-origin top row outside the window-objects subtree', () => {
     const baseline = memorySnapshot('baseline', 10, 5, 2);
     baseline.reportText = [
       '10.00 MB (100.0%) -- explicit',
