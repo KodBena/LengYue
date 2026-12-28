@@ -462,3 +462,17 @@ test. The build now includes the corresponding NodeNext check.
 Verification status: the user's reported test failure is addressed in source
 and the additional checker is wired into the build. Neither the updated build
 nor the complete test suite has been rerun from this environment.
+
+### Verification correction — target checkout is green
+
+After the native Node ESM resolution correction, the maintainer confirmed that
+the target Node 26 checkout is back to baseline: the build, lint and test run
+all pass. This supersedes the earlier handoff statements that those source
+checks remained outstanding; those statements remain as an accurate historical
+record of the earlier handoff state.
+
+This verification covers source/build/test health only. It does not certify a
+new #734 browser campaign, admission of the fixed-cursor presentation witness,
+or comparative performance conclusions. The latest commit
+`c4ff35ab90e73c896ff353502836ea83fdff887d` has no GitHub status checks or push
+workflow runs recorded, so hosted CI remains a separate acceptance item.
