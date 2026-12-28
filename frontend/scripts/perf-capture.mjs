@@ -173,7 +173,7 @@ const TRACE_CATEGORIES = [
 const stamp = new Date().toISOString().replace(/[:.]/g, '-');
 const outPath = join(outDir, `${scenario}-${stamp}.json`);
 const memoryProfilePath = memoryProfileEnabled
-  ? outPath.replace(/\\.json$/u, '.memory.json')
+  ? outPath.replace(/\.json$/u, '.memory.json')
   : null;
 
 console.log(`[perf-capture] scenario=${scenario} url=${url} out=${outPath} ${connectUrl ? `connect=${connectUrl}` : `headed=${headed}`}`);
@@ -245,7 +245,7 @@ async function writeIssue745MemoryArtifact() {
       stoppedAt: memoryCaptureResult.stoppedAt,
     },
   };
-  const serialized = JSON.stringify(artifact, null, 2) + '\\n';
+  const serialized = JSON.stringify(artifact, null, 2) + '\n';
   await mkdir(outDir, { recursive: true });
   await writeFile(memoryProfilePath, serialized, 'utf8');
   memoryProfileBytes = Buffer.byteLength(serialized);
