@@ -17,7 +17,7 @@ import {
   decodeTimedAutorepeatEvidence,
   decodeTreePresentationMilestoneEvidence,
   decodeTreeExpansionEvidence,
-} from '../../../scripts/perf-issue-734-analysis';
+} from '../../../../tools/issue-734-attribution/analysis';
 
 function browserEnvironment() {
   return {

@@ -8,12 +8,12 @@
  * terminator was not observed, not that accumulated sample timestamps vanish.
  *
  * Usage:
- *   node scripts/perf-issue-734-v8-clock-diagnostic.ts \
+ *   node tools/issue-734-attribution/v8-clock-diagnostic.ts \
  *     --input "$HOME/w/capture_output/c3" \
  *     --output "$HOME/w/capture_output/c3/v8-clock-diagnostic.json"
  */
 import { mkdir, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises';
-import { errorToMessage } from '../src/lib/error-message.ts';
+import { errorToMessage } from '../../src/lib/error-message.ts';
 import { homedir } from 'node:os';
 import { basename, dirname, isAbsolute, join, resolve } from 'node:path';
 

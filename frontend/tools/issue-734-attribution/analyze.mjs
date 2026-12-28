@@ -25,12 +25,12 @@ import {
   resolve,
   sep,
 } from 'node:path';
-import { errorToMessage } from '../src/lib/error-message.ts';
+import { errorToMessage } from '../../src/lib/error-message.ts';
 import {
   validateBrowserIdentity,
   validateCaptureHostIdentity,
   assessBrowserAttribution,
-} from '../src/composables/perf/browserProvenance.ts';
+} from './browserProvenance.ts';
 import {
   analyzeChromiumTrace,
   analyzeGeckoProfile,
@@ -45,7 +45,7 @@ import {
   bindScenarioSummaryToCapture,
   describeIssue734Failure,
   summarizeNumbers,
-} from './perf-issue-734-analysis.ts';
+} from './analysis.ts';
 
 const SCENARIOS = ['keyboard-autorepeat', 'tree-expand-collapse'];
 const BROWSERS = ['chromium', 'firefox'];

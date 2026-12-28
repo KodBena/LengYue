@@ -1,16 +1,19 @@
 {
   "compilerOptions": {
     "target": "ES2023",
-    "lib": ["ES2023"],
+    "lib": [
+      "ES2023"
+    ],
     "module": "NodeNext",
     "moduleResolution": "NodeNext",
-    "types": ["node"],
+    "types": [
+      "node"
+    ],
     "skipLibCheck": true,
     "allowImportingTsExtensions": true,
     "verbatimModuleSyntax": true,
     "moduleDetection": "force",
     "noEmit": true,
-
     "strict": true,
     "noUnusedLocals": true,
     "noUnusedParameters": true,
@@ -19,9 +22,10 @@
     "noUncheckedSideEffectImports": true
   },
   "include": [
-    "scripts/perf-issue-734-analysis.ts",
     "scripts/perf-owned-child-process.ts",
     "scripts/perf-issue-734-campaign-policy.ts",
-    "scripts/perf-issue-734-v8-clock-diagnostic.ts"
+    "tools/issue-734-attribution/analysis.ts",
+    "tools/issue-734-attribution/browserProvenance.ts",
+    "tools/issue-734-attribution/v8-clock-diagnostic.ts"
   ]
 }

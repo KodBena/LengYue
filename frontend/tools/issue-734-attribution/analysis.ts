@@ -421,7 +421,9 @@ export interface V8CpuFrameCount {
   readonly lineNumber: number | null;
   readonly columnNumber: number | null;
   readonly sampleCount: number;
+  /** Statistical share of the measured workload window, not per-call execution time. */
   readonly estimatedSelfMs: number | null;
+  /** Statistical inclusive share; parent and child values are intentionally non-additive. */
   readonly estimatedInclusiveMs: number | null;
 }
 
@@ -435,7 +437,11 @@ export interface ChromiumTraceWorkloadWindow {
 export interface V8CpuProfileWindowAnalysis {
   readonly window: ChromiumTraceWorkloadWindow;
   readonly sampleCount: number;
-  readonly sampledDurationMs: number | null;
+  /** Independent User Timing duration for this workload interval. */
+  readonly workloadWindowDurationMs: number;
+  /** Equal-sample weight: workloadWindowDurationMs / sampleCount. */
+  readonly sampleWeightMs: number | null;
+  readonly samplingMethod: 'equal-sample-share';
   readonly topFunctions: readonly V8CpuFrameCount[];
 }
 
@@ -446,7 +452,10 @@ export interface V8CpuProfileAnalysis {
   readonly profileId: string;
   readonly profileStartTraceTimeUs: number | null;
   readonly sampleCount: number;
-  readonly sampledDurationMs: number | null;
+  /** Signed deltas are retained; this count is diagnostic, not an admission failure. */
+  readonly negativeTimeDeltaCount: number;
+  /** Reconstructed sample timestamps that regress relative to the preceding sample. */
+  readonly sampleTimestampRegressionCount: number;
   readonly topFunctions: readonly V8CpuFrameCount[];
   readonly workloadScopeStatus: 'admitted' | 'rejected';
   readonly workloadScopeProblems: readonly string[];
@@ -1947,10 +1956,14 @@ interface V8ProfileAccumulator {
   readonly problems: string[];
 }
 
+type SignedSampleTimeDeltaUs = number & {
+  readonly __brand: 'SignedSampleTimeDeltaUs';
+};
+
 interface V8CpuSampleObservation {
   readonly nodeId: number;
-  readonly timestampUs: number | null;
-  readonly deltaUs: number | null;
+  readonly timestampUs: number;
+  readonly deltaUs: SignedSampleTimeDeltaUs;
 }
 
 type ChromiumTraceWorkloadWindowResult =
@@ -2063,6 +2076,13 @@ function cpuProfilePayload(event: JsonRecord): JsonRecord | null {
   return profile !== null && Array.isArray(profile.nodes) ? profile : null;
 }
 
+/** Decode a V8 sample-to-sample timestamp difference without imposing duration semantics. */
+function decodeSignedSampleTimeDeltaUs(value: unknown): SignedSampleTimeDeltaUs | null {
+  return typeof value === 'number' && Number.isSafeInteger(value)
+    ? value as SignedSampleTimeDeltaUs
+    : null;
+}
+
 function summarizeV8Samples(
   observations: readonly V8CpuSampleObservation[],
   nodes: ReadonlyMap<number, JsonRecord>,
@@ -2070,35 +2090,20 @@ function summarizeV8Samples(
   window: ChromiumTraceWorkloadWindow | null,
 ): {
   readonly sampleCount: number;
-  readonly sampledDurationMs: number | null;
+  readonly workloadWindowDurationMs: number | null;
+  readonly sampleWeightMs: number | null;
   readonly topFunctions: readonly V8CpuFrameCount[];
 } {
-  const selected: Array<{ readonly nodeId: number; readonly weightUs: number | null }> = [];
-  let allWeightsAvailable = true;
-
-  for (const observation of observations) {
-    let weightUs = observation.deltaUs;
-    if (window !== null) {
-      const timestampUs = observation.timestampUs;
-      if (
-        timestampUs === null ||
-        timestampUs < window.startUs ||
-        timestampUs >= window.endUs
-      ) continue;
-      if (weightUs === null) {
-        allWeightsAvailable = false;
-      } else {
-        const previousSampleUs = timestampUs - weightUs;
-        weightUs = Math.max(
-          0,
-          Math.min(timestampUs, window.endUs) -
-          Math.max(previousSampleUs, window.startUs),
-        );
-      }
-    }
-    if (weightUs === null) allWeightsAvailable = false;
-    selected.push({ nodeId: observation.nodeId, weightUs });
-  }
+  const selected = observations.filter(observation =>
+    window === null ||
+    (observation.timestampUs >= window.startUs && observation.timestampUs < window.endUs),
+  );
+  const workloadWindowDurationMs = window === null
+    ? null
+    : (window.endUs - window.startUs) / 1000;
+  const sampleWeightMs = workloadWindowDurationMs !== null && selected.length > 0
+    ? workloadWindowDurationMs / selected.length
+    : null;
 
   const parentById = new Map<number, number>();
   for (const [nodeId, node] of nodes) {
@@ -2110,23 +2115,15 @@ function summarizeV8Samples(
   }
 
   const selfCounts = new Map<number, number>();
-  const selfUs = new Map<number, number>();
   const inclusiveCounts = new Map<number, number>();
-  const inclusiveUs = new Map<number, number>();
   for (const sample of selected) {
     selfCounts.set(sample.nodeId, (selfCounts.get(sample.nodeId) ?? 0) + 1);
-    if (sample.weightUs !== null) {
-      selfUs.set(sample.nodeId, (selfUs.get(sample.nodeId) ?? 0) + sample.weightUs);
-    }
     let cursor: number | undefined = sample.nodeId;
     const visited = new Set<number>();
     while (cursor !== undefined) {
       if (visited.has(cursor)) break;
       visited.add(cursor);
       inclusiveCounts.set(cursor, (inclusiveCounts.get(cursor) ?? 0) + 1);
-      if (sample.weightUs !== null) {
-        inclusiveUs.set(cursor, (inclusiveUs.get(cursor) ?? 0) + sample.weightUs);
-      }
       cursor = parentById.get(cursor);
     }
   }
@@ -2136,19 +2133,21 @@ function summarizeV8Samples(
     .map(nodeId => {
       const node = nodes.get(nodeId);
       const callFrame = isJsonRecord(node?.callFrame) ? node.callFrame : {};
+      const selfSampleCount = selfCounts.get(nodeId) ?? 0;
+      const inclusiveSampleCount = inclusiveCounts.get(nodeId) ?? 0;
       return {
         functionName: stringValue(callFrame.functionName) ?? '(anonymous)',
         url: stringValue(callFrame.url) ?? '',
         lineNumber: integer(callFrame.lineNumber),
         columnNumber: integer(callFrame.columnNumber),
-        sampleCount: selfCounts.get(nodeId) ?? 0,
-        estimatedSelfMs: allWeightsAvailable
-          ? (selfUs.get(nodeId) ?? 0) / 1000
-          : null,
-        estimatedInclusiveMs: allWeightsAvailable
-          ? (inclusiveUs.get(nodeId) ?? 0) / 1000
-          : null,
-        inclusiveSampleCount: inclusiveCounts.get(nodeId) ?? 0,
+        sampleCount: selfSampleCount,
+        estimatedSelfMs: sampleWeightMs === null
+          ? null
+          : selfSampleCount * sampleWeightMs,
+        estimatedInclusiveMs: sampleWeightMs === null
+          ? null
+          : inclusiveSampleCount * sampleWeightMs,
+        inclusiveSampleCount,
       };
     })
     .sort((left, right) =>
@@ -2158,12 +2157,10 @@ function summarizeV8Samples(
     .slice(0, topN)
     .map(({ inclusiveSampleCount: _inclusiveSampleCount, ...entry }) => entry);
 
-  const sampledDurationMs = allWeightsAvailable
-    ? selected.reduce((sum, sample) => sum + (sample.weightUs ?? 0), 0) / 1000
-    : null;
   return {
     sampleCount: selected.length,
-    sampledDurationMs,
+    workloadWindowDurationMs,
+    sampleWeightMs,
     topFunctions,
   };
 }
@@ -2275,48 +2272,57 @@ function analyzeV8Profiles(
     );
     const observations: V8CpuSampleObservation[] = [];
     let cumulativeDeltaUs = 0;
-    let allSampleTimesValid = profile.profileStartTraceTimeUs !== null;
+    let sequenceValid = profile.profileStartTraceTimeUs !== null;
     let rawSampleCount = 0;
+    let negativeTimeDeltaCount = 0;
+    let sampleTimestampRegressionCount = 0;
+    let previousSampleTimestampUs: number | null = null;
 
     for (const chunk of orderedChunks) {
       rawSampleCount += chunk.samples.length;
       if (chunk.timeDeltas === null || chunk.timeDeltas.length !== chunk.samples.length) {
-        allSampleTimesValid = false;
+        sequenceValid = false;
         continue;
       }
       for (const [sampleIndex, sampleValue] of chunk.samples.entries()) {
         const nodeId = integer(sampleValue);
-        const deltaUs = finiteNumber(chunk.timeDeltas[sampleIndex]);
+        const deltaUs = decodeSignedSampleTimeDeltaUs(chunk.timeDeltas[sampleIndex]);
         if (nodeId === null || nodeId < 0) {
           problems.push('A ProfileChunk sample has an invalid V8 node ID.');
-          allSampleTimesValid = false;
+          sequenceValid = false;
           continue;
         }
-        if (deltaUs === null || deltaUs < 0) {
-          problems.push('A ProfileChunk has an invalid or negative V8 time delta.');
-          allSampleTimesValid = false;
+        if (deltaUs === null) {
+          problems.push('A ProfileChunk has a non-integer or non-finite V8 sample-time delta.');
+          sequenceValid = false;
           continue;
         }
+        if (deltaUs < 0) negativeTimeDeltaCount += 1;
+        if (!sequenceValid || profile.profileStartTraceTimeUs === null) continue;
+
         cumulativeDeltaUs += deltaUs;
-        const timestampUs = profile.profileStartTraceTimeUs === null
-          ? null
-          : profile.profileStartTraceTimeUs + cumulativeDeltaUs;
+        const timestampUs = profile.profileStartTraceTimeUs + cumulativeDeltaUs;
+        if (previousSampleTimestampUs !== null && timestampUs < previousSampleTimestampUs) {
+          sampleTimestampRegressionCount += 1;
+        }
         observations.push({ nodeId, timestampUs, deltaUs });
+        previousSampleTimestampUs = timestampUs;
       }
     }
 
     if (observations.length !== rawSampleCount) {
-      allSampleTimesValid = false;
+      sequenceValid = false;
       problems.push(
         'Not every V8 sample has a validated timestamp in the anchored trace clock.',
       );
     }
     const uniqueProblems = [...new Set(problems)];
-    const timingAdmitted = allSampleTimesValid && uniqueProblems.length === 0;
+    const timingAdmitted = sequenceValid && uniqueProblems.length === 0;
     const fullSummary = summarizeV8Samples(observations, profile.nodes, topN, null);
     const workloadWindows = workloadWindowResult.kind === 'admitted' && timingAdmitted
       ? workloadWindowResult.windows.map(window => ({
           window,
+          samplingMethod: 'equal-sample-share' as const,
           ...summarizeV8Samples(observations, profile.nodes, topN, window),
         }))
       : [];
@@ -2331,8 +2337,9 @@ function analyzeV8Profiles(
       profileId: profile.id,
       profileStartTraceTimeUs: profile.profileStartTraceTimeUs,
       sampleCount: rawSampleCount,
-      sampledDurationMs: fullSummary.sampledDurationMs,
-      topFunctions: fullSummary.topFunctions,
+      negativeTimeDeltaCount,
+      sampleTimestampRegressionCount,
+      topFunctions: timingAdmitted ? fullSummary.topFunctions : [],
       workloadScopeStatus: workloadWindowResult.kind === 'admitted' && timingAdmitted
         ? 'admitted'
         : 'rejected',
@@ -2680,11 +2687,11 @@ export function analyzeChromiumTrace(
       'MajorGC/MinorGC durations are reported from their explicit trace spans; their presence depends on trace categories and browser version.',
       'V8.GC phase scopes are separately reported; nested phases must not be summed as if they were disjoint pauses.',
       'UpdateCounters are sampled heap/DOM counters, not allocation-stack or retained-heap evidence.',
-      'V8 CPU profile durations are sample-weight estimates and are not exact function wall-clock durations.',
-      'CPU profiles cover the capture interval; do not attribute every sample to the SPA scenario without a matching time window.',
+      'V8 workload attribution is a statistical sample-share estimate: each selected stack sample receives equal weight within its independently measured User Timing window; this is not exact per-call CPU or wall-clock time.',
+      'V8 ProfileChunk timeDeltas are signed timestamp differences. Negative values are accumulated without clamping and timestamp regressions are counted, not treated as invalid duration observations.',
       'When scenario start/end marks are absent, frame, LongTask, and Vue counts cover the complete trace and cannot be attributed to the scenario.',
       'Scenario sample spans are extracted from their own User Timing phase markers, not inferred from whole-trace duration.',
-      'V8 CPU profiles cover the capture interval; do not attribute every sample to the SPA scenario without a matching profiler time window.',
+      'Whole-profile stack counts are not workload attribution; only samples whose reconstructed timestamps fall inside an admitted User Timing window contribute to scoped estimates.',
       'Chrome trace event names, categories, and phase encodings are versioned browser output; missing tracks are reported as absent rather than as zero-cost work.',
     ],
   };

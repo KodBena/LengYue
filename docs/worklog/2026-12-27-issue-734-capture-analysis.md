@@ -974,3 +974,55 @@ The generalized defect is duplicated representation conversion at multiple owner
 GitHub Actions workflow run #829 (run ID 52228023431) completed successfully for branch feat/741-native-profiler-window-attribution at commit 06145510cca0ac263d2cb2d27d320ff0dcf4313a, PR #743. The run verifies the finalized V8 diagnostic result projection, the shared errorToMessage boundary at both CLI failure paths, and its explicit .ts module specifier under the NodeNext/native-TS execution contract.
 
 All workflow steps passed: generated Workspace document contract; frontend Vue/TypeScript typecheck; Node-native TypeScript typecheck; focused V8 diagnostic tests (3 tests); vmThreads and vmForks User Timing regressions; request-counter contract; Intlify VM teardown witness; full configured Vitest suite (379 files passed, 3 skipped; 4,502 tests passed, 8 skipped); ESLint; and production build. No CI steps were skipped. The PR remains a draft because the real c3 V8 clock reconstruction and attribution evidence still require review; this green CI result does not admit production workload-scoped Chromium CPU attribution.
+
+
+## Statistical native-profiler attribution close-out (2026-12-28)
+
+### Decision
+
+The answer to the remaining #741 question is **yes**: the existing c3 captures support statistically meaningful workload-scoped stack-sample attribution for the equivalent tree-expansion workload in Chrome and Firefox. The campaign need not be repeated. The task is to rank and compare the work represented by sampled stacks inside the already-measured workload windows, not to recover per-invocation execution times or clock-cycle-resolved accounting.
+
+### Why the existing evidence is sufficient
+
+The c3 campaign has four admitted tree captures per browser and two complete ABBA blocks. The tree workload witnesses are equivalent across browsers, and each capture contains five independently marked workload windows.
+
+- **Chromium/V8:** the four retained V8 diagnostics reconstruct 41,584–42,250 samples per profile. Each of the five approximately 800 ms workload windows contains 6,003–6,228 samples. The signed-delta streams contain 1,427–1,516 negative deltas per profile and 154,401–180,200 μs of cumulative backwards steps. The diagnostic retains those values and timestamp regressions. Across 702–725 chunks per profile, the reconstructed final sample precedes its containing ProfileChunk trace timestamp; chunk residual medians are 169–173 μs and p90s are approximately 199–205 μs. This is enough temporal correspondence to classify the sampled stacks statistically by the five workload intervals.
+- **Firefox/Gecko:** each of the four Web Content / GeckoMain profiles contains 9,248–9,550 samples and all five workload start/end marks. The child-process-to-root clock offsets are 959.839–979.932 ms, and the aligned thread sample timelines enclose every workload window. The existing profile data therefore provides both the workload marks and the corresponding sampled stacks in the process/thread that executes the page workload.
+- **Cross-browser control:** both browsers ran the same admitted tree workload on the same host, with matching structural witnesses, viewport and ABBA ordering. The keyboard-autorepeat task is intentionally not used for equal-work CPU comparison.
+
+The evidence does not establish a universal browser winner or explain every SPA phase difference by itself. It does establish that time can be allocated to sampled functions within the equivalent tree workload well enough to identify and prioritize hotspots in each engine.
+
+### Attribution contract
+
+A profiler timestamp delta and an execution-time estimate are different quantities. V8 `timeDeltas` are signed adjacent-sample timestamp differences. The V8 producer records them from its monotonic sample timestamps; the trace's Profile/ProfileChunk timestamps are in the translated trace clock. The diagnostic preserves signed differences while reconstructing sample chronology. Negative deltas are not converted into zero-duration samples, discarded, or treated as parse failures merely because they are negative.
+
+For each admitted workload window, the analysis selects the reconstructed stack samples whose timestamps fall inside the half-open User Timing interval. The per-window estimator is:
+
+`estimated function share = function stack-sample count / selected stack-sample count`
+
+`estimated function time = estimated function share × measured User Timing window duration`
+
+Equivalently, each selected sample receives an equal statistical weight of `window duration / selected sample count`. The output labels these values as estimates. They are useful for identifying relative hot functions within the workload; they are not exact function wall-clock durations, individual invocation costs, or profiler-cycle timings. Inclusive estimates intentionally overlap along the stack and must not be summed across parent and child frames.
+
+Firefox and Chromium expose different native profiler formats and stack taxonomies. Compare the workload-scoped function/category shares within each browser and use the cross-browser comparison to identify where equivalent application work is represented as expensive. Keep SPA User Timing phase durations separate from native sampled-stack attribution. GC markers and GC phase events remain a distinct evidence class; marker names or sample counts alone do not become pause durations.
+
+Format references used by the decoder:
+- V8 producer and clock conversion: https://chromium.googlesource.com/v8/v8/+/main/src/profiler/profile-generator.cc
+- DevTools sampling-profile interpretation: https://chromium.googlesource.com/devtools/devtools-frontend/+/main/front_end/panels/timeline/docs/profile_calls.md
+- DevTools Profiler protocol: https://chromedevtools.github.io/devtools-protocol/tot/Profiler/
+
+### Defect classification and correction
+
+**(a) Generalized defect class:** a signed timestamp difference was represented and consumed as though it were a non-negative duration. That conflation made a valid negative sample-to-sample difference look like an invalid profile record and encouraged clamping it to zero. It could therefore destroy chronology at exactly the boundary where a workload-scoped comparison needed the sample sequence.
+
+**Type discipline:** `SignedSampleTimeDeltaUs` remains distinct from the independently measured workload duration and from the derived non-negative statistical sample weight. Signed deltas are only accumulated to reconstruct sample timestamps. Workload-time allocation is derived from sample counts and the validated User Timing interval; the signed value never enters a duration or weight field. Invalid representations, missing arrays and length mismatches still reject the sequence fail-closed.
+
+**(b) Operational lapse:** the initial analyzer tests only used positive sample deltas, and the production summary used the delta as a duration weight. The c3 diagnostic had already preserved negative values, but that information was not carried through the production analyzer's attribution boundary. A positive-only fixture gave false confidence that the two concepts were interchangeable.
+
+The analyser now counts negative deltas and timestamp regressions without rejecting the profile, preserves the reconstructed sequence, and derives per-window function estimates from equal sample shares of the independent workload duration. Regression coverage includes a real signed-sequence shape, a timestamp regression, and an assertion that the output uses the measured window duration rather than signed deltas as weights.
+
+### Tool boundary and verification
+
+All issue-specific analyzer code is grouped under `frontend/tools/issue-734-attribution/`; its unit tests live under `frontend/tests/unit/tools/issue-734-attribution/`. The tools consume external capture directories and are not imported by the SPA. Raw profiles, traces, sidecars and campaign logs remain outside Git. The production instrumentation and benchmark-only store lifecycle changes are inventoried separately in `docs/worklog/2026-12-28-issue-734-production-instrumentation-removal-register.md`; they are not silently removed by this close-out.
+
+The c3 clock diagnostic and the profile summaries described above were already collected. This close-out does not claim that raw c3 profiles were copied into the repository or that a fresh capture was performed. The analyser can be run against the retained external c3 directory to materialize the per-window function tables when those local artifacts are available. No keyboard-parity detour or additional browser campaign is part of this decision.

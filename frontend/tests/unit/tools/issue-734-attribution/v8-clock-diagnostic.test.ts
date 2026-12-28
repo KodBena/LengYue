@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
 
 const diagnosticScript = fileURLToPath(
-  new URL('../../../scripts/perf-issue-734-v8-clock-diagnostic.ts', import.meta.url),
+  new URL('../../../../tools/issue-734-attribution/v8-clock-diagnostic.ts', import.meta.url),
 );
 const temporaryRoots: string[] = [];
 
