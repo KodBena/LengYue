@@ -153,11 +153,6 @@ async function writeIssue745MemoryArtifact() {
     benchmark: 'issue-745-allocation-retention',
     browser: 'firefox',
     scenario: 'tree-expand-collapse',
-    privilegedPageAccess: {
-      environmentVariable: 'MOZ_REMOTE_ALLOW_SYSTEM_ACCESS',
-      enabled: true,
-      purpose: 'Open Firefox about:memory in the isolated sibling BrowserContext.',
-    },
     scope: {
       kind: 'scenario-run',
       allocationProfileWindow: [
@@ -242,7 +237,6 @@ async function writeAudit() {
     auditInstalled: audit !== null,
     memoryProfile: {
       enabled: memoryProfileEnabled,
-      privilegedPageAccessEnabled: memoryProfileEnabled,
       path: memoryProfilePath,
       written: memoryProfileWritten,
       bytes: memoryProfileBytes,
@@ -285,7 +279,7 @@ try {
   const profilerEnvironment = createIssue734FirefoxProfilerEnvironment(
     process.env,
     profilePath,
-    { kind: memoryProfileEnabled ? 'issue-745-memory-profile' : 'standard' },
+    { includeJsAllocations: memoryProfileEnabled },
   );
   if (!headless) profilerEnvironment.GDK_BACKEND = 'x11';
   profilerEnvironmentConfigured = true;
