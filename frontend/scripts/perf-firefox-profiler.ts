@@ -13,6 +13,7 @@ const INHERITED_STARTUP_OPTIONS = [
   'MOZ_PROFILER_STARTUP_ENTRIES',
   'MOZ_PROFILER_STARTUP_INTERVAL',
   'MOZ_PROFILER_STARTUP_FEATURES',
+  'MOZ_PROFILER_STARTUP_FEATURES_BITFIELD',
   'MOZ_PROFILER_STARTUP_FILTERS',
 ] as const;
 
@@ -37,7 +38,7 @@ export function createIssue734FirefoxProfilerEnvironment(
   if (options.includeJsAllocations) {
     // Gecko's jsallocations feature emits timestamped, byte-weighted JS
     // allocation markers with stacks. It does not record object frees.
-    environment.MOZ_PROFILER_STARTUP_FEATURES = 'js,jsallocations';
+    environment.MOZ_PROFILER_STARTUP_FEATURES = 'default,jsallocations';
   }
   return environment;
 }
