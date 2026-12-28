@@ -1439,6 +1439,10 @@ function decodeGeckoWorkloadWindows(
     ] };
   }
   const reasons: string[] = [];
+  const sourceProfilePaths = new Set(groups.map(group => group.source.profilePath));
+  if (sourceProfilePaths.size !== 1) {
+    reasons.push('All Gecko workload sample windows must originate from one process/thread profile.');
+  }
   const expectedIndices = Array.from({ length: groups.length }, (_, index) => index + 1);
   if (groups.some((group, index) => group.index !== expectedIndices[index])) {
     reasons.push('Gecko User Timing sample indices are not contiguous from sample-1.');
@@ -1945,6 +1949,10 @@ function decodeChromiumTraceWorkloadWindows(
     const index = Number(match[1]);
     const endpoint = match[2];
     const timestamp = finiteNumber(value.ts);
+    if (value.ph !== 'I' || !stringValue(value.cat)?.includes('blink.user_timing')) {
+      problems.push(name + ' is not an instant Blink User Timing trace event.');
+      continue;
+    }
     if (!Number.isSafeInteger(index) || timestamp === null) {
       problems.push(name + ' has an invalid sample index or trace timestamp.');
       continue;
@@ -1996,6 +2004,13 @@ function decodeChromiumTraceWorkloadWindows(
     });
   }
 
+  for (let index = 1; index < windows.length; index += 1) {
+    const previous = windows[index - 1];
+    const current = windows[index];
+    if (previous !== undefined && current !== undefined && current.startUs < previous.endUs) {
+      problems.push(current.sampleName + ' starts before the previous sample window ends.');
+    }
+  }
   if (problems.length > 0 || windows.length !== indices.length) {
     return { kind: 'rejected', reasons: [...new Set(problems)], windows: [] };
   }
