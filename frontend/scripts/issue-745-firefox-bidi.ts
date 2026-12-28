@@ -13,105 +13,31 @@ export type FirefoxRemoteAgentMode =
   | { readonly kind: 'standard' }
   | { readonly kind: 'issue-745-memory-report' };
 
-export const ISSUE_745_FIREFOX_BIDI_COMMAND_TIMEOUT_MS = 5_000;
-export const ISSUE_745_FIREFOX_BIDI_OPEN_TIMEOUT_MS = 5_000;
-export const ISSUE_745_FIREFOX_BIDI_READY_TIMEOUT_MS = 8_000;
-export const ISSUE_745_FIREFOX_BIDI_COLLECTION_TIMEOUT_MS = 20_000;
-export const ISSUE_745_FIREFOX_BIDI_POLL_INTERVAL_MS = 100;
-
-export interface FirefoxBiDiScriptValue {
-  readonly type: 'string' | 'boolean';
-  readonly value: string | boolean;
+export interface FirefoxBiDiTimeouts {
+  readonly socketOpenMs: number;
+  readonly commandMs: number;
+  readonly reportReadyMs: number;
+  readonly memoryMinimizeMs: number;
+  readonly reportMeasureMs: number;
+  readonly pollIntervalMs: number;
 }
 
-export interface FirefoxBiDiScriptResult {
-  readonly type: 'success' | 'exception';
-  readonly realm?: string;
-  readonly result?: FirefoxBiDiScriptValue;
-  readonly exceptionDetails?: {
-    readonly text?: string;
-  };
+export const ISSUE_745_FIREFOX_BIDI_TIMEOUTS: FirefoxBiDiTimeouts = {
+  socketOpenMs: 5_000,
+  commandMs: 5_000,
+  reportReadyMs: 8_000,
+  memoryMinimizeMs: 20_000,
+  reportMeasureMs: 20_000,
+  pollIntervalMs: 100,
+};
+
+export interface FirefoxBiDiSocketFactory {
+  create(url: string): WebSocket;
 }
 
-interface FirefoxBiDiSessionNewResult {
-  readonly sessionId: string;
-  readonly capabilities: {
-    readonly browserName?: string;
-    readonly browserVersion?: string;
-    readonly [key: string]: unknown;
-  };
-}
-
-interface FirefoxBiDiCreateContextResult {
-  readonly context: string;
-  readonly userContext?: string;
-}
-
-interface FirefoxBiDiNavigateResult {
-  readonly navigation: string | null;
-  readonly url: string;
-}
-
-interface FirefoxBiDiCommandContracts {
-  'session.new': {
-    readonly params: {
-      readonly capabilities: {
-        readonly alwaysMatch: Record<string, never>;
-      };
-    };
-    readonly result: FirefoxBiDiSessionNewResult;
-  };
-  'session.end': {
-    readonly params: Record<string, never>;
-    readonly result: Record<string, never>;
-  };
-  'browsingContext.create': {
-    readonly params: {
-      readonly type: 'tab';
-      readonly background: true;
-    };
-    readonly result: FirefoxBiDiCreateContextResult;
-  };
-  'browsingContext.navigate': {
-    readonly params: {
-      readonly context: string;
-      readonly url: string;
-      readonly wait: 'none';
-    };
-    readonly result: FirefoxBiDiNavigateResult;
-  };
-  'browsingContext.close': {
-    readonly params: {
-      readonly context: string;
-    };
-    readonly result: Record<string, never>;
-  };
-  'script.evaluate': {
-    readonly params: {
-      readonly expression: string;
-      readonly target: {
-        readonly context: string;
-      };
-      readonly awaitPromise: true;
-      readonly resultOwnership: 'none';
-    };
-    readonly result: FirefoxBiDiScriptResult;
-  };
-}
-
-type FirefoxBiDiMethod = keyof FirefoxBiDiCommandContracts;
-
-interface FirefoxBiDiSuccess {
-  readonly id: number;
-  readonly type: 'success';
-  readonly result: unknown;
-}
-
-interface FirefoxBiDiFailure {
-  readonly id: number;
-  readonly type: 'error';
-  readonly error: string;
-  readonly message: string;
+export interface FirefoxPrivilegedMemoryReporter {
+  captureReport(appUrl: string): Promise<string>;
+  close(): Promise<void>;
 }
 
 interface PendingCommand {
@@ -120,53 +46,15 @@ interface PendingCommand {
   readonly timer: ReturnType<typeof setTimeout>;
 }
 
-export interface FirefoxPrivilegedMemoryReporter {
-  captureReport(appUrl: string): Promise<string>;
-  close(): Promise<void>;
-}
-
-export interface FirefoxBiDiSocketFactory {
-  create(url: string): WebSocket;
-}
-
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-function decodeBiDiMessage(value: unknown): FirefoxBiDiSuccess | FirefoxBiDiFailure | null {
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(typeof value === 'string' ? value : String(value));
-  } catch {
-    return null;
-  }
-  if (!isRecord(parsed) || !Number.isSafeInteger(parsed.id)) return null;
-  if (parsed.type === 'success') {
-    return { id: parsed.id as number, type: 'success', result: parsed.result };
-  }
-  if (
-    parsed.type === 'error' &&
-    typeof parsed.error === 'string' &&
-    typeof parsed.message === 'string'
-  ) {
-    return {
-      id: parsed.id as number,
-      type: 'error',
-      error: parsed.error,
-      message: parsed.message,
-    };
-  }
-  return null;
-}
-
-function decodeRecord<T extends Record<string, unknown>>(
-  value: unknown,
-  description: string,
-): T {
+function decodeRecord(value: unknown, description: string): Record<string, unknown> {
   if (!isRecord(value)) {
     throw new TypeError('Firefox BiDi ' + description + ' must be an object.');
   }
-  return value as T;
+  return value;
 }
 
 function decodeStringField(value: unknown, field: string): string {
@@ -176,15 +64,57 @@ function decodeStringField(value: unknown, field: string): string {
   return value;
 }
 
-function decodeEvaluateValue<T extends string | boolean>(
-  value: FirefoxBiDiScriptResult,
-  expectedType: T extends string ? 'string' : 'boolean',
-): T {
-  if (value.type !== 'success' || value.result?.type !== expectedType) {
-    const detail = value.exceptionDetails?.text ?? 'unexpected remote value type';
-    throw new TypeError('Firefox BiDi script evaluation failed: ' + detail);
+function decodeBiDiMessage(value: unknown): {
+  readonly id: number;
+  readonly result?: unknown;
+  readonly error?: string;
+  readonly message?: string;
+} | null {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(typeof value === 'string' ? value : String(value));
+  } catch {
+    return null;
   }
-  return value.result.value as T;
+  if (!isRecord(parsed) || typeof parsed.id !== 'number' || !Number.isSafeInteger(parsed.id)) {
+    return null;
+  }
+  if (parsed.type === 'success') {
+    return { id: parsed.id, result: parsed.result };
+  }
+  if (
+    parsed.type === 'error' &&
+    typeof parsed.error === 'string' &&
+    typeof parsed.message === 'string'
+  ) {
+    return { id: parsed.id, error: parsed.error, message: parsed.message };
+  }
+  return null;
+}
+
+function decodeScriptValue(value: unknown, expectedType: 'string' | 'boolean'): string | boolean {
+  const response = decodeRecord(value, 'script.evaluate response');
+  if (response.type !== 'success') {
+    const details = isRecord(response.exceptionDetails) &&
+      typeof response.exceptionDetails.text === 'string'
+      ? response.exceptionDetails.text
+      : 'script execution failed';
+    throw new TypeError('Firefox BiDi script evaluation failed: ' + details);
+  }
+  const result = decodeRecord(response.result, 'script.evaluate result');
+  if (result.type !== expectedType) {
+    throw new TypeError(
+      'Firefox BiDi script result type mismatch: expected ' + expectedType +
+      ', received ' + String(result.type) + '.',
+    );
+  }
+  if (expectedType === 'string') {
+    return decodeStringField(result.value, 'script result');
+  }
+  if (typeof result.value !== 'boolean') {
+    throw new TypeError('Firefox BiDi boolean script result must contain a boolean value.');
+  }
+  return result.value;
 }
 
 function delay(milliseconds: number): Promise<void> {
@@ -231,7 +161,7 @@ class FirefoxBiDiMemoryReporter implements FirefoxPrivilegedMemoryReporter {
 
   private constructor(
     private readonly socket: WebSocket,
-    private readonly commandTimeoutMs: number,
+    private readonly timeouts: FirefoxBiDiTimeouts,
   ) {
     socket.addEventListener('message', this.onMessage);
     socket.addEventListener('close', this.onSocketClosed);
@@ -242,29 +172,36 @@ class FirefoxBiDiMemoryReporter implements FirefoxPrivilegedMemoryReporter {
     port: number,
     expectedBrowserVersion: string,
     options: {
-      readonly timeoutMs?: number;
+      readonly timeouts?: FirefoxBiDiTimeouts;
       readonly socketFactory?: FirefoxBiDiSocketFactory;
     } = {},
   ): Promise<FirefoxBiDiMemoryReporter> {
     if (!Number.isSafeInteger(port) || port < 1 || port > 65_535) {
       throw new RangeError('Firefox Remote Agent port must be an integer in [1, 65535].');
     }
-    const timeoutMs = options.timeoutMs ?? ISSUE_745_FIREFOX_BIDI_COMMAND_TIMEOUT_MS;
+    const timeouts = options.timeouts ?? ISSUE_745_FIREFOX_BIDI_TIMEOUTS;
     const url = 'ws://127.0.0.1:' + port + '/session';
     const socket = (options.socketFactory ?? { create: endpoint => new WebSocket(endpoint) }).create(url);
-    await FirefoxBiDiMemoryReporter.waitForOpen(socket, options.timeoutMs ?? ISSUE_745_FIREFOX_BIDI_OPEN_TIMEOUT_MS);
-    const reporter = new FirefoxBiDiMemoryReporter(socket, timeoutMs);
+    try {
+      await FirefoxBiDiMemoryReporter.waitForOpen(socket, timeouts.socketOpenMs);
+    } catch (error) {
+      socket.close();
+      throw error;
+    }
+    const reporter = new FirefoxBiDiMemoryReporter(socket, timeouts);
 
     try {
-      const session = await reporter.command('session.new', {
-        capabilities: { alwaysMatch: {} },
-      });
-      const browserName = session.capabilities.browserName?.toLowerCase();
-      const browserVersion = session.capabilities.browserVersion;
+      const sessionValue = decodeRecord(
+        await reporter.command('session.new', { capabilities: { alwaysMatch: {} } }),
+        'session.new result',
+      );
+      const capabilities = decodeRecord(sessionValue.capabilities, 'session capabilities');
+      const browserName = decodeStringField(capabilities.browserName, 'browserName').toLowerCase();
+      const browserVersion = decodeStringField(capabilities.browserVersion, 'browserVersion');
       if (browserName !== 'firefox' || browserVersion !== expectedBrowserVersion) {
         throw new Error(
           'Firefox BiDi endpoint identity mismatch: expected Firefox/' + expectedBrowserVersion +
-          ', received ' + String(session.capabilities.browserName) + '/' + String(browserVersion) + '.',
+          ', received ' + browserName + '/' + browserVersion + '.',
         );
       }
       return reporter;
@@ -276,22 +213,31 @@ class FirefoxBiDiMemoryReporter implements FirefoxPrivilegedMemoryReporter {
 
   private static async waitForOpen(socket: WebSocket, timeoutMs: number): Promise<void> {
     await new Promise<void>((resolve, reject) => {
-      const timer = setTimeout(
-        () => reject(new Error('Firefox WebDriver BiDi socket did not open within ' + timeoutMs + ' ms.')),
-        timeoutMs,
-      );
-      socket.addEventListener('open', () => {
+      const cleanup = (): void => {
         clearTimeout(timer);
+        socket.removeEventListener('open', onOpen);
+        socket.removeEventListener('error', onError);
+        socket.removeEventListener('close', onClose);
+      };
+      const onOpen = (): void => {
+        cleanup();
         resolve();
-      }, { once: true });
-      socket.addEventListener('error', () => {
-        clearTimeout(timer);
+      };
+      const onError = (): void => {
+        cleanup();
         reject(new Error('Firefox WebDriver BiDi socket failed before opening.'));
-      }, { once: true });
-      socket.addEventListener('close', () => {
-        clearTimeout(timer);
+      };
+      const onClose = (): void => {
+        cleanup();
         reject(new Error('Firefox WebDriver BiDi socket closed before opening.'));
-      }, { once: true });
+      };
+      const timer = setTimeout(() => {
+        cleanup();
+        reject(new Error('Firefox WebDriver BiDi socket did not open within ' + timeoutMs + ' ms.'));
+      }, timeoutMs);
+      socket.addEventListener('open', onOpen, { once: true });
+      socket.addEventListener('error', onError, { once: true });
+      socket.addEventListener('close', onClose, { once: true });
     });
   }
 
@@ -303,10 +249,10 @@ class FirefoxBiDiMemoryReporter implements FirefoxPrivilegedMemoryReporter {
     clearTimeout(pending.timer);
     this.pending.delete(response.id);
 
-    if (response.type === 'success') {
-      pending.resolve(response.result);
-    } else {
+    if (response.error !== undefined) {
       pending.reject(new Error('Firefox WebDriver BiDi ' + response.error + ': ' + response.message));
+    } else {
+      pending.resolve(response.result);
     }
   };
 
@@ -326,11 +272,11 @@ class FirefoxBiDiMemoryReporter implements FirefoxPrivilegedMemoryReporter {
     }
   }
 
-  private async command<Method extends FirefoxBiDiMethod>(
-    method: Method,
-    params: FirefoxBiDiCommandContracts[Method]['params'],
-    timeoutMs = this.commandTimeoutMs,
-  ): Promise<FirefoxBiDiCommandContracts[Method]['result']> {
+  private async command(
+    method: string,
+    params: Record<string, unknown>,
+    timeoutMs = this.timeouts.commandMs,
+  ): Promise<unknown> {
     if (this.closed || this.socket.readyState !== WebSocket.OPEN) {
       throw new Error('Cannot send Firefox WebDriver BiDi command after the socket has closed.');
     }
@@ -352,7 +298,7 @@ class FirefoxBiDiMemoryReporter implements FirefoxPrivilegedMemoryReporter {
       throw error;
     }
 
-    return await response as FirefoxBiDiCommandContracts[Method]['result'];
+    return await response;
   }
 
   private async evaluateString(context: string, expression: string): Promise<string> {
@@ -362,7 +308,11 @@ class FirefoxBiDiMemoryReporter implements FirefoxPrivilegedMemoryReporter {
       awaitPromise: true,
       resultOwnership: 'none',
     });
-    return decodeEvaluateValue<string>(response, 'string');
+    const result = decodeScriptValue(response, 'string');
+    if (typeof result !== 'string') {
+      throw new TypeError('Firefox BiDi string evaluation returned a non-string value.');
+    }
+    return result;
   }
 
   private async evaluateBoolean(context: string, expression: string): Promise<boolean> {
@@ -372,7 +322,11 @@ class FirefoxBiDiMemoryReporter implements FirefoxPrivilegedMemoryReporter {
       awaitPromise: true,
       resultOwnership: 'none',
     });
-    return decodeEvaluateValue<boolean>(response, 'boolean');
+    const result = decodeScriptValue(response, 'boolean');
+    if (typeof result !== 'boolean') {
+      throw new TypeError('Firefox BiDi boolean evaluation returned a non-boolean value.');
+    }
+    return result;
   }
 
   private async waitForBoolean(
@@ -384,18 +338,15 @@ class FirefoxBiDiMemoryReporter implements FirefoxPrivilegedMemoryReporter {
     const deadline = Date.now() + timeoutMs;
     while (Date.now() < deadline) {
       if (await this.evaluateBoolean(context, expression)) return;
-      await delay(ISSUE_745_FIREFOX_BIDI_POLL_INTERVAL_MS);
+      await delay(this.timeouts.pollIntervalMs);
     }
     throw new Error('Firefox about:memory did not satisfy "' + description + '" within ' + timeoutMs + ' ms.');
   }
 
   private async waitForReport(context: string, appOrigin: string): Promise<string> {
-    const deadline = Date.now() + ISSUE_745_FIREFOX_BIDI_COLLECTION_TIMEOUT_MS;
+    const deadline = Date.now() + this.timeouts.reportMeasureMs;
     while (Date.now() < deadline) {
-      const reportText = await this.evaluateString(
-        context,
-        'document.body?.innerText ?? ""',
-      );
+      const reportText = await this.evaluateString(context, 'document.body?.innerText ?? ""');
       const hasReport = reportText.includes(appOrigin) &&
         reportText.includes('explicit') &&
         reportText.includes('window-objects');
@@ -404,20 +355,21 @@ class FirefoxBiDiMemoryReporter implements FirefoxPrivilegedMemoryReporter {
         'document.title.toLowerCase().includes("live measurement")',
       );
       if (hasReport && isLiveMeasurement) return reportText;
-      await delay(ISSUE_745_FIREFOX_BIDI_POLL_INTERVAL_MS);
+      await delay(this.timeouts.pollIntervalMs);
     }
     throw new Error(
       'Firefox about:memory did not produce the live explicit/window-objects report containing ' +
-      appOrigin + ' within ' + ISSUE_745_FIREFOX_BIDI_COLLECTION_TIMEOUT_MS + ' ms.',
+      appOrigin + ' within ' + this.timeouts.reportMeasureMs + ' ms.',
     );
   }
 
   async captureReport(appUrl: string): Promise<string> {
     const appOrigin = new URL(appUrl).origin;
-    const { context: reportContext } = await this.command('browsingContext.create', {
-      type: 'tab',
-      background: true,
-    });
+    const createResult = decodeRecord(
+      await this.command('browsingContext.create', { type: 'tab', background: true }),
+      'browsingContext.create result',
+    );
+    const reportContext = decodeStringField(createResult.context, 'browsingContext.context');
 
     try {
       await this.command('browsingContext.navigate', {
@@ -428,7 +380,7 @@ class FirefoxBiDiMemoryReporter implements FirefoxPrivilegedMemoryReporter {
       await this.waitForBoolean(
         reportContext,
         '(() => { const element = document.querySelector("#measureButton"); return !!element && element.getBoundingClientRect().width > 0; })()',
-        ISSUE_745_FIREFOX_BIDI_READY_TIMEOUT_MS,
+        this.timeouts.reportReadyMs,
         'measure control visible',
       );
 
@@ -442,7 +394,7 @@ class FirefoxBiDiMemoryReporter implements FirefoxPrivilegedMemoryReporter {
       await this.waitForBoolean(
         reportContext,
         'document.body?.innerText.includes("Memory minimization completed") ?? false',
-        ISSUE_745_FIREFOX_BIDI_COLLECTION_TIMEOUT_MS,
+        this.timeouts.memoryMinimizeMs,
         'global memory minimization complete',
       );
 
@@ -458,33 +410,23 @@ class FirefoxBiDiMemoryReporter implements FirefoxPrivilegedMemoryReporter {
       await this.command(
         'browsingContext.close',
         { context: reportContext },
-        ISSUE_745_FIREFOX_BIDI_COMMAND_TIMEOUT_MS,
+        this.timeouts.commandMs,
       );
     }
   }
 
   async close(): Promise<void> {
     if (this.closed) return;
-    this.closed = true;
     try {
       if (this.socket.readyState === WebSocket.OPEN) {
-        const id = this.nextCommandId++;
-        const sessionEnd = new Promise<void>(resolve => {
-          const timer = setTimeout(resolve, this.commandTimeoutMs);
-          const onMessage = (event: MessageEvent): void => {
-            const response = decodeBiDiMessage(event.data);
-            if (response?.id !== id) return;
-            clearTimeout(timer);
-            this.socket.removeEventListener('message', onMessage);
-            resolve();
-          };
-          this.socket.addEventListener('message', onMessage);
-        });
-        this.socket.send(JSON.stringify({ id, method: 'session.end', params: {} }));
-        await sessionEnd;
+        await this.command('session.end', {}, this.timeouts.commandMs);
       }
     } finally {
+      this.closed = true;
       this.rejectPending(new Error('Firefox WebDriver BiDi reporter was closed.'));
+      this.socket.removeEventListener('message', this.onMessage);
+      this.socket.removeEventListener('close', this.onSocketClosed);
+      this.socket.removeEventListener('error', this.onSocketError);
       this.socket.close();
     }
   }
@@ -494,7 +436,7 @@ export function connectFirefoxPrivilegedMemoryReporter(
   port: number,
   expectedBrowserVersion: string,
   options: {
-    readonly timeoutMs?: number;
+    readonly timeouts?: FirefoxBiDiTimeouts;
     readonly socketFactory?: FirefoxBiDiSocketFactory;
   } = {},
 ): Promise<FirefoxPrivilegedMemoryReporter> {
