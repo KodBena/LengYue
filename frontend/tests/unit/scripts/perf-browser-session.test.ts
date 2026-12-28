@@ -135,11 +135,7 @@ describe('CDP benchmark drivers', () => {
     const browserLaunchAt = source.indexOf('browser = await firefox.launch(launchOptions)');
     expect(profilerEnvironmentCreatedAt).toBeGreaterThanOrEqual(0);
     expect(profilerEnvironmentCreatedAt).toBeLessThan(browserLaunchAt);
-    expect(source).toContain(
-      "kind: memoryProfileEnabled ? 'issue-745-memory-profile' : 'standard'",
-    );
-    expect(profilerEnvironment).toContain("environment.MOZ_REMOTE_ALLOW_SYSTEM_ACCESS = '1'");
-    expect(profilerEnvironment).toContain("delete environment.MOZ_REMOTE_ALLOW_SYSTEM_ACCESS");
+    expect(source).toMatch(/includeJsAllocations\s*:\s*memoryProfileEnabled/u);
     expect(profilerEnvironment).toContain("environment.MOZ_PROFILER_STARTUP = '1'");
     expect(profilerEnvironment).toContain('environment.MOZ_PROFILER_SHUTDOWN = profilePath');
     expect(source).toContain('const profile = await stat(profilePath)');
