@@ -844,6 +844,13 @@ describe('Issue #734 Chromium trace analysis', () => {
       usedHeapSizeBeforeBytes: expect.objectContaining({ median: 2048 }),
       usedHeapSizeAfterBytes: expect.objectContaining({ median: 1024 }),
     }));
+    expect(analysis.gcWorkloadWindows).toHaveLength(1);
+    expect(analysis.gcWorkloadWindows[0]?.collectorEvents).toContainEqual(expect.objectContaining({
+      pid: 1,
+      name: 'MajorGC',
+      eventCount: 1,
+      durationMs: expect.objectContaining({ sampleCount: 1, median: 2 }),
+    }));
     expect(analysis.gcPhaseEventsObserved).toBe(true);
     expect(analysis.gcPhaseEvents).toContainEqual(expect.objectContaining({
       pid: 1,

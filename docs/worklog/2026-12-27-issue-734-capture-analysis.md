@@ -664,3 +664,29 @@ Verification boundary: the typed script and test have been committed, but
 this environment has not run the repository typecheck or Vitest suite. The
 four raw c3 captures remain unanalysed until the typed CLI has passed that
 test and the generated report contains no capture errors.
+
+## Workload-scoped Chromium GC distribution contract (2026-12-28)
+
+The first native-script typecheck exposed a defect in the newly added
+workload-window GC collector projection. `pairDurations` returns raw
+`number[]` duration samples, but the result was assigned to a value named
+`durationMs` and then projected as though it were a `Distribution`.
+
+The generalized defect class is a representation-state mismatch: raw
+observations and their statistical summary were represented by the same
+unqualified value name, allowing consumers to assume the summarized
+structure before the summarization boundary. The operational lapse was
+that the existing test covered whole-trace GC collector summaries but did
+not assert the new per-workload-window collector result; the required strict
+typecheck was also not run before the preceding commit was presented.
+
+The code now names the raw result `durationSamplesMs`, derives the typed
+`Distribution` as `durationMs = summarizeNumbers(durationSamplesMs)`, and
+retains `eventCount: durationMs.sampleCount` so the count and distribution
+describe the same completed duration observations. The contract test now
+asserts the scoped collector distribution in `gcWorkloadWindows` as well as
+the whole-trace collector summary.
+
+Verification boundary: the maintainer's reported native typecheck caught
+this mismatch. The correction and regression assertion are committed, but
+the typecheck and Vitest test have not yet been rerun on the correction.

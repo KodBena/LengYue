@@ -2595,13 +2595,14 @@ export function analyzeChromiumTrace(
                 integer(value.pid) === pid &&
                 hasCollectorCategory(value, name),
               );
-              const durationMs = pairDurations(
+              const durationSamplesMs = pairDurations(
                 events,
                 event => event.name === name &&
                   integer(event.pid) === pid &&
                   hasCollectorCategory(event, name),
                 scopedWindow,
               );
+              const durationMs = summarizeNumbers(durationSamplesMs);
               const heapBefore = matchingEvents.flatMap(event => {
                 const timestamp = finiteNumber(event.ts);
                 const value = finiteNumber(eventArgs(event).usedHeapSizeBefore);
