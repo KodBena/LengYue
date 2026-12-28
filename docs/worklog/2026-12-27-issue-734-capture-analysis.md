@@ -634,3 +634,33 @@ parse in this session. It has not yet been executed against the local c3 raw
 trace files. No clock reconciliation result is claimed until a non-empty
 output with all four Chromium captures and their profile-level diagnostics is
 available and inspected.
+
+## Diagnostic projection defect and typed correction (2026-12-28)
+
+The first run of the replacement diagnostic reached all four Chromium captures
+but emitted one per-capture error: `cumulativeTimeDeltaUs is not defined`. The
+local accumulator was named `cumulativeDeltaUs`, while the output object used
+the former name as shorthand. The catch boundary converted the ReferenceError
+into a capture error entry; it did not produce any clock measurements.
+
+The generalized defect is a record-field projection whose source binding does
+not exist: a field label was accidentally reused as a local variable name.
+The operational lapse was again incomplete execution verification: syntax
+parsing had been treated as sufficient despite not exercising object creation
+or checking the produced capture records.
+
+Rather than leave the diagnostic as unchecked JavaScript, the tool has been
+converted to TypeScript with explicit types for workload windows, Profile
+anchors/chunks, sample observations, V8 profile diagnostics, and the overall
+capture result union. It is included in `tsconfig.node-native.json`'s strict
+check. The projection is now explicit:
+`cumulativeTimeDeltaUs: cumulativeDeltaUs`. An end-to-end Vitest contract test
+executes the CLI against a synthetic trace with different Profile and
+ProfileChunk TIDs, one clock anchor, a final monotonic boundary, and a marked
+workload interval. The test asserts the complete result field and expected
+window-scoped sample totals.
+
+Verification boundary: the typed script and test have been committed, but
+this environment has not run the repository typecheck or Vitest suite. The
+four raw c3 captures remain unanalysed until the typed CLI has passed that
+test and the generated report contains no capture errors.

@@ -5,7 +5,7 @@
  * observed offsets and residuals; it does not invent an acceptance tolerance.
  *
  * Usage:
- *   node scripts/perf-issue-734-v8-clock-diagnostic.mjs \
+ *   node scripts/perf-issue-734-v8-clock-diagnostic.ts \
  *     --input "$HOME/w/capture_output/c3" \
  *     --output "$HOME/w/capture_output/c3/v8-clock-diagnostic.json"
  */
@@ -111,7 +111,7 @@ function eventId(value: unknown): string | null {
 }
 function parseArguments(args: string[]): { inputRoot: string; outputPath: string } {
   let inputRoot = resolve(homedir(), 'w/capture_output/c3');
-  let outputPath = null;
+  let outputPath: string | null = null;
   for (let index = 0; index < args.length; index += 1) {
     const option = args[index];
     const value = args[index + 1];
@@ -124,7 +124,7 @@ function parseArguments(args: string[]): { inputRoot: string; outputPath: string
   return { inputRoot, outputPath: outputPath ?? join(inputRoot, 'v8-clock-diagnostic.json') };
 }
 async function walkFiles(directory: string): Promise<string[]> {
-  const output = [];
+  const output: string[] = [];
   for (const entry of await readdir(directory, { withFileTypes: true })) {
     const path = join(directory, entry.name);
     if (entry.isDirectory()) output.push(...await walkFiles(path));
@@ -161,7 +161,7 @@ function decodeTraceWindows(events: unknown[]): WorkloadWindowDecode {
   }
   const groups = [...endpoints.entries()].sort((a, b) => a[1].sampleIndex - b[1].sampleIndex);
   if (groups.length === 0) return { status: 'rejected', problems: ['No per-sample tree User Timing marks found.'], windows: [] };
-  const windows = [];
+  const windows: WorkloadWindow[] = [];
   groups.forEach(([sampleName, group], index) => {
     if (group.sampleIndex !== index + 1) problems.push('Sample indices are not contiguous from sample-1.');
     if (group.starts.length !== 1 || group.ends.length !== 1) {
@@ -269,8 +269,8 @@ function analyzeV8Profiles(events: unknown[], windows: WorkloadWindow[]): V8Prof
     const samplesByWorkloadWindow = windows.map(window => {
       let selectedSamples = 0;
       let selectedDeltaUs = 0;
-      let firstSampleTimestampUs = null;
-      let lastSampleTimestampUs = null;
+      let firstSampleTimestampUs: number | null = null;
+      let lastSampleTimestampUs: number | null = null;
       for (const observation of observations) {
         if (observation.timestampUs === null || observation.timestampUs < window.startUs || observation.timestampUs >= window.endUs) continue;
         selectedSamples += 1;
