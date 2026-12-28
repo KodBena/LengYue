@@ -41,6 +41,7 @@ import {
   isGeckoProfile,
   isJsonRecord,
   isAdmittedSpaCapture,
+  bindScenarioSummaryToCapture,
   describeIssue734Failure,
   summarizeNumbers,
 } from './perf-issue-734-analysis.ts';
@@ -388,7 +389,7 @@ async function analyzeCapture(inputRoot, sidecarPath, topN) {
         ? sidecar.browserIdentityFailure
         : browserIdentityResult.kind === 'rejected' ? browserIdentityResult.reason : null)
     : null;
-  const scenarioSummary = isJsonRecord(sidecar.scenarioSummary) ? sidecar.scenarioSummary : null;
+  const scenarioSummary = bindScenarioSummaryToCapture(sidecar.scenarioSummary, sidecar);
   const decodedScenario = inspectScenarioSummary(sidecar.scenario, scenarioSummary);
   const scenarioEvidenceProblems = [...decodedScenario.problems];
   let artifactPath = null;
@@ -959,14 +960,7 @@ async function main() {
     .map(capture => ({
       browser: capture.browser,
       scenario: capture.scenario,
-      summary: isJsonRecord(capture.scenarioSummary)
-        ? {
-            ...capture.scenarioSummary,
-            browserMode: capture.browserMode,
-            x11Display: capture.x11Display,
-            pagePresentation: capture.pagePresentation,
-          }
-        : capture.scenarioSummary,
+      summary: capture.scenarioSummary,
     }));
   const workloadComparisons = SCENARIOS.map(scenario =>
     compareWorkloadSummaries(validSummaries, scenario),
