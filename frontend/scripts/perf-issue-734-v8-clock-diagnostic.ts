@@ -1,8 +1,10 @@
 /**
  * Diagnose Chromium V8 Profile/ProfileChunk clock alignment for Issue #734.
- * The Profile event anchors the translated trace clock. ProfileChunk samples,
- * timeDeltas, and final endTime are decoded from args.data. This script reports
- * observed offsets and residuals; it does not invent an acceptance tolerance.
+ * The Profile event ts anchors the translated trace clock; its args.data.startTime
+ * is monotonic. ProfileChunk timeDeltas are monotonic deltas accumulated across
+ * chunks. The final args.data.endTime is also monotonic; its event ts is the
+ * translated trace-clock endpoint. Offset drift and per-chunk residuals are
+ * reported without inventing an acceptance tolerance.
  *
  * Usage:
  *   node scripts/perf-issue-734-v8-clock-diagnostic.ts \
@@ -35,7 +37,25 @@ type ProfileChunk = {
   tid: number | null;
   sampleCount: number;
   timeDeltas: unknown[] | null;
+  dataKeys: string[];
+  endTimeFieldPresent: boolean;
+  endTimeValueKind: string;
   monotonicEndUs: number | null;
+};
+type InvalidDeltaExample = {
+  chunkTraceTimestampUs: number | null;
+  sampleIndexInChunk: number;
+  sampleIndexInProfile: number;
+  valueKind: string;
+  value: string;
+};
+type ChunkClockResidualSummary = {
+  count: number;
+  negativeCount: number;
+  minUs: number | null;
+  p50Us: number | null;
+  p90Us: number | null;
+  maxUs: number | null;
 };
 type ProfileGroup = {
   pid: number;
@@ -57,13 +77,35 @@ type V8ProfileDiagnostic = {
   pid: number;
   profileId: string;
   profileAnchorCount: number;
+  profileStartTraceTimestampUs: number | null;
+  profileStartMonotonicUs: number | null;
   sampledThreadId: number | null;
   chunkThreadIds: number[];
   chunkCount: number;
+  chunkDataKeys: string[];
+  firstChunkTraceTimestampUs: number | null;
+  lastChunkTraceTimestampUs: number | null;
+  endTimeFieldPresentCount: number;
+  endTimeValueKinds: Record<string, number>;
   finalBoundaryCount: number;
+  finalBoundaryTraceTimestampUs: number | null;
+  finalBoundaryMonotonicUs: number | null;
   sampleCount: number;
   timeDeltaCount: number;
-  cumulativeTimeDeltaUs: number;
+  mappedSampleCount: number;
+  validPrefixTimeDeltaUs: number;
+  cumulativeTimeDeltaUs: number | null;
+  positiveDeltaCount: number;
+  zeroDeltaCount: number;
+  negativeDeltaCount: number;
+  nonFiniteDeltaCount: number;
+  nonNumericDeltaCount: number;
+  missingDeltaArrayCount: number;
+  sampleDeltaLengthMismatchCount: number;
+  invalidDeltaExamples: InvalidDeltaExample[];
+  firstSampleTimestampUs: number | null;
+  lastSampleTimestampUs: number | null;
+  chunkClockResiduals: ChunkClockResidualSummary;
   startClockOffsetUs: number | null;
   endClockOffsetUs: number | null;
   clockOffsetDriftUs: number | null;
@@ -188,6 +230,25 @@ function decodeTraceWindows(events: unknown[]): WorkloadWindowDecode {
     : { status: 'rejected', problems: [...new Set(problems)], windows: [] };
 }
 
+function valueKind(value: unknown, present: boolean): string {
+  if (!present) return 'missing';
+  if (value === null) return 'null';
+  if (Array.isArray(value)) return 'array';
+  return typeof value === 'object' ? 'object' : typeof value;
+}
+
+function percentile(values: number[], fraction: number): number | null {
+  if (values.length === 0) return null;
+  const sorted = [...values].sort((left, right) => left - right);
+  const position = (sorted.length - 1) * fraction;
+  const lowerIndex = Math.floor(position);
+  const upperIndex = Math.ceil(position);
+  const lower = sorted[lowerIndex];
+  const upper = sorted[upperIndex];
+  if (lower === undefined || upper === undefined) return null;
+  return lower + (upper - lower) * (position - lowerIndex);
+}
+
 function analyzeV8Profiles(events: unknown[], windows: WorkloadWindow[]): V8ProfileDiagnostic[] {
   const profiles = new Map<string, ProfileGroup>();
   for (const [sourceOrder, event] of events.entries()) {
@@ -200,62 +261,180 @@ function analyzeV8Profiles(events: unknown[], windows: WorkloadWindow[]): V8Prof
     const data = isRecord(event.args) && isRecord(event.args.data) ? event.args.data : {};
     const traceTimestampUs = finiteNumber(event.ts);
     if (event.name === 'Profile') {
-      profile.anchors.push({ traceTimestampUs, tid: typeof event.tid === 'number' && Number.isSafeInteger(event.tid) ? event.tid : null,
-        monotonicStartUs: finiteNumber(data.startTime) });
+      profile.anchors.push({
+        traceTimestampUs,
+        tid: typeof event.tid === 'number' && Number.isSafeInteger(event.tid) ? event.tid : null,
+        monotonicStartUs: finiteNumber(data.startTime),
+      });
     } else {
       const cpuProfile = isRecord(data.cpuProfile) ? data.cpuProfile : {};
       const samples = Array.isArray(cpuProfile.samples) ? cpuProfile.samples : [];
-      const timeDeltas = Array.isArray(data.timeDeltas) ? data.timeDeltas : null;
-      profile.chunks.push({ traceTimestampUs, sourceOrder,
+      const endTimeFieldPresent = Object.prototype.hasOwnProperty.call(data, 'endTime');
+      const endTimeValue = data.endTime;
+      profile.chunks.push({
+        traceTimestampUs,
+        sourceOrder,
         tid: typeof event.tid === 'number' && Number.isSafeInteger(event.tid) ? event.tid : null,
-        sampleCount: samples.length, timeDeltas, monotonicEndUs: finiteNumber(data.endTime) });
+        sampleCount: samples.length,
+        timeDeltas: Array.isArray(data.timeDeltas) ? data.timeDeltas : null,
+        dataKeys: Object.keys(data).sort(),
+        endTimeFieldPresent,
+        endTimeValueKind: valueKind(endTimeValue, endTimeFieldPresent),
+        monotonicEndUs: finiteNumber(endTimeValue),
+      });
     }
     profiles.set(key, profile);
   }
+
   return [...profiles.values()].map(profile => {
     const problems: string[] = [];
     const anchor = profile.anchors.length === 1 ? profile.anchors[0] : null;
-    if (profile.anchors.length !== 1) problems.push('Exactly one Profile anchor event is required; found ' + profile.anchors.length + '.');
+    if (profile.anchors.length !== 1) {
+      problems.push('Exactly one Profile anchor event is required; found ' + profile.anchors.length + '.');
+    }
     if (anchor !== null && (anchor.traceTimestampUs === null || anchor.monotonicStartUs === null || anchor.tid === null)) {
       problems.push('Profile anchor is missing trace timestamp, monotonic startTime, or sampled TID.');
     }
+
     const chunks = [...profile.chunks].sort((a, b) =>
       (a.traceTimestampUs ?? Number.POSITIVE_INFINITY) - (b.traceTimestampUs ?? Number.POSITIVE_INFINITY) ||
       a.sourceOrder - b.sourceOrder);
-    const endBoundaries = chunks.filter(chunk => chunk.monotonicEndUs !== null);
-    const ending = endBoundaries.length === 1 ? (endBoundaries[0] ?? null) : null;
-    if (endBoundaries.length !== 1) problems.push('Exactly one final ProfileChunk endTime boundary is required; found ' + endBoundaries.length + '.');
-    if (ending !== null && ending.traceTimestampUs === null) problems.push('Final ProfileChunk endTime has no translated trace timestamp.');
+    const endTimeChunks = chunks.filter(chunk => chunk.endTimeFieldPresent);
+    const finiteEndBoundaries = chunks.filter(chunk => chunk.monotonicEndUs !== null);
+    const ending = endTimeChunks.length === 1 && finiteEndBoundaries.length === 1
+      ? (finiteEndBoundaries[0] ?? null)
+      : null;
+    if (endTimeChunks.length !== 1) {
+      problems.push('Exactly one final ProfileChunk args.data.endTime field is required; found ' + endTimeChunks.length + '.');
+    } else if (finiteEndBoundaries.length !== 1) {
+      problems.push('The final ProfileChunk endTime field is not a finite numeric CLOCK_MONOTONIC value.');
+    }
+
     let sampleCount = 0;
     let deltaCount = 0;
+    let mappedSampleCount = 0;
     let cumulativeDeltaUs = 0;
+    let positiveDeltaCount = 0;
+    let zeroDeltaCount = 0;
+    let negativeDeltaCount = 0;
+    let nonFiniteDeltaCount = 0;
+    let nonNumericDeltaCount = 0;
+    let missingDeltaArrayCount = 0;
+    let sampleDeltaLengthMismatchCount = 0;
+    let profileSampleIndex = 0;
+    let sequenceValid = anchor?.traceTimestampUs !== null && anchor?.traceTimestampUs !== undefined;
     const observations: SampleObservation[] = [];
+    const invalidDeltaExamples: InvalidDeltaExample[] = [];
+    const chunkResidualValues: number[] = [];
+
     for (const chunk of chunks) {
       sampleCount += chunk.sampleCount;
-      if (chunk.sampleCount === 0 && (chunk.timeDeltas === null || chunk.timeDeltas.length === 0)) continue;
       if (chunk.timeDeltas === null) {
-        problems.push('ProfileChunk at trace timestamp ' + String(chunk.traceTimestampUs) + ' has samples but no args.data.timeDeltas.');
+        if (chunk.sampleCount > 0) {
+          missingDeltaArrayCount += 1;
+          sequenceValid = false;
+          problems.push('ProfileChunk at trace timestamp ' + String(chunk.traceTimestampUs) + ' has samples but no args.data.timeDeltas.');
+        }
+        profileSampleIndex += chunk.sampleCount;
         continue;
       }
+
       deltaCount += chunk.timeDeltas.length;
       if (chunk.timeDeltas.length !== chunk.sampleCount) {
+        sampleDeltaLengthMismatchCount += 1;
+        sequenceValid = false;
         problems.push('ProfileChunk sample/timeDeltas length mismatch: ' + chunk.sampleCount + ' samples, ' + chunk.timeDeltas.length + ' deltas.');
+        profileSampleIndex += chunk.sampleCount;
         continue;
       }
-      const deltas = chunk.timeDeltas.map(finiteNumber);
-      if (deltas.some(delta => delta === null || delta < 0)) {
-        problems.push('ProfileChunk contains a non-finite or negative time delta.');
-        continue;
+
+      let chunkMappedCount = 0;
+      let chunkLastSampleTimestampUs: number | null = null;
+      for (const [sampleIndexInChunk, rawDelta] of chunk.timeDeltas.entries()) {
+        const sampleIndexInProfile = profileSampleIndex + sampleIndexInChunk + 1;
+        if (typeof rawDelta !== 'number') {
+          nonNumericDeltaCount += 1;
+          if (invalidDeltaExamples.length < 10) {
+            invalidDeltaExamples.push({
+              chunkTraceTimestampUs: chunk.traceTimestampUs,
+              sampleIndexInChunk: sampleIndexInChunk + 1,
+              sampleIndexInProfile,
+              valueKind: valueKind(rawDelta, true),
+              value: String(rawDelta),
+            });
+          }
+          sequenceValid = false;
+          continue;
+        }
+        if (!Number.isFinite(rawDelta)) {
+          nonFiniteDeltaCount += 1;
+          if (invalidDeltaExamples.length < 10) {
+            invalidDeltaExamples.push({
+              chunkTraceTimestampUs: chunk.traceTimestampUs,
+              sampleIndexInChunk: sampleIndexInChunk + 1,
+              sampleIndexInProfile,
+              valueKind: 'non-finite-number',
+              value: String(rawDelta),
+            });
+          }
+          sequenceValid = false;
+          continue;
+        }
+        if (rawDelta < 0) {
+          negativeDeltaCount += 1;
+          if (invalidDeltaExamples.length < 10) {
+            invalidDeltaExamples.push({
+              chunkTraceTimestampUs: chunk.traceTimestampUs,
+              sampleIndexInChunk: sampleIndexInChunk + 1,
+              sampleIndexInProfile,
+              valueKind: 'negative-number',
+              value: String(rawDelta),
+            });
+          }
+          sequenceValid = false;
+          continue;
+        }
+        if (rawDelta === 0) zeroDeltaCount += 1;
+        else positiveDeltaCount += 1;
+
+        if (sequenceValid && anchor?.traceTimestampUs !== null && anchor?.traceTimestampUs !== undefined) {
+          cumulativeDeltaUs += rawDelta;
+          const timestampUs = anchor.traceTimestampUs + cumulativeDeltaUs;
+          observations.push({ timestampUs, deltaUs: rawDelta });
+          mappedSampleCount += 1;
+          chunkMappedCount += 1;
+          chunkLastSampleTimestampUs = timestampUs;
+        }
       }
-      for (const deltaUs of deltas) {
-        if (deltaUs === null) continue;
-        cumulativeDeltaUs += deltaUs;
-        const timestampUs = anchor !== null && anchor.traceTimestampUs !== null
-          ? anchor.traceTimestampUs + cumulativeDeltaUs : null;
-        observations.push({ timestampUs, deltaUs });
+      profileSampleIndex += chunk.sampleCount;
+
+      if (chunk.sampleCount > 0 && chunkMappedCount === chunk.sampleCount &&
+          chunk.traceTimestampUs !== null && chunkLastSampleTimestampUs !== null) {
+        chunkResidualValues.push(chunk.traceTimestampUs - chunkLastSampleTimestampUs);
       }
     }
-    if (deltaCount !== sampleCount) problems.push('Total sample/timeDeltas count mismatch: ' + sampleCount + ' samples, ' + deltaCount + ' deltas.');
+
+    if (deltaCount !== sampleCount) {
+      problems.push('Total sample/timeDeltas count mismatch: ' + sampleCount + ' samples, ' + deltaCount + ' deltas.');
+    }
+    if (negativeDeltaCount > 0 || nonFiniteDeltaCount > 0 || nonNumericDeltaCount > 0) {
+      problems.push(
+        'V8 sample-time sequence contains invalid deltas: ' +
+        negativeDeltaCount + ' negative, ' +
+        nonFiniteDeltaCount + ' non-finite, ' +
+        nonNumericDeltaCount + ' non-numeric.',
+      );
+    }
+    const sequenceComplete = sequenceValid && mappedSampleCount === sampleCount &&
+      deltaCount === sampleCount && missingDeltaArrayCount === 0 &&
+      sampleDeltaLengthMismatchCount === 0;
+    if (mappedSampleCount !== sampleCount) {
+      problems.push(
+        'Only ' + mappedSampleCount + ' of ' + sampleCount +
+        ' samples have a reconstructable timestamp before the first invalid sequence element.',
+      );
+    }
+
     const startClockOffsetUs = anchor !== null && anchor.traceTimestampUs !== null && anchor.monotonicStartUs !== null
       ? anchor.traceTimestampUs - anchor.monotonicStartUs : null;
     const endClockOffsetUs = ending !== null && ending.traceTimestampUs !== null && ending.monotonicEndUs !== null
@@ -281,25 +460,71 @@ function analyzeV8Profiles(events: unknown[], windows: WorkloadWindow[]): V8Prof
       return { sampleName: window.sampleName, startUs: window.startUs, endUs: window.endUs,
         sampleCount: selectedSamples, selectedDeltaUs, firstSampleTimestampUs, lastSampleTimestampUs };
     });
+    const sortedResiduals = [...chunkResidualValues].sort((left, right) => left - right);
+    const residualSummary: ChunkClockResidualSummary = {
+      count: sortedResiduals.length,
+      negativeCount: sortedResiduals.filter(value => value < 0).length,
+      minUs: sortedResiduals[0] ?? null,
+      p50Us: percentile(sortedResiduals, 0.5),
+      p90Us: percentile(sortedResiduals, 0.9),
+      maxUs: sortedResiduals[sortedResiduals.length - 1] ?? null,
+    };
+    const endTimeValueKinds: Record<string, number> = {};
+    for (const chunk of chunks) {
+      endTimeValueKinds[chunk.endTimeValueKind] = (endTimeValueKinds[chunk.endTimeValueKind] ?? 0) + 1;
+    }
+    const firstChunk = chunks.find(chunk => chunk.traceTimestampUs !== null) ?? null;
+    const lastChunk = [...chunks].reverse().find(chunk => chunk.traceTimestampUs !== null) ?? null;
+    const reconciliationComplete = problems.length === 0 && sequenceComplete &&
+      startClockOffsetUs !== null && endClockOffsetUs !== null &&
+      traceDurationUs !== null && monotonicDurationUs !== null;
+
     return {
-      pid: profile.pid, profileId: profile.profileId, profileAnchorCount: profile.anchors.length,
+      pid: profile.pid,
+      profileId: profile.profileId,
+      profileAnchorCount: profile.anchors.length,
+      profileStartTraceTimestampUs: anchor?.traceTimestampUs ?? null,
+      profileStartMonotonicUs: anchor?.monotonicStartUs ?? null,
       sampledThreadId: anchor?.tid ?? null,
       chunkThreadIds: [...new Set(chunks.map(chunk => chunk.tid).filter(value => value !== null))],
-      chunkCount: chunks.length, finalBoundaryCount: endBoundaries.length,
-      sampleCount, timeDeltaCount: deltaCount, cumulativeTimeDeltaUs: cumulativeDeltaUs,
-      startClockOffsetUs, endClockOffsetUs, clockOffsetDriftUs,
-      traceDurationUs, monotonicDurationUs,
-      traceMinusDeltaUs: traceDurationUs !== null ? traceDurationUs - cumulativeDeltaUs : null,
-      monotonicMinusDeltaUs: monotonicDurationUs !== null ? monotonicDurationUs - cumulativeDeltaUs : null,
+      chunkCount: chunks.length,
+      chunkDataKeys: [...new Set(chunks.flatMap(chunk => chunk.dataKeys))].sort(),
+      firstChunkTraceTimestampUs: firstChunk?.traceTimestampUs ?? null,
+      lastChunkTraceTimestampUs: lastChunk?.traceTimestampUs ?? null,
+      endTimeFieldPresentCount: endTimeChunks.length,
+      endTimeValueKinds,
+      finalBoundaryCount: finiteEndBoundaries.length,
+      finalBoundaryTraceTimestampUs: ending?.traceTimestampUs ?? null,
+      finalBoundaryMonotonicUs: ending?.monotonicEndUs ?? null,
+      sampleCount,
+      timeDeltaCount: deltaCount,
+      mappedSampleCount,
+      validPrefixTimeDeltaUs: cumulativeDeltaUs,
+      cumulativeTimeDeltaUs: sequenceComplete ? cumulativeDeltaUs : null,
+      positiveDeltaCount,
+      zeroDeltaCount,
+      negativeDeltaCount,
+      nonFiniteDeltaCount,
+      nonNumericDeltaCount,
+      missingDeltaArrayCount,
+      sampleDeltaLengthMismatchCount,
+      invalidDeltaExamples,
+      firstSampleTimestampUs: observations[0]?.timestampUs ?? null,
+      lastSampleTimestampUs: observations[observations.length - 1]?.timestampUs ?? null,
+      chunkClockResiduals: residualSummary,
+      startClockOffsetUs,
+      endClockOffsetUs,
+      clockOffsetDriftUs,
+      traceDurationUs,
+      monotonicDurationUs,
+      traceMinusDeltaUs: sequenceComplete && traceDurationUs !== null ? traceDurationUs - cumulativeDeltaUs : null,
+      monotonicMinusDeltaUs: sequenceComplete && monotonicDurationUs !== null ? monotonicDurationUs - cumulativeDeltaUs : null,
       samplesByWorkloadWindow,
-      reconciliationStatus: problems.length === 0 && startClockOffsetUs !== null &&
-        endClockOffsetUs !== null && traceDurationUs !== null && monotonicDurationUs !== null
-          ? 'measured-complete' : 'incomplete',
+      reconciliationStatus: reconciliationComplete ? 'measured-complete' : 'incomplete',
       problems: [...new Set(problems)],
     };
   });
 }
-
 async function analyzeCapture(sidecarPath: string): Promise<CaptureSuccess | null> {
   const sidecar = JSON.parse(await readFile(sidecarPath, 'utf8'));
   if (!isRecord(sidecar)) throw new TypeError('Isolation sidecar is not a JSON object.');

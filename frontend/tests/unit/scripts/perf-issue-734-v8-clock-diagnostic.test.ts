@@ -108,7 +108,32 @@ describe('Issue #741 V8 clock diagnostic CLI', () => {
           chunkThreadIds: number[];
           sampleCount: number;
           timeDeltaCount: number;
-          cumulativeTimeDeltaUs: number;
+          mappedSampleCount: number;
+          cumulativeTimeDeltaUs: number | null;
+          positiveDeltaCount: number;
+          zeroDeltaCount: number;
+          negativeDeltaCount: number;
+          nonFiniteDeltaCount: number;
+          nonNumericDeltaCount: number;
+          endTimeFieldPresentCount: number;
+          finalBoundaryTraceTimestampUs: number | null;
+          firstSampleTimestampUs: number | null;
+          lastSampleTimestampUs: number | null;
+          chunkClockResiduals: {
+            count: number;
+            negativeCount: number;
+            minUs: number | null;
+            p50Us: number | null;
+            p90Us: number | null;
+            maxUs: number | null;
+          };
+          invalidDeltaExamples: Array<{
+            chunkTraceTimestampUs: number | null;
+            sampleIndexInChunk: number;
+            sampleIndexInProfile: number;
+            valueKind: string;
+            value: string;
+          }>;
           startClockOffsetUs: number | null;
           endClockOffsetUs: number | null;
           clockOffsetDriftUs: number | null;
@@ -133,7 +158,26 @@ describe('Issue #741 V8 clock diagnostic CLI', () => {
           chunkThreadIds: [421, 422],
           sampleCount: 4,
           timeDeltaCount: 4,
+          mappedSampleCount: 4,
           cumulativeTimeDeltaUs: 400,
+          positiveDeltaCount: 4,
+          zeroDeltaCount: 0,
+          negativeDeltaCount: 0,
+          nonFiniteDeltaCount: 0,
+          nonNumericDeltaCount: 0,
+          endTimeFieldPresentCount: 1,
+          finalBoundaryTraceTimestampUs: 100500,
+          firstSampleTimestampUs: 100100,
+          lastSampleTimestampUs: 100400,
+          chunkClockResiduals: {
+            count: 2,
+            negativeCount: 0,
+            minUs: 0,
+            p50Us: 50,
+            p90Us: 90,
+            maxUs: 100,
+          },
+          invalidDeltaExamples: [],
           startClockOffsetUs: 99500,
           endClockOffsetUs: 99500,
           clockOffsetDriftUs: 0,
@@ -149,4 +193,131 @@ describe('Issue #741 V8 clock diagnostic CLI', () => {
     });
     expect(diagnostic.captures[0]?.error).toBeUndefined();
   });
+
+  it('preserves the valid sample prefix and identifies the first invalid delta without skipping into a false later timeline', async () => {
+    const inputRoot = await mkdtemp(join(tmpdir(), 'issue-741-v8-clock-invalid-'));
+    temporaryRoots.push(inputRoot);
+
+    const tracePath = join(inputRoot, 'tree-expand-collapse-invalid-fixture.json');
+    const sidecarPath = join(inputRoot, 'tree-expand-collapse-invalid-fixture.isolation.json');
+    const outputPath = join(inputRoot, 'v8-clock-diagnostic.json');
+
+    const trace = {
+      traceEvents: [
+        {
+          name: 'scenario:tree-expand-collapse:sample-1:start',
+          cat: 'blink.user_timing',
+          ph: 'I',
+          ts: 100150,
+        },
+        {
+          name: 'scenario:tree-expand-collapse:sample-1:end',
+          cat: 'blink.user_timing',
+          ph: 'I',
+          ts: 100250,
+        },
+        {
+          name: 'Profile',
+          ph: 'P',
+          pid: 43,
+          tid: 430,
+          id: '0x2',
+          ts: 100000,
+          args: { data: { startTime: 500 } },
+        },
+        {
+          name: 'ProfileChunk',
+          ph: 'P',
+          pid: 43,
+          tid: 431,
+          id: '0x2',
+          ts: 100300,
+          args: {
+            data: {
+              cpuProfile: { samples: [1, 2] },
+              timeDeltas: [100, 100],
+            },
+          },
+        },
+        {
+          name: 'ProfileChunk',
+          ph: 'P',
+          pid: 43,
+          tid: 432,
+          id: '0x2',
+          ts: 100600,
+          args: {
+            data: {
+              cpuProfile: { samples: [3, 4] },
+              timeDeltas: [-5, 100],
+            },
+          },
+        },
+      ],
+    };
+
+    await writeFile(tracePath, JSON.stringify(trace));
+    await writeFile(sidecarPath, JSON.stringify({
+      browser: 'chromium',
+      browserVersion: 'fixture',
+      trace: { path: tracePath },
+    }));
+
+    execFileSync(process.execPath, [
+      diagnosticScript,
+      '--input', inputRoot,
+      '--output', outputPath,
+    ], { encoding: 'utf8' });
+
+    const diagnostic = JSON.parse(await readFile(outputPath, 'utf8')) as {
+      captures: Array<{
+        profiles?: Array<{
+          reconciliationStatus: string;
+          sampleCount: number;
+          timeDeltaCount: number;
+          mappedSampleCount: number;
+          cumulativeTimeDeltaUs: number | null;
+          negativeDeltaCount: number;
+          invalidDeltaExamples: Array<{
+            sampleIndexInChunk: number;
+            sampleIndexInProfile: number;
+            valueKind: string;
+            value: string;
+          }>;
+          firstSampleTimestampUs: number | null;
+          lastSampleTimestampUs: number | null;
+          chunkClockResiduals: { count: number; minUs: number | null; maxUs: number | null };
+          finalBoundaryCount: number;
+          endTimeFieldPresentCount: number;
+          samplesByWorkloadWindow: Array<{ sampleName: string; sampleCount: number; selectedDeltaUs: number }>;
+        }>;
+      }>;
+    };
+
+    expect(diagnostic.captures[0]?.profiles?.[0]).toMatchObject({
+      reconciliationStatus: 'incomplete',
+      sampleCount: 4,
+      timeDeltaCount: 4,
+      mappedSampleCount: 2,
+      cumulativeTimeDeltaUs: null,
+      negativeDeltaCount: 1,
+      invalidDeltaExamples: [{
+        sampleIndexInChunk: 1,
+        sampleIndexInProfile: 3,
+        valueKind: 'negative-number',
+        value: '-5',
+      }],
+      firstSampleTimestampUs: 100100,
+      lastSampleTimestampUs: 100200,
+      chunkClockResiduals: { count: 1, minUs: 100, maxUs: 100 },
+      finalBoundaryCount: 0,
+      endTimeFieldPresentCount: 0,
+      samplesByWorkloadWindow: [{
+        sampleName: 'sample-1',
+        sampleCount: 1,
+        selectedDeltaUs: 100,
+      }],
+    });
+  });
+
 });

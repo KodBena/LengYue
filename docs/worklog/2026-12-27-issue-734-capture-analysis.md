@@ -742,3 +742,78 @@ ms while leaving its per-function projection at the un-clipped 2 ms value.
 Only the scoped test expectation and explanatory comment changed; production
 code is unchanged. The worklog's prior 35/2 result and this remaining failure
 are preserved as history. The corrected test has not yet been rerun.
+
+
+## Real c3 V8 clock diagnostic review and diagnostic-boundary correction (2026-12-28)
+
+The maintainer supplied the output committed at c9c71c38dd2fe5e34aa74149e8f6254fcd20e1ee
+(frontend/ephemera/v8-clock-diagnostic.json, the only file changed by that
+commit). The report contains four Chromium captures, each with admitted
+per-sample User Timing windows and one V8 profile. It reports 41,584–42,250
+samples and an equal number of time deltas per profile, but also reports no
+finite endTime boundary, an invalid-delta condition, and zero workload-window
+samples. Those zero counts are not yet evidence that no V8 samples overlap the
+workload: the diagnostic skipped an entire chunk when any delta in that chunk
+was invalid, then continued accumulating later chunks. That creates a false
+timeline after the skipped chunk. It also failed to emit the invalid values,
+their indices, or the range of timestamps it did successfully reconstruct.
+
+The generalized defect class is loss of clock-domain and sequence provenance
+at a trace-decoding boundary. A raw Profile/ProfileChunk event must not be
+collapsed into an unqualified timestamp/sample record: the Profile.ts value
+is in the translated trace clock, while args.data.startTime and
+args.data.endTime are CLOCK_MONOTONIC values, and timeDeltas are monotonic
+intervals. A valid reconstruction is the Profile trace timestamp plus the
+cumulative time deltas, subject to detecting divergence between monotonic and
+trace clocks. The endTime value is not itself a translated trace timestamp;
+the ending ProfileChunk event's own ts is the trace-clock endpoint. The
+offset difference between start and end can be used to observe clock drift,
+but an absolute cross-domain subtraction must not be presented as a
+same-domain timestamp comparison.
+
+The type discipline is to retain distinct trace-time and monotonic-time fields
+until a validation boundary has established the mapping, and to make sample
+sequence reconstruction a prefix-preserving operation: after the first
+invalid delta, later sample timestamps are unavailable rather than being
+fabricated by silently omitting that interval. Invalid values need structured
+provenance (chunk event timestamp, index in chunk, index in profile, and raw
+value kind) so the defect can be diagnosed.
+
+The operational lapse was that the diagnostic's test fixture covered only a
+fully valid profile with a finite terminal marker. It did not cover a missing
+terminal marker, invalid delta values, sequence interruption, or per-chunk
+timestamp residuals. The real-capture run therefore exposed information the
+fixture contract did not exercise. The original output is retained as
+evidence; this addendum records the correction rather than rewriting the
+prior diagnostic history.
+
+The diagnostic now reports the Profile trace/monotonic start pair, first and
+last chunk timestamps, endTime field-presence and value-kind counts, exact
+invalid-delta examples, valid-prefix sample count and timestamp range, and
+per-chunk residual distribution between the translated ProfileChunk ts and
+the last reconstructed sample in that chunk. It stops reconstructing at the
+first invalid delta instead of continuing on a shortened cumulative timeline.
+A second CLI test covers a negative delta in a later chunk and the absence of
+a terminal marker; it asserts that only the valid prefix is mapped and that
+the later samples are not assigned false timestamps.
+
+The format interpretation was checked against the V8 producer and Chrome
+DevTools consumer:
+- V8 computes each time delta from the prior sample (or profile start) using
+  CLOCK_MONOTONIC, and documents adding those deltas to the initial Profile
+  trace timestamp to obtain trace-clock sample timestamps; it warns that
+  suspend/resume can break this mapping.
+- V8 emits the final endTime as an unconverted monotonic timestamp and says
+  the final ProfileChunk event's translated ts is the value to use for
+  trace-clock timing.
+- Chrome DevTools uses the Profile event's ts as startTime, appends the
+  ProfileChunk timeDeltas, and falls back to the accumulated deltas when a
+  final endTime is unavailable.
+
+References:
+- https://chromium.googlesource.com/v8/v8/+/main/src/profiler/profile-generator.cc
+- https://github.com/ChromeDevTools/devtools-frontend/blob/main/front_end/models/trace/handlers/SamplesHandler.ts
+
+Verification boundary: the maintainer's report has been inspected, but the
+revised diagnostic has not yet been run against the raw c3 traces. No
+conclusion about Chromium V8 workload attribution is claimed.
