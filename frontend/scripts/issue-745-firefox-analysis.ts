@@ -1050,8 +1050,8 @@ export function analyzeIssue745FirefoxMemory(
       appTop: postScenario.appTopBytes - baseline.appTopBytes,
     },
     limitations: [
-      'Both snapshots were taken after the capture driver completed global heap minimization. Their difference is a retained-memory observation under that operation, not proof of a leak.
-    'The about:memory text values are formatted MB values (binary MiB scale) and rounded for display; their converted byte figures and deltas inherit that display quantization.',',
+      'Both snapshots were taken after the capture driver completed global heap minimization. Their difference is a retained-memory observation under that operation, not proof of a leak.',
+      'The about:memory text values are formatted MB values (binary MiB scale) and rounded for display; their converted byte figures and deltas inherit that display quantization.',
       'The app-origin value is the sum of matching top(app origin) subtrees in the explicit memory tree. Descendant rows are explanatory children and must not be added to their inclusive parents.',
       'The report contains more process memory and page URLs than are exported here. This summary excludes the raw report text and unrelated URL-labelled tree branches.',
       'about:memory reports are a different evidence surface from Gecko JS allocation samples; do not subtract sampled allocation weights from retained bytes.',
