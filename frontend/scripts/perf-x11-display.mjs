@@ -124,12 +124,12 @@ export function decodeXrandrProbeResult(display, result) {
  * @returns {X11DisplayResult}
  */
 export function inspectX11Display(environment = process.env) {
-  if (process.platform !== 'linux') {
-    return { kind: 'rejected', reason: 'X11 display attestation is supported only on Linux.' };
-  }
   const display = environment.DISPLAY?.trim() ?? '';
   if (display.length === 0) {
     return { kind: 'rejected', reason: 'DISPLAY is unset; headed capture requires an X11 display.' };
+  }
+  if (process.platform !== 'linux') {
+    return { kind: 'rejected', reason: 'X11 display attestation is supported only on Linux.' };
   }
   const result = spawnSync(
     'xrandr',
