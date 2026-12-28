@@ -1929,8 +1929,50 @@ function workloadSignature(summary: JsonRecord, scenario: WorkloadComparison['sc
     environment === null || viewportWidth === null || viewportHeight === null ||
     deviceScaleFactor === null || hardwareConcurrency === null || platform === null
   ) return null;
+  let displaySignature: JsonRecord | null = null;
+  if (browserMode === 'headed') {
+    const display = isJsonRecord(summary.x11Display) ? summary.x11Display : null;
+    const presentation = isJsonRecord(summary.pagePresentation) ? summary.pagePresentation : null;
+    const outputs = Array.isArray(display?.connectedOutputs)
+      ? display.connectedOutputs.filter(isJsonRecord)
+      : [];
+    const outputSignature = outputs.flatMap(output => {
+      const name = stringValue(output.name);
+      const geometry = stringValue(output.geometry);
+      return name !== null && geometry !== null ? [{ name, geometry }] : [];
+    }).sort((left, right) => left.name.localeCompare(right.name));
+    const displayWidth = integer(display?.screenWidth);
+    const displayHeight = integer(display?.screenHeight);
+    const pageScreenWidth = integer(presentation?.screenWidth);
+    const pageScreenHeight = integer(presentation?.screenHeight);
+    if (
+      display === null ||
+      display.backend !== 'x11' ||
+      display.probe !== 'xrandr --query' ||
+      displayWidth === null || displayWidth <= 0 ||
+      displayHeight === null || displayHeight <= 0 ||
+      outputSignature.length === 0 ||
+      presentation === null ||
+      presentation.visibilityState !== 'visible' ||
+      finiteNumber(presentation.outerWidth) === null ||
+      (finiteNumber(presentation.outerWidth) ?? 0) <= 0 ||
+      finiteNumber(presentation.outerHeight) === null ||
+      (finiteNumber(presentation.outerHeight) ?? 0) <= 0 ||
+      pageScreenWidth === null || pageScreenWidth <= 0 ||
+      pageScreenHeight === null || pageScreenHeight <= 0
+    ) return null;
+    displaySignature = {
+      backend: 'x11',
+      screenWidth: displayWidth,
+      screenHeight: displayHeight,
+      connectedOutputs: outputSignature,
+      pageScreenWidth,
+      pageScreenHeight,
+    };
+  }
   const environmentSignature = {
     browserMode,
+    display: displaySignature,
     platform,
     hardwareConcurrency,
     viewport: { width: viewportWidth, height: viewportHeight },
