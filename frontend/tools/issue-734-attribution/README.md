@@ -36,7 +36,7 @@ For each admitted SPA User Timing window, native stack samples are selected by t
 
 V8 `timeDeltas` are signed timestamp differences. They are accumulated as signed values to reconstruct the sample sequence; negative values and timestamp regressions are retained and counted. They are never coerced into non-negative durations or used as sample weights. Missing or malformed sequence data still prevents workload attribution.
 
-Gecko and V8 results retain their native stack/process/thread identity. User Timing phase durations, native stack-sample distributions and GC events are separate evidence classes. A GC marker name is not a pause-duration measurement.
+Gecko and V8 results retain their native stack/process/thread identity. User Timing phase durations, native stack-sample distributions and GC events are separate evidence classes. Gecko GC marker intervals are paired from validated endpoints and clipped to each admitted workload window; contained and boundary-clipped intervals remain distinct. These are marker spans, not necessarily exclusive main-thread pause durations, and overlapping marker families must not be summed as unique wall time. A GC marker name or count is not a pause-duration measurement.
 
 ## Ownership
 

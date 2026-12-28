@@ -371,6 +371,114 @@ describe('Issue #734 Gecko raw-profile analysis', () => {
     });
   });
 
+  it('clips matched legacy GC marker intervals to the admitted workload window', () => {
+    const profile = geckoProfile();
+    Object.assign(profile.meta, { startTime: 100000 });
+    const thread = profile.threads[0];
+    if (!thread) throw new Error('test profile has no thread');
+    Object.assign(thread.samples, {
+      data: [[1, 10.1, 0.1], [1, 11, 0.1], [1, 12.2, 0.1], [1, 13, 0.1]],
+    });
+
+    const firstNewMarkerName = thread.stringTable.length;
+    thread.stringTable.push('GCBefore', 'GCInside', 'GCAfter', 'GCOutside');
+    const marker = (nameIndex: number, time: number, interval: 'start' | 'end') =>
+      [nameIndex, time, { type: 'tracing', category: 'GC', interval }];
+    Object.assign(thread.markers, {
+      data: [
+        ...thread.markers.data,
+        marker(firstNewMarkerName, 9.9, 'start'),
+        marker(firstNewMarkerName, 10.3, 'end'),
+        marker(firstNewMarkerName + 1, 10.4, 'start'),
+        marker(firstNewMarkerName + 1, 11, 'end'),
+        marker(firstNewMarkerName + 2, 12, 'start'),
+        marker(firstNewMarkerName + 2, 12.5, 'end'),
+        marker(firstNewMarkerName + 3, 13, 'start'),
+        marker(firstNewMarkerName + 3, 13.2, 'end'),
+      ],
+    });
+
+    const analysis = analyzeGeckoProfile(
+      profile,
+      20,
+      '/captures/firefox/keyboard-autorepeat.profile.json',
+      'keyboard-autorepeat',
+    );
+    expect(analysis.workloadScopeStatus).toBe('admitted');
+    const intervals = analysis.threads[0]?.workloadWindows[0]?.gcMarkerIntervals ?? [];
+    const before = intervals.find(interval => interval.name === 'GCBefore');
+    const inside = intervals.find(interval => interval.name === 'GCInside');
+    const after = intervals.find(interval => interval.name === 'GCAfter');
+
+    expect(before).toMatchObject({
+      matchedIntervalCount: 1,
+      containedIntervalCount: 0,
+      boundaryClippedIntervalCount: 1,
+      clippedDurationMs: { sampleCount: 1 },
+    });
+    expect(before?.clippedDurationMs.median).toBeCloseTo(0.2, 10);
+    expect(inside).toMatchObject({
+      matchedIntervalCount: 1,
+      containedIntervalCount: 1,
+      boundaryClippedIntervalCount: 0,
+      clippedDurationMs: { sampleCount: 1 },
+    });
+    expect(inside?.clippedDurationMs.median).toBeCloseTo(0.6, 10);
+    expect(after).toMatchObject({
+      matchedIntervalCount: 1,
+      containedIntervalCount: 0,
+      boundaryClippedIntervalCount: 1,
+      clippedDurationMs: { sampleCount: 1 },
+    });
+    expect(after?.clippedDurationMs.median).toBeCloseTo(0.2, 10);
+    expect(intervals.some(interval => interval.name === 'GCOutside')).toBe(false);
+  });
+
+  it('clips paired Firefox marker-phase intervals without treating the whole cycle as a pause', () => {
+    const profile = geckoV32Profile();
+    Object.assign(profile.meta, { startTime: 100000 });
+    const thread = profile.threads[0];
+    if (!thread) throw new Error('test profile has no thread');
+    Object.assign(thread.samples, {
+      data: [[1, 10.1, 0.1], [1, 11, 0.1], [1, 12.2, 0.1], [1, 13, 0.1]],
+    });
+
+    const firstNewMarkerName = thread.stringTable.length;
+    thread.stringTable.push('GCSliceInside', 'GCMajorEnvelope');
+    Object.assign(thread.markers, {
+      data: [
+        ...thread.markers.data,
+        [firstNewMarkerName, 10.5, 10.9, 1, 5, { type: 'GCSliceInside' }],
+        [firstNewMarkerName + 1, 9.9, 0, 2, 5, { type: 'GCMajorEnvelope' }],
+        [firstNewMarkerName + 1, 0, 10.4, 3, 5, { type: 'GCMajorEnvelope' }],
+      ],
+    });
+
+    const analysis = analyzeGeckoProfile(
+      profile,
+      20,
+      '/captures/firefox/tree-expand-collapse.profile.json',
+      'keyboard-autorepeat',
+    );
+    const intervals = analysis.threads[0]?.workloadWindows[0]?.gcMarkerIntervals ?? [];
+    const slice = intervals.find(interval => interval.name === 'GCSliceInside');
+    const major = intervals.find(interval => interval.name === 'GCMajorEnvelope');
+
+    expect(slice).toMatchObject({
+      matchedIntervalCount: 1,
+      containedIntervalCount: 1,
+      boundaryClippedIntervalCount: 0,
+      clippedDurationMs: { sampleCount: 1, median: 0.4 },
+    });
+    expect(major).toMatchObject({
+      matchedIntervalCount: 1,
+      containedIntervalCount: 0,
+      boundaryClippedIntervalCount: 1,
+      clippedDurationMs: { sampleCount: 1 },
+    });
+    expect(major?.clippedDurationMs.median).toBeCloseTo(0.3, 10);
+  });
+
   it('refuses Gecko workload attribution when the root profile clock origin is absent', () => {
     const profile = geckoProfile();
     const analysis = analyzeGeckoProfile(

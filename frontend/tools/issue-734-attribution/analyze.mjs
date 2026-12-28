@@ -673,6 +673,7 @@ function buildNativeWorkloadAttribution(captures) {
                 sampleCount: item.sampleCount, estimatedSampledMs: item.estimatedSampledMs,
                 topSelfFrames: item.topSelfFrames, topCallStacks: item.topCallStacks,
                 categorySamples: item.categorySamples, gcMarkerCounts: item.gcMarkerCounts,
+                gcMarkerIntervals: item.gcMarkerIntervals,
               }));
           }),
         })),
@@ -1045,6 +1046,19 @@ function buildMarkdown(report) {
             lines.push('  - GC marker ' + String(marker.name) + ' [' +
               String(marker.category ?? 'uncategorized') + ', phase=' + String(marker.phase) +
               ']: n=' + String(marker.count) + '.');
+          }
+          const intervals = Array.isArray(thread.gcMarkerIntervals) ? thread.gcMarkerIntervals : [];
+          for (const interval of intervals) {
+            if (!isJsonRecord(interval) || !isJsonRecord(interval.clippedDurationMs)) continue;
+            const duration = interval.clippedDurationMs;
+            lines.push('  - GC marker interval ' + String(interval.name) + ' [' +
+              String(interval.category ?? 'uncategorized') + ']: n=' +
+              String(interval.matchedIntervalCount) + ', contained=' +
+              String(interval.containedIntervalCount) + ', boundary-clipped=' +
+              String(interval.boundaryClippedIntervalCount) + ', per-interval clipped duration ' +
+              'min/median/p90/max=' + String(duration.min ?? 'n/a') + '/' +
+              String(duration.median ?? 'n/a') + '/' + String(duration.p90 ?? 'n/a') + '/' +
+              String(duration.max ?? 'n/a') + ' ms. These are marker spans, not exclusive pause time.');
           }
         }
       } else if (capture.kind === 'chromium-trace') {
