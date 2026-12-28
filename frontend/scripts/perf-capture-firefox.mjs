@@ -341,7 +341,7 @@ try {
     { timeout: 30_000 },
   );
   if (memoryProfileEnabled) {
-    memoryBaseline = await captureFirefoxMemoryReport(context, url, 'baseline');
+    memoryBaseline = await captureFirefoxMemoryReport(browser, url, 'baseline');
     await page.bringToFront();
   }
   await page.evaluate(config => { window.__issue734BenchmarkConfig = config; }, cfg);
@@ -399,7 +399,7 @@ try {
       }
       if (memoryProfileEnabled && captureFailure === null) {
         try {
-          memoryPostScenario = await captureFirefoxMemoryReport(context, url, 'post-scenario');
+          memoryPostScenario = await captureFirefoxMemoryReport(browser, url, 'post-scenario');
           await page.bringToFront();
         } catch (error) {
           captureFailure = typedFailure(
