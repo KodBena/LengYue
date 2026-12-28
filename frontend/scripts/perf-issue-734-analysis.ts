@@ -362,6 +362,12 @@ export interface ChromiumGcPhaseAnalysis {
   readonly durationMs: Distribution;
 }
 
+export interface ChromiumGcWorkloadWindowAnalysis {
+  readonly window: ChromiumTraceWorkloadWindow;
+  readonly collectorEvents: readonly ChromiumGcCollectorAnalysis[];
+  readonly phaseEvents: readonly ChromiumGcPhaseAnalysis[];
+}
+
 export interface ChromiumMemoryProcessCounters {
   readonly pid: number | null;
   readonly sampleCount: number;
@@ -404,6 +410,7 @@ export interface ChromiumTraceAnalysis {
   readonly gcCollectorEvents: readonly ChromiumGcCollectorAnalysis[];
   readonly gcPhaseEventsObserved: boolean;
   readonly gcPhaseEvents: readonly ChromiumGcPhaseAnalysis[];
+  readonly gcWorkloadWindows: readonly ChromiumGcWorkloadWindowAnalysis[];
   readonly v8CpuProfiles: readonly V8CpuProfileAnalysis[];
   readonly limitations: readonly string[];
 }
@@ -1889,9 +1896,13 @@ function pairDurations(
     if (timestamp === null) continue;
     if (phase === 'X') {
       const duration = finiteNumber(value.dur);
-      if (duration !== null && duration >= 0 && isWithinTraceWindow(timestamp, window)) {
-        completed.push(duration / 1000);
-      }
+      const contained = duration !== null && duration >= 0 && (
+        window === null || (
+          timestamp >= window.start &&
+          (windowPolicy === 'begin-timestamp' || timestamp + duration <= window.end)
+        )
+      );
+      if (contained && duration !== null) completed.push(duration / 1000);
       continue;
     }
     const key = keyForEvent?.(value) ??
@@ -2572,6 +2583,68 @@ export function analyzeChromiumTrace(
     };
   });
 
+  const gcWorkloadWindows: ChromiumGcWorkloadWindowAnalysis[] =
+    workloadWindowResult.kind === 'admitted'
+      ? workloadWindowResult.windows.map(window => {
+          const scopedWindow: TraceTimeWindow = { start: window.startUs, end: window.endUs };
+          const collectorEvents: ChromiumGcCollectorAnalysis[] = [...collectorPids]
+            .flatMap(pid => collectorNames.map(name => {
+              const matchingEvents = events.filter((value): value is JsonRecord =>
+                isJsonRecord(value) &&
+                value.name === name &&
+                integer(value.pid) === pid &&
+                hasCollectorCategory(value, name),
+              );
+              const durationMs = pairDurations(
+                events,
+                event => event.name === name &&
+                  integer(event.pid) === pid &&
+                  hasCollectorCategory(event, name),
+                scopedWindow,
+              );
+              const heapBefore = matchingEvents.flatMap(event => {
+                const timestamp = finiteNumber(event.ts);
+                const value = finiteNumber(eventArgs(event).usedHeapSizeBefore);
+                return timestamp !== null && isWithinTraceWindow(timestamp, scopedWindow) && value !== null
+                  ? [value]
+                  : [];
+              });
+              const heapAfter = matchingEvents.flatMap(event => {
+                const timestamp = finiteNumber(event.ts);
+                const value = finiteNumber(eventArgs(event).usedHeapSizeAfter);
+                return timestamp !== null && isWithinTraceWindow(timestamp, scopedWindow) && value !== null
+                  ? [value]
+                  : [];
+              });
+              return {
+                pid,
+                name,
+                eventCount: durationMs.sampleCount,
+                durationMs,
+                usedHeapSizeBeforeBytes: summarizeNumbers(heapBefore),
+                usedHeapSizeAfterBytes: summarizeNumbers(heapAfter),
+              };
+            }))
+            .filter(item => item.eventCount > 0);
+          const phaseEvents: ChromiumGcPhaseAnalysis[] = [...gcPhaseKeys].sort().map(key => {
+            const separator = key.indexOf(':');
+            const pidToken = key.slice(0, separator);
+            const name = key.slice(separator + 1);
+            const pid = pidToken === 'unknown' ? null : Number(pidToken);
+            const durations = pairDurations(
+              events,
+              event => event.name === name &&
+                integer(event.pid) === pid &&
+                typeof event.cat === 'string' &&
+                event.cat.includes('v8.gc'),
+              scopedWindow,
+            );
+            return { pid, name, eventCount: durations.length, durationMs: summarizeNumbers(durations) };
+          }).filter(item => item.eventCount > 0);
+          return { window, collectorEvents, phaseEvents };
+        })
+      : [];
+
   return {
     schemaVersion: 1,
     kind: 'chromium-trace-analysis',
@@ -2594,6 +2667,7 @@ export function analyzeChromiumTrace(
     gcCollectorEvents,
     gcPhaseEventsObserved: gcPhaseEvents.length > 0,
     gcPhaseEvents,
+    gcWorkloadWindows,
     workloadWindows: workloadWindowResult.windows,
     workloadWindowStatus: workloadWindowResult.kind,
     workloadWindowProblems: workloadWindowResult.kind === 'rejected' ? workloadWindowResult.reasons : [],
