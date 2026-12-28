@@ -40,6 +40,7 @@ import { captureFirefoxMemoryReport } from './issue-745-memory-profile.ts';
 import {
   acquireFirefoxRemoteAgentPort,
   connectFirefoxPrivilegedMemoryReporter,
+  createFirefoxRemoteAgentArguments,
 } from './issue-745-firefox-bidi.ts';
 
 const argv = process.argv.slice(2);
@@ -300,20 +301,24 @@ try {
   if (memoryProfileEnabled) {
     remoteAgentPort = await acquireFirefoxRemoteAgentPort();
   }
+  const remoteAgentMode = remoteAgentPort === null
+    ? { kind: 'standard' }
+    : { kind: 'issue-745-memory-report', port: remoteAgentPort };
+  const remoteAgentArguments = createFirefoxRemoteAgentArguments(remoteAgentMode);
   const profilerEnvironment = createIssue734FirefoxProfilerEnvironment(
     process.env,
     profilePath,
-    { kind: memoryProfileEnabled ? 'issue-745-memory-report' : 'standard' },
+    remoteAgentMode,
   );
   if (!headless) profilerEnvironment.GDK_BACKEND = 'x11';
   profilerEnvironmentConfigured = true;
   const launchOptions = {
     headless,
     env: profilerEnvironment,
-    ...(remoteAgentPort === null ? {} : {
+    ...(remoteAgentArguments.length === 0 ? {} : {
       // Playwright's Firefox launcher still starts Juggler with -juggler-pipe.
       // This separate loopback listener enables privileged about:memory only.
-      args: ['--remote-debugging-port=' + remoteAgentPort],
+      args: [...remoteAgentArguments],
     }),
     ...(executablePath === undefined ? {} : { executablePath: resolvedExecutablePath }),
   };
