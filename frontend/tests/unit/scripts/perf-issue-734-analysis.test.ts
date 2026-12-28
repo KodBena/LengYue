@@ -859,6 +859,16 @@ describe('Issue #734 workload comparability', () => {
       { browser: 'firefox', scenario: 'keyboard-autorepeat', summary: otherDisplay },
     ], 'keyboard-autorepeat').comparable).toBe(false);
 
+    const otherDisplayServer = keyboardSummary({
+      browserMode: 'headed',
+      x11Display: { ...structuredClone(display), display: ':1' },
+      pagePresentation: presentation,
+    });
+    expect(compareWorkloadSummaries([
+      { browser: 'chromium', scenario: 'keyboard-autorepeat', summary: chromium },
+      { browser: 'firefox', scenario: 'keyboard-autorepeat', summary: otherDisplayServer },
+    ], 'keyboard-autorepeat').comparable).toBe(false);
+
     const withoutDisplay = keyboardSummary({ browserMode: 'headed' });
     expect(compareWorkloadSummaries([
       { browser: 'chromium', scenario: 'keyboard-autorepeat', summary: withoutDisplay },
