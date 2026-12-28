@@ -99,6 +99,19 @@ The metrics have deliberately different contracts:
   children. The audit and memory sidecar record the protocol and loopback port.
   Reports contain page URLs; treat the raw text as privacy-sensitive.
 
+Before the Firefox allocation/retention capture, verify that the two automation
+protocols coexist in the same Firefox process. From `frontend/`, run:
+
+```sh
+node scripts/perf-issue-745-firefox-bidi-smoke.mjs
+```
+
+This bounded, artifact-free probe has a 40-second overall deadline. It verifies
+that Playwright/Juggler keeps control of the isolated SPA while loopback WebDriver
+BiDi opens `about:memory` and reports the loaded SPA origin from the same Firefox
+process. It emits one JSON result and writes no benchmark artefacts. A failed
+probe is not a Firefox capture; do not run the workload capture until it passes.
+
 Do not compare the browsers' absolute retained-heap numbers as if their memory
 reporters measured the same runtime boundary. Do not equate allocation sample weights
 with exact allocated bytes, retained objects, or object lifetimes. The capture records
