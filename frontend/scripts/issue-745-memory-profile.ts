@@ -8,6 +8,7 @@
  * License: Public Domain (The Unlicense)
  */
 import type { CDPSession } from 'playwright-core';
+import type { FirefoxPrivilegedMemoryReporter } from './issue-745-firefox-bidi.ts';
 
 export const ISSUE_745_V8_SAMPLING_INTERVAL_BYTES = 32 * 1024;
 export const ISSUE_745_V8_STACK_DEPTH = 128;
@@ -266,41 +267,13 @@ export async function stopChromiumMemoryCapture(
   };
 }
 
-export interface FirefoxMemoryReportPage {
-  goto(url: string, options: { readonly waitUntil: 'commit'; readonly timeout: number }): Promise<unknown>;
-  waitForSelector(
-    selector: string,
-    options: { readonly state: 'visible'; readonly timeout: number },
-  ): Promise<unknown>;
-  getByRole(
-    role: 'button',
-    options: { readonly name: string; readonly exact: true },
-  ): { click(): Promise<void> };
-  waitForFunction(
-    predicate: (argument: string) => boolean,
-    argument: string,
-    options: { readonly timeout: number },
-  ): Promise<unknown>;
-  locator(selector: string): {
-    click(): Promise<void>;
-    innerText(): Promise<string>;
-  };
-}
-
-export interface FirefoxMemoryReportContext {
-  newPage(): Promise<FirefoxMemoryReportPage>;
-  close(): Promise<void>;
-}
-
-export interface FirefoxMemoryReportBrowser {
-  newContext(): Promise<FirefoxMemoryReportContext>;
-}
-
 export type FirefoxMemoryReportPhase = 'baseline' | 'post-scenario';
 
 export interface FirefoxMemoryReport {
   readonly kind: 'firefox-about-memory-report';
-  readonly captureContext: 'isolated-unrouted-sibling';
+  readonly captureContext: 'same-firefox-process-separate-tab';
+  readonly captureProtocol: 'webdriver-bidi-remote-agent';
+  readonly privilegedSystemAccess: true;
   readonly phase: FirefoxMemoryReportPhase;
   readonly appOrigin: string;
   readonly measuredAt: string;
@@ -308,7 +281,7 @@ export interface FirefoxMemoryReport {
   readonly reportText: string;
 }
 
-/** Translate the raw about:memory page into a validated report contract. */
+/** Translate the raw BiDi-obtained about:memory report into its typed contract. */
 export function decodeFirefoxMemoryReport(
   reportText: string,
   appUrl: string,
@@ -330,7 +303,9 @@ export function decodeFirefoxMemoryReport(
   }
   return {
     kind: 'firefox-about-memory-report',
-    captureContext: 'isolated-unrouted-sibling',
+    captureContext: 'same-firefox-process-separate-tab',
+    captureProtocol: 'webdriver-bidi-remote-agent',
+    privilegedSystemAccess: true,
     phase,
     appOrigin,
     measuredAt,
@@ -340,57 +315,21 @@ export function decodeFirefoxMemoryReport(
 }
 
 /**
- * Capture one report in a fresh about:memory page. The fresh page matters:
- * Mozilla documents that repeatedly measuring in one about:memory page makes
- * the measurement page itself grow as its report DOM is rebuilt.
+ * Capture through Mozilla's loopback WebDriver BiDi Remote Agent. Playwright/
+ * Juggler continues to own the workload page; this capability owns only the
+ * privileged about:memory tab in the same Firefox process. The report must
+ * contain the workload's app origin before it is admitted.
  */
 export async function captureFirefoxMemoryReport(
-  browser: FirefoxMemoryReportBrowser,
+  reporter: FirefoxPrivilegedMemoryReporter,
   appUrl: string,
   phase: FirefoxMemoryReportPhase,
 ): Promise<FirefoxMemoryReport> {
-  // Do not reuse the workload BrowserContext: its global request-deny route
-  // intentionally blocks non-app origins and would prevent about:memory from
-  // loading Firefox's own `chrome://global/` stylesheets and scripts. A sibling context is isolated
-  // from that route while Firefox's global memory reporters still observe
-  // the application page across the same browser instance.
-  const reportContext = await browser.newContext();
-  try {
-    const reportPage = await reportContext.newPage();
-    await reportPage.goto('about:memory', { waitUntil: 'commit', timeout: 30_000 });
-    // about:memory builds its controls from window.onload. The commit event is
-    // only a navigation boundary; the visible control is the readiness witness.
-    await reportPage.waitForSelector('#measureButton', { state: 'visible', timeout: 30_000 });
-    await reportPage.getByRole('button', {
-      name: FIREFOX_RETENTION_COLLECTION_BUTTON,
-      exact: true,
-    }).click();
-    await reportPage.waitForFunction(
-      completion => document.body?.innerText.includes(completion) ?? false,
-      FIREFOX_RETENTION_COLLECTION_COMPLETION,
-      { timeout: 60_000 },
-    );
-    await reportPage.locator('#measureButton').click();
-    const appOrigin = new URL(appUrl).origin;
-    await reportPage.waitForFunction(
-      origin => {
-        const text = document.body?.innerText ?? '';
-        return document.title.includes('live measurement') &&
-          text.includes(origin) &&
-          text.includes('explicit') &&
-          text.includes('window-objects');
-      },
-      appOrigin,
-      { timeout: 60_000 },
-    );
-    const reportText = await reportPage.locator('body').innerText();
-    return decodeFirefoxMemoryReport(
-      reportText,
-      appUrl,
-      phase,
-      new Date().toISOString(),
-    );
-  } finally {
-    await reportContext.close();
-  }
+  const reportText = await reporter.captureReport(appUrl);
+  return decodeFirefoxMemoryReport(
+    reportText,
+    appUrl,
+    phase,
+    new Date().toISOString(),
+  );
 }
