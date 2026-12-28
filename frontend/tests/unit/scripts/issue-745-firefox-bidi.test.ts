@@ -37,20 +37,17 @@ class FakeBiDiSocket extends EventTarget {
   send(serialized: string): void {
     const command: unknown = JSON.parse(serialized);
     if (
-      typeof command !== 'object' ||
-      command === null ||
-      !('id' in command) ||
-      !('method' in command) ||
-      !('params' in command) ||
+      !isRecord(command) ||
       typeof command.id !== 'number' ||
-      typeof command.method !== 'string'
+      typeof command.method !== 'string' ||
+      !isRecord(command.params)
     ) {
       throw new TypeError('Fake BiDi socket received a malformed command.');
     }
     const typed: BiDiCommand = {
       id: command.id,
       method: command.method,
-      params: command.params as Record<string, unknown>,
+      params: command.params,
     };
     this.commands.push(typed);
     if (this.suppressMethods.includes(typed.method)) return;
@@ -111,6 +108,10 @@ class FakeBiDiSocket extends EventTarget {
 
 function fakeSocketFactory(socket: FakeBiDiSocket): FirefoxBiDiSocketFactory {
   return { create: () => socket as unknown as WebSocket };
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 const shortTimeouts = {
