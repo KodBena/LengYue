@@ -818,6 +818,31 @@ describe('Issue #734 Chromium trace analysis', () => {
       estimatedSelfMs: 2,
     });
   });
+
+  it('refuses workload CPU attribution when a streamed chunk has no external timeDeltas', () => {
+    const trace = [
+      { name: 'scenario:tree-expand-collapse:sample-1:start', ph: 'I', ts: 100 },
+      { name: 'scenario:tree-expand-collapse:sample-1:end', ph: 'I', ts: 2100 },
+      { name: 'Profile', ph: 'P', pid: 7, tid: 8, id: 'tree-cpu', ts: 0 },
+      {
+        name: 'ProfileChunk',
+        ph: 'P',
+        pid: 7,
+        tid: 99,
+        id: 'tree-cpu',
+        ts: 3000,
+        args: { data: { cpuProfile: { nodes: [], samples: [1] } } },
+      },
+    ];
+    const analysis = analyzeChromiumTrace(trace, 'tree-expand-collapse');
+    expect(analysis.workloadWindowStatus).toBe('admitted');
+    expect(analysis.v8WorkloadScopeStatus).toBe('rejected');
+    expect(analysis.v8CpuProfiles[0]?.workloadScopeStatus).toBe('rejected');
+    expect(analysis.v8CpuProfiles[0]?.workloadScopeProblems).toContain(
+      'ProfileChunk is missing args.data.timeDeltas.',
+    );
+    expect(analysis.v8CpuProfiles[0]?.workloadWindows).toEqual([]);
+  });
 });
 
 describe('Issue #734 workload comparability', () => {
@@ -1298,30 +1323,5 @@ describe('Issue #734 workload comparability', () => {
       { browser: 'firefox', scenario: 'keyboard-autorepeat', summary },
     ], 'keyboard-autorepeat');
     expect(comparison.comparable).toBe(false);
-
-  it('refuses workload CPU attribution when a streamed chunk has no external timeDeltas', () => {
-    const trace = [
-      { name: 'scenario:tree-expand-collapse:sample-1:start', ph: 'I', ts: 100 },
-      { name: 'scenario:tree-expand-collapse:sample-1:end', ph: 'I', ts: 2100 },
-      { name: 'Profile', ph: 'P', pid: 7, tid: 8, id: 'tree-cpu', ts: 0 },
-      {
-        name: 'ProfileChunk',
-        ph: 'P',
-        pid: 7,
-        tid: 99,
-        id: 'tree-cpu',
-        ts: 3000,
-        args: { data: { cpuProfile: { nodes: [], samples: [1] } } },
-      },
-    ];
-    const analysis = analyzeChromiumTrace(trace, 'tree-expand-collapse');
-    expect(analysis.workloadWindowStatus).toBe('admitted');
-    expect(analysis.v8WorkloadScopeStatus).toBe('rejected');
-    expect(analysis.v8CpuProfiles[0]?.workloadScopeStatus).toBe('rejected');
-    expect(analysis.v8CpuProfiles[0]?.workloadScopeProblems).toContain(
-      'ProfileChunk is missing args.data.timeDeltas.',
-    );
-    expect(analysis.v8CpuProfiles[0]?.workloadWindows).toEqual([]);
-  });
   });
 });
