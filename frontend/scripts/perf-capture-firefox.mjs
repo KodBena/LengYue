@@ -237,6 +237,7 @@ async function writeAudit() {
     auditInstalled: audit !== null,
     memoryProfile: {
       enabled: memoryProfileEnabled,
+      privilegedPageAccessEnabled: memoryProfileEnabled,
       path: memoryProfilePath,
       written: memoryProfileWritten,
       bytes: memoryProfileBytes,
@@ -279,7 +280,7 @@ try {
   const profilerEnvironment = createIssue734FirefoxProfilerEnvironment(
     process.env,
     profilePath,
-    { includeJsAllocations: memoryProfileEnabled },
+    { kind: memoryProfileEnabled ? 'issue-745-memory-profile' : 'standard' },
   );
   if (!headless) profilerEnvironment.GDK_BACKEND = 'x11';
   profilerEnvironmentConfigured = true;
