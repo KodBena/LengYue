@@ -1,6 +1,6 @@
 # Issue #734 capture analysis
 
-Generated: 2026-12-28T06:36:10.117Z
+Generated: 2026-12-28T06:51:04.807Z
 Input: `/home/bork/w/capture_output/c3`
 
 ## Campaign execution
@@ -32,37 +32,33 @@ Producer stderr: `logs/producer.stderr.log`
 
 ## Analysis gate
 
-Full profiler campaign NOT admissible: one or more required evidence surfaces remain incomplete.
+Full campaign admissible: producer ledger, sidecars, SPA workloads, fixed-cursor presentation witnesses, native artifact parsing, workload-scoped tree attribution, ABBA blocks, and baseline evidence passed.
 Independent SPA evidence: **admitted** (16/16 capture summaries admitted).
 Native artifact parsing: **admitted** (16/16 raw profiles/traces parsed).
-Tree native workload attribution: **not admitted** (4/8 tree captures scoped to their per-sample windows).
+Tree native workload attribution: **admitted** (8/8 tree captures scoped to their per-sample windows).
 Fixed-cursor TreeWidget presentation evidence: **admitted** (8/8 keyboard captures admitted).
 
-- chromium/tree-expand-collapse native workload attribution was rejected: ProfileChunk has no args.data.cpuProfile payload.
-- chromium/tree-expand-collapse native workload attribution was rejected: ProfileChunk has no args.data.cpuProfile payload.
-- chromium/tree-expand-collapse native workload attribution was rejected: ProfileChunk has no args.data.cpuProfile payload.
-- chromium/tree-expand-collapse native workload attribution was rejected: ProfileChunk has no args.data.cpuProfile payload.
 
 ## Capture admission
 
 | Browser | Mode | X11 display witness | Scenario | Overall | Sidecar | SPA evidence | Presentation milestone | Native parse | Native workload scope | Artefact | Reason(s) |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| chromium | headed | X11 :0.0 · 1280×800 · Virtual-1 · page visible | keyboard-autorepeat | valid | admitted | admitted | admitted | admitted | rejected | keyboard-autorepeat-2026-12-28T01-52-25-022Z.json | ProfileChunk has no args.data.cpuProfile payload. |
+| chromium | headed | X11 :0.0 · 1280×800 · Virtual-1 · page visible | keyboard-autorepeat | valid | admitted | admitted | admitted | admitted | admitted | keyboard-autorepeat-2026-12-28T01-52-25-022Z.json | — |
 | firefox | headed | X11 :0.0 · 1280×800 · Virtual-1 · page visible | keyboard-autorepeat | valid | admitted | admitted | admitted | admitted | admitted | keyboard-autorepeat-2026-12-28T01-53-11-116Z-270597.profile.json | — |
 | firefox | headed | X11 :0.0 · 1280×800 · Virtual-1 · page visible | keyboard-autorepeat | valid | admitted | admitted | admitted | admitted | admitted | keyboard-autorepeat-2026-12-28T01-53-53-388Z-270899.profile.json | — |
-| chromium | headed | X11 :0.0 · 1280×800 · Virtual-1 · page visible | keyboard-autorepeat | valid | admitted | admitted | admitted | admitted | rejected | keyboard-autorepeat-2026-12-28T01-54-35-519Z.json | ProfileChunk has no args.data.cpuProfile payload. |
-| chromium | headed | X11 :0.0 · 1280×800 · Virtual-1 · page visible | keyboard-autorepeat | valid | admitted | admitted | admitted | admitted | rejected | keyboard-autorepeat-2026-12-28T01-55-22-145Z.json | ProfileChunk has no args.data.cpuProfile payload. |
+| chromium | headed | X11 :0.0 · 1280×800 · Virtual-1 · page visible | keyboard-autorepeat | valid | admitted | admitted | admitted | admitted | admitted | keyboard-autorepeat-2026-12-28T01-54-35-519Z.json | — |
+| chromium | headed | X11 :0.0 · 1280×800 · Virtual-1 · page visible | keyboard-autorepeat | valid | admitted | admitted | admitted | admitted | admitted | keyboard-autorepeat-2026-12-28T01-55-22-145Z.json | — |
 | firefox | headed | X11 :0.0 · 1280×800 · Virtual-1 · page visible | keyboard-autorepeat | valid | admitted | admitted | admitted | admitted | admitted | keyboard-autorepeat-2026-12-28T01-56-08-392Z-271619.profile.json | — |
 | firefox | headed | X11 :0.0 · 1280×800 · Virtual-1 · page visible | keyboard-autorepeat | valid | admitted | admitted | admitted | admitted | admitted | keyboard-autorepeat-2026-12-28T01-56-50-814Z-271903.profile.json | — |
-| chromium | headed | X11 :0.0 · 1280×800 · Virtual-1 · page visible | keyboard-autorepeat | valid | admitted | admitted | admitted | admitted | rejected | keyboard-autorepeat-2026-12-28T01-57-33-148Z.json | ProfileChunk has no args.data.cpuProfile payload. |
-| chromium | headed | X11 :0.0 · 1280×800 · Virtual-1 · page visible | tree-expand-collapse | valid | admitted | admitted | not-applicable | admitted | rejected | tree-expand-collapse-2026-12-28T01-58-19-743Z.json | ProfileChunk has no args.data.cpuProfile payload. |
+| chromium | headed | X11 :0.0 · 1280×800 · Virtual-1 · page visible | keyboard-autorepeat | valid | admitted | admitted | admitted | admitted | admitted | keyboard-autorepeat-2026-12-28T01-57-33-148Z.json | — |
+| chromium | headed | X11 :0.0 · 1280×800 · Virtual-1 · page visible | tree-expand-collapse | valid | admitted | admitted | not-applicable | admitted | admitted | tree-expand-collapse-2026-12-28T01-58-19-743Z.json | — |
 | firefox | headed | X11 :0.0 · 1280×800 · Virtual-1 · page visible | tree-expand-collapse | valid | admitted | admitted | not-applicable | admitted | admitted | tree-expand-collapse-2026-12-28T01-58-32-880Z-272598.profile.json | — |
 | firefox | headed | X11 :0.0 · 1280×800 · Virtual-1 · page visible | tree-expand-collapse | valid | admitted | admitted | not-applicable | admitted | admitted | tree-expand-collapse-2026-12-28T01-58-47-153Z-272837.profile.json | — |
-| chromium | headed | X11 :0.0 · 1280×800 · Virtual-1 · page visible | tree-expand-collapse | valid | admitted | admitted | not-applicable | admitted | rejected | tree-expand-collapse-2026-12-28T01-59-01-730Z.json | ProfileChunk has no args.data.cpuProfile payload. |
-| chromium | headed | X11 :0.0 · 1280×800 · Virtual-1 · page visible | tree-expand-collapse | valid | admitted | admitted | not-applicable | admitted | rejected | tree-expand-collapse-2026-12-28T01-59-14-752Z.json | ProfileChunk has no args.data.cpuProfile payload. |
+| chromium | headed | X11 :0.0 · 1280×800 · Virtual-1 · page visible | tree-expand-collapse | valid | admitted | admitted | not-applicable | admitted | admitted | tree-expand-collapse-2026-12-28T01-59-01-730Z.json | — |
+| chromium | headed | X11 :0.0 · 1280×800 · Virtual-1 · page visible | tree-expand-collapse | valid | admitted | admitted | not-applicable | admitted | admitted | tree-expand-collapse-2026-12-28T01-59-14-752Z.json | — |
 | firefox | headed | X11 :0.0 · 1280×800 · Virtual-1 · page visible | tree-expand-collapse | valid | admitted | admitted | not-applicable | admitted | admitted | tree-expand-collapse-2026-12-28T01-59-27-984Z-273463.profile.json | — |
 | firefox | headed | X11 :0.0 · 1280×800 · Virtual-1 · page visible | tree-expand-collapse | valid | admitted | admitted | not-applicable | admitted | admitted | tree-expand-collapse-2026-12-28T01-59-42-431Z-273703.profile.json | — |
-| chromium | headed | X11 :0.0 · 1280×800 · Virtual-1 · page visible | tree-expand-collapse | valid | admitted | admitted | not-applicable | admitted | rejected | tree-expand-collapse-2026-12-28T01-59-56-859Z.json | ProfileChunk has no args.data.cpuProfile payload. |
+| chromium | headed | X11 :0.0 · 1280×800 · Virtual-1 · page visible | tree-expand-collapse | valid | admitted | admitted | not-applicable | admitted | admitted | tree-expand-collapse-2026-12-28T01-59-56-859Z.json | — |
 
 ## Browser presentation observations
 
@@ -185,6 +181,200 @@ The elapsed time is measured from the fixed navigation command until the post-fl
 | firefox | tree-expand-collapse-2026-12-28T01-59-42-431Z-273703.isolation.json | expandVueFlushMs | 50 | 27.000 | 29.000 |
 
 ## Native workload-scoped CPU and GC evidence
+
+### chromium 159.0.8154.112 — tree-expand-collapse-2026-12-28T01-58-19-743Z.isolation.json
+
+#### sample-1 (2265373081124–2265373881102 µs)
+
+- V8 profile PID 272546, sampled TID 272546, profile 0x1: n=6101, sample-weight estimate=unavailable ms.
+  - self  (http://localhost:5173/src/composables/forest/useTreeLayout.ts): n=887, sample-weight estimate=116.30560334371415 ms.
+  - self (program) (): n=822, sample-weight estimate=107.78264481232586 ms.
+  - self (idle) (): n=737, sample-weight estimate=96.63723750204885 ms.
+  - self getBoundingClientRect (): n=419, sample-weight estimate=54.94030191771841 ms.
+  - self ownKeys (http://localhost:5173/node_modules/.vite/deps/reactivity.esm-bundler-XrkCbMrH.js?v=3ce52acf): n=179, sample-weight estimate=23.470916571053927 ms.
+  - self  (http://localhost:5173/node_modules/.vite/deps/reactivity.esm-bundler-XrkCbMrH.js?v=3ce52acf): n=169, sample-weight estimate=22.15969218160957 ms.
+  - self mark (): n=91, sample-weight estimate=11.932141943943616 ms.
+  - self measure (): n=91, sample-weight estimate=11.932141943943616 ms.
+- GC collector MinorGC PID 272546: n=1, duration median/p90=1.761/1.761 ms.
+- V8 GC phase V8.GC_HEAP_DUMP_STATISTICS PID 272546: n=1, median/p90=0.002/0.002 ms (do not sum nested phases).
+- V8 GC phase V8.GC_HEAP_ENSURE_SWEEPING_COMPLETED PID 272546: n=1, median/p90=0.173/0.173 ms (do not sum nested phases).
+- V8 GC phase V8.GC_HEAP_EPILOGUE PID 272546: n=1, median/p90=0.004/0.004 ms (do not sum nested phases).
+- V8 GC phase V8.GC_HEAP_EPILOGUE_SAFEPOINT PID 272546: n=1, median/p90=0.004/0.004 ms (do not sum nested phases).
+- V8 GC phase V8.GC_HEAP_EXTERNAL_EPILOGUE PID 272546: n=1, median/p90=0.009/0.009 ms (do not sum nested phases).
+- V8 GC phase V8.GC_HEAP_EXTERNAL_PROLOGUE PID 272546: n=1, median/p90=0.011/0.011 ms (do not sum nested phases).
+- V8 GC phase V8.GC_HEAP_PROLOGUE PID 272546: n=1, median/p90=0.002/0.002 ms (do not sum nested phases).
+- V8 GC phase V8.GC_HEAP_PROLOGUE_SAFEPOINT PID 272546: n=1, median/p90=0.003/0.003 ms (do not sum nested phases).
+- V8 GC phase V8.GC_MC_COMPLETE_SWEEPING PID 272546: n=1, median/p90=0.019/0.019 ms (do not sum nested phases).
+- V8 GC phase V8.GC_MC_COMPLETE_SWEEP_ARRAY_BUFFERS PID 272546: n=1, median/p90=0.006/0.006 ms (do not sum nested phases).
+- V8 GC phase V8.GC_MC_SWEEP PID 272546: n=1, median/p90=0.002/0.002 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER PID 272546: n=1, median/p90=1.345/1.345 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_BACKGROUND_SCAVENGE_PARALLEL PID 272546: n=3, median/p90=0.311/0.52 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_BACKGROUND_TRACED_HANDLES_COMPUTE_WEAKNESS_PARALLEL PID 272546: n=1, median/p90=0.069/0.069 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_BACKGROUND_TRACED_HANDLES_RESET_PARALLEL PID 272546: n=2, median/p90=0.095/0.11 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_FREE_REMEMBERED_SET PID 272546: n=1, median/p90=0.03/0.03 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_RESIZE_NEW_SPACE PID 272546: n=1, median/p90=0.003/0.003 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_SCAVENGE PID 272546: n=1, median/p90=1.321/1.321 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_SCAVENGE_COLLECT_OLD_TO_NEW_PAGES PID 272546: n=1, median/p90=0.018/0.018 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_SCAVENGE_FINALIZE PID 272546: n=1, median/p90=0.013/0.013 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_SCAVENGE_PARALLEL PID 272546: n=2, median/p90=0.053/0.509 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_SCAVENGE_PARALLEL_PHASE PID 272546: n=1, median/p90=0.691/0.691 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_SCAVENGE_RESTORE_AND_QUARANTINE_PINNED PID 272546: n=1, median/p90=0.014/0.014 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_SCAVENGE_ROOTS PID 272546: n=1, median/p90=0.083/0.083 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_SCAVENGE_WEAK_GLOBAL_HANDLES_IDENTIFY PID 272546: n=1, median/p90=0.149/0.149 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_SCAVENGE_WEAK_GLOBAL_HANDLES_PROCESS PID 272546: n=1, median/p90=0.276/0.276 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_TRACED_HANDLES_COMPUTE_WEAKNESS_PARALLEL PID 272546: n=1, median/p90=0.117/0.117 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_TRACED_HANDLES_RESET_PARALLEL PID 272546: n=1, median/p90=0.118/0.118 ms (do not sum nested phases).
+- V8 GC phase V8.GC_TIME_TO_SAFEPOINT PID 272546: n=1, median/p90=0.002/0.002 ms (do not sum nested phases).
+
+#### sample-2 (2265373881241–2265374681497 µs)
+
+- V8 profile PID 272546, sampled TID 272546, profile 0x1: n=6043, sample-weight estimate=unavailable ms.
+  - self (idle) (): n=855, sample-weight estimate=113.22503392354791 ms.
+  - self  (http://localhost:5173/src/composables/forest/useTreeLayout.ts): n=845, sample-weight estimate=111.90076452093331 ms.
+  - self (program) (): n=772, sample-weight estimate=102.23359788184676 ms.
+  - self getBoundingClientRect (): n=423, sample-weight estimate=56.01659573059739 ms.
+  - self  (http://localhost:5173/node_modules/.vite/deps/reactivity.esm-bundler-XrkCbMrH.js?v=3ce52acf): n=177, sample-weight estimate=23.43956842627834 ms.
+  - self ownKeys (http://localhost:5173/node_modules/.vite/deps/reactivity.esm-bundler-XrkCbMrH.js?v=3ce52acf): n=171, sample-weight estimate=22.645006784709583 ms.
+  - self  (http://localhost:5173/src/components/tree/TreeWidget.vue): n=94, sample-weight estimate=12.448132384577196 ms.
+  - self mark (): n=90, sample-weight estimate=11.918424623531358 ms.
+- GC collector MinorGC PID 272546: n=2, duration median/p90=1.764/2.036 ms.
+- V8 GC phase V8.GC_HEAP_DUMP_STATISTICS PID 272546: n=2, median/p90=0.002/0.003 ms (do not sum nested phases).
+- V8 GC phase V8.GC_HEAP_EPILOGUE PID 272546: n=2, median/p90=0.005/0.009 ms (do not sum nested phases).
+- V8 GC phase V8.GC_HEAP_EPILOGUE_SAFEPOINT PID 272546: n=2, median/p90=0.004/0.004 ms (do not sum nested phases).
+- V8 GC phase V8.GC_HEAP_EXTERNAL_EPILOGUE PID 272546: n=2, median/p90=0.008/0.008 ms (do not sum nested phases).
+- V8 GC phase V8.GC_HEAP_EXTERNAL_PROLOGUE PID 272546: n=2, median/p90=0.004/0.005 ms (do not sum nested phases).
+- V8 GC phase V8.GC_HEAP_PROLOGUE PID 272546: n=2, median/p90=0.002/0.002 ms (do not sum nested phases).
+- V8 GC phase V8.GC_HEAP_PROLOGUE_SAFEPOINT PID 272546: n=2, median/p90=0.002/0.002 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER PID 272546: n=2, median/p90=1.622/1.909 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_BACKGROUND_SCAVENGE_PARALLEL PID 272546: n=8, median/p90=0.584/1.023 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_BACKGROUND_TRACED_HANDLES_COMPUTE_WEAKNESS_PARALLEL PID 272546: n=2, median/p90=0.091/0.096 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_BACKGROUND_TRACED_HANDLES_RESET_PARALLEL PID 272546: n=3, median/p90=0.235/0.269 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_FREE_REMEMBERED_SET PID 272546: n=2, median/p90=0.051/0.061 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_RESIZE_NEW_SPACE PID 272546: n=2, median/p90=0.003/0.003 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_SCAVENGE PID 272546: n=2, median/p90=1.586/1.882 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_SCAVENGE_COLLECT_OLD_TO_NEW_PAGES PID 272546: n=2, median/p90=0.025/0.028 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_SCAVENGE_FINALIZE PID 272546: n=2, median/p90=0.023/0.048 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_SCAVENGE_PARALLEL PID 272546: n=4, median/p90=0.074/0.899 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_SCAVENGE_PARALLEL_PHASE PID 272546: n=2, median/p90=0.855/1.101 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_SCAVENGE_RESTORE_AND_QUARANTINE_PINNED PID 272546: n=2, median/p90=0.014/0.017 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_SCAVENGE_ROOTS PID 272546: n=2, median/p90=0.146/0.17 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_SCAVENGE_WEAK_GLOBAL_HANDLES_IDENTIFY PID 272546: n=2, median/p90=0.166/0.189 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_SCAVENGE_WEAK_GLOBAL_HANDLES_PROCESS PID 272546: n=2, median/p90=0.276/0.327 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_TRACED_HANDLES_COMPUTE_WEAKNESS_PARALLEL PID 272546: n=2, median/p90=0.123/0.151 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_TRACED_HANDLES_RESET_PARALLEL PID 272546: n=2, median/p90=0.154/0.249 ms (do not sum nested phases).
+- V8 GC phase V8.GC_TIME_TO_SAFEPOINT PID 272546: n=2, median/p90=0.002/0.002 ms (do not sum nested phases).
+
+#### sample-3 (2265374681543–2265375482149 µs)
+
+- V8 profile PID 272546, sampled TID 272546, profile 0x1: n=6056, sample-weight estimate=unavailable ms.
+  - self  (http://localhost:5173/src/composables/forest/useTreeLayout.ts): n=875, sample-weight estimate=115.67540455746366 ms.
+  - self (program) (): n=787, sample-weight estimate=104.0417638705416 ms.
+  - self (idle) (): n=722, sample-weight estimate=95.44873381770145 ms.
+  - self getBoundingClientRect (): n=405, sample-weight estimate=53.54118725231176 ms.
+  - self  (http://localhost:5173/node_modules/.vite/deps/reactivity.esm-bundler-XrkCbMrH.js?v=3ce52acf): n=204, sample-weight estimate=26.96889431968296 ms.
+  - self ownKeys (http://localhost:5173/node_modules/.vite/deps/reactivity.esm-bundler-XrkCbMrH.js?v=3ce52acf): n=176, sample-weight estimate=23.26728137384412 ms.
+  - self mark (): n=95, sample-weight estimate=12.55904392338177 ms.
+  - self createReactiveObject (http://localhost:5173/node_modules/.vite/deps/reactivity.esm-bundler-XrkCbMrH.js?v=3ce52acf): n=95, sample-weight estimate=12.55904392338177 ms.
+- GC collector MinorGC PID 272546: n=1, duration median/p90=2.325/2.325 ms.
+- V8 GC phase V8.GC_HEAP_DUMP_STATISTICS PID 272546: n=1, median/p90=0.003/0.003 ms (do not sum nested phases).
+- V8 GC phase V8.GC_HEAP_EPILOGUE PID 272546: n=1, median/p90=0.005/0.005 ms (do not sum nested phases).
+- V8 GC phase V8.GC_HEAP_EPILOGUE_SAFEPOINT PID 272546: n=1, median/p90=0.005/0.005 ms (do not sum nested phases).
+- V8 GC phase V8.GC_HEAP_EXTERNAL_EPILOGUE PID 272546: n=1, median/p90=0.008/0.008 ms (do not sum nested phases).
+- V8 GC phase V8.GC_HEAP_EXTERNAL_PROLOGUE PID 272546: n=1, median/p90=0.006/0.006 ms (do not sum nested phases).
+- V8 GC phase V8.GC_HEAP_PROLOGUE PID 272546: n=1, median/p90=0.002/0.002 ms (do not sum nested phases).
+- V8 GC phase V8.GC_HEAP_PROLOGUE_SAFEPOINT PID 272546: n=1, median/p90=0.003/0.003 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER PID 272546: n=1, median/p90=2.196/2.196 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_BACKGROUND_SCAVENGE_PARALLEL PID 272546: n=5, median/p90=0.707/1.07 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_BACKGROUND_TRACED_HANDLES_COMPUTE_WEAKNESS_PARALLEL PID 272546: n=1, median/p90=0.111/0.111 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_BACKGROUND_TRACED_HANDLES_RESET_PARALLEL PID 272546: n=2, median/p90=0.123/0.132 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_FREE_REMEMBERED_SET PID 272546: n=1, median/p90=0.041/0.041 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_RESIZE_NEW_SPACE PID 272546: n=1, median/p90=0.004/0.004 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_SCAVENGE PID 272546: n=1, median/p90=2.169/2.169 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_SCAVENGE_COLLECT_OLD_TO_NEW_PAGES PID 272546: n=1, median/p90=0.024/0.024 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_SCAVENGE_FINALIZE PID 272546: n=1, median/p90=0.023/0.023 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_SCAVENGE_PARALLEL PID 272546: n=2, median/p90=0.004/1.047 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_SCAVENGE_PARALLEL_PHASE PID 272546: n=1, median/p90=1.511/1.511 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_SCAVENGE_RESTORE_AND_QUARANTINE_PINNED PID 272546: n=1, median/p90=0.014/0.014 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_SCAVENGE_ROOTS PID 272546: n=1, median/p90=0.162/0.162 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_SCAVENGE_WEAK_GLOBAL_HANDLES_IDENTIFY PID 272546: n=1, median/p90=0.177/0.177 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_SCAVENGE_WEAK_GLOBAL_HANDLES_PROCESS PID 272546: n=1, median/p90=0.174/0.174 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_TRACED_HANDLES_COMPUTE_WEAKNESS_PARALLEL PID 272546: n=1, median/p90=0.141/0.141 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_TRACED_HANDLES_RESET_PARALLEL PID 272546: n=1, median/p90=0.149/0.149 ms (do not sum nested phases).
+- V8 GC phase V8.GC_TIME_TO_SAFEPOINT PID 272546: n=1, median/p90=0.002/0.002 ms (do not sum nested phases).
+
+#### sample-4 (2265375482205–2265376281421 µs)
+
+- V8 profile PID 272546, sampled TID 272546, profile 0x1: n=6122, sample-weight estimate=unavailable ms.
+  - self (idle) (): n=859, sample-weight estimate=112.14089251878472 ms.
+  - self  (http://localhost:5173/src/composables/forest/useTreeLayout.ts): n=818, sample-weight estimate=106.7884168572362 ms.
+  - self (program) (): n=809, sample-weight estimate=105.61348317543288 ms.
+  - self getBoundingClientRect (): n=422, sample-weight estimate=55.091334857889585 ms.
+  - self  (http://localhost:5173/node_modules/.vite/deps/reactivity.esm-bundler-XrkCbMrH.js?v=3ce52acf): n=207, sample-weight estimate=27.023474681476642 ms.
+  - self ownKeys (http://localhost:5173/node_modules/.vite/deps/reactivity.esm-bundler-XrkCbMrH.js?v=3ce52acf): n=170, sample-weight estimate=22.19319176739628 ms.
+  - self mark (): n=91, sample-weight estimate=11.87988500490036 ms.
+  - self mark (): n=90, sample-weight estimate=11.749336818033322 ms.
+- GC collector MinorGC PID 272546: n=1, duration median/p90=2.804/2.804 ms.
+- V8 GC phase V8.GC_HEAP_DUMP_STATISTICS PID 272546: n=1, median/p90=0.002/0.002 ms (do not sum nested phases).
+- V8 GC phase V8.GC_HEAP_EPILOGUE PID 272546: n=1, median/p90=0.005/0.005 ms (do not sum nested phases).
+- V8 GC phase V8.GC_HEAP_EPILOGUE_SAFEPOINT PID 272546: n=1, median/p90=0.004/0.004 ms (do not sum nested phases).
+- V8 GC phase V8.GC_HEAP_EXTERNAL_EPILOGUE PID 272546: n=1, median/p90=0.008/0.008 ms (do not sum nested phases).
+- V8 GC phase V8.GC_HEAP_EXTERNAL_PROLOGUE PID 272546: n=1, median/p90=0.011/0.011 ms (do not sum nested phases).
+- V8 GC phase V8.GC_HEAP_PROLOGUE PID 272546: n=1, median/p90=0.002/0.002 ms (do not sum nested phases).
+- V8 GC phase V8.GC_HEAP_PROLOGUE_SAFEPOINT PID 272546: n=1, median/p90=0.002/0.002 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER PID 272546: n=1, median/p90=2.667/2.667 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_BACKGROUND_SCAVENGE_PARALLEL PID 272546: n=5, median/p90=0.492/1.117 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_BACKGROUND_TRACED_HANDLES_COMPUTE_WEAKNESS_PARALLEL PID 272546: n=1, median/p90=0.117/0.117 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_BACKGROUND_TRACED_HANDLES_RESET_PARALLEL PID 272546: n=2, median/p90=0.249/0.265 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_FREE_REMEMBERED_SET PID 272546: n=1, median/p90=0.048/0.048 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_RESIZE_NEW_SPACE PID 272546: n=1, median/p90=0.004/0.004 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_SCAVENGE PID 272546: n=1, median/p90=2.641/2.641 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_SCAVENGE_COLLECT_OLD_TO_NEW_PAGES PID 272546: n=1, median/p90=0.021/0.021 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_SCAVENGE_FINALIZE PID 272546: n=1, median/p90=0.022/0.022 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_SCAVENGE_PARALLEL PID 272546: n=1, median/p90=1.132/1.132 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_SCAVENGE_PARALLEL_PHASE PID 272546: n=1, median/p90=1.83/1.83 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_SCAVENGE_RESTORE_AND_QUARANTINE_PINNED PID 272546: n=1, median/p90=0.016/0.016 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_SCAVENGE_ROOTS PID 272546: n=1, median/p90=0.192/0.192 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_SCAVENGE_WEAK_GLOBAL_HANDLES_IDENTIFY PID 272546: n=1, median/p90=0.222/0.222 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_SCAVENGE_WEAK_GLOBAL_HANDLES_PROCESS PID 272546: n=1, median/p90=0.326/0.326 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_TRACED_HANDLES_COMPUTE_WEAKNESS_PARALLEL PID 272546: n=1, median/p90=0.132/0.132 ms (do not sum nested phases).
+- V8 GC phase V8.GC_TIME_TO_SAFEPOINT PID 272546: n=1, median/p90=0.004/0.004 ms (do not sum nested phases).
+
+#### sample-5 (2265376281502–2265377083070 µs)
+
+- V8 profile PID 272546, sampled TID 272546, profile 0x1: n=6165, sample-weight estimate=unavailable ms.
+  - self (idle) (): n=965, sample-weight estimate=125.4684703974047 ms.
+  - self  (http://localhost:5173/src/composables/forest/useTreeLayout.ts): n=853, sample-weight estimate=110.90632668288725 ms.
+  - self (program) (): n=783, sample-weight estimate=101.80498686131386 ms.
+  - self getBoundingClientRect (): n=406, sample-weight estimate=52.78777096512571 ms.
+  - self  (http://localhost:5173/node_modules/.vite/deps/reactivity.esm-bundler-XrkCbMrH.js?v=3ce52acf): n=187, sample-weight estimate=24.313579237631792 ms.
+  - self ownKeys (http://localhost:5173/node_modules/.vite/deps/reactivity.esm-bundler-XrkCbMrH.js?v=3ce52acf): n=176, sample-weight estimate=22.883368694241685 ms.
+  - self createReactiveObject (http://localhost:5173/node_modules/.vite/deps/reactivity.esm-bundler-XrkCbMrH.js?v=3ce52acf): n=94, sample-weight estimate=12.22179918896999 ms.
+  - self mark (): n=93, sample-weight estimate=12.0917800486618 ms.
+- GC collector MinorGC PID 272546: n=1, duration median/p90=1.97/1.97 ms.
+- V8 GC phase V8.GC_HEAP_DUMP_STATISTICS PID 272546: n=1, median/p90=0.002/0.002 ms (do not sum nested phases).
+- V8 GC phase V8.GC_HEAP_EPILOGUE PID 272546: n=1, median/p90=0.005/0.005 ms (do not sum nested phases).
+- V8 GC phase V8.GC_HEAP_EPILOGUE_SAFEPOINT PID 272546: n=1, median/p90=0.004/0.004 ms (do not sum nested phases).
+- V8 GC phase V8.GC_HEAP_EXTERNAL_EPILOGUE PID 272546: n=1, median/p90=0.008/0.008 ms (do not sum nested phases).
+- V8 GC phase V8.GC_HEAP_EXTERNAL_PROLOGUE PID 272546: n=1, median/p90=0.004/0.004 ms (do not sum nested phases).
+- V8 GC phase V8.GC_HEAP_PROLOGUE PID 272546: n=1, median/p90=0.002/0.002 ms (do not sum nested phases).
+- V8 GC phase V8.GC_HEAP_PROLOGUE_SAFEPOINT PID 272546: n=1, median/p90=0.002/0.002 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER PID 272546: n=1, median/p90=1.826/1.826 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_BACKGROUND_SCAVENGE_PARALLEL PID 272546: n=2, median/p90=0.751/0.889 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_BACKGROUND_TRACED_HANDLES_RESET_PARALLEL PID 272546: n=1, median/p90=0.202/0.202 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_FREE_REMEMBERED_SET PID 272546: n=1, median/p90=0.036/0.036 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_RESIZE_NEW_SPACE PID 272546: n=1, median/p90=0.003/0.003 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_SCAVENGE PID 272546: n=1, median/p90=1.8/1.8 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_SCAVENGE_COLLECT_OLD_TO_NEW_PAGES PID 272546: n=1, median/p90=0.024/0.024 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_SCAVENGE_FINALIZE PID 272546: n=1, median/p90=0.02/0.02 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_SCAVENGE_PARALLEL PID 272546: n=2, median/p90=0.096/0.761 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_SCAVENGE_PARALLEL_PHASE PID 272546: n=1, median/p90=1.086/1.086 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_SCAVENGE_RESTORE_AND_QUARANTINE_PINNED PID 272546: n=1, median/p90=0.015/0.015 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_SCAVENGE_ROOTS PID 272546: n=1, median/p90=0.147/0.147 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_SCAVENGE_WEAK_GLOBAL_HANDLES_IDENTIFY PID 272546: n=1, median/p90=0.227/0.227 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_SCAVENGE_WEAK_GLOBAL_HANDLES_PROCESS PID 272546: n=1, median/p90=0.238/0.238 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_TRACED_HANDLES_COMPUTE_WEAKNESS_PARALLEL PID 272546: n=1, median/p90=0.205/0.205 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_TRACED_HANDLES_RESET_PARALLEL PID 272546: n=1, median/p90=0.215/0.215 ms (do not sum nested phases).
+- V8 GC phase V8.GC_TIME_TO_SAFEPOINT PID 272546: n=1, median/p90=0.002/0.002 ms (do not sum nested phases).
 
 ### firefox 162.0.1 — tree-expand-collapse-2026-12-28T01-58-32-880Z-272598.isolation.json
 
@@ -750,6 +940,396 @@ The elapsed time is measured from the fixed navigation command until the post-fl
 - Utility Process / GeckoMain (PID 273040, TID 273040): n=789, sample-interval estimate=789 ms.
   - self 0x7f2ea3aa4252: n=789, sample-interval estimate=789 ms.
 
+### chromium 159.0.8154.112 — tree-expand-collapse-2026-12-28T01-59-01-730Z.isolation.json
+
+#### sample-1 (2265415003154–2265415804104 µs)
+
+- V8 profile PID 273219, sampled TID 273219, profile 0x1: n=6093, sample-weight estimate=unavailable ms.
+  - self  (http://localhost:5173/src/composables/forest/useTreeLayout.ts): n=893, sample-weight estimate=117.38853602494667 ms.
+  - self (program) (): n=803, sample-weight estimate=105.55766453307075 ms.
+  - self (idle) (): n=751, sample-weight estimate=98.72204989332022 ms.
+  - self getBoundingClientRect (): n=427, sample-weight estimate=56.13091252256689 ms.
+  - self ownKeys (http://localhost:5173/node_modules/.vite/deps/reactivity.esm-bundler-XrkCbMrH.js?v=3ce52acf): n=176, sample-weight estimate=23.13592647300181 ms.
+  - self  (http://localhost:5173/node_modules/.vite/deps/reactivity.esm-bundler-XrkCbMrH.js?v=3ce52acf): n=175, sample-weight estimate=23.004472345314298 ms.
+  - self mark (): n=89, sample-weight estimate=11.699417364188415 ms.
+  - self mark (): n=89, sample-weight estimate=11.699417364188415 ms.
+- GC collector MinorGC PID 273219: n=2, duration median/p90=1.666/2.379 ms.
+- V8 GC phase V8.GC_HEAP_DUMP_STATISTICS PID 273219: n=2, median/p90=0.002/0.003 ms (do not sum nested phases).
+- V8 GC phase V8.GC_HEAP_ENSURE_SWEEPING_COMPLETED PID 273219: n=1, median/p90=0.167/0.167 ms (do not sum nested phases).
+- V8 GC phase V8.GC_HEAP_EPILOGUE PID 273219: n=2, median/p90=0.005/0.005 ms (do not sum nested phases).
+- V8 GC phase V8.GC_HEAP_EPILOGUE_SAFEPOINT PID 273219: n=2, median/p90=0.005/0.006 ms (do not sum nested phases).
+- V8 GC phase V8.GC_HEAP_EXTERNAL_EPILOGUE PID 273219: n=2, median/p90=0.008/0.009 ms (do not sum nested phases).
+- V8 GC phase V8.GC_HEAP_EXTERNAL_PROLOGUE PID 273219: n=2, median/p90=0.004/0.004 ms (do not sum nested phases).
+- V8 GC phase V8.GC_HEAP_PROLOGUE PID 273219: n=2, median/p90=0.002/0.002 ms (do not sum nested phases).
+- V8 GC phase V8.GC_HEAP_PROLOGUE_SAFEPOINT PID 273219: n=2, median/p90=0.002/0.003 ms (do not sum nested phases).
+- V8 GC phase V8.GC_MC_COMPLETE_SWEEPING PID 273219: n=1, median/p90=0.007/0.007 ms (do not sum nested phases).
+- V8 GC phase V8.GC_MC_COMPLETE_SWEEP_ARRAY_BUFFERS PID 273219: n=1, median/p90=0.007/0.007 ms (do not sum nested phases).
+- V8 GC phase V8.GC_MC_SWEEP PID 273219: n=1, median/p90=0.002/0.002 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER PID 273219: n=2, median/p90=1.348/2.203 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_BACKGROUND_SCAVENGE_PARALLEL PID 273219: n=9, median/p90=0.465/1.21 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_BACKGROUND_TRACED_HANDLES_COMPUTE_WEAKNESS_PARALLEL PID 273219: n=2, median/p90=0.022/0.109 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_BACKGROUND_TRACED_HANDLES_RESET_PARALLEL PID 273219: n=4, median/p90=0.111/0.142 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_FREE_REMEMBERED_SET PID 273219: n=2, median/p90=0.032/0.065 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_RESIZE_NEW_SPACE PID 273219: n=2, median/p90=0.003/0.004 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_SCAVENGE PID 273219: n=2, median/p90=1.324/2.176 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_SCAVENGE_COLLECT_OLD_TO_NEW_PAGES PID 273219: n=2, median/p90=0.019/0.021 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_SCAVENGE_FINALIZE PID 273219: n=2, median/p90=0.011/0.058 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_SCAVENGE_PARALLEL PID 273219: n=3, median/p90=0.511/0.864 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_SCAVENGE_PARALLEL_PHASE PID 273219: n=2, median/p90=0.765/1.257 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_SCAVENGE_RESTORE_AND_QUARANTINE_PINNED PID 273219: n=2, median/p90=0.014/0.014 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_SCAVENGE_ROOTS PID 273219: n=2, median/p90=0.087/0.171 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_SCAVENGE_WEAK_GLOBAL_HANDLES_IDENTIFY PID 273219: n=2, median/p90=0.181/0.416 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_SCAVENGE_WEAK_GLOBAL_HANDLES_PROCESS PID 273219: n=2, median/p90=0.183/0.186 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_TRACED_HANDLES_COMPUTE_WEAKNESS_PARALLEL PID 273219: n=2, median/p90=0.134/0.159 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_TRACED_HANDLES_RESET_PARALLEL PID 273219: n=2, median/p90=0.146/0.151 ms (do not sum nested phases).
+- V8 GC phase V8.GC_TIME_TO_SAFEPOINT PID 273219: n=2, median/p90=0.002/0.003 ms (do not sum nested phases).
+
+#### sample-2 (2265415804265–2265416603676 µs)
+
+- V8 profile PID 273219, sampled TID 273219, profile 0x1: n=6095, sample-weight estimate=unavailable ms.
+  - self  (http://localhost:5173/src/composables/forest/useTreeLayout.ts): n=832, sample-weight estimate=109.12386415094339 ms.
+  - self (idle) (): n=813, sample-weight estimate=106.63185283018868 ms.
+  - self (program) (): n=789, sample-weight estimate=103.48404905660377 ms.
+  - self getBoundingClientRect (): n=432, sample-weight estimate=56.6604679245283 ms.
+  - self  (http://localhost:5173/node_modules/.vite/deps/reactivity.esm-bundler-XrkCbMrH.js?v=3ce52acf): n=187, sample-weight estimate=24.526637735849057 ms.
+  - self ownKeys (http://localhost:5173/node_modules/.vite/deps/reactivity.esm-bundler-XrkCbMrH.js?v=3ce52acf): n=168, sample-weight estimate=22.03462641509434 ms.
+  - self createReactiveObject (http://localhost:5173/node_modules/.vite/deps/reactivity.esm-bundler-XrkCbMrH.js?v=3ce52acf): n=95, sample-weight estimate=12.460056603773584 ms.
+  - self measure (): n=90, sample-weight estimate=11.804264150943396 ms.
+- GC collector MinorGC PID 273219: n=1, duration median/p90=2.962/2.962 ms.
+- V8 GC phase V8.GC_HEAP_DUMP_STATISTICS PID 273219: n=1, median/p90=0.002/0.002 ms (do not sum nested phases).
+- V8 GC phase V8.GC_HEAP_EPILOGUE PID 273219: n=1, median/p90=0.005/0.005 ms (do not sum nested phases).
+- V8 GC phase V8.GC_HEAP_EPILOGUE_SAFEPOINT PID 273219: n=1, median/p90=0.01/0.01 ms (do not sum nested phases).
+- V8 GC phase V8.GC_HEAP_EXTERNAL_EPILOGUE PID 273219: n=1, median/p90=0.008/0.008 ms (do not sum nested phases).
+- V8 GC phase V8.GC_HEAP_EXTERNAL_PROLOGUE PID 273219: n=1, median/p90=0.004/0.004 ms (do not sum nested phases).
+- V8 GC phase V8.GC_HEAP_PROLOGUE PID 273219: n=1, median/p90=0.002/0.002 ms (do not sum nested phases).
+- V8 GC phase V8.GC_HEAP_PROLOGUE_SAFEPOINT PID 273219: n=1, median/p90=0.002/0.002 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER PID 273219: n=1, median/p90=2.838/2.838 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_BACKGROUND_SCAVENGE_PARALLEL PID 273219: n=3, median/p90=0.656/0.782 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_BACKGROUND_TRACED_HANDLES_RESET_PARALLEL PID 273219: n=2, median/p90=0.099/0.156 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_FREE_REMEMBERED_SET PID 273219: n=1, median/p90=0.056/0.056 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_RESIZE_NEW_SPACE PID 273219: n=1, median/p90=0.003/0.003 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_SCAVENGE PID 273219: n=1, median/p90=2.806/2.806 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_SCAVENGE_COLLECT_OLD_TO_NEW_PAGES PID 273219: n=1, median/p90=0.019/0.019 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_SCAVENGE_FINALIZE PID 273219: n=1, median/p90=0.038/0.038 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_SCAVENGE_PARALLEL PID 273219: n=1, median/p90=1.015/1.015 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_SCAVENGE_PARALLEL_PHASE PID 273219: n=1, median/p90=1.4/1.4 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_SCAVENGE_RESTORE_AND_QUARANTINE_PINNED PID 273219: n=1, median/p90=0.019/0.019 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_SCAVENGE_ROOTS PID 273219: n=1, median/p90=0.173/0.173 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_SCAVENGE_WEAK_GLOBAL_HANDLES_IDENTIFY PID 273219: n=1, median/p90=0.228/0.228 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_SCAVENGE_WEAK_GLOBAL_HANDLES_PROCESS PID 273219: n=1, median/p90=0.899/0.899 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_TRACED_HANDLES_COMPUTE_WEAKNESS_PARALLEL PID 273219: n=1, median/p90=0.208/0.208 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_TRACED_HANDLES_RESET_PARALLEL PID 273219: n=1, median/p90=0.17/0.17 ms (do not sum nested phases).
+- V8 GC phase V8.GC_TIME_TO_SAFEPOINT PID 273219: n=1, median/p90=0.002/0.002 ms (do not sum nested phases).
+
+#### sample-3 (2265416603729–2265417403254 µs)
+
+- V8 profile PID 273219, sampled TID 273219, profile 0x1: n=6142, sample-weight estimate=unavailable ms.
+  - self (idle) (): n=937, sample-weight estimate=121.97247232171932 ms.
+  - self  (http://localhost:5173/src/composables/forest/useTreeLayout.ts): n=845, sample-weight estimate=109.99651986323674 ms.
+  - self (program) (): n=785, sample-weight estimate=102.1861160859655 ms.
+  - self getBoundingClientRect (): n=421, sample-weight estimate=54.80299983718659 ms.
+  - self  (http://localhost:5173/node_modules/.vite/deps/reactivity.esm-bundler-XrkCbMrH.js?v=3ce52acf): n=177, sample-weight estimate=23.04069114295018 ms.
+  - self ownKeys (http://localhost:5173/node_modules/.vite/deps/reactivity.esm-bundler-XrkCbMrH.js?v=3ce52acf): n=170, sample-weight estimate=22.129477368935202 ms.
+  - self createReactiveObject (http://localhost:5173/node_modules/.vite/deps/reactivity.esm-bundler-XrkCbMrH.js?v=3ce52acf): n=93, sample-weight estimate=12.106125854770434 ms.
+  - self mark (): n=91, sample-weight estimate=11.845779062194726 ms.
+- GC collector MinorGC PID 273219: n=1, duration median/p90=2.146/2.146 ms.
+- V8 GC phase V8.GC_HEAP_DUMP_STATISTICS PID 273219: n=1, median/p90=0.002/0.002 ms (do not sum nested phases).
+- V8 GC phase V8.GC_HEAP_EPILOGUE PID 273219: n=1, median/p90=0.005/0.005 ms (do not sum nested phases).
+- V8 GC phase V8.GC_HEAP_EPILOGUE_SAFEPOINT PID 273219: n=1, median/p90=0.005/0.005 ms (do not sum nested phases).
+- V8 GC phase V8.GC_HEAP_EXTERNAL_EPILOGUE PID 273219: n=1, median/p90=0.008/0.008 ms (do not sum nested phases).
+- V8 GC phase V8.GC_HEAP_EXTERNAL_PROLOGUE PID 273219: n=1, median/p90=0.004/0.004 ms (do not sum nested phases).
+- V8 GC phase V8.GC_HEAP_PROLOGUE PID 273219: n=1, median/p90=0.002/0.002 ms (do not sum nested phases).
+- V8 GC phase V8.GC_HEAP_PROLOGUE_SAFEPOINT PID 273219: n=1, median/p90=0.003/0.003 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER PID 273219: n=1, median/p90=2.012/2.012 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_BACKGROUND_SCAVENGE_PARALLEL PID 273219: n=4, median/p90=0.517/0.845 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_BACKGROUND_TRACED_HANDLES_COMPUTE_WEAKNESS_PARALLEL PID 273219: n=1, median/p90=0.246/0.246 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_BACKGROUND_TRACED_HANDLES_RESET_PARALLEL PID 273219: n=2, median/p90=0.139/0.148 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_FREE_REMEMBERED_SET PID 273219: n=1, median/p90=0.044/0.044 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_RESIZE_NEW_SPACE PID 273219: n=1, median/p90=0.004/0.004 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_SCAVENGE PID 273219: n=1, median/p90=1.986/1.986 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_SCAVENGE_COLLECT_OLD_TO_NEW_PAGES PID 273219: n=1, median/p90=0.027/0.027 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_SCAVENGE_FINALIZE PID 273219: n=1, median/p90=0.022/0.022 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_SCAVENGE_PARALLEL PID 273219: n=1, median/p90=1.059/1.059 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_SCAVENGE_PARALLEL_PHASE PID 273219: n=1, median/p90=1.222/1.222 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_SCAVENGE_RESTORE_AND_QUARANTINE_PINNED PID 273219: n=1, median/p90=0.015/0.015 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_SCAVENGE_ROOTS PID 273219: n=1, median/p90=0.141/0.141 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_SCAVENGE_WEAK_GLOBAL_HANDLES_IDENTIFY PID 273219: n=1, median/p90=0.322/0.322 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_SCAVENGE_WEAK_GLOBAL_HANDLES_PROCESS PID 273219: n=1, median/p90=0.188/0.188 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_TRACED_HANDLES_COMPUTE_WEAKNESS_PARALLEL PID 273219: n=1, median/p90=0.294/0.294 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_TRACED_HANDLES_RESET_PARALLEL PID 273219: n=1, median/p90=0.162/0.162 ms (do not sum nested phases).
+- V8 GC phase V8.GC_TIME_TO_SAFEPOINT PID 273219: n=1, median/p90=0.002/0.002 ms (do not sum nested phases).
+
+#### sample-4 (2265417403301–2265418203590 µs)
+
+- V8 profile PID 273219, sampled TID 273219, profile 0x1: n=6154, sample-weight estimate=unavailable ms.
+  - self (idle) (): n=924, sample-weight estimate=120.16038934026649 ms.
+  - self  (http://localhost:5173/src/composables/forest/useTreeLayout.ts): n=834, sample-weight estimate=108.45645531361717 ms.
+  - self (program) (): n=779, sample-weight estimate=101.30405118622035 ms.
+  - self getBoundingClientRect (): n=432, sample-weight estimate=56.17888332791681 ms.
+  - self  (http://localhost:5173/node_modules/.vite/deps/reactivity.esm-bundler-XrkCbMrH.js?v=3ce52acf): n=181, sample-weight estimate=23.537911764705882 ms.
+  - self ownKeys (http://localhost:5173/node_modules/.vite/deps/reactivity.esm-bundler-XrkCbMrH.js?v=3ce52acf): n=172, sample-weight estimate=22.36751836204095 ms.
+  - self mark (): n=95, sample-weight estimate=12.354152583685408 ms.
+  - self measure (): n=91, sample-weight estimate=11.833977738056548 ms.
+- GC collector MinorGC PID 273219: n=1, duration median/p90=2.416/2.416 ms.
+- V8 GC phase V8.GC_HEAP_DUMP_STATISTICS PID 273219: n=1, median/p90=0.002/0.002 ms (do not sum nested phases).
+- V8 GC phase V8.GC_HEAP_EPILOGUE PID 273219: n=1, median/p90=0.004/0.004 ms (do not sum nested phases).
+- V8 GC phase V8.GC_HEAP_EPILOGUE_SAFEPOINT PID 273219: n=1, median/p90=0.005/0.005 ms (do not sum nested phases).
+- V8 GC phase V8.GC_HEAP_EXTERNAL_EPILOGUE PID 273219: n=1, median/p90=0.008/0.008 ms (do not sum nested phases).
+- V8 GC phase V8.GC_HEAP_EXTERNAL_PROLOGUE PID 273219: n=1, median/p90=0.004/0.004 ms (do not sum nested phases).
+- V8 GC phase V8.GC_HEAP_PROLOGUE PID 273219: n=1, median/p90=0.002/0.002 ms (do not sum nested phases).
+- V8 GC phase V8.GC_HEAP_PROLOGUE_SAFEPOINT PID 273219: n=1, median/p90=0.002/0.002 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER PID 273219: n=1, median/p90=2.285/2.285 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_BACKGROUND_SCAVENGE_PARALLEL PID 273219: n=3, median/p90=0.821/0.847 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_BACKGROUND_TRACED_HANDLES_COMPUTE_WEAKNESS_PARALLEL PID 273219: n=1, median/p90=0.238/0.238 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_BACKGROUND_TRACED_HANDLES_RESET_PARALLEL PID 273219: n=2, median/p90=0.149/0.162 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_FREE_REMEMBERED_SET PID 273219: n=1, median/p90=0.041/0.041 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_RESIZE_NEW_SPACE PID 273219: n=1, median/p90=0.004/0.004 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_SCAVENGE PID 273219: n=1, median/p90=2.259/2.259 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_SCAVENGE_COLLECT_OLD_TO_NEW_PAGES PID 273219: n=1, median/p90=0.027/0.027 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_SCAVENGE_FINALIZE PID 273219: n=1, median/p90=0.023/0.023 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_SCAVENGE_PARALLEL PID 273219: n=1, median/p90=1.306/1.306 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_SCAVENGE_PARALLEL_PHASE PID 273219: n=1, median/p90=1.47/1.47 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_SCAVENGE_RESTORE_AND_QUARANTINE_PINNED PID 273219: n=1, median/p90=0.015/0.015 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_SCAVENGE_ROOTS PID 273219: n=1, median/p90=0.142/0.142 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_SCAVENGE_WEAK_GLOBAL_HANDLES_IDENTIFY PID 273219: n=1, median/p90=0.301/0.301 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_SCAVENGE_WEAK_GLOBAL_HANDLES_PROCESS PID 273219: n=1, median/p90=0.207/0.207 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_TRACED_HANDLES_COMPUTE_WEAKNESS_PARALLEL PID 273219: n=1, median/p90=0.282/0.282 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_TRACED_HANDLES_RESET_PARALLEL PID 273219: n=1, median/p90=0.168/0.168 ms (do not sum nested phases).
+- V8 GC phase V8.GC_TIME_TO_SAFEPOINT PID 273219: n=1, median/p90=0.002/0.002 ms (do not sum nested phases).
+
+#### sample-5 (2265418203676–2265419003918 µs)
+
+- V8 profile PID 273219, sampled TID 273219, profile 0x1: n=6100, sample-weight estimate=unavailable ms.
+  - self (idle) (): n=899, sample-weight estimate=117.93730459016393 ms.
+  - self  (http://localhost:5173/src/composables/forest/useTreeLayout.ts): n=859, sample-weight estimate=112.68981606557377 ms.
+  - self (program) (): n=800, sample-weight estimate=104.94977049180328 ms.
+  - self getBoundingClientRect (): n=434, sample-weight estimate=56.935250491803274 ms.
+  - self  (http://localhost:5173/node_modules/.vite/deps/reactivity.esm-bundler-XrkCbMrH.js?v=3ce52acf): n=172, sample-weight estimate=22.564200655737704 ms.
+  - self ownKeys (http://localhost:5173/node_modules/.vite/deps/reactivity.esm-bundler-XrkCbMrH.js?v=3ce52acf): n=167, sample-weight estimate=21.908264590163935 ms.
+  - self mark (): n=92, sample-weight estimate=12.069223606557376 ms.
+  - self measure (): n=89, sample-weight estimate=11.675661967213115 ms.
+- GC collector MinorGC PID 273219: n=1, duration median/p90=2.24/2.24 ms.
+- V8 GC phase V8.GC_HEAP_DUMP_STATISTICS PID 273219: n=1, median/p90=0.002/0.002 ms (do not sum nested phases).
+- V8 GC phase V8.GC_HEAP_EPILOGUE PID 273219: n=1, median/p90=0.005/0.005 ms (do not sum nested phases).
+- V8 GC phase V8.GC_HEAP_EPILOGUE_SAFEPOINT PID 273219: n=1, median/p90=0.005/0.005 ms (do not sum nested phases).
+- V8 GC phase V8.GC_HEAP_EXTERNAL_EPILOGUE PID 273219: n=1, median/p90=0.009/0.009 ms (do not sum nested phases).
+- V8 GC phase V8.GC_HEAP_EXTERNAL_PROLOGUE PID 273219: n=1, median/p90=0.004/0.004 ms (do not sum nested phases).
+- V8 GC phase V8.GC_HEAP_PROLOGUE PID 273219: n=1, median/p90=0.005/0.005 ms (do not sum nested phases).
+- V8 GC phase V8.GC_HEAP_PROLOGUE_SAFEPOINT PID 273219: n=1, median/p90=0.009/0.009 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER PID 273219: n=1, median/p90=2.1/2.1 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_BACKGROUND_SCAVENGE_PARALLEL PID 273219: n=2, median/p90=0.81/1.011 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_BACKGROUND_TRACED_HANDLES_COMPUTE_WEAKNESS_PARALLEL PID 273219: n=1, median/p90=0.231/0.231 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_BACKGROUND_TRACED_HANDLES_RESET_PARALLEL PID 273219: n=1, median/p90=0.176/0.176 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_FREE_REMEMBERED_SET PID 273219: n=1, median/p90=0.04/0.04 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_RESIZE_NEW_SPACE PID 273219: n=1, median/p90=0.003/0.003 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_SCAVENGE PID 273219: n=1, median/p90=2.067/2.067 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_SCAVENGE_COLLECT_OLD_TO_NEW_PAGES PID 273219: n=1, median/p90=0.023/0.023 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_SCAVENGE_FINALIZE PID 273219: n=1, median/p90=0.031/0.031 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_SCAVENGE_PARALLEL PID 273219: n=2, median/p90=0.003/0.835 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_SCAVENGE_PARALLEL_PHASE PID 273219: n=1, median/p90=1.292/1.292 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_SCAVENGE_RESTORE_AND_QUARANTINE_PINNED PID 273219: n=1, median/p90=0.024/0.024 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_SCAVENGE_ROOTS PID 273219: n=1, median/p90=0.173/0.173 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_SCAVENGE_WEAK_GLOBAL_HANDLES_IDENTIFY PID 273219: n=1, median/p90=0.283/0.283 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_SCAVENGE_WEAK_GLOBAL_HANDLES_PROCESS PID 273219: n=1, median/p90=0.232/0.232 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_TRACED_HANDLES_COMPUTE_WEAKNESS_PARALLEL PID 273219: n=1, median/p90=0.264/0.264 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_TRACED_HANDLES_RESET_PARALLEL PID 273219: n=1, median/p90=0.196/0.196 ms (do not sum nested phases).
+- V8 GC phase V8.GC_TIME_TO_SAFEPOINT PID 273219: n=1, median/p90=0.002/0.002 ms (do not sum nested phases).
+
+### chromium 159.0.8154.112 — tree-expand-collapse-2026-12-28T01-59-14-752Z.isolation.json
+
+#### sample-1 (2265428176845–2265428977377 µs)
+
+- V8 profile PID 273404, sampled TID 273404, profile 0x1: n=6228, sample-weight estimate=unavailable ms.
+  - self  (http://localhost:5173/src/composables/forest/useTreeLayout.ts): n=871, sample-weight estimate=111.95622543352601 ms.
+  - self (idle) (): n=842, sample-weight estimate=108.2286358381503 ms.
+  - self (program) (): n=834, sample-weight estimate=107.20033526011561 ms.
+  - self getBoundingClientRect (): n=428, sample-weight estimate=55.01408092485549 ms.
+  - self  (http://localhost:5173/node_modules/.vite/deps/reactivity.esm-bundler-XrkCbMrH.js?v=3ce52acf): n=187, sample-weight estimate=24.036526011560696 ms.
+  - self ownKeys (http://localhost:5173/node_modules/.vite/deps/reactivity.esm-bundler-XrkCbMrH.js?v=3ce52acf): n=178, sample-weight estimate=22.879687861271677 ms.
+  - self mark (): n=93, sample-weight estimate=11.953994219653179 ms.
+  - self mark (): n=91, sample-weight estimate=11.696919075144509 ms.
+- GC collector MinorGC PID 273404: n=2, duration median/p90=2.123/2.156 ms.
+- V8 GC phase V8.GC_HEAP_DUMP_STATISTICS PID 273404: n=2, median/p90=0.002/0.003 ms (do not sum nested phases).
+- V8 GC phase V8.GC_HEAP_ENSURE_SWEEPING_COMPLETED PID 273404: n=1, median/p90=0.164/0.164 ms (do not sum nested phases).
+- V8 GC phase V8.GC_HEAP_EPILOGUE PID 273404: n=2, median/p90=0.004/0.005 ms (do not sum nested phases).
+- V8 GC phase V8.GC_HEAP_EPILOGUE_SAFEPOINT PID 273404: n=2, median/p90=0.005/0.005 ms (do not sum nested phases).
+- V8 GC phase V8.GC_HEAP_EXTERNAL_EPILOGUE PID 273404: n=2, median/p90=0.008/0.008 ms (do not sum nested phases).
+- V8 GC phase V8.GC_HEAP_EXTERNAL_PROLOGUE PID 273404: n=2, median/p90=0.003/0.004 ms (do not sum nested phases).
+- V8 GC phase V8.GC_HEAP_PROLOGUE PID 273404: n=2, median/p90=0.002/0.002 ms (do not sum nested phases).
+- V8 GC phase V8.GC_HEAP_PROLOGUE_SAFEPOINT PID 273404: n=2, median/p90=0.003/0.004 ms (do not sum nested phases).
+- V8 GC phase V8.GC_MC_COMPLETE_SWEEPING PID 273404: n=1, median/p90=0.015/0.015 ms (do not sum nested phases).
+- V8 GC phase V8.GC_MC_COMPLETE_SWEEP_ARRAY_BUFFERS PID 273404: n=1, median/p90=0.007/0.007 ms (do not sum nested phases).
+- V8 GC phase V8.GC_MC_SWEEP PID 273404: n=1, median/p90=0.003/0.003 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER PID 273404: n=2, median/p90=1.807/2.011 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_BACKGROUND_SCAVENGE_PARALLEL PID 273404: n=9, median/p90=0.274/1.305 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_BACKGROUND_TRACED_HANDLES_COMPUTE_WEAKNESS_PARALLEL PID 273404: n=3, median/p90=0.077/0.086 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_BACKGROUND_TRACED_HANDLES_RESET_PARALLEL PID 273404: n=4, median/p90=0.153/0.163 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_FREE_REMEMBERED_SET PID 273404: n=2, median/p90=0.033/0.06 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_RESIZE_NEW_SPACE PID 273404: n=2, median/p90=0.003/0.004 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_SCAVENGE PID 273404: n=2, median/p90=1.783/1.982 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_SCAVENGE_COLLECT_OLD_TO_NEW_PAGES PID 273404: n=2, median/p90=0.018/0.019 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_SCAVENGE_FINALIZE PID 273404: n=2, median/p90=0.043/0.049 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_SCAVENGE_PARALLEL PID 273404: n=3, median/p90=0.285/0.378 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_SCAVENGE_PARALLEL_PHASE PID 273404: n=2, median/p90=0.916/1.357 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_SCAVENGE_RESTORE_AND_QUARANTINE_PINNED PID 273404: n=2, median/p90=0.014/0.016 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_SCAVENGE_ROOTS PID 273404: n=2, median/p90=0.091/0.166 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_SCAVENGE_WEAK_GLOBAL_HANDLES_IDENTIFY PID 273404: n=2, median/p90=0.118/0.152 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_SCAVENGE_WEAK_GLOBAL_HANDLES_PROCESS PID 273404: n=2, median/p90=0.223/0.467 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_TRACED_HANDLES_COMPUTE_WEAKNESS_PARALLEL PID 273404: n=2, median/p90=0.095/0.113 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_TRACED_HANDLES_RESET_PARALLEL PID 273404: n=2, median/p90=0.185/0.445 ms (do not sum nested phases).
+- V8 GC phase V8.GC_TIME_TO_SAFEPOINT PID 273404: n=2, median/p90=0.002/0.002 ms (do not sum nested phases).
+
+#### sample-2 (2265428977508–2265429777377 µs)
+
+- V8 profile PID 273404, sampled TID 273404, profile 0x1: n=6134, sample-weight estimate=unavailable ms.
+  - self  (http://localhost:5173/src/composables/forest/useTreeLayout.ts): n=881, sample-weight estimate=114.88173932181284 ms.
+  - self (program) (): n=825, sample-weight estimate=107.57938131724812 ms.
+  - self (idle) (): n=818, sample-weight estimate=106.66658656667754 ms.
+  - self getBoundingClientRect (): n=416, sample-weight estimate=54.24608803390936 ms.
+  - self  (http://localhost:5173/node_modules/.vite/deps/reactivity.esm-bundler-XrkCbMrH.js?v=3ce52acf): n=200, sample-weight estimate=26.079850016302576 ms.
+  - self ownKeys (http://localhost:5173/node_modules/.vite/deps/reactivity.esm-bundler-XrkCbMrH.js?v=3ce52acf): n=161, sample-weight estimate=20.994279263123573 ms.
+  - self mark (): n=90, sample-weight estimate=11.735932507336159 ms.
+  - self mark (): n=89, sample-weight estimate=11.605533257254645 ms.
+- GC collector MinorGC PID 273404: n=1, duration median/p90=3.311/3.311 ms.
+- V8 GC phase V8.GC_HEAP_DUMP_STATISTICS PID 273404: n=1, median/p90=0.002/0.002 ms (do not sum nested phases).
+- V8 GC phase V8.GC_HEAP_EPILOGUE PID 273404: n=1, median/p90=0.006/0.006 ms (do not sum nested phases).
+- V8 GC phase V8.GC_HEAP_EPILOGUE_SAFEPOINT PID 273404: n=1, median/p90=0.006/0.006 ms (do not sum nested phases).
+- V8 GC phase V8.GC_HEAP_EXTERNAL_EPILOGUE PID 273404: n=1, median/p90=0.01/0.01 ms (do not sum nested phases).
+- V8 GC phase V8.GC_HEAP_EXTERNAL_PROLOGUE PID 273404: n=1, median/p90=0.004/0.004 ms (do not sum nested phases).
+- V8 GC phase V8.GC_HEAP_PROLOGUE PID 273404: n=1, median/p90=0.002/0.002 ms (do not sum nested phases).
+- V8 GC phase V8.GC_HEAP_PROLOGUE_SAFEPOINT PID 273404: n=1, median/p90=0.002/0.002 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER PID 273404: n=1, median/p90=3.164/3.164 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_BACKGROUND_SCAVENGE_PARALLEL PID 273404: n=4, median/p90=1.445/1.549 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_BACKGROUND_TRACED_HANDLES_COMPUTE_WEAKNESS_PARALLEL PID 273404: n=2, median/p90=0.078/0.08 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_BACKGROUND_TRACED_HANDLES_RESET_PARALLEL PID 273404: n=2, median/p90=0.138/0.138 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_FREE_REMEMBERED_SET PID 273404: n=1, median/p90=0.059/0.059 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_RESIZE_NEW_SPACE PID 273404: n=1, median/p90=0.003/0.003 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_SCAVENGE PID 273404: n=1, median/p90=3.136/3.136 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_SCAVENGE_COLLECT_OLD_TO_NEW_PAGES PID 273404: n=1, median/p90=0.019/0.019 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_SCAVENGE_FINALIZE PID 273404: n=1, median/p90=0.051/0.051 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_SCAVENGE_PARALLEL PID 273404: n=1, median/p90=1.347/1.347 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_SCAVENGE_PARALLEL_PHASE PID 273404: n=1, median/p90=1.605/1.605 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_SCAVENGE_RESTORE_AND_QUARANTINE_PINNED PID 273404: n=1, median/p90=0.021/0.021 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_SCAVENGE_ROOTS PID 273404: n=1, median/p90=0.23/0.23 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_SCAVENGE_WEAK_GLOBAL_HANDLES_IDENTIFY PID 273404: n=1, median/p90=0.863/0.863 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_SCAVENGE_WEAK_GLOBAL_HANDLES_PROCESS PID 273404: n=1, median/p90=0.357/0.357 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_TRACED_HANDLES_COMPUTE_WEAKNESS_PARALLEL PID 273404: n=1, median/p90=0.095/0.095 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_TRACED_HANDLES_RESET_PARALLEL PID 273404: n=1, median/p90=0.155/0.155 ms (do not sum nested phases).
+- V8 GC phase V8.GC_TIME_TO_SAFEPOINT PID 273404: n=1, median/p90=0.002/0.002 ms (do not sum nested phases).
+
+#### sample-3 (2265429777429–2265430576849 µs)
+
+- V8 profile PID 273404, sampled TID 273404, profile 0x1: n=6091, sample-weight estimate=unavailable ms.
+  - self  (http://localhost:5173/src/composables/forest/useTreeLayout.ts): n=879, sample-weight estimate=115.36532260712526 ms.
+  - self (idle) (): n=841, sample-weight estimate=110.37797077655557 ms.
+  - self (program) (): n=808, sample-weight estimate=106.04684945000821 ms.
+  - self getBoundingClientRect (): n=398, sample-weight estimate=52.23594812017731 ms.
+  - self  (http://localhost:5173/node_modules/.vite/deps/reactivity.esm-bundler-XrkCbMrH.js?v=3ce52acf): n=198, sample-weight estimate=25.98672795928419 ms.
+  - self ownKeys (http://localhost:5173/node_modules/.vite/deps/reactivity.esm-bundler-XrkCbMrH.js?v=3ce52acf): n=171, sample-weight estimate=22.44308323756362 ms.
+  - self mark (): n=92, sample-weight estimate=12.074641274010837 ms.
+  - self mark (): n=90, sample-weight estimate=11.812149072401905 ms.
+- GC collector MinorGC PID 273404: n=1, duration median/p90=2.079/2.079 ms.
+- V8 GC phase V8.GC_HEAP_DUMP_STATISTICS PID 273404: n=1, median/p90=0.002/0.002 ms (do not sum nested phases).
+- V8 GC phase V8.GC_HEAP_EPILOGUE PID 273404: n=1, median/p90=0.005/0.005 ms (do not sum nested phases).
+- V8 GC phase V8.GC_HEAP_EPILOGUE_SAFEPOINT PID 273404: n=1, median/p90=0.005/0.005 ms (do not sum nested phases).
+- V8 GC phase V8.GC_HEAP_EXTERNAL_EPILOGUE PID 273404: n=1, median/p90=0.009/0.009 ms (do not sum nested phases).
+- V8 GC phase V8.GC_HEAP_EXTERNAL_PROLOGUE PID 273404: n=1, median/p90=0.004/0.004 ms (do not sum nested phases).
+- V8 GC phase V8.GC_HEAP_PROLOGUE PID 273404: n=1, median/p90=0.002/0.002 ms (do not sum nested phases).
+- V8 GC phase V8.GC_HEAP_PROLOGUE_SAFEPOINT PID 273404: n=1, median/p90=0.002/0.002 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER PID 273404: n=1, median/p90=1.936/1.936 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_BACKGROUND_SCAVENGE_PARALLEL PID 273404: n=3, median/p90=0.721/0.879 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_BACKGROUND_TRACED_HANDLES_RESET_PARALLEL PID 273404: n=2, median/p90=0.141/0.161 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_FREE_REMEMBERED_SET PID 273404: n=1, median/p90=0.043/0.043 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_RESIZE_NEW_SPACE PID 273404: n=1, median/p90=0.003/0.003 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_SCAVENGE PID 273404: n=1, median/p90=1.912/1.912 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_SCAVENGE_COLLECT_OLD_TO_NEW_PAGES PID 273404: n=1, median/p90=0.019/0.019 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_SCAVENGE_FINALIZE PID 273404: n=1, median/p90=0.018/0.018 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_SCAVENGE_PARALLEL PID 273404: n=1, median/p90=1.004/1.004 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_SCAVENGE_PARALLEL_PHASE PID 273404: n=1, median/p90=1.198/1.198 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_SCAVENGE_RESTORE_AND_QUARANTINE_PINNED PID 273404: n=1, median/p90=0.016/0.016 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_SCAVENGE_ROOTS PID 273404: n=1, median/p90=0.149/0.149 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_SCAVENGE_WEAK_GLOBAL_HANDLES_IDENTIFY PID 273404: n=1, median/p90=0.23/0.23 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_SCAVENGE_WEAK_GLOBAL_HANDLES_PROCESS PID 273404: n=1, median/p90=0.213/0.213 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_TRACED_HANDLES_COMPUTE_WEAKNESS_PARALLEL PID 273404: n=1, median/p90=0.208/0.208 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_TRACED_HANDLES_RESET_PARALLEL PID 273404: n=1, median/p90=0.169/0.169 ms (do not sum nested phases).
+- V8 GC phase V8.GC_TIME_TO_SAFEPOINT PID 273404: n=1, median/p90=0.002/0.002 ms (do not sum nested phases).
+
+#### sample-4 (2265430576899–2265431379367 µs)
+
+- V8 profile PID 273404, sampled TID 273404, profile 0x1: n=6090, sample-weight estimate=unavailable ms.
+  - self (idle) (): n=869, sample-weight estimate=114.50651756978654 ms.
+  - self  (http://localhost:5173/src/composables/forest/useTreeLayout.ts): n=832, sample-weight estimate=109.63109622331692 ms.
+  - self (program) (): n=815, sample-weight estimate=107.39103776683086 ms.
+  - self getBoundingClientRect (): n=423, sample-weight estimate=55.737925123152706 ms.
+  - self  (http://localhost:5173/node_modules/.vite/deps/reactivity.esm-bundler-XrkCbMrH.js?v=3ce52acf): n=181, sample-weight estimate=23.850034154351395 ms.
+  - self ownKeys (http://localhost:5173/node_modules/.vite/deps/reactivity.esm-bundler-XrkCbMrH.js?v=3ce52acf): n=168, sample-weight estimate=22.137048275862067 ms.
+  - self mark (): n=92, sample-weight estimate=12.122669293924465 ms.
+  - self mark (): n=88, sample-weight estimate=11.59559671592775 ms.
+- GC collector MinorGC PID 273404: n=1, duration median/p90=2.183/2.183 ms.
+- V8 GC phase V8.GC_HEAP_DUMP_STATISTICS PID 273404: n=1, median/p90=0.002/0.002 ms (do not sum nested phases).
+- V8 GC phase V8.GC_HEAP_EPILOGUE PID 273404: n=1, median/p90=0.011/0.011 ms (do not sum nested phases).
+- V8 GC phase V8.GC_HEAP_EPILOGUE_SAFEPOINT PID 273404: n=1, median/p90=0.006/0.006 ms (do not sum nested phases).
+- V8 GC phase V8.GC_HEAP_EXTERNAL_EPILOGUE PID 273404: n=1, median/p90=0.009/0.009 ms (do not sum nested phases).
+- V8 GC phase V8.GC_HEAP_EXTERNAL_PROLOGUE PID 273404: n=1, median/p90=0.004/0.004 ms (do not sum nested phases).
+- V8 GC phase V8.GC_HEAP_PROLOGUE PID 273404: n=1, median/p90=0.002/0.002 ms (do not sum nested phases).
+- V8 GC phase V8.GC_HEAP_PROLOGUE_SAFEPOINT PID 273404: n=1, median/p90=0.002/0.002 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER PID 273404: n=1, median/p90=2.024/2.024 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_BACKGROUND_SCAVENGE_PARALLEL PID 273404: n=2, median/p90=0.683/1.036 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_BACKGROUND_TRACED_HANDLES_COMPUTE_WEAKNESS_PARALLEL PID 273404: n=1, median/p90=0.119/0.119 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_BACKGROUND_TRACED_HANDLES_RESET_PARALLEL PID 273404: n=2, median/p90=0.04/0.382 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_FREE_REMEMBERED_SET PID 273404: n=1, median/p90=0.049/0.049 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_RESIZE_NEW_SPACE PID 273404: n=1, median/p90=0.003/0.003 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_SCAVENGE PID 273404: n=1, median/p90=1.997/1.997 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_SCAVENGE_COLLECT_OLD_TO_NEW_PAGES PID 273404: n=1, median/p90=0.026/0.026 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_SCAVENGE_FINALIZE PID 273404: n=1, median/p90=0.024/0.024 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_SCAVENGE_PARALLEL PID 273404: n=2, median/p90=0.026/0.841 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_SCAVENGE_PARALLEL_PHASE PID 273404: n=1, median/p90=1.078/1.078 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_SCAVENGE_RESTORE_AND_QUARANTINE_PINNED PID 273404: n=1, median/p90=0.016/0.016 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_SCAVENGE_ROOTS PID 273404: n=1, median/p90=0.179/0.179 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_SCAVENGE_WEAK_GLOBAL_HANDLES_IDENTIFY PID 273404: n=1, median/p90=0.167/0.167 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_SCAVENGE_WEAK_GLOBAL_HANDLES_PROCESS PID 273404: n=1, median/p90=0.443/0.443 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_TRACED_HANDLES_COMPUTE_WEAKNESS_PARALLEL PID 273404: n=1, median/p90=0.132/0.132 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_TRACED_HANDLES_RESET_PARALLEL PID 273404: n=1, median/p90=0.267/0.267 ms (do not sum nested phases).
+- V8 GC phase V8.GC_TIME_TO_SAFEPOINT PID 273404: n=1, median/p90=0.002/0.002 ms (do not sum nested phases).
+
+#### sample-5 (2265431379443–2265432178009 µs)
+
+- V8 profile PID 273404, sampled TID 273404, profile 0x1: n=6046, sample-weight estimate=unavailable ms.
+  - self  (http://localhost:5173/src/composables/forest/useTreeLayout.ts): n=869, sample-weight estimate=114.7790033079722 ms.
+  - self (idle) (): n=856, sample-weight estimate=113.0619411180946 ms.
+  - self (program) (): n=818, sample-weight estimate=108.04283625537545 ms.
+  - self getBoundingClientRect (): n=384, sample-weight estimate=50.71937545484617 ms.
+  - self  (http://localhost:5173/node_modules/.vite/deps/reactivity.esm-bundler-XrkCbMrH.js?v=3ce52acf): n=204, sample-weight estimate=26.944668210387032 ms.
+  - self ownKeys (http://localhost:5173/node_modules/.vite/deps/reactivity.esm-bundler-XrkCbMrH.js?v=3ce52acf): n=171, sample-weight estimate=22.585971882236187 ms.
+  - self createReactiveObject (http://localhost:5173/node_modules/.vite/deps/reactivity.esm-bundler-XrkCbMrH.js?v=3ce52acf): n=101, sample-weight estimate=13.340252398279853 ms.
+  - self  (http://localhost:5173/src/components/tree/TreeWidget.vue): n=96, sample-weight estimate=12.679843863711543 ms.
+- GC collector MinorGC PID 273404: n=1, duration median/p90=2.67/2.67 ms.
+- V8 GC phase V8.GC_HEAP_DUMP_STATISTICS PID 273404: n=1, median/p90=0.002/0.002 ms (do not sum nested phases).
+- V8 GC phase V8.GC_HEAP_EPILOGUE PID 273404: n=1, median/p90=0.005/0.005 ms (do not sum nested phases).
+- V8 GC phase V8.GC_HEAP_EPILOGUE_SAFEPOINT PID 273404: n=1, median/p90=0.005/0.005 ms (do not sum nested phases).
+- V8 GC phase V8.GC_HEAP_EXTERNAL_EPILOGUE PID 273404: n=1, median/p90=0.008/0.008 ms (do not sum nested phases).
+- V8 GC phase V8.GC_HEAP_EXTERNAL_PROLOGUE PID 273404: n=1, median/p90=0.004/0.004 ms (do not sum nested phases).
+- V8 GC phase V8.GC_HEAP_PROLOGUE PID 273404: n=1, median/p90=0.002/0.002 ms (do not sum nested phases).
+- V8 GC phase V8.GC_HEAP_PROLOGUE_SAFEPOINT PID 273404: n=1, median/p90=0.003/0.003 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER PID 273404: n=1, median/p90=2.51/2.51 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_BACKGROUND_SCAVENGE_PARALLEL PID 273404: n=4, median/p90=0.393/0.991 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_BACKGROUND_TRACED_HANDLES_COMPUTE_WEAKNESS_PARALLEL PID 273404: n=1, median/p90=0.149/0.149 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_BACKGROUND_TRACED_HANDLES_RESET_PARALLEL PID 273404: n=1, median/p90=0.226/0.226 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_FREE_REMEMBERED_SET PID 273404: n=1, median/p90=0.061/0.061 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_RESIZE_NEW_SPACE PID 273404: n=1, median/p90=0.004/0.004 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_SCAVENGE PID 273404: n=1, median/p90=2.483/2.483 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_SCAVENGE_COLLECT_OLD_TO_NEW_PAGES PID 273404: n=1, median/p90=0.022/0.022 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_SCAVENGE_FINALIZE PID 273404: n=1, median/p90=0.034/0.034 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_SCAVENGE_PARALLEL PID 273404: n=1, median/p90=1.071/1.071 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_SCAVENGE_PARALLEL_PHASE PID 273404: n=1, median/p90=1.423/1.423 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_SCAVENGE_RESTORE_AND_QUARANTINE_PINNED PID 273404: n=1, median/p90=0.016/0.016 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_SCAVENGE_ROOTS PID 273404: n=1, median/p90=0.331/0.331 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_SCAVENGE_WEAK_GLOBAL_HANDLES_IDENTIFY PID 273404: n=1, median/p90=0.332/0.332 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_SCAVENGE_WEAK_GLOBAL_HANDLES_PROCESS PID 273404: n=1, median/p90=0.408/0.408 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_TRACED_HANDLES_COMPUTE_WEAKNESS_PARALLEL PID 273404: n=1, median/p90=0.297/0.297 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_TRACED_HANDLES_RESET_PARALLEL PID 273404: n=1, median/p90=0.236/0.236 ms (do not sum nested phases).
+- V8 GC phase V8.GC_TIME_TO_SAFEPOINT PID 273404: n=1, median/p90=0.002/0.002 ms (do not sum nested phases).
+
 ### firefox 162.0.1 — tree-expand-collapse-2026-12-28T01-59-27-984Z-273463.isolation.json
 
 #### sample-1 (7395.88824871875–8209.03602771875 ms)
@@ -1288,6 +1868,198 @@ The elapsed time is measured from the fixed navigation command until the post-fl
   - GC marker GCMinor [GC / CC, phase=interval-contained]: n=1.
 - Utility Process / GeckoMain (PID 273904, TID 273904): n=808, sample-interval estimate=808 ms.
   - self 0x7efd0aca4252: n=808, sample-interval estimate=808 ms.
+
+### chromium 159.0.8154.112 — tree-expand-collapse-2026-12-28T01-59-56-859Z.isolation.json
+
+#### sample-1 (2265470085986–2265470886053 µs)
+
+- V8 profile PID 274072, sampled TID 274072, profile 0x1: n=6122, sample-weight estimate=unavailable ms.
+  - self  (http://localhost:5173/src/composables/forest/useTreeLayout.ts): n=870, sample-weight estimate=113.6978585429598 ms.
+  - self (program) (): n=798, sample-weight estimate=104.28838059457692 ms.
+  - self (idle) (): n=753, sample-weight estimate=98.40745687683763 ms.
+  - self getBoundingClientRect (): n=397, sample-weight estimate=51.88281590983338 ms.
+  - self ownKeys (http://localhost:5173/node_modules/.vite/deps/reactivity.esm-bundler-XrkCbMrH.js?v=3ce52acf): n=176, sample-weight estimate=23.00094609604704 ms.
+  - self  (http://localhost:5173/node_modules/.vite/deps/reactivity.esm-bundler-XrkCbMrH.js?v=3ce52acf): n=166, sample-weight estimate=21.69407415877164 ms.
+  - self createReactiveObject (http://localhost:5173/node_modules/.vite/deps/reactivity.esm-bundler-XrkCbMrH.js?v=3ce52acf): n=93, sample-weight estimate=12.15390901666122 ms.
+  - self mark (): n=91, sample-weight estimate=11.892534629206141 ms.
+- GC collector MinorGC PID 274072: n=2, duration median/p90=1.941/2.234 ms.
+- V8 GC phase V8.GC_HEAP_DUMP_STATISTICS PID 274072: n=2, median/p90=0.003/0.003 ms (do not sum nested phases).
+- V8 GC phase V8.GC_HEAP_ENSURE_SWEEPING_COMPLETED PID 274072: n=1, median/p90=0.166/0.166 ms (do not sum nested phases).
+- V8 GC phase V8.GC_HEAP_EPILOGUE PID 274072: n=2, median/p90=0.004/0.004 ms (do not sum nested phases).
+- V8 GC phase V8.GC_HEAP_EPILOGUE_SAFEPOINT PID 274072: n=2, median/p90=0.004/0.004 ms (do not sum nested phases).
+- V8 GC phase V8.GC_HEAP_EXTERNAL_EPILOGUE PID 274072: n=2, median/p90=0.009/0.009 ms (do not sum nested phases).
+- V8 GC phase V8.GC_HEAP_EXTERNAL_PROLOGUE PID 274072: n=2, median/p90=0.003/0.004 ms (do not sum nested phases).
+- V8 GC phase V8.GC_HEAP_PROLOGUE PID 274072: n=2, median/p90=0.002/0.002 ms (do not sum nested phases).
+- V8 GC phase V8.GC_HEAP_PROLOGUE_SAFEPOINT PID 274072: n=2, median/p90=0.002/0.002 ms (do not sum nested phases).
+- V8 GC phase V8.GC_MC_COMPLETE_SWEEPING PID 274072: n=1, median/p90=0.007/0.007 ms (do not sum nested phases).
+- V8 GC phase V8.GC_MC_COMPLETE_SWEEP_ARRAY_BUFFERS PID 274072: n=1, median/p90=0.008/0.008 ms (do not sum nested phases).
+- V8 GC phase V8.GC_MC_SWEEP PID 274072: n=1, median/p90=0.003/0.003 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER PID 274072: n=2, median/p90=1.581/2.095 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_BACKGROUND_SCAVENGE_PARALLEL PID 274072: n=7, median/p90=0.102/1.405 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_BACKGROUND_TRACED_HANDLES_COMPUTE_WEAKNESS_PARALLEL PID 274072: n=1, median/p90=0.108/0.108 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_BACKGROUND_TRACED_HANDLES_RESET_PARALLEL PID 274072: n=3, median/p90=0.125/0.157 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_FREE_REMEMBERED_SET PID 274072: n=2, median/p90=0.037/0.064 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_RESIZE_NEW_SPACE PID 274072: n=2, median/p90=0.003/0.003 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_SCAVENGE PID 274072: n=2, median/p90=1.555/2.07 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_SCAVENGE_COLLECT_OLD_TO_NEW_PAGES PID 274072: n=2, median/p90=0.018/0.019 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_SCAVENGE_FINALIZE PID 274072: n=2, median/p90=0.014/0.038 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_SCAVENGE_PARALLEL PID 274072: n=2, median/p90=0.678/1.243 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_SCAVENGE_PARALLEL_PHASE PID 274072: n=2, median/p90=0.973/1.449 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_SCAVENGE_RESTORE_AND_QUARANTINE_PINNED PID 274072: n=2, median/p90=0.013/0.014 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_SCAVENGE_ROOTS PID 274072: n=2, median/p90=0.084/0.169 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_SCAVENGE_WEAK_GLOBAL_HANDLES_IDENTIFY PID 274072: n=2, median/p90=0.176/0.181 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_SCAVENGE_WEAK_GLOBAL_HANDLES_PROCESS PID 274072: n=2, median/p90=0.161/0.206 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_TRACED_HANDLES_COMPUTE_WEAKNESS_PARALLEL PID 274072: n=2, median/p90=0.13/0.162 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_TRACED_HANDLES_RESET_PARALLEL PID 274072: n=2, median/p90=0.137/0.181 ms (do not sum nested phases).
+- V8 GC phase V8.GC_TIME_TO_SAFEPOINT PID 274072: n=2, median/p90=0.003/0.003 ms (do not sum nested phases).
+
+#### sample-2 (2265470886192–2265471686501 µs)
+
+- V8 profile PID 274072, sampled TID 274072, profile 0x1: n=6003, sample-weight estimate=unavailable ms.
+  - self  (http://localhost:5173/src/composables/forest/useTreeLayout.ts): n=853, sample-weight estimate=113.72040263201733 ms.
+  - self (program) (): n=769, sample-weight estimate=102.52167599533567 ms.
+  - self (idle) (): n=760, sample-weight estimate=101.32181242711978 ms.
+  - self getBoundingClientRect (): n=409, sample-weight estimate=54.527133266699984 ms.
+  - self  (http://localhost:5173/node_modules/.vite/deps/reactivity.esm-bundler-XrkCbMrH.js?v=3ce52acf): n=177, sample-weight estimate=23.59731684157921 ms.
+  - self ownKeys (http://localhost:5173/node_modules/.vite/deps/reactivity.esm-bundler-XrkCbMrH.js?v=3ce52acf): n=166, sample-weight estimate=22.1308169248709 ms.
+  - self measure (): n=93, sample-weight estimate=12.398590204897552 ms.
+  - self mark (): n=90, sample-weight estimate=11.998635682158922 ms.
+- GC collector MinorGC PID 274072: n=1, duration median/p90=2.698/2.698 ms.
+- V8 GC phase V8.GC_HEAP_DUMP_STATISTICS PID 274072: n=1, median/p90=0.003/0.003 ms (do not sum nested phases).
+- V8 GC phase V8.GC_HEAP_EPILOGUE PID 274072: n=1, median/p90=0.005/0.005 ms (do not sum nested phases).
+- V8 GC phase V8.GC_HEAP_EPILOGUE_SAFEPOINT PID 274072: n=1, median/p90=0.005/0.005 ms (do not sum nested phases).
+- V8 GC phase V8.GC_HEAP_EXTERNAL_EPILOGUE PID 274072: n=1, median/p90=0.008/0.008 ms (do not sum nested phases).
+- V8 GC phase V8.GC_HEAP_EXTERNAL_PROLOGUE PID 274072: n=1, median/p90=0.004/0.004 ms (do not sum nested phases).
+- V8 GC phase V8.GC_HEAP_PROLOGUE PID 274072: n=1, median/p90=0.003/0.003 ms (do not sum nested phases).
+- V8 GC phase V8.GC_HEAP_PROLOGUE_SAFEPOINT PID 274072: n=1, median/p90=0.002/0.002 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER PID 274072: n=1, median/p90=2.569/2.569 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_BACKGROUND_SCAVENGE_PARALLEL PID 274072: n=3, median/p90=0.731/1.177 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_BACKGROUND_TRACED_HANDLES_RESET_PARALLEL PID 274072: n=2, median/p90=0.117/0.155 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_FREE_REMEMBERED_SET PID 274072: n=1, median/p90=0.045/0.045 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_RESIZE_NEW_SPACE PID 274072: n=1, median/p90=0.009/0.009 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_SCAVENGE PID 274072: n=1, median/p90=2.542/2.542 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_SCAVENGE_COLLECT_OLD_TO_NEW_PAGES PID 274072: n=1, median/p90=0.019/0.019 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_SCAVENGE_FINALIZE PID 274072: n=1, median/p90=0.018/0.018 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_SCAVENGE_PARALLEL PID 274072: n=2, median/p90=0.003/1.392 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_SCAVENGE_PARALLEL_PHASE PID 274072: n=1, median/p90=1.653/1.653 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_SCAVENGE_RESTORE_AND_QUARANTINE_PINNED PID 274072: n=1, median/p90=0.015/0.015 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_SCAVENGE_ROOTS PID 274072: n=1, median/p90=0.196/0.196 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_SCAVENGE_WEAK_GLOBAL_HANDLES_IDENTIFY PID 274072: n=1, median/p90=0.219/0.219 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_SCAVENGE_WEAK_GLOBAL_HANDLES_PROCESS PID 274072: n=1, median/p90=0.412/0.412 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_TRACED_HANDLES_COMPUTE_WEAKNESS_PARALLEL PID 274072: n=1, median/p90=0.198/0.198 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_TRACED_HANDLES_RESET_PARALLEL PID 274072: n=1, median/p90=0.17/0.17 ms (do not sum nested phases).
+- V8 GC phase V8.GC_TIME_TO_SAFEPOINT PID 274072: n=1, median/p90=0.002/0.002 ms (do not sum nested phases).
+
+#### sample-3 (2265471686549–2265472486025 µs)
+
+- V8 profile PID 274072, sampled TID 274072, profile 0x1: n=6088, sample-weight estimate=unavailable ms.
+  - self  (http://localhost:5173/src/composables/forest/useTreeLayout.ts): n=819, sample-weight estimate=107.55105847568989 ms.
+  - self (idle) (): n=809, sample-weight estimate=106.23785873850197 ms.
+  - self (program) (): n=786, sample-weight estimate=103.21749934296977 ms.
+  - self getBoundingClientRect (): n=415, sample-weight estimate=54.49778909329829 ms.
+  - self  (http://localhost:5173/node_modules/.vite/deps/reactivity.esm-bundler-XrkCbMrH.js?v=3ce52acf): n=210, sample-weight estimate=27.577194480946122 ms.
+  - self ownKeys (http://localhost:5173/node_modules/.vite/deps/reactivity.esm-bundler-XrkCbMrH.js?v=3ce52acf): n=172, sample-weight estimate=22.587035479632064 ms.
+  - self createReactiveObject (http://localhost:5173/node_modules/.vite/deps/reactivity.esm-bundler-XrkCbMrH.js?v=3ce52acf): n=101, sample-weight estimate=13.263317345597898 ms.
+  - self mark (): n=95, sample-weight estimate=12.475397503285151 ms.
+- GC collector MinorGC PID 274072: n=1, duration median/p90=2.724/2.724 ms.
+- V8 GC phase V8.GC_HEAP_DUMP_STATISTICS PID 274072: n=1, median/p90=0.003/0.003 ms (do not sum nested phases).
+- V8 GC phase V8.GC_HEAP_EPILOGUE PID 274072: n=1, median/p90=0.006/0.006 ms (do not sum nested phases).
+- V8 GC phase V8.GC_HEAP_EPILOGUE_SAFEPOINT PID 274072: n=1, median/p90=0.005/0.005 ms (do not sum nested phases).
+- V8 GC phase V8.GC_HEAP_EXTERNAL_EPILOGUE PID 274072: n=1, median/p90=0.009/0.009 ms (do not sum nested phases).
+- V8 GC phase V8.GC_HEAP_EXTERNAL_PROLOGUE PID 274072: n=1, median/p90=0.005/0.005 ms (do not sum nested phases).
+- V8 GC phase V8.GC_HEAP_PROLOGUE PID 274072: n=1, median/p90=0.002/0.002 ms (do not sum nested phases).
+- V8 GC phase V8.GC_HEAP_PROLOGUE_SAFEPOINT PID 274072: n=1, median/p90=0.002/0.002 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER PID 274072: n=1, median/p90=2.579/2.579 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_BACKGROUND_SCAVENGE_PARALLEL PID 274072: n=5, median/p90=0.031/0.98 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_BACKGROUND_TRACED_HANDLES_COMPUTE_WEAKNESS_PARALLEL PID 274072: n=1, median/p90=0.238/0.238 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_BACKGROUND_TRACED_HANDLES_RESET_PARALLEL PID 274072: n=2, median/p90=0.084/0.133 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_FREE_REMEMBERED_SET PID 274072: n=1, median/p90=0.045/0.045 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_RESIZE_NEW_SPACE PID 274072: n=1, median/p90=0.004/0.004 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_SCAVENGE PID 274072: n=1, median/p90=2.551/2.551 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_SCAVENGE_COLLECT_OLD_TO_NEW_PAGES PID 274072: n=1, median/p90=0.023/0.023 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_SCAVENGE_FINALIZE PID 274072: n=1, median/p90=0.021/0.021 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_SCAVENGE_PARALLEL PID 274072: n=1, median/p90=0.924/0.924 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_SCAVENGE_PARALLEL_PHASE PID 274072: n=1, median/p90=1.162/1.162 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_SCAVENGE_RESTORE_AND_QUARANTINE_PINNED PID 274072: n=1, median/p90=0.021/0.021 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_SCAVENGE_ROOTS PID 274072: n=1, median/p90=0.216/0.216 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_SCAVENGE_WEAK_GLOBAL_HANDLES_IDENTIFY PID 274072: n=1, median/p90=0.932/0.932 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_SCAVENGE_WEAK_GLOBAL_HANDLES_PROCESS PID 274072: n=1, median/p90=0.19/0.19 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_TRACED_HANDLES_RESET_PARALLEL PID 274072: n=1, median/p90=0.153/0.153 ms (do not sum nested phases).
+- V8 GC phase V8.GC_TIME_TO_SAFEPOINT PID 274072: n=1, median/p90=0.002/0.002 ms (do not sum nested phases).
+
+#### sample-4 (2265472486078–2265473286862 µs)
+
+- V8 profile PID 274072, sampled TID 274072, profile 0x1: n=6082, sample-weight estimate=unavailable ms.
+  - self  (http://localhost:5173/src/composables/forest/useTreeLayout.ts): n=852, sample-weight estimate=112.17822558368957 ms.
+  - self (program) (): n=803, sample-weight estimate=105.72666096678724 ms.
+  - self (idle) (): n=786, sample-weight estimate=103.48836303847419 ms.
+  - self getBoundingClientRect (): n=414, sample-weight estimate=54.50913778362381 ms.
+  - self  (http://localhost:5173/node_modules/.vite/deps/reactivity.esm-bundler-XrkCbMrH.js?v=3ce52acf): n=193, sample-weight estimate=25.411264715554093 ms.
+  - self ownKeys (http://localhost:5173/node_modules/.vite/deps/reactivity.esm-bundler-XrkCbMrH.js?v=3ce52acf): n=166, sample-weight estimate=21.85632094705689 ms.
+  - self measure (): n=93, sample-weight estimate=12.244806313712594 ms.
+  - self mark (): n=91, sample-weight estimate=11.981477145675765 ms.
+- GC collector MinorGC PID 274072: n=1, duration median/p90=2.24/2.24 ms.
+- V8 GC phase V8.GC_HEAP_DUMP_STATISTICS PID 274072: n=1, median/p90=0.003/0.003 ms (do not sum nested phases).
+- V8 GC phase V8.GC_HEAP_EPILOGUE PID 274072: n=1, median/p90=0.005/0.005 ms (do not sum nested phases).
+- V8 GC phase V8.GC_HEAP_EPILOGUE_SAFEPOINT PID 274072: n=1, median/p90=0.005/0.005 ms (do not sum nested phases).
+- V8 GC phase V8.GC_HEAP_EXTERNAL_EPILOGUE PID 274072: n=1, median/p90=0.009/0.009 ms (do not sum nested phases).
+- V8 GC phase V8.GC_HEAP_EXTERNAL_PROLOGUE PID 274072: n=1, median/p90=0.004/0.004 ms (do not sum nested phases).
+- V8 GC phase V8.GC_HEAP_PROLOGUE PID 274072: n=1, median/p90=0.002/0.002 ms (do not sum nested phases).
+- V8 GC phase V8.GC_HEAP_PROLOGUE_SAFEPOINT PID 274072: n=1, median/p90=0.002/0.002 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER PID 274072: n=1, median/p90=2.107/2.107 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_BACKGROUND_SCAVENGE_PARALLEL PID 274072: n=4, median/p90=0.504/0.88 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_BACKGROUND_TRACED_HANDLES_COMPUTE_WEAKNESS_PARALLEL PID 274072: n=1, median/p90=0.229/0.229 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_BACKGROUND_TRACED_HANDLES_RESET_PARALLEL PID 274072: n=1, median/p90=0.185/0.185 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_FREE_REMEMBERED_SET PID 274072: n=1, median/p90=0.043/0.043 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_RESIZE_NEW_SPACE PID 274072: n=1, median/p90=0.01/0.01 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_SCAVENGE PID 274072: n=1, median/p90=2.08/2.08 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_SCAVENGE_COLLECT_OLD_TO_NEW_PAGES PID 274072: n=1, median/p90=0.035/0.035 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_SCAVENGE_FINALIZE PID 274072: n=1, median/p90=0.031/0.031 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_SCAVENGE_PARALLEL PID 274072: n=1, median/p90=1.094/1.094 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_SCAVENGE_PARALLEL_PHASE PID 274072: n=1, median/p90=1.266/1.266 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_SCAVENGE_RESTORE_AND_QUARANTINE_PINNED PID 274072: n=1, median/p90=0.015/0.015 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_SCAVENGE_ROOTS PID 274072: n=1, median/p90=0.15/0.15 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_SCAVENGE_WEAK_GLOBAL_HANDLES_IDENTIFY PID 274072: n=1, median/p90=0.3/0.3 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_SCAVENGE_WEAK_GLOBAL_HANDLES_PROCESS PID 274072: n=1, median/p90=0.226/0.226 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_TRACED_HANDLES_RESET_PARALLEL PID 274072: n=1, median/p90=0.185/0.185 ms (do not sum nested phases).
+- V8 GC phase V8.GC_TIME_TO_SAFEPOINT PID 274072: n=1, median/p90=0.002/0.002 ms (do not sum nested phases).
+
+#### sample-5 (2265473286943–2265474086255 µs)
+
+- V8 profile PID 274072, sampled TID 274072, profile 0x1: n=6063, sample-weight estimate=unavailable ms.
+  - self  (http://localhost:5173/src/composables/forest/useTreeLayout.ts): n=834, sample-weight estimate=109.94989411182583 ms.
+  - self (program) (): n=804, sample-weight estimate=105.99486194952993 ms.
+  - self (idle) (): n=797, sample-weight estimate=105.07202111166089 ms.
+  - self getBoundingClientRect (): n=431, sample-weight estimate=56.820628731651 ms.
+  - self  (http://localhost:5173/node_modules/.vite/deps/reactivity.esm-bundler-XrkCbMrH.js?v=3ce52acf): n=208, sample-weight estimate=27.421556325251526 ms.
+  - self ownKeys (http://localhost:5173/node_modules/.vite/deps/reactivity.esm-bundler-XrkCbMrH.js?v=3ce52acf): n=170, sample-weight estimate=22.41184891967673 ms.
+  - self mark (): n=91, sample-weight estimate=11.996930892297543 ms.
+  - self measure (): n=90, sample-weight estimate=11.86509648688768 ms.
+- GC collector MinorGC PID 274072: n=1, duration median/p90=2.645/2.645 ms.
+- V8 GC phase V8.GC_HEAP_DUMP_STATISTICS PID 274072: n=1, median/p90=0.003/0.003 ms (do not sum nested phases).
+- V8 GC phase V8.GC_HEAP_EPILOGUE PID 274072: n=1, median/p90=0.006/0.006 ms (do not sum nested phases).
+- V8 GC phase V8.GC_HEAP_EPILOGUE_SAFEPOINT PID 274072: n=1, median/p90=0.005/0.005 ms (do not sum nested phases).
+- V8 GC phase V8.GC_HEAP_EXTERNAL_EPILOGUE PID 274072: n=1, median/p90=0.01/0.01 ms (do not sum nested phases).
+- V8 GC phase V8.GC_HEAP_EXTERNAL_PROLOGUE PID 274072: n=1, median/p90=0.004/0.004 ms (do not sum nested phases).
+- V8 GC phase V8.GC_HEAP_PROLOGUE PID 274072: n=1, median/p90=0.002/0.002 ms (do not sum nested phases).
+- V8 GC phase V8.GC_HEAP_PROLOGUE_SAFEPOINT PID 274072: n=1, median/p90=0.003/0.003 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER PID 274072: n=1, median/p90=2.505/2.505 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_BACKGROUND_SCAVENGE_PARALLEL PID 274072: n=4, median/p90=0.32/1.416 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_BACKGROUND_TRACED_HANDLES_RESET_PARALLEL PID 274072: n=1, median/p90=0.184/0.184 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_FREE_REMEMBERED_SET PID 274072: n=1, median/p90=0.061/0.061 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_RESIZE_NEW_SPACE PID 274072: n=1, median/p90=0.013/0.013 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_SCAVENGE PID 274072: n=1, median/p90=2.478/2.478 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_SCAVENGE_COLLECT_OLD_TO_NEW_PAGES PID 274072: n=1, median/p90=0.024/0.024 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_SCAVENGE_FINALIZE PID 274072: n=1, median/p90=0.025/0.025 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_SCAVENGE_PARALLEL PID 274072: n=1, median/p90=1.455/1.455 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_SCAVENGE_PARALLEL_PHASE PID 274072: n=1, median/p90=1.668/1.668 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_SCAVENGE_RESTORE_AND_QUARANTINE_PINNED PID 274072: n=1, median/p90=0.022/0.022 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_SCAVENGE_ROOTS PID 274072: n=1, median/p90=0.186/0.186 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_SCAVENGE_WEAK_GLOBAL_HANDLES_IDENTIFY PID 274072: n=1, median/p90=0.233/0.233 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_SCAVENGE_WEAK_GLOBAL_HANDLES_PROCESS PID 274072: n=1, median/p90=0.234/0.234 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_TRACED_HANDLES_COMPUTE_WEAKNESS_PARALLEL PID 274072: n=1, median/p90=0.211/0.211 ms (do not sum nested phases).
+- V8 GC phase V8.GC_SCAVENGER_TRACED_HANDLES_RESET_PARALLEL PID 274072: n=1, median/p90=0.204/0.204 ms (do not sum nested phases).
+- V8 GC phase V8.GC_TIME_TO_SAFEPOINT PID 274072: n=1, median/p90=0.004/0.004 ms (do not sum nested phases).
 
 
 ## Scenario-envelope memory counters
