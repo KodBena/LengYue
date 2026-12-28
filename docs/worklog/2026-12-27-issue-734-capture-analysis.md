@@ -721,3 +721,24 @@ Only test expectations and explanatory comments changed; production
 attribution code was not altered. Verification boundary: the maintainer's
 reported run had 35 passing and 2 failing tests. The corrected test file has
 not yet been rerun.
+
+## Scoped V8 per-function sample-weight expectation (2026-12-28)
+
+The rerun of the Chromium trace-analysis test exposed one remaining stale
+expectation: the scoped `navigateNext` function estimate expected 2 ms but
+the analyzer returned 1.9 ms. The fixture's V8 nodes map both first samples
+to `navigateNext`; each bucket has a 1 ms delta. The first bucket is `[0,
+1000)` µs and intersects the workload `[100, 150100)` µs for 900 µs. The
+second bucket contributes 1000 µs. Therefore its scoped self estimate is
+1.9 ms across two selected samples. The whole-profile `topFunctions` result
+remains 2 ms because it is not clipped to the workload window.
+
+The generalized defect is conflating sample cardinality with attributed
+sample weight: two samples do not imply two full milliseconds once one
+sample interval is clipped by a workload boundary. The operational lapse
+was updating the workload's aggregate sampled duration expectation to 2.9
+ms while leaving its per-function projection at the un-clipped 2 ms value.
+
+Only the scoped test expectation and explanatory comment changed; production
+code is unchanged. The worklog's prior 35/2 result and this remaining failure
+are preserved as history. The corrected test has not yet been rerun.

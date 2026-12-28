@@ -887,7 +887,9 @@ describe('Issue #734 Chromium trace analysis', () => {
     expect(analysis.v8CpuProfiles[0]?.workloadWindows[0]?.topFunctions[0]).toMatchObject({
       functionName: 'navigateNext',
       sampleCount: 2,
-      estimatedSelfMs: 2,
+      // The first navigateNext bucket contributes 0.9 ms after clipping
+      // the 0–1 ms sample interval to the workload's 0.1 ms start.
+      estimatedSelfMs: 1.9,
     });
   });
   it('refuses workload CPU attribution when a streamed chunk has no external timeDeltas', () => {
