@@ -1,0 +1,3117 @@
+{
+  "schemaVersion": 1,
+  "kind": "issue-745-firefox-capture-analysis",
+  "generatedAt": "2026-12-28T16:48:14.081Z",
+  "captureId": "tree-expand-collapse-2026-12-28T14-14-41-136Z-291299",
+  "sourceFiles": {
+    "profile": {
+      "name": "tree-expand-collapse-2026-12-28T14-14-41-136Z-291299.profile.json",
+      "bytes": 82310302,
+      "sha256": "f3bd0a397f9fa7c5a927b6ff16709ffe672e6ce8216c39e4f12fe6b971b1413f"
+    },
+    "memorySidecar": {
+      "name": "tree-expand-collapse-2026-12-28T14-14-41-136Z-291299.memory.json",
+      "bytes": 103312,
+      "sha256": "52a113fd547e36b3292de92e79a6cb84e21958b242fd723640893d0c22e9576f"
+    },
+    "isolationAudit": {
+      "name": "tree-expand-collapse-2026-12-28T14-14-41-136Z-291299.isolation.json",
+      "bytes": 7799,
+      "sha256": "ad27fb9b4567853c4f925173531cc0b6dbef4411c099222b1911730f5d1cb06b"
+    }
+  },
+  "attestation": {
+    "browser": "firefox",
+    "browserVersion": "162.0.1",
+    "scenario": "tree-expand-collapse",
+    "expectedRepetitionCount": 5,
+    "generatedAt": "2026-12-28T14:15:08.678Z",
+    "appOrigin": "http://localhost:5173",
+    "apiRequestCount": 17,
+    "externalReadRefusalCount": 0,
+    "webSocketCount": 1,
+    "profileBytes": 82310302,
+    "memorySidecarBytes": 103312,
+    "remoteAgent": {
+      "protocol": "webdriver-bidi-remote-agent",
+      "bindAddress": "127.0.0.1",
+      "connected": true,
+      "privilegedSystemAccess": true
+    }
+  },
+  "profile": {
+    "version": 36,
+    "product": "Firefox",
+    "platform": "X11",
+    "intervalMs": 1,
+    "profileContainerCount": 5,
+    "threadCount": 9,
+    "sampleCount": 143996,
+    "markerCount": 158440,
+    "userTimingCount": 6221,
+    "measuredWindowStatus": "admitted",
+    "measuredWindowProblems": [],
+    "measuredWindows": [
+      {
+        "scenario": "tree-expand-collapse",
+        "sampleName": "sample-1",
+        "startMs": 11562.719323828125,
+        "endMs": 13028.987382828125,
+        "clockDomain": "gecko-root-relative-ms",
+        "sourceProcessName": "Web Content",
+        "sourceThreadName": "GeckoMain",
+        "sourcePid": 291439,
+        "sourceTid": 291439
+      },
+      {
+        "scenario": "tree-expand-collapse",
+        "sampleName": "sample-2",
+        "startMs": 13029.050987828125,
+        "endMs": 14496.406853828124,
+        "clockDomain": "gecko-root-relative-ms",
+        "sourceProcessName": "Web Content",
+        "sourceThreadName": "GeckoMain",
+        "sourcePid": 291439,
+        "sourceTid": 291439
+      },
+      {
+        "scenario": "tree-expand-collapse",
+        "sampleName": "sample-3",
+        "startMs": 14496.453985828124,
+        "endMs": 15996.785110828125,
+        "clockDomain": "gecko-root-relative-ms",
+        "sourceProcessName": "Web Content",
+        "sourceThreadName": "GeckoMain",
+        "sourcePid": 291439,
+        "sourceTid": 291439
+      },
+      {
+        "scenario": "tree-expand-collapse",
+        "sampleName": "sample-4",
+        "startMs": 15996.832748828125,
+        "endMs": 17563.761937828123,
+        "clockDomain": "gecko-root-relative-ms",
+        "sourceProcessName": "Web Content",
+        "sourceThreadName": "GeckoMain",
+        "sourcePid": 291439,
+        "sourceTid": 291439
+      },
+      {
+        "scenario": "tree-expand-collapse",
+        "sampleName": "sample-5",
+        "startMs": 17563.895067828125,
+        "endMs": 19081.060909828124,
+        "clockDomain": "gecko-root-relative-ms",
+        "sourceProcessName": "Web Content",
+        "sourceThreadName": "GeckoMain",
+        "sourcePid": 291439,
+        "sourceTid": 291439
+      }
+    ],
+    "gcByThread": [
+      {
+        "process": "Parent Process",
+        "thread": "GeckoMain",
+        "pid": 291316,
+        "tid": 291316,
+        "sampleCount": 18572,
+        "gcCategories": [],
+        "gcMarkerCandidates": [
+          {
+            "name": "Parallel marking ran",
+            "count": 80
+          },
+          {
+            "name": "Parallel marking donated work",
+            "count": 69
+          },
+          {
+            "name": "Parallel marking wait",
+            "count": 66
+          },
+          {
+            "name": "GCSlice",
+            "count": 25
+          },
+          {
+            "name": "ForgetSkippable",
+            "count": 24
+          },
+          {
+            "name": "GCMinor",
+            "count": 16
+          },
+          {
+            "name": "LazyPurgePeek",
+            "count": 15
+          },
+          {
+            "name": "CC",
+            "count": 8
+          },
+          {
+            "name": "CCSlice",
+            "count": 7
+          },
+          {
+            "name": "GCMajor",
+            "count": 6
+          },
+          {
+            "name": "LazyPurge",
+            "count": 5
+          }
+        ],
+        "measuredWindows": [
+          {
+            "sampleName": "sample-1",
+            "gcMarkerCounts": [
+              {
+                "name": "ForgetSkippable",
+                "category": "GC / CC",
+                "phase": "interval-contained",
+                "count": 3
+              },
+              {
+                "name": "GCMinor",
+                "category": "GC / CC",
+                "phase": "interval-contained",
+                "count": 1
+              }
+            ],
+            "gcMarkerIntervals": [
+              {
+                "name": "ForgetSkippable",
+                "category": "GC / CC",
+                "matchedIntervalCount": 3,
+                "containedIntervalCount": 3,
+                "boundaryClippedIntervalCount": 0,
+                "clippedDurationMs": {
+                  "sampleCount": 3,
+                  "min": 0.2752120000004652,
+                  "median": 0.5080980000002455,
+                  "p90": 2.9153729999998177,
+                  "max": 2.9153729999998177,
+                  "totalMs": 3.6986830000005284
+                }
+              },
+              {
+                "name": "GCMinor",
+                "category": "GC / CC",
+                "matchedIntervalCount": 1,
+                "containedIntervalCount": 1,
+                "boundaryClippedIntervalCount": 0,
+                "clippedDurationMs": {
+                  "sampleCount": 1,
+                  "min": 1.6509380000006786,
+                  "median": 1.6509380000006786,
+                  "p90": 1.6509380000006786,
+                  "max": 1.6509380000006786,
+                  "totalMs": 1.6509380000006786
+                }
+              }
+            ]
+          },
+          {
+            "sampleName": "sample-2",
+            "gcMarkerCounts": [],
+            "gcMarkerIntervals": []
+          },
+          {
+            "sampleName": "sample-3",
+            "gcMarkerCounts": [
+              {
+                "name": "Parallel marking ran",
+                "category": "GC / CC",
+                "phase": "interval-contained",
+                "count": 12
+              },
+              {
+                "name": "Parallel marking wait",
+                "category": "GC / CC",
+                "phase": "interval-contained",
+                "count": 10
+              },
+              {
+                "name": "Parallel marking donated work",
+                "category": "GC / CC",
+                "phase": "instant",
+                "count": 9
+              },
+              {
+                "name": "GCSlice",
+                "category": "GC / CC",
+                "phase": "interval-contained",
+                "count": 7
+              },
+              {
+                "name": "ForgetSkippable",
+                "category": "GC / CC",
+                "phase": "interval-contained",
+                "count": 6
+              },
+              {
+                "name": "CCSlice",
+                "category": "GC / CC",
+                "phase": "interval-contained",
+                "count": 4
+              },
+              {
+                "name": "LazyPurgePeek",
+                "category": "GC / CC",
+                "phase": "instant",
+                "count": 2
+              },
+              {
+                "name": "CC",
+                "category": "GC / CC",
+                "phase": "interval-end",
+                "count": 1
+              },
+              {
+                "name": "CC",
+                "category": "GC / CC",
+                "phase": "interval-start",
+                "count": 1
+              },
+              {
+                "name": "GCMajor",
+                "category": "GC / CC",
+                "phase": "interval-contained",
+                "count": 1
+              },
+              {
+                "name": "GCMinor",
+                "category": "GC / CC",
+                "phase": "interval-contained",
+                "count": 1
+              },
+              {
+                "name": "LazyPurge",
+                "category": "GC / CC",
+                "phase": "interval-contained",
+                "count": 1
+              }
+            ],
+            "gcMarkerIntervals": [
+              {
+                "name": "Parallel marking ran",
+                "category": "GC / CC",
+                "matchedIntervalCount": 12,
+                "containedIntervalCount": 12,
+                "boundaryClippedIntervalCount": 0,
+                "clippedDurationMs": {
+                  "sampleCount": 12,
+                  "min": 0.0005739999996876577,
+                  "median": 0.018718000001172186,
+                  "p90": 1.3830780000007508,
+                  "max": 15.741248000000269,
+                  "totalMs": 17.96004200000243
+                }
+              },
+              {
+                "name": "Parallel marking wait",
+                "category": "GC / CC",
+                "matchedIntervalCount": 10,
+                "containedIntervalCount": 10,
+                "boundaryClippedIntervalCount": 0,
+                "clippedDurationMs": {
+                  "sampleCount": 10,
+                  "min": 0.0016350000005331822,
+                  "median": 0.010903000000325846,
+                  "p90": 0.04142399999909685,
+                  "max": 0.05812100000002829,
+                  "totalMs": 0.1851779999979044
+                }
+              },
+              {
+                "name": "GCSlice",
+                "category": "GC / CC",
+                "matchedIntervalCount": 7,
+                "containedIntervalCount": 7,
+                "boundaryClippedIntervalCount": 0,
+                "clippedDurationMs": {
+                  "sampleCount": 7,
+                  "min": 0.04419200000120327,
+                  "median": 0.44356800000059593,
+                  "p90": 15.771158999999898,
+                  "max": 15.771158999999898,
+                  "totalMs": 27.23379499999828
+                }
+              },
+              {
+                "name": "ForgetSkippable",
+                "category": "GC / CC",
+                "matchedIntervalCount": 6,
+                "containedIntervalCount": 6,
+                "boundaryClippedIntervalCount": 0,
+                "clippedDurationMs": {
+                  "sampleCount": 6,
+                  "min": 1.5958300000002055,
+                  "median": 1.7561249999998836,
+                  "p90": 4.121486000000004,
+                  "max": 4.121486000000004,
+                  "totalMs": 13.477174000001469
+                }
+              },
+              {
+                "name": "CCSlice",
+                "category": "GC / CC",
+                "matchedIntervalCount": 4,
+                "containedIntervalCount": 4,
+                "boundaryClippedIntervalCount": 0,
+                "clippedDurationMs": {
+                  "sampleCount": 4,
+                  "min": 4.972850000000108,
+                  "median": 15.692402000000584,
+                  "p90": 19.92668500000036,
+                  "max": 19.92668500000036,
+                  "totalMs": 56.31442100000095
+                }
+              },
+              {
+                "name": "CC",
+                "category": "GC / CC",
+                "matchedIntervalCount": 1,
+                "containedIntervalCount": 1,
+                "boundaryClippedIntervalCount": 0,
+                "clippedDurationMs": {
+                  "sampleCount": 1,
+                  "min": 56.534349999999904,
+                  "median": 56.534349999999904,
+                  "p90": 56.534349999999904,
+                  "max": 56.534349999999904,
+                  "totalMs": 56.534349999999904
+                }
+              },
+              {
+                "name": "GCMajor",
+                "category": "GC / CC",
+                "matchedIntervalCount": 1,
+                "containedIntervalCount": 1,
+                "boundaryClippedIntervalCount": 0,
+                "clippedDurationMs": {
+                  "sampleCount": 1,
+                  "min": 82.18541000000005,
+                  "median": 82.18541000000005,
+                  "p90": 82.18541000000005,
+                  "max": 82.18541000000005,
+                  "totalMs": 82.18541000000005
+                }
+              },
+              {
+                "name": "GCMinor",
+                "category": "GC / CC",
+                "matchedIntervalCount": 1,
+                "containedIntervalCount": 1,
+                "boundaryClippedIntervalCount": 0,
+                "clippedDurationMs": {
+                  "sampleCount": 1,
+                  "min": 0.016844999998284038,
+                  "median": 0.016844999998284038,
+                  "p90": 0.016844999998284038,
+                  "max": 0.016844999998284038,
+                  "totalMs": 0.016844999998284038
+                }
+              },
+              {
+                "name": "LazyPurge",
+                "category": "GC / CC",
+                "matchedIntervalCount": 1,
+                "containedIntervalCount": 1,
+                "boundaryClippedIntervalCount": 0,
+                "clippedDurationMs": {
+                  "sampleCount": 1,
+                  "min": 0.15859999999884167,
+                  "median": 0.15859999999884167,
+                  "p90": 0.15859999999884167,
+                  "max": 0.15859999999884167,
+                  "totalMs": 0.15859999999884167
+                }
+              }
+            ]
+          },
+          {
+            "sampleName": "sample-4",
+            "gcMarkerCounts": [
+              {
+                "name": "LazyPurge",
+                "category": "GC / CC",
+                "phase": "interval-contained",
+                "count": 2
+              },
+              {
+                "name": "LazyPurgePeek",
+                "category": "GC / CC",
+                "phase": "instant",
+                "count": 2
+              }
+            ],
+            "gcMarkerIntervals": [
+              {
+                "name": "LazyPurge",
+                "category": "GC / CC",
+                "matchedIntervalCount": 2,
+                "containedIntervalCount": 2,
+                "boundaryClippedIntervalCount": 0,
+                "clippedDurationMs": {
+                  "sampleCount": 2,
+                  "min": 0.001984999998967396,
+                  "median": 0.001984999998967396,
+                  "p90": 0.8007760000000417,
+                  "max": 0.8007760000000417,
+                  "totalMs": 0.8027609999990091
+                }
+              }
+            ]
+          },
+          {
+            "sampleName": "sample-5",
+            "gcMarkerCounts": [],
+            "gcMarkerIntervals": []
+          }
+        ]
+      },
+      {
+        "process": "Parent Process",
+        "thread": "Compositor",
+        "pid": 291316,
+        "tid": 291387,
+        "sampleCount": 18573,
+        "gcCategories": [],
+        "gcMarkerCandidates": [
+          {
+            "name": "GC Interrupt",
+            "count": 2
+          }
+        ],
+        "measuredWindows": [
+          {
+            "sampleName": "sample-1",
+            "gcMarkerCounts": [],
+            "gcMarkerIntervals": []
+          },
+          {
+            "sampleName": "sample-2",
+            "gcMarkerCounts": [],
+            "gcMarkerIntervals": []
+          },
+          {
+            "sampleName": "sample-3",
+            "gcMarkerCounts": [
+              {
+                "name": "GC Interrupt",
+                "category": "GC / CC",
+                "phase": "instant",
+                "count": 1
+              }
+            ],
+            "gcMarkerIntervals": []
+          },
+          {
+            "sampleName": "sample-4",
+            "gcMarkerCounts": [],
+            "gcMarkerIntervals": []
+          },
+          {
+            "sampleName": "sample-5",
+            "gcMarkerCounts": [],
+            "gcMarkerIntervals": []
+          }
+        ]
+      },
+      {
+        "process": "Parent Process",
+        "thread": "DOM Worker",
+        "pid": 291316,
+        "tid": 291455,
+        "sampleCount": 18573,
+        "gcCategories": [],
+        "gcMarkerCandidates": [
+          {
+            "name": "CC",
+            "count": 14
+          },
+          {
+            "name": "GCMajor",
+            "count": 4
+          },
+          {
+            "name": "GCMinor",
+            "count": 4
+          },
+          {
+            "name": "GCSlice",
+            "count": 4
+          }
+        ],
+        "measuredWindows": [
+          {
+            "sampleName": "sample-1",
+            "gcMarkerCounts": [],
+            "gcMarkerIntervals": []
+          },
+          {
+            "sampleName": "sample-2",
+            "gcMarkerCounts": [],
+            "gcMarkerIntervals": []
+          },
+          {
+            "sampleName": "sample-3",
+            "gcMarkerCounts": [],
+            "gcMarkerIntervals": []
+          },
+          {
+            "sampleName": "sample-4",
+            "gcMarkerCounts": [],
+            "gcMarkerIntervals": []
+          },
+          {
+            "sampleName": "sample-5",
+            "gcMarkerCounts": [],
+            "gcMarkerIntervals": []
+          }
+        ]
+      },
+      {
+        "process": "Parent Process",
+        "thread": "DOM Worker",
+        "pid": 291316,
+        "tid": 291483,
+        "sampleCount": 18573,
+        "gcCategories": [],
+        "gcMarkerCandidates": [
+          {
+            "name": "CC",
+            "count": 14
+          },
+          {
+            "name": "GCMajor",
+            "count": 4
+          },
+          {
+            "name": "GCMinor",
+            "count": 4
+          },
+          {
+            "name": "GCSlice",
+            "count": 4
+          }
+        ],
+        "measuredWindows": [
+          {
+            "sampleName": "sample-1",
+            "gcMarkerCounts": [],
+            "gcMarkerIntervals": []
+          },
+          {
+            "sampleName": "sample-2",
+            "gcMarkerCounts": [],
+            "gcMarkerIntervals": []
+          },
+          {
+            "sampleName": "sample-3",
+            "gcMarkerCounts": [],
+            "gcMarkerIntervals": []
+          },
+          {
+            "sampleName": "sample-4",
+            "gcMarkerCounts": [],
+            "gcMarkerIntervals": []
+          },
+          {
+            "sampleName": "sample-5",
+            "gcMarkerCounts": [],
+            "gcMarkerIntervals": []
+          }
+        ]
+      },
+      {
+        "process": "Web Content",
+        "thread": "GeckoMain",
+        "pid": 291538,
+        "tid": 291538,
+        "sampleCount": 139,
+        "gcCategories": [],
+        "gcMarkerCandidates": [
+          {
+            "name": "GCMinor",
+            "count": 1
+          },
+          {
+            "name": "LazyPurgePeek",
+            "count": 1
+          }
+        ],
+        "measuredWindows": [
+          {
+            "sampleName": "sample-1",
+            "gcMarkerCounts": [],
+            "gcMarkerIntervals": []
+          },
+          {
+            "sampleName": "sample-2",
+            "gcMarkerCounts": [],
+            "gcMarkerIntervals": []
+          },
+          {
+            "sampleName": "sample-3",
+            "gcMarkerCounts": [],
+            "gcMarkerIntervals": []
+          },
+          {
+            "sampleName": "sample-4",
+            "gcMarkerCounts": [],
+            "gcMarkerIntervals": []
+          },
+          {
+            "sampleName": "sample-5",
+            "gcMarkerCounts": [],
+            "gcMarkerIntervals": []
+          }
+        ]
+      },
+      {
+        "process": "WebExtensions",
+        "thread": "GeckoMain",
+        "pid": 291397,
+        "tid": 291397,
+        "sampleCount": 18048,
+        "gcCategories": [],
+        "gcMarkerCandidates": [
+          {
+            "name": "ForgetSkippable",
+            "count": 60
+          },
+          {
+            "name": "CC",
+            "count": 24
+          },
+          {
+            "name": "LazyPurgePeek",
+            "count": 17
+          },
+          {
+            "name": "GCMinor",
+            "count": 14
+          },
+          {
+            "name": "GCMajor",
+            "count": 13
+          },
+          {
+            "name": "GCSlice",
+            "count": 13
+          },
+          {
+            "name": "CCSlice",
+            "count": 12
+          },
+          {
+            "name": "LazyPurge",
+            "count": 4
+          }
+        ],
+        "measuredWindows": [
+          {
+            "sampleName": "sample-1",
+            "gcMarkerCounts": [],
+            "gcMarkerIntervals": []
+          },
+          {
+            "sampleName": "sample-2",
+            "gcMarkerCounts": [],
+            "gcMarkerIntervals": []
+          },
+          {
+            "sampleName": "sample-3",
+            "gcMarkerCounts": [],
+            "gcMarkerIntervals": []
+          },
+          {
+            "sampleName": "sample-4",
+            "gcMarkerCounts": [],
+            "gcMarkerIntervals": []
+          },
+          {
+            "sampleName": "sample-5",
+            "gcMarkerCounts": [],
+            "gcMarkerIntervals": []
+          }
+        ]
+      },
+      {
+        "process": "Web Content",
+        "thread": "GeckoMain",
+        "pid": 291439,
+        "tid": 291439,
+        "sampleCount": 11735,
+        "gcCategories": [],
+        "gcMarkerCandidates": [
+          {
+            "name": "Parallel marking ran",
+            "count": 67
+          },
+          {
+            "name": "Parallel marking wait",
+            "count": 43
+          },
+          {
+            "name": "ForgetSkippable",
+            "count": 42
+          },
+          {
+            "name": "GCSlice",
+            "count": 37
+          },
+          {
+            "name": "Parallel marking donated work",
+            "count": 34
+          },
+          {
+            "name": "GCMinor",
+            "count": 33
+          },
+          {
+            "name": "CC",
+            "count": 16
+          },
+          {
+            "name": "CCSlice",
+            "count": 12
+          },
+          {
+            "name": "LazyPurgePeek",
+            "count": 11
+          },
+          {
+            "name": "GCMajor",
+            "count": 9
+          },
+          {
+            "name": "LazyPurge",
+            "count": 8
+          }
+        ],
+        "measuredWindows": [
+          {
+            "sampleName": "sample-1",
+            "gcMarkerCounts": [
+              {
+                "name": "GCMinor",
+                "category": "GC / CC",
+                "phase": "interval-contained",
+                "count": 3
+              }
+            ],
+            "gcMarkerIntervals": [
+              {
+                "name": "GCMinor",
+                "category": "GC / CC",
+                "matchedIntervalCount": 3,
+                "containedIntervalCount": 3,
+                "boundaryClippedIntervalCount": 0,
+                "clippedDurationMs": {
+                  "sampleCount": 3,
+                  "min": 3.588232000000062,
+                  "median": 3.7697410000000673,
+                  "p90": 4.623617999999624,
+                  "max": 4.623617999999624,
+                  "totalMs": 11.981590999999753
+                }
+              }
+            ]
+          },
+          {
+            "sampleName": "sample-2",
+            "gcMarkerCounts": [
+              {
+                "name": "GCMinor",
+                "category": "GC / CC",
+                "phase": "interval-contained",
+                "count": 3
+              },
+              {
+                "name": "LazyPurge",
+                "category": "GC / CC",
+                "phase": "interval-contained",
+                "count": 1
+              },
+              {
+                "name": "LazyPurgePeek",
+                "category": "GC / CC",
+                "phase": "instant",
+                "count": 1
+              }
+            ],
+            "gcMarkerIntervals": [
+              {
+                "name": "GCMinor",
+                "category": "GC / CC",
+                "matchedIntervalCount": 3,
+                "containedIntervalCount": 3,
+                "boundaryClippedIntervalCount": 0,
+                "clippedDurationMs": {
+                  "sampleCount": 3,
+                  "min": 3.5549559999999474,
+                  "median": 3.961921000000075,
+                  "p90": 4.077863000000434,
+                  "max": 4.077863000000434,
+                  "totalMs": 11.594740000000456
+                }
+              },
+              {
+                "name": "LazyPurge",
+                "category": "GC / CC",
+                "matchedIntervalCount": 1,
+                "containedIntervalCount": 1,
+                "boundaryClippedIntervalCount": 0,
+                "clippedDurationMs": {
+                  "sampleCount": 1,
+                  "min": 0.018934000001536333,
+                  "median": 0.018934000001536333,
+                  "p90": 0.018934000001536333,
+                  "max": 0.018934000001536333,
+                  "totalMs": 0.018934000001536333
+                }
+              }
+            ]
+          },
+          {
+            "sampleName": "sample-3",
+            "gcMarkerCounts": [
+              {
+                "name": "GCSlice",
+                "category": "GC / CC",
+                "phase": "interval-contained",
+                "count": 5
+              },
+              {
+                "name": "GCMinor",
+                "category": "GC / CC",
+                "phase": "interval-contained",
+                "count": 4
+              },
+              {
+                "name": "Parallel marking ran",
+                "category": "GC / CC",
+                "phase": "interval-contained",
+                "count": 2
+              },
+              {
+                "name": "GCMajor",
+                "category": "GC / CC",
+                "phase": "interval-overlap",
+                "count": 1
+              }
+            ],
+            "gcMarkerIntervals": [
+              {
+                "name": "GCSlice",
+                "category": "GC / CC",
+                "matchedIntervalCount": 5,
+                "containedIntervalCount": 5,
+                "boundaryClippedIntervalCount": 0,
+                "clippedDurationMs": {
+                  "sampleCount": 5,
+                  "min": 0.02559100000144099,
+                  "median": 4.442039999999906,
+                  "p90": 12.992041999999856,
+                  "max": 12.992041999999856,
+                  "totalMs": 23.153001000000586
+                }
+              },
+              {
+                "name": "GCMinor",
+                "category": "GC / CC",
+                "matchedIntervalCount": 4,
+                "containedIntervalCount": 4,
+                "boundaryClippedIntervalCount": 0,
+                "clippedDurationMs": {
+                  "sampleCount": 4,
+                  "min": 0.6868720000002213,
+                  "median": 5.205743999998958,
+                  "p90": 5.515922000000501,
+                  "max": 5.515922000000501,
+                  "totalMs": 16.867410999999265
+                }
+              },
+              {
+                "name": "Parallel marking ran",
+                "category": "GC / CC",
+                "matchedIntervalCount": 2,
+                "containedIntervalCount": 2,
+                "boundaryClippedIntervalCount": 0,
+                "clippedDurationMs": {
+                  "sampleCount": 2,
+                  "min": 4.305292999999438,
+                  "median": 4.305292999999438,
+                  "p90": 5.573581000000559,
+                  "max": 5.573581000000559,
+                  "totalMs": 9.878873999999996
+                }
+              },
+              {
+                "name": "GCMajor",
+                "category": "GC / CC",
+                "matchedIntervalCount": 1,
+                "containedIntervalCount": 0,
+                "boundaryClippedIntervalCount": 1,
+                "clippedDurationMs": {
+                  "sampleCount": 1,
+                  "min": 251.3469100000002,
+                  "median": 251.3469100000002,
+                  "p90": 251.3469100000002,
+                  "max": 251.3469100000002,
+                  "totalMs": 251.3469100000002
+                }
+              }
+            ]
+          },
+          {
+            "sampleName": "sample-4",
+            "gcMarkerCounts": [
+              {
+                "name": "Parallel marking ran",
+                "category": "GC / CC",
+                "phase": "interval-contained",
+                "count": 17
+              },
+              {
+                "name": "Parallel marking wait",
+                "category": "GC / CC",
+                "phase": "interval-contained",
+                "count": 13
+              },
+              {
+                "name": "Parallel marking donated work",
+                "category": "GC / CC",
+                "phase": "instant",
+                "count": 8
+              },
+              {
+                "name": "GCSlice",
+                "category": "GC / CC",
+                "phase": "interval-contained",
+                "count": 7
+              },
+              {
+                "name": "ForgetSkippable",
+                "category": "GC / CC",
+                "phase": "interval-contained",
+                "count": 6
+              },
+              {
+                "name": "CCSlice",
+                "category": "GC / CC",
+                "phase": "interval-contained",
+                "count": 4
+              },
+              {
+                "name": "GCMinor",
+                "category": "GC / CC",
+                "phase": "interval-contained",
+                "count": 3
+              },
+              {
+                "name": "LazyPurge",
+                "category": "GC / CC",
+                "phase": "interval-contained",
+                "count": 2
+              },
+              {
+                "name": "LazyPurgePeek",
+                "category": "GC / CC",
+                "phase": "instant",
+                "count": 2
+              },
+              {
+                "name": "CC",
+                "category": "GC / CC",
+                "phase": "interval-end",
+                "count": 1
+              },
+              {
+                "name": "CC",
+                "category": "GC / CC",
+                "phase": "interval-start",
+                "count": 1
+              },
+              {
+                "name": "GCMajor",
+                "category": "GC / CC",
+                "phase": "interval-overlap",
+                "count": 1
+              }
+            ],
+            "gcMarkerIntervals": [
+              {
+                "name": "Parallel marking ran",
+                "category": "GC / CC",
+                "matchedIntervalCount": 17,
+                "containedIntervalCount": 17,
+                "boundaryClippedIntervalCount": 0,
+                "clippedDurationMs": {
+                  "sampleCount": 17,
+                  "min": 0.001006000000415952,
+                  "median": 0.12850500000058673,
+                  "p90": 1.7717740000007325,
+                  "max": 1.8127409999997326,
+                  "totalMs": 7.045452000002115
+                }
+              },
+              {
+                "name": "Parallel marking wait",
+                "category": "GC / CC",
+                "matchedIntervalCount": 13,
+                "containedIntervalCount": 13,
+                "boundaryClippedIntervalCount": 0,
+                "clippedDurationMs": {
+                  "sampleCount": 13,
+                  "min": 0.0048920000008365605,
+                  "median": 0.012520000000222353,
+                  "p90": 0.3044229999995878,
+                  "max": 3.5791189999999915,
+                  "totalMs": 4.2609469999988505
+                }
+              },
+              {
+                "name": "GCSlice",
+                "category": "GC / CC",
+                "matchedIntervalCount": 7,
+                "containedIntervalCount": 7,
+                "boundaryClippedIntervalCount": 0,
+                "clippedDurationMs": {
+                  "sampleCount": 7,
+                  "min": 0.050091999999494874,
+                  "median": 1.7867179999993823,
+                  "p90": 9.182235000000219,
+                  "max": 9.182235000000219,
+                  "totalMs": 22.249158999999054
+                }
+              },
+              {
+                "name": "ForgetSkippable",
+                "category": "GC / CC",
+                "matchedIntervalCount": 6,
+                "containedIntervalCount": 6,
+                "boundaryClippedIntervalCount": 0,
+                "clippedDurationMs": {
+                  "sampleCount": 6,
+                  "min": 0.46712099999786005,
+                  "median": 0.6520139999993262,
+                  "p90": 0.9390079999975569,
+                  "max": 0.9390079999975569,
+                  "totalMs": 4.1576659999955154
+                }
+              },
+              {
+                "name": "CCSlice",
+                "category": "GC / CC",
+                "matchedIntervalCount": 4,
+                "containedIntervalCount": 4,
+                "boundaryClippedIntervalCount": 0,
+                "clippedDurationMs": {
+                  "sampleCount": 4,
+                  "min": 5.362705999999889,
+                  "median": 6.554126999999426,
+                  "p90": 10.816984000000957,
+                  "max": 10.816984000000957,
+                  "totalMs": 30.14756800000032
+                }
+              },
+              {
+                "name": "GCMinor",
+                "category": "GC / CC",
+                "matchedIntervalCount": 3,
+                "containedIntervalCount": 3,
+                "boundaryClippedIntervalCount": 0,
+                "clippedDurationMs": {
+                  "sampleCount": 3,
+                  "min": 4.003353000000061,
+                  "median": 4.084093000001303,
+                  "p90": 4.642880000001242,
+                  "max": 4.642880000001242,
+                  "totalMs": 12.730326000002606
+                }
+              },
+              {
+                "name": "LazyPurge",
+                "category": "GC / CC",
+                "matchedIntervalCount": 2,
+                "containedIntervalCount": 2,
+                "boundaryClippedIntervalCount": 0,
+                "clippedDurationMs": {
+                  "sampleCount": 2,
+                  "min": 0.0294160000012198,
+                  "median": 0.0294160000012198,
+                  "p90": 0.05210599999918486,
+                  "max": 0.05210599999918486,
+                  "totalMs": 0.08152200000040466
+                }
+              },
+              {
+                "name": "CC",
+                "category": "GC / CC",
+                "matchedIntervalCount": 1,
+                "containedIntervalCount": 1,
+                "boundaryClippedIntervalCount": 0,
+                "clippedDurationMs": {
+                  "sampleCount": 1,
+                  "min": 297.682334000001,
+                  "median": 297.682334000001,
+                  "p90": 297.682334000001,
+                  "max": 297.682334000001,
+                  "totalMs": 297.682334000001
+                }
+              },
+              {
+                "name": "GCMajor",
+                "category": "GC / CC",
+                "matchedIntervalCount": 1,
+                "containedIntervalCount": 0,
+                "boundaryClippedIntervalCount": 1,
+                "clippedDurationMs": {
+                  "sampleCount": 1,
+                  "min": 314.44315300000017,
+                  "median": 314.44315300000017,
+                  "p90": 314.44315300000017,
+                  "max": 314.44315300000017,
+                  "totalMs": 314.44315300000017
+                }
+              }
+            ]
+          },
+          {
+            "sampleName": "sample-5",
+            "gcMarkerCounts": [
+              {
+                "name": "GCMinor",
+                "category": "GC / CC",
+                "phase": "interval-contained",
+                "count": 3
+              },
+              {
+                "name": "LazyPurge",
+                "category": "GC / CC",
+                "phase": "interval-contained",
+                "count": 1
+              },
+              {
+                "name": "LazyPurgePeek",
+                "category": "GC / CC",
+                "phase": "instant",
+                "count": 1
+              }
+            ],
+            "gcMarkerIntervals": [
+              {
+                "name": "GCMinor",
+                "category": "GC / CC",
+                "matchedIntervalCount": 3,
+                "containedIntervalCount": 3,
+                "boundaryClippedIntervalCount": 0,
+                "clippedDurationMs": {
+                  "sampleCount": 3,
+                  "min": 3.6825209999988147,
+                  "median": 3.87282800000321,
+                  "p90": 4.135807000002387,
+                  "max": 4.135807000002387,
+                  "totalMs": 11.691156000004412
+                }
+              },
+              {
+                "name": "LazyPurge",
+                "category": "GC / CC",
+                "matchedIntervalCount": 1,
+                "containedIntervalCount": 1,
+                "boundaryClippedIntervalCount": 0,
+                "clippedDurationMs": {
+                  "sampleCount": 1,
+                  "min": 0.0596590000022843,
+                  "median": 0.0596590000022843,
+                  "p90": 0.0596590000022843,
+                  "max": 0.0596590000022843,
+                  "totalMs": 0.0596590000022843
+                }
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "allocations": {
+    "status": "admitted",
+    "problems": [],
+    "scope": {
+      "kind": "measured-windows-only",
+      "expectedRepetitionCount": 5,
+      "reason": "Scenario envelope requires exactly one start and one end mark; found 0 start(s) and 1 end(s)."
+    },
+    "measuredWindowStatus": "admitted",
+    "measuredWindowProblems": [],
+    "measuredWindows": [
+      {
+        "sampleName": "sample-1",
+        "startMs": 11562.719323828125,
+        "endMs": 13028.987382828125,
+        "durationMs": 1466.268059,
+        "allocationCount": 9704,
+        "estimatedSampledBytes": 578920
+      },
+      {
+        "sampleName": "sample-2",
+        "startMs": 13029.050987828125,
+        "endMs": 14496.406853828124,
+        "durationMs": 1467.3558659999999,
+        "allocationCount": 9623,
+        "estimatedSampledBytes": 726144
+      },
+      {
+        "sampleName": "sample-3",
+        "startMs": 14496.453985828124,
+        "endMs": 15996.785110828125,
+        "durationMs": 1500.3311250000006,
+        "allocationCount": 9736,
+        "estimatedSampledBytes": 588560
+      },
+      {
+        "sampleName": "sample-4",
+        "startMs": 15996.832748828125,
+        "endMs": 17563.761937828123,
+        "durationMs": 1566.9291889999986,
+        "allocationCount": 9883,
+        "estimatedSampledBytes": 590288
+      },
+      {
+        "sampleName": "sample-5",
+        "startMs": 17563.895067828125,
+        "endMs": 19081.060909828124,
+        "durationMs": 1517.1658419999985,
+        "allocationCount": 9618,
+        "estimatedSampledBytes": 575352
+      }
+    ],
+    "allocationRecordsInProfile": 76368,
+    "allocationRecordsInScenario": null,
+    "allocationRecordsInSelectedScope": 48564,
+    "allocationRecordsInMeasuredWindows": 48564,
+    "allocationRecordsInScenarioOutsideMeasuredWindows": null,
+    "allocationRecordsBeforeScenario": null,
+    "allocationRecordsAfterScenario": null,
+    "estimatedSampledBytesInProfile": 4786216,
+    "estimatedSampledBytesInScenario": null,
+    "estimatedSampledBytesInSelectedScope": 3059264,
+    "estimatedSampledBytesInMeasuredWindows": 3059264,
+    "estimatedSampledBytesInScenarioOutsideMeasuredWindows": null,
+    "nursery": {
+      "allocationRecords": 47597,
+      "estimatedSampledBytes": 2994872
+    },
+    "nonNursery": {
+      "allocationRecords": 967,
+      "estimatedSampledBytes": 64392
+    },
+    "byClass": [
+      {
+        "name": "Object",
+        "sampleCount": 40736,
+        "estimatedSampledBytes": 2344112
+      },
+      {
+        "name": "Array",
+        "sampleCount": 2884,
+        "estimatedSampledBytes": 414528
+      },
+      {
+        "name": "Call",
+        "sampleCount": 1500,
+        "estimatedSampledBytes": 90384
+      },
+      {
+        "name": "LexicalEnvironment",
+        "sampleCount": 1087,
+        "estimatedSampledBytes": 85368
+      },
+      {
+        "name": "Function",
+        "sampleCount": 936,
+        "estimatedSampledBytes": 52512
+      },
+      {
+        "name": "Array Iterator",
+        "sampleCount": 688,
+        "estimatedSampledBytes": 38528
+      },
+      {
+        "name": "DOMRect",
+        "sampleCount": 323,
+        "estimatedSampledBytes": 12920
+      },
+      {
+        "name": "Comment",
+        "sampleCount": 183,
+        "estimatedSampledBytes": 7320
+      },
+      {
+        "name": "Set",
+        "sampleCount": 18,
+        "estimatedSampledBytes": 2160
+      },
+      {
+        "name": "Set Iterator",
+        "sampleCount": 25,
+        "estimatedSampledBytes": 1800
+      },
+      {
+        "name": "Map",
+        "sampleCount": 10,
+        "estimatedSampledBytes": 1200
+      },
+      {
+        "name": "PerformanceMark",
+        "sampleCount": 25,
+        "estimatedSampledBytes": 1000
+      },
+      {
+        "name": "RegExp",
+        "sampleCount": 15,
+        "estimatedSampledBytes": 840
+      },
+      {
+        "name": "CSSStyleProperties",
+        "sampleCount": 19,
+        "estimatedSampledBytes": 760
+      },
+      {
+        "name": "SVGCircleElement",
+        "sampleCount": 19,
+        "estimatedSampledBytes": 760
+      },
+      {
+        "name": "SVGGElement",
+        "sampleCount": 19,
+        "estimatedSampledBytes": 760
+      },
+      {
+        "name": "SVGPathElement",
+        "sampleCount": 17,
+        "estimatedSampledBytes": 680
+      },
+      {
+        "name": "Proxy",
+        "sampleCount": 12,
+        "estimatedSampledBytes": 672
+      },
+      {
+        "name": "Promise",
+        "sampleCount": 8,
+        "estimatedSampledBytes": 576
+      },
+      {
+        "name": "PromiseDebugInfo",
+        "sampleCount": 8,
+        "estimatedSampledBytes": 576
+      }
+    ],
+    "byType": [
+      {
+        "name": "JSObject",
+        "sampleCount": 48564,
+        "estimatedSampledBytes": 3059264
+      }
+    ],
+    "byCoarseType": [
+      {
+        "name": "Object",
+        "sampleCount": 48564,
+        "estimatedSampledBytes": 3059264
+      }
+    ],
+    "byThread": [
+      {
+        "process": "Web Content",
+        "thread": "GeckoMain",
+        "pid": 291439,
+        "tid": 291439,
+        "allocationRecords": 48563,
+        "estimatedSampledBytes": 3059208
+      },
+      {
+        "process": "Parent Process",
+        "thread": "GeckoMain",
+        "pid": 291316,
+        "tid": 291316,
+        "allocationRecords": 1,
+        "estimatedSampledBytes": 56
+      }
+    ],
+    "topStacks": [
+      {
+        "framesLeafToRoot": [
+          "0x7ff1a66a44e2",
+          "0x7ff1a7419afa",
+          "0x7ff1a7405025",
+          "0x7ff1a6cca127",
+          "0x7ff1a73cad00",
+          "0x3c43c39def0f",
+          "0x3c43c3b7d0ce",
+          "track (http://localhost:5173/node_modules/.vite/deps/reactivity.esm-bundler-XrkCbMrH.js?v=3ce52acf:824:15)[422]",
+          "get (http://localhost:5173/node_modules/.vite/deps/reactivity.esm-bundler-XrkCbMrH.js?v=3ce52acf:1104:5)[422]",
+          "0x7ff1a73b9589",
+          "js::RunScript",
+          "0x7ff1a73b9ab9",
+          "0x7ff1a73ba001",
+          "0x7ff1a73a9c5c",
+          "0x7ff1a73a2fae",
+          "0x7ff1a6cc3e3b",
+          "Object.values",
+          "0x3c43c39f18ef",
+          "useTreeLayout/</prepared< (http://localhost:5173/src/composables/forest/useTreeLayout.ts:40:76)[510]",
+          "measureSgfLoadPhase (http://localhost:5173/src/engine/sgf-load-observer.ts:27:36)[485]",
+          "useTreeLayout/< (http://localhost:5173/src/composables/forest/useTreeLayout.ts:33:14)[510]",
+          "callWithErrorHandling (http://localhost:5173/node_modules/.vite/deps/vue.js?v=3ce52acf:171:31)[402]",
+          "callWithAsyncErrorHandling (http://localhost:5173/node_modules/.vite/deps/vue.js?v=3ce52acf:178:36)[402]",
+          "doWatch/baseWatchOptions.call (http://localhost:5173/node_modules/.vite/deps/vue.js?v=3ce52acf:747:26)[402]",
+          "getter (http://localhost:5173/node_modules/.vite/deps/reactivity.esm-bundler-XrkCbMrH.js?v=3ce52acf:1744:17)[422]",
+          "run (http://localhost:5173/node_modules/.vite/deps/reactivity.esm-bundler-XrkCbMrH.js?v=3ce52acf:496:5)[422]",
+          "job (http://localhost:5173/node_modules/.vite/deps/reactivity.esm-bundler-XrkCbMrH.js?v=3ce52acf:1788:14)[422]",
+          "callWithErrorHandling (http://localhost:5173/node_modules/.vite/deps/vue.js?v=3ce52acf:171:31)[402]",
+          "flushJobs (http://localhost:5173/node_modules/.vite/deps/vue.js?v=3ce52acf:339:19)[402]",
+          "0x7ff1a73b9589",
+          "js::RunScript",
+          "0x7ff1a73b9ab9",
+          "0x7ff1a73ba001",
+          "0x7ff1a6cde788",
+          "0x7ff1a6cdeafd",
+          "0x7ff1a2b26257",
+          "promise callback",
+          "0x7ff1a2b24976",
+          "0x7ff1a4625c94",
+          "0x7ff1a621f7f1",
+          "0x7ff1a621fbf9",
+          "Update the rendering Animation and video frame callbacks",
+          "0x7ff1a621e845",
+          "RefreshDriver tick",
+          "0x7ff1a62251e2",
+          "0x7ff1a62250bc",
+          "0x7ff1a6224fe9",
+          "0x7ff1a6224990",
+          "0x7ff1a62242b6",
+          "0x7ff1a5a04451",
+          "0x7ff1a5b34d2c",
+          "PVsync::Msg_Notify",
+          "0x7ff1a2c972e7",
+          "0x7ff1a2c6b7aa",
+          "0x7ff1a2c6abcf",
+          "0x7ff1a2c6af74",
+          "0x7ff1a2c6b36f",
+          "0x7ff1a2bc93ce",
+          "0x7ff1a2bc4157",
+          "0x7ff1a2bc2607",
+          "0x7ff1a2bc27f8",
+          "0x7ff1a2bc8c32",
+          "0x7ff1a2bd7d81",
+          "0x7ff1a2bdb37a",
+          "0x7ff1a2c6dfbd",
+          "0x7ff1a2c23d77",
+          "0x7ff1a5f289a6",
+          "0x7ff1a5fe54ab",
+          "0x7ff1a6b0a0ab",
+          "0x7ff1a2c23d77",
+          "XRE_InitChildProcess",
+          "0x5644e120f301",
+          "0x7ff1b522b33e",
+          "0x7ff1b522b46b",
+          "0x5644e120f059",
+          "(root)"
+        ],
+        "sampleCount": 9014,
+        "estimatedSampledBytes": 504784
+      },
+      {
+        "framesLeafToRoot": [
+          "0x7ff1a66a44e2",
+          "0x7ff1a7419afa",
+          "0x7ff1a7405025",
+          "0x7ff1a6cca127",
+          "0x7ff1a73cad00",
+          "0x3c43c39def0f",
+          "0x3c43c3b7d0ce",
+          "track (http://localhost:5173/node_modules/.vite/deps/reactivity.esm-bundler-XrkCbMrH.js?v=3ce52acf:824:15)[422]",
+          "get (http://localhost:5173/node_modules/.vite/deps/reactivity.esm-bundler-XrkCbMrH.js?v=3ce52acf:1104:5)[422]",
+          "setup/nodeList</</< (http://localhost:5173/src/components/tree/TreeWidget.vue:428:35)[97]",
+          "forEach (self-hosted:2366:20)[116]",
+          "setup/nodeList</< (http://localhost:5173/src/components/tree/TreeWidget.vue:420:102)[97]",
+          "measureSgfLoadPhase (http://localhost:5173/src/engine/sgf-load-observer.ts:27:36)[485]",
+          "setup/nodeList< (http://localhost:5173/src/components/tree/TreeWidget.vue:420:29)[97]",
+          "refreshComputed (http://localhost:5173/node_modules/.vite/deps/reactivity.esm-bundler-XrkCbMrH.js?v=3ce52acf:615:25)[422]",
+          "isDirty (http://localhost:5173/node_modules/.vite/deps/reactivity.esm-bundler-XrkCbMrH.js?v=3ce52acf:610:17)[422]",
+          "get dirty (http://localhost:5173/node_modules/.vite/deps/reactivity.esm-bundler-XrkCbMrH.js?v=3ce52acf:535:11)[422]",
+          "job (http://localhost:5173/node_modules/.vite/deps/reactivity.esm-bundler-XrkCbMrH.js?v=3ce52acf:1788:14)[422]",
+          "callWithErrorHandling (http://localhost:5173/node_modules/.vite/deps/vue.js?v=3ce52acf:171:31)[402]",
+          "flushJobs (http://localhost:5173/node_modules/.vite/deps/vue.js?v=3ce52acf:339:19)[402]",
+          "0x7ff1a73b9589",
+          "js::RunScript",
+          "0x7ff1a73b9ab9",
+          "0x7ff1a73ba001",
+          "0x7ff1a6cde788",
+          "0x7ff1a6cdeafd",
+          "0x7ff1a2b26257",
+          "promise callback",
+          "0x7ff1a2b24976",
+          "0x7ff1a4625c94",
+          "0x7ff1a621f7f1",
+          "0x7ff1a621fbf9",
+          "Update the rendering Animation and video frame callbacks",
+          "0x7ff1a621e845",
+          "RefreshDriver tick",
+          "0x7ff1a62251e2",
+          "0x7ff1a62250bc",
+          "0x7ff1a6224fe9",
+          "0x7ff1a6224990",
+          "0x7ff1a62242b6",
+          "0x7ff1a5a04451",
+          "0x7ff1a5b34d2c",
+          "PVsync::Msg_Notify",
+          "0x7ff1a2c972e7",
+          "0x7ff1a2c6b7aa",
+          "0x7ff1a2c6abcf",
+          "0x7ff1a2c6af74",
+          "0x7ff1a2c6b36f",
+          "0x7ff1a2bc93ce",
+          "0x7ff1a2bc4157",
+          "0x7ff1a2bc2607",
+          "0x7ff1a2bc27f8",
+          "0x7ff1a2bc8c32",
+          "0x7ff1a2bd7d81",
+          "0x7ff1a2bdb37a",
+          "0x7ff1a2c6dfbd",
+          "0x7ff1a2c23d77",
+          "0x7ff1a5f289a6",
+          "0x7ff1a5fe54ab",
+          "0x7ff1a6b0a0ab",
+          "0x7ff1a2c23d77",
+          "XRE_InitChildProcess",
+          "0x5644e120f301",
+          "0x7ff1b522b33e",
+          "0x7ff1b522b46b",
+          "0x5644e120f059",
+          "(root)"
+        ],
+        "sampleCount": 3420,
+        "estimatedSampledBytes": 191520
+      },
+      {
+        "framesLeafToRoot": [
+          "0x7ff1a66a44e2",
+          "0x7ff1a7419afa",
+          "0x7ff1a7405025",
+          "0x7ff1a6cca127",
+          "0x7ff1a73cad00",
+          "0x3c43c39def0f",
+          "0x3c43c3b7d0ce",
+          "track (http://localhost:5173/node_modules/.vite/deps/reactivity.esm-bundler-XrkCbMrH.js?v=3ce52acf:824:15)[422]",
+          "get (http://localhost:5173/node_modules/.vite/deps/reactivity.esm-bundler-XrkCbMrH.js?v=3ce52acf:1104:5)[422]",
+          "0x7ff1a73b9589",
+          "js::RunScript",
+          "0x7ff1a73b9ab9",
+          "0x7ff1a73ba001",
+          "0x7ff1a73a9c5c",
+          "0x7ff1a73a2fae",
+          "0x7ff1a73140fd",
+          "0x3c43c39de392",
+          "get (self-hosted:2876:21)[116]",
+          "get (http://localhost:5173/node_modules/.vite/deps/reactivity.esm-bundler-XrkCbMrH.js?v=3ce52acf:1104:5)[422]",
+          "0x7ff1a73b9589",
+          "js::RunScript",
+          "0x7ff1a73b9ab9",
+          "0x7ff1a73ba001",
+          "0x7ff1a73a9c5c",
+          "0x7ff1a73a326c",
+          "0x3c43c39df3ee",
+          "setup/nodeList</</< (http://localhost:5173/src/components/tree/TreeWidget.vue:428:35)[97]",
+          "forEach (self-hosted:2366:20)[116]",
+          "setup/nodeList</< (http://localhost:5173/src/components/tree/TreeWidget.vue:420:102)[97]",
+          "measureSgfLoadPhase (http://localhost:5173/src/engine/sgf-load-observer.ts:27:36)[485]",
+          "setup/nodeList< (http://localhost:5173/src/components/tree/TreeWidget.vue:420:29)[97]",
+          "refreshComputed (http://localhost:5173/node_modules/.vite/deps/reactivity.esm-bundler-XrkCbMrH.js?v=3ce52acf:615:25)[422]",
+          "isDirty (http://localhost:5173/node_modules/.vite/deps/reactivity.esm-bundler-XrkCbMrH.js?v=3ce52acf:610:17)[422]",
+          "get dirty (http://localhost:5173/node_modules/.vite/deps/reactivity.esm-bundler-XrkCbMrH.js?v=3ce52acf:535:11)[422]",
+          "job (http://localhost:5173/node_modules/.vite/deps/reactivity.esm-bundler-XrkCbMrH.js?v=3ce52acf:1788:14)[422]",
+          "callWithErrorHandling (http://localhost:5173/node_modules/.vite/deps/vue.js?v=3ce52acf:171:31)[402]",
+          "flushJobs (http://localhost:5173/node_modules/.vite/deps/vue.js?v=3ce52acf:339:19)[402]",
+          "0x7ff1a73b9589",
+          "js::RunScript",
+          "0x7ff1a73b9ab9",
+          "0x7ff1a73ba001",
+          "0x7ff1a6cde788",
+          "0x7ff1a6cdeafd",
+          "0x7ff1a2b26257",
+          "promise callback",
+          "0x7ff1a2b24976",
+          "0x7ff1a4625c94",
+          "0x7ff1a621f7f1",
+          "0x7ff1a621fbf9",
+          "Update the rendering Animation and video frame callbacks",
+          "0x7ff1a621e845",
+          "RefreshDriver tick",
+          "0x7ff1a62251e2",
+          "0x7ff1a62250bc",
+          "0x7ff1a6224fe9",
+          "0x7ff1a6224990",
+          "0x7ff1a62242b6",
+          "0x7ff1a5a04451",
+          "0x7ff1a5b34d2c",
+          "PVsync::Msg_Notify",
+          "0x7ff1a2c972e7",
+          "0x7ff1a2c6b7aa",
+          "0x7ff1a2c6abcf",
+          "0x7ff1a2c6af74",
+          "0x7ff1a2c6b36f",
+          "0x7ff1a2bc93ce",
+          "0x7ff1a2bc4157",
+          "0x7ff1a2bc2607",
+          "0x7ff1a2bc27f8",
+          "0x7ff1a2bc8c32",
+          "0x7ff1a2bd7d81",
+          "0x7ff1a2bdb37a",
+          "0x7ff1a2c6dfbd",
+          "0x7ff1a2c23d77",
+          "0x7ff1a5f289a6",
+          "0x7ff1a5fe54ab",
+          "0x7ff1a6b0a0ab",
+          "0x7ff1a2c23d77",
+          "XRE_InitChildProcess",
+          "0x5644e120f301",
+          "0x7ff1b522b33e",
+          "0x7ff1b522b46b",
+          "0x5644e120f059",
+          "(root)"
+        ],
+        "sampleCount": 2422,
+        "estimatedSampledBytes": 135632
+      },
+      {
+        "framesLeafToRoot": [
+          "0x7ff1a66a44e2",
+          "0x7ff1a7419afa",
+          "0x7ff1a7405025",
+          "0x7ff1a7405c8a",
+          "0x7ff1a6c5801f",
+          "0x7ff1a6cbd9ef",
+          "0x7ff1a6ce01af",
+          "Reflect.ownKeys",
+          "0x3c43c3c0de4a",
+          "ownKeys (http://localhost:5173/node_modules/.vite/deps/reactivity.esm-bundler-XrkCbMrH.js?v=3ce52acf:1175:9)[422]",
+          "0x7ff1a73b9589",
+          "js::RunScript",
+          "0x7ff1a73b9ab9",
+          "0x7ff1a73ba001",
+          "0x7ff1a73a7e43",
+          "0x7ff1a73a1e85",
+          "0x7ff1a750fa15",
+          "0x7ff1a750f5e7",
+          "0x7ff1a750fd92",
+          "0x7ff1a6cc3a6d",
+          "Object.values",
+          "0x3c43c39f18ef",
+          "useTreeLayout/</prepared< (http://localhost:5173/src/composables/forest/useTreeLayout.ts:40:76)[510]",
+          "measureSgfLoadPhase (http://localhost:5173/src/engine/sgf-load-observer.ts:27:36)[485]",
+          "useTreeLayout/< (http://localhost:5173/src/composables/forest/useTreeLayout.ts:33:14)[510]",
+          "callWithErrorHandling (http://localhost:5173/node_modules/.vite/deps/vue.js?v=3ce52acf:171:31)[402]",
+          "callWithAsyncErrorHandling (http://localhost:5173/node_modules/.vite/deps/vue.js?v=3ce52acf:178:36)[402]",
+          "doWatch/baseWatchOptions.call (http://localhost:5173/node_modules/.vite/deps/vue.js?v=3ce52acf:747:26)[402]",
+          "getter (http://localhost:5173/node_modules/.vite/deps/reactivity.esm-bundler-XrkCbMrH.js?v=3ce52acf:1744:17)[422]",
+          "run (http://localhost:5173/node_modules/.vite/deps/reactivity.esm-bundler-XrkCbMrH.js?v=3ce52acf:496:5)[422]",
+          "job (http://localhost:5173/node_modules/.vite/deps/reactivity.esm-bundler-XrkCbMrH.js?v=3ce52acf:1788:14)[422]",
+          "callWithErrorHandling (http://localhost:5173/node_modules/.vite/deps/vue.js?v=3ce52acf:171:31)[402]",
+          "flushJobs (http://localhost:5173/node_modules/.vite/deps/vue.js?v=3ce52acf:339:19)[402]",
+          "0x7ff1a73b9589",
+          "js::RunScript",
+          "0x7ff1a73b9ab9",
+          "0x7ff1a73ba001",
+          "0x7ff1a6cde788",
+          "0x7ff1a6cdeafd",
+          "0x7ff1a2b26257",
+          "promise callback",
+          "0x7ff1a2b24976",
+          "0x7ff1a4625c94",
+          "0x7ff1a621f7f1",
+          "0x7ff1a621fbf9",
+          "Update the rendering Animation and video frame callbacks",
+          "0x7ff1a621e845",
+          "RefreshDriver tick",
+          "0x7ff1a62251e2",
+          "0x7ff1a62250bc",
+          "0x7ff1a6224fe9",
+          "0x7ff1a6224990",
+          "0x7ff1a62242b6",
+          "0x7ff1a5a04451",
+          "0x7ff1a5b34d2c",
+          "PVsync::Msg_Notify",
+          "0x7ff1a2c972e7",
+          "0x7ff1a2c6b7aa",
+          "0x7ff1a2c6abcf",
+          "0x7ff1a2c6af74",
+          "0x7ff1a2c6b36f",
+          "0x7ff1a2bc93ce",
+          "0x7ff1a2bc4157",
+          "0x7ff1a2bc2607",
+          "0x7ff1a2bc27f8",
+          "0x7ff1a2bc8c32",
+          "0x7ff1a2bd7d81",
+          "0x7ff1a2bdb37a",
+          "0x7ff1a2c6dfbd",
+          "0x7ff1a2c23d77",
+          "0x7ff1a5f289a6",
+          "0x7ff1a5fe54ab",
+          "0x7ff1a6b0a0ab",
+          "0x7ff1a2c23d77",
+          "XRE_InitChildProcess",
+          "0x5644e120f301",
+          "0x7ff1b522b33e",
+          "0x7ff1b522b46b",
+          "0x5644e120f059",
+          "(root)"
+        ],
+        "sampleCount": 1,
+        "estimatedSampledBytes": 77832
+      },
+      {
+        "framesLeafToRoot": [
+          "0x7ff1a66a44e2",
+          "0x7ff1a7419afa",
+          "0x7ff1a7405025",
+          "0x7ff1a7405c8a",
+          "0x7ff1a6c5893b",
+          "0x7ff1a6cc3f11",
+          "Object.values",
+          "0x3c43c39f18ef",
+          "0x3c43c39e4e36",
+          "useTreeLayout/</prepared< (http://localhost:5173/src/composables/forest/useTreeLayout.ts:40:76)[510]",
+          "measureSgfLoadPhase (http://localhost:5173/src/engine/sgf-load-observer.ts:27:36)[485]",
+          "useTreeLayout/< (http://localhost:5173/src/composables/forest/useTreeLayout.ts:33:14)[510]",
+          "callWithErrorHandling (http://localhost:5173/node_modules/.vite/deps/vue.js?v=3ce52acf:171:31)[402]",
+          "callWithAsyncErrorHandling (http://localhost:5173/node_modules/.vite/deps/vue.js?v=3ce52acf:178:36)[402]",
+          "doWatch/baseWatchOptions.call (http://localhost:5173/node_modules/.vite/deps/vue.js?v=3ce52acf:747:26)[402]",
+          "getter (http://localhost:5173/node_modules/.vite/deps/reactivity.esm-bundler-XrkCbMrH.js?v=3ce52acf:1744:17)[422]",
+          "run (http://localhost:5173/node_modules/.vite/deps/reactivity.esm-bundler-XrkCbMrH.js?v=3ce52acf:496:5)[422]",
+          "job (http://localhost:5173/node_modules/.vite/deps/reactivity.esm-bundler-XrkCbMrH.js?v=3ce52acf:1788:14)[422]",
+          "callWithErrorHandling (http://localhost:5173/node_modules/.vite/deps/vue.js?v=3ce52acf:171:31)[402]",
+          "flushJobs (http://localhost:5173/node_modules/.vite/deps/vue.js?v=3ce52acf:339:19)[402]",
+          "0x7ff1a73b9589",
+          "js::RunScript",
+          "0x7ff1a73b9ab9",
+          "0x7ff1a73ba001",
+          "0x7ff1a6cde788",
+          "0x7ff1a6cdeafd",
+          "0x7ff1a2b26257",
+          "promise callback",
+          "0x7ff1a2b24976",
+          "0x7ff1a4625c94",
+          "0x7ff1a621f7f1",
+          "0x7ff1a621fbf9",
+          "Update the rendering Animation and video frame callbacks",
+          "0x7ff1a621e845",
+          "RefreshDriver tick",
+          "0x7ff1a62251e2",
+          "0x7ff1a62250bc",
+          "0x7ff1a6224fe9",
+          "0x7ff1a6224990",
+          "0x7ff1a62242b6",
+          "0x7ff1a5a04451",
+          "0x7ff1a5b34d2c",
+          "PVsync::Msg_Notify",
+          "0x7ff1a2c972e7",
+          "0x7ff1a2c6b7aa",
+          "0x7ff1a2c6abcf",
+          "0x7ff1a2c6af74",
+          "0x7ff1a2c6b36f",
+          "0x7ff1a2bc93ce",
+          "0x7ff1a2bc4157",
+          "0x7ff1a2bc2607",
+          "0x7ff1a2bc27f8",
+          "0x7ff1a2bc8c32",
+          "0x7ff1a2bd7d81",
+          "0x7ff1a2bdb37a",
+          "0x7ff1a2c6dfbd",
+          "0x7ff1a2c23d77",
+          "0x7ff1a5f289a6",
+          "0x7ff1a5fe54ab",
+          "0x7ff1a6b0a0ab",
+          "0x7ff1a2c23d77",
+          "XRE_InitChildProcess",
+          "0x5644e120f301",
+          "0x7ff1b522b33e",
+          "0x7ff1b522b46b",
+          "0x5644e120f059",
+          "(root)"
+        ],
+        "sampleCount": 1,
+        "estimatedSampledBytes": 77832
+      },
+      {
+        "framesLeafToRoot": [
+          "0x7ff1a66a44e2",
+          "0x7ff1a7419afa",
+          "0x7ff1a7405025",
+          "0x7ff1a6cca127",
+          "0x7ff1a73cad00",
+          "0x3c43c39def0f",
+          "0x3c43c3c4f235",
+          "createBaseVNode (http://localhost:5173/node_modules/.vite/deps/vue.js?v=3ce52acf:5067:25)[402]",
+          "createElementBlock (http://localhost:5173/node_modules/.vite/deps/vue.js?v=3ce52acf:5030:28)[402]",
+          "_sfc_render/< (http://localhost:5173/src/components/tree/TreeWidget.vue:648:32)[97]",
+          "renderList (http://localhost:5173/node_modules/.vite/deps/vue.js?v=3ce52acf:2331:20)[402]",
+          "_sfc_render (http://localhost:5173/src/components/tree/TreeWidget.vue:634:21)[97]",
+          "renderComponentRoot (http://localhost:5173/node_modules/.vite/deps/vue.js?v=3ce52acf:3234:29)[402]",
+          "componentUpdateFn (http://localhost:5173/node_modules/.vite/deps/vue.js?v=3ce52acf:4096:29)[402]",
+          "run (http://localhost:5173/node_modules/.vite/deps/reactivity.esm-bundler-XrkCbMrH.js?v=3ce52acf:496:5)[422]",
+          "runIfDirty (http://localhost:5173/node_modules/.vite/deps/reactivity.esm-bundler-XrkCbMrH.js?v=3ce52acf:532:12)[422]",
+          "callWithErrorHandling (http://localhost:5173/node_modules/.vite/deps/vue.js?v=3ce52acf:171:31)[402]",
+          "flushJobs (http://localhost:5173/node_modules/.vite/deps/vue.js?v=3ce52acf:339:19)[402]",
+          "0x7ff1a73b9589",
+          "js::RunScript",
+          "0x7ff1a73b9ab9",
+          "0x7ff1a73ba001",
+          "0x7ff1a6cde788",
+          "0x7ff1a6cdeafd",
+          "0x7ff1a2b26257",
+          "promise callback",
+          "0x7ff1a2b24976",
+          "0x7ff1a4625c94",
+          "0x7ff1a621f7f1",
+          "0x7ff1a621fbf9",
+          "Update the rendering Animation and video frame callbacks",
+          "0x7ff1a621e845",
+          "RefreshDriver tick",
+          "0x7ff1a62251e2",
+          "0x7ff1a62250bc",
+          "0x7ff1a6224fe9",
+          "0x7ff1a6224990",
+          "0x7ff1a62242b6",
+          "0x7ff1a5a04451",
+          "0x7ff1a5b34d2c",
+          "PVsync::Msg_Notify",
+          "0x7ff1a2c972e7",
+          "0x7ff1a2c6b7aa",
+          "0x7ff1a2c6abcf",
+          "0x7ff1a2c6af74",
+          "0x7ff1a2c6b36f",
+          "0x7ff1a2bc93ce",
+          "0x7ff1a2bc4157",
+          "0x7ff1a2bc2607",
+          "0x7ff1a2bc27f8",
+          "0x7ff1a2bc8c32",
+          "0x7ff1a2bd7d81",
+          "0x7ff1a2bdb37a",
+          "0x7ff1a2c6dfbd",
+          "0x7ff1a2c23d77",
+          "0x7ff1a5f289a6",
+          "0x7ff1a5fe54ab",
+          "0x7ff1a6b0a0ab",
+          "0x7ff1a2c23d77",
+          "XRE_InitChildProcess",
+          "0x5644e120f301",
+          "0x7ff1b522b33e",
+          "0x7ff1b522b46b",
+          "0x5644e120f059",
+          "(root)"
+        ],
+        "sampleCount": 293,
+        "estimatedSampledBytes": 77352
+      },
+      {
+        "framesLeafToRoot": [
+          "0x7ff1a66a44e2",
+          "0x7ff1a7419afa",
+          "0x7ff1a7405025",
+          "0x7ff1a6cca127",
+          "0x7ff1a73cad00",
+          "0x3c43c39def0f",
+          "0x3c43c3cfb4db",
+          "get value (http://localhost:5173/node_modules/.vite/deps/reactivity.esm-bundler-XrkCbMrH.js?v=3ce52acf:1457:11)[422]",
+          "setup/edges</</< (http://localhost:5173/src/components/tree/TreeWidget.vue:486:35)[97]",
+          "forEach (self-hosted:2366:20)[116]",
+          "setup/edges</< (http://localhost:5173/src/components/tree/TreeWidget.vue:484:99)[97]",
+          "measureSgfLoadPhase (http://localhost:5173/src/engine/sgf-load-observer.ts:27:36)[485]",
+          "setup/edges< (http://localhost:5173/src/components/tree/TreeWidget.vue:484:26)[97]",
+          "refreshComputed (http://localhost:5173/node_modules/.vite/deps/reactivity.esm-bundler-XrkCbMrH.js?v=3ce52acf:615:25)[422]",
+          "get value (http://localhost:5173/node_modules/.vite/deps/reactivity.esm-bundler-XrkCbMrH.js?v=3ce52acf:1640:11)[422]",
+          "unref (http://localhost:5173/node_modules/.vite/deps/reactivity.esm-bundler-XrkCbMrH.js?v=3ce52acf:1490:15)[422]",
+          "get (http://localhost:5173/node_modules/.vite/deps/reactivity.esm-bundler-XrkCbMrH.js?v=3ce52acf:1497:7)[422]",
+          "_sfc_render (http://localhost:5173/src/components/tree/TreeWidget.vue:634:21)[97]",
+          "renderComponentRoot (http://localhost:5173/node_modules/.vite/deps/vue.js?v=3ce52acf:3234:29)[402]",
+          "componentUpdateFn (http://localhost:5173/node_modules/.vite/deps/vue.js?v=3ce52acf:4096:29)[402]",
+          "run (http://localhost:5173/node_modules/.vite/deps/reactivity.esm-bundler-XrkCbMrH.js?v=3ce52acf:496:5)[422]",
+          "runIfDirty (http://localhost:5173/node_modules/.vite/deps/reactivity.esm-bundler-XrkCbMrH.js?v=3ce52acf:532:12)[422]",
+          "callWithErrorHandling (http://localhost:5173/node_modules/.vite/deps/vue.js?v=3ce52acf:171:31)[402]",
+          "flushJobs (http://localhost:5173/node_modules/.vite/deps/vue.js?v=3ce52acf:339:19)[402]",
+          "0x7ff1a73b9589",
+          "js::RunScript",
+          "0x7ff1a73b9ab9",
+          "0x7ff1a73ba001",
+          "0x7ff1a6cde788",
+          "0x7ff1a6cdeafd",
+          "0x7ff1a2b26257",
+          "promise callback",
+          "0x7ff1a2b24976",
+          "0x7ff1a4625c94",
+          "0x7ff1a621f7f1",
+          "0x7ff1a621fbf9",
+          "Update the rendering Animation and video frame callbacks",
+          "0x7ff1a621e845",
+          "RefreshDriver tick",
+          "0x7ff1a62251e2",
+          "0x7ff1a62250bc",
+          "0x7ff1a6224fe9",
+          "0x7ff1a6224990",
+          "0x7ff1a62242b6",
+          "0x7ff1a5a04451",
+          "0x7ff1a5b34d2c",
+          "PVsync::Msg_Notify",
+          "0x7ff1a2c972e7",
+          "0x7ff1a2c6b7aa",
+          "0x7ff1a2c6abcf",
+          "0x7ff1a2c6af74",
+          "0x7ff1a2c6b36f",
+          "0x7ff1a2bc93ce",
+          "0x7ff1a2bc4157",
+          "0x7ff1a2bc2607",
+          "0x7ff1a2bc27f8",
+          "0x7ff1a2bc8c32",
+          "0x7ff1a2bd7d81",
+          "0x7ff1a2bdb37a",
+          "0x7ff1a2c6dfbd",
+          "0x7ff1a2c23d77",
+          "0x7ff1a5f289a6",
+          "0x7ff1a5fe54ab",
+          "0x7ff1a6b0a0ab",
+          "0x7ff1a2c23d77",
+          "XRE_InitChildProcess",
+          "0x5644e120f301",
+          "0x7ff1b522b33e",
+          "0x7ff1b522b46b",
+          "0x5644e120f059",
+          "(root)"
+        ],
+        "sampleCount": 1188,
+        "estimatedSampledBytes": 66528
+      },
+      {
+        "framesLeafToRoot": [
+          "0x7ff1a66a44e2",
+          "0x7ff1a7419afa",
+          "0x7ff1a7405025",
+          "0x7ff1a6cca127",
+          "0x7ff1a73cad00",
+          "0x3c43c39def0f",
+          "0x3c43c3cfaec5",
+          "next (self-hosted:354:27)[116]",
+          "iterator/wrapped.next (http://localhost:5173/node_modules/.vite/deps/reactivity.esm-bundler-XrkCbMrH.js?v=3ce52acf:1005:19)[422]",
+          "setup/edges</</< (http://localhost:5173/src/components/tree/TreeWidget.vue:486:35)[97]",
+          "forEach (self-hosted:2366:20)[116]",
+          "setup/edges</< (http://localhost:5173/src/components/tree/TreeWidget.vue:484:99)[97]",
+          "measureSgfLoadPhase (http://localhost:5173/src/engine/sgf-load-observer.ts:27:36)[485]",
+          "setup/edges< (http://localhost:5173/src/components/tree/TreeWidget.vue:484:26)[97]",
+          "refreshComputed (http://localhost:5173/node_modules/.vite/deps/reactivity.esm-bundler-XrkCbMrH.js?v=3ce52acf:615:25)[422]",
+          "get value (http://localhost:5173/node_modules/.vite/deps/reactivity.esm-bundler-XrkCbMrH.js?v=3ce52acf:1640:11)[422]",
+          "unref (http://localhost:5173/node_modules/.vite/deps/reactivity.esm-bundler-XrkCbMrH.js?v=3ce52acf:1490:15)[422]",
+          "get (http://localhost:5173/node_modules/.vite/deps/reactivity.esm-bundler-XrkCbMrH.js?v=3ce52acf:1497:7)[422]",
+          "_sfc_render (http://localhost:5173/src/components/tree/TreeWidget.vue:634:21)[97]",
+          "renderComponentRoot (http://localhost:5173/node_modules/.vite/deps/vue.js?v=3ce52acf:3234:29)[402]",
+          "componentUpdateFn (http://localhost:5173/node_modules/.vite/deps/vue.js?v=3ce52acf:4096:29)[402]",
+          "run (http://localhost:5173/node_modules/.vite/deps/reactivity.esm-bundler-XrkCbMrH.js?v=3ce52acf:496:5)[422]",
+          "runIfDirty (http://localhost:5173/node_modules/.vite/deps/reactivity.esm-bundler-XrkCbMrH.js?v=3ce52acf:532:12)[422]",
+          "callWithErrorHandling (http://localhost:5173/node_modules/.vite/deps/vue.js?v=3ce52acf:171:31)[402]",
+          "flushJobs (http://localhost:5173/node_modules/.vite/deps/vue.js?v=3ce52acf:339:19)[402]",
+          "0x7ff1a73b9589",
+          "js::RunScript",
+          "0x7ff1a73b9ab9",
+          "0x7ff1a73ba001",
+          "0x7ff1a6cde788",
+          "0x7ff1a6cdeafd",
+          "0x7ff1a2b26257",
+          "promise callback",
+          "0x7ff1a2b24976",
+          "0x7ff1a4625c94",
+          "0x7ff1a621f7f1",
+          "0x7ff1a621fbf9",
+          "Update the rendering Animation and video frame callbacks",
+          "0x7ff1a621e845",
+          "RefreshDriver tick",
+          "0x7ff1a62251e2",
+          "0x7ff1a62250bc",
+          "0x7ff1a6224fe9",
+          "0x7ff1a6224990",
+          "0x7ff1a62242b6",
+          "0x7ff1a5a04451",
+          "0x7ff1a5b34d2c",
+          "PVsync::Msg_Notify",
+          "0x7ff1a2c972e7",
+          "0x7ff1a2c6b7aa",
+          "0x7ff1a2c6abcf",
+          "0x7ff1a2c6af74",
+          "0x7ff1a2c6b36f",
+          "0x7ff1a2bc93ce",
+          "0x7ff1a2bc4157",
+          "0x7ff1a2bc2607",
+          "0x7ff1a2bc27f8",
+          "0x7ff1a2bc8c32",
+          "0x7ff1a2bd7d81",
+          "0x7ff1a2bdb37a",
+          "0x7ff1a2c6dfbd",
+          "0x7ff1a2c23d77",
+          "0x7ff1a5f289a6",
+          "0x7ff1a5fe54ab",
+          "0x7ff1a6b0a0ab",
+          "0x7ff1a2c23d77",
+          "XRE_InitChildProcess",
+          "0x5644e120f301",
+          "0x7ff1b522b33e",
+          "0x7ff1b522b46b",
+          "0x5644e120f059",
+          "(root)"
+        ],
+        "sampleCount": 1435,
+        "estimatedSampledBytes": 57400
+      },
+      {
+        "framesLeafToRoot": [
+          "0x7ff1a66a44e2",
+          "0x7ff1a7419afa",
+          "0x7ff1a7405025",
+          "0x7ff1a6cca127",
+          "0x7ff1a73cad00",
+          "0x3c43c39def0f",
+          "0x3c43c3b7d0ce",
+          "track (http://localhost:5173/node_modules/.vite/deps/reactivity.esm-bundler-XrkCbMrH.js?v=3ce52acf:824:15)[422]",
+          "get (http://localhost:5173/node_modules/.vite/deps/reactivity.esm-bundler-XrkCbMrH.js?v=3ce52acf:1104:5)[422]",
+          "isBranchExpanded (http://localhost:5173/src/composables/forest/useTreeExpansion.ts:25:27)[220]",
+          "setup/nodeList</</< (http://localhost:5173/src/components/tree/TreeWidget.vue:428:35)[97]",
+          "forEach (self-hosted:2366:20)[116]",
+          "setup/nodeList</< (http://localhost:5173/src/components/tree/TreeWidget.vue:420:102)[97]",
+          "measureSgfLoadPhase (http://localhost:5173/src/engine/sgf-load-observer.ts:27:36)[485]",
+          "setup/nodeList< (http://localhost:5173/src/components/tree/TreeWidget.vue:420:29)[97]",
+          "refreshComputed (http://localhost:5173/node_modules/.vite/deps/reactivity.esm-bundler-XrkCbMrH.js?v=3ce52acf:615:25)[422]",
+          "isDirty (http://localhost:5173/node_modules/.vite/deps/reactivity.esm-bundler-XrkCbMrH.js?v=3ce52acf:610:17)[422]",
+          "get dirty (http://localhost:5173/node_modules/.vite/deps/reactivity.esm-bundler-XrkCbMrH.js?v=3ce52acf:535:11)[422]",
+          "job (http://localhost:5173/node_modules/.vite/deps/reactivity.esm-bundler-XrkCbMrH.js?v=3ce52acf:1788:14)[422]",
+          "callWithErrorHandling (http://localhost:5173/node_modules/.vite/deps/vue.js?v=3ce52acf:171:31)[402]",
+          "flushJobs (http://localhost:5173/node_modules/.vite/deps/vue.js?v=3ce52acf:339:19)[402]",
+          "0x7ff1a73b9589",
+          "js::RunScript",
+          "0x7ff1a73b9ab9",
+          "0x7ff1a73ba001",
+          "0x7ff1a6cde788",
+          "0x7ff1a6cdeafd",
+          "0x7ff1a2b26257",
+          "promise callback",
+          "0x7ff1a2b24976",
+          "0x7ff1a4625c94",
+          "0x7ff1a621f7f1",
+          "0x7ff1a621fbf9",
+          "Update the rendering Animation and video frame callbacks",
+          "0x7ff1a621e845",
+          "RefreshDriver tick",
+          "0x7ff1a62251e2",
+          "0x7ff1a62250bc",
+          "0x7ff1a6224fe9",
+          "0x7ff1a6224990",
+          "0x7ff1a62242b6",
+          "0x7ff1a5a04451",
+          "0x7ff1a5b34d2c",
+          "PVsync::Msg_Notify",
+          "0x7ff1a2c972e7",
+          "0x7ff1a2c6b7aa",
+          "0x7ff1a2c6abcf",
+          "0x7ff1a2c6af74",
+          "0x7ff1a2c6b36f",
+          "0x7ff1a2bc93ce",
+          "0x7ff1a2bc4157",
+          "0x7ff1a2bc2607",
+          "0x7ff1a2bc27f8",
+          "0x7ff1a2bc8c32",
+          "0x7ff1a2bd7d81",
+          "0x7ff1a2bdb37a",
+          "0x7ff1a2c6dfbd",
+          "0x7ff1a2c23d77",
+          "0x7ff1a5f289a6",
+          "0x7ff1a5fe54ab",
+          "0x7ff1a6b0a0ab",
+          "0x7ff1a2c23d77",
+          "XRE_InitChildProcess",
+          "0x5644e120f301",
+          "0x7ff1b522b33e",
+          "0x7ff1b522b46b",
+          "0x5644e120f059",
+          "(root)"
+        ],
+        "sampleCount": 857,
+        "estimatedSampledBytes": 47992
+      },
+      {
+        "framesLeafToRoot": [
+          "0x7ff1a66a44e2",
+          "0x7ff1a7419afa",
+          "0x7ff1a7405025",
+          "0x7ff1a6cca127",
+          "0x7ff1a73cad00",
+          "0x3c43c39def0f",
+          "0x3c43c3c5bce6",
+          "setup/nodeList</</< (http://localhost:5173/src/components/tree/TreeWidget.vue:428:35)[97]",
+          "forEach (self-hosted:2366:20)[116]",
+          "setup/nodeList</< (http://localhost:5173/src/components/tree/TreeWidget.vue:420:102)[97]",
+          "measureSgfLoadPhase (http://localhost:5173/src/engine/sgf-load-observer.ts:27:36)[485]",
+          "setup/nodeList< (http://localhost:5173/src/components/tree/TreeWidget.vue:420:29)[97]",
+          "refreshComputed (http://localhost:5173/node_modules/.vite/deps/reactivity.esm-bundler-XrkCbMrH.js?v=3ce52acf:615:25)[422]",
+          "isDirty (http://localhost:5173/node_modules/.vite/deps/reactivity.esm-bundler-XrkCbMrH.js?v=3ce52acf:610:17)[422]",
+          "get dirty (http://localhost:5173/node_modules/.vite/deps/reactivity.esm-bundler-XrkCbMrH.js?v=3ce52acf:535:11)[422]",
+          "job (http://localhost:5173/node_modules/.vite/deps/reactivity.esm-bundler-XrkCbMrH.js?v=3ce52acf:1788:14)[422]",
+          "callWithErrorHandling (http://localhost:5173/node_modules/.vite/deps/vue.js?v=3ce52acf:171:31)[402]",
+          "flushJobs (http://localhost:5173/node_modules/.vite/deps/vue.js?v=3ce52acf:339:19)[402]",
+          "0x7ff1a73b9589",
+          "js::RunScript",
+          "0x7ff1a73b9ab9",
+          "0x7ff1a73ba001",
+          "0x7ff1a6cde788",
+          "0x7ff1a6cdeafd",
+          "0x7ff1a2b26257",
+          "promise callback",
+          "0x7ff1a2b24976",
+          "0x7ff1a4625c94",
+          "0x7ff1a621f7f1",
+          "0x7ff1a621fbf9",
+          "Update the rendering Animation and video frame callbacks",
+          "0x7ff1a621e845",
+          "RefreshDriver tick",
+          "0x7ff1a62251e2",
+          "0x7ff1a62250bc",
+          "0x7ff1a6224fe9",
+          "0x7ff1a6224990",
+          "0x7ff1a62242b6",
+          "0x7ff1a5a04451",
+          "0x7ff1a5b34d2c",
+          "PVsync::Msg_Notify",
+          "0x7ff1a2c972e7",
+          "0x7ff1a2c6b7aa",
+          "0x7ff1a2c6abcf",
+          "0x7ff1a2c6af74",
+          "0x7ff1a2c6b36f",
+          "0x7ff1a2bc93ce",
+          "0x7ff1a2bc4157",
+          "0x7ff1a2bc2607",
+          "0x7ff1a2bc27f8",
+          "0x7ff1a2bc8c32",
+          "0x7ff1a2bd7d81",
+          "0x7ff1a2bdb37a",
+          "0x7ff1a2c6dfbd",
+          "0x7ff1a2c23d77",
+          "0x7ff1a5f289a6",
+          "0x7ff1a5fe54ab",
+          "0x7ff1a6b0a0ab",
+          "0x7ff1a2c23d77",
+          "XRE_InitChildProcess",
+          "0x5644e120f301",
+          "0x7ff1b522b33e",
+          "0x7ff1b522b46b",
+          "0x5644e120f059",
+          "(root)"
+        ],
+        "sampleCount": 288,
+        "estimatedSampledBytes": 43776
+      },
+      {
+        "framesLeafToRoot": [
+          "0x7ff1a66a44e2",
+          "0x7ff1a7419afa",
+          "0x7ff1a7405025",
+          "0x7ff1a7405c8a",
+          "0x7ff1a6c5801f",
+          "0x3c43c39dee2f",
+          "0x3c43c3c8a22d",
+          "_sfc_render/< (http://localhost:5173/src/components/tree/TreeWidget.vue:673:35)[97]",
+          "renderList (http://localhost:5173/node_modules/.vite/deps/vue.js?v=3ce52acf:2331:20)[402]",
+          "_sfc_render (http://localhost:5173/src/components/tree/TreeWidget.vue:634:21)[97]",
+          "renderComponentRoot (http://localhost:5173/node_modules/.vite/deps/vue.js?v=3ce52acf:3234:29)[402]",
+          "componentUpdateFn (http://localhost:5173/node_modules/.vite/deps/vue.js?v=3ce52acf:4096:29)[402]",
+          "run (http://localhost:5173/node_modules/.vite/deps/reactivity.esm-bundler-XrkCbMrH.js?v=3ce52acf:496:5)[422]",
+          "runIfDirty (http://localhost:5173/node_modules/.vite/deps/reactivity.esm-bundler-XrkCbMrH.js?v=3ce52acf:532:12)[422]",
+          "callWithErrorHandling (http://localhost:5173/node_modules/.vite/deps/vue.js?v=3ce52acf:171:31)[402]",
+          "flushJobs (http://localhost:5173/node_modules/.vite/deps/vue.js?v=3ce52acf:339:19)[402]",
+          "0x7ff1a73b9589",
+          "js::RunScript",
+          "0x7ff1a73b9ab9",
+          "0x7ff1a73ba001",
+          "0x7ff1a6cde788",
+          "0x7ff1a6cdeafd",
+          "0x7ff1a2b26257",
+          "promise callback",
+          "0x7ff1a2b24976",
+          "0x7ff1a4625c94",
+          "0x7ff1a621f7f1",
+          "0x7ff1a621fbf9",
+          "Update the rendering Animation and video frame callbacks",
+          "0x7ff1a621e845",
+          "RefreshDriver tick",
+          "0x7ff1a62251e2",
+          "0x7ff1a62250bc",
+          "0x7ff1a6224fe9",
+          "0x7ff1a6224990",
+          "0x7ff1a62242b6",
+          "0x7ff1a5a04451",
+          "0x7ff1a5b34d2c",
+          "PVsync::Msg_Notify",
+          "0x7ff1a2c972e7",
+          "0x7ff1a2c6b7aa",
+          "0x7ff1a2c6abcf",
+          "0x7ff1a2c6af74",
+          "0x7ff1a2c6b36f",
+          "0x7ff1a2bc93ce",
+          "0x7ff1a2bc4157",
+          "0x7ff1a2bc2607",
+          "0x7ff1a2bc27f8",
+          "0x7ff1a2bc8c32",
+          "0x7ff1a2bd7d81",
+          "0x7ff1a2bdb37a",
+          "0x7ff1a2c6dfbd",
+          "0x7ff1a2c23d77",
+          "0x7ff1a5f289a6",
+          "0x7ff1a5fe54ab",
+          "0x7ff1a6b0a0ab",
+          "0x7ff1a2c23d77",
+          "XRE_InitChildProcess",
+          "0x5644e120f301",
+          "0x7ff1b522b33e",
+          "0x7ff1b522b46b",
+          "0x5644e120f059",
+          "(root)"
+        ],
+        "sampleCount": 277,
+        "estimatedSampledBytes": 42104
+      },
+      {
+        "framesLeafToRoot": [
+          "0x7ff1a66a44e2",
+          "0x7ff1a7419afa",
+          "0x7ff1a7405025",
+          "0x7ff1a6cca127",
+          "0x7ff1a73cad00",
+          "0x3c43c39def0f",
+          "0x3c43c3b7d0ce",
+          "track (http://localhost:5173/node_modules/.vite/deps/reactivity.esm-bundler-XrkCbMrH.js?v=3ce52acf:824:15)[422]",
+          "get (http://localhost:5173/node_modules/.vite/deps/reactivity.esm-bundler-XrkCbMrH.js?v=3ce52acf:1104:5)[422]",
+          "_sfc_render/< (http://localhost:5173/src/components/tree/TreeWidget.vue:673:35)[97]",
+          "renderList (http://localhost:5173/node_modules/.vite/deps/vue.js?v=3ce52acf:2331:20)[402]",
+          "_sfc_render (http://localhost:5173/src/components/tree/TreeWidget.vue:634:21)[97]",
+          "renderComponentRoot (http://localhost:5173/node_modules/.vite/deps/vue.js?v=3ce52acf:3234:29)[402]",
+          "componentUpdateFn (http://localhost:5173/node_modules/.vite/deps/vue.js?v=3ce52acf:4096:29)[402]",
+          "run (http://localhost:5173/node_modules/.vite/deps/reactivity.esm-bundler-XrkCbMrH.js?v=3ce52acf:496:5)[422]",
+          "runIfDirty (http://localhost:5173/node_modules/.vite/deps/reactivity.esm-bundler-XrkCbMrH.js?v=3ce52acf:532:12)[422]",
+          "callWithErrorHandling (http://localhost:5173/node_modules/.vite/deps/vue.js?v=3ce52acf:171:31)[402]",
+          "flushJobs (http://localhost:5173/node_modules/.vite/deps/vue.js?v=3ce52acf:339:19)[402]",
+          "0x7ff1a73b9589",
+          "js::RunScript",
+          "0x7ff1a73b9ab9",
+          "0x7ff1a73ba001",
+          "0x7ff1a6cde788",
+          "0x7ff1a6cdeafd",
+          "0x7ff1a2b26257",
+          "promise callback",
+          "0x7ff1a2b24976",
+          "0x7ff1a4625c94",
+          "0x7ff1a621f7f1",
+          "0x7ff1a621fbf9",
+          "Update the rendering Animation and video frame callbacks",
+          "0x7ff1a621e845",
+          "RefreshDriver tick",
+          "0x7ff1a62251e2",
+          "0x7ff1a62250bc",
+          "0x7ff1a6224fe9",
+          "0x7ff1a6224990",
+          "0x7ff1a62242b6",
+          "0x7ff1a5a04451",
+          "0x7ff1a5b34d2c",
+          "PVsync::Msg_Notify",
+          "0x7ff1a2c972e7",
+          "0x7ff1a2c6b7aa",
+          "0x7ff1a2c6abcf",
+          "0x7ff1a2c6af74",
+          "0x7ff1a2c6b36f",
+          "0x7ff1a2bc93ce",
+          "0x7ff1a2bc4157",
+          "0x7ff1a2bc2607",
+          "0x7ff1a2bc27f8",
+          "0x7ff1a2bc8c32",
+          "0x7ff1a2bd7d81",
+          "0x7ff1a2bdb37a",
+          "0x7ff1a2c6dfbd",
+          "0x7ff1a2c23d77",
+          "0x7ff1a5f289a6",
+          "0x7ff1a5fe54ab",
+          "0x7ff1a6b0a0ab",
+          "0x7ff1a2c23d77",
+          "XRE_InitChildProcess",
+          "0x5644e120f301",
+          "0x7ff1b522b33e",
+          "0x7ff1b522b46b",
+          "0x5644e120f059",
+          "(root)"
+        ],
+        "sampleCount": 615,
+        "estimatedSampledBytes": 34440
+      },
+      {
+        "framesLeafToRoot": [
+          "0x7ff1a66a44e2",
+          "0x7ff1a7419afa",
+          "0x7ff1a7405025",
+          "0x7ff1a6cca127",
+          "0x7ff1a73cad00",
+          "0x3c43c39def0f",
+          "0x3c43c3b7d0ce",
+          "track (http://localhost:5173/node_modules/.vite/deps/reactivity.esm-bundler-XrkCbMrH.js?v=3ce52acf:824:15)[422]",
+          "get (http://localhost:5173/node_modules/.vite/deps/reactivity.esm-bundler-XrkCbMrH.js?v=3ce52acf:1104:5)[422]",
+          "setup/edges</</< (http://localhost:5173/src/components/tree/TreeWidget.vue:486:35)[97]",
+          "forEach (self-hosted:2366:20)[116]",
+          "setup/edges</< (http://localhost:5173/src/components/tree/TreeWidget.vue:484:99)[97]",
+          "measureSgfLoadPhase (http://localhost:5173/src/engine/sgf-load-observer.ts:27:36)[485]",
+          "setup/edges< (http://localhost:5173/src/components/tree/TreeWidget.vue:484:26)[97]",
+          "refreshComputed (http://localhost:5173/node_modules/.vite/deps/reactivity.esm-bundler-XrkCbMrH.js?v=3ce52acf:615:25)[422]",
+          "get value (http://localhost:5173/node_modules/.vite/deps/reactivity.esm-bundler-XrkCbMrH.js?v=3ce52acf:1640:11)[422]",
+          "unref (http://localhost:5173/node_modules/.vite/deps/reactivity.esm-bundler-XrkCbMrH.js?v=3ce52acf:1490:15)[422]",
+          "get (http://localhost:5173/node_modules/.vite/deps/reactivity.esm-bundler-XrkCbMrH.js?v=3ce52acf:1497:7)[422]",
+          "_sfc_render (http://localhost:5173/src/components/tree/TreeWidget.vue:634:21)[97]",
+          "renderComponentRoot (http://localhost:5173/node_modules/.vite/deps/vue.js?v=3ce52acf:3234:29)[402]",
+          "componentUpdateFn (http://localhost:5173/node_modules/.vite/deps/vue.js?v=3ce52acf:4096:29)[402]",
+          "run (http://localhost:5173/node_modules/.vite/deps/reactivity.esm-bundler-XrkCbMrH.js?v=3ce52acf:496:5)[422]",
+          "runIfDirty (http://localhost:5173/node_modules/.vite/deps/reactivity.esm-bundler-XrkCbMrH.js?v=3ce52acf:532:12)[422]",
+          "callWithErrorHandling (http://localhost:5173/node_modules/.vite/deps/vue.js?v=3ce52acf:171:31)[402]",
+          "flushJobs (http://localhost:5173/node_modules/.vite/deps/vue.js?v=3ce52acf:339:19)[402]",
+          "0x7ff1a73b9589",
+          "js::RunScript",
+          "0x7ff1a73b9ab9",
+          "0x7ff1a73ba001",
+          "0x7ff1a6cde788",
+          "0x7ff1a6cdeafd",
+          "0x7ff1a2b26257",
+          "promise callback",
+          "0x7ff1a2b24976",
+          "0x7ff1a4625c94",
+          "0x7ff1a621f7f1",
+          "0x7ff1a621fbf9",
+          "Update the rendering Animation and video frame callbacks",
+          "0x7ff1a621e845",
+          "RefreshDriver tick",
+          "0x7ff1a62251e2",
+          "0x7ff1a62250bc",
+          "0x7ff1a6224fe9",
+          "0x7ff1a6224990",
+          "0x7ff1a62242b6",
+          "0x7ff1a5a04451",
+          "0x7ff1a5b34d2c",
+          "PVsync::Msg_Notify",
+          "0x7ff1a2c972e7",
+          "0x7ff1a2c6b7aa",
+          "0x7ff1a2c6abcf",
+          "0x7ff1a2c6af74",
+          "0x7ff1a2c6b36f",
+          "0x7ff1a2bc93ce",
+          "0x7ff1a2bc4157",
+          "0x7ff1a2bc2607",
+          "0x7ff1a2bc27f8",
+          "0x7ff1a2bc8c32",
+          "0x7ff1a2bd7d81",
+          "0x7ff1a2bdb37a",
+          "0x7ff1a2c6dfbd",
+          "0x7ff1a2c23d77",
+          "0x7ff1a5f289a6",
+          "0x7ff1a5fe54ab",
+          "0x7ff1a6b0a0ab",
+          "0x7ff1a2c23d77",
+          "XRE_InitChildProcess",
+          "0x5644e120f301",
+          "0x7ff1b522b33e",
+          "0x7ff1b522b46b",
+          "0x5644e120f059",
+          "(root)"
+        ],
+        "sampleCount": 611,
+        "estimatedSampledBytes": 34216
+      },
+      {
+        "framesLeafToRoot": [
+          "0x7ff1a66a44e2",
+          "0x7ff1a7419afa",
+          "0x7ff1a7405025",
+          "0x7ff1a6cca127",
+          "0x7ff1a73cad00",
+          "0x3c43c39def0f",
+          "0x3c43c3b7d0ce",
+          "track (http://localhost:5173/node_modules/.vite/deps/reactivity.esm-bundler-XrkCbMrH.js?v=3ce52acf:824:15)[422]",
+          "get (http://localhost:5173/node_modules/.vite/deps/reactivity.esm-bundler-XrkCbMrH.js?v=3ce52acf:1104:5)[422]",
+          "0x7ff1a73b9589",
+          "js::RunScript",
+          "0x7ff1a73b9ab9",
+          "0x7ff1a73ba001",
+          "0x7ff1a73a9c5c",
+          "0x7ff1a73a2fae",
+          "0x7ff1a73140fd",
+          "0x3c43c39de392",
+          "get (self-hosted:2876:21)[116]",
+          "get (http://localhost:5173/node_modules/.vite/deps/reactivity.esm-bundler-XrkCbMrH.js?v=3ce52acf:1104:5)[422]",
+          "0x7ff1a73b9589",
+          "js::RunScript",
+          "0x7ff1a73b9ab9",
+          "0x7ff1a73ba001",
+          "0x7ff1a73a9c5c",
+          "0x7ff1a73a326c",
+          "0x3c43c39df3ee",
+          "toPixels (http://localhost:5173/src/components/tree/TreeWidget.vue:342:20)[97]",
+          "setup/edges</</< (http://localhost:5173/src/components/tree/TreeWidget.vue:486:35)[97]",
+          "forEach (self-hosted:2366:20)[116]",
+          "setup/edges</< (http://localhost:5173/src/components/tree/TreeWidget.vue:484:99)[97]",
+          "measureSgfLoadPhase (http://localhost:5173/src/engine/sgf-load-observer.ts:27:36)[485]",
+          "setup/edges< (http://localhost:5173/src/components/tree/TreeWidget.vue:484:26)[97]",
+          "refreshComputed (http://localhost:5173/node_modules/.vite/deps/reactivity.esm-bundler-XrkCbMrH.js?v=3ce52acf:615:25)[422]",
+          "get value (http://localhost:5173/node_modules/.vite/deps/reactivity.esm-bundler-XrkCbMrH.js?v=3ce52acf:1640:11)[422]",
+          "unref (http://localhost:5173/node_modules/.vite/deps/reactivity.esm-bundler-XrkCbMrH.js?v=3ce52acf:1490:15)[422]",
+          "get (http://localhost:5173/node_modules/.vite/deps/reactivity.esm-bundler-XrkCbMrH.js?v=3ce52acf:1497:7)[422]",
+          "_sfc_render (http://localhost:5173/src/components/tree/TreeWidget.vue:634:21)[97]",
+          "renderComponentRoot (http://localhost:5173/node_modules/.vite/deps/vue.js?v=3ce52acf:3234:29)[402]",
+          "componentUpdateFn (http://localhost:5173/node_modules/.vite/deps/vue.js?v=3ce52acf:4096:29)[402]",
+          "run (http://localhost:5173/node_modules/.vite/deps/reactivity.esm-bundler-XrkCbMrH.js?v=3ce52acf:496:5)[422]",
+          "runIfDirty (http://localhost:5173/node_modules/.vite/deps/reactivity.esm-bundler-XrkCbMrH.js?v=3ce52acf:532:12)[422]",
+          "callWithErrorHandling (http://localhost:5173/node_modules/.vite/deps/vue.js?v=3ce52acf:171:31)[402]",
+          "flushJobs (http://localhost:5173/node_modules/.vite/deps/vue.js?v=3ce52acf:339:19)[402]",
+          "0x7ff1a73b9589",
+          "js::RunScript",
+          "0x7ff1a73b9ab9",
+          "0x7ff1a73ba001",
+          "0x7ff1a6cde788",
+          "0x7ff1a6cdeafd",
+          "0x7ff1a2b26257",
+          "promise callback",
+          "0x7ff1a2b24976",
+          "0x7ff1a4625c94",
+          "0x7ff1a621f7f1",
+          "0x7ff1a621fbf9",
+          "Update the rendering Animation and video frame callbacks",
+          "0x7ff1a621e845",
+          "RefreshDriver tick",
+          "0x7ff1a62251e2",
+          "0x7ff1a62250bc",
+          "0x7ff1a6224fe9",
+          "0x7ff1a6224990",
+          "0x7ff1a62242b6",
+          "0x7ff1a5a04451",
+          "0x7ff1a5b34d2c",
+          "PVsync::Msg_Notify",
+          "0x7ff1a2c972e7",
+          "0x7ff1a2c6b7aa",
+          "0x7ff1a2c6abcf",
+          "0x7ff1a2c6af74",
+          "0x7ff1a2c6b36f",
+          "0x7ff1a2bc93ce",
+          "0x7ff1a2bc4157",
+          "0x7ff1a2bc2607",
+          "0x7ff1a2bc27f8",
+          "0x7ff1a2bc8c32",
+          "0x7ff1a2bd7d81",
+          "0x7ff1a2bdb37a",
+          "0x7ff1a2c6dfbd",
+          "0x7ff1a2c23d77",
+          "0x7ff1a5f289a6",
+          "0x7ff1a5fe54ab",
+          "0x7ff1a6b0a0ab",
+          "0x7ff1a2c23d77",
+          "XRE_InitChildProcess",
+          "0x5644e120f301",
+          "0x7ff1b522b33e",
+          "0x7ff1b522b46b",
+          "0x5644e120f059",
+          "(root)"
+        ],
+        "sampleCount": 608,
+        "estimatedSampledBytes": 34048
+      },
+      {
+        "framesLeafToRoot": [
+          "0x7ff1a66a44e2",
+          "0x7ff1a7419afa",
+          "0x7ff1a7405025",
+          "0x7ff1a7405c8a",
+          "0x7ff1a6c5801f",
+          "0x3c43c39dee2f",
+          "0x3c43c3c6c370",
+          "openBlock (http://localhost:5173/node_modules/.vite/deps/vue.js?v=3ce52acf:5012:19)[402]",
+          "_sfc_render/< (http://localhost:5173/src/components/tree/TreeWidget.vue:648:32)[97]",
+          "renderList (http://localhost:5173/node_modules/.vite/deps/vue.js?v=3ce52acf:2331:20)[402]",
+          "_sfc_render (http://localhost:5173/src/components/tree/TreeWidget.vue:634:21)[97]",
+          "renderComponentRoot (http://localhost:5173/node_modules/.vite/deps/vue.js?v=3ce52acf:3234:29)[402]",
+          "componentUpdateFn (http://localhost:5173/node_modules/.vite/deps/vue.js?v=3ce52acf:4096:29)[402]",
+          "run (http://localhost:5173/node_modules/.vite/deps/reactivity.esm-bundler-XrkCbMrH.js?v=3ce52acf:496:5)[422]",
+          "runIfDirty (http://localhost:5173/node_modules/.vite/deps/reactivity.esm-bundler-XrkCbMrH.js?v=3ce52acf:532:12)[422]",
+          "callWithErrorHandling (http://localhost:5173/node_modules/.vite/deps/vue.js?v=3ce52acf:171:31)[402]",
+          "flushJobs (http://localhost:5173/node_modules/.vite/deps/vue.js?v=3ce52acf:339:19)[402]",
+          "0x7ff1a73b9589",
+          "js::RunScript",
+          "0x7ff1a73b9ab9",
+          "0x7ff1a73ba001",
+          "0x7ff1a6cde788",
+          "0x7ff1a6cdeafd",
+          "0x7ff1a2b26257",
+          "promise callback",
+          "0x7ff1a2b24976",
+          "0x7ff1a4625c94",
+          "0x7ff1a621f7f1",
+          "0x7ff1a621fbf9",
+          "Update the rendering Animation and video frame callbacks",
+          "0x7ff1a621e845",
+          "RefreshDriver tick",
+          "0x7ff1a62251e2",
+          "0x7ff1a62250bc",
+          "0x7ff1a6224fe9",
+          "0x7ff1a6224990",
+          "0x7ff1a62242b6",
+          "0x7ff1a5a04451",
+          "0x7ff1a5b34d2c",
+          "PVsync::Msg_Notify",
+          "0x7ff1a2c972e7",
+          "0x7ff1a2c6b7aa",
+          "0x7ff1a2c6abcf",
+          "0x7ff1a2c6af74",
+          "0x7ff1a2c6b36f",
+          "0x7ff1a2bc93ce",
+          "0x7ff1a2bc4157",
+          "0x7ff1a2bc2607",
+          "0x7ff1a2bc27f8",
+          "0x7ff1a2bc8c32",
+          "0x7ff1a2bd7d81",
+          "0x7ff1a2bdb37a",
+          "0x7ff1a2c6dfbd",
+          "0x7ff1a2c23d77",
+          "0x7ff1a5f289a6",
+          "0x7ff1a5fe54ab",
+          "0x7ff1a6b0a0ab",
+          "0x7ff1a2c23d77",
+          "XRE_InitChildProcess",
+          "0x5644e120f301",
+          "0x7ff1b522b33e",
+          "0x7ff1b522b46b",
+          "0x5644e120f059",
+          "(root)"
+        ],
+        "sampleCount": 310,
+        "estimatedSampledBytes": 27280
+      },
+      {
+        "framesLeafToRoot": [
+          "0x7ff1a66a44e2",
+          "0x7ff1a7419afa",
+          "0x7ff1a7405025",
+          "0x7ff1a6cca127",
+          "0x7ff1a73cad00",
+          "0x3c43c39def0f",
+          "0x3c43c3c4f235",
+          "createBaseVNode (http://localhost:5173/node_modules/.vite/deps/vue.js?v=3ce52acf:5067:25)[402]",
+          "_createVNode (http://localhost:5173/node_modules/.vite/deps/vue.js?v=3ce52acf:5115:22)[402]",
+          "createVNodeWithArgsTransform (http://localhost:5173/node_modules/.vite/deps/vue.js?v=3ce52acf:5054:36)[402]",
+          "createBlock (http://localhost:5173/node_modules/.vite/deps/vue.js?v=3ce52acf:5033:21)[402]",
+          "createCommentVNode (http://localhost:5173/node_modules/.vite/deps/vue.js?v=3ce52acf:5205:28)[402]",
+          "_sfc_render/< (http://localhost:5173/src/components/tree/TreeWidget.vue:673:35)[97]",
+          "renderList (http://localhost:5173/node_modules/.vite/deps/vue.js?v=3ce52acf:2331:20)[402]",
+          "_sfc_render (http://localhost:5173/src/components/tree/TreeWidget.vue:634:21)[97]",
+          "renderComponentRoot (http://localhost:5173/node_modules/.vite/deps/vue.js?v=3ce52acf:3234:29)[402]",
+          "componentUpdateFn (http://localhost:5173/node_modules/.vite/deps/vue.js?v=3ce52acf:4096:29)[402]",
+          "run (http://localhost:5173/node_modules/.vite/deps/reactivity.esm-bundler-XrkCbMrH.js?v=3ce52acf:496:5)[422]",
+          "runIfDirty (http://localhost:5173/node_modules/.vite/deps/reactivity.esm-bundler-XrkCbMrH.js?v=3ce52acf:532:12)[422]",
+          "callWithErrorHandling (http://localhost:5173/node_modules/.vite/deps/vue.js?v=3ce52acf:171:31)[402]",
+          "flushJobs (http://localhost:5173/node_modules/.vite/deps/vue.js?v=3ce52acf:339:19)[402]",
+          "0x7ff1a73b9589",
+          "js::RunScript",
+          "0x7ff1a73b9ab9",
+          "0x7ff1a73ba001",
+          "0x7ff1a6cde788",
+          "0x7ff1a6cdeafd",
+          "0x7ff1a2b26257",
+          "promise callback",
+          "0x7ff1a2b24976",
+          "0x7ff1a4625c94",
+          "0x7ff1a621f7f1",
+          "0x7ff1a621fbf9",
+          "Update the rendering Animation and video frame callbacks",
+          "0x7ff1a621e845",
+          "RefreshDriver tick",
+          "0x7ff1a62251e2",
+          "0x7ff1a62250bc",
+          "0x7ff1a6224fe9",
+          "0x7ff1a6224990",
+          "0x7ff1a62242b6",
+          "0x7ff1a5a04451",
+          "0x7ff1a5b34d2c",
+          "PVsync::Msg_Notify",
+          "0x7ff1a2c972e7",
+          "0x7ff1a2c6b7aa",
+          "0x7ff1a2c6abcf",
+          "0x7ff1a2c6af74",
+          "0x7ff1a2c6b36f",
+          "0x7ff1a2bc93ce",
+          "0x7ff1a2bc4157",
+          "0x7ff1a2bc2607",
+          "0x7ff1a2bc27f8",
+          "0x7ff1a2bc8c32",
+          "0x7ff1a2bd7d81",
+          "0x7ff1a2bdb37a",
+          "0x7ff1a2c6dfbd",
+          "0x7ff1a2c23d77",
+          "0x7ff1a5f289a6",
+          "0x7ff1a5fe54ab",
+          "0x7ff1a6b0a0ab",
+          "0x7ff1a2c23d77",
+          "XRE_InitChildProcess",
+          "0x5644e120f301",
+          "0x7ff1b522b33e",
+          "0x7ff1b522b46b",
+          "0x5644e120f059",
+          "(root)"
+        ],
+        "sampleCount": 103,
+        "estimatedSampledBytes": 27192
+      },
+      {
+        "framesLeafToRoot": [
+          "0x7ff1a66a44e2",
+          "0x7ff1a7419afa",
+          "0x7ff1a7405025",
+          "0x7ff1a6cca127",
+          "0x7ff1a73cad00",
+          "0x3c43c39def0f",
+          "0x3c43c3c2ac21",
+          "toPixels (http://localhost:5173/src/components/tree/TreeWidget.vue:342:20)[97]",
+          "setup/edges</</< (http://localhost:5173/src/components/tree/TreeWidget.vue:486:35)[97]",
+          "forEach (self-hosted:2366:20)[116]",
+          "setup/edges</< (http://localhost:5173/src/components/tree/TreeWidget.vue:484:99)[97]",
+          "measureSgfLoadPhase (http://localhost:5173/src/engine/sgf-load-observer.ts:27:36)[485]",
+          "setup/edges< (http://localhost:5173/src/components/tree/TreeWidget.vue:484:26)[97]",
+          "refreshComputed (http://localhost:5173/node_modules/.vite/deps/reactivity.esm-bundler-XrkCbMrH.js?v=3ce52acf:615:25)[422]",
+          "get value (http://localhost:5173/node_modules/.vite/deps/reactivity.esm-bundler-XrkCbMrH.js?v=3ce52acf:1640:11)[422]",
+          "unref (http://localhost:5173/node_modules/.vite/deps/reactivity.esm-bundler-XrkCbMrH.js?v=3ce52acf:1490:15)[422]",
+          "get (http://localhost:5173/node_modules/.vite/deps/reactivity.esm-bundler-XrkCbMrH.js?v=3ce52acf:1497:7)[422]",
+          "_sfc_render (http://localhost:5173/src/components/tree/TreeWidget.vue:634:21)[97]",
+          "renderComponentRoot (http://localhost:5173/node_modules/.vite/deps/vue.js?v=3ce52acf:3234:29)[402]",
+          "componentUpdateFn (http://localhost:5173/node_modules/.vite/deps/vue.js?v=3ce52acf:4096:29)[402]",
+          "run (http://localhost:5173/node_modules/.vite/deps/reactivity.esm-bundler-XrkCbMrH.js?v=3ce52acf:496:5)[422]",
+          "runIfDirty (http://localhost:5173/node_modules/.vite/deps/reactivity.esm-bundler-XrkCbMrH.js?v=3ce52acf:532:12)[422]",
+          "callWithErrorHandling (http://localhost:5173/node_modules/.vite/deps/vue.js?v=3ce52acf:171:31)[402]",
+          "flushJobs (http://localhost:5173/node_modules/.vite/deps/vue.js?v=3ce52acf:339:19)[402]",
+          "0x7ff1a73b9589",
+          "js::RunScript",
+          "0x7ff1a73b9ab9",
+          "0x7ff1a73ba001",
+          "0x7ff1a6cde788",
+          "0x7ff1a6cdeafd",
+          "0x7ff1a2b26257",
+          "promise callback",
+          "0x7ff1a2b24976",
+          "0x7ff1a4625c94",
+          "0x7ff1a621f7f1",
+          "0x7ff1a621fbf9",
+          "Update the rendering Animation and video frame callbacks",
+          "0x7ff1a621e845",
+          "RefreshDriver tick",
+          "0x7ff1a62251e2",
+          "0x7ff1a62250bc",
+          "0x7ff1a6224fe9",
+          "0x7ff1a6224990",
+          "0x7ff1a62242b6",
+          "0x7ff1a5a04451",
+          "0x7ff1a5b34d2c",
+          "PVsync::Msg_Notify",
+          "0x7ff1a2c972e7",
+          "0x7ff1a2c6b7aa",
+          "0x7ff1a2c6abcf",
+          "0x7ff1a2c6af74",
+          "0x7ff1a2c6b36f",
+          "0x7ff1a2bc93ce",
+          "0x7ff1a2bc4157",
+          "0x7ff1a2bc2607",
+          "0x7ff1a2bc27f8",
+          "0x7ff1a2bc8c32",
+          "0x7ff1a2bd7d81",
+          "0x7ff1a2bdb37a",
+          "0x7ff1a2c6dfbd",
+          "0x7ff1a2c23d77",
+          "0x7ff1a5f289a6",
+          "0x7ff1a5fe54ab",
+          "0x7ff1a6b0a0ab",
+          "0x7ff1a2c23d77",
+          "XRE_InitChildProcess",
+          "0x5644e120f301",
+          "0x7ff1b522b33e",
+          "0x7ff1b522b46b",
+          "0x5644e120f059",
+          "(root)"
+        ],
+        "sampleCount": 593,
+        "estimatedSampledBytes": 23720
+      },
+      {
+        "framesLeafToRoot": [
+          "0x7ff1a66a44e2",
+          "0x7ff1a7419afa",
+          "0x7ff1a7405025",
+          "0x7ff1a6cca127",
+          "0x7ff1a73cad00",
+          "0x3c43c39def0f",
+          "0x3c43c3c4f235",
+          "createBaseVNode (http://localhost:5173/node_modules/.vite/deps/vue.js?v=3ce52acf:5067:25)[402]",
+          "_createVNode (http://localhost:5173/node_modules/.vite/deps/vue.js?v=3ce52acf:5115:22)[402]",
+          "createVNodeWithArgsTransform (http://localhost:5173/node_modules/.vite/deps/vue.js?v=3ce52acf:5054:36)[402]",
+          "createCommentVNode (http://localhost:5173/node_modules/.vite/deps/vue.js?v=3ce52acf:5205:28)[402]",
+          "_sfc_render/< (http://localhost:5173/src/components/tree/TreeWidget.vue:673:35)[97]",
+          "renderList (http://localhost:5173/node_modules/.vite/deps/vue.js?v=3ce52acf:2331:20)[402]",
+          "_sfc_render (http://localhost:5173/src/components/tree/TreeWidget.vue:634:21)[97]",
+          "renderComponentRoot (http://localhost:5173/node_modules/.vite/deps/vue.js?v=3ce52acf:3234:29)[402]",
+          "componentUpdateFn (http://localhost:5173/node_modules/.vite/deps/vue.js?v=3ce52acf:4096:29)[402]",
+          "run (http://localhost:5173/node_modules/.vite/deps/reactivity.esm-bundler-XrkCbMrH.js?v=3ce52acf:496:5)[422]",
+          "runIfDirty (http://localhost:5173/node_modules/.vite/deps/reactivity.esm-bundler-XrkCbMrH.js?v=3ce52acf:532:12)[422]",
+          "callWithErrorHandling (http://localhost:5173/node_modules/.vite/deps/vue.js?v=3ce52acf:171:31)[402]",
+          "flushJobs (http://localhost:5173/node_modules/.vite/deps/vue.js?v=3ce52acf:339:19)[402]",
+          "0x7ff1a73b9589",
+          "js::RunScript",
+          "0x7ff1a73b9ab9",
+          "0x7ff1a73ba001",
+          "0x7ff1a6cde788",
+          "0x7ff1a6cdeafd",
+          "0x7ff1a2b26257",
+          "promise callback",
+          "0x7ff1a2b24976",
+          "0x7ff1a4625c94",
+          "0x7ff1a621f7f1",
+          "0x7ff1a621fbf9",
+          "Update the rendering Animation and video frame callbacks",
+          "0x7ff1a621e845",
+          "RefreshDriver tick",
+          "0x7ff1a62251e2",
+          "0x7ff1a62250bc",
+          "0x7ff1a6224fe9",
+          "0x7ff1a6224990",
+          "0x7ff1a62242b6",
+          "0x7ff1a5a04451",
+          "0x7ff1a5b34d2c",
+          "PVsync::Msg_Notify",
+          "0x7ff1a2c972e7",
+          "0x7ff1a2c6b7aa",
+          "0x7ff1a2c6abcf",
+          "0x7ff1a2c6af74",
+          "0x7ff1a2c6b36f",
+          "0x7ff1a2bc93ce",
+          "0x7ff1a2bc4157",
+          "0x7ff1a2bc2607",
+          "0x7ff1a2bc27f8",
+          "0x7ff1a2bc8c32",
+          "0x7ff1a2bd7d81",
+          "0x7ff1a2bdb37a",
+          "0x7ff1a2c6dfbd",
+          "0x7ff1a2c23d77",
+          "0x7ff1a5f289a6",
+          "0x7ff1a5fe54ab",
+          "0x7ff1a6b0a0ab",
+          "0x7ff1a2c23d77",
+          "XRE_InitChildProcess",
+          "0x5644e120f301",
+          "0x7ff1b522b33e",
+          "0x7ff1b522b46b",
+          "0x5644e120f059",
+          "(root)"
+        ],
+        "sampleCount": 89,
+        "estimatedSampledBytes": 23496
+      },
+      {
+        "framesLeafToRoot": [
+          "0x7ff1a66a44e2",
+          "0x7ff1a7419afa",
+          "0x7ff1a7405025",
+          "0x7ff1a6cca127",
+          "0x7ff1a74e0173",
+          "0x3c43c39dbc58",
+          "0x3c43c3c73444",
+          "iterator (http://localhost:5173/node_modules/.vite/deps/reactivity.esm-bundler-XrkCbMrH.js?v=3ce52acf:998:18)[422]",
+          "http://localhost:5173/node_modules/.vite/deps/reactivity.esm-bundler-XrkCbMrH.js?v=3ce52acf:912:19[422]",
+          "setup/edges</</< (http://localhost:5173/src/components/tree/TreeWidget.vue:486:35)[97]",
+          "forEach (self-hosted:2366:20)[116]",
+          "setup/edges</< (http://localhost:5173/src/components/tree/TreeWidget.vue:484:99)[97]",
+          "measureSgfLoadPhase (http://localhost:5173/src/engine/sgf-load-observer.ts:27:36)[485]",
+          "setup/edges< (http://localhost:5173/src/components/tree/TreeWidget.vue:484:26)[97]",
+          "refreshComputed (http://localhost:5173/node_modules/.vite/deps/reactivity.esm-bundler-XrkCbMrH.js?v=3ce52acf:615:25)[422]",
+          "get value (http://localhost:5173/node_modules/.vite/deps/reactivity.esm-bundler-XrkCbMrH.js?v=3ce52acf:1640:11)[422]",
+          "unref (http://localhost:5173/node_modules/.vite/deps/reactivity.esm-bundler-XrkCbMrH.js?v=3ce52acf:1490:15)[422]",
+          "get (http://localhost:5173/node_modules/.vite/deps/reactivity.esm-bundler-XrkCbMrH.js?v=3ce52acf:1497:7)[422]",
+          "_sfc_render (http://localhost:5173/src/components/tree/TreeWidget.vue:634:21)[97]",
+          "renderComponentRoot (http://localhost:5173/node_modules/.vite/deps/vue.js?v=3ce52acf:3234:29)[402]",
+          "componentUpdateFn (http://localhost:5173/node_modules/.vite/deps/vue.js?v=3ce52acf:4096:29)[402]",
+          "run (http://localhost:5173/node_modules/.vite/deps/reactivity.esm-bundler-XrkCbMrH.js?v=3ce52acf:496:5)[422]",
+          "runIfDirty (http://localhost:5173/node_modules/.vite/deps/reactivity.esm-bundler-XrkCbMrH.js?v=3ce52acf:532:12)[422]",
+          "callWithErrorHandling (http://localhost:5173/node_modules/.vite/deps/vue.js?v=3ce52acf:171:31)[402]",
+          "flushJobs (http://localhost:5173/node_modules/.vite/deps/vue.js?v=3ce52acf:339:19)[402]",
+          "0x7ff1a73b9589",
+          "js::RunScript",
+          "0x7ff1a73b9ab9",
+          "0x7ff1a73ba001",
+          "0x7ff1a6cde788",
+          "0x7ff1a6cdeafd",
+          "0x7ff1a2b26257",
+          "promise callback",
+          "0x7ff1a2b24976",
+          "0x7ff1a4625c94",
+          "0x7ff1a621f7f1",
+          "0x7ff1a621fbf9",
+          "Update the rendering Animation and video frame callbacks",
+          "0x7ff1a621e845",
+          "RefreshDriver tick",
+          "0x7ff1a62251e2",
+          "0x7ff1a62250bc",
+          "0x7ff1a6224fe9",
+          "0x7ff1a6224990",
+          "0x7ff1a62242b6",
+          "0x7ff1a5a04451",
+          "0x7ff1a5b34d2c",
+          "PVsync::Msg_Notify",
+          "0x7ff1a2c972e7",
+          "0x7ff1a2c6b7aa",
+          "0x7ff1a2c6abcf",
+          "0x7ff1a2c6af74",
+          "0x7ff1a2c6b36f",
+          "0x7ff1a2bc93ce",
+          "0x7ff1a2bc4157",
+          "0x7ff1a2bc2607",
+          "0x7ff1a2bc27f8",
+          "0x7ff1a2bc8c32",
+          "0x7ff1a2bd7d81",
+          "0x7ff1a2bdb37a",
+          "0x7ff1a2c6dfbd",
+          "0x7ff1a2c23d77",
+          "0x7ff1a5f289a6",
+          "0x7ff1a5fe54ab",
+          "0x7ff1a6b0a0ab",
+          "0x7ff1a2c23d77",
+          "XRE_InitChildProcess",
+          "0x5644e120f301",
+          "0x7ff1b522b33e",
+          "0x7ff1b522b46b",
+          "0x5644e120f059",
+          "(root)"
+        ],
+        "sampleCount": 292,
+        "estimatedSampledBytes": 21024
+      },
+      {
+        "framesLeafToRoot": [
+          "0x7ff1a66a44e2",
+          "0x7ff1a7419afa",
+          "0x7ff1a7405025",
+          "0x7ff1a6cca127",
+          "0x7ff1a74e0173",
+          "0x3c43c39dbc58",
+          "0x3c43c3c65a8c",
+          "patchElement (http://localhost:5173/node_modules/.vite/deps/vue.js?v=3ce52acf:3957:23)[402]",
+          "processElement (http://localhost:5173/node_modules/.vite/deps/vue.js?v=3ce52acf:3889:25)[402]",
+          "patch (http://localhost:5173/node_modules/.vite/deps/vue.js?v=3ce52acf:3808:16)[402]",
+          "patchKeyedChildren (http://localhost:5173/node_modules/.vite/deps/vue.js?v=3ce52acf:4247:29)[402]",
+          "patchChildren (http://localhost:5173/node_modules/.vite/deps/vue.js?v=3ce52acf:4208:24)[402]",
+          "processFragment (http://localhost:5173/node_modules/.vite/deps/vue.js?v=3ce52acf:4028:26)[402]",
+          "patch (http://localhost:5173/node_modules/.vite/deps/vue.js?v=3ce52acf:3808:16)[402]",
+          "patchBlockChildren (http://localhost:5173/node_modules/.vite/deps/vue.js?v=3ce52acf:4005:29)[402]",
+          "patchElement (http://localhost:5173/node_modules/.vite/deps/vue.js?v=3ce52acf:3957:23)[402]",
+          "processElement (http://localhost:5173/node_modules/.vite/deps/vue.js?v=3ce52acf:3889:25)[402]",
+          "patch (http://localhost:5173/node_modules/.vite/deps/vue.js?v=3ce52acf:3808:16)[402]",
+          "patchBlockChildren (http://localhost:5173/node_modules/.vite/deps/vue.js?v=3ce52acf:4005:29)[402]",
+          "patchElement (http://localhost:5173/node_modules/.vite/deps/vue.js?v=3ce52acf:3957:23)[402]",
+          "processElement (http://localhost:5173/node_modules/.vite/deps/vue.js?v=3ce52acf:3889:25)[402]",
+          "patch (http://localhost:5173/node_modules/.vite/deps/vue.js?v=3ce52acf:3808:16)[402]",
+          "componentUpdateFn (http://localhost:5173/node_modules/.vite/deps/vue.js?v=3ce52acf:4096:29)[402]",
+          "run (http://localhost:5173/node_modules/.vite/deps/reactivity.esm-bundler-XrkCbMrH.js?v=3ce52acf:496:5)[422]",
+          "runIfDirty (http://localhost:5173/node_modules/.vite/deps/reactivity.esm-bundler-XrkCbMrH.js?v=3ce52acf:532:12)[422]",
+          "callWithErrorHandling (http://localhost:5173/node_modules/.vite/deps/vue.js?v=3ce52acf:171:31)[402]",
+          "flushJobs (http://localhost:5173/node_modules/.vite/deps/vue.js?v=3ce52acf:339:19)[402]",
+          "0x7ff1a73b9589",
+          "js::RunScript",
+          "0x7ff1a73b9ab9",
+          "0x7ff1a73ba001",
+          "0x7ff1a6cde788",
+          "0x7ff1a6cdeafd",
+          "0x7ff1a2b26257",
+          "promise callback",
+          "0x7ff1a2b24976",
+          "0x7ff1a4625c94",
+          "0x7ff1a621f7f1",
+          "0x7ff1a621fbf9",
+          "Update the rendering Animation and video frame callbacks",
+          "0x7ff1a621e845",
+          "RefreshDriver tick",
+          "0x7ff1a62251e2",
+          "0x7ff1a62250bc",
+          "0x7ff1a6224fe9",
+          "0x7ff1a6224990",
+          "0x7ff1a62242b6",
+          "0x7ff1a5a04451",
+          "0x7ff1a5b34d2c",
+          "PVsync::Msg_Notify",
+          "0x7ff1a2c972e7",
+          "0x7ff1a2c6b7aa",
+          "0x7ff1a2c6abcf",
+          "0x7ff1a2c6af74",
+          "0x7ff1a2c6b36f",
+          "0x7ff1a2bc93ce",
+          "0x7ff1a2bc4157",
+          "0x7ff1a2bc2607",
+          "0x7ff1a2bc27f8",
+          "0x7ff1a2bc8c32",
+          "0x7ff1a2bd7d81",
+          "0x7ff1a2bdb37a",
+          "0x7ff1a2c6dfbd",
+          "0x7ff1a2c23d77",
+          "0x7ff1a5f289a6",
+          "0x7ff1a5fe54ab",
+          "0x7ff1a6b0a0ab",
+          "0x7ff1a2c23d77",
+          "XRE_InitChildProcess",
+          "0x5644e120f301",
+          "0x7ff1b522b33e",
+          "0x7ff1b522b46b",
+          "0x5644e120f059",
+          "(root)"
+        ],
+        "sampleCount": 279,
+        "estimatedSampledBytes": 20088
+      }
+    ],
+    "topScenarioOtherStacks": [],
+    "limitations": [
+      "The JS allocation feature emits statistical byte weights. Summed values are estimated sampled allocation bytes, not exact totals of all JavaScript allocations.",
+      "These records describe allocations and captured stacks; they do not record frees or object lifetimes and cannot identify which allocated objects remain alive.",
+      "inNursery is the nursery classification at allocation time. It does not establish whether an object survived a nursery collection.",
+      "The full scenario envelope is unavailable. Allocation classes, types, stacks, and nursery classification include only the attested, independently admitted measured repetition windows; setup, warmups, and teardown are not inferred or included.",
+      "Per-repetition allocation totals are derived from all expected, independently admitted Gecko User Timing sample windows.",
+      "Allocation records from every profiled process are included when their process clock can be aligned to the root profile clock. Process and thread totals must remain distinct.",
+      "about:memory retained-heap snapshots are reported separately; they are not derived from allocation sample weights."
+    ]
+  },
+  "retainedMemory": {
+    "baseline": {
+      "phase": "baseline",
+      "measuredAt": "2026-12-28T14:14:48.567Z",
+      "appOrigin": "http://localhost:5173",
+      "explicitTreeCount": 5,
+      "windowObjectsTreeCount": 3,
+      "explicitBytes": 595454854,
+      "windowObjectsBytes": 31258051,
+      "appTopBytes": 17490248,
+      "appTopNodeCount": 1,
+      "appTopNodes": [
+        {
+          "processTreeIndex": 2,
+          "label": "window-objects/top(app origin)",
+          "bytes": 17490248,
+          "percent": "10.72%",
+          "largestDescendants": [
+            {
+              "label": "active/window([URL]",
+              "bytes": 12226396,
+              "depth": 1
+            },
+            {
+              "label": "js-realm([URL]",
+              "bytes": 9678356,
+              "depth": 2
+            },
+            {
+              "label": "classes",
+              "bytes": 6469714,
+              "depth": 3
+            },
+            {
+              "label": "js-zone(0x7ff188e20000)",
+              "bytes": 5263852,
+              "depth": 1
+            },
+            {
+              "label": "class(Function)/objects",
+              "bytes": 2464154,
+              "depth": 4
+            },
+            {
+              "label": "gc-heap",
+              "bytes": 2369782,
+              "depth": 4
+            },
+            {
+              "label": "gc-buffers/slots",
+              "bytes": 94372,
+              "depth": 4
+            }
+          ]
+        }
+      ]
+    },
+    "postScenario": {
+      "phase": "post-scenario",
+      "measuredAt": "2026-12-28T14:15:01.757Z",
+      "appOrigin": "http://localhost:5173",
+      "explicitTreeCount": 5,
+      "windowObjectsTreeCount": 3,
+      "explicitBytes": 1061641257,
+      "windowObjectsBytes": 31541166,
+      "appTopBytes": 17710449,
+      "appTopNodeCount": 1,
+      "appTopNodes": [
+        {
+          "processTreeIndex": 2,
+          "label": "window-objects/top(app origin)",
+          "bytes": 17710449,
+          "percent": "02.68%",
+          "largestDescendants": [
+            {
+              "label": "active/window([URL]",
+              "bytes": 12394168,
+              "depth": 1
+            }
+          ]
+        }
+      ]
+    },
+    "deltaBytes": {
+      "explicit": 466186403,
+      "windowObjects": 283115,
+      "appTop": 220201
+    },
+    "limitations": [
+      "Both snapshots were taken after the capture driver completed global heap minimization. Their difference is a retained-memory observation under that operation, not proof of a leak.",
+      "The about:memory text values are formatted MB values (binary MiB scale) and rounded for display; their converted byte figures and deltas inherit that display quantization.",
+      "The app-origin value is the sum of matching top(app origin) subtrees in the explicit memory tree. Descendant rows are explanatory children and must not be added to their inclusive parents.",
+      "The report contains more process memory and page URLs than are exported here. This summary excludes the raw report text and unrelated URL-labelled tree branches.",
+      "about:memory reports are a different evidence surface from Gecko JS allocation samples; do not subtract sampled allocation weights from retained bytes."
+    ]
+  },
+  "limitations": [
+    "The Gecko parser uses the local Firefox profile data as emitted at browser shutdown. This generated report intentionally excludes the raw profile and raw about:memory report text.",
+    "Allocation byte weights, sampled CPU stacks, GC marker spans, and about:memory explicit-tree snapshots are distinct measurements with different semantics. They are not arithmetically interchangeable.",
+    "The JS allocation feature emits statistical byte weights. Summed values are estimated sampled allocation bytes, not exact totals of all JavaScript allocations.",
+    "These records describe allocations and captured stacks; they do not record frees or object lifetimes and cannot identify which allocated objects remain alive.",
+    "inNursery is the nursery classification at allocation time. It does not establish whether an object survived a nursery collection.",
+    "The full scenario envelope is unavailable. Allocation classes, types, stacks, and nursery classification include only the attested, independently admitted measured repetition windows; setup, warmups, and teardown are not inferred or included.",
+    "Per-repetition allocation totals are derived from all expected, independently admitted Gecko User Timing sample windows.",
+    "Allocation records from every profiled process are included when their process clock can be aligned to the root profile clock. Process and thread totals must remain distinct.",
+    "about:memory retained-heap snapshots are reported separately; they are not derived from allocation sample weights.",
+    "Both snapshots were taken after the capture driver completed global heap minimization. Their difference is a retained-memory observation under that operation, not proof of a leak.",
+    "The about:memory text values are formatted MB values (binary MiB scale) and rounded for display; their converted byte figures and deltas inherit that display quantization.",
+    "The app-origin value is the sum of matching top(app origin) subtrees in the explicit memory tree. Descendant rows are explanatory children and must not be added to their inclusive parents.",
+    "The report contains more process memory and page URLs than are exported here. This summary excludes the raw report text and unrelated URL-labelled tree branches.",
+    "about:memory reports are a different evidence surface from Gecko JS allocation samples; do not subtract sampled allocation weights from retained bytes.",
+    "GC marker duration totals sum individual matched marker intervals. Nested or overlapping marker families are not a unique blocked-time union and must not be added together."
+  ]
+}
