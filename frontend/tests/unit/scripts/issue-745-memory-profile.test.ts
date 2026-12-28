@@ -148,7 +148,7 @@ describe('Issue #745 Firefox post-GC memory report boundary', () => {
     const operations: string[] = [];
     let contextClosed = false;
     const reportText =
-      'explicit\\n └── window-objects\\n └── top(http://localhost:5173, id=1)\\n';
+      'explicit\n └── window-objects\n └── top(http://localhost:5173, id=1)\n';
 
     const page: FirefoxMemoryReportPage = {
       goto: async (url, options) => {
@@ -168,7 +168,7 @@ describe('Issue #745 Firefox post-GC memory report boundary', () => {
         innerText: async () => {
           operations.push(`read:${selector}`);
           return selector === 'body'
-            ? 'live measurement\\n' + reportText
+            ? 'live measurement\n' + reportText
             : '';
         },
       }),
