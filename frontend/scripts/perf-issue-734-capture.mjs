@@ -27,6 +27,7 @@ import { constants as fsConstants } from 'node:fs';
 import { dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { firefox } from 'playwright-core';
+import { inspectX11Display } from './perf-x11-display.mjs';
 import {
   shouldContinueCampaign,
   summarizeCampaignOutcomes,
@@ -274,6 +275,15 @@ async function writeAll(file, buffer) {
 }
 
 async function preflight(options) {
+  let x11Display = null;
+  if (options.headed) {
+    const display = inspectX11Display();
+    if (display.kind === 'rejected') {
+      throw new Error('Headed capture requires an attested X11 display: ' + display.reason);
+    }
+    x11Display = display.evidence;
+  }
+
   if (Number(process.versions.node.split('.')[0]) < 26) {
     throw new Error('Issue #734 capture requires Node.js 26 or newer; running ' + process.versions.node + '.');
   }
@@ -297,6 +307,7 @@ async function preflight(options) {
   await access(join(scriptsRoot, 'keyboard-tree-baseline.mjs'), fsConstants.R_OK);
   await access(join(scriptsRoot, 'perf-capture.mjs'), fsConstants.R_OK);
   await access(join(scriptsRoot, 'perf-capture-firefox.mjs'), fsConstants.R_OK);
+  return { x11Display };
 }
 
 let activeChild = null;
@@ -549,7 +560,9 @@ async function main() {
   }
 
   try {
-    await preflight(options);
+    const preflightEvidence = await preflight(options);
+    manifest.configuration.x11Display = preflightEvidence.x11Display;
+    await writeManifest(manifestPath, manifest);
     if (receivedSignal !== null) {
       throw new Error('Campaign interrupted by ' + receivedSignal + '.');
     }
