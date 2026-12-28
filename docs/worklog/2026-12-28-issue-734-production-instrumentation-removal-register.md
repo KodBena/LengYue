@@ -35,7 +35,7 @@ The generic `scenarioContext` marker API may be shared by other harnesses; the n
 
 ## Non-runtime tooling now isolated
 
-`src/composables/perf/browserProvenance.ts` is used by the Node analysis CLI, not by the SPA. It is moved to `tools/issue-734-attribution/browserProvenance.ts` with the analyzer. The analyzer, V8 clock diagnostic and their tests live under `tools/issue-734-attribution/` and `tests/unit/tools/issue-734-attribution/` respectively. These can be deleted as a unit after the external c3 artifacts and resulting attribution report are archived.
+`src/composables/perf/browserProvenance.ts` is used by the Node analysis CLI, not by the SPA. It is moved to `tools/issue-734-attribution/browserProvenance.ts` with the analyzer. The capture producer, campaign outcome policy, analyzer, browser-provenance decoder, V8 clock diagnostic and their tests live under `tools/issue-734-attribution/` (with the analysis/clock unit tests under `tests/unit/tools/issue-734-attribution/`). The shared child-process, browser adapters, X11 inspection and capture-host helper remain under `scripts/`. The isolated tools directory can be deleted as a unit after the external c3 artifacts and resulting attribution report are archived.
 
 ## Retirement procedure
 
@@ -62,3 +62,8 @@ The inventory review of the full #738/#740 source patches found these additional
 | R-18 | `src/composables/perf/closeAtScale.ts` | Existing close-at-scale performance scenario now checks the new `BoardCloseResult` and fails when the result is not `closed`. This is API fallout, not #734 timing instrumentation. | When the lease API and `BoardCloseResult` are retired or changed, restore this caller to the resulting typed close contract; do not remove the independent close-at-scale scenario. |
 
 The full #738/#740 patch also changes unrelated library-import UX/operational contracts and node-ID encoding. Those are not #734 instrumentation and are deliberately not listed as measurement hooks.
+
+
+## Toolchain ownership boundary
+
+The standalone `perf:issue-734:capture` producer and `perf-issue-734-campaign-policy.ts` are now in `frontend/tools/issue-734-attribution/` alongside the analyzer and diagnostics. The generic `scripts/` directory retains only shared capture substrate consumed by the Issue734 toolchain and potentially reusable by other studies. The capture producer's package script, test entrypoint and strict Node-native TypeScript inclusion point to the dedicated directory.

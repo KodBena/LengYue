@@ -23,9 +23,9 @@
   },
   "include": [
     "scripts/perf-owned-child-process.ts",
-    "scripts/perf-issue-734-campaign-policy.ts",
     "tools/issue-734-attribution/analysis.ts",
     "tools/issue-734-attribution/browserProvenance.ts",
-    "tools/issue-734-attribution/v8-clock-diagnostic.ts"
+    "tools/issue-734-attribution/v8-clock-diagnostic.ts",
+    "tools/issue-734-attribution/campaign-policy.ts"
   ]
 }

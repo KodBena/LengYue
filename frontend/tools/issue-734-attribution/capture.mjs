@@ -19,8 +19,8 @@
  *
  * License: Public Domain (The Unlicense)
  */
-import { spawnOwnedChildProcess } from './perf-owned-child-process.ts';
-import { errorToMessage } from '../src/lib/error-message.ts';
+import { spawnOwnedChildProcess } from '../../scripts/perf-owned-child-process.ts';
+import { errorToMessage } from '../../src/lib/error-message.ts';
 import { createWriteStream } from 'node:fs';
 import { finished } from 'node:stream/promises';
 import { open, access, mkdir, rename, writeFile } from 'node:fs/promises';
@@ -28,14 +28,14 @@ import { constants as fsConstants } from 'node:fs';
 import { dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { firefox } from 'playwright-core';
-import { inspectX11Display } from './perf-x11-display.mjs';
+import { inspectX11Display } from '../../scripts/perf-x11-display.mjs';
 import {
   shouldContinueCampaign,
   summarizeCampaignOutcomes,
-} from './perf-issue-734-campaign-policy.ts';
-import { currentCaptureHostIdentity } from './perf-capture-host.mjs';
+} from './campaign-policy.ts';
+import { currentCaptureHostIdentity } from '../../scripts/perf-capture-host.mjs';
 
-const frontendRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const frontendRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const scriptsRoot = join(frontendRoot, 'scripts');
 const scenarios = ['keyboard-autorepeat', 'tree-expand-collapse'];
 const abbaOrder = ['chromium', 'firefox', 'firefox', 'chromium'];
@@ -320,7 +320,7 @@ for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) {
   });
 }
 
-/** @returns {import('./perf-issue-734-campaign-policy.ts').CampaignTaskOutcome} */
+/** @returns {import('./campaign-policy.ts').CampaignTaskOutcome} */
 async function runChildTask(manifest, manifestPath, outputRoot, taskSpec) {
   const sequence = manifest.tasks.length + 1;
   const id = String(sequence).padStart(3, '0') + '-' + taskSpec.id;
@@ -551,7 +551,7 @@ async function main() {
   process.stdout.write('[perf:#734:capture] workloads=' + scenarios.join(', ') +
     '; ABBA blocks per workload=' + options.blocks + '; expected tasks=' + expectedTaskCount + '\n');
 
-  /** @type {import('./perf-issue-734-campaign-policy.ts').CampaignTaskOutcome[]} */
+  /** @type {import('./campaign-policy.ts').CampaignTaskOutcome[]} */
   const taskOutcomes = [];
   const failurePolicy = options.failFast ? 'fail-fast' : 'continue';
   async function runCampaignTask(taskSpec) {

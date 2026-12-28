@@ -8,7 +8,7 @@ import { describe, expect, it } from 'vitest';
 import {
   shouldContinueCampaign,
   summarizeCampaignOutcomes,
-} from '../../../scripts/perf-issue-734-campaign-policy.ts';
+} from '../../../tools/issue-734-attribution/campaign-policy.ts';
 
 describe('Issue #734 campaign task outcomes', () => {
   it('continues independent tasks after a failed capture by default', () => {

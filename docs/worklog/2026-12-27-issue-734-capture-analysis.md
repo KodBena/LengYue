@@ -1063,3 +1063,10 @@ The relocation updates the registry, keybinding dispatcher, integration/unit tes
 The first CI run after grouping the issue-specific SPA modules under `src/composables/perf/issue-734/` failed the Vue TypeScript check. The automated relative-path rewrite applied overlapping textual replacements: a second `./types` replacement matched the suffix of the already rewritten `../../../types` path, and the same issue changed the tree-witness import into `.././tree-layout-witness`. The unresolved tree-witness import also caused secondary missing-property errors on its exported witness type.
 
 The relative imports are now corrected explicitly: the four scenario files import `../../../types`, and the two DOM/tree witness consumers import `./tree-layout-witness` from their shared issue directory. The failure was a relocation-edit defect, not a change to the workload contract. The workflow must rerun on this correction; no later tests are claimed from the failed run.
+
+
+## Complete Issue #734 toolchain isolation (2026-12-28)
+
+The dedicated `frontend/tools/issue-734-attribution/` directory now owns all Issue #734-only Node entrypoints and policy code as well as the #741 analysis tools: the ABBA capture producer, typed campaign outcome policy, native-profile analyzer, browser-provenance decoder and V8 clock diagnostic. Shared capture substrate remains under `frontend/scripts/` (owned child-process isolation, X11 inspection, Chrome/Firefox capture adapters and capture-host identity), because those helpers are reusable infrastructure rather than Issue #734 policy.
+
+The package scripts and strict Node-native TypeScript project point to the dedicated directory. The capture producer still resolves the frontend root from its own location and addresses shared capture helpers through their explicit `scripts/` paths. Its output remains external to Git. This closes the remaining generic-scripts-root leakage of Issue #734-specific tooling; the SPA workload modules are separately grouped under `src/composables/perf/issue-734/`.
