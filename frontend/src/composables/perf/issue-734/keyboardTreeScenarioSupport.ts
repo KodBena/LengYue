@@ -12,7 +12,7 @@ import { activeBoard, acquireActiveBoardLease, boardsById, closeBoard } from '..
 import { getActiveVariationPath } from '../../../engine/util';
 import { getSgfGraphWitness } from '../../../engine/sgf-load-witness';
 import { loadSgfFile } from '../../sgf/loadSgfFile';
-import type { BoardId, BoardState } from '../../.../types';
+import type { BoardId, BoardState } from '../../../types';
 import type { ScenarioContext } from '../types';
 
 const VARIATION_RICH_FIXTURE_URL =

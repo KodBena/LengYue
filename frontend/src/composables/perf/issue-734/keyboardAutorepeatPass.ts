@@ -10,7 +10,7 @@ import { watch } from 'vue';
 import { getPath } from '../../../engine/navigator';
 import { ACTIONS } from '../../keybindings-catalog';
 import { observeKeybindingDispatch } from './keybinding-dispatch-observation';
-import type { BoardState } from '../../.../types';
+import type { BoardState } from '../../../types';
 import type { ScenarioContext } from '../types';
 import { Issue734ScenarioError } from './issue734Failure';
 import {

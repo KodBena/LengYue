@@ -7,7 +7,7 @@
  * License: Public Domain (The Unlicense)
  */
 import { nextTick } from 'vue';
-import type { BoardState, NodeId } from '../../.../types';
+import type { BoardState, NodeId } from '../../../types';
 import { computeLayout, filterToExpandedSubtree } from '../../../engine/tree';
 import type { PerfScenario } from '../types';
 import {

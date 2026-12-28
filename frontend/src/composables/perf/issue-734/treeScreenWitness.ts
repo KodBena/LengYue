@@ -16,7 +16,7 @@ import {
   type TreeLayoutWitness,
   type TreeScreenCalibration,
   type TreeScreenPoint,
-} from '.././tree-layout-witness';
+} from './tree-layout-witness';
 
 interface TreeDomWitness extends TreeLayoutWitness {
   readonly orientation: TreeScreenCalibration['orientation'];

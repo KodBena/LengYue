@@ -1056,3 +1056,10 @@ The issue-specific scenario implementation is now grouped under `frontend/src/co
 This directory remains part of application source because the dev-only scenario harness executes it in the SPA. Its runtime installation is still gated by `import.meta.env.DEV`; the underlying shared production hooks are documented individually in the removal register. The independent Node analyser/CLI and V8 clock diagnostic remain in `frontend/tools/issue-734-attribution/`, outside the application source.
 
 The relocation updates the registry, keybinding dispatcher, integration/unit test imports and tree-witness ownership. It does not remove any instrumentation or change the production keyboard/rAF semantics. This is a containment boundary for eventual retirement, not a claim that the remaining shared production seams have already been removed.
+
+
+## Issue-only SPA source relocation typecheck correction (2026-12-28)
+
+The first CI run after grouping the issue-specific SPA modules under `src/composables/perf/issue-734/` failed the Vue TypeScript check. The automated relative-path rewrite applied overlapping textual replacements: a second `./types` replacement matched the suffix of the already rewritten `../../../types` path, and the same issue changed the tree-witness import into `.././tree-layout-witness`. The unresolved tree-witness import also caused secondary missing-property errors on its exported witness type.
+
+The relative imports are now corrected explicitly: the four scenario files import `../../../types`, and the two DOM/tree witness consumers import `./tree-layout-witness` from their shared issue directory. The failure was a relocation-edit defect, not a change to the workload contract. The workflow must rerun on this correction; no later tests are claimed from the failed run.

@@ -11,7 +11,7 @@ import { nextTick } from 'vue';
 import { getPath } from '../../../engine/navigator';
 import { computeLayout, filterToExpandedSubtree } from '../../../engine/tree';
 import { useTreeExpansion } from '../../forest/useTreeExpansion';
-import type { BoardState, NodeId } from '../../.../types';
+import type { BoardState, NodeId } from '../../../types';
 import type { PerfScenario, ScenarioContext } from '../types';
 import { Issue734ScenarioError } from './issue734Failure';
 import {
@@ -37,7 +37,7 @@ import {
   getTreeLayoutWitness,
   type TreeLayoutWitness,
   type TreeScreenCalibration,
-} from '.././tree-layout-witness';
+} from './tree-layout-witness';
 
 const DEFAULT_EXPANSION_CYCLES = 10;
 
