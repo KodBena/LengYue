@@ -521,7 +521,10 @@ describe('Issue #745 about:memory analysis', () => {
         kind: 'firefox-about-memory-report-after-global-heap-minimization',
         baseline: {
           ...memorySnapshot('baseline', 10, 5, 2),
-          reportText: '10 MB (100.0%) -- explicit\n5 MB (50.0%) -- window-objects',
+          reportText: [
+            '10.00 MB (100.0%) -- explicit',
+            '├──5.00 MB (50.0%) -- window-objects',
+          ].join('\n'),
         },
         postScenario: memorySnapshot('post-scenario', 11, 5.5, 2.5),
       },
