@@ -34,7 +34,8 @@
     "perf:sgf-import:browser": "node scripts/sgf-load-browser.mjs --import-files 20000 --out .benchmarks/sgf-import/browser.json",
     "perf:issue-734:capture": "node tools/issue-734-attribution/capture.mjs",
     "perf:issue-734:v8-clock-diagnostic": "node tools/issue-734-attribution/v8-clock-diagnostic.ts",
-    "perf:issue-734:analyze": "node tools/issue-734-attribution/analyze.mjs"
+    "perf:issue-734:analyze": "node tools/issue-734-attribution/analyze.mjs",
+    "perf:issue-734:source-map-audit": "node tools/issue-734-attribution/inspect-v8-source-maps.mjs"
   },
   "dependencies": {
     "@codemirror/lang-python": "^6.2.1",
@@ -52,6 +53,7 @@
   "devDependencies": {
     "@tauri-apps/cli": "^2.13.0",
     "@types/node": "^26.6.12",
+    "@jridgewell/trace-mapping": "^0.3.31",
     "@typescript-eslint/eslint-plugin": "^8.76.0",
     "@typescript-eslint/parser": "^8.74.0",
     "@vitejs/plugin-vue": "^6.1.1",
