@@ -49,6 +49,7 @@ import { loadEnv } from 'vite';
 import { basename, dirname, extname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { errorToMessage } from '../src/lib/error-message.ts';
+import { inspectX11Display } from './perf-x11-display.mjs';
 import {
   createIssue734Failure,
   parseIssue734FailurePayload,
@@ -184,6 +185,8 @@ let issue734ScenarioCompleted = false;
 let issue734TraceWritten = false;
 let issue734TraceBytes = 0;
 let appPageLoaded = false;
+let x11DisplayAttestation = null;
+let pagePresentation = null;
 let captureStage = 'capture-setup';
 let page = null;
 
@@ -202,11 +205,13 @@ async function writeIssue734IsolationAudit() {
     issue734ScenarioSummary !== null;
   await mkdir(outDir, { recursive: true });
   await writeFile(auditPath, JSON.stringify({
-    schemaVersion: 5,
+    schemaVersion: 6,
     benchmark: 'issue-734-browser-isolation',
     generatedAt: new Date().toISOString(),
     browser: 'chromium',
     browserMode: connectUrl !== undefined ? 'attached-cdp' : headed ? 'headed' : 'headless',
+    x11Display: x11DisplayAttestation,
+    pagePresentation,
     browserVersion,
     browserIdentity,
     browserIdentityFailure,
@@ -241,9 +246,20 @@ async function writeIssue734IsolationAudit() {
 }
 
 try {
+  if (headed && connectUrl === undefined) {
+    const display = inspectX11Display();
+    if (display.kind === 'rejected') {
+      throw new Error('Headed Chromium capture requires an attested X11 display: ' + display.reason);
+    }
+    x11DisplayAttestation = display.evidence;
+  }
   browser = connectUrl
     ? await chromium.connectOverCDP(connectUrl)
-    : await chromium.launch({ executablePath: chromiumExecutablePath, headless: !headed });
+    : await chromium.launch({
+        executablePath: chromiumExecutablePath,
+        headless: !headed,
+        ...(headed ? { args: ['--ozone-platform=x11'] } : {}),
+      });
   browserVersion = browser.version();
   try {
     const browserCdp = await browser.newBrowserCDPSession();
@@ -282,6 +298,22 @@ try {
   console.log('[perf-capture] loading app…');
   await page.goto(url, { waitUntil: 'load', timeout: 30_000 });
   appPageLoaded = true;
+  pagePresentation = await page.evaluate(() => ({
+    visibilityState: document.visibilityState,
+    outerWidth: window.outerWidth,
+    outerHeight: window.outerHeight,
+    screenWidth: window.screen.width,
+    screenHeight: window.screen.height,
+  }));
+  if (headed && connectUrl === undefined && (
+    pagePresentation.visibilityState !== 'visible' ||
+    pagePresentation.outerWidth <= 0 ||
+    pagePresentation.outerHeight <= 0 ||
+    pagePresentation.screenWidth <= 0 ||
+    pagePresentation.screenHeight <= 0
+  )) {
+    throw new Error('Headed Chromium page did not expose a visible, non-zero X11 window/screen witness.');
+  }
 
   // The DEV gate installs window.__perfScenario at bootstrap.
   await page.waitForFunction(() => !!window.__perfScenario, null, { timeout: 30_000 });
