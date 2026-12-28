@@ -202,6 +202,11 @@ export interface Distribution {
   readonly max: number | null;
 }
 
+/** A duration distribution with the sum of its individual samples (not an interval union). */
+export interface DurationDistribution extends Distribution {
+  readonly totalMs: number;
+}
+
 export interface GeckoFrameCount {
   readonly location: string;
   readonly samples: number;
@@ -271,8 +276,8 @@ export interface GeckoScopedGcMarkerInterval {
   readonly containedIntervalCount: number;
   /** Intervals clipped at one or both workload-window boundaries. */
   readonly boundaryClippedIntervalCount: number;
-  /** Per-interval duration after clipping to the workload-window intersection. */
-  readonly clippedDurationMs: Distribution;
+  /** Per-interval duration after clipping; totalMs sums intervals and is not their wall-time union. */
+  readonly clippedDurationMs: DurationDistribution;
 }
 
 export interface GeckoThreadWorkloadWindowAnalysis {
@@ -380,7 +385,7 @@ export interface ChromiumGcCollectorAnalysis {
   readonly pid: number | null;
   readonly name: 'MajorGC' | 'MinorGC' | 'GCEvent';
   readonly eventCount: number;
-  readonly durationMs: Distribution;
+  readonly durationMs: DurationDistribution;
   readonly usedHeapSizeBeforeBytes: Distribution;
   readonly usedHeapSizeAfterBytes: Distribution;
 }
@@ -754,6 +759,15 @@ export function summarizeNumbers(values: readonly number[]): Distribution {
     p90: percentile(finite, 0.9),
     max: finite[finite.length - 1] ?? null,
   };
+}
+
+export function summarizeDurationMs(values: readonly number[]): DurationDistribution {
+  const finite = values.filter(Number.isFinite);
+  const totalMs = finite.reduce((total, duration) => total + duration, 0);
+  if (!Number.isFinite(totalMs)) {
+    throw new RangeError('Duration sample total exceeds the finite numeric range.');
+  }
+  return { ...summarizeNumbers(finite), totalMs };
 }
 
 function mapCounts(counts: Map<string, number>, limit: number): GeckoMarkerCount[] {
@@ -1780,7 +1794,7 @@ function summarizeGeckoThreadWorkloadWindow(
       matchedIntervalCount: group.clippedDurationsMs.length,
       containedIntervalCount: group.containedIntervalCount,
       boundaryClippedIntervalCount: group.boundaryClippedIntervalCount,
-      clippedDurationMs: summarizeNumbers(group.clippedDurationsMs),
+      clippedDurationMs: summarizeDurationMs(group.clippedDurationsMs),
     }))
     .sort((left, right) =>
       right.matchedIntervalCount - left.matchedIntervalCount ||
@@ -2939,7 +2953,7 @@ export function analyzeChromiumTrace(
         pid,
         name,
         eventCount,
-        durationMs: summarizeNumbers(durationMs),
+        durationMs: summarizeDurationMs(durationMs),
         usedHeapSizeBeforeBytes: summarizeNumbers(heapBefore),
         usedHeapSizeAfterBytes: summarizeNumbers(heapAfter),
       };
@@ -2998,7 +3012,7 @@ export function analyzeChromiumTrace(
                   hasCollectorCategory(event, name),
                 scopedWindow,
               );
-              const durationMs = summarizeNumbers(durationSamplesMs);
+              const durationMs = summarizeDurationMs(durationSamplesMs);
               const heapBefore = matchingEvents.flatMap(event => {
                 const timestamp = finiteNumber(event.ts);
                 const value = finiteNumber(eventArgs(event).usedHeapSizeBefore);
