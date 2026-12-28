@@ -749,13 +749,28 @@ function buildMarkdown(report) {
     '',
     '## Capture admission',
     '',
-    '| Browser | Mode | Scenario | Overall | Sidecar | SPA evidence | Native analysis | Artefact | Reason(s) |',
-    '| --- | --- | --- | --- | --- | --- | --- | --- | --- |',
+    '| Browser | Mode | X11 display witness | Scenario | Overall | Sidecar | SPA evidence | Native analysis | Artefact | Reason(s) |',
+    '| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |',
   );
   for (const capture of report.captures) {
     const reasons = capture.problems.length > 0 ? capture.problems.join('; ') : '—';
+    const display = isJsonRecord(capture.x11Display) ? capture.x11Display : null;
+    const outputs = Array.isArray(display?.connectedOutputs)
+      ? display.connectedOutputs.filter(isJsonRecord)
+      : [];
+    const outputNames = outputs
+      .map(output => typeof output.name === 'string' ? output.name : null)
+      .filter(name => name !== null);
+    const pageVisible = isJsonRecord(capture.pagePresentation) &&
+      capture.pagePresentation.visibilityState === 'visible';
+    const displayLabel = display === null
+      ? (capture.browserMode === 'headless' ? 'headless' : 'not attested')
+      : 'X11 ' + String(display.display) + ' · ' +
+        String(display.screenWidth) + '×' + String(display.screenHeight) + ' · ' +
+        (outputNames.join(', ') || 'no output names') + ' · page ' +
+        (pageVisible ? 'visible' : 'not visible');
     lines.push(
-      `| ${capture.browser ?? 'unknown'} | ${capture.browserMode ?? 'unknown'} | ${capture.scenario ?? 'unknown'} | ${capture.status} | ${capture.sidecarStatus ?? '—'} | ${capture.scenarioEvidenceStatus ?? '—'} | ${capture.nativeAnalysisStatus ?? '—'} | ${capture.artifactPath ? capture.artifactPath.split(sep).at(-1) : 'missing'} | ${reasons.replaceAll('|', '\\|')} |`,
+      `| ${capture.browser ?? 'unknown'} | ${capture.browserMode ?? 'unknown'} | ${displayLabel} | ${capture.scenario ?? 'unknown'} | ${capture.status} | ${capture.sidecarStatus ?? '—'} | ${capture.scenarioEvidenceStatus ?? '—'} | ${capture.nativeAnalysisStatus ?? '—'} | ${capture.artifactPath ? capture.artifactPath.split(sep).at(-1) : 'missing'} | ${reasons.replaceAll('|', '\\|')} |`,
     );
   }
   lines.push('', '## Workload equivalence', '', '| Scenario | Comparable | Captures | Browsers | Reason(s) |', '| --- | --- | ---: | --- | --- |');
