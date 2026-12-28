@@ -951,3 +951,12 @@ The follow-up CI run verified that the shared error-message helper import must u
 The generalized failure class is a module specifier that names a source module without satisfying the runtime module-resolution contract represented by the TypeScript compiler options. The boundary type is NodeNext's extension-bearing module specifier; the compiler rejects a specifier that cannot be honored by that resolution mode. The operational lapse was copying the extensionless frontend source import style into a Node-native script without checking its distinct compiler configuration.
 
 The new workflow run passed the focused diagnostic tests, but stopped at the Node-native typecheck on this import diagnostic; later checks were skipped. The extension correction is pushed for another complete CI run.
+
+
+## Native TypeScript runtime import correction (2026-12-28)
+
+Reviewing tsconfig.node-native.json clarified that this command runs the diagnostic TypeScript source directly under Node 26 and explicitly enables allowImportingTsExtensions. The .js specifier suggested by NodeNext's TypeScript resolver would typecheck but would not identify the source file that Node's native TypeScript loader must execute. The import is therefore corrected to the explicit source path ../src/lib/error-message.ts.
+
+The generalized class is a compile-time/runtime module-identity mismatch: a specifier can satisfy TypeScript's source substitution while naming no runtime file. The contract is a source extension that the native Node loader can honor, and the tsconfig's allowImportingTsExtensions option expresses that contract. The operational lapse was fixing the compiler's suggested extension without validating the command's direct-TS runtime model. The .ts import is now consistent with both the typecheck mode and execution mode.
+
+The previous c5fd6ce commit contains the intermediate .js correction; it remains in history. This addendum records the superseding correction rather than rewriting the worklog. The updated command must pass CI before the import boundary is considered verified.
