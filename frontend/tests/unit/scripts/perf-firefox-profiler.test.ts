@@ -14,9 +14,9 @@ import {
 describe('Issue-734 Firefox profiler environment', () => {
   it('preserves the base environment and targets one absolute local JSON file', () => {
     const environment = createIssue734FirefoxProfilerEnvironment(
-      { PATH: '/usr/bin', DISPLAY: ':0', MOZ_PROFILER_STARTUP_FEATURES: 'js,stackwalk', MOZ_PROFILER_STARTUP_FEATURES_BITFIELD: '0' },
+      { PATH: '/usr/bin', DISPLAY: ':0', MOZ_REMOTE_ALLOW_SYSTEM_ACCESS: '1', MOZ_PROFILER_STARTUP_FEATURES: 'js,stackwalk', MOZ_PROFILER_STARTUP_FEATURES_BITFIELD: '0' },
       '/tmp/keyboard-autorepeat.profile.json',
-      { includeJsAllocations: false },
+      { kind: 'standard' },
     );
     expect(environment).toMatchObject({
       PATH: '/usr/bin',
@@ -24,16 +24,18 @@ describe('Issue-734 Firefox profiler environment', () => {
       MOZ_PROFILER_STARTUP: '1',
       MOZ_PROFILER_SHUTDOWN: '/tmp/keyboard-autorepeat.profile.json',
     });
+    expect(environment.MOZ_REMOTE_ALLOW_SYSTEM_ACCESS).toBeUndefined();
     expect(environment.MOZ_PROFILER_STARTUP_FEATURES).toBeUndefined();
     expect(environment.MOZ_PROFILER_STARTUP_FEATURES_BITFIELD).toBeUndefined();
   });
 
   it('adds JS-allocation sampling without discarding default features', () => {
     const environment = createIssue734FirefoxProfilerEnvironment(
-      { PATH: '/usr/bin', MOZ_PROFILER_STARTUP_FEATURES: 'nativeallocations' },
+      { PATH: '/usr/bin', MOZ_REMOTE_ALLOW_SYSTEM_ACCESS: '0', MOZ_PROFILER_STARTUP_FEATURES: 'nativeallocations' },
       '/tmp/tree-expand-collapse.profile.json',
-      { includeJsAllocations: true },
+      { kind: 'issue-745-memory-profile' },
     );
+    expect(environment.MOZ_REMOTE_ALLOW_SYSTEM_ACCESS).toBe('1');
     expect(environment.MOZ_PROFILER_STARTUP_FEATURES).toBe('default,jsallocations');
     expect(environment.MOZ_PROFILER_STARTUP_FEATURES_BITFIELD).toBeUndefined();
     expect(environment.MOZ_PROFILER_STARTUP).toBe('1');
@@ -44,7 +46,7 @@ describe('Issue-734 Firefox profiler environment', () => {
     '/tmp/profile.txt',
     '/tmp/profile',
   ])('refuses an invalid profile destination: %s', profilePath => {
-    expect(() => createIssue734FirefoxProfilerEnvironment({}, profilePath, { includeJsAllocations: false }))
+    expect(() => createIssue734FirefoxProfilerEnvironment({}, profilePath, { kind: 'standard' }))
       .toThrow('absolute path ending in .json');
   });
 
