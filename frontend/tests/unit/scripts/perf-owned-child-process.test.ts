@@ -12,9 +12,9 @@ import { once } from 'node:events';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
-const analysisUrl = new URL('../../../scripts/perf-issue-734-analysis.ts', import.meta.url);
-const analyzerUrl = new URL('../../../scripts/perf-issue-734-analyze.mjs', import.meta.url);
-const captureUrl = new URL('../../../scripts/perf-issue-734-capture.mjs', import.meta.url);
+const analysisUrl = new URL('../../../tools/issue-734-attribution/analysis.ts', import.meta.url);
+const analyzerUrl = new URL('../../../tools/issue-734-attribution/analyze.mjs', import.meta.url);
+const captureUrl = new URL('../../../tools/issue-734-attribution/capture.mjs', import.meta.url);
 const chromiumUrl = new URL('../../../scripts/perf-capture.mjs', import.meta.url);
 const firefoxUrl = new URL('../../../scripts/perf-capture-firefox.mjs', import.meta.url);
 const ownedProcessUrl = new URL('../../../scripts/perf-owned-child-process.ts', import.meta.url);

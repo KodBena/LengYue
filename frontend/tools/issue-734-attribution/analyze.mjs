@@ -25,12 +25,12 @@ import {
   resolve,
   sep,
 } from 'node:path';
-import { errorToMessage } from '../src/lib/error-message.ts';
+import { errorToMessage } from '../../src/lib/error-message.ts';
 import {
   validateBrowserIdentity,
   validateCaptureHostIdentity,
   assessBrowserAttribution,
-} from '../src/composables/perf/browserProvenance.ts';
+} from './browserProvenance.ts';
 import {
   analyzeChromiumTrace,
   analyzeGeckoProfile,
@@ -45,7 +45,7 @@ import {
   bindScenarioSummaryToCapture,
   describeIssue734Failure,
   summarizeNumbers,
-} from './perf-issue-734-analysis.ts';
+} from './analysis.ts';
 
 const SCENARIOS = ['keyboard-autorepeat', 'tree-expand-collapse'];
 const BROWSERS = ['chromium', 'firefox'];
@@ -449,7 +449,7 @@ async function analyzeCapture(inputRoot, sidecarPath, topN) {
         analysis = analyzeChromiumTrace(parsed, sidecar.scenario, topN);
       } else if (sidecar.browser === 'firefox') {
         if (!isGeckoProfile(parsed)) throw new TypeError('raw Firefox artefact is not a Gecko profile');
-        analysis = analyzeGeckoProfile(parsed, topN, artifactPath);
+        analysis = analyzeGeckoProfile(parsed, topN, artifactPath, sidecar.scenario);
       } else {
         throw new TypeError('raw artefact has no supported browser decoder');
       }
@@ -469,6 +469,32 @@ async function analyzeCapture(inputRoot, sidecarPath, topN) {
     artifactIntegrityProblems.length === 0 && analysis !== null && nativeAnalysisProblems.length === 0
       ? 'admitted'
       : 'rejected';
+  let nativeWorkloadScopeStatus = nativeAnalysisStatus === 'admitted' ? 'not-applicable' : 'blocked';
+  const nativeWorkloadScopeProblems = [];
+  if (nativeAnalysisStatus === 'admitted' && isJsonRecord(analysis)) {
+    if (sidecar.browser === 'firefox') {
+      nativeWorkloadScopeStatus = analysis.workloadScopeStatus === 'admitted' ? 'admitted' : 'rejected';
+      if (Array.isArray(analysis.workloadScopeProblems)) nativeWorkloadScopeProblems.push(...analysis.workloadScopeProblems);
+      if (analysis.workloadScopeStatus !== 'admitted' && nativeWorkloadScopeProblems.length === 0) {
+        nativeWorkloadScopeProblems.push('Gecko native profile did not admit its process-aligned workload windows.');
+      }
+    } else if (sidecar.browser === 'chromium') {
+      const v8Profiles = Array.isArray(analysis.v8CpuProfiles) ? analysis.v8CpuProfiles : [];
+      nativeWorkloadScopeStatus = analysis.workloadWindowStatus === 'admitted' &&
+        analysis.v8WorkloadScopeStatus === 'admitted' && v8Profiles.length > 0
+          ? 'admitted'
+          : 'rejected';
+      if (Array.isArray(analysis.workloadWindowProblems)) nativeWorkloadScopeProblems.push(...analysis.workloadWindowProblems);
+      for (const profile of v8Profiles) {
+        if (isJsonRecord(profile) && Array.isArray(profile.workloadScopeProblems)) {
+          nativeWorkloadScopeProblems.push(...profile.workloadScopeProblems);
+        }
+      }
+      if (nativeWorkloadScopeStatus !== 'admitted' && nativeWorkloadScopeProblems.length === 0) {
+        nativeWorkloadScopeProblems.push('Chromium V8 profiles or per-sample trace windows were not admitted for workload attribution.');
+      }
+    }
+  }
   const status =
     sidecarStatus !== 'admitted' || scenarioEvidenceStatus !== 'admitted'
       ? 'invalid'
@@ -500,6 +526,8 @@ async function analyzeCapture(inputRoot, sidecarPath, topN) {
     captureHostStatus,
     captureHost,
     nativeAnalysisStatus,
+    nativeWorkloadScopeStatus,
+    nativeWorkloadScopeProblems: [...new Set(nativeWorkloadScopeProblems)],
     problems: [...new Set(problems)],
     sidecarProblems: [...new Set(isolationProblems)],
     scenarioEvidenceProblems: [...new Set(scenarioEvidenceProblems)],
@@ -584,52 +612,6 @@ function compareNodeBaseline(baseline, captures) {
 }
 
 
-function aggregatePhaseDistributions(captures, workloadComparisons, performanceComparisonEligible) {
-  if (!performanceComparisonEligible) return [];
-  const comparableScenarios = new Set(
-    workloadComparisons
-      .filter(comparison => comparison.comparable)
-      .filter(comparison => {
-        const admitted = captures.filter(capture =>
-          capture.scenario === comparison.scenario &&
-          isAdmittedSpaCapture(capture),
-        );
-        const browsers = new Set(admitted.map(capture => capture.browser));
-        return admitted.length > 0 && browsers.has('chromium') && browsers.has('firefox') &&
-          admitted.every(capture => capture.nativeAnalysisStatus === 'admitted');
-      })
-      .map(comparison => comparison.scenario),
-  );
-  const grouped = new Map();
-  for (const capture of captures) {
-    if (
-      !isAdmittedSpaCapture(capture) ||
-      capture.nativeAnalysisStatus !== 'admitted' ||
-      !comparableScenarios.has(capture.scenario) ||
-      !isJsonRecord(capture.analysis)
-    ) continue;
-    const distributions = isJsonRecord(capture.analysis.measuredPhaseMs)
-      ? capture.analysis.measuredPhaseMs
-      : {};
-    for (const [rawName, distribution] of Object.entries(distributions)) {
-      if (!isJsonRecord(distribution) || typeof distribution.median !== 'number') continue;
-      const phase = rawName.split(':').at(-1) ?? rawName;
-      const key = capture.scenario + '|' + capture.browser + '|' + phase;
-      const values = grouped.get(key) ?? [];
-      values.push(distribution.median);
-      grouped.set(key, values);
-    }
-  }
-  return [...grouped.entries()].map(([key, values]) => {
-    const [scenario, browser, phase] = key.split('|');
-    return { scenario, browser, phase, distributionMs: summarizeNumbers(values) };
-  }).sort((left, right) =>
-    String(left.scenario).localeCompare(String(right.scenario)) ||
-    String(left.browser).localeCompare(String(right.browser)) ||
-    String(left.phase).localeCompare(String(right.phase)),
-  );
-}
-
 function aggregateSpaPhaseDistributions(captures, workloadComparisons) {
   const treeComparison = workloadComparisons.find(comparison => comparison.scenario === 'tree-expand-collapse');
   if (!treeComparison?.comparable) return [];
@@ -670,6 +652,58 @@ function aggregateSpaPhaseDistributions(captures, workloadComparisons) {
   );
 }
 
+function buildNativeWorkloadAttribution(captures) {
+  return captures.filter(capture => capture.scenario === 'tree-expand-collapse' &&
+    isAdmittedSpaCapture(capture) && capture.nativeAnalysisStatus === 'admitted' &&
+    capture.nativeWorkloadScopeStatus === 'admitted' && isJsonRecord(capture.analysis)).map(capture => {
+    const analysis = capture.analysis;
+    const captureName = capture.sidecarPath.split(sep).at(-1) ?? capture.sidecarPath;
+    if (capture.browser === 'firefox') {
+      const windows = Array.isArray(analysis.workloadWindows) ? analysis.workloadWindows : [];
+      const threads = Array.isArray(analysis.threads) ? analysis.threads : [];
+      return { browser: capture.browser, browserVersion: capture.browserVersion, capture: captureName, kind: 'gecko-profile',
+        windows: windows.map(window => ({
+          window,
+          threads: threads.flatMap(thread => {
+            if (!isJsonRecord(thread) || !Array.isArray(thread.workloadWindows)) return [];
+            return thread.workloadWindows.filter(item => isJsonRecord(item) && isJsonRecord(item.window) &&
+              item.window.sampleName === window.sampleName).map(item => ({
+                processName: thread.processName ?? thread.processType ?? 'process',
+                threadName: thread.threadName, pid: thread.pid ?? null, tid: thread.tid ?? null,
+                sampleCount: item.sampleCount, estimatedSampledMs: item.estimatedSampledMs,
+                topSelfFrames: item.topSelfFrames, categorySamples: item.categorySamples,
+                gcMarkerCounts: item.gcMarkerCounts,
+              }));
+          }),
+        })),
+      };
+    }
+    if (capture.browser === 'chromium') {
+      const windows = Array.isArray(analysis.workloadWindows) ? analysis.workloadWindows : [];
+      const profiles = Array.isArray(analysis.v8CpuProfiles) ? analysis.v8CpuProfiles : [];
+      const gcWindows = Array.isArray(analysis.gcWorkloadWindows) ? analysis.gcWorkloadWindows : [];
+      return { browser: capture.browser, browserVersion: capture.browserVersion, capture: captureName, kind: 'chromium-trace',
+        windows: windows.map(window => {
+          const cpuProfiles = profiles.flatMap(profile => {
+            if (!isJsonRecord(profile) || !Array.isArray(profile.workloadWindows)) return [];
+            return profile.workloadWindows.filter(item => isJsonRecord(item) && isJsonRecord(item.window) &&
+              item.window.sampleName === window.sampleName).map(item => ({
+                pid: profile.pid ?? null, tid: profile.tid ?? null, profileId: profile.profileId,
+                sampleCount: item.sampleCount, sampledDurationMs: item.sampledDurationMs, topFunctions: item.topFunctions,
+              }));
+          });
+          const gc = gcWindows.find(item => isJsonRecord(item) && isJsonRecord(item.window) &&
+            item.window.sampleName === window.sampleName);
+          return { window, cpuProfiles,
+            gcCollectorEvents: isJsonRecord(gc) && Array.isArray(gc.collectorEvents) ? gc.collectorEvents : [],
+            gcPhaseEvents: isJsonRecord(gc) && Array.isArray(gc.phaseEvents) ? gc.phaseEvents : [],
+          };
+        }),
+      };
+    }
+    return null;
+  }).filter(item => item !== null);
+}
 function buildKeyboardInputPathEvidence(captures) {
   return captures.filter(capture =>
     capture.scenario === 'keyboard-autorepeat' &&
@@ -754,10 +788,11 @@ function buildMarkdown(report) {
     '## Analysis gate',
     '',
     report.admissible
-      ? 'Full campaign admissible: producer ledger, sidecars, SPA workloads, fixed-cursor presentation witnesses, native profiles, ABBA blocks, and baseline evidence passed.'
+      ? 'Full campaign admissible: producer ledger, sidecars, SPA workloads, fixed-cursor presentation witnesses, native artifact parsing, workload-scoped tree attribution, ABBA blocks, and baseline evidence passed.'
       : 'Full profiler campaign NOT admissible: one or more required evidence surfaces remain incomplete.',
     `Independent SPA evidence: **${report.spaEvidenceAdmissible ? 'admitted' : 'not admitted'}** (${report.scenarioEvidenceAdmittedCount}/${report.captureCount} capture summaries admitted).`,
-    `Native profiler evidence: **${report.nativeProfilerEvidenceAdmissible ? 'admitted' : 'not admitted'}** (${report.nativeAnalysisAdmittedCount}/${report.captureCount} raw profiles/traces admitted).`,
+    `Native artifact parsing: **${report.nativeProfilerEvidenceAdmissible ? 'admitted' : 'not admitted'}** (${report.nativeAnalysisAdmittedCount}/${report.captureCount} raw profiles/traces parsed).`,
+    `Tree native workload attribution: **${report.nativeWorkloadAttributionAdmissible ? 'admitted' : 'not admitted'}** (${report.captures.filter(capture => capture.scenario === 'tree-expand-collapse' && capture.nativeWorkloadScopeStatus === 'admitted').length}/${report.captures.filter(capture => capture.scenario === 'tree-expand-collapse').length} tree captures scoped to their per-sample windows).`,
     `Fixed-cursor TreeWidget presentation evidence: **${report.presentationMilestoneEvidenceAdmissible ? 'admitted' : 'not admitted'}** (${report.captures.filter(capture => capture.scenario === 'keyboard-autorepeat' && capture.sidecarStatus === 'admitted' && capture.presentationMilestoneStatus === 'admitted').length}/${report.captures.filter(capture => capture.scenario === 'keyboard-autorepeat').length} keyboard captures admitted).`,
     '',
   );
@@ -766,11 +801,15 @@ function buildMarkdown(report) {
     '',
     '## Capture admission',
     '',
-    '| Browser | Mode | X11 display witness | Scenario | Overall | Sidecar | SPA evidence | Presentation milestone | Native analysis | Artefact | Reason(s) |',
-    '| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |',
+    '| Browser | Mode | X11 display witness | Scenario | Overall | Sidecar | SPA evidence | Presentation milestone | Native parse | Native workload scope | Artefact | Reason(s) |',
+    '| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |',
   );
   for (const capture of report.captures) {
-    const captureReasons = [...capture.problems, ...(capture.presentationMilestoneProblems ?? [])];
+    const captureReasons = [
+      ...capture.problems,
+      ...(capture.presentationMilestoneProblems ?? []),
+      ...(capture.nativeWorkloadScopeProblems ?? []),
+    ];
     const reasons = captureReasons.length > 0 ? [...new Set(captureReasons)].join('; ') : '—';
     const display = isJsonRecord(capture.x11Display) ? capture.x11Display : null;
     const outputs = Array.isArray(display?.connectedOutputs)
@@ -788,7 +827,7 @@ function buildMarkdown(report) {
         (outputNames.join(', ') || 'no output names') + ' · page ' +
         (pageVisible ? 'visible' : 'not visible');
     lines.push(
-      `| ${capture.browser ?? 'unknown'} | ${capture.browserMode ?? 'unknown'} | ${displayLabel} | ${capture.scenario ?? 'unknown'} | ${capture.status} | ${capture.sidecarStatus ?? '—'} | ${capture.scenarioEvidenceStatus ?? '—'} | ${capture.presentationMilestoneStatus ?? '—'} | ${capture.nativeAnalysisStatus ?? '—'} | ${capture.artifactPath ? capture.artifactPath.split(sep).at(-1) : 'missing'} | ${reasons.replaceAll('|', '\\|')} |`,
+      `| ${capture.browser ?? 'unknown'} | ${capture.browserMode ?? 'unknown'} | ${displayLabel} | ${capture.scenario ?? 'unknown'} | ${capture.status} | ${capture.sidecarStatus ?? '—'} | ${capture.scenarioEvidenceStatus ?? '—'} | ${capture.presentationMilestoneStatus ?? '—'} | ${capture.nativeAnalysisStatus ?? '—'} | ${capture.nativeWorkloadScopeStatus ?? '—'} | ${capture.artifactPath ? capture.artifactPath.split(sep).at(-1) : 'missing'} | ${reasons.replaceAll('|', '\\|')} |`,
     );
   }
   lines.push(
@@ -954,101 +993,100 @@ function buildMarkdown(report) {
       );
     }
   }
-  lines.push('', '## Native profiler phase distributions', '');
-  if (report.phaseDistributions.length === 0) {
-    lines.push('No cross-browser native-profiler phase distributions were emitted: the workload must match and every contributing Chromium and Firefox native trace/profile must decode successfully. Per-capture SPA evidence and parser diagnostics remain available above and in the JSON report.');
-  } else {
-    lines.push('| Scenario | Browser | Phase | n | Median (ms) | p90 (ms) |', '| --- | --- | --- | ---: | ---: | ---: |');
-    for (const item of report.phaseDistributions) {
-      lines.push(
-        `| ${item.scenario} | ${item.browser} | ${item.phase} | ${item.distributionMs.sampleCount} | ${item.distributionMs.median?.toFixed(3) ?? 'n/a'} | ${item.distributionMs.p90?.toFixed(3) ?? 'n/a'} |`,
-      );
-    }
+  lines.push('', '## Native workload-scoped CPU and GC evidence', '');
+  if (report.nativeWorkloadAttribution.length === 0) {
+    lines.push('No tree capture has admitted per-sample native CPU/GC attribution. Successful profile parsing alone does not qualify whole-profile stacks or GC markers for this comparison.');
   }
-  lines.push('', '## Memory and garbage-collection evidence', '');
-  const validCaptures = report.captures.filter(capture => capture.nativeAnalysisStatus === 'admitted');
-  if (validCaptures.length === 0) {
-    lines.push('No native-profiler captures were admitted for memory/GC analysis.');
-  }
-  for (const capture of validCaptures) {
-    lines.push(
-      `### ${capture.browser} / ${capture.scenario} (${capture.artifactPath ? capture.artifactPath.split(sep).at(-1) : 'artefact'})`,
-      '',
-    );
-    if (capture.browser === 'chromium' && isJsonRecord(capture.analysis)) {
-      const memory = isJsonRecord(capture.analysis.memoryCounters)
-        ? capture.analysis.memoryCounters
-        : null;
-      if (memory === null || memory.sampleCount === 0 || !Array.isArray(memory.processes)) {
-        lines.push('No UpdateCounters heap/DOM samples were observed in the scenario window.');
-      } else {
-        lines.push('Heap and DOM counters are kept process-scoped:');
-        for (const process of memory.processes) {
-          if (!isJsonRecord(process)) continue;
-          const heap = isJsonRecord(process.jsHeapUsedBytes) ? process.jsHeapUsedBytes : {};
-          lines.push(
-            `- PID ${String(process.pid)}: n=${String(process.sampleCount)}, JS heap median/p90=${String(heap.median ?? 'n/a')}/${String(heap.p90 ?? 'n/a')} bytes, first-to-last delta=${String(process.firstToLastHeapDeltaBytes ?? 'n/a')} bytes, peak=${String(process.peakHeapUsedBytes ?? 'n/a')} bytes.`,
-          );
+  for (const capture of report.nativeWorkloadAttribution) {
+    lines.push('### ' + String(capture.browser) + ' ' + String(capture.browserVersion ?? 'unknown version') +
+      ' — ' + String(capture.capture), '');
+    for (const item of capture.windows) {
+      if (!isJsonRecord(item) || !isJsonRecord(item.window)) continue;
+      const window = item.window;
+      const start = window.startMs ?? window.startUs;
+      const end = window.endMs ?? window.endUs;
+      const unit = window.clockDomain === 'chromium-trace-us' ? ' µs' : ' ms';
+      lines.push('#### ' + String(window.sampleName) + ' (' + String(start) + '–' + String(end) + unit + ')', '');
+      if (capture.kind === 'gecko-profile') {
+        const threads = Array.isArray(item.threads) ? item.threads : [];
+        if (threads.length === 0) lines.push('No Gecko thread stack samples fell inside this window.');
+        for (const thread of threads) {
+          if (!isJsonRecord(thread)) continue;
+          lines.push('- ' + String(thread.processName) + ' / ' + String(thread.threadName) +
+            ' (PID ' + String(thread.pid) + ', TID ' + String(thread.tid) + '): n=' +
+            String(thread.sampleCount) + ', sample-interval estimate=' +
+            String(thread.estimatedSampledMs ?? 'unavailable') + ' ms.');
+          const frames = Array.isArray(thread.topSelfFrames) ? thread.topSelfFrames : [];
+          for (const frame of frames.slice(0, 8)) {
+            if (!isJsonRecord(frame)) continue;
+            lines.push('  - self ' + String(frame.location) + ': n=' + String(frame.samples) +
+              ', sample-interval estimate=' + String(frame.estimatedSampledMs ?? 'unavailable') + ' ms.');
+          }
+          const categories = Array.isArray(thread.categorySamples) ? thread.categorySamples : [];
+          for (const category of categories.filter(value => isJsonRecord(value) &&
+            /\bgc\b|\bgc(?=[A-Z])|garbage.?collect|cycle.?collector/i.test(String(value.category)))) {
+            lines.push('  - sampled category ' + String(category.category) + ' / ' +
+              String(category.subcategory ?? 'Other') + ': n=' + String(category.samples) +
+              ', sample-interval estimate=' + String(category.estimatedSampledMs ?? 'unavailable') + ' ms.');
+          }
+          const markers = Array.isArray(thread.gcMarkerCounts) ? thread.gcMarkerCounts : [];
+          for (const marker of markers) {
+            if (!isJsonRecord(marker)) continue;
+            lines.push('  - GC marker ' + String(marker.name) + ' [' +
+              String(marker.category ?? 'uncategorized') + ', phase=' + String(marker.phase) +
+              ']: n=' + String(marker.count) + '.');
+          }
         }
-      }
-      const collectors = Array.isArray(capture.analysis.gcCollectorEvents)
-        ? capture.analysis.gcCollectorEvents
-        : [];
-      if (collectors.length === 0) {
-        lines.push('No MajorGC/MinorGC/GCEvent collector spans were observed in the scenario window.');
-      } else {
+      } else if (capture.kind === 'chromium-trace') {
+        const profiles = Array.isArray(item.cpuProfiles) ? item.cpuProfiles : [];
+        if (profiles.length === 0) lines.push('No V8 CPU profile samples fell inside this workload window.');
+        for (const profile of profiles) {
+          if (!isJsonRecord(profile)) continue;
+          lines.push('- V8 profile PID ' + String(profile.pid) + ', sampled TID ' + String(profile.tid) +
+            ', profile ' + String(profile.profileId) + ': n=' + String(profile.sampleCount) +
+            ', sample-weight estimate=' + String(profile.sampledDurationMs ?? 'unavailable') + ' ms.');
+          const functions = Array.isArray(profile.topFunctions) ? profile.topFunctions : [];
+          for (const fn of functions.slice(0, 8)) {
+            if (!isJsonRecord(fn)) continue;
+            lines.push('  - self ' + String(fn.functionName) + ' (' + String(fn.url) +
+              '): n=' + String(fn.sampleCount) + ', sample-weight estimate=' +
+              String(fn.estimatedSelfMs ?? 'unavailable') + ' ms.');
+          }
+        }
+        const collectors = Array.isArray(item.gcCollectorEvents) ? item.gcCollectorEvents : [];
         for (const event of collectors) {
           if (!isJsonRecord(event) || !isJsonRecord(event.durationMs)) continue;
-          lines.push(
-            `- ${String(event.name)} PID ${String(event.pid)}: n=${String(event.eventCount)}, duration median/p90=${String(event.durationMs.median ?? 'n/a')}/${String(event.durationMs.p90 ?? 'n/a')} ms; heap before/after median=${String(isJsonRecord(event.usedHeapSizeBeforeBytes) ? event.usedHeapSizeBeforeBytes.median ?? 'n/a' : 'n/a')}/${String(isJsonRecord(event.usedHeapSizeAfterBytes) ? event.usedHeapSizeAfterBytes.median ?? 'n/a' : 'n/a')} bytes.`,
-          );
+          lines.push('- GC collector ' + String(event.name) + ' PID ' + String(event.pid) +
+            ': n=' + String(event.eventCount) + ', duration median/p90=' +
+            String(event.durationMs.median ?? 'n/a') + '/' + String(event.durationMs.p90 ?? 'n/a') + ' ms.');
         }
-      }
-      const phases = Array.isArray(capture.analysis.gcPhaseEvents)
-        ? capture.analysis.gcPhaseEvents
-        : [];
-      if (!capture.detailedV8GcEnabled) {
-        lines.push('Detailed disabled-by-default-v8.gc phases were not enabled in this capture.');
-      } else if (phases.length === 0) {
-        lines.push('The detailed V8 GC category was enabled, but no V8.GC phase spans were observed in the scenario window.');
-      } else {
-        lines.push('Detailed V8 GC phase spans (do not sum nested phases):');
+        const phases = Array.isArray(item.gcPhaseEvents) ? item.gcPhaseEvents : [];
         for (const phase of phases) {
           if (!isJsonRecord(phase) || !isJsonRecord(phase.durationMs)) continue;
-          lines.push(
-            `- PID ${String(phase.pid)} ${String(phase.name)}: n=${String(phase.eventCount)}, median/p90=${String(phase.durationMs.median ?? 'n/a')}/${String(phase.durationMs.p90 ?? 'n/a')} ms.`,
-          );
+          lines.push('- V8 GC phase ' + String(phase.name) + ' PID ' + String(phase.pid) +
+            ': n=' + String(phase.eventCount) + ', median/p90=' +
+            String(phase.durationMs.median ?? 'n/a') + '/' + String(phase.durationMs.p90 ?? 'n/a') +
+            ' ms (do not sum nested phases).');
         }
       }
-    } else if (capture.browser === 'firefox' && isJsonRecord(capture.analysis)) {
-      lines.push(
-        `GC/CC category sample count: ${String(capture.analysis.gcCategorySampleCount ?? 'unavailable')}; sampled-time estimate: ${String(capture.analysis.gcCategoryEstimatedSampledMs ?? 'unavailable')} ms.`,
-      );
-      for (const thread of Array.isArray(capture.analysis.threads) ? capture.analysis.threads : []) {
-        if (!isJsonRecord(thread)) continue;
-        const gcCategories = Array.isArray(thread.categorySamples)
-          ? thread.categorySamples.filter(category =>
-            isJsonRecord(category) && /\bgc\b|\bgc(?=[A-Z])|garbage.?collect|cycle.?collector/i.test(String(category.category)),
-          )
-          : [];
-        const markers = Array.isArray(thread.gcMarkerCandidates) ? thread.gcMarkerCandidates : [];
-        lines.push(
-          `- ${String(thread.processName ?? thread.processType ?? 'process')} / ${String(thread.threadName)}: eventDelay samples=${String(isJsonRecord(thread.eventDelayMs) ? thread.eventDelayMs.sampleCount : 0)}; GC/CC frame categories=${gcCategories.map(category => isJsonRecord(category) ? `${String(category.category)} / ${String(category.subcategory ?? 'Other')} (n=${String(category.samples)})` : '').join(', ') || 'none observed'}; marker candidates=${markers.map(marker => isJsonRecord(marker) ? `${String(marker.name)} (n=${String(marker.count)})` : '').join(', ') || 'none observed'}.`,
-        );
-        const markerIntervals = Array.isArray(thread.gcMarkerIntervals) ? thread.gcMarkerIntervals : [];
-        for (const interval of markerIntervals) {
-          if (!isJsonRecord(interval) || !isJsonRecord(interval.durationMs)) continue;
-          lines.push(
-            '  - GC/CC marker interval ' + String(interval.name) +
-            ' [' + String(interval.category ?? 'uncategorized') + ']: matched=' +
-            String(interval.matchedIntervals) + ', duration median/p90=' +
-            String(interval.durationMs.median ?? 'n/a') + '/' +
-            String(interval.durationMs.p90 ?? 'n/a') + ' ms, unmatched start/end=' +
-            String(interval.unmatchedStartCount) + '/' +
-            String(interval.unmatchedEndCount) + '.',
-          );
-        }
-      }
+      lines.push('');
+    }
+  }
+  lines.push('', '## Scenario-envelope memory counters', '');
+  lines.push('UpdateCounters are sampled over the scenario envelope, not assigned to individual sample windows. These are contextual memory observations, not causal CPU/GC attribution.');
+  const memoryCaptures = report.captures.filter(capture => capture.browser === 'chromium' &&
+    capture.nativeAnalysisStatus === 'admitted' && isJsonRecord(capture.analysis));
+  for (const capture of memoryCaptures) {
+    const memory = isJsonRecord(capture.analysis.memoryCounters) ? capture.analysis.memoryCounters : null;
+    if (memory === null || memory.sampleCount === 0 || !Array.isArray(memory.processes)) continue;
+    lines.push('### ' + String(capture.browser) + ' / ' +
+      String(capture.artifactPath ? capture.artifactPath.split(sep).at(-1) : 'artefact'), '');
+    for (const process of memory.processes) {
+      if (!isJsonRecord(process) || !isJsonRecord(process.jsHeapUsedBytes)) continue;
+      lines.push('- PID ' + String(process.pid) + ': n=' + String(process.sampleCount) +
+        ', JS heap median/p90=' + String(process.jsHeapUsedBytes.median ?? 'n/a') + '/' +
+        String(process.jsHeapUsedBytes.p90 ?? 'n/a') + ' bytes, peak=' +
+        String(process.peakHeapUsedBytes ?? 'n/a') + ' bytes.');
     }
     lines.push('');
   }
@@ -1105,11 +1143,7 @@ async function main() {
     compareWorkloadSummaries(validSummaries, scenario),
   );
   const browserAttribution = buildBrowserAttribution(captures, campaignManifest);
-  const phaseDistributions = aggregatePhaseDistributions(
-    captures,
-    workloadComparisons,
-    browserAttribution.performanceComparisonEligible,
-  );
+  const nativeWorkloadAttribution = buildNativeWorkloadAttribution(captures);
   const spaPhaseDistributions = aggregateSpaPhaseDistributions(captures, workloadComparisons);
   const keyboardInputPathEvidence = buildKeyboardInputPathEvidence(captures);
   const abba = SCENARIOS.map(scenario => ({ scenario, ...abbaOrder(captures, scenario) }));
@@ -1219,6 +1253,22 @@ async function main() {
       capture.presentationMilestoneStatus === 'admitted'
     );
   admissionFailures.push(...presentationMilestoneFailures);
+  const treeCaptures = captures.filter(capture => capture.scenario === 'tree-expand-collapse');
+  const nativeWorkloadAttributionFailures = [];
+  if (treeCaptures.length === 0) nativeWorkloadAttributionFailures.push('no tree-expand-collapse captures were available for native workload-scoped attribution');
+  for (const capture of treeCaptures) {
+    if (!isAdmittedSpaCapture(capture)) {
+      nativeWorkloadAttributionFailures.push(String(capture.browser ?? 'unknown') + '/tree-expand-collapse native attribution is untrusted because its sidecar or SPA workload evidence was not admitted.');
+    }
+    if (capture.nativeAnalysisStatus !== 'admitted' || capture.nativeWorkloadScopeStatus !== 'admitted') {
+      nativeWorkloadAttributionFailures.push(String(capture.browser ?? 'unknown') + '/tree-expand-collapse native workload attribution was rejected: ' +
+        (capture.nativeWorkloadScopeProblems ?? []).join('; '));
+    }
+  }
+  const nativeWorkloadAttributionAdmissible = treeCaptures.length > 0 && treeCaptures.every(capture =>
+    isAdmittedSpaCapture(capture) && capture.nativeAnalysisStatus === 'admitted' &&
+    capture.nativeWorkloadScopeStatus === 'admitted');
+  admissionFailures.push(...nativeWorkloadAttributionFailures);
   if (!browserAttribution.performanceComparisonEligible) {
     admissionFailures.push(
       'browser identity and same-host provenance are insufficient for cross-browser performance attribution: ' +
@@ -1298,6 +1348,9 @@ async function main() {
     presentationMilestoneEvidenceAdmissible,
     presentationMilestoneFailures,
     nativeProfilerEvidenceAdmissible,
+    nativeWorkloadAttributionAdmissible,
+    nativeWorkloadAttributionFailures,
+    nativeWorkloadAttribution,
     browserAttributionAdmissible: browserAttribution.identityAdmissible &&
       browserAttribution.sameHost === true &&
       browserAttribution.performanceComparisonEligible,
@@ -1312,7 +1365,6 @@ async function main() {
     workloadComparisons,
     keyboardInputPathEvidence,
     spaPhaseDistributions,
-    phaseDistributions,
     abbaOrder: abba,
     nodeBaseline,
     limitations: [

@@ -7,8 +7,8 @@
  *
  * License: Public Domain (The Unlicense)
  */
-import type { GameNode, NodeId } from '../types';
-import type { LayoutResult } from './tree';
+import type { GameNode, NodeId } from '../../../types';
+import type { LayoutResult } from '../../../engine/tree';
 
 export interface TreeGridPoint {
   readonly gx: number;

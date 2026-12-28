@@ -72,7 +72,7 @@ import {
   serializeIssue734ScenarioFailure,
   type Issue734FailurePayload,
   type Issue734ScenarioName,
-} from '../../composables/perf/issue734Failure';
+} from '../../composables/perf/issue-734/issue734Failure';
 import { useI18n } from 'vue-i18n';
 import { useEngineControls } from '../../composables/useEngineControls';
 import { useAutoNavigatePerf } from '../../composables/useAutoNavigatePerf';

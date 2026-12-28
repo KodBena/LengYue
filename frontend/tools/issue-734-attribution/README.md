@@ -1,0 +1,39 @@
+# Issue #734 / #741 capture and attribution tools
+
+This directory contains the complete Issue #734/#741-specific command-line toolchain:
+
+- `capture.mjs`: two-workload, two-browser ABBA campaign producer and artifact/manifest owner.
+- `campaign-policy.ts`: typed child-task outcome and continue/fail-fast policy.
+- `analysis.ts` / `analyze.mjs`: sidecar, SPA evidence, Gecko and Chromium workload-scoped native-profile analysis.
+- `browserProvenance.ts`: browser product/version/executable and capture-host identity decoder.
+- `v8-clock-diagnostic.ts`: supplementary V8 Profile/ProfileChunk clock and signed-delta diagnostic.
+
+The directory is outside `src/`: these tools run under Node and are not imported by the SPA. The Issue #734 browser workload implementations themselves live separately under `src/composables/perf/issue-734/`, where the dev-only scenario harness invokes them.
+
+## Commands
+
+Run from `frontend/`:
+
+```sh
+npm run perf:issue-734:capture -- --out "$HOME/w/capture_output/c3"
+npm run perf:issue-734:analyze -- --input "$HOME/w/capture_output/c3"
+npm run perf:issue-734:v8-clock-diagnostic -- \
+  --input "$HOME/w/capture_output/c3" \
+  --output "$HOME/w/capture_output/c3/v8-clock-diagnostic.json"
+```
+
+The capture producer creates a new external output directory with the campaign manifest, per-task logs, sidecars and raw profiler artefacts. The analyzer writes JSON and Markdown reports into the selected input directory by default. Keep raw profiles, traces, isolation sidecars and campaign logs outside Git.
+
+The producer imports reusable process ownership, X11 inspection, browser capture adapters and capture-host identity from `scripts/`. Those shared adapters remain in their normal location; the Issue #734-specific orchestration and outcome policy do not.
+
+## Statistical interpretation
+
+For each admitted SPA User Timing window, native stack samples are selected by their reconstructed timestamps. Each selected sample receives equal weight `window duration / selected sample count`; a function's estimated time is its self-sample share multiplied by the measured window duration. The estimate is for workload hotspot attribution, not an exact function wall-time measurement.
+
+V8 `timeDeltas` are signed timestamp differences. They are accumulated as signed values to reconstruct the sample sequence; negative values and timestamp regressions are retained and counted. They are never coerced into non-negative durations or used as sample weights. Missing or malformed sequence data still prevents workload attribution.
+
+Gecko and V8 results retain their native stack/process/thread identity. User Timing phase durations, native stack-sample distributions and GC events are separate evidence classes. A GC marker name is not a pause-duration measurement.
+
+## Ownership
+
+This is bounded tooling for the #734/#741 evidence campaign. Do not import it from application runtime code. Retire the directory only after the external c3 artifacts and resulting attribution report are archived.

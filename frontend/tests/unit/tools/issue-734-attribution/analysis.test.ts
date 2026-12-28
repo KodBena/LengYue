@@ -17,7 +17,7 @@ import {
   decodeTimedAutorepeatEvidence,
   decodeTreePresentationMilestoneEvidence,
   decodeTreeExpansionEvidence,
-} from '../../../scripts/perf-issue-734-analysis';
+} from '../../../../tools/issue-734-attribution/analysis';
 
 function browserEnvironment() {
   return {
@@ -309,6 +309,78 @@ function geckoV32Profile() {
 }
 
 describe('Issue #734 Gecko raw-profile analysis', () => {
+
+  it('aligns Gecko child-process samples and GC marker phases to validated per-sample User Timing windows', () => {
+    const profile = geckoProfile();
+    Object.assign(profile.meta, { startTime: 100000, interval: 1 });
+    const thread = profile.threads[0];
+    if (!thread) throw new Error('test profile has no thread');
+    Object.assign(thread.samples, {
+      data: [[1, 10, 0.1], [1, 10.2, 0.5], [1, 10.8, 0.6], [1, 11, 0.1]],
+    });
+    Object.assign(thread.markers, {
+      data: [
+        [2, 10.1, { type: 'UserTiming', name: 'scenario:tree-expand-collapse:sample-1:start', entryType: 'mark' }],
+        [2, 10.9, { type: 'UserTiming', name: 'scenario:tree-expand-collapse:sample-1:end', entryType: 'mark' }],
+        [7, 10.5, { type: 'tracing', category: 'GC' }],
+        [7, 10.95, { type: 'tracing', category: 'GC' }],
+      ],
+    });
+    const childProfile = {
+      meta: { ...profile.meta, startTime: 100250 },
+      threads: profile.threads,
+    };
+    const rootProfile = {
+      meta: profile.meta,
+      threads: [],
+      processes: [childProfile],
+    };
+
+    const analysis = analyzeGeckoProfile(
+      rootProfile,
+      20,
+      '/captures/firefox/tree-expand-collapse.profile.json',
+      'tree-expand-collapse',
+    );
+    expect(analysis.workloadScopeStatus).toBe('admitted');
+    expect(analysis.workloadScopeProblems).toEqual([]);
+    expect(analysis.workloadWindows).toMatchObject([{
+      sampleName: 'sample-1',
+      startMs: 260.1,
+      endMs: 260.9,
+      clockDomain: 'gecko-root-relative-ms',
+      sourceProcessName: 'Content Process',
+      sourceThreadName: 'GeckoMain',
+      sourcePid: 101,
+      sourceTid: 202,
+    }]);
+    expect(analysis.threads[0]?.profileOffsetMs).toBe(250);
+    const scoped = analysis.threads[0]?.workloadWindows[0];
+    expect(scoped).toMatchObject({
+      sampleCount: 2,
+      estimatedSampledMs: 2,
+      topSelfFrames: [{ location: 'doWork', samples: 2, estimatedSampledMs: 2 }],
+      // This legacy marker has no category table column; the payload itself
+      // supplies "GC", which the decoder must preserve.
+      gcMarkerCounts: [{ name: 'GarbageCollection', category: 'GC', phase: 'legacy-instant', count: 1 }],
+    });
+  });
+
+  it('refuses Gecko workload attribution when the root profile clock origin is absent', () => {
+    const profile = geckoProfile();
+    const analysis = analyzeGeckoProfile(
+      profile,
+      20,
+      '/captures/firefox/keyboard-autorepeat.profile.json',
+      'keyboard-autorepeat',
+    );
+    expect(analysis.workloadScopeStatus).toBe('rejected');
+    expect(analysis.workloadWindows).toEqual([]);
+    expect(analysis.workloadScopeProblems).toContain(
+      'Root Gecko profile meta.startTime is unavailable; process-local timestamps cannot be aligned.',
+    );
+  });
+
   it('renders structured capture failures without collapsing them to [object Object]', () => {
     expect(describeIssue734Failure({
       schemaVersion: 1,
@@ -711,12 +783,25 @@ describe('Issue #734 Chromium trace analysis', () => {
         pid: 1,
         tid: 2,
       },
+      { name: 'scenario:keyboard-autorepeat:sample-1:start', cat: 'blink.user_timing', ph: 'I', ts: 100 },
+      { name: 'scenario:keyboard-autorepeat:sample-1:end', cat: 'blink.user_timing', ph: 'I', ts: 150100 },
       {
         name: 'Profile',
         cat: 'disabled-by-default-v8.cpu_profiler',
         ph: 'P',
         pid: 1,
         tid: 2,
+        ts: 0,
+        id: 'cpu-1',
+        args: { data: { startTime: 12345 } },
+      },
+      {
+        name: 'ProfileChunk',
+        cat: 'disabled-by-default-v8.cpu_profiler',
+        ph: 'P',
+        pid: 1,
+        tid: 99,
+        ts: 4000,
         id: 'cpu-1',
         args: {
           data: {
@@ -726,8 +811,8 @@ describe('Issue #734 Chromium trace analysis', () => {
                 { id: 2, callFrame: { functionName: 'navigateNext', url: 'navigator.ts' }, children: [] },
               ],
               samples: [2, 2, 1],
-              timeDeltas: [1000, 1000, 1000],
             },
+            timeDeltas: [1000, 1000, 1000],
           },
         },
       },
@@ -761,6 +846,13 @@ describe('Issue #734 Chromium trace analysis', () => {
       usedHeapSizeBeforeBytes: expect.objectContaining({ median: 2048 }),
       usedHeapSizeAfterBytes: expect.objectContaining({ median: 1024 }),
     }));
+    expect(analysis.gcWorkloadWindows).toHaveLength(1);
+    expect(analysis.gcWorkloadWindows[0]?.collectorEvents).toContainEqual(expect.objectContaining({
+      pid: 1,
+      name: 'MajorGC',
+      eventCount: 1,
+      durationMs: expect.objectContaining({ sampleCount: 1, median: 2 }),
+    }));
     expect(analysis.gcPhaseEventsObserved).toBe(true);
     expect(analysis.gcPhaseEvents).toContainEqual(expect.objectContaining({
       pid: 1,
@@ -768,11 +860,119 @@ describe('Issue #734 Chromium trace analysis', () => {
       eventCount: 1,
       durationMs: expect.objectContaining({ median: 0.5 }),
     }));
+    expect(analysis.workloadWindowStatus).toBe('admitted');
+    expect(analysis.v8WorkloadScopeStatus).toBe('admitted');
+    expect(analysis.v8CpuProfiles).toHaveLength(1);
+    expect(analysis.v8CpuProfiles[0]).toMatchObject({
+      pid: 1,
+      tid: 2,
+      profileId: 'cpu-1',
+      profileStartTraceTimeUs: 0,
+      sampleCount: 3,
+      workloadScopeStatus: 'admitted',
+    });
     expect(analysis.v8CpuProfiles[0]?.topFunctions[0]).toMatchObject({
       functionName: 'navigateNext',
       sampleCount: 2,
-      estimatedSelfMs: 2,
+      estimatedSelfMs: null,
     });
+    expect(analysis.v8CpuProfiles[0]?.workloadWindows[0]).toMatchObject({
+      window: { sampleName: 'sample-1', startUs: 100, endUs: 150100 },
+      sampleCount: 3,
+      workloadWindowDurationMs: 150,
+      sampleWeightMs: 50,
+      samplingMethod: 'equal-sample-share',
+    });
+    expect(analysis.v8CpuProfiles[0]?.workloadWindows[0]?.topFunctions[0]).toMatchObject({
+      functionName: 'navigateNext',
+      sampleCount: 2,
+      // Two of the three workload-window stack samples belong to navigateNext.
+      // Its estimate is therefore 2/3 of the measured 150 ms workload interval.
+      estimatedSelfMs: 100,
+    });
+  });
+  it('attributes signed V8 sample-time sequences by stack-sample share within the measured window', () => {
+    const trace = [
+      { name: 'scenario:tree-expand-collapse:sample-1:start', cat: 'blink.user_timing', ph: 'I', ts: 100 },
+      { name: 'scenario:tree-expand-collapse:sample-1:end', cat: 'blink.user_timing', ph: 'I', ts: 30100 },
+      {
+        name: 'Profile',
+        ph: 'P',
+        pid: 70,
+        tid: 71,
+        id: 'signed-tree-cpu',
+        ts: 0,
+        args: { data: { startTime: 500 } },
+      },
+      {
+        name: 'ProfileChunk',
+        ph: 'P',
+        pid: 70,
+        tid: 99,
+        id: 'signed-tree-cpu',
+        ts: 25000,
+        args: {
+          data: {
+            cpuProfile: {
+              nodes: [
+                { id: 1, callFrame: { functionName: '(root)', url: 'app.js' }, children: [2] },
+                { id: 2, callFrame: { functionName: 'treeExpand', url: 'tree.ts' }, children: [] },
+              ],
+              samples: [2, 2, 1],
+            },
+            // The second sample time moves backwards by 1 ms. It remains a
+            // valid signed timestamp difference and must not be clamped away.
+            timeDeltas: [10000, -1000, 10000],
+          },
+        },
+      },
+    ];
+
+    const analysis = analyzeChromiumTrace(trace, 'tree-expand-collapse');
+    expect(analysis.v8WorkloadScopeStatus).toBe('admitted');
+    expect(analysis.v8CpuProfiles[0]).toMatchObject({
+      sampleCount: 3,
+      negativeTimeDeltaCount: 1,
+      sampleTimestampRegressionCount: 1,
+      workloadScopeStatus: 'admitted',
+    });
+    expect(analysis.v8CpuProfiles[0]?.workloadWindows[0]).toMatchObject({
+      window: { sampleName: 'sample-1', startUs: 100, endUs: 30100 },
+      sampleCount: 3,
+      workloadWindowDurationMs: 30,
+      sampleWeightMs: 10,
+      samplingMethod: 'equal-sample-share',
+    });
+    expect(analysis.v8CpuProfiles[0]?.workloadWindows[0]?.topFunctions[0]).toMatchObject({
+      functionName: 'treeExpand',
+      sampleCount: 2,
+      estimatedSelfMs: 20,
+    });
+  });
+
+  it('refuses workload CPU attribution when a streamed chunk has no external timeDeltas', () => {
+    const trace = [
+      { name: 'scenario:tree-expand-collapse:sample-1:start', cat: 'blink.user_timing', ph: 'I', ts: 100 },
+      { name: 'scenario:tree-expand-collapse:sample-1:end', cat: 'blink.user_timing', ph: 'I', ts: 2100 },
+      { name: 'Profile', ph: 'P', pid: 7, tid: 8, id: 'tree-cpu', ts: 0 },
+      {
+        name: 'ProfileChunk',
+        ph: 'P',
+        pid: 7,
+        tid: 99,
+        id: 'tree-cpu',
+        ts: 3000,
+        args: { data: { cpuProfile: { nodes: [], samples: [1] } } },
+      },
+    ];
+    const analysis = analyzeChromiumTrace(trace, 'tree-expand-collapse');
+    expect(analysis.workloadWindowStatus).toBe('admitted');
+    expect(analysis.v8WorkloadScopeStatus).toBe('rejected');
+    expect(analysis.v8CpuProfiles[0]?.workloadScopeStatus).toBe('rejected');
+    expect(analysis.v8CpuProfiles[0]?.workloadScopeProblems).toContain(
+      'ProfileChunk is missing args.data.timeDeltas.',
+    );
+    expect(analysis.v8CpuProfiles[0]?.workloadWindows).toEqual([]);
   });
 });
 

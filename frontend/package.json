@@ -32,8 +32,9 @@
     "perf:sgf-load:fixtures": "node scripts/generate-sgf-load-fixtures.mjs",
     "perf:sgf-import": "node scripts/run-sgf-import-memory-benchmark.ts",
     "perf:sgf-import:browser": "node scripts/sgf-load-browser.mjs --import-files 20000 --out .benchmarks/sgf-import/browser.json",
-    "perf:issue-734:capture": "node scripts/perf-issue-734-capture.mjs",
-    "perf:issue-734:analyze": "node scripts/perf-issue-734-analyze.mjs"
+    "perf:issue-734:capture": "node tools/issue-734-attribution/capture.mjs",
+    "perf:issue-734:v8-clock-diagnostic": "node tools/issue-734-attribution/v8-clock-diagnostic.ts",
+    "perf:issue-734:analyze": "node tools/issue-734-attribution/analyze.mjs"
   },
   "dependencies": {
     "@codemirror/lang-python": "^6.2.1",

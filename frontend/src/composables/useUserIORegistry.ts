@@ -61,7 +61,7 @@ import { anyModalOpen } from './useModalKeyboard';
 import {
   recordKeybindingEventClaim,
   recordKeybindingHandlerInvocation,
-} from '../lib/keybinding-dispatch-observation';
+} from './perf/issue-734/keybinding-dispatch-observation';
 
 export function useUserIORegistry() {
   // Reactive key→action map. Recomputes when `store.profile.settings.keybindings`

@@ -13,7 +13,7 @@ import {
   checksumTreeLayout,
   treeGridPointFromScreen,
   type TreeGridPoint,
-} from '../../../src/engine/tree-layout-witness';
+} from '../../../src/composables/perf/issue-734/tree-layout-witness';
 
 describe('tree layout witness', () => {
   it('is independent of NodeId and traversal iteration order', () => {

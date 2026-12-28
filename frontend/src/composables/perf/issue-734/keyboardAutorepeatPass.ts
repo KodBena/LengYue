@@ -7,11 +7,11 @@
  * License: Public Domain (The Unlicense)
  */
 import { watch } from 'vue';
-import { getPath } from '../../engine/navigator';
-import { ACTIONS } from '../keybindings-catalog';
-import { observeKeybindingDispatch } from '../../lib/keybinding-dispatch-observation';
-import type { BoardState } from '../../types';
-import type { ScenarioContext } from './types';
+import { getPath } from '../../../engine/navigator';
+import { ACTIONS } from '../../keybindings-catalog';
+import { observeKeybindingDispatch } from './keybinding-dispatch-observation';
+import type { BoardState } from '../../../types';
+import type { ScenarioContext } from '../types';
 import { Issue734ScenarioError } from './issue734Failure';
 import {
   assertActiveBenchmarkBoard,

@@ -8,12 +8,12 @@
  * License: Public Domain (The Unlicense)
  */
 import { nextTick } from 'vue';
-import { activeBoard, acquireActiveBoardLease, boardsById, closeBoard } from '../../store';
-import { getActiveVariationPath } from '../../engine/util';
-import { getSgfGraphWitness } from '../../engine/sgf-load-witness';
-import { loadSgfFile } from '../sgf/loadSgfFile';
-import type { BoardId, BoardState } from '../../types';
-import type { ScenarioContext } from './types';
+import { activeBoard, acquireActiveBoardLease, boardsById, closeBoard } from '../../../store';
+import { getActiveVariationPath } from '../../../engine/util';
+import { getSgfGraphWitness } from '../../../engine/sgf-load-witness';
+import { loadSgfFile } from '../../sgf/loadSgfFile';
+import type { BoardId, BoardState } from '../../../types';
+import type { ScenarioContext } from '../types';
 
 const VARIATION_RICH_FIXTURE_URL =
   '/performance/sgf-load/fixtures/shared/variation-rich.sgf';

@@ -16,14 +16,12 @@ import { mount, type VueWrapper } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useUserIORegistry } from '../../src/composables/useUserIORegistry';
 import { runScenario } from '../../src/composables/perf/scenarioContext';
-import { createKeyboardAutorepeatScenario } from '../../src/composables/perf/keyboardTreeInteraction';
+import { createKeyboardAutorepeatScenario } from '../../src/composables/perf/issue-734/keyboardTreeInteraction';
 import { resetWorkspace } from '../../src/store';
 import { resetFakeAnalysisService } from '../fakes/analysis-service';
 
-vi.mock('../../src/composables/perf/treeScreenWitness', async () => {
-  const actual = await vi.importActual<typeof import('../../src/composables/perf/treeScreenWitness')>(
-    '../../src/composables/perf/treeScreenWitness',
-  );
+vi.mock(import('../../src/composables/perf/issue-734/treeScreenWitness'), async (importOriginal) => {
+  const actual = await importOriginal();
   return {
     ...actual,
     visibleTreeSvg: vi.fn(() => ({} as SVGSVGElement)),

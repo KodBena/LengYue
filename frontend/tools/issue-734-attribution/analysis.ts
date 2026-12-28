@@ -1,5 +1,5 @@
 /**
- * scripts/perf-issue-734-analysis.ts
+ * tools/issue-734-attribution/analysis.ts
  *
  * Pure, version-tolerant analysis primitives for issue #734 Chrome traces,
  * raw Gecko profiles, and workload witness comparisons. This module reports
@@ -9,7 +9,7 @@
  * License: Public Domain (The Unlicense)
  */
 
-import { errorToMessage } from '../src/lib/error-message.ts';
+import { errorToMessage } from '../../src/lib/error-message.ts';
 
 type JsonRecord = Record<string, unknown>;
 
@@ -236,8 +236,41 @@ export interface GeckoUserTimingEntry {
   readonly durationMs: number | null;
 }
 
+export interface GeckoWorkloadWindow {
+  readonly scenario: 'keyboard-autorepeat' | 'tree-expand-collapse';
+  readonly sampleName: string;
+  readonly startMs: number;
+  readonly endMs: number;
+  readonly clockDomain: 'gecko-root-relative-ms';
+  readonly sourceProcessName: string;
+  readonly sourceThreadName: string;
+  readonly sourcePid: number | null;
+  readonly sourceTid: number | null;
+}
+
+export interface GeckoScopedGcMarkerCount {
+  readonly name: string;
+  readonly category: string | null;
+  readonly phase: 'legacy-instant' | 'legacy-start' | 'legacy-end' | 'instant' | 'interval-contained' | 'interval-overlap' | 'interval-start' | 'interval-end';
+  readonly count: number;
+}
+
+export interface GeckoThreadWorkloadWindowAnalysis {
+  readonly window: GeckoWorkloadWindow;
+  readonly sampleCount: number;
+  /** Nominal Gecko sample-interval estimate, not exact function execution time. */
+  readonly estimatedSampledMs: number | null;
+  readonly topSelfFrames: readonly GeckoFrameCount[];
+  readonly topInclusiveFrames: readonly GeckoFrameCount[];
+  readonly categorySamples: readonly GeckoCategorySamples[];
+  readonly gcMarkerCounts: readonly GeckoScopedGcMarkerCount[];
+}
+
 export interface GeckoThreadAnalysis {
   readonly profilePath: string;
+  /** Child-process profile start relative to the root process profile, in milliseconds. */
+  readonly profileOffsetMs: number | null;
+  readonly workloadWindows: readonly GeckoThreadWorkloadWindowAnalysis[];
   readonly processName: string | null;
   readonly processType: string | null;
   readonly threadName: string;
@@ -264,6 +297,9 @@ export interface GeckoThreadAnalysis {
 export interface GeckoProfileAnalysis {
   readonly schemaVersion: 1;
   readonly kind: 'gecko-profile-analysis';
+  readonly workloadScopeStatus: 'admitted' | 'rejected' | 'not-applicable';
+  readonly workloadScopeProblems: readonly string[];
+  readonly workloadWindows: readonly GeckoWorkloadWindow[];
   readonly profileVersion: number | null;
   readonly product: string | null;
   readonly platform: string | null;
@@ -283,6 +319,33 @@ export interface GeckoProfileAnalysis {
   readonly limitations: readonly string[];
 }
 
+interface GeckoSampleObservation {
+  readonly localTimestampMs: number;
+  readonly callPath: readonly string[];
+  readonly category: { readonly category: string; readonly subcategory: string | null } | null;
+  readonly weightMs: number | null;
+}
+
+interface GeckoRawGcMarkerObservation {
+  readonly name: string;
+  readonly category: string | null;
+  readonly timing: GeckoMarkerTiming;
+  readonly legacyInterval: 'start' | 'end' | null;
+}
+
+interface GeckoThreadAnalysisInternal extends GeckoThreadAnalysis {
+  readonly sampleObservations: readonly GeckoSampleObservation[];
+  readonly gcMarkerObservations: readonly GeckoRawGcMarkerObservation[];
+  readonly firstSampleTimestampMs: number | null;
+  readonly lastSampleTimestampMs: number | null;
+}
+
+type GeckoWorkloadScenario = 'keyboard-autorepeat' | 'tree-expand-collapse';
+
+type GeckoWorkloadWindowDecode =
+  | { readonly kind: 'not-applicable'; readonly windows: readonly []; readonly reasons: readonly [] }
+  | { readonly kind: 'admitted'; readonly windows: readonly GeckoWorkloadWindow[]; readonly reasons: readonly [] }
+  | { readonly kind: 'rejected'; readonly windows: readonly []; readonly reasons: readonly string[] };
 export interface ChromiumGcCollectorAnalysis {
   readonly pid: number | null;
   readonly name: 'MajorGC' | 'MinorGC' | 'GCEvent';
@@ -297,6 +360,12 @@ export interface ChromiumGcPhaseAnalysis {
   readonly name: string;
   readonly eventCount: number;
   readonly durationMs: Distribution;
+}
+
+export interface ChromiumGcWorkloadWindowAnalysis {
+  readonly window: ChromiumTraceWorkloadWindow;
+  readonly collectorEvents: readonly ChromiumGcCollectorAnalysis[];
+  readonly phaseEvents: readonly ChromiumGcPhaseAnalysis[];
 }
 
 export interface ChromiumMemoryProcessCounters {
@@ -323,6 +392,10 @@ export interface ChromiumTraceAnalysis {
   readonly summary: JsonRecord | null;
   readonly scenarioMarkNames: readonly string[];
   readonly scenarioWindowAvailable: boolean;
+  readonly workloadWindows: readonly ChromiumTraceWorkloadWindow[];
+  readonly workloadWindowStatus: 'admitted' | 'rejected';
+  readonly workloadWindowProblems: readonly string[];
+  readonly v8WorkloadScopeStatus: 'admitted' | 'rejected' | 'not-applicable';
   readonly measuredPhaseMs: Readonly<Record<string, Distribution>>;
   readonly frames: Distribution;
   readonly overBudgetFrames60Hz: number;
@@ -337,6 +410,7 @@ export interface ChromiumTraceAnalysis {
   readonly gcCollectorEvents: readonly ChromiumGcCollectorAnalysis[];
   readonly gcPhaseEventsObserved: boolean;
   readonly gcPhaseEvents: readonly ChromiumGcPhaseAnalysis[];
+  readonly gcWorkloadWindows: readonly ChromiumGcWorkloadWindowAnalysis[];
   readonly v8CpuProfiles: readonly V8CpuProfileAnalysis[];
   readonly limitations: readonly string[];
 }
@@ -347,17 +421,45 @@ export interface V8CpuFrameCount {
   readonly lineNumber: number | null;
   readonly columnNumber: number | null;
   readonly sampleCount: number;
+  /** Statistical share of the measured workload window, not per-call execution time. */
   readonly estimatedSelfMs: number | null;
+  /** Statistical inclusive share; parent and child values are intentionally non-additive. */
   readonly estimatedInclusiveMs: number | null;
+}
+
+export interface ChromiumTraceWorkloadWindow {
+  readonly sampleName: string;
+  readonly startUs: number;
+  readonly endUs: number;
+  readonly clockDomain: 'chromium-trace-us';
+}
+
+export interface V8CpuProfileWindowAnalysis {
+  readonly window: ChromiumTraceWorkloadWindow;
+  readonly sampleCount: number;
+  /** Independent User Timing duration for this workload interval. */
+  readonly workloadWindowDurationMs: number;
+  /** Equal-sample weight: workloadWindowDurationMs / sampleCount. */
+  readonly sampleWeightMs: number | null;
+  readonly samplingMethod: 'equal-sample-share';
+  readonly topFunctions: readonly V8CpuFrameCount[];
 }
 
 export interface V8CpuProfileAnalysis {
   readonly pid: number | null;
+  /** TID from the Profile anchor event; ProfileChunk events may be on another thread. */
   readonly tid: number | null;
   readonly profileId: string;
+  readonly profileStartTraceTimeUs: number | null;
   readonly sampleCount: number;
-  readonly sampledDurationMs: number | null;
+  /** Signed deltas are retained; this count is diagnostic, not an admission failure. */
+  readonly negativeTimeDeltaCount: number;
+  /** Reconstructed sample timestamps that regress relative to the preceding sample. */
+  readonly sampleTimestampRegressionCount: number;
   readonly topFunctions: readonly V8CpuFrameCount[];
+  readonly workloadScopeStatus: 'admitted' | 'rejected';
+  readonly workloadScopeProblems: readonly string[];
+  readonly workloadWindows: readonly V8CpuProfileWindowAnalysis[];
 }
 
 export type WorkloadWitnessValue =
@@ -632,8 +734,9 @@ function analyzeGeckoThread(
   threadValue: unknown,
   profile: JsonRecord,
   profilePath: string,
+  profileOffsetMs: number | null,
   topN: number,
-): GeckoThreadAnalysis {
+): GeckoThreadAnalysisInternal {
   if (!isJsonRecord(threadValue)) {
     throw new TypeError(`Gecko profile thread at ${profilePath} is not an object.`);
   }
@@ -666,6 +769,8 @@ function analyzeGeckoThread(
   const stackPrefixColumn = schemaColumn(stacks, 'prefix');
   const sampleTimes: number[] = [];
   const eventDelays: number[] = [];
+  const sampleObservations: GeckoSampleObservation[] = [];
+  const gcMarkerObservations: GeckoRawGcMarkerObservation[] = [];
   const selfCounts = new Map<string, number>();
   const inclusiveCounts = new Map<string, number>();
   const selfSampledMs = new Map<string, number>();
@@ -770,6 +875,11 @@ function analyzeGeckoThread(
       throw new TypeError(`Gecko sample ${sampleIndex} has an invalid stack index.`);
     }
     const callPath = readStack(stackIndex);
+    const sampleTimestampMs = sampleTimes[sampleIndex];
+    if (sampleTimestampMs === undefined) {
+      throw new TypeError('Gecko sample ' + sampleIndex + ' has no reconstructed timestamp.');
+    }
+    let sampleCategory: GeckoSampleObservation['category'] = null;
     stackedSampleCount += 1;
     const sampleWeightMs = intervalMs;
     if (sampleWeightMs === null) completeSampleWeights = false;
@@ -829,8 +939,9 @@ function analyzeGeckoThread(
         }
         const categoryName = stringValue(categoryRecord.name);
         if (categoryName === null) {
-          throw new TypeError(`Gecko category ${categoryIndex} has no name.`);
+          throw new TypeError('Gecko category ' + categoryIndex + ' has no name.');
         }
+        sampleCategory = { category: categoryName, subcategory: subcategoryName };
         const key = JSON.stringify([categoryName, subcategoryName]);
         const summary = categorySampleCounts.get(key) ?? {
           category: categoryName,
@@ -844,6 +955,12 @@ function analyzeGeckoThread(
       }
     }
 
+    sampleObservations.push({
+      localTimestampMs: sampleTimestampMs,
+      callPath,
+      category: sampleCategory,
+      weightMs: sampleWeightMs,
+    });
     const self = callPath[0];
     if (self !== undefined) {
       selfCounts.set(self, (selfCounts.get(self) ?? 0) + 1);
@@ -1134,6 +1251,15 @@ function analyzeGeckoThread(
     const gcText = `${markerName} ${payloadType ?? ''} ${category ?? ''} ${payloadName ?? ''}`;
     const isGcMarker = GC_MARKER_PATTERN.test(gcText) || gcOpenStartsByName.has(markerName);
     if (isGcMarker) {
+      gcMarkerObservations.push({
+        name: markerName,
+        category,
+        timing: markerTiming,
+        legacyInterval: markerTiming.kind === 'legacy' &&
+            (payload?.interval === 'start' || payload?.interval === 'end')
+          ? payload.interval
+          : null,
+      });
       gcCounts.set(markerName, (gcCounts.get(markerName) ?? 0) + 1);
       const { key, group } = getGcIntervalGroup(markerName, category);
       if (markerTiming.kind === 'interval') {
@@ -1187,6 +1313,12 @@ function analyzeGeckoThread(
 
   return {
     profilePath,
+    profileOffsetMs,
+    workloadWindows: [],
+    sampleObservations,
+    gcMarkerObservations,
+    firstSampleTimestampMs: firstSampleTimestamp ?? null,
+    lastSampleTimestampMs: finalSampleTimestamp ?? null,
     processName: stringValue(threadValue.processName) ?? stringValue(meta.processName),
     processType: stringValue(threadValue.processType) ??
       (typeof meta.processType === 'number' && Number.isFinite(meta.processType)
@@ -1258,6 +1390,279 @@ function analyzeGeckoThread(
   };
 }
 
+function decodeGeckoWorkloadWindows(
+  threads: readonly GeckoThreadAnalysisInternal[],
+  rootStartTimeEpochMs: number | null,
+  requestedScenario: GeckoWorkloadScenario | undefined,
+): GeckoWorkloadWindowDecode {
+  const pattern = /^scenario:(keyboard-autorepeat|tree-expand-collapse):(sample-([1-9][0-9]*)):(start|end)$/u;
+  const discoveredScenarios = new Set<GeckoWorkloadScenario>();
+  const endpointGroups = new Map<string, {
+    readonly scenario: GeckoWorkloadScenario;
+    readonly sampleName: string;
+    readonly index: number;
+    readonly source: GeckoThreadAnalysisInternal;
+    readonly starts: number[];
+    readonly ends: number[];
+  }>();
+  for (const thread of threads) {
+    for (const entry of thread.userTimingEntries) {
+      const match = pattern.exec(entry.name);
+      if (match === null || entry.entryType !== 'mark') continue;
+      const scenario = match[1] as GeckoWorkloadScenario;
+      const sampleName = match[2];
+      const index = Number(match[3]);
+      const endpoint = match[4];
+      if (requestedScenario !== undefined && scenario !== requestedScenario) continue;
+      discoveredScenarios.add(scenario);
+      if (sampleName === undefined || !Number.isSafeInteger(index)) continue;
+      const key = scenario + ':' + sampleName;
+      let group = endpointGroups.get(key);
+      if (group === undefined) {
+        group = { scenario, sampleName, index, source: thread, starts: [], ends: [] };
+        endpointGroups.set(key, group);
+      } else if (group.source.profilePath !== thread.profilePath) {
+        return { kind: 'rejected', windows: [], reasons: [
+          key + ' User Timing endpoints were decoded from more than one process/thread profile.',
+        ] };
+      }
+      if (endpoint === 'start') group.starts.push(entry.startTimeMs);
+      else group.ends.push(entry.startTimeMs);
+    }
+  }
+
+  if (endpointGroups.size === 0) {
+    return requestedScenario === undefined
+      ? { kind: 'not-applicable', windows: [], reasons: [] }
+      : { kind: 'rejected', windows: [], reasons: [
+          'No Gecko User Timing sample start/end marks were found for ' + requestedScenario + '.',
+        ] };
+  }
+  if (requestedScenario === undefined && discoveredScenarios.size !== 1) {
+    return { kind: 'rejected', windows: [], reasons: [
+      'Gecko profile contains ambiguous workload scenario identities.',
+    ] };
+  }
+  const scenario = requestedScenario ?? [...discoveredScenarios][0];
+  if (scenario === undefined || discoveredScenarios.size > 1) {
+    return { kind: 'rejected', windows: [], reasons: [
+      'Gecko profile contains more than one workload scenario identity.',
+    ] };
+  }
+  if (rootStartTimeEpochMs === null) {
+    return { kind: 'rejected', windows: [], reasons: [
+      'Root Gecko profile meta.startTime is unavailable; process-local timestamps cannot be aligned.',
+    ] };
+  }
+
+  const groups = [...endpointGroups.values()]
+    .filter(group => group.scenario === scenario)
+    .sort((left, right) => left.index - right.index);
+  if (groups.length === 0) {
+    return { kind: 'rejected', windows: [], reasons: [
+      'No Gecko per-sample timing windows were found for ' + scenario + '.',
+    ] };
+  }
+  const reasons: string[] = [];
+  const sourceProfilePaths = new Set(groups.map(group => group.source.profilePath));
+  if (sourceProfilePaths.size !== 1) {
+    reasons.push('All Gecko workload sample windows must originate from one process/thread profile.');
+  }
+  const expectedIndices = Array.from({ length: groups.length }, (_, index) => index + 1);
+  if (groups.some((group, index) => group.index !== expectedIndices[index])) {
+    reasons.push('Gecko User Timing sample indices are not contiguous from sample-1.');
+  }
+
+  const windows: GeckoWorkloadWindow[] = [];
+  for (const group of groups) {
+    if (group.starts.length !== 1 || group.ends.length !== 1) {
+      reasons.push(
+        group.sampleName + ' must have exactly one start and one end mark; found ' +
+        group.starts.length + ' start(s) and ' + group.ends.length + ' end(s).',
+      );
+      continue;
+    }
+    const localStartMs = group.starts[0];
+    const localEndMs = group.ends[0];
+    if (
+      localStartMs === undefined || localEndMs === undefined ||
+      !Number.isFinite(localStartMs) || !Number.isFinite(localEndMs) ||
+      localEndMs <= localStartMs
+    ) {
+      reasons.push(group.sampleName + ' has a non-positive or malformed Gecko process-local interval.');
+      continue;
+    }
+    if (group.source.profileOffsetMs === null) {
+      reasons.push(group.sampleName + ' source process has no validated meta.startTime offset from the root profile.');
+      continue;
+    }
+    if (
+      group.source.firstSampleTimestampMs === null ||
+      group.source.lastSampleTimestampMs === null ||
+      localStartMs < group.source.firstSampleTimestampMs ||
+      localEndMs > group.source.lastSampleTimestampMs
+    ) {
+      reasons.push(group.sampleName + ' does not fall wholly inside its source thread sample timeline.');
+      continue;
+    }
+    windows.push({
+      scenario,
+      sampleName: group.sampleName,
+      startMs: localStartMs + group.source.profileOffsetMs,
+      endMs: localEndMs + group.source.profileOffsetMs,
+      clockDomain: 'gecko-root-relative-ms',
+      sourceProcessName: group.source.processName ?? '(unknown process)',
+      sourceThreadName: group.source.threadName,
+      sourcePid: group.source.pid,
+      sourceTid: group.source.tid,
+    });
+  }
+
+  if (reasons.length > 0 || windows.length !== groups.length) {
+    return { kind: 'rejected', windows: [], reasons: [...new Set(reasons)] };
+  }
+  return { kind: 'admitted', windows, reasons: [] };
+}
+
+function summarizeGeckoThreadWorkloadWindow(
+  thread: GeckoThreadAnalysisInternal,
+  window: GeckoWorkloadWindow,
+  topN: number,
+): GeckoThreadWorkloadWindowAnalysis {
+  const offsetMs = thread.profileOffsetMs;
+  if (offsetMs === null) {
+    throw new TypeError('Cannot construct a Gecko workload-scoped thread summary without a process-to-root clock offset.');
+  }
+  const selectedSamples = thread.sampleObservations.filter(sample => {
+    const rootTimestampMs = sample.localTimestampMs + offsetMs;
+    return rootTimestampMs >= window.startMs && rootTimestampMs < window.endMs;
+  });
+  const self = new Map<string, { samples: number; sampledMs: number }>();
+  const inclusive = new Map<string, { samples: number; sampledMs: number }>();
+  const categories = new Map<string, {
+    readonly category: string;
+    readonly subcategory: string | null;
+    samples: number;
+    sampledMs: number;
+    weightsAvailable: boolean;
+  }>();
+  let completeWeights = selectedSamples.length > 0;
+  let estimatedSampledMs = 0;
+
+  for (const sample of selectedSamples) {
+    if (sample.weightMs === null) completeWeights = false;
+    else estimatedSampledMs += sample.weightMs;
+    const leaf = sample.callPath[0];
+    if (leaf !== undefined) {
+      const aggregate = self.get(leaf) ?? { samples: 0, sampledMs: 0 };
+      aggregate.samples += 1;
+      if (sample.weightMs !== null) aggregate.sampledMs += sample.weightMs;
+      self.set(leaf, aggregate);
+    }
+    for (const location of sample.callPath) {
+      const aggregate = inclusive.get(location) ?? { samples: 0, sampledMs: 0 };
+      aggregate.samples += 1;
+      if (sample.weightMs !== null) aggregate.sampledMs += sample.weightMs;
+      inclusive.set(location, aggregate);
+    }
+    if (sample.category !== null) {
+      const key = JSON.stringify([sample.category.category, sample.category.subcategory]);
+      const aggregate = categories.get(key) ?? {
+        category: sample.category.category,
+        subcategory: sample.category.subcategory,
+        samples: 0,
+        sampledMs: 0,
+        weightsAvailable: true,
+      };
+      aggregate.samples += 1;
+      if (sample.weightMs === null) aggregate.weightsAvailable = false;
+      else aggregate.sampledMs += sample.weightMs;
+      categories.set(key, aggregate);
+    }
+  }
+
+  const toFrameCounts = (source: ReadonlyMap<string, { samples: number; sampledMs: number }>): GeckoFrameCount[] =>
+    [...source.entries()]
+      .map(([location, value]) => ({
+        location,
+        samples: value.samples,
+        estimatedSampledMs: completeWeights ? value.sampledMs : null,
+      }))
+      .sort((left, right) => right.samples - left.samples || left.location.localeCompare(right.location))
+      .slice(0, topN);
+
+  const markerCounts = new Map<string, number>();
+  for (const marker of thread.gcMarkerObservations) {
+    let phase: GeckoScopedGcMarkerCount['phase'] | null = null;
+    switch (marker.timing.kind) {
+      case 'legacy':
+      case 'instant': {
+        const timestamp = marker.timing.timestampMs + offsetMs;
+        if (timestamp >= window.startMs && timestamp < window.endMs) {
+          phase = marker.timing.kind === 'instant'
+            ? 'instant'
+            : marker.legacyInterval === 'start'
+              ? 'legacy-start'
+              : marker.legacyInterval === 'end'
+                ? 'legacy-end'
+                : 'legacy-instant';
+        }
+        break;
+      }
+      case 'interval-start': {
+        const timestamp = marker.timing.startTimeMs + offsetMs;
+        if (timestamp >= window.startMs && timestamp < window.endMs) phase = 'interval-start';
+        break;
+      }
+      case 'interval-end': {
+        const timestamp = marker.timing.endTimeMs + offsetMs;
+        if (timestamp >= window.startMs && timestamp < window.endMs) phase = 'interval-end';
+        break;
+      }
+      case 'interval': {
+        const start = marker.timing.startTimeMs + offsetMs;
+        const end = marker.timing.endTimeMs + offsetMs;
+        if (start < window.endMs && end > window.startMs) {
+          phase = start >= window.startMs && end <= window.endMs
+            ? 'interval-contained'
+            : 'interval-overlap';
+        }
+        break;
+      }
+    }
+    if (phase === null) continue;
+    const key = JSON.stringify([marker.name, marker.category, phase]);
+    markerCounts.set(key, (markerCounts.get(key) ?? 0) + 1);
+  }
+
+  const gcMarkerCounts: GeckoScopedGcMarkerCount[] = [...markerCounts.entries()]
+    .map(([key, count]) => {
+      const parsed = JSON.parse(key) as [string, string | null, GeckoScopedGcMarkerCount['phase']];
+      return { name: parsed[0], category: parsed[1], phase: parsed[2], count };
+    })
+    .sort((left, right) => right.count - left.count || left.name.localeCompare(right.name) ||
+      String(left.category).localeCompare(String(right.category)) || left.phase.localeCompare(right.phase))
+    .slice(0, topN);
+
+  return {
+    window,
+    sampleCount: selectedSamples.length,
+    estimatedSampledMs: completeWeights ? estimatedSampledMs : null,
+    topSelfFrames: toFrameCounts(self),
+    topInclusiveFrames: toFrameCounts(inclusive),
+    categorySamples: [...categories.values()]
+      .map(category => ({
+        category: category.category,
+        subcategory: category.subcategory,
+        samples: category.samples,
+        estimatedSampledMs: category.weightsAvailable ? category.sampledMs : null,
+      }))
+      .sort((left, right) => right.samples - left.samples || left.category.localeCompare(right.category) ||
+        String(left.subcategory).localeCompare(String(right.subcategory)))
+      .slice(0, topN),
+    gcMarkerCounts,
+  };
+}
 /**
  * Analyze a raw Gecko profile. timeDeltas reconstruct sample timestamps; the
  * profile's configured interval supplies the nominal time weight for each
@@ -1270,6 +1675,7 @@ export function analyzeGeckoProfile(
   value: unknown,
   topN = 20,
   profileSource = '<in-memory Gecko profile>',
+  requestedScenario?: GeckoWorkloadScenario,
 ): GeckoProfileAnalysis {
   if (!isJsonRecord(value)) {
     throw new TypeError('Gecko profile must be a top-level JSON object.');
@@ -1285,19 +1691,71 @@ export function analyzeGeckoProfile(
   const rootThreads = asArray(value.threads);
   if (rootThreads === null) throw new TypeError('Gecko profile is missing its threads array.');
   const profileContainers = collectProfileContainers(value);
-  const threads: GeckoThreadAnalysis[] = [];
+  const rootStartTimeEpochMs = finiteNumber(meta.startTime);
+  const internalThreads: GeckoThreadAnalysisInternal[] = [];
   for (const container of profileContainers) {
+    const containerMeta = isJsonRecord(container.profile.meta) ? container.profile.meta : {};
+    const containerStartTimeEpochMs = finiteNumber(containerMeta.startTime);
+    const profileOffsetMs = rootStartTimeEpochMs !== null && containerStartTimeEpochMs !== null
+      ? containerStartTimeEpochMs - rootStartTimeEpochMs
+      : null;
     const containerThreads = asArray(container.profile.threads);
     if (containerThreads === null) continue;
     containerThreads.forEach((thread, index) => {
-      threads.push(analyzeGeckoThread(
+      internalThreads.push(analyzeGeckoThread(
         thread,
         container.profile,
-        `${profileSource}#${container.path}.threads[${index}]`,
+        profileSource + '#' + container.path + '.threads[' + index + ']',
+        profileOffsetMs,
         topN,
       ));
     });
   }
+
+  const workloadWindowDecode = decodeGeckoWorkloadWindows(
+    internalThreads,
+    rootStartTimeEpochMs,
+    requestedScenario,
+  );
+  const unalignedSampledThreads = internalThreads.filter(thread =>
+    thread.sampleCount > 0 && thread.profileOffsetMs === null,
+  );
+  const workloadScopeProblems = workloadWindowDecode.kind === 'rejected'
+    ? [...workloadWindowDecode.reasons]
+    : [];
+  if (workloadWindowDecode.kind === 'admitted' && unalignedSampledThreads.length > 0) {
+    workloadScopeProblems.push(
+      'One or more sampled Gecko process profiles lack meta.startTime and cannot be aligned to the root profile clock: ' +
+      unalignedSampledThreads.map(thread =>
+        (thread.processName ?? thread.processType ?? 'process') + ' / ' + thread.threadName,
+      ).join(', '),
+    );
+  }
+  const workloadScopeStatus = workloadWindowDecode.kind === 'admitted' &&
+      unalignedSampledThreads.length === 0
+    ? 'admitted'
+    : workloadWindowDecode.kind === 'not-applicable'
+      ? 'not-applicable'
+      : 'rejected';
+  const workloadWindows = workloadScopeStatus === 'admitted'
+    ? workloadWindowDecode.windows
+    : [];
+  const threads: GeckoThreadAnalysis[] = internalThreads.map(thread => {
+    const {
+      sampleObservations: _sampleObservations,
+      gcMarkerObservations: _gcMarkerObservations,
+      firstSampleTimestampMs: _firstSampleTimestampMs,
+      lastSampleTimestampMs: _lastSampleTimestampMs,
+      ...publicThread
+    } = thread;
+    return {
+      ...publicThread,
+      workloadWindows: workloadScopeStatus === 'admitted' && thread.profileOffsetMs !== null
+        ? workloadWindows.map(window => summarizeGeckoThreadWorkloadWindow(thread, window, topN))
+        : [],
+    };
+  });
+
   const measuredStarts = new Map<string, number>();
   const measuredEnds = new Map<string, number>();
   const measuredValues = new Map<string, number[]>();
@@ -1346,12 +1804,16 @@ export function analyzeGeckoProfile(
     'Gecko timeDeltas are used only to reconstruct timestamps. Estimated sample time uses the configured sampling interval and is a statistical estimate, not exact function wall time.',
     'Frame categories are attributed from the sampled leaf frame. GC/CC category sample counts are evidence of sampled execution in those categories, not complete pause durations.',
     'Raw profile markers are counted by their recorded name/type. GC marker-name matches are candidates, not measured GC pause durations.',
-    'Raw Gecko profiles do not necessarily preserve PerformanceMark detail objects; obtain workload witnesses from the capture sidecar.',
+    'Workload scoping aligns each process-local sample/marker timestamp by its profile meta.startTime offset from the root profile; missing or ambiguous origins/windows reject workload attribution.',
+    'Per-window GC marker counts retain marker phase. Overlapping intervals are reported as overlap candidates and are not promoted to pause durations.',
     'Multiple processes are included separately. Do not combine parent/content thread sample totals as if they were one execution thread.',
   ];
   return {
     schemaVersion: 1,
     kind: 'gecko-profile-analysis',
+    workloadScopeStatus,
+    workloadScopeProblems: [...new Set(workloadScopeProblems)],
+    workloadWindows,
     profileVersion: integer(meta.version),
     product: stringValue(meta.product),
     platform: stringValue(meta.platform),
@@ -1371,7 +1833,6 @@ export function analyzeGeckoProfile(
     limitations,
   };
 }
-
 function readTraceEvents(value: unknown): readonly unknown[] {
   if (Array.isArray(value)) return value;
   if (isJsonRecord(value)) {
@@ -1444,9 +1905,13 @@ function pairDurations(
     if (timestamp === null) continue;
     if (phase === 'X') {
       const duration = finiteNumber(value.dur);
-      if (duration !== null && duration >= 0 && isWithinTraceWindow(timestamp, window)) {
-        completed.push(duration / 1000);
-      }
+      const contained = duration !== null && duration >= 0 && (
+        window === null || (
+          timestamp >= window.start &&
+          (windowPolicy === 'begin-timestamp' || timestamp + duration <= window.end)
+        )
+      );
+      if (contained && duration !== null) completed.push(duration / 1000);
       continue;
     }
     const key = keyForEvent?.(value) ??
@@ -1472,120 +1937,436 @@ function pairDurations(
   return completed;
 }
 
+interface V8ProfileChunk {
+  readonly traceTimestampUs: number | null;
+  readonly sourceOrder: number;
+  readonly nodes: readonly unknown[];
+  readonly samples: readonly unknown[];
+  readonly timeDeltas: readonly unknown[] | null;
+}
+
 interface V8ProfileAccumulator {
   readonly id: string;
   readonly pid: number | null;
-  readonly tid: number | null;
+  tid: number | null;
+  profileStartTraceTimeUs: number | null;
+  profileAnchorCount: number;
   readonly nodes: Map<number, JsonRecord>;
-  readonly samples: number[];
-  readonly timeDeltas: number[];
+  readonly chunks: V8ProfileChunk[];
+  readonly problems: string[];
 }
 
-function cpuProfilePayload(event: JsonRecord): JsonRecord | null {
-  const args = eventArgs(event);
-  const data = isJsonRecord(args.data) ? args.data : args;
-  const profile = isJsonRecord(data.cpuProfile) ? data.cpuProfile : data;
-  return Array.isArray(profile.nodes) ? profile : null;
+type SignedSampleTimeDeltaUs = number & {
+  readonly __brand: 'SignedSampleTimeDeltaUs';
+};
+
+interface V8CpuSampleObservation {
+  readonly nodeId: number;
+  readonly timestampUs: number;
+  readonly deltaUs: SignedSampleTimeDeltaUs;
 }
 
-function analyzeV8Profiles(events: readonly unknown[], topN: number): V8CpuProfileAnalysis[] {
-  const profiles = new Map<string, V8ProfileAccumulator>();
+type ChromiumTraceWorkloadWindowResult =
+  | { readonly kind: 'admitted'; readonly windows: readonly ChromiumTraceWorkloadWindow[] }
+  | { readonly kind: 'rejected'; readonly reasons: readonly string[]; readonly windows: readonly [] };
+
+function decodeChromiumTraceWorkloadWindows(
+  events: readonly unknown[],
+  scenario: ChromiumTraceAnalysis['scenario'],
+): ChromiumTraceWorkloadWindowResult {
+  const endpoints = new Map<number, { readonly starts: number[]; readonly ends: number[] }>();
+  const problems: string[] = [];
+  const pattern = new RegExp(
+    '^scenario:' + scenario + ':sample-([1-9][0-9]*):(start|end)$',
+  );
+
   for (const value of events) {
     if (!isJsonRecord(value)) continue;
     const name = stringValue(value.name);
-    if (name !== 'Profile' && name !== 'ProfileChunk') continue;
-    const payload = cpuProfilePayload(value);
-    if (payload === null) continue;
-    const eventId = stringValue(value.id) ?? String(integer(value.id) ?? 'default');
-    const pid = integer(value.pid);
-    const tid = integer(value.tid);
-    const id = `${pid ?? 'p'}:${tid ?? 't'}:${eventId}`;
-    let profile = profiles.get(id);
-    if (profile === undefined) {
-      profile = { id: eventId, pid, tid, nodes: new Map(), samples: [], timeDeltas: [] };
-      profiles.set(id, profile);
+    if (name === null) continue;
+    const match = pattern.exec(name);
+    if (match === null) continue;
+
+    const index = Number(match[1]);
+    const endpoint = match[2];
+    const timestamp = finiteNumber(value.ts);
+    if (value.ph !== 'I' || !stringValue(value.cat)?.includes('blink.user_timing')) {
+      problems.push(name + ' is not an instant Blink User Timing trace event.');
+      continue;
     }
-    const nodes = asArray(payload.nodes) ?? [];
-    for (const nodeValue of nodes) {
-      if (!isJsonRecord(nodeValue)) continue;
-      const nodeId = integer(nodeValue.id);
-      if (nodeId !== null) profile.nodes.set(nodeId, nodeValue);
+    if (!Number.isSafeInteger(index) || timestamp === null) {
+      problems.push(name + ' has an invalid sample index or trace timestamp.');
+      continue;
     }
-    const samples = asArray(payload.samples) ?? [];
-    const deltas = asArray(payload.timeDeltas) ?? [];
-    for (const sample of samples) {
-      const parsed = integer(sample);
-      if (parsed !== null) profile.samples.push(parsed);
+    const current = endpoints.get(index) ?? { starts: [], ends: [] };
+    if (endpoint === 'start') current.starts.push(timestamp);
+    else current.ends.push(timestamp);
+    endpoints.set(index, current);
+  }
+
+  if (endpoints.size === 0) {
+    return {
+      kind: 'rejected',
+      reasons: ['No per-sample User Timing start/end marks were found in the Chromium trace.'],
+      windows: [],
+    };
+  }
+
+  const indices = [...endpoints.keys()].sort((left, right) => left - right);
+  const expectedIndices = Array.from({ length: indices.length }, (_, index) => index + 1);
+  if (indices.some((index, position) => index !== expectedIndices[position])) {
+    problems.push('Per-sample User Timing windows are not a contiguous sequence starting at sample-1.');
+  }
+
+  const windows: ChromiumTraceWorkloadWindow[] = [];
+  for (const index of indices) {
+    const endpointsForSample = endpoints.get(index);
+    if (endpointsForSample === undefined) continue;
+    const sampleName = 'sample-' + index;
+    if (endpointsForSample.starts.length !== 1 || endpointsForSample.ends.length !== 1) {
+      problems.push(
+        sampleName + ' must have exactly one start and one end mark; found ' +
+        endpointsForSample.starts.length + ' start(s) and ' +
+        endpointsForSample.ends.length + ' end(s).',
+      );
+      continue;
     }
-    for (const delta of deltas) {
-      const parsed = finiteNumber(delta);
-      if (parsed !== null && parsed >= 0) profile.timeDeltas.push(parsed);
+    const startUs = endpointsForSample.starts[0];
+    const endUs = endpointsForSample.ends[0];
+    if (startUs === undefined || endUs === undefined || endUs <= startUs) {
+      problems.push(sampleName + ' has a non-positive or malformed trace interval.');
+      continue;
+    }
+    windows.push({
+      sampleName,
+      startUs,
+      endUs,
+      clockDomain: 'chromium-trace-us',
+    });
+  }
+
+  for (let index = 1; index < windows.length; index += 1) {
+    const previous = windows[index - 1];
+    const current = windows[index];
+    if (previous !== undefined && current !== undefined && current.startUs < previous.endUs) {
+      problems.push(current.sampleName + ' starts before the previous sample window ends.');
+    }
+  }
+  if (problems.length > 0 || windows.length !== indices.length) {
+    return { kind: 'rejected', reasons: [...new Set(problems)], windows: [] };
+  }
+  return { kind: 'admitted', windows };
+}
+
+function cpuProfileEventId(event: JsonRecord): string | null {
+  const value = stringValue(event.id);
+  if (value !== null && value.length > 0) return value;
+  const numeric = integer(event.id);
+  return numeric === null ? null : String(numeric);
+}
+
+function cpuProfileData(event: JsonRecord): JsonRecord {
+  const args = eventArgs(event);
+  return isJsonRecord(args.data) ? args.data : args;
+}
+
+function cpuProfilePayload(event: JsonRecord): JsonRecord | null {
+  const data = cpuProfileData(event);
+  const profile = isJsonRecord(data.cpuProfile) ? data.cpuProfile : null;
+  return profile !== null && Array.isArray(profile.nodes) ? profile : null;
+}
+
+/** Decode a V8 sample-to-sample timestamp difference without imposing duration semantics. */
+function decodeSignedSampleTimeDeltaUs(value: unknown): SignedSampleTimeDeltaUs | null {
+  return typeof value === 'number' && Number.isSafeInteger(value)
+    ? value as SignedSampleTimeDeltaUs
+    : null;
+}
+
+type V8SampleSummary = {
+  readonly sampleCount: number;
+  readonly workloadWindowDurationMs: number | null;
+  readonly sampleWeightMs: number | null;
+  readonly topFunctions: readonly V8CpuFrameCount[];
+};
+
+type V8WindowSampleSummary = Omit<V8SampleSummary, 'workloadWindowDurationMs'> & {
+  readonly workloadWindowDurationMs: number;
+};
+
+function summarizeV8Samples(
+  observations: readonly V8CpuSampleObservation[],
+  nodes: ReadonlyMap<number, JsonRecord>,
+  topN: number,
+  window: ChromiumTraceWorkloadWindow,
+): V8WindowSampleSummary;
+function summarizeV8Samples(
+  observations: readonly V8CpuSampleObservation[],
+  nodes: ReadonlyMap<number, JsonRecord>,
+  topN: number,
+  window: null,
+): V8SampleSummary;
+function summarizeV8Samples(
+  observations: readonly V8CpuSampleObservation[],
+  nodes: ReadonlyMap<number, JsonRecord>,
+  topN: number,
+  window: ChromiumTraceWorkloadWindow | null,
+): V8SampleSummary {
+  const selected = observations.filter(observation =>
+    window === null ||
+    (observation.timestampUs >= window.startUs && observation.timestampUs < window.endUs),
+  );
+  const workloadWindowDurationMs = window === null
+    ? null
+    : (window.endUs - window.startUs) / 1000;
+  const sampleWeightMs = workloadWindowDurationMs !== null && selected.length > 0
+    ? workloadWindowDurationMs / selected.length
+    : null;
+
+  const parentById = new Map<number, number>();
+  for (const [nodeId, node] of nodes) {
+    const children = asArray(node.children) ?? [];
+    for (const childValue of children) {
+      const child = integer(childValue);
+      if (child !== null) parentById.set(child, nodeId);
     }
   }
 
-  return [...profiles.values()].map(profile => {
-    const parentById = new Map<number, number>();
-    for (const [nodeId, node] of profile.nodes) {
-      const children = asArray(node.children) ?? [];
-      for (const childValue of children) {
-        const child = integer(childValue);
-        if (child !== null) parentById.set(child, nodeId);
-      }
+  const selfCounts = new Map<number, number>();
+  const inclusiveCounts = new Map<number, number>();
+  for (const sample of selected) {
+    selfCounts.set(sample.nodeId, (selfCounts.get(sample.nodeId) ?? 0) + 1);
+    let cursor: number | undefined = sample.nodeId;
+    const visited = new Set<number>();
+    while (cursor !== undefined) {
+      if (visited.has(cursor)) break;
+      visited.add(cursor);
+      inclusiveCounts.set(cursor, (inclusiveCounts.get(cursor) ?? 0) + 1);
+      cursor = parentById.get(cursor);
     }
-    const selfCounts = new Map<number, number>();
-    const selfUs = new Map<number, number>();
-    const inclusiveCounts = new Map<number, number>();
-    const inclusiveUs = new Map<number, number>();
-    profile.samples.forEach((nodeId, sampleIndex) => {
-      const deltaUs = profile.timeDeltas[sampleIndex];
-      selfCounts.set(nodeId, (selfCounts.get(nodeId) ?? 0) + 1);
-      if (deltaUs !== undefined) selfUs.set(nodeId, (selfUs.get(nodeId) ?? 0) + deltaUs);
-      let cursor: number | undefined = nodeId;
-      const visited = new Set<number>();
-      while (cursor !== undefined) {
-        if (visited.has(cursor)) break;
-        visited.add(cursor);
-        inclusiveCounts.set(cursor, (inclusiveCounts.get(cursor) ?? 0) + 1);
-        if (deltaUs !== undefined) inclusiveUs.set(cursor, (inclusiveUs.get(cursor) ?? 0) + deltaUs);
-        cursor = parentById.get(cursor);
-      }
-    });
-    const describe = (nodeId: number) => {
-      const node = profile.nodes.get(nodeId);
+  }
+
+  const topFunctions = [...nodes.keys()]
+    .filter(nodeId => (selfCounts.get(nodeId) ?? 0) > 0)
+    .map(nodeId => {
+      const node = nodes.get(nodeId);
       const callFrame = isJsonRecord(node?.callFrame) ? node.callFrame : {};
+      const selfSampleCount = selfCounts.get(nodeId) ?? 0;
+      const inclusiveSampleCount = inclusiveCounts.get(nodeId) ?? 0;
       return {
         functionName: stringValue(callFrame.functionName) ?? '(anonymous)',
         url: stringValue(callFrame.url) ?? '',
         lineNumber: integer(callFrame.lineNumber),
         columnNumber: integer(callFrame.columnNumber),
-        sampleCount: selfCounts.get(nodeId) ?? 0,
-        estimatedSelfMs: selfUs.has(nodeId) ? (selfUs.get(nodeId) ?? 0) / 1000 : null,
-        estimatedInclusiveMs: inclusiveUs.has(nodeId) ? (inclusiveUs.get(nodeId) ?? 0) / 1000 : null,
-        inclusiveSampleCount: inclusiveCounts.get(nodeId) ?? 0,
+        sampleCount: selfSampleCount,
+        estimatedSelfMs: sampleWeightMs === null
+          ? null
+          : selfSampleCount * sampleWeightMs,
+        estimatedInclusiveMs: sampleWeightMs === null
+          ? null
+          : inclusiveSampleCount * sampleWeightMs,
+        inclusiveSampleCount,
       };
-    };
-    const topFunctions = [...profile.nodes.keys()]
-      .filter(nodeId => (selfCounts.get(nodeId) ?? 0) > 0)
-      .map(describe)
-      .sort((left, right) =>
-        (right.estimatedSelfMs ?? right.sampleCount) -
-        (left.estimatedSelfMs ?? left.sampleCount),
-      )
-      .slice(0, topN)
-      .map(({ inclusiveSampleCount: _inclusiveSampleCount, ...entry }) => entry);
-    const sampledDurationMs = profile.timeDeltas.length === 0
-      ? null
-      : profile.timeDeltas.reduce((sum, delta) => sum + delta, 0) / 1000;
+    })
+    .sort((left, right) =>
+      (right.estimatedSelfMs ?? right.sampleCount) -
+      (left.estimatedSelfMs ?? left.sampleCount),
+    )
+    .slice(0, topN)
+    .map(({ inclusiveSampleCount: _inclusiveSampleCount, ...entry }) => entry);
+
+  return {
+    sampleCount: selected.length,
+    workloadWindowDurationMs,
+    sampleWeightMs,
+    topFunctions,
+  };
+}
+
+/**
+ * Join Profile and ProfileChunk by process/profile identity, not event thread:
+ * V8 emits ProfileChunk events from a different thread than the sampled thread.
+ * The Profile event's trace timestamp is the anchor translated into Chromium's
+ * trace clock. Per-sample deltas live beside cpuProfile in args.data.
+ */
+function analyzeV8Profiles(
+  events: readonly unknown[],
+  topN: number,
+  workloadWindowResult: ChromiumTraceWorkloadWindowResult,
+): V8CpuProfileAnalysis[] {
+  const profiles = new Map<string, V8ProfileAccumulator>();
+  for (const [sourceOrder, value] of events.entries()) {
+    if (!isJsonRecord(value)) continue;
+    const name = stringValue(value.name);
+    if (name !== 'Profile' && name !== 'ProfileChunk') continue;
+    const eventId = cpuProfileEventId(value);
+    if (eventId === null) continue;
+
+    const pid = integer(value.pid);
+    const key = (pid === null ? 'unknown-pid' : String(pid)) + ':' + eventId;
+    let profile = profiles.get(key);
+    if (profile === undefined) {
+      profile = {
+        id: eventId,
+        pid,
+        tid: null,
+        profileStartTraceTimeUs: null,
+        profileAnchorCount: 0,
+        nodes: new Map(),
+        chunks: [],
+        problems: [],
+      };
+      profiles.set(key, profile);
+    }
+    if (pid === null) profile.problems.push('Profile identity is missing a process ID.');
+
+    if (name === 'Profile') {
+      profile.profileAnchorCount += 1;
+      const anchorUs = finiteNumber(value.ts);
+      const profileTid = integer(value.tid);
+      if (anchorUs === null) {
+        profile.problems.push('Profile anchor event has no finite trace timestamp.');
+      } else if (profile.profileStartTraceTimeUs === null) {
+        profile.profileStartTraceTimeUs = anchorUs;
+      }
+      if (profileTid === null) {
+        profile.problems.push('Profile anchor event has no valid sampled-thread ID.');
+      } else if (profile.tid === null) {
+        profile.tid = profileTid;
+      }
+      continue;
+    }
+
+    const data = cpuProfileData(value);
+    const payload = cpuProfilePayload(value);
+    if (payload === null) {
+      profile.problems.push('ProfileChunk has no args.data.cpuProfile payload.');
+      continue;
+    }
+    const rawSamples = asArray(payload.samples) ?? [];
+    const rawTimeDeltas = asArray(data.timeDeltas);
+    if (rawTimeDeltas === null && rawSamples.length > 0) {
+      profile.problems.push('ProfileChunk is missing args.data.timeDeltas.');
+    } else if (rawTimeDeltas !== null && rawTimeDeltas.length !== rawSamples.length) {
+      profile.problems.push(
+        'ProfileChunk sample/timeDeltas length mismatch (' +
+        rawSamples.length + ' samples, ' + rawTimeDeltas.length + ' deltas).',
+      );
+    }
+    const traceTimestampUs = finiteNumber(value.ts);
+    if (traceTimestampUs === null) {
+      profile.problems.push('ProfileChunk has no finite trace timestamp.');
+    }
+    profile.chunks.push({
+      traceTimestampUs,
+      sourceOrder,
+      nodes: asArray(payload.nodes) ?? [],
+      samples: rawSamples,
+      timeDeltas: rawTimeDeltas,
+    });
+    for (const nodeValue of asArray(payload.nodes) ?? []) {
+      if (!isJsonRecord(nodeValue)) continue;
+      const nodeId = integer(nodeValue.id);
+      if (nodeId !== null) profile.nodes.set(nodeId, nodeValue);
+    }
+  }
+
+  return [...profiles.values()].map(profile => {
+    const problems = [...profile.problems];
+    if (profile.profileAnchorCount !== 1 || profile.profileStartTraceTimeUs === null) {
+      problems.push(
+        'A unique Profile event is required to anchor ProfileChunk sample deltas to the Chromium trace clock.',
+      );
+    }
+    if (profile.tid === null) {
+      problems.push('The sampled thread identity is unavailable from the Profile anchor event.');
+    }
+    if (profile.chunks.length === 0) problems.push('No ProfileChunk events were found.');
+
+    const orderedChunks = [...profile.chunks].sort((left, right) =>
+      (left.traceTimestampUs ?? Number.POSITIVE_INFINITY) -
+      (right.traceTimestampUs ?? Number.POSITIVE_INFINITY) ||
+      left.sourceOrder - right.sourceOrder,
+    );
+    const observations: V8CpuSampleObservation[] = [];
+    let cumulativeDeltaUs = 0;
+    let sequenceValid = profile.profileStartTraceTimeUs !== null;
+    let rawSampleCount = 0;
+    let negativeTimeDeltaCount = 0;
+    let sampleTimestampRegressionCount = 0;
+    let previousSampleTimestampUs: number | null = null;
+
+    for (const chunk of orderedChunks) {
+      rawSampleCount += chunk.samples.length;
+      if (chunk.timeDeltas === null || chunk.timeDeltas.length !== chunk.samples.length) {
+        sequenceValid = false;
+        continue;
+      }
+      for (const [sampleIndex, sampleValue] of chunk.samples.entries()) {
+        const nodeId = integer(sampleValue);
+        const deltaUs = decodeSignedSampleTimeDeltaUs(chunk.timeDeltas[sampleIndex]);
+        if (nodeId === null || nodeId < 0) {
+          problems.push('A ProfileChunk sample has an invalid V8 node ID.');
+          sequenceValid = false;
+          continue;
+        }
+        if (deltaUs === null) {
+          problems.push('A ProfileChunk has a non-integer or non-finite V8 sample-time delta.');
+          sequenceValid = false;
+          continue;
+        }
+        if (deltaUs < 0) negativeTimeDeltaCount += 1;
+        if (!sequenceValid || profile.profileStartTraceTimeUs === null) continue;
+
+        cumulativeDeltaUs += deltaUs;
+        const timestampUs = profile.profileStartTraceTimeUs + cumulativeDeltaUs;
+        if (previousSampleTimestampUs !== null && timestampUs < previousSampleTimestampUs) {
+          sampleTimestampRegressionCount += 1;
+        }
+        observations.push({ nodeId, timestampUs, deltaUs });
+        previousSampleTimestampUs = timestampUs;
+      }
+    }
+
+    if (observations.length !== rawSampleCount) {
+      sequenceValid = false;
+      problems.push(
+        'Not every V8 sample has a validated timestamp in the anchored trace clock.',
+      );
+    }
+    const uniqueProblems = [...new Set(problems)];
+    const timingAdmitted = sequenceValid && uniqueProblems.length === 0;
+    const fullSummary = summarizeV8Samples(observations, profile.nodes, topN, null);
+    const workloadWindows = workloadWindowResult.kind === 'admitted' && timingAdmitted
+      ? workloadWindowResult.windows.map(window => ({
+          window,
+          samplingMethod: 'equal-sample-share' as const,
+          ...summarizeV8Samples(observations, profile.nodes, topN, window),
+        }))
+      : [];
+
+    const workloadScopeProblems = [
+      ...(workloadWindowResult.kind === 'rejected' ? workloadWindowResult.reasons : []),
+      ...uniqueProblems,
+    ];
     return {
       pid: profile.pid,
       tid: profile.tid,
       profileId: profile.id,
-      sampleCount: profile.samples.length,
-      sampledDurationMs,
-      topFunctions,
+      profileStartTraceTimeUs: profile.profileStartTraceTimeUs,
+      sampleCount: rawSampleCount,
+      negativeTimeDeltaCount,
+      sampleTimestampRegressionCount,
+      topFunctions: timingAdmitted ? fullSummary.topFunctions : [],
+      workloadScopeStatus: workloadWindowResult.kind === 'admitted' && timingAdmitted
+        ? 'admitted'
+        : 'rejected',
+      workloadScopeProblems: [...new Set(workloadScopeProblems)],
+      workloadWindows,
     };
   });
 }
+
 
 /**
  * Extract Chrome trace measurements and V8 CPU sample aggregates.
@@ -1617,6 +2398,13 @@ export function analyzeChromiumTrace(
   }
 
   const traceWindow = scenarioTraceWindow(events, scenario);
+  const workloadWindowResult = decodeChromiumTraceWorkloadWindows(events, scenario);
+  const v8CpuProfiles = analyzeV8Profiles(events, topN, workloadWindowResult);
+  const v8WorkloadScopeStatus = v8CpuProfiles.length === 0
+    ? 'not-applicable'
+    : v8CpuProfiles.every(profile => profile.workloadScopeStatus === 'admitted')
+      ? 'admitted'
+      : 'rejected';
   const measuredPhaseMs: Record<string, Distribution> = {};
   const phaseNames = new Set<string>();
   for (const eventValue of events) {
@@ -1820,6 +2608,69 @@ export function analyzeChromiumTrace(
     };
   });
 
+  const gcWorkloadWindows: ChromiumGcWorkloadWindowAnalysis[] =
+    workloadWindowResult.kind === 'admitted'
+      ? workloadWindowResult.windows.map(window => {
+          const scopedWindow: TraceTimeWindow = { start: window.startUs, end: window.endUs };
+          const collectorEvents: ChromiumGcCollectorAnalysis[] = [...collectorPids]
+            .flatMap(pid => collectorNames.map(name => {
+              const matchingEvents = events.filter((value): value is JsonRecord =>
+                isJsonRecord(value) &&
+                value.name === name &&
+                integer(value.pid) === pid &&
+                hasCollectorCategory(value, name),
+              );
+              const durationSamplesMs = pairDurations(
+                events,
+                event => event.name === name &&
+                  integer(event.pid) === pid &&
+                  hasCollectorCategory(event, name),
+                scopedWindow,
+              );
+              const durationMs = summarizeNumbers(durationSamplesMs);
+              const heapBefore = matchingEvents.flatMap(event => {
+                const timestamp = finiteNumber(event.ts);
+                const value = finiteNumber(eventArgs(event).usedHeapSizeBefore);
+                return timestamp !== null && isWithinTraceWindow(timestamp, scopedWindow) && value !== null
+                  ? [value]
+                  : [];
+              });
+              const heapAfter = matchingEvents.flatMap(event => {
+                const timestamp = finiteNumber(event.ts);
+                const value = finiteNumber(eventArgs(event).usedHeapSizeAfter);
+                return timestamp !== null && isWithinTraceWindow(timestamp, scopedWindow) && value !== null
+                  ? [value]
+                  : [];
+              });
+              return {
+                pid,
+                name,
+                eventCount: durationMs.sampleCount,
+                durationMs,
+                usedHeapSizeBeforeBytes: summarizeNumbers(heapBefore),
+                usedHeapSizeAfterBytes: summarizeNumbers(heapAfter),
+              };
+            }))
+            .filter(item => item.eventCount > 0);
+          const phaseEvents: ChromiumGcPhaseAnalysis[] = [...gcPhaseKeys].sort().map(key => {
+            const separator = key.indexOf(':');
+            const pidToken = key.slice(0, separator);
+            const name = key.slice(separator + 1);
+            const pid = pidToken === 'unknown' ? null : Number(pidToken);
+            const durations = pairDurations(
+              events,
+              event => event.name === name &&
+                integer(event.pid) === pid &&
+                typeof event.cat === 'string' &&
+                event.cat.includes('v8.gc'),
+              scopedWindow,
+            );
+            return { pid, name, eventCount: durations.length, durationMs: summarizeNumbers(durations) };
+          }).filter(item => item.eventCount > 0);
+          return { window, collectorEvents, phaseEvents };
+        })
+      : [];
+
   return {
     schemaVersion: 1,
     kind: 'chromium-trace-analysis',
@@ -1842,18 +2693,23 @@ export function analyzeChromiumTrace(
     gcCollectorEvents,
     gcPhaseEventsObserved: gcPhaseEvents.length > 0,
     gcPhaseEvents,
-    v8CpuProfiles: analyzeV8Profiles(events, topN),
+    gcWorkloadWindows,
+    workloadWindows: workloadWindowResult.windows,
+    workloadWindowStatus: workloadWindowResult.kind,
+    workloadWindowProblems: workloadWindowResult.kind === 'rejected' ? workloadWindowResult.reasons : [],
+    v8WorkloadScopeStatus,
+    v8CpuProfiles,
     limitations: [
       'PipelineReporter durations are browser pipeline latency-to-present, not isolated CPU or paint duration.',
       'Blink LongTask values are long-task observations; they are not GC pause measurements.',
       'MajorGC/MinorGC durations are reported from their explicit trace spans; their presence depends on trace categories and browser version.',
       'V8.GC phase scopes are separately reported; nested phases must not be summed as if they were disjoint pauses.',
       'UpdateCounters are sampled heap/DOM counters, not allocation-stack or retained-heap evidence.',
-      'V8 CPU profile durations are sample-weight estimates and are not exact function wall-clock durations.',
-      'CPU profiles cover the capture interval; do not attribute every sample to the SPA scenario without a matching time window.',
+      'V8 workload attribution is a statistical sample-share estimate: each selected stack sample receives equal weight within its independently measured User Timing window; this is not exact per-call CPU or wall-clock time.',
+      'V8 ProfileChunk timeDeltas are signed timestamp differences. Negative values are accumulated without clamping and timestamp regressions are counted, not treated as invalid duration observations.',
       'When scenario start/end marks are absent, frame, LongTask, and Vue counts cover the complete trace and cannot be attributed to the scenario.',
       'Scenario sample spans are extracted from their own User Timing phase markers, not inferred from whole-trace duration.',
-      'V8 CPU profiles cover the capture interval; do not attribute every sample to the SPA scenario without a matching profiler time window.',
+      'Whole-profile stack counts are not workload attribution; only samples whose reconstructed timestamps fall inside an admitted User Timing window contribute to scoped estimates.',
       'Chrome trace event names, categories, and phase encodings are versioned browser output; missing tracks are reported as absent rather than as zero-cost work.',
     ],
   };

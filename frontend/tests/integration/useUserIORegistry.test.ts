@@ -55,7 +55,7 @@ import {
   observeKeybindingDispatch,
   type KeybindingEventClaim,
   type KeybindingHandlerInvocation,
-} from '../../src/lib/keybinding-dispatch-observation';
+} from '../../src/composables/perf/issue-734/keybinding-dispatch-observation';
 import { store, resetWorkspace, updateBoardState, mutateBoard } from '../../src/store';
 import { applyGoMove } from '../../src/logic';
 import { ACTIONS } from '../../src/composables/keybindings-catalog';

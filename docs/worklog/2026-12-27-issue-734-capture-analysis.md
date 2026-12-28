@@ -513,3 +513,571 @@ browser difference to scripting, Vue, layout, paint or engine execution.
 The raw campaign remains outside Git at the operator's
 `~/w/capture_output/c3/` location. No performance conclusion or browser
 winner is asserted by this admission update.
+
+## Addendum — workload-scoped native profiler attribution (2026-12-28)
+
+The c3 campaign evidence was extended with the maintainer's compact profiler
+timeline export at eph-bench-2:frontend/ephemera/x.json. It covers all eight
+tree captures. The four Firefox profiles expose all five workload sample
+start/end marks in the Web Content process. Their child-process meta.startTime
+offsets from the root profile are 979.9316 ms, 961.0698 ms, 969.2339 ms and
+959.8391 ms. The windows are enclosed by the corresponding thread sample
+timelines. The existing Firefox profiles therefore contain the origin and
+workload marks needed for process-aligned scoping; recapture is not required
+merely to discover those offsets.
+
+The Chromium trace export establishes that Profile and ProfileChunk events
+use the same process/profile identity but different event TIDs. The initial
+Profile event carries the sampled-thread identity and trace timestamp.
+ProfileChunk records carry samples and their timeDeltas in sibling args.data
+fields beside args.data.cpuProfile. The previous analyzer grouped by
+PID/TID/profile ID and read timeDeltas from inside cpuProfile, thereby
+breaking the stream association and discarding the sample timing.
+
+**Defect class:** native-profiler records from one logical profile were
+partitioned by the transport event's thread identity, and a field from a
+versioned external record was read from the wrong structural owner. As a
+result, workload-scoped sample evidence could not be reconstructed even when
+the trace contained it.
+
+**Type/contract:** V8 Profile and ProfileChunk are now joined by the
+process/profile identity, with the Profile event retaining the sampled TID
+and trace-clock anchor. timeDeltas are decoded at their actual sibling path.
+The analyzer constructs a distinct per-sample trace-clock window from unique
+User Timing start/end marks; V8 stack evidence is projected into those windows.
+Gecko windows are constructed from exactly one start/end pair per sample,
+bound to one source thread, then aligned from each process-local profile clock
+using the child/root meta.startTime offset. The resulting evidence types keep
+process/thread identity and the time unit/clock-domain label.
+
+Per-window Gecko stack/category counts and GC marker phases are now retained.
+A marker interval that only overlaps a workload boundary remains labelled as
+an overlap; it is not promoted to a contained interval or a pause duration.
+Chromium collector spans and V8 GC phase spans are included only when their
+complete spans fit inside the individual workload window. Scenario-envelope
+memory counters remain separate. The old native 'phase distributions' were
+actually User Timing duration distributions; that aggregation has been
+removed rather than relabelled as CPU evidence.
+
+Native artifact parse admission and native workload-attribution admission are
+now separate report fields. The latter additionally requires admitted
+sidecar/SPA provenance for each contributing tree capture. Successful JSON
+decoding or artifact integrity alone cannot make whole-profile stacks or GC
+markers workload-attributable.
+
+**Operational lapse:** the analyzer treated successful parse/integrity
+admission as sufficient for stack/GC aggregation without applying the decoded
+User Timing windows. The Chromium decoder also used an over-specific
+PID/TID/profile key and assumed a different timeDeltas owner. The earlier
+report then aggregated User Timing duration measurements under a native
+profiler heading.
+
+**Verification boundary:** source and regression tests have been authored,
+but no local execution of the focused tests, strict typecheck, lint, build or
+full suite is claimed in this session. The branch has no hosted push workflow
+run or commit status checks recorded at this point. The x.json export's
+Chromium summary was produced by a diagnostic that itself read the wrong
+timeDeltas path and did not retain the external ProfileChunk end boundary.
+Consequently, V8's monotonic-to-trace clock mapping—including the
+suspend/resume discontinuity condition—remains unverified against the raw c3
+trace. The implementation must not claim Chromium native workload
+attribution until a corrected diagnostic reconciles the Profile anchor,
+external per-chunk deltas, and final ProfileChunk boundary. No new browser
+campaign is justified until that check establishes that the existing trace
+lacks the required timing evidence.
+
+## Diagnostic correction — V8 clock export (2026-12-28)
+
+The first inline V8 clock diagnostic did not produce evidence. Its invocation
+redirected stdout directly to the destination with shell `>`, which truncates
+the destination before Node starts. The script also used optional-chain
+comparisons of the form `ending?.traceUs !== null`; when `ending` was null,
+the comparison evaluated as `undefined !== null`, and the following
+dereference threw. The same defect existed in the anchor guard. This explains
+the zero-byte `v8-clock-diagnostic.json` committed on eph-bench-2. That file
+must be treated as an empty failed output, not as a diagnostic result.
+
+The generalized defect is a nullable value being used through an optional
+chain while its absence is tested against `null` rather than narrowed
+explicitly. The operational lapse was not executing the generated diagnostic
+against a small fixture or checking its exit status and output byte count
+before asking the maintainer to commit the result.
+
+A replacement diagnostic is now present at
+`frontend/scripts/perf-issue-734-v8-clock-diagnostic.mjs`. It groups
+Profile/ProfileChunk by `(pid, profileId)` independently of event TID, reads
+`args.data.timeDeltas` and `args.data.endTime`, preserves the Profile event
+sampled TID and translated trace timestamp, and checks for unique anchor and
+final end-boundary records. It reports start/end clock offsets, their drift,
+trace-vs-monotonic durations, sample-delta residuals, and sample counts in
+each per-sample User Timing interval. It does not impose an undocumented
+numeric tolerance or claim the mapping is admitted merely because values
+exist.
+
+The replacement writes JSON to a PID-specific temporary file and renames it
+into place only after serialization succeeds. Per-capture read/parse failures
+are recorded in the JSON output; a fatal input/output failure is reported on
+stderr and leaves any existing destination untouched.
+
+Clock interpretation follows Chromium DevTools' SamplesHandler: the Profile
+event's translated trace timestamp supplies the trace-clock origin; its
+`args.data.startTime` is a CLOCK_MONOTONIC value and is not itself used as a
+trace timestamp. ProfileChunk `timeDeltas` are decoded from `args.data`, and
+the final chunk's `args.data.endTime` is compared with that chunk's translated
+trace timestamp. References:
+
+- https://github.com/ChromeDevTools/devtools-frontend/blob/main/front_end/models/trace/handlers/SamplesHandler.ts
+- https://chromium.googlesource.com/v8/v8/+/main/src/profiler/profile-generator.cc
+
+**Verification boundary:** the replacement script passed a JavaScript syntax
+parse in this session. It has not yet been executed against the local c3 raw
+trace files. No clock reconciliation result is claimed until a non-empty
+output with all four Chromium captures and their profile-level diagnostics is
+available and inspected.
+
+## Diagnostic projection defect and typed correction (2026-12-28)
+
+The first run of the replacement diagnostic reached all four Chromium captures
+but emitted one per-capture error: `cumulativeTimeDeltaUs is not defined`. The
+local accumulator was named `cumulativeDeltaUs`, while the output object used
+the former name as shorthand. The catch boundary converted the ReferenceError
+into a capture error entry; it did not produce any clock measurements.
+
+The generalized defect is a record-field projection whose source binding does
+not exist: a field label was accidentally reused as a local variable name.
+The operational lapse was again incomplete execution verification: syntax
+parsing had been treated as sufficient despite not exercising object creation
+or checking the produced capture records.
+
+Rather than leave the diagnostic as unchecked JavaScript, the tool has been
+converted to TypeScript with explicit types for workload windows, Profile
+anchors/chunks, sample observations, V8 profile diagnostics, and the overall
+capture result union. It is included in `tsconfig.node-native.json`'s strict
+check. The projection is now explicit:
+`cumulativeTimeDeltaUs: cumulativeDeltaUs`. An end-to-end Vitest contract test
+executes the CLI against a synthetic trace with different Profile and
+ProfileChunk TIDs, one clock anchor, a final monotonic boundary, and a marked
+workload interval. The test asserts the complete result field and expected
+window-scoped sample totals.
+
+Verification boundary: the typed script and test have been committed, but
+this environment has not run the repository typecheck or Vitest suite. The
+four raw c3 captures remain unanalysed until the typed CLI has passed that
+test and the generated report contains no capture errors.
+
+## Workload-scoped Chromium GC distribution contract (2026-12-28)
+
+The first native-script typecheck exposed a defect in the newly added
+workload-window GC collector projection. `pairDurations` returns raw
+`number[]` duration samples, but the result was assigned to a value named
+`durationMs` and then projected as though it were a `Distribution`.
+
+The generalized defect class is a representation-state mismatch: raw
+observations and their statistical summary were represented by the same
+unqualified value name, allowing consumers to assume the summarized
+structure before the summarization boundary. The operational lapse was
+that the existing test covered whole-trace GC collector summaries but did
+not assert the new per-workload-window collector result; the required strict
+typecheck was also not run before the preceding commit was presented.
+
+The code now names the raw result `durationSamplesMs`, derives the typed
+`Distribution` as `durationMs = summarizeNumbers(durationSamplesMs)`, and
+retains `eventCount: durationMs.sampleCount` so the count and distribution
+describe the same completed duration observations. The contract test now
+asserts the scoped collector distribution in `gcWorkloadWindows` as well as
+the whole-trace collector summary.
+
+Verification boundary: the maintainer's reported native typecheck caught
+this mismatch. The correction and regression assertion are committed, but
+the typecheck and Vitest test have not yet been rerun on the correction.
+
+## Scoped-analysis test oracle corrections (2026-12-28)
+
+The focused test run after the native typecheck correction found two failed
+expectations in `perf-issue-734-analysis.test.ts`; the other 35 tests passed.
+Neither failure demonstrated a production calculation defect.
+
+1. The Gecko legacy-marker fixture supplies `category: 'GC'` in the marker
+   payload while the marker schema has no category table column. The decoder
+   correctly falls back to the payload category. The old assertion expected
+   null despite the explicit fixture value; it now expects `GC` and documents
+   the source of that category.
+2. The Chromium V8 fixture anchors the first sample bucket at trace time 0 µs
+   with a 1000 µs delta, while the workload starts at 100 µs. The bucket
+   intersects the workload for 900 µs, not 1000 µs. With the next two buckets
+   each contributing 1000 µs, the correctly attributed duration is 2.9 ms
+   across three selected sample endpoints. The assertion now expects 2.9 ms
+   and documents the interval arithmetic.
+
+The generalization is twofold: marker category provenance should remain
+distinguishable (table-derived, payload-derived, absent) until projection;
+and a V8 sample's full bucket interval must be intersected with the half-open
+workload interval before attributing time. `sampleCount` counts selected
+sample endpoints; `sampledDurationMs` reports only interval-overlap weight.
+The operational lapse was stale expected values not being reconciled with
+the fixture's explicit payload and the workload-boundary intersection rule.
+
+Only test expectations and explanatory comments changed; production
+attribution code was not altered. Verification boundary: the maintainer's
+reported run had 35 passing and 2 failing tests. The corrected test file has
+not yet been rerun.
+
+## Scoped V8 per-function sample-weight expectation (2026-12-28)
+
+The rerun of the Chromium trace-analysis test exposed one remaining stale
+expectation: the scoped `navigateNext` function estimate expected 2 ms but
+the analyzer returned 1.9 ms. The fixture's V8 nodes map both first samples
+to `navigateNext`; each bucket has a 1 ms delta. The first bucket is `[0,
+1000)` µs and intersects the workload `[100, 150100)` µs for 900 µs. The
+second bucket contributes 1000 µs. Therefore its scoped self estimate is
+1.9 ms across two selected samples. The whole-profile `topFunctions` result
+remains 2 ms because it is not clipped to the workload window.
+
+The generalized defect is conflating sample cardinality with attributed
+sample weight: two samples do not imply two full milliseconds once one
+sample interval is clipped by a workload boundary. The operational lapse
+was updating the workload's aggregate sampled duration expectation to 2.9
+ms while leaving its per-function projection at the un-clipped 2 ms value.
+
+Only the scoped test expectation and explanatory comment changed; production
+code is unchanged. The worklog's prior 35/2 result and this remaining failure
+are preserved as history. The corrected test has not yet been rerun.
+
+
+## Real c3 V8 clock diagnostic review and diagnostic-boundary correction (2026-12-28)
+
+The maintainer supplied the output committed at c9c71c38dd2fe5e34aa74149e8f6254fcd20e1ee
+(frontend/ephemera/v8-clock-diagnostic.json, the only file changed by that
+commit). The report contains four Chromium captures, each with admitted
+per-sample User Timing windows and one V8 profile. It reports 41,584–42,250
+samples and an equal number of time deltas per profile, but also reports no
+finite endTime boundary, an invalid-delta condition, and zero workload-window
+samples. Those zero counts are not yet evidence that no V8 samples overlap the
+workload: the diagnostic skipped an entire chunk when any delta in that chunk
+was invalid, then continued accumulating later chunks. That creates a false
+timeline after the skipped chunk. It also failed to emit the invalid values,
+their indices, or the range of timestamps it did successfully reconstruct.
+
+The generalized defect class is loss of clock-domain and sequence provenance
+at a trace-decoding boundary. A raw Profile/ProfileChunk event must not be
+collapsed into an unqualified timestamp/sample record: the Profile.ts value
+is in the translated trace clock, while args.data.startTime and
+args.data.endTime are CLOCK_MONOTONIC values, and timeDeltas are monotonic
+intervals. A valid reconstruction is the Profile trace timestamp plus the
+cumulative time deltas, subject to detecting divergence between monotonic and
+trace clocks. The endTime value is not itself a translated trace timestamp;
+the ending ProfileChunk event's own ts is the trace-clock endpoint. The
+offset difference between start and end can be used to observe clock drift,
+but an absolute cross-domain subtraction must not be presented as a
+same-domain timestamp comparison.
+
+The type discipline is to retain distinct trace-time and monotonic-time fields
+until a validation boundary has established the mapping, and to make sample
+sequence reconstruction a prefix-preserving operation: after the first
+invalid delta, later sample timestamps are unavailable rather than being
+fabricated by silently omitting that interval. Invalid values need structured
+provenance (chunk event timestamp, index in chunk, index in profile, and raw
+value kind) so the defect can be diagnosed.
+
+The operational lapse was that the diagnostic's test fixture covered only a
+fully valid profile with a finite terminal marker. It did not cover a missing
+terminal marker, invalid delta values, sequence interruption, or per-chunk
+timestamp residuals. The real-capture run therefore exposed information the
+fixture contract did not exercise. The original output is retained as
+evidence; this addendum records the correction rather than rewriting the
+prior diagnostic history.
+
+The diagnostic now reports the Profile trace/monotonic start pair, first and
+last chunk timestamps, endTime field-presence and value-kind counts, exact
+invalid-delta examples, valid-prefix sample count and timestamp range, and
+per-chunk residual distribution between the translated ProfileChunk ts and
+the last reconstructed sample in that chunk. It stops reconstructing at the
+first invalid delta instead of continuing on a shortened cumulative timeline.
+A second CLI test covers a negative delta in a later chunk and the absence of
+a terminal marker; it asserts that only the valid prefix is mapped and that
+the later samples are not assigned false timestamps.
+
+The format interpretation was checked against the V8 producer and Chrome
+DevTools consumer:
+- V8 computes each time delta from the prior sample (or profile start) using
+  CLOCK_MONOTONIC, and documents adding those deltas to the initial Profile
+  trace timestamp to obtain trace-clock sample timestamps; it warns that
+  suspend/resume can break this mapping.
+- V8 emits the final endTime as an unconverted monotonic timestamp and says
+  the final ProfileChunk event's translated ts is the value to use for
+  trace-clock timing.
+- Chrome DevTools uses the Profile event's ts as startTime, appends the
+  ProfileChunk timeDeltas, and falls back to the accumulated deltas when a
+  final endTime is unavailable.
+
+References:
+- https://chromium.googlesource.com/v8/v8/+/main/src/profiler/profile-generator.cc
+- https://github.com/ChromeDevTools/devtools-frontend/blob/main/front_end/models/trace/handlers/SamplesHandler.ts
+
+Verification boundary: the maintainer's report has been inspected, but the
+revised diagnostic has not yet been run against the raw c3 traces. No
+conclusion about Chromium V8 workload attribution is claimed.
+
+
+## Signed V8 sample-time deltas (2026-12-28)
+
+Inspection of the second diagnostic output showed that the negative values
+were not non-finite or non-numeric corruption. They are signed integer
+differences emitted by V8 between consecutive sample time ticks. The V8
+streaming producer explicitly serializes the difference between the current
+sample timestamp and the preceding timestamp as an integer. Its consumer
+(Chrome DevTools) appends these values without rejecting negative numbers and
+accumulates them to reconstruct the profile timeline. Therefore, negative
+values represent backwards sample timestamps and must be retained in the
+reconstruction, not treated as an invalid encoding or silently discarded.
+
+The generalized defect class was a sign-domain collapse: a signed time
+difference was modeled as a non-negative duration. The type distinction is
+between a signed sample-time delta (usable to reconstruct the next timestamp)
+and a non-negative elapsed-time weight (usable to estimate time spent in a
+sample's stack). One cannot substitute the latter for the former. The
+operational lapse was treating the word "delta" as synonymous with positive
+duration and not following the actual V8 serializer/consumer arithmetic.
+
+The diagnostic now validates signed safe-integer deltas, accumulates negative
+values exactly, records timestamp regressions and their total backwards step,
+and reports chunk-event residuals against the reconstructed last sample in
+each chunk. Absence of the final endTime marker is represented separately
+as profileTerminationStatus = not-observed; it does not prevent reconstruction
+of sample timestamps when all sample/delta pairs are present. This matches the
+DevTools fallback that derives profile end time from accumulated deltas if no
+terminal marker is present.
+
+A separate malformed-representation test verifies that a non-numeric delta
+still stops reconstruction at that point and leaves later sample timestamps
+unavailable. The signed-delta fixture verifies that a profile without a final
+endTime marker can nevertheless have a complete reconstructed sample
+timeline, including a backwards timestamp step, when every sample/delta pair
+is available.
+
+References:
+- https://chromium.googlesource.com/v8/v8/+/main/src/profiler/profile-generator.cc
+- https://github.com/ChromeDevTools/devtools-frontend/blob/main/front_end/models/trace/handlers/SamplesHandler.ts
+
+Verification boundary: the maintainer's preceding focused tests passed on the
+prior diagnostic implementation. These new signed-delta changes and regression
+tests have been committed but have not yet been run against the repository.
+The raw c3 captures have not yet been reprocessed with this signed arithmetic.
+
+
+## Signed-delta diagnostic projection follow-up (2026-12-28)
+
+A source review after the signed-delta commit found two projection details to
+tighten before execution: the typed profile result repeated the
+profileStartMonotonicUs member, and the newly enforced safe-integer decoder
+did not yet expose its non-integer rejection count in the result contract.
+Both are corrected. The final sample residual and profile trace duration are
+now based on the last chunk that actually carries samples, not a trailing
+node-only chunk; the residual is withheld unless the full sample sequence is
+reconstructed, so a valid-prefix endpoint cannot be mislabeled as the final
+profile endpoint.
+
+This is a continuation of the signed-time representation correction, not a
+new production attribution change. The operational lapse was not reviewing
+the complete typed projection after widening the diagnostic record. This
+follow-up itself has not yet been typechecked or executed.
+
+
+## Signed-delta test projection shape (2026-12-28)
+
+The test's first diagnostic result annotation still named the per-window sum
+selectedDeltaUs after the report field was renamed selectedSignedDeltaUs to
+make its signed, non-duration semantics explicit. The assertion already used
+the new output name; this follow-up aligns the read-side type with the
+serialized result. The operational lapse was updating the assertion without
+updating the adjacent structural type. No runtime behavior changed. The
+updated test has not yet been rerun.
+
+
+## Required V8 diagnostic projection counter omission (2026-12-28)
+
+The maintainer's strict Node-native typecheck caught the V8 diagnostic result
+object omitting `nonIntegerDeltaCount` even though the counter is
+declared in `V8ProfileDiagnostic` and maintained while decoding.
+The generalized defect class is incomplete serialization of a typed evidence
+record: a computed field existed in the decoder state and the result contract
+but was dropped at the projection boundary. The type discipline is to
+contextually type the record constructor itself, not rely on an outer
+`Array.map` expression to propagate its element type. The projection
+callback now declares its `V8ProfileDiagnostic` return type, and
+includes the non-integer counter in the serialized result.
+
+The operational lapse was committing the new result member without running
+the Node-native typecheck. The earlier Vitest regression did not exercise
+compile-time completeness of the aggregate record.
+
+The frontend static CI workflow now runs both
+`npx tsc --noEmit -p tsconfig.node-native.json` and the focused
+V8-clock diagnostic regression test on pull requests, in addition to the
+existing full frontend typecheck and Vitest suite. This closes the execution
+path that had allowed feature-branch pushes to go unverified: the workflow's
+push trigger is main-only, and the feature branch previously had no PR.
+
+
+## V8 diagnostic CLI error-message boundary (2026-12-28)
+
+The first complete frontend CI run passed the Node-native typecheck, focused
+V8 diagnostic tests, integration regressions, and the full configured Vitest
+suite (379 files passed, 3 skipped; 4,502 tests passed, 8 skipped). ESLint
+then rejected the diagnostic CLI's local
+`error instanceof Error ? error.stack : String(error)` conversion
+at the fatal-error boundary.
+
+The generalized defect class is duplicate unknown-to-message policy: an
+arbitrary thrown value is converted to display text outside the canonical
+boundary, allowing subtly divergent conversions and bypassing the repository
+contract. The type discipline is to accept `unknown` at the boundary
+and delegate conversion to `errorToMessage(unknown): string` while
+retaining owner-specific context and process exit policy. The diagnostic now
+imports `../src/lib/error-message` and passes the unknown error to
+`errorToMessage`.
+
+The operational lapse was not running ESLint in the pre-commit verification
+sequence; the prior focused typecheck/test and full suite did not enforce this
+source-level boundary. The repository PR workflow now runs ESLint before the
+production build, and the change is pushed to the existing draft PR for a
+full rerun.
+
+
+## NodeNext module-specifier correction (2026-12-28)
+
+The follow-up CI run verified that the shared error-message helper import must use an explicit .js module specifier under the NodeNext module resolution contract, even though the resolved source file is TypeScript. The import has been corrected from ../src/lib/error-message to ../src/lib/error-message.js.
+
+The generalized failure class is a module specifier that names a source module without satisfying the runtime module-resolution contract represented by the TypeScript compiler options. The boundary type is NodeNext's extension-bearing module specifier; the compiler rejects a specifier that cannot be honored by that resolution mode. The operational lapse was copying the extensionless frontend source import style into a Node-native script without checking its distinct compiler configuration.
+
+The new workflow run passed the focused diagnostic tests, but stopped at the Node-native typecheck on this import diagnostic; later checks were skipped. The extension correction is pushed for another complete CI run.
+
+
+## Native TypeScript runtime import correction (2026-12-28)
+
+Reviewing tsconfig.node-native.json clarified that this command runs the diagnostic TypeScript source directly under Node 26 and explicitly enables allowImportingTsExtensions. The .js specifier suggested by NodeNext's TypeScript resolver would typecheck but would not identify the source file that Node's native TypeScript loader must execute. The import is therefore corrected to the explicit source path ../src/lib/error-message.ts.
+
+The generalized class is a compile-time/runtime module-identity mismatch: a specifier can satisfy TypeScript's source substitution while naming no runtime file. The contract is a source extension that the native Node loader can honor, and the tsconfig's allowImportingTsExtensions option expresses that contract. The operational lapse was fixing the compiler's suggested extension without validating the command's direct-TS runtime model. The .ts import is now consistent with both the typecheck mode and execution mode.
+
+The previous c5fd6ce commit contains the intermediate .js correction; it remains in history. This addendum records the superseding correction rather than rewriting the worklog. The updated command must pass CI before the import boundary is considered verified.
+
+
+## Per-capture error projection uses shared message boundary (2026-12-28)
+
+The second lint run showed that the same duplicated unknown-to-message conversion remained in the per-capture catch boundary inside buildDiagnostic. The previous correction had changed only the fatal CLI catch, not the capture-local conversion. Both boundaries now delegate to errorToMessage(error), while retaining their owners' distinct behavior: a failed sidecar becomes a per-capture error record; an unrecoverable CLI failure is written to stderr and sets the process exit code.
+
+The generalized defect is duplicated representation conversion at multiple ownership boundaries, not one offending ternary. The operational lapse was a one-occurrence edit followed by insufficient source-wide search for equivalent conversions. The source-wide scan after this correction reports no remaining instanceof Error or String(error) conversions in this script. The CI lint rule and complete test suite remain the verification gates; this change has not yet been rerun in CI.
+
+
+## CI verification after typed projection and error-boundary corrections (2026-12-28)
+
+GitHub Actions workflow run #829 (run ID 52228023431) completed successfully for branch feat/741-native-profiler-window-attribution at commit 06145510cca0ac263d2cb2d27d320ff0dcf4313a, PR #743. The run verifies the finalized V8 diagnostic result projection, the shared errorToMessage boundary at both CLI failure paths, and its explicit .ts module specifier under the NodeNext/native-TS execution contract.
+
+All workflow steps passed: generated Workspace document contract; frontend Vue/TypeScript typecheck; Node-native TypeScript typecheck; focused V8 diagnostic tests (3 tests); vmThreads and vmForks User Timing regressions; request-counter contract; Intlify VM teardown witness; full configured Vitest suite (379 files passed, 3 skipped; 4,502 tests passed, 8 skipped); ESLint; and production build. No CI steps were skipped. The PR remains a draft because the real c3 V8 clock reconstruction and attribution evidence still require review; this green CI result does not admit production workload-scoped Chromium CPU attribution.
+
+
+## Statistical native-profiler attribution close-out (2026-12-28)
+
+### Decision
+
+The answer to the remaining #741 question is **yes**: the existing c3 captures support statistically meaningful workload-scoped stack-sample attribution for the equivalent tree-expansion workload in Chrome and Firefox. The campaign need not be repeated. The task is to rank and compare the work represented by sampled stacks inside the already-measured workload windows, not to recover per-invocation execution times or clock-cycle-resolved accounting.
+
+### Why the existing evidence is sufficient
+
+The c3 campaign has four admitted tree captures per browser and two complete ABBA blocks. The tree workload witnesses are equivalent across browsers, and each capture contains five independently marked workload windows.
+
+- **Chromium/V8:** the four retained V8 diagnostics reconstruct 41,584–42,250 samples per profile. Each of the five approximately 800 ms workload windows contains 6,003–6,228 samples. The signed-delta streams contain 1,427–1,516 negative deltas per profile and 154,401–180,200 μs of cumulative backwards steps. The diagnostic retains those values and timestamp regressions. Across 702–725 chunks per profile, the reconstructed final sample precedes its containing ProfileChunk trace timestamp; chunk residual medians are 169–173 μs and p90s are approximately 199–205 μs. This is enough temporal correspondence to classify the sampled stacks statistically by the five workload intervals.
+- **Firefox/Gecko:** each of the four Web Content / GeckoMain profiles contains 9,248–9,550 samples and all five workload start/end marks. The child-process-to-root clock offsets are 959.839–979.932 ms, and the aligned thread sample timelines enclose every workload window. The existing profile data therefore provides both the workload marks and the corresponding sampled stacks in the process/thread that executes the page workload.
+- **Cross-browser control:** both browsers ran the same admitted tree workload on the same host, with matching structural witnesses, viewport and ABBA ordering. The keyboard-autorepeat task is intentionally not used for equal-work CPU comparison.
+
+The evidence does not establish a universal browser winner or explain every SPA phase difference by itself. It does establish that time can be allocated to sampled functions within the equivalent tree workload well enough to identify and prioritize hotspots in each engine.
+
+### Attribution contract
+
+A profiler timestamp delta and an execution-time estimate are different quantities. V8 `timeDeltas` are signed adjacent-sample timestamp differences. The V8 producer records them from its monotonic sample timestamps; the trace's Profile/ProfileChunk timestamps are in the translated trace clock. The diagnostic preserves signed differences while reconstructing sample chronology. Negative deltas are not converted into zero-duration samples, discarded, or treated as parse failures merely because they are negative.
+
+For each admitted workload window, the analysis selects the reconstructed stack samples whose timestamps fall inside the half-open User Timing interval. The per-window estimator is:
+
+`estimated function share = function stack-sample count / selected stack-sample count`
+
+`estimated function time = estimated function share × measured User Timing window duration`
+
+Equivalently, each selected sample receives an equal statistical weight of `window duration / selected sample count`. The output labels these values as estimates. They are useful for identifying relative hot functions within the workload; they are not exact function wall-clock durations, individual invocation costs, or profiler-cycle timings. Inclusive estimates intentionally overlap along the stack and must not be summed across parent and child frames.
+
+Firefox and Chromium expose different native profiler formats and stack taxonomies. Compare the workload-scoped function/category shares within each browser and use the cross-browser comparison to identify where equivalent application work is represented as expensive. Keep SPA User Timing phase durations separate from native sampled-stack attribution. GC markers and GC phase events remain a distinct evidence class; marker names or sample counts alone do not become pause durations.
+
+Format references used by the decoder:
+- V8 producer and clock conversion: https://chromium.googlesource.com/v8/v8/+/main/src/profiler/profile-generator.cc
+- DevTools sampling-profile interpretation: https://chromium.googlesource.com/devtools/devtools-frontend/+/main/front_end/panels/timeline/docs/profile_calls.md
+- DevTools Profiler protocol: https://chromedevtools.github.io/devtools-protocol/tot/Profiler/
+
+### Defect classification and correction
+
+**(a) Generalized defect class:** a signed timestamp difference was represented and consumed as though it were a non-negative duration. That conflation made a valid negative sample-to-sample difference look like an invalid profile record and encouraged clamping it to zero. It could therefore destroy chronology at exactly the boundary where a workload-scoped comparison needed the sample sequence.
+
+**Type discipline:** `SignedSampleTimeDeltaUs` remains distinct from the independently measured workload duration and from the derived non-negative statistical sample weight. Signed deltas are only accumulated to reconstruct sample timestamps. Workload-time allocation is derived from sample counts and the validated User Timing interval; the signed value never enters a duration or weight field. Invalid representations, missing arrays and length mismatches still reject the sequence fail-closed.
+
+**(b) Operational lapse:** the initial analyzer tests only used positive sample deltas, and the production summary used the delta as a duration weight. The c3 diagnostic had already preserved negative values, but that information was not carried through the production analyzer's attribution boundary. A positive-only fixture gave false confidence that the two concepts were interchangeable.
+
+The analyser now counts negative deltas and timestamp regressions without rejecting the profile, preserves the reconstructed sequence, and derives per-window function estimates from equal sample shares of the independent workload duration. Regression coverage includes a real signed-sequence shape, a timestamp regression, and an assertion that the output uses the measured window duration rather than signed deltas as weights.
+
+### Tool boundary and verification
+
+All issue-specific analyzer code is grouped under `frontend/tools/issue-734-attribution/`; its unit tests live under `frontend/tests/unit/tools/issue-734-attribution/`. The tools consume external capture directories and are not imported by the SPA. Raw profiles, traces, sidecars and campaign logs remain outside Git. The production instrumentation and benchmark-only store lifecycle changes are inventoried separately in `docs/worklog/2026-12-28-issue-734-production-instrumentation-removal-register.md`; they are not silently removed by this close-out.
+
+The c3 clock diagnostic and the profile summaries described above were already collected. This close-out does not claim that raw c3 profiles were copied into the repository or that a fresh capture was performed. The analyser can be run against the retained external c3 directory to materialize the per-window function tables when those local artifacts are available. No keyboard-parity detour or additional browser campaign is part of this decision.
+
+
+## Tool relocation typecheck correction (2026-12-28)
+
+The first CI run after isolating the attribution tools failed at the strict Node-native TypeScript check before running tests. It found two relocation/contract defects:
+
+1. The moved analyzer retained one `../src/lib/error-message.ts` module specifier from its former `scripts/` location. Its new `tools/issue-734-attribution/` location requires `../../src/lib/error-message.ts`.
+2. The summarizer returned `workloadWindowDurationMs: number | null` for both whole-profile and workload-window calls. The workload result type requires a measured duration, but the shared nullable signature did not express that refinement.
+
+The type correction now uses overloads: a call with a validated `ChromiumTraceWorkloadWindow` returns a summary whose workload duration is non-null; a whole-profile call with `null` returns a summary whose workload duration is explicitly unavailable. This keeps the two evidence shapes distinct at the signature boundary rather than asserting or casting a value after the call.
+
+The operational lapse was not running the Node-native typecheck after the path move and after changing the summary result contract. CI caught it before test execution. The corrected commit is pushed for a complete workflow rerun; no tests, lint or production build are claimed from the failed run.
+
+
+## Moved-tool test consumer correction (2026-12-28)
+
+The second post-relocation CI run passed the Node-native typecheck but failed in the full Vitest suite. Two existing tests still resolved moved modules from their former locations: `browser-provenance.test.ts` imported the analyzer-only helper from `src/composables/perf/`, and `perf-owned-child-process.test.ts` loaded the old analyzer and CLI paths. The implementation and module contracts were correct; those test consumers had not been included in the relocation edit set.
+
+The imports and URL literals are now redirected to `tools/issue-734-attribution/`. The retirement register was also extended with the remaining production integration points found by a full source-patch survey: the ephemeral option on `loadSgfFile`, the lease refusal surfaced by `useCloseBoardGuard`, the issue-only compatibility export, the generic scenario teardown adaptation and the existing close-at-scale caller's typed-result adaptation. The latter is API fallout, not a new instrumentation point.
+
+The operational lapse was treating the analyzer's direct tests as the complete relocation consumer set; existing tests outside the analyzer directory were not included in the search. This correction updates those dependent consumers rather than restoring duplicate modules at the old locations. The new CI run must verify the complete suite.
+
+
+## Issue-only SPA scenario source isolation (2026-12-28)
+
+The issue-specific scenario implementation is now grouped under `frontend/src/composables/perf/issue-734/`: keyboard stimulus/pass, tree expansion scenario, their common fixture/lifecycle support, DOM/tree witnesses, typed failure boundary, and opt-in keybinding dispatch observer. The scenario registry and the two shared production owners still import or call into this directory, but no issue-specific workload implementation remains scattered at the generic `perf/` root or under `src/lib` / `src/engine`.
+
+This directory remains part of application source because the dev-only scenario harness executes it in the SPA. Its runtime installation is still gated by `import.meta.env.DEV`; the underlying shared production hooks are documented individually in the removal register. The independent Node analyser/CLI and V8 clock diagnostic remain in `frontend/tools/issue-734-attribution/`, outside the application source.
+
+The relocation updates the registry, keybinding dispatcher, integration/unit test imports and tree-witness ownership. It does not remove any instrumentation or change the production keyboard/rAF semantics. This is a containment boundary for eventual retirement, not a claim that the remaining shared production seams have already been removed.
+
+
+## Issue-only SPA source relocation typecheck correction (2026-12-28)
+
+The first CI run after grouping the issue-specific SPA modules under `src/composables/perf/issue-734/` failed the Vue TypeScript check. The automated relative-path rewrite applied overlapping textual replacements: a second `./types` replacement matched the suffix of the already rewritten `../../../types` path, and the same issue changed the tree-witness import into `.././tree-layout-witness`. The unresolved tree-witness import also caused secondary missing-property errors on its exported witness type.
+
+The relative imports are now corrected explicitly: the four scenario files import `../../../types`, and the two DOM/tree witness consumers import `./tree-layout-witness` from their shared issue directory. The failure was a relocation-edit defect, not a change to the workload contract. The workflow must rerun on this correction; no later tests are claimed from the failed run.
+
+
+## Complete Issue #734 toolchain isolation (2026-12-28)
+
+The dedicated `frontend/tools/issue-734-attribution/` directory now owns all Issue #734-only Node entrypoints and policy code as well as the #741 analysis tools: the ABBA capture producer, typed campaign outcome policy, native-profile analyzer, browser-provenance decoder and V8 clock diagnostic. Shared capture substrate remains under `frontend/scripts/` (owned child-process isolation, X11 inspection, Chrome/Firefox capture adapters and capture-host identity), because those helpers are reusable infrastructure rather than Issue #734 policy.
+
+The package scripts and strict Node-native TypeScript project point to the dedicated directory. The capture producer still resolves the frontend root from its own location and addresses shared capture helpers through their explicit `scripts/` paths. Its output remains external to Git. This closes the remaining generic-scripts-root leakage of Issue #734-specific tooling; the SPA workload modules are separately grouped under `src/composables/perf/issue-734/`.
+
+
+## Final-suite stale mock/reference correction (2026-12-28)
+
+After the source relocation passed both TypeScript projects and the focused attribution tests, the full Vitest suite found three stale consumers of the old `treeScreenWitness` module path. Two unit tests imported the previous path. The #739 keyboard integration test also mocked the old path via a literal `vi.mock(...)` string; because that mock no longer matched the imported module, the test executed the real DOM witness in its non-rendering harness and failed with zero visible TreeWidgets. This is not a change to the workload witness or a reproduced browser defect.
+
+**Generalized failure class:** module relocations leave non-import module identifiers (especially mock registrations and path strings) outside the compiler's ordinary import graph.
+
+**Type discipline:** the integration mock now uses Vitest's `vi.mock(import('...'), importOriginal => ...)` form so the mocked module specifier is an import expression checked as part of the module graph. The two unit tests import the relocated module path directly.
+
+**Operational lapse:** the relocation review covered source imports and direct test imports but did not search all test harness mock registrations and path literals. The full suite exposed the missed references. The correction updates those consumers and preserves the test's intentional DOM witness mock; it does not weaken the test or bypass the actual workload.

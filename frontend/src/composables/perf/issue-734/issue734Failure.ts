@@ -7,7 +7,7 @@
  *
  * License: Public Domain (The Unlicense)
  */
-import { errorToMessage } from '../../lib/error-message.ts';
+import { errorToMessage } from '../../../lib/error-message.ts';
 
 export type Issue734ScenarioName =
   | 'keyboard-autorepeat'

@@ -11,7 +11,7 @@ import {
   Issue734ScenarioError,
   parseIssue734FailurePayload,
   serializeIssue734ScenarioFailure,
-} from '../../../src/composables/perf/issue734Failure';
+} from '../../../src/composables/perf/issue-734/issue734Failure';
 
 describe('Issue-734 failure contract', () => {
   it("preserves a workload invariant's typed witness", () => {

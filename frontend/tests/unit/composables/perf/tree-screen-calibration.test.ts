@@ -10,7 +10,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { BoardState, NodeId } from '../../../../src/types';
 import type { LayoutResult } from '../../../../src/engine/tree';
-import { calibrationFor } from '../../../../src/composables/perf/treeScreenWitness';
+import { calibrationFor } from '../../../../src/composables/perf/issue-734/treeScreenWitness';
 
 function screenRect(left: number, top: number, width: number, height: number): DOMRect {
   return {
