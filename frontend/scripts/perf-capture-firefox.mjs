@@ -239,7 +239,7 @@ async function writeAudit() {
       path: memoryProfilePath,
       written: memoryProfileWritten,
       bytes: memoryProfileBytes,
-      allocationFeature: memoryProfileEnabled ? 'js,jsallocations' : null,
+      allocationFeature: memoryProfileEnabled ? 'default,jsallocations' : null,
     },
     profile: {
       mode: 'MOZ_PROFILER_STARTUP + MOZ_PROFILER_SHUTDOWN',
