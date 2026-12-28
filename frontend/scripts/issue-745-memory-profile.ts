@@ -351,7 +351,7 @@ export async function captureFirefoxMemoryReport(
 ): Promise<FirefoxMemoryReport> {
   // Do not reuse the workload BrowserContext: its global request-deny route
   // intentionally blocks non-app origins and would prevent about:memory from
-  // loading Firefox's own resource:// scripts. A sibling context is isolated
+  // loading Firefox's own `chrome://global/` stylesheets and scripts. A sibling context is isolated
   // from that route while the browser-wide memory reporters still observe the
   // application page in this same Firefox process.
   const reportContext = await browser.newContext();
