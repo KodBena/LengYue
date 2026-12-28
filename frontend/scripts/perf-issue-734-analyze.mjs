@@ -654,8 +654,8 @@ function aggregateSpaPhaseDistributions(captures, workloadComparisons) {
 
 function buildNativeWorkloadAttribution(captures) {
   return captures.filter(capture => capture.scenario === 'tree-expand-collapse' &&
-    capture.nativeAnalysisStatus === 'admitted' && capture.nativeWorkloadScopeStatus === 'admitted' &&
-    isJsonRecord(capture.analysis)).map(capture => {
+    isAdmittedSpaCapture(capture) && capture.nativeAnalysisStatus === 'admitted' &&
+    capture.nativeWorkloadScopeStatus === 'admitted' && isJsonRecord(capture.analysis)).map(capture => {
     const analysis = capture.analysis;
     const captureName = capture.sidecarPath.split(sep).at(-1) ?? capture.sidecarPath;
     if (capture.browser === 'firefox') {
@@ -788,7 +788,7 @@ function buildMarkdown(report) {
     '## Analysis gate',
     '',
     report.admissible
-      ? 'Full campaign admissible: producer ledger, sidecars, SPA workloads, fixed-cursor presentation witnesses, native profiles, ABBA blocks, and baseline evidence passed.'
+      ? 'Full campaign admissible: producer ledger, sidecars, SPA workloads, fixed-cursor presentation witnesses, native artifact parsing, workload-scoped tree attribution, ABBA blocks, and baseline evidence passed.'
       : 'Full profiler campaign NOT admissible: one or more required evidence surfaces remain incomplete.',
     `Independent SPA evidence: **${report.spaEvidenceAdmissible ? 'admitted' : 'not admitted'}** (${report.scenarioEvidenceAdmittedCount}/${report.captureCount} capture summaries admitted).`,
     `Native profiler evidence: **${report.nativeProfilerEvidenceAdmissible ? 'admitted' : 'not admitted'}** (${report.nativeAnalysisAdmittedCount}/${report.captureCount} raw profiles/traces admitted).`,
@@ -800,8 +800,8 @@ function buildMarkdown(report) {
     '',
     '## Capture admission',
     '',
-    '| Browser | Mode | X11 display witness | Scenario | Overall | Sidecar | SPA evidence | Presentation milestone | Native parse | Native workload scope | Artefact | Reason(s) |'
-    '| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |'
+    '| Browser | Mode | X11 display witness | Scenario | Overall | Sidecar | SPA evidence | Presentation milestone | Native parse | Native workload scope | Artefact | Reason(s) |',
+    '| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |',
   );
   for (const capture of report.captures) {
     const captureReasons = [
