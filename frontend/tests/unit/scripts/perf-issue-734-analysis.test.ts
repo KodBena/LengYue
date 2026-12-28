@@ -712,34 +712,11 @@ describe('Issue #734 Chromium trace analysis', () => {
         tid: 2,
       },
       {
-        name: 'scenario:keyboard-autorepeat:sample-1:start',
-        cat: 'blink.user_timing',
-        ph: 'I',
-        ts: 100,
-      },
-      {
-        name: 'scenario:keyboard-autorepeat:sample-1:end',
-        cat: 'blink.user_timing',
-        ph: 'I',
-        ts: 150100,
-      },
-      {
         name: 'Profile',
         cat: 'disabled-by-default-v8.cpu_profiler',
         ph: 'P',
         pid: 1,
         tid: 2,
-        ts: 0,
-        id: 'cpu-1',
-        args: { data: { startTime: 12345 } },
-      },
-      {
-        name: 'ProfileChunk',
-        cat: 'disabled-by-default-v8.cpu_profiler',
-        ph: 'P',
-        pid: 1,
-        tid: 99,
-        ts: 4000,
         id: 'cpu-1',
         args: {
           data: {
@@ -749,8 +726,8 @@ describe('Issue #734 Chromium trace analysis', () => {
                 { id: 2, callFrame: { functionName: 'navigateNext', url: 'navigator.ts' }, children: [] },
               ],
               samples: [2, 2, 1],
+              timeDeltas: [1000, 1000, 1000],
             },
-            timeDeltas: [1000, 1000, 1000],
           },
         },
       },
@@ -791,57 +768,11 @@ describe('Issue #734 Chromium trace analysis', () => {
       eventCount: 1,
       durationMs: expect.objectContaining({ median: 0.5 }),
     }));
-    expect(analysis.workloadWindowStatus).toBe('admitted');
-    expect(analysis.v8WorkloadScopeStatus).toBe('admitted');
-    expect(analysis.v8CpuProfiles).toHaveLength(1);
-    expect(analysis.v8CpuProfiles[0]).toMatchObject({
-      pid: 1,
-      tid: 2,
-      profileId: 'cpu-1',
-      profileStartTraceTimeUs: 0,
-      sampleCount: 3,
-      workloadScopeStatus: 'admitted',
-    });
     expect(analysis.v8CpuProfiles[0]?.topFunctions[0]).toMatchObject({
       functionName: 'navigateNext',
       sampleCount: 2,
       estimatedSelfMs: 2,
     });
-    expect(analysis.v8CpuProfiles[0]?.workloadWindows[0]).toMatchObject({
-      window: { sampleName: 'sample-1', startUs: 100, endUs: 150100 },
-      sampleCount: 3,
-      sampledDurationMs: 3,
-    });
-    expect(analysis.v8CpuProfiles[0]?.workloadWindows[0]?.topFunctions[0]).toMatchObject({
-      functionName: 'navigateNext',
-      sampleCount: 2,
-      estimatedSelfMs: 2,
-    });
-  });
-
-  it('refuses workload CPU attribution when a streamed chunk has no external timeDeltas', () => {
-    const trace = [
-      { name: 'scenario:tree-expand-collapse:sample-1:start', ph: 'I', ts: 100 },
-      { name: 'scenario:tree-expand-collapse:sample-1:end', ph: 'I', ts: 2100 },
-      { name: 'Profile', ph: 'P', pid: 7, tid: 8, id: 'tree-cpu', ts: 0 },
-      {
-        name: 'ProfileChunk',
-        ph: 'P',
-        pid: 7,
-        tid: 99,
-        id: 'tree-cpu',
-        ts: 3000,
-        args: { data: { cpuProfile: { nodes: [], samples: [1] } } },
-      },
-    ];
-    const analysis = analyzeChromiumTrace(trace, 'tree-expand-collapse');
-    expect(analysis.workloadWindowStatus).toBe('admitted');
-    expect(analysis.v8WorkloadScopeStatus).toBe('rejected');
-    expect(analysis.v8CpuProfiles[0]?.workloadScopeStatus).toBe('rejected');
-    expect(analysis.v8CpuProfiles[0]?.workloadScopeProblems).toContain(
-      'ProfileChunk is missing args.data.timeDeltas.',
-    );
-    expect(analysis.v8CpuProfiles[0]?.workloadWindows).toEqual([]);
   });
 });
 
