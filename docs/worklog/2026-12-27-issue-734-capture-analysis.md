@@ -429,3 +429,36 @@ assertion or adding a cast.
 
 Verification status: the reported single error is addressed in source, but
 the target build, lint and tests have not been rerun from this environment.
+
+### Correction — native Node ESM import resolution
+
+The sole remaining test failure came from the new import of
+`../src/lib/error-message` in `perf-issue-734-analysis.ts`. The module is
+loaded directly by Node 26 as an ES module in the process-boundary test.
+Bundler resolution accepted the extensionless specifier, but Node's native
+ESM resolver correctly refused to resolve it to `error-message.ts`.
+
+The import now names `../src/lib/error-message.ts` explicitly. In addition,
+`tsconfig.node-native.json` checks the native-loaded #734 TypeScript modules
+under TypeScript `NodeNext` resolution, and `npm run build` runs that check
+after the existing Vue project build. This makes the Node ESM extension
+contract a compile-time requirement for this module graph rather than relying
+only on the child-process test to discover a resolution failure.
+
+**Generalized defect class:** a relative module specifier can be accepted by
+a bundler-oriented TypeScript resolver while remaining unresolvable by the
+native Node ESM loader that executes the emitted/source module graph.
+
+**Type-level prevention:** native-loaded TypeScript modules are checked under
+`moduleResolution: "NodeNext"`, which enforces Node's relative import
+specifier rules. The explicit `.ts` extension is also the runtime target's
+actual source-file identity.
+
+**Operational lapse:** after introducing the shared `errorToMessage` import,
+the build was rerun but the process-boundary test was not. The bundler-mode
+build therefore masked the native-loader failure already covered by that
+test. The build now includes the corresponding NodeNext check.
+
+Verification status: the user's reported test failure is addressed in source
+and the additional checker is wired into the build. Neither the updated build
+nor the complete test suite has been rerun from this environment.
