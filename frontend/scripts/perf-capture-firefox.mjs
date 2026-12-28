@@ -162,7 +162,7 @@ async function writeIssue745MemoryArtifact() {
     },
     allocation: {
       kind: 'gecko-js-allocation-samples',
-      feature: 'js,jsallocations',
+      feature: 'default,jsallocations',
       samplingWeightUnit: 'bytes',
       profilePath,
       limitations: [
