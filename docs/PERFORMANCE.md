@@ -987,7 +987,11 @@ relationship, parses Chromium traces and raw Gecko profiles, and emits
 issue-734-analysis.json and issue-734-analysis.md in the campaign directory.
 It includes the ordered subprocess ledger and paths to the preserved logs.
 There is no standalone Gecko-parser step and no separately supplied
---node-baseline argument.
+--node-baseline argument. Analysis can be rerun against the same output
+directory after an analyzer or evidence-contract correction; it does not
+repeat any browser capture. Tree-summary rejections report the exact missing
+or malformed field path from the engine/DOM witness contract so the captured
+sidecar can be diagnosed before deciding whether a new campaign is needed.
 
 **Admission is fail-closed.** A browser capture is admitted only when its
 schema-3 through schema-6 sidecar identifies the expected browser and scenario, attests to
