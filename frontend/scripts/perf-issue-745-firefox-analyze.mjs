@@ -138,6 +138,12 @@ function renderTable(headers, rows) {
 }
 
 function renderMarkdown(report) {
+  const allocationScopeLabel = report.allocations.scope.kind === 'full-scenario'
+    ? 'full scenario envelope'
+    : 'measured repetitions only';
+  const scenarioEnvelope = report.allocations.scope.kind === 'full-scenario'
+    ? report.allocations.scope.envelope
+    : null;
   const lines = [
     '# Issue #745 Firefox allocation and retained-memory analysis',
     '',
@@ -166,18 +172,23 @@ function renderMarkdown(report) {
     '',
     '## Workload window',
     '',
-    '- Scenario envelope status: ' + (report.allocations.status === 'admitted' ? 'admitted' : 'rejected'),
+    '- Allocation scope: ' + allocationScopeLabel,
+    '- Scenario envelope status: ' + (
+      scenarioEnvelope === null
+        ? 'unavailable; ' + report.allocations.scope.reason
+        : 'admitted'
+    ),
     '- Root-relative interval: ' + (
-      report.allocations.scenarioEnvelope === null
+      scenarioEnvelope === null
         ? 'unavailable'
-        : report.allocations.scenarioEnvelope.startMs.toFixed(3) + '–' +
-          report.allocations.scenarioEnvelope.endMs.toFixed(3) + ' ms'
+        : scenarioEnvelope.startMs.toFixed(3) + '–' + scenarioEnvelope.endMs.toFixed(3) + ' ms'
     ),
     '- Envelope duration: ' + (
-      report.allocations.scenarioEnvelope === null
+      scenarioEnvelope === null
         ? 'unavailable'
-        : report.allocations.scenarioEnvelope.durationMs.toFixed(3) + ' ms'
+        : scenarioEnvelope.durationMs.toFixed(3) + ' ms'
     ),
+    '- Expected measured repetitions (isolation audit): ' + report.attestation.expectedRepetitionCount,
     '- Measured per-repetition window admission: ' + report.allocations.measuredWindowStatus,
     '- Gecko User Timing decode: ' + report.profile.measuredWindowStatus,
     '',
@@ -204,15 +215,18 @@ function renderMarkdown(report) {
   lines.push(
     '## JS allocation samples',
     '',
+    'Allocation classification, nursery totals, stack rankings, and process/thread breakdowns use the selected scope: ' + allocationScopeLabel + '.',
+    '',
     renderTable(
       ['Scope', 'Records', 'Estimated sampled byte weight'],
       [
         ['Entire Gecko profile', String(report.allocations.allocationRecordsInProfile), byteLabel(report.allocations.estimatedSampledBytesInProfile)],
-        ['Scenario envelope', String(report.allocations.allocationRecordsInScenario), byteLabel(report.allocations.estimatedSampledBytesInScenario)],
+        ['Full scenario envelope', report.allocations.allocationRecordsInScenario === null ? 'unavailable' : String(report.allocations.allocationRecordsInScenario), report.allocations.estimatedSampledBytesInScenario === null ? 'unavailable' : byteLabel(report.allocations.estimatedSampledBytesInScenario)],
+        ['Selected allocation scope (' + allocationScopeLabel + ')', String(report.allocations.allocationRecordsInSelectedScope), byteLabel(report.allocations.estimatedSampledBytesInSelectedScope)],
         ['Measured repetitions', report.allocations.allocationRecordsInMeasuredWindows === null ? 'not admitted' : String(report.allocations.allocationRecordsInMeasuredWindows), report.allocations.estimatedSampledBytesInMeasuredWindows === null ? 'not admitted' : byteLabel(report.allocations.estimatedSampledBytesInMeasuredWindows)],
-        ['Scenario outside measured windows', report.allocations.allocationRecordsInScenarioOutsideMeasuredWindows === null ? 'not admitted' : String(report.allocations.allocationRecordsInScenarioOutsideMeasuredWindows), report.allocations.estimatedSampledBytesInScenarioOutsideMeasuredWindows === null ? 'not admitted' : byteLabel(report.allocations.estimatedSampledBytesInScenarioOutsideMeasuredWindows)],
-        ['Before scenario', String(report.allocations.allocationRecordsBeforeScenario), 'excluded'],
-        ['After scenario', String(report.allocations.allocationRecordsAfterScenario), 'excluded'],
+        ['Scenario outside measured windows', report.allocations.allocationRecordsInScenarioOutsideMeasuredWindows === null ? 'unavailable' : String(report.allocations.allocationRecordsInScenarioOutsideMeasuredWindows), report.allocations.estimatedSampledBytesInScenarioOutsideMeasuredWindows === null ? 'unavailable' : byteLabel(report.allocations.estimatedSampledBytesInScenarioOutsideMeasuredWindows)],
+        ['Before scenario', report.allocations.allocationRecordsBeforeScenario === null ? 'unavailable' : String(report.allocations.allocationRecordsBeforeScenario), 'excluded'],
+        ['After scenario', report.allocations.allocationRecordsAfterScenario === null ? 'unavailable' : String(report.allocations.allocationRecordsAfterScenario), 'excluded'],
       ],
     ),
     '',
@@ -224,7 +238,7 @@ function renderMarkdown(report) {
       ],
     ),
     '',
-    '### Top allocation classes',
+    '### Top allocation classes (' + allocationScopeLabel + ')',
     '',
     renderTable(
       ['Class', 'Records', 'Estimated sampled bytes'],

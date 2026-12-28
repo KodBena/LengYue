@@ -56,19 +56,33 @@ export interface AllocationStackBreakdown {
   readonly estimatedSampledBytes: number;
 }
 
+export interface Issue745FirefoxScenarioEnvelope {
+  readonly startMs: number;
+  readonly endMs: number;
+  readonly durationMs: number;
+  readonly sourceProcess: string;
+  readonly sourceThread: string;
+  readonly sourcePid: number | null;
+  readonly sourceTid: number | null;
+}
+
+/** The allocation totals are meaningful only within one admitted scope. */
+export type Issue745FirefoxAllocationScope =
+  | {
+      readonly kind: 'full-scenario';
+      readonly envelope: Issue745FirefoxScenarioEnvelope;
+    }
+  | {
+      readonly kind: 'measured-windows-only';
+      readonly expectedRepetitionCount: number;
+      readonly reason: string;
+    };
+
 export interface Issue745FirefoxAllocationAnalysis {
   readonly status: 'admitted' | 'rejected';
   readonly problems: readonly string[];
-  readonly scenarioEnvelope: {
-    readonly startMs: number;
-    readonly endMs: number;
-    readonly durationMs: number;
-    readonly sourceProcess: string;
-    readonly sourceThread: string;
-    readonly sourcePid: number | null;
-    readonly sourceTid: number | null;
-  } | null;
-  readonly measuredWindowStatus: 'admitted' | 'rejected' | 'not-applicable';
+  readonly scope: Issue745FirefoxAllocationScope;
+  readonly measuredWindowStatus: 'admitted' | 'rejected';
   readonly measuredWindowProblems: readonly string[];
   readonly measuredWindows: readonly {
     readonly sampleName: string;
@@ -79,15 +93,20 @@ export interface Issue745FirefoxAllocationAnalysis {
     readonly estimatedSampledBytes: number;
   }[];
   readonly allocationRecordsInProfile: number;
-  readonly allocationRecordsInScenario: number;
+  /** Null unless both full-scenario boundary marks are uniquely admitted. */
+  readonly allocationRecordsInScenario: number | null;
+  readonly allocationRecordsInSelectedScope: number;
   readonly allocationRecordsInMeasuredWindows: number | null;
   readonly allocationRecordsInScenarioOutsideMeasuredWindows: number | null;
-  readonly allocationRecordsBeforeScenario: number;
-  readonly allocationRecordsAfterScenario: number;
+  readonly allocationRecordsBeforeScenario: number | null;
+  readonly allocationRecordsAfterScenario: number | null;
   readonly estimatedSampledBytesInProfile: number;
-  readonly estimatedSampledBytesInScenario: number;
+  /** Null unless both full-scenario boundary marks are uniquely admitted. */
+  readonly estimatedSampledBytesInScenario: number | null;
+  readonly estimatedSampledBytesInSelectedScope: number;
   readonly estimatedSampledBytesInMeasuredWindows: number | null;
   readonly estimatedSampledBytesInScenarioOutsideMeasuredWindows: number | null;
+  /** Classification and stack rankings are scoped to the selected allocation scope. */
   readonly nursery: {
     readonly allocationRecords: number;
     readonly estimatedSampledBytes: number;
@@ -153,6 +172,7 @@ export interface Issue745FirefoxCaptureAttestation {
   readonly browser: 'firefox';
   readonly browserVersion: string;
   readonly scenario: 'tree-expand-collapse';
+  readonly expectedRepetitionCount: number;
   readonly generatedAt: string;
   readonly appOrigin: string;
   readonly apiRequestCount: number;
@@ -508,14 +528,18 @@ function readAllocationEvents(
   return { events, recordCount };
 }
 
+type ScenarioEnvelopeDecode =
+  | { readonly kind: 'admitted'; readonly envelope: Issue745FirefoxScenarioEnvelope }
+  | { readonly kind: 'rejected'; readonly reason: string };
+
+type MeasuredWindowDecode =
+  | { readonly kind: 'admitted'; readonly windows: readonly GeckoWorkloadWindow[] }
+  | { readonly kind: 'rejected'; readonly reasons: readonly string[] };
+
 function findScenarioEnvelope(
   profile: GeckoProfileAnalysis,
   scenario: 'tree-expand-collapse',
-): {
-  readonly startMs: number;
-  readonly endMs: number;
-  readonly sourceThread: GeckoThreadAnalysis;
-} {
+): ScenarioEnvelopeDecode {
   const startName = 'scenario:' + scenario + ':start';
   const endName = 'scenario:' + scenario + ':end';
   const candidates: Array<{
@@ -533,17 +557,30 @@ function findScenarioEnvelope(
     if (starts.length > 0 || ends.length > 0) candidates.push({ thread, starts, ends });
   }
   if (candidates.length !== 1) {
-    throw new TypeError(
-      'Expected one source thread for the scenario envelope ' + startName + '/' + endName +
-      '; found ' + candidates.length + '.',
-    );
+    return {
+      kind: 'rejected',
+      reason:
+        'Expected exactly one source thread for the scenario envelope ' +
+        startName + '/' + endName + '; found ' + candidates.length + '.',
+    };
   }
   const candidate = candidates[0];
-  if (candidate === undefined || candidate.starts.length !== 1 || candidate.ends.length !== 1) {
-    throw new TypeError('The scenario envelope must contain exactly one start and one end User Timing mark.');
+  if (candidate === undefined) {
+    return { kind: 'rejected', reason: 'Scenario envelope source-thread selection was empty.' };
+  }
+  if (candidate.starts.length !== 1 || candidate.ends.length !== 1) {
+    return {
+      kind: 'rejected',
+      reason:
+        'Scenario envelope requires exactly one start and one end mark; found ' +
+        candidate.starts.length + ' start(s) and ' + candidate.ends.length + ' end(s).',
+    };
   }
   if (candidate.thread.profileOffsetMs === null) {
-    throw new TypeError('The scenario User Timing source thread has no root-profile clock alignment.');
+    return {
+      kind: 'rejected',
+      reason: 'The scenario User Timing source thread has no root-profile clock alignment.',
+    };
   }
   const startMs = candidate.starts[0];
   const endMs = candidate.ends[0];
@@ -551,13 +588,87 @@ function findScenarioEnvelope(
     startMs === undefined || endMs === undefined ||
     !Number.isFinite(startMs) || !Number.isFinite(endMs) || endMs <= startMs
   ) {
-    throw new TypeError('The scenario envelope is not a positive finite interval.');
+    return { kind: 'rejected', reason: 'The scenario envelope is not a positive finite interval.' };
   }
   return {
-    startMs: startMs + candidate.thread.profileOffsetMs,
-    endMs: endMs + candidate.thread.profileOffsetMs,
-    sourceThread: candidate.thread,
+    kind: 'admitted',
+    envelope: {
+      startMs: startMs + candidate.thread.profileOffsetMs,
+      endMs: endMs + candidate.thread.profileOffsetMs,
+      durationMs: endMs - startMs,
+      sourceProcess: candidate.thread.processName ?? '(unknown process)',
+      sourceThread: candidate.thread.threadName,
+      sourcePid: candidate.thread.pid,
+      sourceTid: candidate.thread.tid,
+    },
   };
+}
+
+function validateMeasuredWindows(
+  profile: GeckoProfileAnalysis,
+  expectedRepetitionCount: number,
+  envelope: Issue745FirefoxScenarioEnvelope | null,
+): MeasuredWindowDecode {
+  if (profile.workloadScopeStatus !== 'admitted') {
+    return {
+      kind: 'rejected',
+      reasons: profile.workloadScopeProblems.length > 0
+        ? profile.workloadScopeProblems
+        : ['The Gecko decoder did not admit measured repetition windows.'],
+    };
+  }
+  const windows = profile.workloadWindows
+    .filter(window => window.scenario === 'tree-expand-collapse')
+    .slice()
+    .sort((left, right) => left.startMs - right.startMs);
+  const reasons: string[] = [];
+  if (windows.length !== expectedRepetitionCount) {
+    reasons.push(
+      'Expected ' + expectedRepetitionCount + ' measured repetition windows from the attested scenario summary; found ' +
+      windows.length + '.',
+    );
+  }
+  const sourceIdentities = new Set(windows.map(window => JSON.stringify([
+    window.sourceProcessName,
+    window.sourceThreadName,
+    window.sourcePid,
+    window.sourceTid,
+  ])));
+  if (sourceIdentities.size > 1) {
+    reasons.push('Measured repetition windows do not share one source process/thread identity.');
+  }
+  let previousEnd = Number.NEGATIVE_INFINITY;
+  for (let index = 0; index < windows.length; index += 1) {
+    const window = windows[index];
+    if (window === undefined) continue;
+    const expectedName = 'sample-' + (index + 1);
+    if (window.sampleName !== expectedName) {
+      reasons.push(
+        'Measured repetition window ' + index + ' must be ' + expectedName +
+        '; found ' + window.sampleName + '.',
+      );
+    }
+    if (
+      !Number.isFinite(window.startMs) ||
+      !Number.isFinite(window.endMs) ||
+      window.endMs <= window.startMs
+    ) {
+      reasons.push(window.sampleName + ' has a non-positive or malformed root-relative interval.');
+    }
+    if (window.startMs < previousEnd) {
+      reasons.push(window.sampleName + ' overlaps the preceding measured window.');
+    }
+    previousEnd = Math.max(previousEnd, window.endMs);
+    if (envelope !== null && (
+      window.startMs < envelope.startMs ||
+      window.endMs > envelope.endMs
+    )) {
+      reasons.push(window.sampleName + ' lies outside the full scenario envelope.');
+    }
+  }
+  return reasons.length > 0
+    ? { kind: 'rejected', reasons: [...new Set(reasons)] }
+    : { kind: 'admitted', windows };
 }
 
 function newThreadAggregate(event: AllocationEvent) {
@@ -573,6 +684,7 @@ function newThreadAggregate(event: AllocationEvent) {
 
 export function analyzeIssue745GeckoAllocations(
   value: unknown,
+  expectedRepetitionCount: number,
   topN = 20,
   profileSource = '<local Issue #745 Gecko profile>',
 ): {
@@ -582,6 +694,9 @@ export function analyzeIssue745GeckoAllocations(
   if (!Number.isSafeInteger(topN) || topN < 1) {
     throw new RangeError('topN must be a positive safe integer.');
   }
+  if (!Number.isSafeInteger(expectedRepetitionCount) || expectedRepetitionCount < 1) {
+    throw new RangeError('expectedRepetitionCount must be a positive safe integer.');
+  }
   if (!isRecord(value)) {
     throw new TypeError('Issue #745 Gecko profile must be a top-level object.');
   }
@@ -589,7 +704,31 @@ export function analyzeIssue745GeckoAllocations(
   if (meta === null) throw new TypeError('Issue #745 Gecko profile is missing meta.');
   const rootStartTimeMs = finiteNumber(meta.startTime, 'Gecko profile meta.startTime');
   const gecko = analyzeGeckoProfile(value, topN, profileSource, 'tree-expand-collapse');
-  const envelope = findScenarioEnvelope(gecko, 'tree-expand-collapse');
+  const envelopeDecode = findScenarioEnvelope(gecko, 'tree-expand-collapse');
+  const envelope = envelopeDecode.kind === 'admitted' ? envelopeDecode.envelope : null;
+  const measuredDecode = validateMeasuredWindows(gecko, expectedRepetitionCount, envelope);
+  const measuredWindowStatus = measuredDecode.kind === 'admitted' ? 'admitted' : 'rejected';
+  const measuredWindowProblems = measuredDecode.kind === 'rejected' ? measuredDecode.reasons : [];
+  const measuredWindows = measuredDecode.kind === 'admitted' ? measuredDecode.windows : [];
+  let scope: Issue745FirefoxAllocationScope;
+  if (envelope !== null) {
+    scope = { kind: 'full-scenario', envelope };
+  } else if (measuredDecode.kind === 'admitted') {
+    scope = {
+      kind: 'measured-windows-only',
+      expectedRepetitionCount,
+      reason: envelopeDecode.kind === 'rejected'
+        ? envelopeDecode.reason
+        : 'The full scenario envelope was not uniquely admitted.',
+    };
+  } else {
+    throw new TypeError(
+      'No valid allocation scope: ' +
+      (envelopeDecode.kind === 'rejected' ? envelopeDecode.reason : 'full scenario envelope unavailable') +
+      '; measured-window admission failed: ' + measuredWindowProblems.join('; '),
+    );
+  }
+
   const containers = collectContainers(value, rootStartTimeMs);
   const allEvents: AllocationEvent[] = [];
   let declaredRecords = 0;
@@ -603,31 +742,6 @@ export function analyzeIssue745GeckoAllocations(
   }
   if (allEvents.length === 0) {
     throw new TypeError('No JS allocation markers were found although jsallocations was enabled for this capture.');
-  }
-
-  const measuredWindows = gecko.workloadScopeStatus === 'admitted'
-    ? gecko.workloadWindows.filter(window => window.scenario === 'tree-expand-collapse')
-    : [];
-  const measuredWindowProblems: string[] = [];
-  let measuredWindowStatus: Issue745FirefoxAllocationAnalysis['measuredWindowStatus'] =
-    gecko.workloadScopeStatus;
-  if (measuredWindowStatus === 'admitted') {
-    const sorted = [...measuredWindows].sort((left, right) => left.startMs - right.startMs);
-    let previousEnd = envelope.startMs;
-    for (const window of sorted) {
-      if (window.startMs < envelope.startMs || window.endMs > envelope.endMs) {
-        measuredWindowProblems.push(window.sampleName + ' lies outside the scenario envelope.');
-      }
-      if (window.startMs < previousEnd) {
-        measuredWindowProblems.push(window.sampleName + ' overlaps the preceding measured window.');
-      }
-      previousEnd = Math.max(previousEnd, window.endMs);
-    }
-    if (measuredWindowProblems.length > 0) measuredWindowStatus = 'rejected';
-    if (sorted.length === 0) {
-      measuredWindowStatus = 'rejected';
-      measuredWindowProblems.push('The Gecko profile reported an admitted scope without measured sample windows.');
-    }
   }
 
   const byClass = new Map<string, Aggregate>();
@@ -647,6 +761,8 @@ export function analyzeIssue745GeckoAllocations(
   const bySample = new Map<string, { allocationCount: number; estimatedSampledBytes: number }>();
   let allocationRecordsInScenario = 0;
   let estimatedSampledBytesInScenario = 0;
+  let allocationRecordsInSelectedScope = 0;
+  let estimatedSampledBytesInSelectedScope = 0;
   let allocationRecordsInMeasuredWindows = 0;
   let estimatedSampledBytesInMeasuredWindows = 0;
   let nurseryRecords = 0;
@@ -659,19 +775,65 @@ export function analyzeIssue745GeckoAllocations(
 
   for (const event of allEvents) {
     bytesInProfile = checkedAdd(bytesInProfile, event.sizeBytes, 'Profile JS allocation byte weight');
-    if (event.timestampMs < envelope.startMs) {
-      beforeScenario += 1;
-      continue;
+    if (envelope !== null) {
+      if (event.timestampMs < envelope.startMs) {
+        beforeScenario += 1;
+        continue;
+      }
+      if (event.timestampMs >= envelope.endMs) {
+        afterScenario += 1;
+        continue;
+      }
+      allocationRecordsInScenario += 1;
+      estimatedSampledBytesInScenario = checkedAdd(
+        estimatedSampledBytesInScenario,
+        event.sizeBytes,
+        'Scenario JS allocation byte weight',
+      );
     }
-    if (event.timestampMs >= envelope.endMs) {
-      afterScenario += 1;
-      continue;
+
+    const matchingWindows = measuredWindowStatus === 'admitted'
+      ? measuredWindows.filter(window =>
+          event.timestampMs >= window.startMs && event.timestampMs < window.endMs,
+        )
+      : [];
+    if (matchingWindows.length > 1) {
+      throw new TypeError('A JS allocation record falls inside overlapping measured windows.');
     }
-    allocationRecordsInScenario += 1;
-    estimatedSampledBytesInScenario = checkedAdd(
-      estimatedSampledBytesInScenario,
+    const matchedWindow = matchingWindows[0];
+    const inMeasuredWindow = matchedWindow !== undefined;
+    if (matchedWindow !== undefined) {
+      allocationRecordsInMeasuredWindows += 1;
+      estimatedSampledBytesInMeasuredWindows = checkedAdd(
+        estimatedSampledBytesInMeasuredWindows,
+        event.sizeBytes,
+        'Measured JS allocation byte weight',
+      );
+      const sampleAggregate = bySample.get(matchedWindow.sampleName) ?? {
+        allocationCount: 0,
+        estimatedSampledBytes: 0,
+      };
+      sampleAggregate.allocationCount += 1;
+      sampleAggregate.estimatedSampledBytes = checkedAdd(
+        sampleAggregate.estimatedSampledBytes,
+        event.sizeBytes,
+        'Measured sample allocation byte weight',
+      );
+      bySample.set(matchedWindow.sampleName, sampleAggregate);
+    }
+
+    const inSelectedScope = scope.kind === 'full-scenario'
+      ? envelope !== null &&
+        event.timestampMs >= envelope.startMs &&
+        event.timestampMs < envelope.endMs
+      : inMeasuredWindow;
+    if (!inSelectedScope) continue;
+
+    allocationRecordsInSelectedScope += 1;
+    estimatedSampledBytesInSelectedScope = checkedAdd(
+      estimatedSampledBytesInSelectedScope,
       event.sizeBytes,
-      'Scenario JS allocation byte weight',
+      'Selected-scope JS allocation byte weight',
     );
     if (event.inNursery) {
       nurseryRecords += 1;
@@ -707,76 +869,56 @@ export function analyzeIssue745GeckoAllocations(
     );
     byThread.set(threadKey, threadAggregate);
 
-    if (measuredWindowStatus === 'admitted') {
-      const matches = measuredWindows.filter(window =>
-        event.timestampMs >= window.startMs && event.timestampMs < window.endMs,
+    if (
+      scope.kind === 'full-scenario' &&
+      measuredWindowStatus === 'admitted' &&
+      !inMeasuredWindow
+    ) {
+      const scenarioOtherStack = byScenarioOtherStack.get(stackKey) ?? {
+        framesLeafToRoot: event.stack,
+        sampleCount: 0,
+        estimatedSampledBytes: 0,
+      };
+      scenarioOtherStack.sampleCount += 1;
+      scenarioOtherStack.estimatedSampledBytes = checkedAdd(
+        scenarioOtherStack.estimatedSampledBytes,
+        event.sizeBytes,
+        'Scenario non-measured allocation byte weight',
       );
-      if (matches.length > 1) {
-        throw new TypeError('A JS allocation record falls inside overlapping measured windows.');
-      }
-      const window = matches[0];
-      if (window !== undefined) {
-        allocationRecordsInMeasuredWindows += 1;
-        estimatedSampledBytesInMeasuredWindows = checkedAdd(
-          estimatedSampledBytesInMeasuredWindows,
-          event.sizeBytes,
-          'Measured JS allocation byte weight',
-        );
-        const sampleAggregate = bySample.get(window.sampleName) ?? {
-          allocationCount: 0,
-          estimatedSampledBytes: 0,
-        };
-        sampleAggregate.allocationCount += 1;
-        sampleAggregate.estimatedSampledBytes = checkedAdd(
-          sampleAggregate.estimatedSampledBytes,
-          event.sizeBytes,
-          'Measured sample allocation byte weight',
-        );
-        bySample.set(window.sampleName, sampleAggregate);
-      } else {
-        const scenarioOtherStack = byScenarioOtherStack.get(stackKey) ?? {
-          framesLeafToRoot: event.stack,
-          sampleCount: 0,
-          estimatedSampledBytes: 0,
-        };
-        scenarioOtherStack.sampleCount += 1;
-        scenarioOtherStack.estimatedSampledBytes = checkedAdd(
-          scenarioOtherStack.estimatedSampledBytes,
-          event.sizeBytes,
-          'Scenario non-measured allocation byte weight',
-        );
-        byScenarioOtherStack.set(stackKey, scenarioOtherStack);
-      }
+      byScenarioOtherStack.set(stackKey, scenarioOtherStack);
     }
   }
 
   const measuredAvailable = measuredWindowStatus === 'admitted';
   const perSample = measuredAvailable
-    ? measuredWindows
-        .slice()
-        .sort((left, right) => left.startMs - right.startMs)
-        .map(window => {
-          const aggregate = bySample.get(window.sampleName);
-          return {
-            sampleName: window.sampleName,
-            startMs: window.startMs,
-            endMs: window.endMs,
-            durationMs: window.endMs - window.startMs,
-            allocationCount: aggregate?.allocationCount ?? 0,
-            estimatedSampledBytes: aggregate?.estimatedSampledBytes ?? 0,
-          };
-        })
+    ? measuredWindows.map(window => {
+        const aggregate = bySample.get(window.sampleName);
+        return {
+          sampleName: window.sampleName,
+          startMs: window.startMs,
+          endMs: window.endMs,
+          durationMs: window.endMs - window.startMs,
+          allocationCount: aggregate?.allocationCount ?? 0,
+          estimatedSampledBytes: aggregate?.estimatedSampledBytes ?? 0,
+        };
+      })
     : [];
 
   const problems: string[] = [];
   if (declaredRecords === 0) problems.push('No JS allocation records were present.');
-  const status = problems.length === 0 ? 'admitted' : 'rejected';
+  if (problems.length > 0) {
+    throw new TypeError(problems.join(' '));
+  }
   const limitations = [
     'The JS allocation feature emits statistical byte weights. Summed values are estimated sampled allocation bytes, not exact totals of all JavaScript allocations.',
     'These records describe allocations and captured stacks; they do not record frees or object lifetimes and cannot identify which allocated objects remain alive.',
     'inNursery is the nursery classification at allocation time. It does not establish whether an object survived a nursery collection.',
-    'The scenario envelope includes fixture setup, warmups, measured repetitions, and scenario teardown. Per-sample allocation totals are emitted only when all Gecko User Timing sample windows are admitted.',
-    'The scenario-outside-measured-window remainder is not a single phase: it includes setup, warmup, and teardown allocations and is reported as an aggregate.',
+    scope.kind === 'full-scenario'
+      ? 'Allocation classes, types, stacks, and nursery classification cover the full scenario envelope, including fixture setup, warmups, measured repetitions, and scenario teardown.'
+      : 'The full scenario envelope is unavailable. Allocation classes, types, stacks, and nursery classification include only the attested, independently admitted measured repetition windows; setup, warmups, and teardown are not inferred or included.',
+    measuredAvailable
+      ? 'Per-repetition allocation totals are derived from all expected, independently admitted Gecko User Timing sample windows.'
+      : 'Per-repetition allocation totals are unavailable because the expected sample-window contract was not admitted.',
     'Allocation records from every profiled process are included when their process clock can be aligned to the root profile clock. Process and thread totals must remain distinct.',
     'about:memory retained-heap snapshots are reported separately; they are not derived from allocation sample weights.',
   ];
@@ -784,34 +926,30 @@ export function analyzeIssue745GeckoAllocations(
   return {
     gecko,
     allocations: {
-      status,
+      status: 'admitted',
       problems,
-      scenarioEnvelope: {
-        startMs: envelope.startMs,
-        endMs: envelope.endMs,
-        durationMs: envelope.endMs - envelope.startMs,
-        sourceProcess: envelope.sourceThread.processName ?? '(unknown process)',
-        sourceThread: envelope.sourceThread.threadName,
-        sourcePid: envelope.sourceThread.pid,
-        sourceTid: envelope.sourceThread.tid,
-      },
+      scope,
       measuredWindowStatus,
       measuredWindowProblems,
       measuredWindows: perSample,
       allocationRecordsInProfile: allEvents.length,
-      allocationRecordsInScenario,
+      allocationRecordsInScenario: envelope === null ? null : allocationRecordsInScenario,
+      allocationRecordsInSelectedScope,
       allocationRecordsInMeasuredWindows: measuredAvailable ? allocationRecordsInMeasuredWindows : null,
-      allocationRecordsInScenarioOutsideMeasuredWindows: measuredAvailable
-        ? allocationRecordsInScenario - allocationRecordsInMeasuredWindows
-        : null,
-      allocationRecordsBeforeScenario: beforeScenario,
-      allocationRecordsAfterScenario: afterScenario,
+      allocationRecordsInScenarioOutsideMeasuredWindows:
+        envelope !== null && measuredAvailable
+          ? allocationRecordsInScenario - allocationRecordsInMeasuredWindows
+          : null,
+      allocationRecordsBeforeScenario: envelope === null ? null : beforeScenario,
+      allocationRecordsAfterScenario: envelope === null ? null : afterScenario,
       estimatedSampledBytesInProfile: bytesInProfile,
-      estimatedSampledBytesInScenario,
+      estimatedSampledBytesInScenario: envelope === null ? null : estimatedSampledBytesInScenario,
+      estimatedSampledBytesInSelectedScope,
       estimatedSampledBytesInMeasuredWindows: measuredAvailable ? estimatedSampledBytesInMeasuredWindows : null,
-      estimatedSampledBytesInScenarioOutsideMeasuredWindows: measuredAvailable
-        ? estimatedSampledBytesInScenario - estimatedSampledBytesInMeasuredWindows
-        : null,
+      estimatedSampledBytesInScenarioOutsideMeasuredWindows:
+        envelope !== null && measuredAvailable
+          ? estimatedSampledBytesInScenario - estimatedSampledBytesInMeasuredWindows
+          : null,
       nursery: {
         allocationRecords: nurseryRecords,
         estimatedSampledBytes: nurseryBytes,
@@ -832,7 +970,7 @@ export function analyzeIssue745GeckoAllocations(
         )
         .slice(0, topN),
       topStacks: sortedStackBreakdowns(byStack, topN),
-      topScenarioOtherStacks: measuredAvailable
+      topScenarioOtherStacks: scope.kind === 'full-scenario' && measuredAvailable
         ? sortedStackBreakdowns(byScenarioOtherStack, topN)
         : [],
       limitations,
@@ -1175,6 +1313,17 @@ export function validateIssue745FirefoxCaptureAttestation(
   ) {
     throw new TypeError('Memory sidecar does not declare the scenario User Timing allocation window.');
   }
+  const scenarioSummary = isRecord(auditValue.scenarioSummary) ? auditValue.scenarioSummary : null;
+  if (scenarioSummary === null || scenarioSummary.scenario !== 'tree-expand-collapse') {
+    throw new TypeError('Firefox isolation audit does not contain the tree-expand-collapse scenario summary.');
+  }
+  const expectedRepetitionCount = safeInteger(
+    scenarioSummary.repetitionCount,
+    'Firefox isolation scenarioSummary.repetitionCount',
+  );
+  if (expectedRepetitionCount < 1) {
+    throw new TypeError('Firefox isolation scenarioSummary.repetitionCount must be positive.');
+  }
   const browserVersion = requiredString(auditValue.browserVersion, 'Firefox browserVersion');
   const appOrigin = requiredString(auditValue.appOrigin, 'Firefox isolation appOrigin');
   const normalizedOrigin = new URL(appOrigin).origin;
@@ -1185,6 +1334,7 @@ export function validateIssue745FirefoxCaptureAttestation(
     browser: 'firefox',
     browserVersion,
     scenario: 'tree-expand-collapse',
+    expectedRepetitionCount,
     generatedAt: requiredString(auditValue.generatedAt, 'Firefox isolation generatedAt'),
     appOrigin,
     apiRequestCount: (auditValue.requests as readonly unknown[]).length,
@@ -1243,29 +1393,23 @@ export function summarizeIssue745FirefoxCapture(
   if (!isRecord(memoryValue) || !isRecord(auditValue)) {
     throw new TypeError('Issue #745 sidecars must be JSON objects.');
   }
-  const allocationResult = analyzeIssue745GeckoAllocations(profileValue, topN);
-  const appOrigin = requiredString(auditValue.appOrigin, 'Firefox isolation appOrigin');
-  const retainedMemory = analyzeIssue745FirefoxMemory(memoryValue, appOrigin, topN);
+  const memoryAllocation = isRecord(memoryValue.allocation) ? memoryValue.allocation : {};
+  const auditProfile = isRecord(auditValue.profile) ? auditValue.profile : {};
+  const auditMemory = isRecord(auditValue.memoryProfile) ? auditValue.memoryProfile : {};
   const attestation = validateIssue745FirefoxCaptureAttestation(
     memoryValue,
     auditValue,
-    requiredString(
-      (isRecord(memoryValue.allocation) ? memoryValue.allocation : {}).profilePath,
-      'Memory sidecar allocation.profilePath',
-    ),
-    requiredString(
-      (isRecord(auditValue.memoryProfile) ? auditValue.memoryProfile : {}).path,
-      'Isolation audit memoryProfile.path',
-    ),
-    safeInteger(
-      (isRecord(auditValue.profile) ? auditValue.profile : {}).bytes,
-      'Isolation audit profile.bytes',
-    ),
-    safeInteger(
-      (isRecord(auditValue.memoryProfile) ? auditValue.memoryProfile : {}).bytes,
-      'Isolation audit memoryProfile.bytes',
-    ),
+    requiredString(memoryAllocation.profilePath, 'Memory sidecar allocation.profilePath'),
+    requiredString(auditMemory.path, 'Isolation audit memoryProfile.path'),
+    safeInteger(auditProfile.bytes, 'Isolation audit profile.bytes'),
+    safeInteger(auditMemory.bytes, 'Isolation audit memoryProfile.bytes'),
   );
+  const allocationResult = analyzeIssue745GeckoAllocations(
+    profileValue,
+    attestation.expectedRepetitionCount,
+    topN,
+  );
+  const retainedMemory = analyzeIssue745FirefoxMemory(memoryValue, attestation.appOrigin, topN);
   const gecko = allocationResult.gecko;
   return {
     attestation,

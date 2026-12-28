@@ -149,14 +149,22 @@ the connected same-process loopback WebDriver BiDi memory reporter. Sidecar path
 and byte lengths must agree with the discovered local files. The analyzer records
 all three inputs' SHA-256 hashes but does not embed their contents.
 
-Allocation weights are selected by the Gecko
-`scenario:tree-expand-collapse:start/end` User Timing envelope. Per-repetition
-allocation counts and byte weights are emitted only when the existing Gecko
-parser admits the five complete `sample-N:start/end` windows and their clock
-alignment. Setup, warmups and teardown remain separate from the timed samples.
-A malformed allocation record, unknown process clock, absent JS allocation data,
-or failed workload-window contract rejects the relevant analysis rather than
-silently treating missing values as zero.
+Allocation weights use a typed scope. The preferred scope is the full Gecko
+`scenario:tree-expand-collapse:start/end` User Timing envelope, admitted only
+when exactly one start and one end mark occur on one clock-aligned source
+thread. If that envelope is missing or ambiguous, the analyzer may instead
+admit a measured-windows-only scope, but only when every expected
+`sample-N:start/end` window is independently admitted, non-overlapping,
+clock-aligned, sourced from one thread, and the window count matches
+`scenarioSummary.repetitionCount` in the isolation audit.
+
+In measured-windows-only mode, allocation classes, types, stacks, nursery
+classification, and totals cover only those measured repetitions. Full-scenario
+totals and before/after/setup/warmup/teardown remainders are explicitly
+unavailable (JSON `null`), not zero and not inferred. The report labels the
+selected scope. An incomplete or malformed measured-window set still rejects
+allocation analysis. A malformed allocation record, unknown process clock,
+or absent JS allocation data is never silently treated as zero.
 
 The allocation weights are Gecko's statistical byte weights, not an exact count
 of every byte allocated. The records do not contain object frees or object

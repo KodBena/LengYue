@@ -10,6 +10,7 @@ import { describe, expect, it } from 'vitest';
 import {
   analyzeIssue745FirefoxMemory,
   analyzeIssue745GeckoAllocations,
+  validateIssue745FirefoxCaptureAttestation,
 } from '../../../scripts/issue-745-firefox-analysis';
 
 const APP_ORIGIN = 'http://localhost:5173';
@@ -52,19 +53,61 @@ function marker(nameIndex: number, time: number, data: unknown) {
   return [nameIndex, time, null, 0, 0, data];
 }
 
-function geckoProfile(allocationSizes = [8, 64, 128, 32, 256]) {
+interface GeckoProfileOptions {
+  readonly scenarioStart?: boolean;
+  readonly scenarioEnd?: boolean;
+  readonly duplicateScenarioStart?: boolean;
+  readonly duplicateScenarioEnd?: boolean;
+  readonly measuredRepetitions?: number;
+}
+
+function geckoProfile(
+  allocationSizes = [8, 64, 128, 32, 256],
+  options: GeckoProfileOptions = {},
+) {
   const strings = ['UserTiming', 'JS allocation', 'TreeNodeFactory'];
-  const markerRows = [
-    marker(0, 2, userTiming('scenario:tree-expand-collapse:start')),
-    marker(1, 1, allocation(allocationSizes[0] ?? 8, false)),
-    marker(0, 5, userTiming('scenario:tree-expand-collapse:sample-1:start')),
-    marker(1, 6, allocation(allocationSizes[1] ?? 64, true)),
-    marker(1, 8, allocation(allocationSizes[2] ?? 128, false)),
-    marker(0, 10, userTiming('scenario:tree-expand-collapse:sample-1:end')),
-    marker(1, 12, allocation(allocationSizes[3] ?? 32, true)),
-    marker(0, 15, userTiming('scenario:tree-expand-collapse:end')),
-    marker(1, 18, allocation(allocationSizes[4] ?? 256, false)),
-  ];
+  const markerRows: unknown[][] = [];
+  const measuredRepetitions = options.measuredRepetitions ?? 1;
+  if (!Number.isSafeInteger(measuredRepetitions) || measuredRepetitions < 1) {
+    throw new RangeError('measuredRepetitions must be positive.');
+  }
+  if (options.scenarioStart !== false) {
+    markerRows.push(marker(0, 2, userTiming('scenario:tree-expand-collapse:start')));
+  }
+  if (options.duplicateScenarioStart === true) {
+    markerRows.push(marker(0, 3, userTiming('scenario:tree-expand-collapse:start')));
+  }
+  markerRows.push(marker(1, 1, allocation(allocationSizes[0] ?? 8, false)));
+
+  let lastSampleEnd = 10;
+  for (let index = 0; index < measuredRepetitions; index += 1) {
+    const start = 5 + index * 6;
+    const sampleName = 'sample-' + (index + 1);
+    markerRows.push(marker(0, start, userTiming('scenario:tree-expand-collapse:' + sampleName + ':start')));
+    markerRows.push(marker(1, start + 1, allocation(allocationSizes[1] ?? 64, true)));
+    markerRows.push(marker(1, start + 3, allocation(allocationSizes[2] ?? 128, false)));
+    markerRows.push(marker(0, start + 5, userTiming('scenario:tree-expand-collapse:' + sampleName + ':end')));
+    lastSampleEnd = start + 5;
+  }
+
+  markerRows.push(marker(1, lastSampleEnd + 2, allocation(allocationSizes[3] ?? 32, true)));
+  if (options.scenarioEnd !== false) {
+    markerRows.push(marker(
+      0,
+      lastSampleEnd + 5,
+      userTiming('scenario:tree-expand-collapse:end'),
+    ));
+  }
+  if (options.duplicateScenarioEnd === true) {
+    markerRows.push(marker(
+      0,
+      lastSampleEnd + 6,
+      userTiming('scenario:tree-expand-collapse:end'),
+    ));
+  }
+  markerRows.push(marker(1, lastSampleEnd + 8, allocation(allocationSizes[4] ?? 256, false)));
+  markerRows.sort((left, right) => Number(left[1]) - Number(right[1]));
+
   return {
     meta: {
       version: 20,
@@ -82,7 +125,7 @@ function geckoProfile(allocationSizes = [8, 64, 128, 32, 256]) {
       tid: 9,
       samples: {
         schema: { stack: 0, time: 1 },
-        data: [[null, 0], [null, 20]],
+        data: [[null, 0], [null, 100]],
       },
       markers: {
         schema: { name: 0, startTime: 1, endTime: 2, phase: 3, category: 4, data: 5 },
@@ -123,17 +166,21 @@ function memorySnapshot(
 
 describe('Issue #745 Gecko JS allocation analysis', () => {
   it('scopes byte-weighted allocation records to the scenario and measured repetition', () => {
-    const result = analyzeIssue745GeckoAllocations(geckoProfile());
+    const result = analyzeIssue745GeckoAllocations(geckoProfile(), 1);
     expect(result.allocations.status).toBe('admitted');
-    expect(result.allocations.scenarioEnvelope).toMatchObject({
-      startMs: 2,
-      endMs: 15,
-      durationMs: 13,
-      sourceProcess: 'Web Content',
-      sourceThread: 'GeckoMain',
+    expect(result.allocations.scope).toMatchObject({
+      kind: 'full-scenario',
+      envelope: {
+        startMs: 2,
+        endMs: 15,
+        durationMs: 13,
+        sourceProcess: 'Web Content',
+        sourceThread: 'GeckoMain',
+      },
     });
     expect(result.allocations.allocationRecordsInProfile).toBe(5);
     expect(result.allocations.allocationRecordsInScenario).toBe(3);
+    expect(result.allocations.allocationRecordsInSelectedScope).toBe(3);
     expect(result.allocations.allocationRecordsInMeasuredWindows).toBe(2);
     expect(result.allocations.allocationRecordsInScenarioOutsideMeasuredWindows).toBe(1);
     expect(result.allocations.allocationRecordsBeforeScenario).toBe(1);
@@ -165,9 +212,177 @@ describe('Issue #745 Gecko JS allocation analysis', () => {
     }]);
   });
 
+  it.each([
+    {
+      label: 'missing start',
+      options: { scenarioStart: false },
+      reason: 'found 0 start(s) and 1 end(s)',
+    },
+    {
+      label: 'missing end',
+      options: { scenarioEnd: false },
+      reason: 'found 1 start(s) and 0 end(s)',
+    },
+    {
+      label: 'duplicate start',
+      options: { duplicateScenarioStart: true },
+      reason: 'found 2 start(s) and 1 end(s)',
+    },
+    {
+      label: 'duplicate end',
+      options: { duplicateScenarioEnd: true },
+      reason: 'found 1 start(s) and 2 end(s)',
+    },
+  ])('uses measured windows only when the scenario envelope has $label', ({ options, reason }) => {
+    const result = analyzeIssue745GeckoAllocations(
+      geckoProfile([8, 64, 128, 32, 256], { ...options, measuredRepetitions: 5 }),
+      5,
+    );
+    expect(result.allocations.scope).toMatchObject({
+      kind: 'measured-windows-only',
+      expectedRepetitionCount: 5,
+    });
+    expect(result.allocations.scope.kind === 'measured-windows-only'
+      ? result.allocations.scope.reason
+      : '').toContain(reason);
+    expect(result.allocations.measuredWindowStatus).toBe('admitted');
+    expect(result.allocations.measuredWindows).toHaveLength(5);
+    expect(result.allocations.allocationRecordsInScenario).toBeNull();
+    expect(result.allocations.estimatedSampledBytesInScenario).toBeNull();
+    expect(result.allocations.allocationRecordsBeforeScenario).toBeNull();
+    expect(result.allocations.allocationRecordsAfterScenario).toBeNull();
+    expect(result.allocations.allocationRecordsInScenarioOutsideMeasuredWindows).toBeNull();
+    expect(result.allocations.allocationRecordsInMeasuredWindows).toBe(10);
+    expect(result.allocations.allocationRecordsInSelectedScope).toBe(10);
+    expect(result.allocations.estimatedSampledBytesInSelectedScope).toBe(960);
+    expect(result.allocations.byClass[0]).toMatchObject({
+      name: 'TreeNode',
+      sampleCount: 10,
+      estimatedSampledBytes: 960,
+    });
+    expect(result.allocations.nursery).toEqual({
+      allocationRecords: 5,
+      estimatedSampledBytes: 320,
+    });
+    expect(result.allocations.nonNursery).toEqual({
+      allocationRecords: 5,
+      estimatedSampledBytes: 640,
+    });
+  });
+
+  it('does not fall back when the attested repetition set is incomplete', () => {
+    expect(() => analyzeIssue745GeckoAllocations(
+      geckoProfile([8, 64, 128, 32, 256], {
+        scenarioStart: false,
+        measuredRepetitions: 4,
+      }),
+      5,
+    )).toThrow('Expected 5 measured repetition windows from the attested scenario summary; found 4');
+  });
+
   it('rejects malformed or negative allocation weights instead of silently omitting records', () => {
-    expect(() => analyzeIssue745GeckoAllocations(geckoProfile([8, -1, 128, 32, 256])))
+    expect(() => analyzeIssue745GeckoAllocations(geckoProfile([8, -1, 128, 32, 256]), 1))
       .toThrow('JS allocation size must not be negative');
+  });
+});
+
+const PROFILE_PATH = '/local/capture.profile.json';
+const MEMORY_PATH = '/local/capture.memory.json';
+
+function memorySidecar() {
+  return {
+    schemaVersion: 1,
+    benchmark: 'issue-745-allocation-retention',
+    browser: 'firefox',
+    scenario: 'tree-expand-collapse',
+    privilegedPageAccess: {
+      environmentVariable: 'MOZ_REMOTE_ALLOW_SYSTEM_ACCESS',
+      enabled: true,
+      protocol: 'webdriver-bidi-remote-agent',
+      bindAddress: '127.0.0.1',
+      sessionConnected: true,
+    },
+    allocation: {
+      kind: 'gecko-js-allocation-samples',
+      feature: 'default,jsallocations',
+      samplingWeightUnit: 'bytes',
+      profilePath: PROFILE_PATH,
+    },
+    scope: {
+      kind: 'scenario-run',
+      allocationProfileWindow: [
+        'scenario:tree-expand-collapse:start',
+        'scenario:tree-expand-collapse:end',
+      ],
+    },
+  };
+}
+
+function isolationAudit(repetitionCount: number) {
+  return {
+    schemaVersion: 6,
+    benchmark: 'issue-734-browser-isolation',
+    browser: 'firefox',
+    scenario: 'tree-expand-collapse',
+    valid: true,
+    scenarioCompleted: true,
+    scenarioSummaryAvailable: true,
+    scenarioSummary: {
+      scenario: 'tree-expand-collapse',
+      repetitionCount,
+    },
+    auditInstalled: true,
+    persistentStorageClearedBeforeBootstrap: true,
+    syntheticIdentity: 'local_user (in-memory API stub only)',
+    realBackendRequests: 0,
+    failure: null,
+    isolationFailure: null,
+    scenarioFailure: null,
+    requests: [],
+    externalReadsRefused: [],
+    webSockets: [],
+    profile: {
+      exists: true,
+      jsonObjectParsed: true,
+      writtenAtBrowserShutdown: true,
+      path: PROFILE_PATH,
+      bytes: 1234,
+    },
+    memoryProfile: {
+      enabled: true,
+      written: true,
+      remoteAgentConnected: true,
+      path: MEMORY_PATH,
+      bytes: 5678,
+    },
+    browserVersion: '162.0.1',
+    appOrigin: APP_ORIGIN,
+    generatedAt: '2026-12-28T14:00:00.000Z',
+  };
+}
+
+describe('Issue #745 Firefox capture attestation', () => {
+  it('takes the expected measured repetition count from the admitted scenario summary', () => {
+    const result = validateIssue745FirefoxCaptureAttestation(
+      memorySidecar(),
+      isolationAudit(5),
+      PROFILE_PATH,
+      MEMORY_PATH,
+      1234,
+      5678,
+    );
+    expect(result.expectedRepetitionCount).toBe(5);
+  });
+
+  it('rejects a missing or non-positive attested repetition count', () => {
+    expect(() => validateIssue745FirefoxCaptureAttestation(
+      memorySidecar(),
+      isolationAudit(0),
+      PROFILE_PATH,
+      MEMORY_PATH,
+      1234,
+      5678,
+    )).toThrow('scenarioSummary.repetitionCount must be positive');
   });
 });
 
