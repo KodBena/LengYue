@@ -671,8 +671,8 @@ function buildNativeWorkloadAttribution(captures) {
                 processName: thread.processName ?? thread.processType ?? 'process',
                 threadName: thread.threadName, pid: thread.pid ?? null, tid: thread.tid ?? null,
                 sampleCount: item.sampleCount, estimatedSampledMs: item.estimatedSampledMs,
-                topSelfFrames: item.topSelfFrames, categorySamples: item.categorySamples,
-                gcMarkerCounts: item.gcMarkerCounts,
+                topSelfFrames: item.topSelfFrames, topCallStacks: item.topCallStacks,
+                categorySamples: item.categorySamples, gcMarkerCounts: item.gcMarkerCounts,
               }));
           }),
         })),
@@ -689,7 +689,8 @@ function buildNativeWorkloadAttribution(captures) {
             return profile.workloadWindows.filter(item => isJsonRecord(item) && isJsonRecord(item.window) &&
               item.window.sampleName === window.sampleName).map(item => ({
                 pid: profile.pid ?? null, tid: profile.tid ?? null, profileId: profile.profileId,
-                sampleCount: item.sampleCount, sampledDurationMs: item.sampledDurationMs, topFunctions: item.topFunctions,
+                sampleCount: item.sampleCount, sampledDurationMs: item.sampledDurationMs,
+                topFunctions: item.topFunctions, topCallStacks: item.topCallStacks,
               }));
           });
           const gc = gcWindows.find(item => isJsonRecord(item) && isJsonRecord(item.window) &&
@@ -1022,6 +1023,15 @@ function buildMarkdown(report) {
             lines.push('  - self ' + String(frame.location) + ': n=' + String(frame.samples) +
               ', sample-interval estimate=' + String(frame.estimatedSampledMs ?? 'unavailable') + ' ms.');
           }
+          if (thread.processName === 'Web Content' && thread.threadName === 'GeckoMain') {
+            const stacks = Array.isArray(thread.topCallStacks) ? thread.topCallStacks : [];
+            for (const stack of stacks.slice(0, 8)) {
+              if (!isJsonRecord(stack) || !Array.isArray(stack.framesLeafToRoot)) continue;
+              lines.push('  - call stack leaf→root: n=' + String(stack.samples) +
+                ', sample-interval estimate=' + String(stack.estimatedSampledMs ?? 'unavailable') +
+                ' ms: ' + stack.framesLeafToRoot.map(String).join(' ← '));
+            }
+          }
           const categories = Array.isArray(thread.categorySamples) ? thread.categorySamples : [];
           for (const category of categories.filter(value => isJsonRecord(value) &&
             /\bgc\b|\bgc(?=[A-Z])|garbage.?collect|cycle.?collector/i.test(String(value.category)))) {
@@ -1051,6 +1061,27 @@ function buildMarkdown(report) {
             lines.push('  - self ' + String(fn.functionName) + ' (' + String(fn.url) +
               '): n=' + String(fn.sampleCount) + ', sample-weight estimate=' +
               String(fn.estimatedSelfMs ?? 'unavailable') + ' ms.');
+          }
+          const stacks = Array.isArray(profile.topCallStacks) ? profile.topCallStacks : [];
+          for (const stack of stacks.slice(0, 8)) {
+            if (!isJsonRecord(stack) || !Array.isArray(stack.framesLeafToRoot)) continue;
+            const frames = stack.framesLeafToRoot.map(value => {
+              if (!isJsonRecord(value)) return String(value);
+              const name = String(value.functionName ?? '(anonymous)');
+              const url = String(value.url ?? '');
+              const scriptId = String(value.scriptId ?? '?');
+              const line = typeof value.lineNumberZeroBased === 'number'
+                ? String(value.lineNumberZeroBased)
+                : '?';
+              const column = typeof value.columnNumberZeroBased === 'number'
+                ? String(value.columnNumberZeroBased)
+                : '?';
+              return name + ' @ ' + (url || '(native)') + ':' + line + ':' + column +
+                ' [scriptId=' + scriptId + ']';
+            });
+            lines.push('  - call stack leaf→root: n=' + String(stack.sampleCount) +
+              ', sample-weight estimate=' + String(stack.estimatedSampledMs ?? 'unavailable') +
+              ' ms: ' + frames.join(' ← '));
           }
         }
         const collectors = Array.isArray(item.gcCollectorEvents) ? item.gcCollectorEvents : [];
@@ -1374,7 +1405,9 @@ async function main() {
       'The fixed-cursor TreeWidget presentation milestone is independently decoded from timed-autorepeat equivalence, but its capture provenance still requires an admitted isolation sidecar. Visible line count means mainline node-circle centres inside the effective scrollport/page clipping rectangle; partial intersections and viewport geometry are retained separately.',
       'Host X11 framebuffer/output geometry and page viewport are separate workload-environment inputs. Browser Screen API dimensions and outer-window geometry remain per-capture presentation observations and are not tree workload equality keys.',
       'Chromium PipelineReporter measures browser pipeline latency-to-present, not isolated CPU or paint time.',
-      'Gecko function costs are statistical sampler estimates (sample count multiplied by the configured interval), not exact function execution durations.',
+      'Gecko function and call-stack costs are statistical sampler estimates (sample count multiplied by the configured interval), not exact function execution durations.',
+      'Gecko workload call stacks are retained leaf-to-root from the raw frame/stack tables; native frame addresses remain unsymbolicated unless the profile itself provides symbols.',
+      'V8 CPU call stacks retain the raw profile scriptId and zero-based line/column coordinates. The capture does not retain the exact served module or source map, so source-coordinate mapping to the checked-out source is not independently verified.',
       'Gecko GC-like marker names are candidates only; marker counts are not GC pause durations unless a separately validated duration field is available.',
       'Chromium LongTasks are not GC events. V8 CPU sample weights, Gecko stack samples, browser frame latency, and DOM/Vue measures are separate evidence surfaces.',
       'The pure Node fixed-command navigation baseline is not compared with browser timed-autorepeat. Node/browser structural comparison is limited to the graph and tree expansion witnesses.',
