@@ -791,7 +791,8 @@ function buildMarkdown(report) {
       ? 'Full campaign admissible: producer ledger, sidecars, SPA workloads, fixed-cursor presentation witnesses, native artifact parsing, workload-scoped tree attribution, ABBA blocks, and baseline evidence passed.'
       : 'Full profiler campaign NOT admissible: one or more required evidence surfaces remain incomplete.',
     `Independent SPA evidence: **${report.spaEvidenceAdmissible ? 'admitted' : 'not admitted'}** (${report.scenarioEvidenceAdmittedCount}/${report.captureCount} capture summaries admitted).`,
-    `Native profiler evidence: **${report.nativeProfilerEvidenceAdmissible ? 'admitted' : 'not admitted'}** (${report.nativeAnalysisAdmittedCount}/${report.captureCount} raw profiles/traces admitted).`,
+    `Native artifact parsing: **${report.nativeProfilerEvidenceAdmissible ? 'admitted' : 'not admitted'}** (${report.nativeAnalysisAdmittedCount}/${report.captureCount} raw profiles/traces parsed).`,
+    `Tree native workload attribution: **${report.nativeWorkloadAttributionAdmissible ? 'admitted' : 'not admitted'}** (${report.captures.filter(capture => capture.scenario === 'tree-expand-collapse' && capture.nativeWorkloadScopeStatus === 'admitted').length}/${report.captures.filter(capture => capture.scenario === 'tree-expand-collapse').length} tree captures scoped to their per-sample windows).`,
     `Fixed-cursor TreeWidget presentation evidence: **${report.presentationMilestoneEvidenceAdmissible ? 'admitted' : 'not admitted'}** (${report.captures.filter(capture => capture.scenario === 'keyboard-autorepeat' && capture.sidecarStatus === 'admitted' && capture.presentationMilestoneStatus === 'admitted').length}/${report.captures.filter(capture => capture.scenario === 'keyboard-autorepeat').length} keyboard captures admitted).`,
     '',
   );
