@@ -10,6 +10,7 @@ import { describe, expect, it } from 'vitest';
 import {
   acquireFirefoxRemoteAgentPort,
   connectFirefoxPrivilegedMemoryReporter,
+  createFirefoxRemoteAgentArguments,
   createFirefoxRemoteAgentEnvironment,
   type FirefoxBiDiSocketFactory,
 } from '../../../scripts/issue-745-firefox-bidi';
@@ -140,9 +141,24 @@ describe('Firefox Remote Agent environment boundary', () => {
   it('enables system access only for the memory-report mode', () => {
     const environment = createFirefoxRemoteAgentEnvironment(
       { PATH: '/usr/bin', MOZ_REMOTE_ALLOW_SYSTEM_ACCESS: '0' },
-      { kind: 'issue-745-memory-report' },
+      { kind: 'issue-745-memory-report', port: 45_321 },
     );
     expect(environment.MOZ_REMOTE_ALLOW_SYSTEM_ACCESS).toBe('1');
+  });
+
+  it('derives the Remote Agent argument only from its typed privileged mode', () => {
+    expect(createFirefoxRemoteAgentArguments({ kind: 'standard' })).toEqual([]);
+    expect(createFirefoxRemoteAgentArguments({
+      kind: 'issue-745-memory-report',
+      port: 45_321,
+    })).toEqual(['--remote-debugging-port=45321']);
+  });
+
+  it.each([0, -1, 65_536, 1.5])('refuses an invalid Remote Agent port: %s', port => {
+    expect(() => createFirefoxRemoteAgentArguments({
+      kind: 'issue-745-memory-report',
+      port,
+    })).toThrow('integer in [1, 65535]');
   });
 
   it('reserves an ephemeral loopback port', async () => {
