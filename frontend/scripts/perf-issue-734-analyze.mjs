@@ -961,6 +961,7 @@ async function main() {
     .map(capture => ({
       browser: capture.browser,
       scenario: capture.scenario,
+      capture: capture.sidecarPath.split(sep).at(-1) ?? capture.sidecarPath,
       summary: capture.scenarioSummary,
     }));
   const workloadComparisons = SCENARIOS.map(scenario =>

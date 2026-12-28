@@ -892,10 +892,30 @@ describe('Issue #734 workload comparability', () => {
       },
     });
     const mismatch = compareWorkloadSummaries([
-      { browser: 'chromium', scenario: 'tree-expand-collapse', summary },
-      { browser: 'firefox', scenario: 'tree-expand-collapse', summary: wrongLayout },
+      {
+        browser: 'chromium',
+        scenario: 'tree-expand-collapse',
+        capture: 'chromium-tree.json',
+        summary,
+      },
+      {
+        browser: 'firefox',
+        scenario: 'tree-expand-collapse',
+        capture: 'firefox-tree.profile.json',
+        summary: wrongLayout,
+      },
     ], 'tree-expand-collapse');
     expect(mismatch.comparable).toBe(false);
+    expect(mismatch.differences).toContainEqual({
+      browser: 'firefox',
+      capture: 'firefox-tree.profile.json',
+      referenceCapture: 'chromium-tree.json',
+      path: 'expandedWitness.layoutChecksum',
+      reference: { kind: 'present', value: 'expanded-layout' },
+      observed: { kind: 'present', value: 'different-layout' },
+    });
+    expect(mismatch.reasons.join(' ')).toContain('expandedWitness.layoutChecksum');
+    expect(mismatch.reasons.join(' ')).toContain('firefox-tree.profile.json');
   });
 
   it('admits a valid timed-autorepeat input path without requiring equal processed work', () => {

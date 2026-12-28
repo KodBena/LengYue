@@ -257,6 +257,19 @@ export interface V8CpuProfileAnalysis {
   readonly topFunctions: readonly V8CpuFrameCount[];
 }
 
+export type WorkloadWitnessValue =
+  | { readonly kind: 'missing' }
+  | { readonly kind: 'present'; readonly value: unknown };
+
+export interface WorkloadWitnessDifference {
+  readonly browser: string;
+  readonly capture: string;
+  readonly referenceCapture: string;
+  readonly path: string;
+  readonly reference: WorkloadWitnessValue;
+  readonly observed: WorkloadWitnessValue;
+}
+
 export interface WorkloadComparison {
   readonly scenario: 'keyboard-autorepeat' | 'tree-expand-collapse';
   readonly comparable: boolean;
@@ -265,6 +278,7 @@ export interface WorkloadComparison {
   readonly browserNames: readonly string[];
   readonly graphStructuralChecksum: string | null;
   readonly referenceWorkload: JsonRecord | null;
+  readonly differences: readonly WorkloadWitnessDifference[];
 }
 
 const FRAME_BUDGET_60HZ_MS = 1000 / 60;
@@ -1955,6 +1969,67 @@ function jsonEqual(left: unknown, right: unknown): boolean {
   return JSON.stringify(left) === JSON.stringify(right);
 }
 
+function collectWorkloadWitnessDifferences(
+  reference: JsonRecord,
+  observed: JsonRecord,
+  context: {
+    readonly browser: string;
+    readonly capture: string;
+    readonly referenceCapture: string;
+  },
+): WorkloadWitnessDifference[] {
+  const differences: WorkloadWitnessDifference[] = [];
+  const visit = (
+    path: string,
+    referenceValue: unknown,
+    observedValue: unknown,
+    referencePresent: boolean,
+    observedPresent: boolean,
+  ): void => {
+    if (
+      referencePresent && observedPresent &&
+      isJsonRecord(referenceValue) && isJsonRecord(observedValue)
+    ) {
+      const keys = [...new Set([
+        ...Object.keys(referenceValue),
+        ...Object.keys(observedValue),
+      ])].sort();
+      for (const key of keys) {
+        visit(
+          path.length === 0 ? key : path + '.' + key,
+          referenceValue[key],
+          observedValue[key],
+          Object.hasOwn(referenceValue, key),
+          Object.hasOwn(observedValue, key),
+        );
+      }
+      return;
+    }
+    if (
+      referencePresent === observedPresent &&
+      (!referencePresent || jsonEqual(referenceValue, observedValue))
+    ) return;
+
+    differences.push({
+      ...context,
+      path: path.length === 0 ? '$' : path,
+      reference: referencePresent
+        ? { kind: 'present', value: referenceValue }
+        : { kind: 'missing' },
+      observed: observedPresent
+        ? { kind: 'present', value: observedValue }
+        : { kind: 'missing' },
+    });
+  };
+  visit('$', reference, observed, true, true);
+  return differences;
+}
+
+function formatWorkloadWitnessValue(value: WorkloadWitnessValue): string {
+  if (value.kind === 'missing') return '<missing>';
+  return JSON.stringify(value.value) ?? String(value.value);
+}
+
 function workloadSignature(summary: JsonRecord, scenario: WorkloadComparison['scenario']): JsonRecord | null {
   const browserMode = stringValue(summary.browserMode);
   if (browserMode !== 'headed' && browserMode !== 'headless') return null;
@@ -2162,18 +2237,21 @@ function workloadSignature(summary: JsonRecord, scenario: WorkloadComparison['sc
 
 /** Compare workload structure only. It never interprets timing differences. */
 export function compareWorkloadSummaries(
-
   summaries: readonly {
     readonly browser: string;
     readonly scenario: WorkloadComparison['scenario'];
     readonly summary: unknown;
+    readonly capture?: string;
   }[],
   scenario: WorkloadComparison['scenario'],
 ): WorkloadComparison {
   const reasons: string[] = [];
   const selected = summaries.filter(item => item.scenario === scenario);
-  const signatures = selected.map(item => ({
+  const signatures = selected.map((item, index) => ({
     browser: item.browser,
+    capture: typeof item.capture === 'string' && item.capture.length > 0
+      ? item.capture
+      : `${item.browser} capture ${index + 1}`,
     signature: isJsonRecord(item.summary)
       ? workloadSignature(item.summary, scenario)
       : null,
@@ -2198,12 +2276,33 @@ export function compareWorkloadSummaries(
   if (signatures.some(item => item.signature === null)) {
     reasons.push('One or more captures lack a complete, internally equivalent workload summary.');
   }
-  const reference = signatures.find(item => item.signature !== null)?.signature ?? null;
+
+  const referenceIndex = signatures.findIndex(item => item.signature !== null);
+  const reference = referenceIndex < 0 ? null : signatures[referenceIndex]?.signature ?? null;
+  const differences: WorkloadWitnessDifference[] = [];
+  const referenceCapture = referenceIndex < 0
+    ? 'no admitted reference capture'
+    : signatures[referenceIndex]?.capture ?? 'unknown reference capture';
   if (reference !== null) {
-    for (const item of signatures) {
-      if (item.signature !== null && !jsonEqual(item.signature, reference)) {
-        reasons.push(`Workload witness differs in browser capture ${item.browser}.`);
-      }
+    for (const [index, item] of signatures.entries()) {
+      if (index === referenceIndex || item.signature === null) continue;
+      const itemDifferences = collectWorkloadWitnessDifferences(reference, item.signature, {
+        browser: item.browser,
+        capture: item.capture,
+        referenceCapture,
+      });
+      if (itemDifferences.length === 0) continue;
+      differences.push(...itemDifferences);
+      const preview = itemDifferences.slice(0, 6).map(difference =>
+        `${difference.path} (reference ${formatWorkloadWitnessValue(difference.reference)}, observed ${formatWorkloadWitnessValue(difference.observed)})`,
+      );
+      const remaining = itemDifferences.length - preview.length;
+      reasons.push(
+        `Workload witness differs in browser capture ${item.browser} (${item.capture}): ` +
+        preview.join('; ') +
+        (remaining > 0 ? `; ${remaining} additional field difference(s) are in the JSON report` : '') +
+        '.',
+      );
     }
   }
   const checksum = reference === null
@@ -2217,6 +2316,7 @@ export function compareWorkloadSummaries(
     browserNames,
     graphStructuralChecksum: checksum,
     referenceWorkload: reference,
+    differences,
   };
 }
 
