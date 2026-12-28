@@ -42,7 +42,7 @@ describe('Issue-734 Firefox profiler environment', () => {
     '/tmp/profile.txt',
     '/tmp/profile',
   ])('refuses an invalid profile destination: %s', profilePath => {
-    expect(() => createIssue734FirefoxProfilerEnvironment({}, profilePath))
+    expect(() => createIssue734FirefoxProfilerEnvironment({}, profilePath, { includeJsAllocations: false }))
       .toThrow('absolute path ending in .json');
   });
 
