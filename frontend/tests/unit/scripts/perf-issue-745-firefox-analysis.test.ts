@@ -471,8 +471,8 @@ describe('Issue #745 about:memory analysis', () => {
     baseline.reportText = [
       '10.00 MB (100.0%) -- explicit',
       '├──6.00 MB (60.0%) -- window-objects/top(' + APP_ORIGIN + '/, id=20)',
-      '│  ├──4.00 MB (40.0%) -- js-compartment(shared)',
-      '│  └──1.00 MB (10.0%) -- js-zone(shared)',
+      '│  ├──4.00 MB (40.0%) -- js-compartment(shared',
+      '│  └──1.00 MB (10.0%) -- js-zone(shared))',
     ].join('\n');
     postScenario.reportText = [
       '11.00 MB (100.0%) -- explicit',
@@ -495,8 +495,23 @@ describe('Issue #745 about:memory analysis', () => {
     expect(result.baseline.appTopNodeCount).toBe(1);
     expect(result.baseline.appTopNodes[0]?.label).toBe('window-objects/top(app origin)');
     expect(result.baseline.appTopNodes[0]?.largestDescendants.map(node => node.label))
-      .toContain('js-compartment(shared)');
+      .toEqual(['js-compartment(shared', 'js-zone(shared))']);
     expect(result.deltaBytes.appTop).toBe(Math.round(0.25 * 1024 * 1024));
+  });
+
+  it('does not recognize a malformed app-origin top path segment', () => {
+    const baseline = memorySnapshot('baseline', 10, 5, 2);
+    baseline.reportText = [
+      '10.00 MB (100.0%) -- explicit',
+      '├──5.00 MB (50.0%) -- window-objects/top(' + APP_ORIGIN + '/',
+    ].join('\n');
+    expect(() => analyzeIssue745FirefoxMemory({
+      retainedHeap: {
+        kind: 'firefox-about-memory-report-after-global-heap-minimization',
+        baseline,
+        postScenario: memorySnapshot('post-scenario', 11, 5.5, 2.5),
+      },
+    }, APP_ORIGIN)).toThrow('no top(app origin) descendant');
   });
 
   it('does not admit an app-origin top row outside the window-objects subtree', () => {

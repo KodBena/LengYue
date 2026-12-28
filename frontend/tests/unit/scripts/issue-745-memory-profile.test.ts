@@ -128,7 +128,7 @@ describe('Issue #745 Firefox post-GC memory report boundary', () => {
   const reportText = [
     '10.00 MB (100.0%) -- explicit',
     '├──5.00 MB (50.0%) -- window-objects/top(http://localhost:5173/, id=1)',
-    '│  └──2.00 MB (20.0%) -- js-compartment(shared)',
+    '│  └──2.00 MB (20.0%) -- js-compartment(shared',
   ].join('\n');
 
   it('admits a report only when its explicit tree contains the benchmark app origin', () => {

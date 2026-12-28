@@ -77,18 +77,18 @@ function splitAboutMemoryPath(label: string): readonly string[] {
     if (character === '(') {
       parenthesisDepth += 1;
     } else if (character === ')') {
-      if (parenthesisDepth === 0) {
-        throw new TypeError('about:memory label has an unmatched closing parenthesis.');
-      }
-      parenthesisDepth -= 1;
+      // Parentheses in reporter labels are not a global syntax constraint.
+      // An unmatched close is literal text, not a path delimiter.
+      if (parenthesisDepth > 0) parenthesisDepth -= 1;
     } else if (character === '/' && parenthesisDepth === 0) {
       segments.push(label.slice(segmentStart, index).trim());
       segmentStart = index + 1;
     }
   }
-  if (parenthesisDepth !== 0) {
-    throw new TypeError('about:memory label has an unclosed parenthesized path segment.');
-  }
+  // If a non-structural reporter label has an unmatched opening parenthesis,
+  // keep its remaining suffix opaque. Structural ancestors already decoded
+  // before that suffix remain usable; malformed top(...) itself cannot match
+  // decodePathSegment's closed-segment grammar.
   segments.push(label.slice(segmentStart).trim());
   return segments.filter(segment => segment.length > 0);
 }
