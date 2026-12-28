@@ -231,7 +231,7 @@ export interface GeckoGcMarkerInterval {
 
 export interface GeckoUserTimingEntry {
   readonly name: string;
-  readonly entryType: string | null;
+  readonly entryType: 'mark' | 'measure';
   readonly startTimeMs: number;
   readonly durationMs: number | null;
 }
@@ -961,6 +961,57 @@ function analyzeGeckoThread(
       return markerFieldFailure(rowIndex, 'category', column, `category index ${categoryIndex} has no string name`);
     }
     return categoryName;
+  };
+
+  const readPhasedMarkerTiming = (
+    row: unknown,
+    rowIndex: number,
+    schema: Extract<GeckoMarkerTableSchema, { readonly kind: 'phased' }>,
+  ): GeckoMarkerTiming => {
+    const rawPhase = integer(readMarkerCell(row, schema.phase, rowIndex));
+    const phase = rawPhase ?? markerFieldFailure(
+      rowIndex,
+      'phase',
+      schema.phase,
+      'must contain an integer phase',
+    );
+    switch (phase) {
+      case 0:
+        return {
+          kind: 'instant',
+          timestampMs: readMarkerTimestamp(row, rowIndex, 'startTime', schema.startTime),
+        };
+      case 1: {
+        const startTimeMs = readMarkerTimestamp(row, rowIndex, 'startTime', schema.startTime);
+        const endTimeMs = readMarkerTimestamp(row, rowIndex, 'endTime', schema.endTime);
+        if (endTimeMs < startTimeMs) {
+          return markerFieldFailure(
+            rowIndex,
+            'endTime',
+            schema.endTime,
+            `precedes startTime ${startTimeMs}`,
+          );
+        }
+        return { kind: 'interval', startTimeMs, endTimeMs };
+      }
+      case 2:
+        return {
+          kind: 'interval-start',
+          startTimeMs: readMarkerTimestamp(row, rowIndex, 'startTime', schema.startTime),
+        };
+      case 3:
+        return {
+          kind: 'interval-end',
+          endTimeMs: readMarkerTimestamp(row, rowIndex, 'endTime', schema.endTime),
+        };
+      default:
+        return markerFieldFailure(
+          rowIndex,
+          'phase',
+          schema.phase,
+          `has unsupported phase value ${phase}; expected 0, 1, 2, or 3`,
+        );
+    }
   };
 
   const profileCategories = asArray(profileMeta.categories);

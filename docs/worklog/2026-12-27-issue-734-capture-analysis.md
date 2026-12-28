@@ -391,3 +391,20 @@ Verification status: these changes are committed as source and regression
 tests only after the maintainer's reported build/lint failure. No successful
 target-machine build, test run or lint run is claimed until the commands are
 rerun on the Node 26 checkout.
+
+
+### Correction — keep the phased timing translator explicit
+
+A post-commit source audit found that the consolidated `readMarkerTiming`
+boundary called `readPhasedMarkerTiming` after that helper had been omitted
+during the refactor. The phased translator is now present as an explicit
+schema-specific function. Each phase returns its corresponding
+`GeckoMarkerTiming` case, and the admitted `GeckoUserTimingEntry.entryType`
+is narrowed to `'mark' | 'measure'`, matching the decoder's validated
+boundary rather than advertising impossible arbitrary-string/null states.
+
+**Operational lapse:** the source-only review did not verify every helper
+reference after consolidation, and the target TypeScript compiler was not
+available to detect the unresolved symbol. The follow-up is a separate
+forward-only commit; the branch still requires the maintainer's target
+toolchain build before it can be considered verified.
