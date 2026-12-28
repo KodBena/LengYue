@@ -102,7 +102,17 @@ describe('Issue #745 V8 sampled-allocation boundary', () => {
         ...profile.head,
         children: [
           ...profile.head.children,
-          profile.head.children[0],
+          {
+            id: 2,
+            callFrame: {
+              functionName: 'duplicate',
+              url: 'http://localhost:5173/src/tree.ts',
+              scriptId: '18',
+              lineNumber: 1,
+              columnNumber: 1,
+            },
+            children: [],
+          },
         ],
       },
       samples: [],
@@ -115,7 +125,7 @@ describe('Issue #745 V8 sampled-allocation boundary', () => {
 describe('Issue #745 Firefox post-GC memory report boundary', () => {
   it('admits a report only when its explicit tree contains the benchmark app origin', () => {
     const report = decodeFirefoxMemoryReport(
-      'explicit\\n └── window-objects\\n └── top(http://localhost:5173, id=1)\\n',
+      'explicit\n └── window-objects\n └── top(http://localhost:5173, id=1)\n',
       'http://localhost:5173/',
       'baseline',
       '2026-12-28T12:00:00.000Z',
@@ -130,7 +140,7 @@ describe('Issue #745 Firefox post-GC memory report boundary', () => {
 
   it('rejects reports that omit the benchmark window', () => {
     expect(() => decodeFirefoxMemoryReport(
-      'explicit\\n └── window-objects\\n └── top(about:memory, id=1)\\n',
+      'explicit\n └── window-objects\n └── top(about:memory, id=1)\n',
       'http://localhost:5173/',
       'post-scenario',
       '2026-12-28T12:00:00.000Z',
