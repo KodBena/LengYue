@@ -208,6 +208,13 @@ export interface GeckoFrameCount {
   readonly estimatedSampledMs: number | null;
 }
 
+/** One observed Gecko stack, ordered from the sampled leaf frame to the root. */
+export interface GeckoCallStackCount {
+  readonly framesLeafToRoot: readonly string[];
+  readonly samples: number;
+  readonly estimatedSampledMs: number | null;
+}
+
 export interface GeckoMarkerCount {
   readonly name: string;
   readonly count: number;
@@ -262,6 +269,7 @@ export interface GeckoThreadWorkloadWindowAnalysis {
   readonly estimatedSampledMs: number | null;
   readonly topSelfFrames: readonly GeckoFrameCount[];
   readonly topInclusiveFrames: readonly GeckoFrameCount[];
+  readonly topCallStacks: readonly GeckoCallStackCount[];
   readonly categorySamples: readonly GeckoCategorySamples[];
   readonly gcMarkerCounts: readonly GeckoScopedGcMarkerCount[];
 }
@@ -427,6 +435,24 @@ export interface V8CpuFrameCount {
   readonly estimatedInclusiveMs: number | null;
 }
 
+/** Profile-provided frame identity; source coordinates are retained as emitted. */
+export interface V8CpuCallStackFrame {
+  readonly functionName: string;
+  readonly url: string;
+  readonly scriptId: string | null;
+  /** V8 CPUProfile CallFrame coordinates are zero-based. */
+  readonly lineNumberZeroBased: number | null;
+  /** V8 CPUProfile CallFrame coordinates are zero-based. */
+  readonly columnNumberZeroBased: number | null;
+}
+
+/** One observed V8 stack, ordered from the sampled leaf frame to the root. */
+export interface V8CpuCallStackCount {
+  readonly framesLeafToRoot: readonly V8CpuCallStackFrame[];
+  readonly sampleCount: number;
+  readonly estimatedSampledMs: number | null;
+}
+
 export interface ChromiumTraceWorkloadWindow {
   readonly sampleName: string;
   readonly startUs: number;
@@ -443,6 +469,7 @@ export interface V8CpuProfileWindowAnalysis {
   readonly sampleWeightMs: number | null;
   readonly samplingMethod: 'equal-sample-share';
   readonly topFunctions: readonly V8CpuFrameCount[];
+  readonly topCallStacks: readonly V8CpuCallStackCount[];
 }
 
 export interface V8CpuProfileAnalysis {
@@ -457,6 +484,7 @@ export interface V8CpuProfileAnalysis {
   /** Reconstructed sample timestamps that regress relative to the preceding sample. */
   readonly sampleTimestampRegressionCount: number;
   readonly topFunctions: readonly V8CpuFrameCount[];
+  readonly topCallStacks: readonly V8CpuCallStackCount[];
   readonly workloadScopeStatus: 'admitted' | 'rejected';
   readonly workloadScopeProblems: readonly string[];
   readonly workloadWindows: readonly V8CpuProfileWindowAnalysis[];
@@ -1539,6 +1567,11 @@ function summarizeGeckoThreadWorkloadWindow(
   });
   const self = new Map<string, { samples: number; sampledMs: number }>();
   const inclusive = new Map<string, { samples: number; sampledMs: number }>();
+  const callStacks = new Map<string, {
+    readonly framesLeafToRoot: readonly string[];
+    samples: number;
+    sampledMs: number;
+  }>();
   const categories = new Map<string, {
     readonly category: string;
     readonly subcategory: string | null;
@@ -1565,6 +1598,15 @@ function summarizeGeckoThreadWorkloadWindow(
       if (sample.weightMs !== null) aggregate.sampledMs += sample.weightMs;
       inclusive.set(location, aggregate);
     }
+    const stackKey = JSON.stringify(sample.callPath);
+    const stackAggregate = callStacks.get(stackKey) ?? {
+      framesLeafToRoot: sample.callPath,
+      samples: 0,
+      sampledMs: 0,
+    };
+    stackAggregate.samples += 1;
+    if (sample.weightMs !== null) stackAggregate.sampledMs += sample.weightMs;
+    callStacks.set(stackKey, stackAggregate);
     if (sample.category !== null) {
       const key = JSON.stringify([sample.category.category, sample.category.subcategory]);
       const aggregate = categories.get(key) ?? {
@@ -1590,6 +1632,18 @@ function summarizeGeckoThreadWorkloadWindow(
       }))
       .sort((left, right) => right.samples - left.samples || left.location.localeCompare(right.location))
       .slice(0, topN);
+
+  const topCallStacks: GeckoCallStackCount[] = [...callStacks.values()]
+    .map(stack => ({
+      framesLeafToRoot: stack.framesLeafToRoot,
+      samples: stack.samples,
+      estimatedSampledMs: completeWeights ? stack.sampledMs : null,
+    }))
+    .sort((left, right) =>
+      right.samples - left.samples ||
+      JSON.stringify(left.framesLeafToRoot).localeCompare(JSON.stringify(right.framesLeafToRoot)),
+    )
+    .slice(0, topN);
 
   const markerCounts = new Map<string, number>();
   for (const marker of thread.gcMarkerObservations) {
@@ -1650,6 +1704,7 @@ function summarizeGeckoThreadWorkloadWindow(
     estimatedSampledMs: completeWeights ? estimatedSampledMs : null,
     topSelfFrames: toFrameCounts(self),
     topInclusiveFrames: toFrameCounts(inclusive),
+    topCallStacks,
     categorySamples: [...categories.values()]
       .map(category => ({
         category: category.category,
@@ -2090,6 +2145,7 @@ type V8SampleSummary = {
   readonly workloadWindowDurationMs: number | null;
   readonly sampleWeightMs: number | null;
   readonly topFunctions: readonly V8CpuFrameCount[];
+  readonly topCallStacks: readonly V8CpuCallStackCount[];
 };
 
 type V8WindowSampleSummary = Omit<V8SampleSummary, 'workloadWindowDurationMs'> & {
@@ -2136,15 +2192,37 @@ function summarizeV8Samples(
 
   const selfCounts = new Map<number, number>();
   const inclusiveCounts = new Map<number, number>();
+  const callStackCounts = new Map<string, {
+    readonly framesLeafToRoot: readonly V8CpuCallStackFrame[];
+    sampleCount: number;
+  }>();
   for (const sample of selected) {
     selfCounts.set(sample.nodeId, (selfCounts.get(sample.nodeId) ?? 0) + 1);
     let cursor: number | undefined = sample.nodeId;
     const visited = new Set<number>();
+    const framesLeafToRoot: V8CpuCallStackFrame[] = [];
     while (cursor !== undefined) {
       if (visited.has(cursor)) break;
       visited.add(cursor);
       inclusiveCounts.set(cursor, (inclusiveCounts.get(cursor) ?? 0) + 1);
+      const node = nodes.get(cursor);
+      if (node !== undefined) {
+        const callFrame = isJsonRecord(node.callFrame) ? node.callFrame : {};
+        framesLeafToRoot.push({
+          functionName: stringValue(callFrame.functionName) ?? '(anonymous)',
+          url: stringValue(callFrame.url) ?? '',
+          scriptId: stringValue(callFrame.scriptId),
+          lineNumberZeroBased: integer(callFrame.lineNumber),
+          columnNumberZeroBased: integer(callFrame.columnNumber),
+        });
+      }
       cursor = parentById.get(cursor);
+    }
+    if (framesLeafToRoot.length > 0) {
+      const key = JSON.stringify(framesLeafToRoot);
+      const aggregate = callStackCounts.get(key) ?? { framesLeafToRoot, sampleCount: 0 };
+      aggregate.sampleCount += 1;
+      callStackCounts.set(key, aggregate);
     }
   }
 
@@ -2177,11 +2255,26 @@ function summarizeV8Samples(
     .slice(0, topN)
     .map(({ inclusiveSampleCount: _inclusiveSampleCount, ...entry }) => entry);
 
+  const topCallStacks: V8CpuCallStackCount[] = [...callStackCounts.values()]
+    .map(stack => ({
+      framesLeafToRoot: stack.framesLeafToRoot,
+      sampleCount: stack.sampleCount,
+      estimatedSampledMs: sampleWeightMs === null
+        ? null
+        : stack.sampleCount * sampleWeightMs,
+    }))
+    .sort((left, right) =>
+      right.sampleCount - left.sampleCount ||
+      JSON.stringify(left.framesLeafToRoot).localeCompare(JSON.stringify(right.framesLeafToRoot)),
+    )
+    .slice(0, topN);
+
   return {
     sampleCount: selected.length,
     workloadWindowDurationMs,
     sampleWeightMs,
     topFunctions,
+    topCallStacks,
   };
 }
 
@@ -2360,6 +2453,7 @@ function analyzeV8Profiles(
       negativeTimeDeltaCount,
       sampleTimestampRegressionCount,
       topFunctions: timingAdmitted ? fullSummary.topFunctions : [],
+      topCallStacks: timingAdmitted ? fullSummary.topCallStacks : [],
       workloadScopeStatus: workloadWindowResult.kind === 'admitted' && timingAdmitted
         ? 'admitted'
         : 'rejected',
