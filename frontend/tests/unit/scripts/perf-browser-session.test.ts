@@ -136,7 +136,8 @@ describe('CDP benchmark drivers', () => {
     expect(source).toContain(
       "{ kind: memoryProfileEnabled ? 'issue-745-memory-report' : 'standard' }",
     );
-    expect(source).toContain("args: ['--remote-debugging-port=' + remoteAgentPort]");
+    expect(source).toContain('createFirefoxRemoteAgentArguments(remoteAgentMode)');
+    expect(source).toContain('args: [...remoteAgentArguments]');
     expect(source).toContain('connectFirefoxPrivilegedMemoryReporter');
     expect(source).toContain('await memoryReporter?.close()');
     expect(source).not.toContain('captureFirefoxMemoryReport(browser');
