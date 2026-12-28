@@ -118,8 +118,13 @@ The capture script has three browser modes:
 
 - Default: launch a new headless Chromium. This is convenient for repeatable
   automation, but does not include a real X11 compositor or display vsync.
-- `--headed`: launch a separate Chromium window on X11. This includes real
-  paint/vsync behavior and is more representative of perceived latency.
+- `--headed`: launch a separate Chromium window on X11. On Linux this
+  requires `DISPLAY`, `xrandr`, and at least one active connected XRandR
+  output. The driver queries the server before capture, forces Chromium's
+  X11 Ozone backend, and records the browser window's visible state and
+  screen dimensions. It refuses to call a capture headed when that evidence
+  is absent. This includes real paint/vsync behavior and is more
+  representative of perceived latency.
 - `--connect http://localhost:9222`: attach to a Chromium session you launched
   with remote debugging enabled, for example:
 
@@ -916,21 +921,33 @@ placeholder.
 Chromium captures enable both V8 CPU sampling and the detailed
 disabled-by-default-v8.gc category. Firefox captures use the native Gecko
 startup/shutdown profiler and retain the raw profile JSON. Every capture
-retains its versioned isolation sidecar (schema 3, 4, or 5) and structured in-SPA
-workload summary. Schema 5 records the browser presentation mode; the analyser
-requires a verified, matching headed/headless mode before comparing workloads. The producer's --blocks option can increase the number of complete
+retains its versioned isolation sidecar (schema 3 through 6) and structured
+in-SPA workload summary. Schema 5 added the browser presentation mode; schema
+6 adds X11 server/output attestation and a visible-window witness for headed
+captures. The analyser requires matching, verified presentation evidence
+before comparing workloads. The producer's --blocks option can increase the number of complete
 ABBA blocks, but cannot reduce it below two. The default campaign launches both
-engines headless; `--headed` launches both headed so that they share a display
-mode. This distinction matters for requestAnimationFrame scheduling and the
-visible rendering path. The standalone Firefox command remains headed by
-default; use its `--headless` option for an isolated headless smoke capture.
+engines headless; `--headed` launches both headed on the same attested X11
+display. On Linux, headed mode requires `DISPLAY`, a successful
+`xrandr --query`, and an active connected XRandR output before the Node
+baseline starts. Chromium is launched with `--ozone-platform=x11`; Firefox
+receives `GDK_BACKEND=x11`. Each sidecar records the XRandR output geometry
+and a visible-page/window witness (visibility state, outer window dimensions,
+and screen dimensions). The analyser rejects headed captures without that
+evidence and requires both browsers to report the same active X11 outputs.
+This distinction matters for requestAnimationFrame scheduling and the visible
+rendering path. The standalone Firefox command remains headed by default and
+uses the same X11 checks; use its `--headless` option for a headless smoke
+capture.
 The campaign's `--connect` option remains available for diagnostics, but an
 attached Chromium process has an unverified presentation mode and is therefore
 not admitted for strict cross-browser workload comparability.
 
 The producer stops on a failed preflight or a campaign-infrastructure
 failure, because it cannot safely launch a meaningful matrix without the
-required environment or preserve its diagnostic ledger. By default, however,
+required environment or preserve its diagnostic ledger. In headed mode the
+preflight includes the X11 display probe, so an unavailable display fails
+before the baseline or any browser task is started. By default, however,
 an individual child-task failure does **not** prevent independent tasks from
 running: the producer records the failure, continues the remaining tasks in
 the prescribed order, and attempts the complete 17-task matrix. The campaign
@@ -973,7 +990,7 @@ There is no standalone Gecko-parser step and no separately supplied
 --node-baseline argument.
 
 **Admission is fail-closed.** A browser capture is admitted only when its
-schema-3, schema-4, or schema-5 sidecar identifies the expected browser and scenario, attests to
+schema-3 through schema-6 sidecar identifies the expected browser and scenario, attests to
 the isolated synthetic-identity and closed-network audit, records scenario
 completion and a structured workload summary, records no refused API route,
 external HTTP request, or non-app WebSocket, and names an existing non-empty
@@ -991,6 +1008,18 @@ screen calibration, and collapsed/expanded node-edge-layout witnesses. A
 workload mismatch suppresses cross-browser phase aggregation; it is not
 averaged away. The analyser also checks for two complete ABBA blocks for
 each scenario based on sidecar completion timestamps.
+
+Choose the Chromium-family executable explicitly when the system default is not
+the desired Google Chrome build. The option applies to every Chromium arm
+and is recorded with its path and provenance in the campaign manifest:
+
+~~~sh
+npm run perf:issue-734:capture -- --chromium-executable /usr/bin/google-chrome
+~~~
+
+The equivalent `CHROMIUM_EXECUTABLE` environment variable is supported.
+The default remains `/usr/bin/chromium`. Firefox selection is independently
+controlled by `--firefox-executable PATH` or `FIREFOX_EXECUTABLE`.
 
 The complete producer is the only command needed for an ordinary campaign.
 It launches both browser families with matching presentation modes (headless
