@@ -300,6 +300,7 @@ export type FirefoxMemoryReportPhase = 'baseline' | 'post-scenario';
 
 export interface FirefoxMemoryReport {
   readonly kind: 'firefox-about-memory-report';
+  readonly captureContext: 'isolated-unrouted-sibling';
   readonly phase: FirefoxMemoryReportPhase;
   readonly appOrigin: string;
   readonly measuredAt: string;
@@ -329,6 +330,7 @@ export function decodeFirefoxMemoryReport(
   }
   return {
     kind: 'firefox-about-memory-report',
+    captureContext: 'isolated-unrouted-sibling',
     phase,
     appOrigin,
     measuredAt,
