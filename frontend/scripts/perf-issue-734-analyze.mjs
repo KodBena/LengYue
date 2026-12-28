@@ -587,6 +587,7 @@ function aggregatePhaseDistributions(captures, workloadComparisons, performanceC
   const grouped = new Map();
   for (const capture of captures) {
     if (
+      !isAdmittedSpaCapture(capture) ||
       capture.nativeAnalysisStatus !== 'admitted' ||
       !comparableScenarios.has(capture.scenario) ||
       !isJsonRecord(capture.analysis)
