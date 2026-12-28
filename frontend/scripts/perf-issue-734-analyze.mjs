@@ -40,6 +40,7 @@ import {
   isChromiumTrace,
   isGeckoProfile,
   isJsonRecord,
+  isAdmittedSpaCapture,
   describeIssue734Failure,
   summarizeNumbers,
 } from './perf-issue-734-analysis.ts';
@@ -523,9 +524,7 @@ function compareNodeBaseline(baseline, captures) {
   const graph = isJsonRecord(structural?.graph) ? structural.graph : null;
   const checksum = typeof graph?.structuralChecksum === 'string' ? graph.structuralChecksum : null;
   if (checksum === null) reasons.push('Node baseline has no graph structural checksum.');
-  const admittedCaptures = captures.filter(capture =>
-    capture.scenarioEvidenceStatus === 'admitted' && isJsonRecord(capture.scenarioSummary),
-  );
+  const admittedCaptures = captures.filter(isAdmittedSpaCapture);
   if (admittedCaptures.length === 0) reasons.push('No browser SPA workload summaries were admitted.');
   let treeCaptureCount = 0;
   for (const capture of admittedCaptures) {
@@ -576,7 +575,7 @@ function aggregatePhaseDistributions(captures, workloadComparisons, performanceC
       .filter(comparison => {
         const admitted = captures.filter(capture =>
           capture.scenario === comparison.scenario &&
-          capture.scenarioEvidenceStatus === 'admitted',
+          isAdmittedSpaCapture(capture),
         );
         const browsers = new Set(admitted.map(capture => capture.browser));
         return admitted.length > 0 && browsers.has('chromium') && browsers.has('firefox') &&
@@ -624,8 +623,7 @@ function aggregateSpaPhaseDistributions(captures, workloadComparisons) {
   for (const capture of captures) {
     if (
       capture.scenario !== 'tree-expand-collapse' ||
-      capture.scenarioEvidenceStatus !== 'admitted' ||
-      !isJsonRecord(capture.scenarioSummary) ||
+      !isAdmittedSpaCapture(capture) ||
       !isJsonRecord(capture.scenarioSummary.aggregate)
     ) continue;
     for (const phase of phaseNames) {
@@ -657,7 +655,7 @@ function aggregateSpaPhaseDistributions(captures, workloadComparisons) {
 function buildKeyboardInputPathEvidence(captures) {
   return captures.filter(capture =>
     capture.scenario === 'keyboard-autorepeat' &&
-    capture.scenarioEvidenceStatus === 'admitted' &&
+    isAdmittedSpaCapture(capture) &&
     isJsonRecord(capture.scenarioEvidence) &&
     capture.scenarioEvidence.kind === 'synthetic-timed-autorepeat',
   ).map(capture => ({
@@ -671,7 +669,7 @@ function buildKeyboardInputPathEvidence(captures) {
 
 function abbaOrder(captures, scenario) {
   const sequence = captures
-    .filter(capture => capture.scenarioEvidenceStatus === 'admitted' && capture.scenario === scenario)
+    .filter(capture => isAdmittedSpaCapture(capture) && capture.scenario === scenario)
     .slice()
     .sort((left, right) => {
       const leftTime = Date.parse(left.generatedAt ?? '') || 0;
@@ -957,7 +955,7 @@ async function main() {
   }
 
   const validSummaries = captures
-    .filter(capture => capture.scenarioEvidenceStatus === 'admitted' && isJsonRecord(capture.scenarioSummary))
+    .filter(isAdmittedSpaCapture)
     .map(capture => ({
       browser: capture.browser,
       scenario: capture.scenario,
