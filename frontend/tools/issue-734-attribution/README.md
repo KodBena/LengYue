@@ -73,7 +73,7 @@ The metrics have deliberately different contracts:
   estimates, but sample ordinals are not wall-clock timestamps. The separate retained
   measurement is V8 isolate used-heap bytes after forced GC, before and after the
   scenario.
-- Firefox enables Gecko's `js,jsallocations` feature. Its profile includes browser
+- Firefox enables Gecko's `default,jsallocations` feature (the existing default profile feature set plus JS-allocation markers). Its profile includes browser
   startup through shutdown, so allocation markers must be filtered to
   `scenario:tree-expand-collapse:start/end`. Gecko samples are timestamped and byte
   weighted, but do not record frees or object lifetimes.
