@@ -424,14 +424,14 @@ try {
   }
 
   client = await context.newCDPSession(page);
-  if (memoryProfileEnabled) {
-    memoryCaptureStarted = await startChromiumMemoryCapture(client);
-  }
   console.log('[perf-capture] starting trace…');
   await client.send('Tracing.start', {
     transferMode: 'ReturnAsStream',
     categories: TRACE_CATEGORIES,
   });
+  if (memoryProfileEnabled) {
+    memoryCaptureStarted = await startChromiumMemoryCapture(client);
+  }
 
   console.log('[perf-capture] running scenario…');
   captureStage = 'scenario';
