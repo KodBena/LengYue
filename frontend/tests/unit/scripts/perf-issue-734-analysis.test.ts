@@ -11,6 +11,8 @@ import {
   analyzeChromiumTrace,
   analyzeGeckoProfile,
   compareWorkloadSummaries,
+  isAdmittedSpaCapture,
+  bindScenarioSummaryToCapture,
   describeIssue734Failure,
   decodeTimedAutorepeatEvidence,
   decodeTreeExpansionEvidence,
@@ -694,6 +696,62 @@ describe('Issue #734 Chromium trace analysis', () => {
 });
 
 describe('Issue #734 workload comparability', () => {
+  it('binds browser mode and X11 window context from the sidecar before decoding the scenario summary', () => {
+    const rawSummary = treeSummary() as Record<string, unknown>;
+    delete rawSummary.browserMode;
+    const x11Display = {
+      backend: 'x11',
+      display: ':0',
+      probe: 'xrandr --query',
+      screenWidth: 3840,
+      screenHeight: 1080,
+      connectedOutputs: [{ name: 'eDP-1', geometry: '1920x1080+0+0' }],
+    };
+    const pagePresentation = {
+      visibilityState: 'visible',
+      outerWidth: 1296,
+      outerHeight: 759,
+      screenWidth: 1920,
+      screenHeight: 1080,
+    };
+    const bound = bindScenarioSummaryToCapture(rawSummary, {
+      browserMode: 'headed',
+      x11Display,
+      pagePresentation,
+    });
+    expect(bound).toMatchObject({
+      browserMode: 'headed',
+      x11Display,
+      pagePresentation,
+      scenario: 'tree-expand-collapse',
+    });
+    expect(decodeTreeExpansionEvidence(bound).kind).toBe('admitted');
+  });
+
+  it('requires both an admitted isolation sidecar and an admitted SPA summary', () => {
+    const summary = treeSummary();
+    expect(isAdmittedSpaCapture({
+      sidecarStatus: 'admitted',
+      scenarioEvidenceStatus: 'admitted',
+      scenarioSummary: summary,
+    })).toBe(true);
+    expect(isAdmittedSpaCapture({
+      sidecarStatus: 'rejected',
+      scenarioEvidenceStatus: 'admitted',
+      scenarioSummary: summary,
+    })).toBe(false);
+    expect(isAdmittedSpaCapture({
+      sidecarStatus: 'admitted',
+      scenarioEvidenceStatus: 'rejected',
+      scenarioSummary: summary,
+    })).toBe(false);
+    expect(isAdmittedSpaCapture({
+      sidecarStatus: 'admitted',
+      scenarioEvidenceStatus: 'admitted',
+      scenarioSummary: null,
+    })).toBe(false);
+  });
+
   it('requires both browser families and identical keyboard command/path witnesses', () => {
     const summary = keyboardSummary();
     const sameBrowserOnly = compareWorkloadSummaries([
