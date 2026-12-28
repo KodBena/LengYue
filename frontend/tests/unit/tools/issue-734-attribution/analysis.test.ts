@@ -10,6 +10,7 @@ import { describe, expect, it } from 'vitest';
 import {
   analyzeChromiumTrace,
   analyzeGeckoProfile,
+  summarizeDurationMs,
   compareWorkloadSummaries,
   isAdmittedSpaCapture,
   bindScenarioSummaryToCapture,
@@ -18,6 +19,28 @@ import {
   decodeTreePresentationMilestoneEvidence,
   decodeTreeExpansionEvidence,
 } from '../../../../tools/issue-734-attribution/analysis';
+
+describe('duration distribution summaries', () => {
+  it('retains the sum of finite duration samples without changing distribution statistics', () => {
+    const summary = summarizeDurationMs([0.3, 0.6, Number.NaN, Number.POSITIVE_INFINITY]);
+    expect(summary).toMatchObject({
+      sampleCount: 2,
+      min: 0.3,
+      median: 0.3,
+      p90: 0.6,
+      max: 0.6,
+    });
+    expect(summary.totalMs).toBeCloseTo(0.9, 10);
+    expect(summarizeDurationMs([])).toEqual({
+      sampleCount: 0,
+      min: null,
+      median: null,
+      p90: null,
+      max: null,
+      totalMs: 0,
+    });
+  });
+});
 
 function browserEnvironment() {
   return {
@@ -391,6 +414,8 @@ describe('Issue #734 Gecko raw-profile analysis', () => {
         marker(firstNewMarkerName, 10.3, 'end'),
         marker(firstNewMarkerName + 1, 10.4, 'start'),
         marker(firstNewMarkerName + 1, 11, 'end'),
+        marker(firstNewMarkerName + 1, 11.1, 'start'),
+        marker(firstNewMarkerName + 1, 11.4, 'end'),
         marker(firstNewMarkerName + 2, 12, 'start'),
         marker(firstNewMarkerName + 2, 12.5, 'end'),
         marker(firstNewMarkerName + 3, 13, 'start'),
@@ -418,12 +443,13 @@ describe('Issue #734 Gecko raw-profile analysis', () => {
     });
     expect(before?.clippedDurationMs.median).toBeCloseTo(0.2, 10);
     expect(inside).toMatchObject({
-      matchedIntervalCount: 1,
-      containedIntervalCount: 1,
+      matchedIntervalCount: 2,
+      containedIntervalCount: 2,
       boundaryClippedIntervalCount: 0,
-      clippedDurationMs: { sampleCount: 1 },
+      clippedDurationMs: { sampleCount: 2 },
     });
-    expect(inside?.clippedDurationMs.median).toBeCloseTo(0.6, 10);
+    expect(inside?.clippedDurationMs.median).toBeCloseTo(0.3, 10);
+    expect(inside?.clippedDurationMs.totalMs).toBeCloseTo(0.9, 10);
     expect(after).toMatchObject({
       matchedIntervalCount: 1,
       containedIntervalCount: 0,
@@ -468,14 +494,14 @@ describe('Issue #734 Gecko raw-profile analysis', () => {
       matchedIntervalCount: 1,
       containedIntervalCount: 1,
       boundaryClippedIntervalCount: 0,
-      clippedDurationMs: { sampleCount: 1 },
+      clippedDurationMs: { sampleCount: 1, totalMs: 0.4 },
     });
     expect(slice?.clippedDurationMs.median).toBeCloseTo(0.4, 10);
     expect(major).toMatchObject({
       matchedIntervalCount: 1,
       containedIntervalCount: 0,
       boundaryClippedIntervalCount: 1,
-      clippedDurationMs: { sampleCount: 1 },
+      clippedDurationMs: { sampleCount: 1, totalMs: 0.3 },
     });
     expect(major?.clippedDurationMs.median).toBeCloseTo(0.3, 10);
   });
@@ -956,7 +982,7 @@ describe('Issue #734 Chromium trace analysis', () => {
       pid: 1,
       name: 'MajorGC',
       eventCount: 1,
-      durationMs: expect.objectContaining({ sampleCount: 1, median: 2 }),
+      durationMs: expect.objectContaining({ sampleCount: 1, median: 2, totalMs: 2 }),
       usedHeapSizeBeforeBytes: expect.objectContaining({ median: 2048 }),
       usedHeapSizeAfterBytes: expect.objectContaining({ median: 1024 }),
     }));
@@ -965,7 +991,7 @@ describe('Issue #734 Chromium trace analysis', () => {
       pid: 1,
       name: 'MajorGC',
       eventCount: 1,
-      durationMs: expect.objectContaining({ sampleCount: 1, median: 2 }),
+      durationMs: expect.objectContaining({ sampleCount: 1, median: 2, totalMs: 2 }),
     }));
     expect(analysis.gcPhaseEventsObserved).toBe(true);
     expect(analysis.gcPhaseEvents).toContainEqual(expect.objectContaining({
