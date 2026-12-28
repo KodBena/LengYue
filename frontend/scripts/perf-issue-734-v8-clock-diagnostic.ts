@@ -82,7 +82,6 @@ type V8ProfileDiagnostic = {
   profileStartTraceTimestampUs: number | null;
   profileStartMonotonicUs: number | null;
   profileTerminationStatus: 'terminated' | 'not-observed' | 'ambiguous';
-  profileStartMonotonicUs: number | null;
   sampledThreadId: number | null;
   chunkThreadIds: number[];
   chunkCount: number;
@@ -109,6 +108,7 @@ type V8ProfileDiagnostic = {
   maximumSampleTimestampUs: number | null;
   nonFiniteDeltaCount: number;
   nonNumericDeltaCount: number;
+  nonIntegerDeltaCount: number;
   missingDeltaArrayCount: number;
   sampleDeltaLengthMismatchCount: number;
   invalidDeltaExamples: InvalidDeltaExample[];
@@ -483,8 +483,12 @@ function analyzeV8Profiles(events: unknown[], windows: WorkloadWindow[]): V8Prof
     const clockOffsetDriftUs = startClockOffsetUs !== null && endClockOffsetUs !== null
       ? endClockOffsetUs - startClockOffsetUs : null;
     const lastChunk = [...chunks].reverse().find(chunk => chunk.traceTimestampUs !== null) ?? null;
-    const traceDurationUs = anchor !== null && anchor.traceTimestampUs !== null && lastChunk !== null && lastChunk.traceTimestampUs !== null
-      ? lastChunk.traceTimestampUs - anchor.traceTimestampUs : null;
+    const lastSampleChunk = [...chunks].reverse().find(
+      chunk => chunk.sampleCount > 0 && chunk.traceTimestampUs !== null,
+    ) ?? null;
+    const traceDurationUs = anchor !== null && anchor.traceTimestampUs !== null &&
+      lastSampleChunk !== null && lastSampleChunk.traceTimestampUs !== null
+      ? lastSampleChunk.traceTimestampUs - anchor.traceTimestampUs : null;
     const monotonicDurationUs = anchor !== null && anchor.monotonicStartUs !== null && ending !== null && ending.monotonicEndUs !== null
       ? ending.monotonicEndUs - anchor.monotonicStartUs : null;
     const samplesByWorkloadWindow = windows.map(window => {
@@ -516,9 +520,9 @@ function analyzeV8Profiles(events: unknown[], windows: WorkloadWindow[]): V8Prof
       endTimeValueKinds[chunk.endTimeValueKind] = (endTimeValueKinds[chunk.endTimeValueKind] ?? 0) + 1;
     }
     const firstChunk = chunks.find(chunk => chunk.traceTimestampUs !== null) ?? null;
-    const finalChunkSampleResidualUs = lastChunk !== null && observations.length > 0 &&
-      lastChunk.traceTimestampUs !== null
-      ? lastChunk.traceTimestampUs - (observations[observations.length - 1]?.timestampUs ?? lastChunk.traceTimestampUs)
+    const finalChunkSampleResidualUs = sequenceComplete && lastSampleChunk !== null &&
+      lastSampleChunk.traceTimestampUs !== null && observations.length > 0
+      ? lastSampleChunk.traceTimestampUs - (observations[observations.length - 1]?.timestampUs ?? lastSampleChunk.traceTimestampUs)
       : null;
     const profileTerminationStatus = endTimeChunks.length === 1 && ending !== null
       ? 'terminated'

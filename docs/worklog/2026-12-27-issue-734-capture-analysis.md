@@ -863,3 +863,21 @@ Verification boundary: the maintainer's preceding focused tests passed on the
 prior diagnostic implementation. These new signed-delta changes and regression
 tests have been committed but have not yet been run against the repository.
 The raw c3 captures have not yet been reprocessed with this signed arithmetic.
+
+
+## Signed-delta diagnostic projection follow-up (2026-12-28)
+
+A source review after the signed-delta commit found two projection details to
+tighten before execution: the typed profile result repeated the
+profileStartMonotonicUs member, and the newly enforced safe-integer decoder
+did not yet expose its non-integer rejection count in the result contract.
+Both are corrected. The final sample residual and profile trace duration are
+now based on the last chunk that actually carries samples, not a trailing
+node-only chunk; the residual is withheld unless the full sample sequence is
+reconstructed, so a valid-prefix endpoint cannot be mislabeled as the final
+profile endpoint.
+
+This is a continuation of the signed-time representation correction, not a
+new production attribution change. The operational lapse was not reviewing
+the complete typed projection after widening the diagnostic record. This
+follow-up itself has not yet been typechecked or executed.
