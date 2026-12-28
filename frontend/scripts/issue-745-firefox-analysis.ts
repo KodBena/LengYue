@@ -998,7 +998,6 @@ function safeMemoryLabel(label: string, appOrigin: string): string {
     .replace(/\s+/gu, ' ')
     .trim();
 }
-}
 
 function analyzeAboutMemorySnapshot(
   value: unknown,
