@@ -146,7 +146,7 @@ describe('Issue #741 V8 clock diagnostic CLI', () => {
           samplesByWorkloadWindow: Array<{
             sampleName: string;
             sampleCount: number;
-            selectedDeltaUs: number;
+            selectedSignedDeltaUs: number;
           }>;
         }>;
       }>;

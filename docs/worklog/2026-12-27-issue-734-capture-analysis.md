@@ -881,3 +881,14 @@ This is a continuation of the signed-time representation correction, not a
 new production attribution change. The operational lapse was not reviewing
 the complete typed projection after widening the diagnostic record. This
 follow-up itself has not yet been typechecked or executed.
+
+
+## Signed-delta test projection shape (2026-12-28)
+
+The test's first diagnostic result annotation still named the per-window sum
+selectedDeltaUs after the report field was renamed selectedSignedDeltaUs to
+make its signed, non-duration semantics explicit. The assertion already used
+the new output name; this follow-up aligns the read-side type with the
+serialized result. The operational lapse was updating the assertion without
+updating the adjacent structural type. No runtime behavior changed. The
+updated test has not yet been rerun.
