@@ -157,6 +157,7 @@ export async function acquireFirefoxRemoteAgentPort(): Promise<number> {
 class FirefoxBiDiMemoryReporter implements FirefoxPrivilegedMemoryReporter {
   private nextCommandId = 1;
   private readonly pending = new Map<number, PendingCommand>();
+  private sessionEstablished = false;
   private closed = false;
 
   private constructor(
@@ -195,6 +196,7 @@ class FirefoxBiDiMemoryReporter implements FirefoxPrivilegedMemoryReporter {
         await reporter.command('session.new', { capabilities: { alwaysMatch: {} } }),
         'session.new result',
       );
+      reporter.sessionEstablished = true;
       const capabilities = decodeRecord(sessionValue.capabilities, 'session capabilities');
       const browserName = decodeStringField(capabilities.browserName, 'browserName').toLowerCase();
       const browserVersion = decodeStringField(capabilities.browserVersion, 'browserVersion');
@@ -418,7 +420,7 @@ class FirefoxBiDiMemoryReporter implements FirefoxPrivilegedMemoryReporter {
   async close(): Promise<void> {
     if (this.closed) return;
     try {
-      if (this.socket.readyState === WebSocket.OPEN) {
+      if (this.sessionEstablished && this.socket.readyState === WebSocket.OPEN) {
         await this.command('session.end', {}, this.timeouts.commandMs);
       }
     } finally {
