@@ -7,7 +7,7 @@
  * License: Public Domain (The Unlicense)
  */
 import { nextTick } from 'vue';
-import type { BoardState } from '../../types';
+import type { BoardState, NodeId } from '../../types';
 import { computeLayout, filterToExpandedSubtree } from '../../engine/tree';
 import type { PerfScenario } from './types';
 import {
@@ -84,15 +84,24 @@ async function measureTreePresentationMilestone(
     );
   }
 
-  // TreeWidget begins with variation edges collapsed. Use the same production
-  // filter/layout primitives to derive the exact expected SVG grid rather than
-  // allowing hidden SGF branches to shift mainline coordinates.
-  const collapsedNodes = filterToExpandedSubtree(
+  // TreeWidget reveals only non-mainline edges on the selected cursor path.
+  // Reconstruct that exact edge set by NodeId rather than assuming every active
+  // variation is the first child or revealing the fixture's entire SGF graph.
+  const cursorPathChildren = new Map<NodeId, NodeId>();
+  for (let index = 1; index < path.length; index += 1) {
+    const parentId = path[index - 1];
+    const childId = path[index];
+    if (!parentId || !childId) {
+      throw new Error('#734 cursor path contains a missing node while deriving the TreeWidget layout.');
+    }
+    cursorPathChildren.set(parentId, childId);
+  }
+  const visibleNodes = filterToExpandedSubtree(
     board.nodes,
-    () => false,
+    (parentId, childId) => cursorPathChildren.get(parentId) === childId,
     board.rootNodeId,
   );
-  const layout = computeLayout(collapsedNodes, board.rootNodeId);
+  const layout = computeLayout(visibleNodes, board.rootNodeId);
   const viewportWitness = readMainlineViewportWitness(
     visibleTreeSvg(),
     board,

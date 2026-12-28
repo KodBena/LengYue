@@ -291,3 +291,20 @@ same-host Chrome/Firefox campaign must supply that evidence.
 Focused pure geometry and analyzer decoder tests were added, and the existing
 keyboard scenario integration test now checks the separate milestone channel.
 No local test, typecheck, lint, build or hosted CI result is claimed yet.
+
+
+### Correction — derive the visible tree from the selected cursor path
+
+The first implementation of the presentation milestone derived a mainline-only
+layout. A later source review identified that `TreeWidget.ensureVisible`
+also reveals a non-mainline edge when the selected cursor path enters a
+variation. The benchmark fixture currently selects its first-child path, but
+the evidence boundary must not rely on that incidental property.
+
+The expected layout now derives a `Map<NodeId, NodeId>` of parent-to-selected
+child edges from the exact measured cursor path and passes that predicate to
+the production `filterToExpandedSubtree`. This mirrors the component's
+cursor-path reveal policy: mainline edges remain implicit, only selected
+variation edges are revealed, and unrelated sibling branches remain hidden.
+The DOM witness still validates every path node against the actual SVG, so a
+mismatch in the renderer's reveal state fails closed.
