@@ -9,6 +9,7 @@
  *
  * License: Public Domain (The Unlicense)
  */
+import { decodeFirefoxAboutMemoryTree } from './issue-745-about-memory-tree.ts';
 import {
   analyzeGeckoProfile,
   type GeckoProfileAnalysis,
@@ -981,69 +982,22 @@ export function analyzeIssue745GeckoAllocations(
   };
 }
 
-interface AboutMemoryNode {
-  readonly lineIndex: number;
-  readonly depth: number;
-  readonly bytes: number;
-  readonly percent: string;
-  readonly label: string;
-}
-
-const MEMORY_SIZE_PATTERN = /([0-9]+(?:\.[0-9]+)?)\s*(bytes?|B|KiB|MiB|GiB|KB|MB|GB)\s+\(([^)]*)\)\s+(?:--|──)\s+(.+)\s*$/iu;
-
-function sizeToBytes(value: number, unitValue: string): number {
-  const unit = unitValue.toLowerCase();
-  const multiplier = unit === 'b' || unit === 'byte' || unit === 'bytes'
-    ? 1
-    : unit === 'kib' || unit === 'kb'
-      ? 1024
-      : unit === 'mib' || unit === 'mb'
-        ? 1024 ** 2
-        : unit === 'gib' || unit === 'gb'
-          ? 1024 ** 3
-          : null;
-  if (multiplier === null) {
-    throw new TypeError('Unsupported about:memory size unit: ' + unitValue);
-  }
-  const bytes = Math.round(value * multiplier);
-  if (!Number.isSafeInteger(bytes) || bytes < 0) {
-    throw new RangeError('about:memory byte value is outside the safe integer range.');
-  }
-  return bytes;
-}
-
-function parseAboutMemoryNodes(reportText: string): readonly AboutMemoryNode[] {
-  const nodes: AboutMemoryNode[] = [];
-  reportText.split(/\r?\n/u).forEach((line, lineIndex) => {
-    const match = MEMORY_SIZE_PATTERN.exec(line);
-    if (match === null) return;
-    const value = Number(match[1]);
-    const unit = match[2];
-    const percent = match[3];
-    const label = match[4];
-    if (
-      !Number.isFinite(value) || unit === undefined ||
-      percent === undefined || label === undefined
-    ) return;
-    const prefix = line.slice(0, match.index);
-    const depth = (prefix.match(/[│├└]/gu) ?? []).length;
-    nodes.push({
-      lineIndex,
-      depth,
-      bytes: sizeToBytes(value, unit),
-      percent,
-      label: label.trim(),
-    });
-  });
-  return nodes;
-}
-
 function safeMemoryLabel(label: string, appOrigin: string): string {
   return label
-    .replaceAll('top(' + appOrigin, 'top(app origin)')
+    .replace(/top\(([^)]*)\)/gu, (whole, inner: string) => {
+      const target = inner.replace(/,\s*id=\d+$/u, '').trim();
+      try {
+        if (new URL(target).origin === appOrigin) return 'top(app origin)';
+      } catch {
+        // Keep non-URL internal reporter labels, while the general URL pass
+        // below still redacts any embedded HTTP(S) URL.
+      }
+      return whole.replace(/https?:\/\/\S+/gu, '[URL]');
+    })
     .replace(/https?:\/\/\S+/gu, '[URL]')
     .replace(/\s+/gu, ' ')
     .trim();
+}
 }
 
 function analyzeAboutMemorySnapshot(
@@ -1071,67 +1025,36 @@ function analyzeAboutMemorySnapshot(
     throw new TypeError('about:memory appOrigin does not match the capture isolation audit origin.');
   }
   const reportText = requiredString(value.reportText, 'about:memory reportText');
-  if (
-    !reportText.includes('explicit') ||
-    !reportText.includes('window-objects') ||
-    !reportText.includes(appOrigin)
-  ) {
-    throw new TypeError('about:memory report lacks explicit, window-objects, or the app origin witness.');
-  }
-  const nodes = parseAboutMemoryNodes(reportText);
-  const explicitRootIndexes = nodes
-    .map((node, index) => ({ node, index }))
-    .filter(({ node }) => node.depth === 0 && node.label === 'explicit')
-    .map(({ index }) => index);
-  if (explicitRootIndexes.length === 0) {
+  const tree = decodeFirefoxAboutMemoryTree(reportText, appOrigin);
+  if (tree.processTrees.length === 0) {
     throw new TypeError('about:memory report has no parseable explicit process root.');
   }
 
   const appTopNodes: AboutMemorySnapshotAnalysis['appTopNodes'][number][] = [];
-  let explicitBytes = 0;
   let windowObjectsBytes = 0;
   let windowObjectsTreeCount = 0;
-  for (const [treeOffset, rootIndex] of explicitRootIndexes.entries()) {
-    const root = nodes[rootIndex];
-    if (root === undefined) {
-      throw new RangeError('about:memory explicit root index is inconsistent.');
-    }
-    const rootEnd = explicitRootIndexes[treeOffset + 1] ?? nodes.length;
-    const windowObjects = nodes
-      .map((node, index) => ({ node, index }))
-      .filter(({ node, index }) =>
-        index > rootIndex &&
-        index < rootEnd &&
-        node.depth > root.depth &&
-        node.label.startsWith('window-objects'),
-      );
-    explicitBytes = checkedAdd(explicitBytes, root.bytes, 'about:memory explicit bytes');
-    for (const { node: windowNode, index: windowIndex } of windowObjects) {
+  let explicitBytes = 0;
+  for (const [treeOffset, processTree] of tree.processTrees.entries()) {
+    explicitBytes = checkedAdd(
+      explicitBytes,
+      processTree.root.bytes,
+      'about:memory explicit bytes',
+    );
+    for (const windowObjects of processTree.windowObjects) {
       windowObjectsTreeCount += 1;
       windowObjectsBytes = checkedAdd(
         windowObjectsBytes,
-        windowNode.bytes,
+        windowObjects.node.bytes,
         'about:memory window-objects bytes',
       );
-      const windowEnd = nodes.findIndex((candidate, index) =>
-        index > windowIndex && index < rootEnd && candidate.depth <= windowNode.depth,
-      );
-      const subtreeEnd = windowEnd === -1 ? rootEnd : windowEnd;
-      for (let index = windowIndex + 1; index < subtreeEnd; index += 1) {
-        const node = nodes[index];
-        if (node === undefined || !node.label.includes('top(' + appOrigin)) continue;
-        const descendants: AboutMemoryNode[] = [];
-        for (let cursor = index + 1; cursor < subtreeEnd; cursor += 1) {
-          const child = nodes[cursor];
-          if (child === undefined || child.depth <= node.depth) break;
-          descendants.push(child);
-        }
+      for (const appOriginRoot of windowObjects.appOriginRoots) {
+        const node = appOriginRoot.node;
         appTopNodes.push({
           processTreeIndex: treeOffset + 1,
           label: safeMemoryLabel(node.label, appOrigin),
           bytes: node.bytes,
           percent: node.percent,
-          largestDescendants: descendants
+          largestDescendants: appOriginRoot.descendants
             .slice()
             .sort((left, right) => right.bytes - left.bytes || left.label.localeCompare(right.label))
             .slice(0, topN)

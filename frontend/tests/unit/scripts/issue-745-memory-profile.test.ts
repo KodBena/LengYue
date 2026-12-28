@@ -125,8 +125,11 @@ describe('Issue #745 V8 sampled-allocation boundary', () => {
 });
 
 describe('Issue #745 Firefox post-GC memory report boundary', () => {
-  const reportText =
-    'explicit\n └── window-objects\n └── top(http://localhost:5173, id=1)\n';
+  const reportText = [
+    '10.00 MB (100.0%) -- explicit',
+    '├──5.00 MB (50.0%) -- window-objects/top(http://localhost:5173/, id=1)',
+    '│  └──2.00 MB (20.0%) -- js-compartment(shared)',
+  ].join('\n');
 
   it('admits a report only when its explicit tree contains the benchmark app origin', () => {
     const report = decodeFirefoxMemoryReport(
@@ -170,12 +173,17 @@ describe('Issue #745 Firefox post-GC memory report boundary', () => {
     expect(report.appOrigin).toBe('http://localhost:5173');
   });
 
-  it('rejects reports that omit the benchmark window', () => {
+  it('rejects an app-origin top row outside the window-objects subtree', () => {
+    const reportOutsideWindowObjects = [
+      '10.00 MB (100.0%) -- explicit',
+      '├──5.00 MB (50.0%) -- window-objects',
+      '└──2.00 MB (20.0%) -- top(http://localhost:5173/, id=1)',
+    ].join('\n');
     expect(() => decodeFirefoxMemoryReport(
-      'explicit\n └── window-objects\n └── top(about:memory, id=1)\n',
+      reportOutsideWindowObjects,
       'http://localhost:5173/',
       'post-scenario',
       '2026-12-28T12:00:00.000Z',
-    )).toThrow('benchmark app origin');
+    )).toThrow('explicit/window-objects/top(app origin)');
   });
 });

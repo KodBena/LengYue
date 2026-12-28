@@ -17,6 +17,7 @@ import { loadEnv } from 'vite';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { errorToMessage } from '../src/lib/error-message.ts';
+import { decodeFirefoxMemoryReport } from './issue-745-memory-profile.ts';
 import {
   assertIssue734ApiAuditClean,
   installIssue734BrowserIsolation,
@@ -177,12 +178,12 @@ async function run() {
     Math.min(29_000, remainingMs()),
     'Firefox about:memory report acquisition',
   );
-  const originPresent = reportText.includes(new URL(appUrl).origin);
-  const explicitTreePresent = reportText.includes('explicit') &&
-    reportText.includes('window-objects');
-  if (!originPresent || !explicitTreePresent) {
-    throw new Error('about:memory report did not include the loaded SPA origin and explicit/window-objects tree.');
-  }
+  const decodedMemoryReport = decodeFirefoxMemoryReport(
+    reportText,
+    appUrl,
+    'baseline',
+    new Date().toISOString(),
+  );
 
   stage = 'verify-juggler-remains-live';
   const workloadWitness = await withinDeadline(
@@ -223,9 +224,9 @@ async function run() {
       workloadWitness,
     },
     aboutMemory: {
-      reportTextBytes: Buffer.byteLength(reportText),
-      appOriginPresent: originPresent,
-      explicitWindowObjectsTreePresent: explicitTreePresent,
+      reportTextBytes: Buffer.byteLength(decodedMemoryReport.reportText),
+      appOriginPresent: decodedMemoryReport.appOrigin === new URL(appUrl).origin,
+      explicitWindowObjectsTreePresent: true,
     },
     isolation: {
       auditPassed: true,

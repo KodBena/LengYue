@@ -465,6 +465,56 @@ describe('Issue #745 about:memory analysis', () => {
     expect(result.deltaBytes.appTop).toBe(Math.round(0.30 * 1024 * 1024) - Math.round(0.25 * 1024 * 1024));
   });
 
+  it('admits Firefox’s compressed window-objects/top(app origin) path as both structural roles', () => {
+    const baseline = memorySnapshot('baseline', 10, 5, 2);
+    const postScenario = memorySnapshot('post-scenario', 11, 5.5, 2.5);
+    baseline.reportText = [
+      '10.00 MB (100.0%) -- explicit',
+      '├──6.00 MB (60.0%) -- window-objects/top(' + APP_ORIGIN + '/, id=20)',
+      '│  ├──4.00 MB (40.0%) -- js-compartment(shared)',
+      '│  └──1.00 MB (10.0%) -- js-zone(shared)',
+    ].join('\n');
+    postScenario.reportText = [
+      '11.00 MB (100.0%) -- explicit',
+      '├──6.25 MB (56.82%) -- window-objects/top(' + APP_ORIGIN + '/, id=20)',
+      '│  ├──4.10 MB (37.27%) -- js-compartment(shared)',
+      '│  └──1.10 MB (10.0%) -- js-zone(shared)',
+    ].join('\n');
+
+    const result = analyzeIssue745FirefoxMemory({
+      retainedHeap: {
+        kind: 'firefox-about-memory-report-after-global-heap-minimization',
+        baseline,
+        postScenario,
+      },
+    }, APP_ORIGIN);
+
+    expect(result.baseline.explicitBytes).toBe(10 * 1024 * 1024);
+    expect(result.baseline.windowObjectsBytes).toBe(6 * 1024 * 1024);
+    expect(result.baseline.appTopBytes).toBe(6 * 1024 * 1024);
+    expect(result.baseline.appTopNodeCount).toBe(1);
+    expect(result.baseline.appTopNodes[0]?.label).toBe('window-objects/top(app origin)');
+    expect(result.baseline.appTopNodes[0]?.largestDescendants.map(node => node.label))
+      .toContain('js-compartment(shared)');
+    expect(result.deltaBytes.appTop).toBe(Math.round(0.25 * 1024 * 1024));
+  });
+
+  it('does not admit an app-origin top row outside the window-objects subtree', () => {
+    const baseline = memorySnapshot('baseline', 10, 5, 2);
+    baseline.reportText = [
+      '10.00 MB (100.0%) -- explicit',
+      '├──5.00 MB (50.0%) -- window-objects',
+      '└──2.00 MB (20.0%) -- top(' + APP_ORIGIN + '/, id=20)',
+    ].join('\n');
+    expect(() => analyzeIssue745FirefoxMemory({
+      retainedHeap: {
+        kind: 'firefox-about-memory-report-after-global-heap-minimization',
+        baseline,
+        postScenario: memorySnapshot('post-scenario', 11, 5.5, 2.5),
+      },
+    }, APP_ORIGIN)).toThrow('no top(app origin) descendant');
+  });
+
   it('rejects a memory report that does not contain the attested app-origin subtree', () => {
     expect(() => analyzeIssue745FirefoxMemory({
       retainedHeap: {
@@ -475,6 +525,6 @@ describe('Issue #745 about:memory analysis', () => {
         },
         postScenario: memorySnapshot('post-scenario', 11, 5.5, 2.5),
       },
-    }, APP_ORIGIN)).toThrow('lacks explicit, window-objects, or the app origin witness');
+    }, APP_ORIGIN)).toThrow('no top(app origin) descendant');
   });
 });

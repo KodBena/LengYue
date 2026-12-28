@@ -9,6 +9,7 @@
  */
 import type { CDPSession } from 'playwright-core';
 import type { FirefoxPrivilegedMemoryReporter } from './issue-745-firefox-bidi.ts';
+import { decodeFirefoxAboutMemoryTree } from './issue-745-about-memory-tree.ts';
 
 export const ISSUE_745_V8_SAMPLING_INTERVAL_BYTES = 32 * 1024;
 export const ISSUE_745_V8_STACK_DEPTH = 128;
@@ -289,17 +290,17 @@ export function decodeFirefoxMemoryReport(
   measuredAt: string,
 ): FirefoxMemoryReport {
   const appOrigin = new URL(appUrl).origin;
-  if (
-    !reportText.includes('explicit') ||
-    !reportText.includes('window-objects') ||
-    !reportText.includes(appOrigin)
-  ) {
-    throw new TypeError(
-      'Firefox about:memory report is missing the explicit/window-objects tree or the benchmark app origin.',
-    );
-  }
   if (reportText.trim().length === 0 || measuredAt.length === 0) {
     throw new TypeError('Firefox about:memory report text and timestamp must be non-empty.');
+  }
+  const tree = decodeFirefoxAboutMemoryTree(reportText, appOrigin);
+  const hasAppOriginUnderWindowObjects = tree.processTrees.some(processTree =>
+    processTree.windowObjects.some(windowObjects => windowObjects.appOriginRoots.length > 0),
+  );
+  if (!hasAppOriginUnderWindowObjects) {
+    throw new TypeError(
+      'Firefox about:memory report is missing a parseable explicit/window-objects/top(app origin) byte subtree.',
+    );
   }
   return {
     kind: 'firefox-about-memory-report',
