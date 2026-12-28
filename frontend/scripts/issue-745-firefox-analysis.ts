@@ -1080,7 +1080,7 @@ function analyzeAboutMemorySnapshot(
     phase: expectedPhase,
     measuredAt,
     appOrigin,
-    explicitTreeCount: explicitRootIndexes.length,
+    explicitTreeCount: tree.processTrees.length,
     windowObjectsTreeCount,
     explicitBytes,
     windowObjectsBytes,
