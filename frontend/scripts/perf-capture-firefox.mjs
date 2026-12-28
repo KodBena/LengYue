@@ -37,6 +37,10 @@ import {
   ISSUE_745_GECKO_PROFILE_FEATURES,
 } from './perf-firefox-profiler.ts';
 import { captureFirefoxMemoryReport } from './issue-745-memory-profile.ts';
+import {
+  acquireFirefoxRemoteAgentPort,
+  connectFirefoxPrivilegedMemoryReporter,
+} from './issue-745-firefox-bidi.ts';
 
 const argv = process.argv.slice(2);
 const scenario = argv[0];
@@ -110,8 +114,11 @@ const auditPath = join(outDir, `${captureId}.isolation.json`);
 
 let browser;
 let benchmarkSession;
+let memoryReporter = null;
 let page;
 let audit = null;
+let remoteAgentPort = null;
+let remoteAgentConnected = false;
 let memoryBaseline = null;
 let memoryPostScenario = null;
 let memoryProfileWritten = false;
@@ -153,6 +160,15 @@ async function writeIssue745MemoryArtifact() {
     benchmark: 'issue-745-allocation-retention',
     browser: 'firefox',
     scenario: 'tree-expand-collapse',
+    privilegedPageAccess: {
+      environmentVariable: 'MOZ_REMOTE_ALLOW_SYSTEM_ACCESS',
+      enabled: true,
+      protocol: 'webdriver-bidi-remote-agent',
+      bindAddress: '127.0.0.1',
+      port: remoteAgentPort,
+      sessionConnected: remoteAgentConnected,
+      purpose: 'Open Firefox about:memory in a separate tab in the same Firefox process.',
+    },
     scope: {
       kind: 'scenario-run',
       allocationProfileWindow: [
@@ -177,7 +193,7 @@ async function writeIssue745MemoryArtifact() {
       baseline: memoryBaseline,
       postScenario: memoryPostScenario,
       interpretation: 'The report follows completed global heap minimization (three GC/CC passes plus cache flushing). Use the explicit/window-objects/top(app origin) subtree and its js-compartment/js-zone children. The raw report is retained so browser-version-specific tree structure is not silently normalized.',
-      privacyNotice: 'about:memory text contains the list of open page URLs; this capture used an isolated BrowserContext.',
+      privacyNotice: 'about:memory text contains URLs for pages in this Firefox process; treat the raw report as privacy-sensitive.',
     },
   };
   const serialized = JSON.stringify(artifact, null, 2) + '\n';
@@ -211,7 +227,7 @@ async function writeAudit() {
     profileBytes > 0 &&
     profileJsonObjectParsed &&
     scenarioSummary !== null &&
-    (!memoryProfileEnabled || memoryProfileWritten);
+    (!memoryProfileEnabled || (memoryProfileWritten && remoteAgentConnected));
   await mkdir(dirname(auditPath), { recursive: true });
   await writeFile(auditPath, JSON.stringify({
     schemaVersion: 6,
@@ -237,6 +253,11 @@ async function writeAudit() {
     auditInstalled: audit !== null,
     memoryProfile: {
       enabled: memoryProfileEnabled,
+      privilegedPageAccessEnabled: memoryProfileEnabled,
+      captureProtocol: memoryProfileEnabled ? 'webdriver-bidi-remote-agent' : null,
+      remoteAgentBindAddress: memoryProfileEnabled ? '127.0.0.1' : null,
+      remoteAgentPort,
+      remoteAgentConnected,
       path: memoryProfilePath,
       written: memoryProfileWritten,
       bytes: memoryProfileBytes,
@@ -276,16 +297,24 @@ try {
     }
     x11DisplayAttestation = display.evidence;
   }
+  if (memoryProfileEnabled) {
+    remoteAgentPort = await acquireFirefoxRemoteAgentPort();
+  }
   const profilerEnvironment = createIssue734FirefoxProfilerEnvironment(
     process.env,
     profilePath,
-    { includeJsAllocations: memoryProfileEnabled },
+    { kind: memoryProfileEnabled ? 'issue-745-memory-report' : 'standard' },
   );
   if (!headless) profilerEnvironment.GDK_BACKEND = 'x11';
   profilerEnvironmentConfigured = true;
   const launchOptions = {
     headless,
     env: profilerEnvironment,
+    ...(remoteAgentPort === null ? {} : {
+      // Playwright's Firefox launcher still starts Juggler with -juggler-pipe.
+      // This separate loopback listener enables privileged about:memory only.
+      args: ['--remote-debugging-port=' + remoteAgentPort],
+    }),
     ...(executablePath === undefined ? {} : { executablePath: resolvedExecutablePath }),
   };
   browser = await firefox.launch(launchOptions);
@@ -341,7 +370,15 @@ try {
     { timeout: 30_000 },
   );
   if (memoryProfileEnabled) {
-    memoryBaseline = await captureFirefoxMemoryReport(browser, url, 'baseline');
+    if (remoteAgentPort === null) {
+      throw new Error('Issue #745 Firefox memory mode requires a reserved loopback Remote Agent port.');
+    }
+    memoryReporter = await connectFirefoxPrivilegedMemoryReporter(
+      remoteAgentPort,
+      browserVersion,
+    );
+    remoteAgentConnected = true;
+    memoryBaseline = await captureFirefoxMemoryReport(memoryReporter, url, 'baseline');
     await page.bringToFront();
   }
   await page.evaluate(config => { window.__issue734BenchmarkConfig = config; }, cfg);
@@ -399,7 +436,10 @@ try {
       }
       if (memoryProfileEnabled && captureFailure === null) {
         try {
-          memoryPostScenario = await captureFirefoxMemoryReport(browser, url, 'post-scenario');
+          if (memoryReporter === null) {
+            throw new Error('Issue #745 Firefox post-scenario report has no connected BiDi reporter.');
+          }
+          memoryPostScenario = await captureFirefoxMemoryReport(memoryReporter, url, 'post-scenario');
           await page.bringToFront();
         } catch (error) {
           captureFailure = typedFailure(
@@ -427,6 +467,15 @@ try {
   );
   console.error(`[perf:#734:firefox] ${phase} failed: ${captureFailure.message}`);
 } finally {
+  try {
+    await memoryReporter?.close();
+  } catch (error) {
+    finalizationFailure ??= typedFailure(
+      'capture-finalization',
+      `Firefox WebDriver BiDi session close failed: ${errorToMessage(error)}`,
+      error instanceof Error ? error.name : 'NonErrorThrown',
+    );
+  }
   if (page) {
     try {
       await page.evaluate(() => window.__perfScenario?.disconnect?.());
