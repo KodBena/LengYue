@@ -360,7 +360,9 @@ describe('Issue #734 Gecko raw-profile analysis', () => {
       sampleCount: 2,
       estimatedSampledMs: 2,
       topSelfFrames: [{ location: 'doWork', samples: 2, estimatedSampledMs: 2 }],
-      gcMarkerCounts: [{ name: 'GarbageCollection', category: null, phase: 'legacy-instant', count: 1 }],
+      // This legacy marker has no category table column; the payload itself
+      // supplies "GC", which the decoder must preserve.
+      gcMarkerCounts: [{ name: 'GarbageCollection', category: 'GC', phase: 'legacy-instant', count: 1 }],
     });
   });
 
@@ -877,7 +879,10 @@ describe('Issue #734 Chromium trace analysis', () => {
     expect(analysis.v8CpuProfiles[0]?.workloadWindows[0]).toMatchObject({
       window: { sampleName: 'sample-1', startUs: 100, endUs: 150100 },
       sampleCount: 3,
-      sampledDurationMs: 3,
+      // The first 1 ms sample bucket starts at the profile anchor (0 µs),
+      // but the workload starts at 100 µs, so only 0.9 ms of that bucket
+      // belongs to this workload: 0.9 + 1 + 1 = 2.9 ms.
+      sampledDurationMs: 2.9,
     });
     expect(analysis.v8CpuProfiles[0]?.workloadWindows[0]?.topFunctions[0]).toMatchObject({
       functionName: 'navigateNext',

@@ -690,3 +690,34 @@ the whole-trace collector summary.
 Verification boundary: the maintainer's reported native typecheck caught
 this mismatch. The correction and regression assertion are committed, but
 the typecheck and Vitest test have not yet been rerun on the correction.
+
+## Scoped-analysis test oracle corrections (2026-12-28)
+
+The focused test run after the native typecheck correction found two failed
+expectations in `perf-issue-734-analysis.test.ts`; the other 35 tests passed.
+Neither failure demonstrated a production calculation defect.
+
+1. The Gecko legacy-marker fixture supplies `category: 'GC'` in the marker
+   payload while the marker schema has no category table column. The decoder
+   correctly falls back to the payload category. The old assertion expected
+   null despite the explicit fixture value; it now expects `GC` and documents
+   the source of that category.
+2. The Chromium V8 fixture anchors the first sample bucket at trace time 0 µs
+   with a 1000 µs delta, while the workload starts at 100 µs. The bucket
+   intersects the workload for 900 µs, not 1000 µs. With the next two buckets
+   each contributing 1000 µs, the correctly attributed duration is 2.9 ms
+   across three selected sample endpoints. The assertion now expects 2.9 ms
+   and documents the interval arithmetic.
+
+The generalization is twofold: marker category provenance should remain
+distinguishable (table-derived, payload-derived, absent) until projection;
+and a V8 sample's full bucket interval must be intersected with the half-open
+workload interval before attributing time. `sampleCount` counts selected
+sample endpoints; `sampledDurationMs` reports only interval-overlap weight.
+The operational lapse was stale expected values not being reconciled with
+the fixture's explicit payload and the workload-boundary intersection rule.
+
+Only test expectations and explanatory comments changed; production
+attribution code was not altered. Verification boundary: the maintainer's
+reported run had 35 passing and 2 failing tests. The corrected test file has
+not yet been rerun.
