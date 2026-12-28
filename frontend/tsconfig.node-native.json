@@ -19,13 +19,18 @@
     "noUnusedParameters": true,
     "erasableSyntaxOnly": true,
     "noFallthroughCasesInSwitch": true,
-    "noUncheckedSideEffectImports": true
+    "noUncheckedSideEffectImports": true,
+    "allowJs": true
   },
   "include": [
     "scripts/perf-owned-child-process.ts",
     "tools/issue-734-attribution/analysis.ts",
     "tools/issue-734-attribution/browserProvenance.ts",
     "tools/issue-734-attribution/v8-clock-diagnostic.ts",
-    "tools/issue-734-attribution/campaign-policy.ts"
+    "tools/issue-734-attribution/campaign-policy.ts",
+    "scripts/keyboard-tree-baseline.mjs",
+    "scripts/perf-capture.mjs",
+    "scripts/perf-capture-firefox.mjs",
+    "tools/issue-734-attribution/capture.mjs"
   ]
 }
