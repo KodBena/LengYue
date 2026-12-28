@@ -364,23 +364,23 @@ class FirefoxBiDiMemoryReporter implements FirefoxPrivilegedMemoryReporter {
   }
 
   private async waitForReport(context: string, appOrigin: string): Promise<string> {
-    const deadline = Date.now() + this.timeouts.reportMeasureMs;
-    while (Date.now() < deadline) {
-      const reportText = await this.evaluateString(context, 'document.body?.innerText ?? ""');
-      const hasReport = reportText.includes(appOrigin) &&
-        reportText.includes('explicit') &&
-        reportText.includes('window-objects');
-      const isLiveMeasurement = await this.evaluateBoolean(
-        context,
-        'document.title.toLowerCase().includes("live measurement")',
-      );
-      if (hasReport && isLiveMeasurement) return reportText;
-      await delay(this.timeouts.pollIntervalMs);
-    }
-    throw new Error(
-      'Firefox about:memory did not produce the live explicit/window-objects report containing ' +
-      appOrigin + ' within ' + this.timeouts.reportMeasureMs + ' ms.',
+    const originLiteral = JSON.stringify(appOrigin);
+    const reportReadyExpression =
+      'document.title.toLowerCase().includes("live measurement") && (() => {' +
+      ' const text = document.body?.textContent ?? "";' +
+      ' return text.includes(' + originLiteral + ') &&' +
+      ' text.includes("explicit") && text.includes("window-objects");' +
+      ' })()';
+    await this.waitForBoolean(
+      context,
+      reportReadyExpression,
+      this.timeouts.reportMeasureMs,
+      'live explicit/window-objects report for ' + appOrigin,
     );
+    // Transfer the potentially large report only once, after its readiness
+    // witness. Polling the complete body over BiDi would amplify the capture's
+    // own allocation and transport overhead.
+    return this.evaluateString(context, 'document.body?.innerText ?? ""');
   }
 
   async captureReport(appUrl: string): Promise<string> {
@@ -413,7 +413,7 @@ class FirefoxBiDiMemoryReporter implements FirefoxPrivilegedMemoryReporter {
       }
       await this.waitForBoolean(
         reportContext,
-        'document.body?.innerText.includes("Memory minimization completed") ?? false',
+        'document.body?.textContent?.includes("Memory minimization completed") ?? false',
         this.timeouts.memoryMinimizeMs,
         'global memory minimization complete',
       );
