@@ -41,7 +41,7 @@ export function parseXrandrDisplayEvidence(display, output) {
   if (display.trim().length === 0) {
     return { kind: 'rejected', reason: 'DISPLAY is empty.' };
   }
-  const screenMatch = output.match(/^Screen 0:.*?current\\s+(\\d+)\\s+x\\s+(\\d+)/mu);
+  const screenMatch = output.match(/^Screen 0:.*?current\s+(\d+)\s+x\s+(\d+)/mu);
   if (!screenMatch) {
     return { kind: 'rejected', reason: 'XRandR output did not report the dimensions of Screen 0.' };
   }
@@ -54,8 +54,8 @@ export function parseXrandrDisplayEvidence(display, output) {
     return { kind: 'rejected', reason: 'XRandR reported invalid Screen 0 dimensions.' };
   }
 
-  const connectedOutputs = output.split(/\\r?\\n/u).flatMap(line => {
-    const match = line.match(/^([^\\s]+)\\s+connected(?:\\s+primary)?\\s+(\\d+x\\d+\\+\\d+\\+\\d+)(?:\\s|$)/u);
+  const connectedOutputs = output.split(/\r?\n/u).flatMap(line => {
+    const match = line.match(/^([^\s]+)\s+connected(?:\s+primary)?\s+(\d+x\d+\+\d+\+\d+)(?:\s|$)/u);
     return match ? [{ name: match[1], geometry: match[2] }] : [];
   });
   if (connectedOutputs.length === 0) {
