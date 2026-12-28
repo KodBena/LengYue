@@ -53,7 +53,7 @@ import { inspectX11Display } from './perf-x11-display.mjs';
 import {
   createIssue734Failure,
   parseIssue734FailurePayload,
-} from '../src/composables/perf/issue734Failure.ts';
+} from '../src/composables/perf/issue-734/issue734Failure.ts';
 import { createOwnedBenchmarkBrowserSession } from './perf-browser-session.ts';
 import {
   assertIssue734ApiAuditClean,
@@ -61,7 +61,7 @@ import {
 } from './perf-browser-api.ts';
 import { mkdir, writeFile, readFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
-import { decodeChromiumBrowserIdentity } from '../src/composables/perf/browserProvenance.ts';
+import { decodeChromiumBrowserIdentity } from '../tools/issue-734-attribution/browserProvenance.ts';
 import { currentCaptureHostIdentity } from './perf-capture-host.mjs';
 
 // ── arg parsing (minimal; fail loud on the obvious mistakes) ──────────────────
