@@ -197,6 +197,41 @@ describe('Issue #745 about:memory analysis', () => {
     expect(result.limitations.join(' ')).toContain('not proof of a leak');
   });
 
+  it('finds the app-origin subtree in a later content-process explicit tree', () => {
+    const baseline = memorySnapshot('baseline', 10, 5, 2);
+    const postScenario = memorySnapshot('post-scenario', 11, 5.5, 2.5);
+    baseline.reportText = [
+      '1.00 MB (100.0%) -- explicit',
+      '├──0.50 MB (50.0%) -- window-objects',
+      '2.00 MB (100.0%) -- explicit',
+      '├──1.00 MB (50.0%) -- window-objects',
+      '│  └──0.25 MB (25.0%) -- top(' + APP_ORIGIN + '/, id=1)/active',
+      '│     └──0.10 MB (10.0%) -- js-compartment(shared)',
+    ].join('\\n');
+    postScenario.reportText = [
+      '1.10 MB (100.0%) -- explicit',
+      '├──0.55 MB (50.0%) -- window-objects',
+      '2.20 MB (100.0%) -- explicit',
+      '├──1.10 MB (50.0%) -- window-objects',
+      '│  └──0.30 MB (25.0%) -- top(' + APP_ORIGIN + '/, id=1)/active',
+      '│     └──0.12 MB (10.0%) -- js-compartment(shared)',
+    ].join('\\n');
+    const result = analyzeIssue745FirefoxMemory({
+      retainedHeap: {
+        kind: 'firefox-about-memory-report-after-global-heap-minimization',
+        baseline,
+        postScenario,
+      },
+    }, APP_ORIGIN);
+    expect(result.baseline.explicitTreeCount).toBe(2);
+    expect(result.baseline.windowObjectsTreeCount).toBe(2);
+    expect(result.baseline.explicitBytes).toBe(3 * 1024 * 1024);
+    expect(result.baseline.windowObjectsBytes).toBe(1.5 * 1024 * 1024);
+    expect(result.baseline.appTopBytes).toBe(0.25 * 1024 * 1024);
+    expect(result.baseline.appTopNodes[0]?.processTreeIndex).toBe(2);
+    expect(result.deltaBytes.appTop).toBe(0.05 * 1024 * 1024);
+  });
+
   it('rejects a memory report that does not contain the attested app-origin subtree', () => {
     expect(() => analyzeIssue745FirefoxMemory({
       retainedHeap: {
