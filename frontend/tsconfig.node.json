@@ -44,5 +44,7 @@
     "scripts/perf-firefox-profiler.ts",
     "tests/unit/scripts/issue-745-firefox-bidi.test.ts",
     "tests/unit/scripts/perf-firefox-profiler.test.ts",
+    "scripts/issue-745-firefox-analysis.ts",
+    "tests/unit/scripts/perf-issue-745-firefox-analysis.test.ts",
   ]
 }
