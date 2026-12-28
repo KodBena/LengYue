@@ -38,6 +38,8 @@ describe('Issue #734 command process boundaries', () => {
     expect(result.status, result.stderr).toBe(0);
     expect(result.stdout).toContain('--fail-fast');
     expect(result.stdout).toContain('default: finish the matrix');
+    expect(result.stdout).toContain('--chromium-executable PATH');
+    expect(result.stdout).toContain('--headed');
   });
 
   it.each([analyzerUrl, captureUrl, chromiumUrl, firefoxUrl, x11DisplayUrl])(
