@@ -133,9 +133,7 @@ describe('CDP benchmark drivers', () => {
     expect(source).toContain("import { firefox } from 'playwright-core'");
     expect(source).toContain('installIssue734BrowserIsolation(context, url, apiBaseUrl)');
     expect(source).toContain('assertIssue734ApiAuditClean(audit)');
-    expect(source).toContain(
-      "{ kind: memoryProfileEnabled ? 'issue-745-memory-report' : 'standard' }",
-    );
+    expect(source).toContain("const remoteAgentMode = remoteAgentPort === null");
     expect(source).toContain('createFirefoxRemoteAgentArguments(remoteAgentMode)');
     expect(source).toContain('args: [...remoteAgentArguments]');
     expect(source).toContain('connectFirefoxPrivilegedMemoryReporter');
