@@ -251,7 +251,7 @@ export interface GeckoWorkloadWindow {
 export interface GeckoScopedGcMarkerCount {
   readonly name: string;
   readonly category: string | null;
-  readonly phase: 'legacy' | 'instant' | 'interval-contained' | 'interval-overlap' | 'interval-start' | 'interval-end';
+  readonly phase: 'legacy-instant' | 'legacy-start' | 'legacy-end' | 'instant' | 'interval-contained' | 'interval-overlap' | 'interval-start' | 'interval-end';
   readonly count: number;
 }
 
@@ -330,6 +330,7 @@ interface GeckoRawGcMarkerObservation {
   readonly name: string;
   readonly category: string | null;
   readonly timing: GeckoMarkerTiming;
+  readonly legacyInterval: 'start' | 'end' | null;
 }
 
 interface GeckoThreadAnalysisInternal extends GeckoThreadAnalysis {
@@ -1234,7 +1235,15 @@ function analyzeGeckoThread(
     const gcText = `${markerName} ${payloadType ?? ''} ${category ?? ''} ${payloadName ?? ''}`;
     const isGcMarker = GC_MARKER_PATTERN.test(gcText) || gcOpenStartsByName.has(markerName);
     if (isGcMarker) {
-      gcMarkerObservations.push({ name: markerName, category, timing: markerTiming });
+      gcMarkerObservations.push({
+        name: markerName,
+        category,
+        timing: markerTiming,
+        legacyInterval: markerTiming.kind === 'legacy' &&
+            (payload?.interval === 'start' || payload?.interval === 'end')
+          ? payload.interval
+          : null,
+      });
       gcCounts.set(markerName, (gcCounts.get(markerName) ?? 0) + 1);
       const { key, group } = getGcIntervalGroup(markerName, category);
       if (markerTiming.kind === 'interval') {
@@ -1573,7 +1582,15 @@ function summarizeGeckoThreadWorkloadWindow(
       case 'legacy':
       case 'instant': {
         const timestamp = marker.timing.timestampMs + offsetMs;
-        if (timestamp >= window.startMs && timestamp < window.endMs) phase = marker.timing.kind;
+        if (timestamp >= window.startMs && timestamp < window.endMs) {
+          phase = marker.timing.kind === 'instant'
+            ? 'instant'
+            : marker.legacyInterval === 'start'
+              ? 'legacy-start'
+              : marker.legacyInterval === 'end'
+                ? 'legacy-end'
+                : 'legacy-instant';
+        }
         break;
       }
       case 'interval-start': {

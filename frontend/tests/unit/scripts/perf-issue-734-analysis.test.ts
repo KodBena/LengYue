@@ -360,6 +360,60 @@ describe('Issue #734 Gecko raw-profile analysis', () => {
     });
   });
 
+  it('aligns Gecko child-process samples and GC marker phases to validated per-sample User Timing windows', () => {
+    const profile = geckoProfile();
+    Object.assign(profile.meta, { startTime: 100000, interval: 1 });
+    const thread = profile.threads[0];
+    if (!thread) throw new Error('test profile has no thread');
+    Object.assign(thread.samples, {
+      data: [[1, 10, 0.1], [1, 10.2, 0.5], [1, 10.8, 0.6], [1, 11, 0.1]],
+    });
+    Object.assign(thread.markers, {
+      data: [
+        [2, 10.1, { type: 'UserTiming', name: 'scenario:tree-expand-collapse:sample-1:start', entryType: 'mark' }],
+        [2, 10.9, { type: 'UserTiming', name: 'scenario:tree-expand-collapse:sample-1:end', entryType: 'mark' }],
+        [7, 10.5, { type: 'tracing', category: 'GC' }],
+        [7, 10.95, { type: 'tracing', category: 'GC' }],
+      ],
+    });
+    const childProfile = {
+      meta: { ...profile.meta, startTime: 100250 },
+      threads: profile.threads,
+    };
+    const rootProfile = {
+      meta: profile.meta,
+      threads: [],
+      processes: [childProfile],
+    };
+
+    const analysis = analyzeGeckoProfile(
+      rootProfile,
+      20,
+      '/captures/firefox/tree-expand-collapse.profile.json',
+      'tree-expand-collapse',
+    );
+    expect(analysis.workloadScopeStatus).toBe('admitted');
+    expect(analysis.workloadScopeProblems).toEqual([]);
+    expect(analysis.workloadWindows).toMatchObject([{
+      sampleName: 'sample-1',
+      startMs: 260.1,
+      endMs: 260.9,
+      clockDomain: 'gecko-root-relative-ms',
+      sourceProcessName: 'Content Process',
+      sourceThreadName: 'GeckoMain',
+      sourcePid: 101,
+      sourceTid: 202,
+    }]);
+    expect(analysis.threads[0]?.profileOffsetMs).toBe(250);
+    const scoped = analysis.threads[0]?.workloadWindows[0];
+    expect(scoped).toMatchObject({
+      sampleCount: 2,
+      estimatedSampledMs: 2,
+      topSelfFrames: [{ location: 'doWork', samples: 2, estimatedSampledMs: 2 }],
+      gcMarkerCounts: [{ name: 'GarbageCollection', category: null, phase: 'legacy-instant', count: 1 }],
+    });
+  });
+
   it('renders structured capture failures without collapsing them to [object Object]', () => {
     expect(describeIssue734Failure({
       schemaVersion: 1,
