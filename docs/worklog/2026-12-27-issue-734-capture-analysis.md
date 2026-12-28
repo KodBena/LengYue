@@ -942,3 +942,12 @@ sequence; the prior focused typecheck/test and full suite did not enforce this
 source-level boundary. The repository PR workflow now runs ESLint before the
 production build, and the change is pushed to the existing draft PR for a
 full rerun.
+
+
+## NodeNext module-specifier correction (2026-12-28)
+
+The follow-up CI run verified that the shared error-message helper import must use an explicit .js module specifier under the NodeNext module resolution contract, even though the resolved source file is TypeScript. The import has been corrected from ../src/lib/error-message to ../src/lib/error-message.js.
+
+The generalized failure class is a module specifier that names a source module without satisfying the runtime module-resolution contract represented by the TypeScript compiler options. The boundary type is NodeNext's extension-bearing module specifier; the compiler rejects a specifier that cannot be honored by that resolution mode. The operational lapse was copying the extensionless frontend source import style into a Node-native script without checking its distinct compiler configuration.
+
+The new workflow run passed the focused diagnostic tests, but stopped at the Node-native typecheck on this import diagnostic; later checks were skipped. The extension correction is pushed for another complete CI run.

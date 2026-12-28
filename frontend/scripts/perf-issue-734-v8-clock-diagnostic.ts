@@ -13,7 +13,7 @@
  *     --output "$HOME/w/capture_output/c3/v8-clock-diagnostic.json"
  */
 import { mkdir, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises';
-import { errorToMessage } from '../src/lib/error-message';
+import { errorToMessage } from '../src/lib/error-message.js';
 import { homedir } from 'node:os';
 import { basename, dirname, isAbsolute, join, resolve } from 'node:path';
 
