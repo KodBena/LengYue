@@ -469,6 +469,32 @@ async function analyzeCapture(inputRoot, sidecarPath, topN) {
     artifactIntegrityProblems.length === 0 && analysis !== null && nativeAnalysisProblems.length === 0
       ? 'admitted'
       : 'rejected';
+  let nativeWorkloadScopeStatus = nativeAnalysisStatus === 'admitted' ? 'not-applicable' : 'blocked';
+  const nativeWorkloadScopeProblems = [];
+  if (nativeAnalysisStatus === 'admitted' && isJsonRecord(analysis)) {
+    if (sidecar.browser === 'firefox') {
+      nativeWorkloadScopeStatus = analysis.workloadScopeStatus === 'admitted' ? 'admitted' : 'rejected';
+      if (Array.isArray(analysis.workloadScopeProblems)) nativeWorkloadScopeProblems.push(...analysis.workloadScopeProblems);
+      if (analysis.workloadScopeStatus !== 'admitted' && nativeWorkloadScopeProblems.length === 0) {
+        nativeWorkloadScopeProblems.push('Gecko native profile did not admit its process-aligned workload windows.');
+      }
+    } else if (sidecar.browser === 'chromium') {
+      const v8Profiles = Array.isArray(analysis.v8CpuProfiles) ? analysis.v8CpuProfiles : [];
+      nativeWorkloadScopeStatus = analysis.workloadWindowStatus === 'admitted' &&
+        analysis.v8WorkloadScopeStatus === 'admitted' && v8Profiles.length > 0
+          ? 'admitted'
+          : 'rejected';
+      if (Array.isArray(analysis.workloadWindowProblems)) nativeWorkloadScopeProblems.push(...analysis.workloadWindowProblems);
+      for (const profile of v8Profiles) {
+        if (isJsonRecord(profile) && Array.isArray(profile.workloadScopeProblems)) {
+          nativeWorkloadScopeProblems.push(...profile.workloadScopeProblems);
+        }
+      }
+      if (nativeWorkloadScopeStatus !== 'admitted' && nativeWorkloadScopeProblems.length === 0) {
+        nativeWorkloadScopeProblems.push('Chromium V8 profiles or per-sample trace windows were not admitted for workload attribution.');
+      }
+    }
+  }
   const status =
     sidecarStatus !== 'admitted' || scenarioEvidenceStatus !== 'admitted'
       ? 'invalid'
@@ -500,6 +526,8 @@ async function analyzeCapture(inputRoot, sidecarPath, topN) {
     captureHostStatus,
     captureHost,
     nativeAnalysisStatus,
+    nativeWorkloadScopeStatus,
+    nativeWorkloadScopeProblems: [...new Set(nativeWorkloadScopeProblems)],
     problems: [...new Set(problems)],
     sidecarProblems: [...new Set(isolationProblems)],
     scenarioEvidenceProblems: [...new Set(scenarioEvidenceProblems)],
@@ -584,52 +612,6 @@ function compareNodeBaseline(baseline, captures) {
 }
 
 
-function aggregatePhaseDistributions(captures, workloadComparisons, performanceComparisonEligible) {
-  if (!performanceComparisonEligible) return [];
-  const comparableScenarios = new Set(
-    workloadComparisons
-      .filter(comparison => comparison.comparable)
-      .filter(comparison => {
-        const admitted = captures.filter(capture =>
-          capture.scenario === comparison.scenario &&
-          isAdmittedSpaCapture(capture),
-        );
-        const browsers = new Set(admitted.map(capture => capture.browser));
-        return admitted.length > 0 && browsers.has('chromium') && browsers.has('firefox') &&
-          admitted.every(capture => capture.nativeAnalysisStatus === 'admitted');
-      })
-      .map(comparison => comparison.scenario),
-  );
-  const grouped = new Map();
-  for (const capture of captures) {
-    if (
-      !isAdmittedSpaCapture(capture) ||
-      capture.nativeAnalysisStatus !== 'admitted' ||
-      !comparableScenarios.has(capture.scenario) ||
-      !isJsonRecord(capture.analysis)
-    ) continue;
-    const distributions = isJsonRecord(capture.analysis.measuredPhaseMs)
-      ? capture.analysis.measuredPhaseMs
-      : {};
-    for (const [rawName, distribution] of Object.entries(distributions)) {
-      if (!isJsonRecord(distribution) || typeof distribution.median !== 'number') continue;
-      const phase = rawName.split(':').at(-1) ?? rawName;
-      const key = capture.scenario + '|' + capture.browser + '|' + phase;
-      const values = grouped.get(key) ?? [];
-      values.push(distribution.median);
-      grouped.set(key, values);
-    }
-  }
-  return [...grouped.entries()].map(([key, values]) => {
-    const [scenario, browser, phase] = key.split('|');
-    return { scenario, browser, phase, distributionMs: summarizeNumbers(values) };
-  }).sort((left, right) =>
-    String(left.scenario).localeCompare(String(right.scenario)) ||
-    String(left.browser).localeCompare(String(right.browser)) ||
-    String(left.phase).localeCompare(String(right.phase)),
-  );
-}
-
 function aggregateSpaPhaseDistributions(captures, workloadComparisons) {
   const treeComparison = workloadComparisons.find(comparison => comparison.scenario === 'tree-expand-collapse');
   if (!treeComparison?.comparable) return [];
@@ -670,6 +652,58 @@ function aggregateSpaPhaseDistributions(captures, workloadComparisons) {
   );
 }
 
+function buildNativeWorkloadAttribution(captures) {
+  return captures.filter(capture => capture.scenario === 'tree-expand-collapse' &&
+    capture.nativeAnalysisStatus === 'admitted' && capture.nativeWorkloadScopeStatus === 'admitted' &&
+    isJsonRecord(capture.analysis)).map(capture => {
+    const analysis = capture.analysis;
+    const captureName = capture.sidecarPath.split(sep).at(-1) ?? capture.sidecarPath;
+    if (capture.browser === 'firefox') {
+      const windows = Array.isArray(analysis.workloadWindows) ? analysis.workloadWindows : [];
+      const threads = Array.isArray(analysis.threads) ? analysis.threads : [];
+      return { browser: capture.browser, browserVersion: capture.browserVersion, capture: captureName, kind: 'gecko-profile',
+        windows: windows.map(window => ({
+          window,
+          threads: threads.flatMap(thread => {
+            if (!isJsonRecord(thread) || !Array.isArray(thread.workloadWindows)) return [];
+            return thread.workloadWindows.filter(item => isJsonRecord(item) && isJsonRecord(item.window) &&
+              item.window.sampleName === window.sampleName).map(item => ({
+                processName: thread.processName ?? thread.processType ?? 'process',
+                threadName: thread.threadName, pid: thread.pid ?? null, tid: thread.tid ?? null,
+                sampleCount: item.sampleCount, estimatedSampledMs: item.estimatedSampledMs,
+                topSelfFrames: item.topSelfFrames, categorySamples: item.categorySamples,
+                gcMarkerCounts: item.gcMarkerCounts,
+              }));
+          }),
+        })),
+      };
+    }
+    if (capture.browser === 'chromium') {
+      const windows = Array.isArray(analysis.workloadWindows) ? analysis.workloadWindows : [];
+      const profiles = Array.isArray(analysis.v8CpuProfiles) ? analysis.v8CpuProfiles : [];
+      const gcWindows = Array.isArray(analysis.gcWorkloadWindows) ? analysis.gcWorkloadWindows : [];
+      return { browser: capture.browser, browserVersion: capture.browserVersion, capture: captureName, kind: 'chromium-trace',
+        windows: windows.map(window => {
+          const cpuProfiles = profiles.flatMap(profile => {
+            if (!isJsonRecord(profile) || !Array.isArray(profile.workloadWindows)) return [];
+            return profile.workloadWindows.filter(item => isJsonRecord(item) && isJsonRecord(item.window) &&
+              item.window.sampleName === window.sampleName).map(item => ({
+                pid: profile.pid ?? null, tid: profile.tid ?? null, profileId: profile.profileId,
+                sampleCount: item.sampleCount, sampledDurationMs: item.sampledDurationMs, topFunctions: item.topFunctions,
+              }));
+          });
+          const gc = gcWindows.find(item => isJsonRecord(item) && isJsonRecord(item.window) &&
+            item.window.sampleName === window.sampleName);
+          return { window, cpuProfiles,
+            gcCollectorEvents: isJsonRecord(gc) && Array.isArray(gc.collectorEvents) ? gc.collectorEvents : [],
+            gcPhaseEvents: isJsonRecord(gc) && Array.isArray(gc.phaseEvents) ? gc.phaseEvents : [],
+          };
+        }),
+      };
+    }
+    return null;
+  }).filter(item => item !== null);
+}
 function buildKeyboardInputPathEvidence(captures) {
   return captures.filter(capture =>
     capture.scenario === 'keyboard-autorepeat' &&
@@ -770,7 +804,11 @@ function buildMarkdown(report) {
     '| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |',
   );
   for (const capture of report.captures) {
-    const captureReasons = [...capture.problems, ...(capture.presentationMilestoneProblems ?? [])];
+    const captureReasons = [
+      ...capture.problems,
+      ...(capture.presentationMilestoneProblems ?? []),
+      ...(capture.nativeWorkloadScopeProblems ?? []),
+    ];
     const reasons = captureReasons.length > 0 ? [...new Set(captureReasons)].join('; ') : '—';
     const display = isJsonRecord(capture.x11Display) ? capture.x11Display : null;
     const outputs = Array.isArray(display?.connectedOutputs)
@@ -1105,11 +1143,7 @@ async function main() {
     compareWorkloadSummaries(validSummaries, scenario),
   );
   const browserAttribution = buildBrowserAttribution(captures, campaignManifest);
-  const phaseDistributions = aggregatePhaseDistributions(
-    captures,
-    workloadComparisons,
-    browserAttribution.performanceComparisonEligible,
-  );
+  const nativeWorkloadAttribution = buildNativeWorkloadAttribution(captures);
   const spaPhaseDistributions = aggregateSpaPhaseDistributions(captures, workloadComparisons);
   const keyboardInputPathEvidence = buildKeyboardInputPathEvidence(captures);
   const abba = SCENARIOS.map(scenario => ({ scenario, ...abbaOrder(captures, scenario) }));
@@ -1219,6 +1253,18 @@ async function main() {
       capture.presentationMilestoneStatus === 'admitted'
     );
   admissionFailures.push(...presentationMilestoneFailures);
+  const treeCaptures = captures.filter(capture => capture.scenario === 'tree-expand-collapse');
+  const nativeWorkloadAttributionFailures = [];
+  if (treeCaptures.length === 0) nativeWorkloadAttributionFailures.push('no tree-expand-collapse captures were available for native workload-scoped attribution');
+  for (const capture of treeCaptures) {
+    if (capture.nativeWorkloadScopeStatus !== 'admitted') {
+      nativeWorkloadAttributionFailures.push(String(capture.browser ?? 'unknown') + '/tree-expand-collapse native workload attribution was rejected: ' +
+        (capture.nativeWorkloadScopeProblems ?? []).join('; '));
+    }
+  }
+  const nativeWorkloadAttributionAdmissible = treeCaptures.length > 0 && treeCaptures.every(capture =>
+    capture.nativeAnalysisStatus === 'admitted' && capture.nativeWorkloadScopeStatus === 'admitted');
+  admissionFailures.push(...nativeWorkloadAttributionFailures);
   if (!browserAttribution.performanceComparisonEligible) {
     admissionFailures.push(
       'browser identity and same-host provenance are insufficient for cross-browser performance attribution: ' +
@@ -1298,6 +1344,9 @@ async function main() {
     presentationMilestoneEvidenceAdmissible,
     presentationMilestoneFailures,
     nativeProfilerEvidenceAdmissible,
+    nativeWorkloadAttributionAdmissible,
+    nativeWorkloadAttributionFailures,
+    nativeWorkloadAttribution,
     browserAttributionAdmissible: browserAttribution.identityAdmissible &&
       browserAttribution.sameHost === true &&
       browserAttribution.performanceComparisonEligible,
@@ -1312,7 +1361,6 @@ async function main() {
     workloadComparisons,
     keyboardInputPathEvidence,
     spaPhaseDistributions,
-    phaseDistributions,
     abbaOrder: abba,
     nodeBaseline,
     limitations: [
