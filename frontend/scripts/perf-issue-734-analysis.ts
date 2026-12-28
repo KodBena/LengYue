@@ -323,6 +323,10 @@ export interface ChromiumTraceAnalysis {
   readonly summary: JsonRecord | null;
   readonly scenarioMarkNames: readonly string[];
   readonly scenarioWindowAvailable: boolean;
+  readonly workloadWindows: readonly ChromiumTraceWorkloadWindow[];
+  readonly workloadWindowStatus: 'admitted' | 'rejected';
+  readonly workloadWindowProblems: readonly string[];
+  readonly v8WorkloadScopeStatus: 'admitted' | 'rejected' | 'not-applicable';
   readonly measuredPhaseMs: Readonly<Record<string, Distribution>>;
   readonly frames: Distribution;
   readonly overBudgetFrames60Hz: number;
@@ -351,13 +355,32 @@ export interface V8CpuFrameCount {
   readonly estimatedInclusiveMs: number | null;
 }
 
-export interface V8CpuProfileAnalysis {
-  readonly pid: number | null;
-  readonly tid: number | null;
-  readonly profileId: string;
+export interface ChromiumTraceWorkloadWindow {
+  readonly sampleName: string;
+  readonly startUs: number;
+  readonly endUs: number;
+  readonly clockDomain: 'chromium-trace-us';
+}
+
+export interface V8CpuProfileWindowAnalysis {
+  readonly window: ChromiumTraceWorkloadWindow;
   readonly sampleCount: number;
   readonly sampledDurationMs: number | null;
   readonly topFunctions: readonly V8CpuFrameCount[];
+}
+
+export interface V8CpuProfileAnalysis {
+  readonly pid: number | null;
+  /** TID from the Profile anchor event; ProfileChunk events may be on another thread. */
+  readonly tid: number | null;
+  readonly profileId: string;
+  readonly profileStartTraceTimeUs: number | null;
+  readonly sampleCount: number;
+  readonly sampledDurationMs: number | null;
+  readonly topFunctions: readonly V8CpuFrameCount[];
+  readonly workloadScopeStatus: 'admitted' | 'rejected';
+  readonly workloadScopeProblems: readonly string[];
+  readonly workloadWindows: readonly V8CpuProfileWindowAnalysis[];
 }
 
 export type WorkloadWitnessValue =
@@ -1472,86 +1495,202 @@ function pairDurations(
   return completed;
 }
 
+interface V8ProfileChunk {
+  readonly traceTimestampUs: number | null;
+  readonly sourceOrder: number;
+  readonly nodes: readonly unknown[];
+  readonly samples: readonly unknown[];
+  readonly timeDeltas: readonly unknown[] | null;
+}
+
 interface V8ProfileAccumulator {
   readonly id: string;
   readonly pid: number | null;
-  readonly tid: number | null;
+  tid: number | null;
+  profileStartTraceTimeUs: number | null;
+  profileAnchorCount: number;
   readonly nodes: Map<number, JsonRecord>;
-  readonly samples: number[];
-  readonly timeDeltas: number[];
+  readonly chunks: V8ProfileChunk[];
+  readonly problems: string[];
 }
 
-function cpuProfilePayload(event: JsonRecord): JsonRecord | null {
-  const args = eventArgs(event);
-  const data = isJsonRecord(args.data) ? args.data : args;
-  const profile = isJsonRecord(data.cpuProfile) ? data.cpuProfile : data;
-  return Array.isArray(profile.nodes) ? profile : null;
+interface V8CpuSampleObservation {
+  readonly nodeId: number;
+  readonly timestampUs: number | null;
+  readonly deltaUs: number | null;
 }
 
-function analyzeV8Profiles(events: readonly unknown[], topN: number): V8CpuProfileAnalysis[] {
-  const profiles = new Map<string, V8ProfileAccumulator>();
+type ChromiumTraceWorkloadWindowResult =
+  | { readonly kind: 'admitted'; readonly windows: readonly ChromiumTraceWorkloadWindow[] }
+  | { readonly kind: 'rejected'; readonly reasons: readonly string[]; readonly windows: readonly [] };
+
+function decodeChromiumTraceWorkloadWindows(
+  events: readonly unknown[],
+  scenario: ChromiumTraceAnalysis['scenario'],
+): ChromiumTraceWorkloadWindowResult {
+  const endpoints = new Map<number, { readonly starts: number[]; readonly ends: number[] }>();
+  const problems: string[] = [];
+  const pattern = new RegExp(
+    '^scenario:' + scenario + ':sample-([1-9][0-9]*):(start|end)$',
+  );
+
   for (const value of events) {
     if (!isJsonRecord(value)) continue;
     const name = stringValue(value.name);
-    if (name !== 'Profile' && name !== 'ProfileChunk') continue;
-    const payload = cpuProfilePayload(value);
-    if (payload === null) continue;
-    const eventId = stringValue(value.id) ?? String(integer(value.id) ?? 'default');
-    const pid = integer(value.pid);
-    const tid = integer(value.tid);
-    const id = `${pid ?? 'p'}:${tid ?? 't'}:${eventId}`;
-    let profile = profiles.get(id);
-    if (profile === undefined) {
-      profile = { id: eventId, pid, tid, nodes: new Map(), samples: [], timeDeltas: [] };
-      profiles.set(id, profile);
+    if (name === null) continue;
+    const match = pattern.exec(name);
+    if (match === null) continue;
+
+    const index = Number(match[1]);
+    const endpoint = match[2];
+    const timestamp = finiteNumber(value.ts);
+    if (!Number.isSafeInteger(index) || timestamp === null) {
+      problems.push(name + ' has an invalid sample index or trace timestamp.');
+      continue;
     }
-    const nodes = asArray(payload.nodes) ?? [];
-    for (const nodeValue of nodes) {
-      if (!isJsonRecord(nodeValue)) continue;
-      const nodeId = integer(nodeValue.id);
-      if (nodeId !== null) profile.nodes.set(nodeId, nodeValue);
+    const current = endpoints.get(index) ?? { starts: [], ends: [] };
+    if (endpoint === 'start') current.starts.push(timestamp);
+    else current.ends.push(timestamp);
+    endpoints.set(index, current);
+  }
+
+  if (endpoints.size === 0) {
+    return {
+      kind: 'rejected',
+      reasons: ['No per-sample User Timing start/end marks were found in the Chromium trace.'],
+      windows: [],
+    };
+  }
+
+  const indices = [...endpoints.keys()].sort((left, right) => left - right);
+  const expectedIndices = Array.from({ length: indices.length }, (_, index) => index + 1);
+  if (indices.some((index, position) => index !== expectedIndices[position])) {
+    problems.push('Per-sample User Timing windows are not a contiguous sequence starting at sample-1.');
+  }
+
+  const windows: ChromiumTraceWorkloadWindow[] = [];
+  for (const index of indices) {
+    const endpointsForSample = endpoints.get(index);
+    if (endpointsForSample === undefined) continue;
+    const sampleName = 'sample-' + index;
+    if (endpointsForSample.starts.length !== 1 || endpointsForSample.ends.length !== 1) {
+      problems.push(
+        sampleName + ' must have exactly one start and one end mark; found ' +
+        endpointsForSample.starts.length + ' start(s) and ' +
+        endpointsForSample.ends.length + ' end(s).',
+      );
+      continue;
     }
-    const samples = asArray(payload.samples) ?? [];
-    const deltas = asArray(payload.timeDeltas) ?? [];
-    for (const sample of samples) {
-      const parsed = integer(sample);
-      if (parsed !== null) profile.samples.push(parsed);
+    const startUs = endpointsForSample.starts[0];
+    const endUs = endpointsForSample.ends[0];
+    if (startUs === undefined || endUs === undefined || endUs <= startUs) {
+      problems.push(sampleName + ' has a non-positive or malformed trace interval.');
+      continue;
     }
-    for (const delta of deltas) {
-      const parsed = finiteNumber(delta);
-      if (parsed !== null && parsed >= 0) profile.timeDeltas.push(parsed);
+    windows.push({
+      sampleName,
+      startUs,
+      endUs,
+      clockDomain: 'chromium-trace-us',
+    });
+  }
+
+  if (problems.length > 0 || windows.length !== indices.length) {
+    return { kind: 'rejected', reasons: [...new Set(problems)], windows: [] };
+  }
+  return { kind: 'admitted', windows };
+}
+
+function cpuProfileEventId(event: JsonRecord): string | null {
+  const value = stringValue(event.id);
+  if (value !== null && value.length > 0) return value;
+  const numeric = integer(event.id);
+  return numeric === null ? null : String(numeric);
+}
+
+function cpuProfileData(event: JsonRecord): JsonRecord {
+  const args = eventArgs(event);
+  return isJsonRecord(args.data) ? args.data : args;
+}
+
+function cpuProfilePayload(event: JsonRecord): JsonRecord | null {
+  const data = cpuProfileData(event);
+  const profile = isJsonRecord(data.cpuProfile) ? data.cpuProfile : null;
+  return profile !== null && Array.isArray(profile.nodes) ? profile : null;
+}
+
+function summarizeV8Samples(
+  observations: readonly V8CpuSampleObservation[],
+  nodes: ReadonlyMap<number, JsonRecord>,
+  topN: number,
+  window: ChromiumTraceWorkloadWindow | null,
+): {
+  readonly sampleCount: number;
+  readonly sampledDurationMs: number | null;
+  readonly topFunctions: readonly V8CpuFrameCount[];
+} {
+  const selected: Array<{ readonly nodeId: number; readonly weightUs: number | null }> = [];
+  let allWeightsAvailable = true;
+
+  for (const observation of observations) {
+    let weightUs = observation.deltaUs;
+    if (window !== null) {
+      const timestampUs = observation.timestampUs;
+      if (
+        timestampUs === null ||
+        timestampUs < window.startUs ||
+        timestampUs >= window.endUs
+      ) continue;
+      if (weightUs === null) {
+        allWeightsAvailable = false;
+      } else {
+        const previousSampleUs = timestampUs - weightUs;
+        weightUs = Math.max(
+          0,
+          Math.min(timestampUs, window.endUs) -
+          Math.max(previousSampleUs, window.startUs),
+        );
+      }
+    }
+    if (weightUs === null) allWeightsAvailable = false;
+    selected.push({ nodeId: observation.nodeId, weightUs });
+  }
+
+  const parentById = new Map<number, number>();
+  for (const [nodeId, node] of nodes) {
+    const children = asArray(node.children) ?? [];
+    for (const childValue of children) {
+      const child = integer(childValue);
+      if (child !== null) parentById.set(child, nodeId);
     }
   }
 
-  return [...profiles.values()].map(profile => {
-    const parentById = new Map<number, number>();
-    for (const [nodeId, node] of profile.nodes) {
-      const children = asArray(node.children) ?? [];
-      for (const childValue of children) {
-        const child = integer(childValue);
-        if (child !== null) parentById.set(child, nodeId);
-      }
+  const selfCounts = new Map<number, number>();
+  const selfUs = new Map<number, number>();
+  const inclusiveCounts = new Map<number, number>();
+  const inclusiveUs = new Map<number, number>();
+  for (const sample of selected) {
+    selfCounts.set(sample.nodeId, (selfCounts.get(sample.nodeId) ?? 0) + 1);
+    if (sample.weightUs !== null) {
+      selfUs.set(sample.nodeId, (selfUs.get(sample.nodeId) ?? 0) + sample.weightUs);
     }
-    const selfCounts = new Map<number, number>();
-    const selfUs = new Map<number, number>();
-    const inclusiveCounts = new Map<number, number>();
-    const inclusiveUs = new Map<number, number>();
-    profile.samples.forEach((nodeId, sampleIndex) => {
-      const deltaUs = profile.timeDeltas[sampleIndex];
-      selfCounts.set(nodeId, (selfCounts.get(nodeId) ?? 0) + 1);
-      if (deltaUs !== undefined) selfUs.set(nodeId, (selfUs.get(nodeId) ?? 0) + deltaUs);
-      let cursor: number | undefined = nodeId;
-      const visited = new Set<number>();
-      while (cursor !== undefined) {
-        if (visited.has(cursor)) break;
-        visited.add(cursor);
-        inclusiveCounts.set(cursor, (inclusiveCounts.get(cursor) ?? 0) + 1);
-        if (deltaUs !== undefined) inclusiveUs.set(cursor, (inclusiveUs.get(cursor) ?? 0) + deltaUs);
-        cursor = parentById.get(cursor);
+    let cursor: number | undefined = sample.nodeId;
+    const visited = new Set<number>();
+    while (cursor !== undefined) {
+      if (visited.has(cursor)) break;
+      visited.add(cursor);
+      inclusiveCounts.set(cursor, (inclusiveCounts.get(cursor) ?? 0) + 1);
+      if (sample.weightUs !== null) {
+        inclusiveUs.set(cursor, (inclusiveUs.get(cursor) ?? 0) + sample.weightUs);
       }
-    });
-    const describe = (nodeId: number) => {
-      const node = profile.nodes.get(nodeId);
+      cursor = parentById.get(cursor);
+    }
+  }
+
+  const topFunctions = [...nodes.keys()]
+    .filter(nodeId => (selfCounts.get(nodeId) ?? 0) > 0)
+    .map(nodeId => {
+      const node = nodes.get(nodeId);
       const callFrame = isJsonRecord(node?.callFrame) ? node.callFrame : {};
       return {
         functionName: stringValue(callFrame.functionName) ?? '(anonymous)',
@@ -1559,33 +1698,206 @@ function analyzeV8Profiles(events: readonly unknown[], topN: number): V8CpuProfi
         lineNumber: integer(callFrame.lineNumber),
         columnNumber: integer(callFrame.columnNumber),
         sampleCount: selfCounts.get(nodeId) ?? 0,
-        estimatedSelfMs: selfUs.has(nodeId) ? (selfUs.get(nodeId) ?? 0) / 1000 : null,
-        estimatedInclusiveMs: inclusiveUs.has(nodeId) ? (inclusiveUs.get(nodeId) ?? 0) / 1000 : null,
+        estimatedSelfMs: allWeightsAvailable
+          ? (selfUs.get(nodeId) ?? 0) / 1000
+          : null,
+        estimatedInclusiveMs: allWeightsAvailable
+          ? (inclusiveUs.get(nodeId) ?? 0) / 1000
+          : null,
         inclusiveSampleCount: inclusiveCounts.get(nodeId) ?? 0,
       };
-    };
-    const topFunctions = [...profile.nodes.keys()]
-      .filter(nodeId => (selfCounts.get(nodeId) ?? 0) > 0)
-      .map(describe)
-      .sort((left, right) =>
-        (right.estimatedSelfMs ?? right.sampleCount) -
-        (left.estimatedSelfMs ?? left.sampleCount),
-      )
-      .slice(0, topN)
-      .map(({ inclusiveSampleCount: _inclusiveSampleCount, ...entry }) => entry);
-    const sampledDurationMs = profile.timeDeltas.length === 0
-      ? null
-      : profile.timeDeltas.reduce((sum, delta) => sum + delta, 0) / 1000;
+    })
+    .sort((left, right) =>
+      (right.estimatedSelfMs ?? right.sampleCount) -
+      (left.estimatedSelfMs ?? left.sampleCount),
+    )
+    .slice(0, topN)
+    .map(({ inclusiveSampleCount: _inclusiveSampleCount, ...entry }) => entry);
+
+  const sampledDurationMs = allWeightsAvailable
+    ? selected.reduce((sum, sample) => sum + (sample.weightUs ?? 0), 0) / 1000
+    : null;
+  return {
+    sampleCount: selected.length,
+    sampledDurationMs,
+    topFunctions,
+  };
+}
+
+/**
+ * Join Profile and ProfileChunk by process/profile identity, not event thread:
+ * V8 emits ProfileChunk events from a different thread than the sampled thread.
+ * The Profile event's trace timestamp is the anchor translated into Chromium's
+ * trace clock. Per-sample deltas live beside cpuProfile in args.data.
+ */
+function analyzeV8Profiles(
+  events: readonly unknown[],
+  topN: number,
+  workloadWindowResult: ChromiumTraceWorkloadWindowResult,
+): V8CpuProfileAnalysis[] {
+  const profiles = new Map<string, V8ProfileAccumulator>();
+  for (const [sourceOrder, value] of events.entries()) {
+    if (!isJsonRecord(value)) continue;
+    const name = stringValue(value.name);
+    if (name !== 'Profile' && name !== 'ProfileChunk') continue;
+    const eventId = cpuProfileEventId(value);
+    if (eventId === null) continue;
+
+    const pid = integer(value.pid);
+    const key = (pid === null ? 'unknown-pid' : String(pid)) + ':' + eventId;
+    let profile = profiles.get(key);
+    if (profile === undefined) {
+      profile = {
+        id: eventId,
+        pid,
+        tid: null,
+        profileStartTraceTimeUs: null,
+        profileAnchorCount: 0,
+        nodes: new Map(),
+        chunks: [],
+        problems: [],
+      };
+      profiles.set(key, profile);
+    }
+    if (pid === null) profile.problems.push('Profile identity is missing a process ID.');
+
+    if (name === 'Profile') {
+      profile.profileAnchorCount += 1;
+      const anchorUs = finiteNumber(value.ts);
+      const profileTid = integer(value.tid);
+      if (anchorUs === null) {
+        profile.problems.push('Profile anchor event has no finite trace timestamp.');
+      } else if (profile.profileStartTraceTimeUs === null) {
+        profile.profileStartTraceTimeUs = anchorUs;
+      }
+      if (profileTid === null) {
+        profile.problems.push('Profile anchor event has no valid sampled-thread ID.');
+      } else if (profile.tid === null) {
+        profile.tid = profileTid;
+      }
+      continue;
+    }
+
+    const data = cpuProfileData(value);
+    const payload = cpuProfilePayload(value);
+    if (payload === null) {
+      profile.problems.push('ProfileChunk has no args.data.cpuProfile payload.');
+      continue;
+    }
+    const rawSamples = asArray(payload.samples) ?? [];
+    const rawTimeDeltas = asArray(data.timeDeltas);
+    if (rawTimeDeltas === null && rawSamples.length > 0) {
+      profile.problems.push('ProfileChunk is missing args.data.timeDeltas.');
+    } else if (rawTimeDeltas !== null && rawTimeDeltas.length !== rawSamples.length) {
+      profile.problems.push(
+        'ProfileChunk sample/timeDeltas length mismatch (' +
+        rawSamples.length + ' samples, ' + rawTimeDeltas.length + ' deltas).',
+      );
+    }
+    const traceTimestampUs = finiteNumber(value.ts);
+    if (traceTimestampUs === null) {
+      profile.problems.push('ProfileChunk has no finite trace timestamp.');
+    }
+    profile.chunks.push({
+      traceTimestampUs,
+      sourceOrder,
+      nodes: asArray(payload.nodes) ?? [],
+      samples: rawSamples,
+      timeDeltas: rawTimeDeltas,
+    });
+    for (const nodeValue of asArray(payload.nodes) ?? []) {
+      if (!isJsonRecord(nodeValue)) continue;
+      const nodeId = integer(nodeValue.id);
+      if (nodeId !== null) profile.nodes.set(nodeId, nodeValue);
+    }
+  }
+
+  return [...profiles.values()].map(profile => {
+    const problems = [...profile.problems];
+    if (profile.profileAnchorCount !== 1 || profile.profileStartTraceTimeUs === null) {
+      problems.push(
+        'A unique Profile event is required to anchor ProfileChunk sample deltas to the Chromium trace clock.',
+      );
+    }
+    if (profile.tid === null) {
+      problems.push('The sampled thread identity is unavailable from the Profile anchor event.');
+    }
+    if (profile.chunks.length === 0) problems.push('No ProfileChunk events were found.');
+
+    const orderedChunks = [...profile.chunks].sort((left, right) =>
+      (left.traceTimestampUs ?? Number.POSITIVE_INFINITY) -
+      (right.traceTimestampUs ?? Number.POSITIVE_INFINITY) ||
+      left.sourceOrder - right.sourceOrder,
+    );
+    const observations: V8CpuSampleObservation[] = [];
+    let cumulativeDeltaUs = 0;
+    let allSampleTimesValid = profile.profileStartTraceTimeUs !== null;
+    let rawSampleCount = 0;
+
+    for (const chunk of orderedChunks) {
+      rawSampleCount += chunk.samples.length;
+      if (chunk.timeDeltas === null || chunk.timeDeltas.length !== chunk.samples.length) {
+        allSampleTimesValid = false;
+        continue;
+      }
+      for (const [sampleIndex, sampleValue] of chunk.samples.entries()) {
+        const nodeId = integer(sampleValue);
+        const deltaUs = finiteNumber(chunk.timeDeltas[sampleIndex]);
+        if (nodeId === null || nodeId < 0) {
+          problems.push('A ProfileChunk sample has an invalid V8 node ID.');
+          allSampleTimesValid = false;
+          continue;
+        }
+        if (deltaUs === null || deltaUs < 0) {
+          problems.push('A ProfileChunk has an invalid or negative V8 time delta.');
+          allSampleTimesValid = false;
+          continue;
+        }
+        cumulativeDeltaUs += deltaUs;
+        const timestampUs = profile.profileStartTraceTimeUs === null
+          ? null
+          : profile.profileStartTraceTimeUs + cumulativeDeltaUs;
+        observations.push({ nodeId, timestampUs, deltaUs });
+      }
+    }
+
+    if (observations.length !== rawSampleCount) {
+      allSampleTimesValid = false;
+      problems.push(
+        'Not every V8 sample has a validated timestamp in the anchored trace clock.',
+      );
+    }
+    const uniqueProblems = [...new Set(problems)];
+    const timingAdmitted = allSampleTimesValid && uniqueProblems.length === 0;
+    const fullSummary = summarizeV8Samples(observations, profile.nodes, topN, null);
+    const workloadWindows = workloadWindowResult.kind === 'admitted' && timingAdmitted
+      ? workloadWindowResult.windows.map(window => ({
+          window,
+          ...summarizeV8Samples(observations, profile.nodes, topN, window),
+        }))
+      : [];
+
+    const workloadScopeProblems = [
+      ...(workloadWindowResult.kind === 'rejected' ? workloadWindowResult.reasons : []),
+      ...uniqueProblems,
+    ];
     return {
       pid: profile.pid,
       tid: profile.tid,
       profileId: profile.id,
-      sampleCount: profile.samples.length,
-      sampledDurationMs,
-      topFunctions,
+      profileStartTraceTimeUs: profile.profileStartTraceTimeUs,
+      sampleCount: rawSampleCount,
+      sampledDurationMs: fullSummary.sampledDurationMs,
+      topFunctions: fullSummary.topFunctions,
+      workloadScopeStatus: workloadWindowResult.kind === 'admitted' && timingAdmitted
+        ? 'admitted'
+        : 'rejected',
+      workloadScopeProblems: [...new Set(workloadScopeProblems)],
+      workloadWindows,
     };
   });
 }
+
 
 /**
  * Extract Chrome trace measurements and V8 CPU sample aggregates.
@@ -1617,6 +1929,13 @@ export function analyzeChromiumTrace(
   }
 
   const traceWindow = scenarioTraceWindow(events, scenario);
+  const workloadWindowResult = decodeChromiumTraceWorkloadWindows(events, scenario);
+  const v8CpuProfiles = analyzeV8Profiles(events, topN, workloadWindowResult);
+  const v8WorkloadScopeStatus = v8CpuProfiles.length === 0
+    ? 'not-applicable'
+    : v8CpuProfiles.every(profile => profile.workloadScopeStatus === 'admitted')
+      ? 'admitted'
+      : 'rejected';
   const measuredPhaseMs: Record<string, Distribution> = {};
   const phaseNames = new Set<string>();
   for (const eventValue of events) {
@@ -1842,7 +2161,11 @@ export function analyzeChromiumTrace(
     gcCollectorEvents,
     gcPhaseEventsObserved: gcPhaseEvents.length > 0,
     gcPhaseEvents,
-    v8CpuProfiles: analyzeV8Profiles(events, topN),
+    workloadWindows: workloadWindowResult.windows,
+    workloadWindowStatus: workloadWindowResult.kind,
+    workloadWindowProblems: workloadWindowResult.kind === 'rejected' ? workloadWindowResult.reasons : [],
+    v8WorkloadScopeStatus,
+    v8CpuProfiles,
     limitations: [
       'PipelineReporter durations are browser pipeline latency-to-present, not isolated CPU or paint duration.',
       'Blink LongTask values are long-task observations; they are not GC pause measurements.',
