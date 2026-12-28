@@ -1422,7 +1422,7 @@ async function main() {
       'Gecko function and call-stack costs are statistical sampler estimates (sample count multiplied by the configured interval), not exact function execution durations.',
       'Gecko workload call stacks are retained leaf-to-root from the raw frame/stack tables; native frame addresses remain unsymbolicated unless the profile itself provides symbols.',
       'V8 CPU call stacks retain the raw profile scriptId and zero-based line/column coordinates. The capture does not retain the exact served module or source map, so source-coordinate mapping to the checked-out source is not independently verified.',
-      'Gecko GC-like marker names are candidates only; marker counts are not GC pause durations unless a separately validated duration field is available.',
+      'Gecko GC marker counts are activity observations, not pause durations. Matched marker intervals are clipped to workload windows, but those spans are not necessarily exclusive pause time; in particular, GCMajor is a cycle envelope rather than one continuous pause.',
       'Chromium LongTasks are not GC events. V8 CPU sample weights, Gecko stack samples, browser frame latency, and DOM/Vue measures are separate evidence surfaces.',
       'The pure Node fixed-command navigation baseline is not compared with browser timed-autorepeat. Node/browser structural comparison is limited to the graph and tree expansion witnesses.',
       'Cross-browser timing attribution requires explicit product/version/executable identity and proof that both browser processes ran on the same capture host; CDP attachment does not establish the peer process host.',

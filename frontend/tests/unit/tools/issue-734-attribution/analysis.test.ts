@@ -457,7 +457,7 @@ describe('Issue #734 Gecko raw-profile analysis', () => {
     const analysis = analyzeGeckoProfile(
       profile,
       20,
-      '/captures/firefox/tree-expand-collapse.profile.json',
+      '/captures/firefox/keyboard-autorepeat.profile.json',
       'keyboard-autorepeat',
     );
     const intervals = analysis.threads[0]?.workloadWindows[0]?.gcMarkerIntervals ?? [];
