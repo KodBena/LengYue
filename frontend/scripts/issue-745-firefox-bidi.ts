@@ -157,13 +157,17 @@ export async function acquireFirefoxRemoteAgentPort(): Promise<number> {
 class FirefoxBiDiMemoryReporter implements FirefoxPrivilegedMemoryReporter {
   private nextCommandId = 1;
   private readonly pending = new Map<number, PendingCommand>();
+  private readonly socket: WebSocket;
+  private readonly timeouts: FirefoxBiDiTimeouts;
   private sessionEstablished = false;
   private closed = false;
 
   private constructor(
-    private readonly socket: WebSocket,
-    private readonly timeouts: FirefoxBiDiTimeouts,
+    socket: WebSocket,
+    timeouts: FirefoxBiDiTimeouts,
   ) {
+    this.socket = socket;
+    this.timeouts = timeouts;
     socket.addEventListener('message', this.onMessage);
     socket.addEventListener('close', this.onSocketClosed);
     socket.addEventListener('error', this.onSocketError);
