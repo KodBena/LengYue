@@ -23,6 +23,7 @@ import {
   writeFile,
 } from 'node:fs/promises';
 import { basename, isAbsolute, relative, resolve, sep } from 'node:path';
+import { errorToMessage } from '../src/lib/error-message.ts';
 import {
   summarizeIssue745FirefoxCapture,
   validateIssue745FirefoxCaptureAttestation,
@@ -105,7 +106,7 @@ function parseJson(buffer, description) {
     return JSON.parse(buffer.toString('utf8'));
   } catch (error) {
     throw new TypeError(description + ' is not valid UTF-8 JSON: ' +
-      (error instanceof Error ? error.message : String(error)));
+      errorToMessage(error));
   }
 }
 
