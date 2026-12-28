@@ -9,6 +9,7 @@
  *
  * License: Public Domain (The Unlicense)
  */
+import { errorToMessage } from '../src/lib/error-message.ts';
 import {
   analyzeGeckoProfile,
   type GeckoProfileAnalysis,
