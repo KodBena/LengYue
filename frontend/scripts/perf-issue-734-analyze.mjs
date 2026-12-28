@@ -1257,13 +1257,17 @@ async function main() {
   const nativeWorkloadAttributionFailures = [];
   if (treeCaptures.length === 0) nativeWorkloadAttributionFailures.push('no tree-expand-collapse captures were available for native workload-scoped attribution');
   for (const capture of treeCaptures) {
-    if (capture.nativeWorkloadScopeStatus !== 'admitted') {
+    if (!isAdmittedSpaCapture(capture)) {
+      nativeWorkloadAttributionFailures.push(String(capture.browser ?? 'unknown') + '/tree-expand-collapse native attribution is untrusted because its sidecar or SPA workload evidence was not admitted.');
+    }
+    if (capture.nativeAnalysisStatus !== 'admitted' || capture.nativeWorkloadScopeStatus !== 'admitted') {
       nativeWorkloadAttributionFailures.push(String(capture.browser ?? 'unknown') + '/tree-expand-collapse native workload attribution was rejected: ' +
         (capture.nativeWorkloadScopeProblems ?? []).join('; '));
     }
   }
   const nativeWorkloadAttributionAdmissible = treeCaptures.length > 0 && treeCaptures.every(capture =>
-    capture.nativeAnalysisStatus === 'admitted' && capture.nativeWorkloadScopeStatus === 'admitted');
+    isAdmittedSpaCapture(capture) && capture.nativeAnalysisStatus === 'admitted' &&
+    capture.nativeWorkloadScopeStatus === 'admitted');
   admissionFailures.push(...nativeWorkloadAttributionFailures);
   if (!browserAttribution.performanceComparisonEligible) {
     admissionFailures.push(
