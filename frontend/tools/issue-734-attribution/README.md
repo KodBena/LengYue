@@ -41,3 +41,49 @@ Gecko and V8 results retain their native stack/process/thread identity. User Tim
 ## Ownership
 
 This is bounded tooling for the #734/#741 evidence campaign. Do not import it from application runtime code. Retire the directory only after the external c3 artifacts and resulting attribution report are archived.
+
+## Issue #745 allocation and retained-heap probe
+
+The standalone browser capture drivers accept an opt-in `--memory-profile` flag for
+`tree-expand-collapse` only. It adds memory evidence without changing the existing
+campaign producer or normal captures.
+
+Run each browser separately against the same served SPA, with the same capture-host
+configuration and the original #734 tree workload defaults (one warmup, five measured
+repetitions, ten expand/collapse cycles per repetition):
+
+```sh
+npm run perf:capture -- tree-expand-collapse --memory-profile \
+  --warmups 1 --repetitions 5 --expansion-cycles 10 \
+  --out "$HOME/w/issue-745-memory/chromium"
+
+npm run perf:capture:firefox -- tree-expand-collapse --memory-profile --headless \
+  --warmups 1 --repetitions 5 --expansion-cycles 10 \
+  --out "$HOME/w/issue-745-memory/firefox"
+```
+
+Do not run the browsers concurrently. Keep each capture's trace/profile, memory sidecar
+and isolation audit together. The sidecars are local profiler artefacts; do not commit
+them.
+
+The metrics have deliberately different contracts:
+
+- Chromium uses CDP's 32 KiB Poisson heap sampling and includes samples from objects
+  discarded by major and minor GC. Its profile has allocation stacks and weighted byte
+  estimates, but sample ordinals are not wall-clock timestamps. The separate retained
+  measurement is V8 isolate used-heap bytes after forced GC, before and after the
+  scenario.
+- Firefox enables Gecko's `js,jsallocations` feature. Its profile includes browser
+  startup through shutdown, so allocation markers must be filtered to
+  `scenario:tree-expand-collapse:start/end`. Gecko samples are timestamped and byte
+  weighted, but do not record frees or object lifetimes.
+- Firefox's baseline and post-scenario `about:memory` reports each come from a fresh
+  report page after the same GC/CC/GC sequence. Inspect the benchmark app's
+  `explicit/window-objects/top(app origin)` subtree and its JS compartment/zone
+  children. Reports contain page URLs; the capture uses an isolated BrowserContext,
+  but treat the raw text as privacy-sensitive.
+
+Do not compare the browsers' absolute retained-heap numbers as if their memory
+reporters measured the same runtime boundary. Do not equate allocation sample weights
+with exact allocated bytes, retained objects, or object lifetimes. The capture records
+the raw profile/report evidence so those distinctions can be checked during attribution.
