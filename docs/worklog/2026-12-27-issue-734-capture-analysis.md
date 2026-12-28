@@ -328,3 +328,15 @@ rendered child define a vertical 24px grid, while the selected cursor path
 enters the root's second child at a different grid coordinate. Calibration
 must still resolve the rendered orientation and cell size from the actual
 first-child SVG order.
+
+
+### Reporting correction — separate decoding from trusted presentation admission
+
+The capture table previously displayed the decoder result as if it were the
+final provenance decision, and the summary count likewise counted decoded
+milestones without requiring an admitted sidecar. The typed evidence boundary
+distinguishes a decoded geometry value from admitted capture evidence; the
+report now labels a decoded value from a rejected sidecar as untrusted and
+counts only sidecar-admitted milestones. The operational lapse was reusing the
+decoder status for a downstream admission count without applying its provenance
+precondition.

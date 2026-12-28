@@ -758,7 +758,7 @@ function buildMarkdown(report) {
       : 'Full profiler campaign NOT admissible: one or more required evidence surfaces remain incomplete.',
     `Independent SPA evidence: **${report.spaEvidenceAdmissible ? 'admitted' : 'not admitted'}** (${report.scenarioEvidenceAdmittedCount}/${report.captureCount} capture summaries admitted).`,
     `Native profiler evidence: **${report.nativeProfilerEvidenceAdmissible ? 'admitted' : 'not admitted'}** (${report.nativeAnalysisAdmittedCount}/${report.captureCount} raw profiles/traces admitted).`,
-    `Fixed-cursor TreeWidget presentation evidence: **${report.presentationMilestoneEvidenceAdmissible ? 'admitted' : 'not admitted'}** (${report.captures.filter(capture => capture.scenario === 'keyboard-autorepeat' && capture.presentationMilestoneStatus === 'admitted').length}/${report.captures.filter(capture => capture.scenario === 'keyboard-autorepeat').length} keyboard captures admitted).`,
+    `Fixed-cursor TreeWidget presentation evidence: **${report.presentationMilestoneEvidenceAdmissible ? 'admitted' : 'not admitted'}** (${report.captures.filter(capture => capture.scenario === 'keyboard-autorepeat' && capture.sidecarStatus === 'admitted' && capture.presentationMilestoneStatus === 'admitted').length}/${report.captures.filter(capture => capture.scenario === 'keyboard-autorepeat').length} keyboard captures admitted).`,
     '',
   );
   for (const failure of report.admissionFailures) lines.push('- ' + failure);
@@ -916,7 +916,7 @@ function buildMarkdown(report) {
     lines.push(
       '| ' + String(capture.browser ?? 'unknown') +
       ' | ' + captureName +
-      ' | admitted' +
+      ' | ' + (capture.sidecarStatus === 'admitted' ? 'admitted' : 'untrusted (sidecar rejected)') +
       ' | ' + size(pageViewport?.width, pageViewport?.height) +
       ' | ' + size(viewport.clientWidthPx, viewport.clientHeightPx) +
       ' | ' + rectSize(viewport.visibleClip) +
