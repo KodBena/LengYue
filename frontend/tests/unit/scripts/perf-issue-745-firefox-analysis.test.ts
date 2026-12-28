@@ -207,7 +207,7 @@ describe('Issue #745 about:memory analysis', () => {
       '├──1.00 MB (50.0%) -- window-objects',
       '│  └──0.25 MB (25.0%) -- top(' + APP_ORIGIN + '/, id=1)/active',
       '│     └──0.10 MB (10.0%) -- js-compartment(shared)',
-    ].join('\\n');
+    ].join('\n');
     postScenario.reportText = [
       '1.10 MB (100.0%) -- explicit',
       '├──0.55 MB (50.0%) -- window-objects',
@@ -215,7 +215,7 @@ describe('Issue #745 about:memory analysis', () => {
       '├──1.10 MB (50.0%) -- window-objects',
       '│  └──0.30 MB (25.0%) -- top(' + APP_ORIGIN + '/, id=1)/active',
       '│     └──0.12 MB (10.0%) -- js-compartment(shared)',
-    ].join('\\n');
+    ].join('\n');
     const result = analyzeIssue745FirefoxMemory({
       retainedHeap: {
         kind: 'firefox-about-memory-report-after-global-heap-minimization',
