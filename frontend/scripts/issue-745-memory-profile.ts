@@ -9,6 +9,10 @@
  */
 import type { BrowserContext, CDPSession } from 'playwright-core';
 
+export const ISSUE_745_V8_SAMPLING_INTERVAL_BYTES = 32 * 1024;
+export const ISSUE_745_V8_STACK_DEPTH = 128;
+export const FIREFOX_RETENTION_COLLECTION_SEQUENCE = ['GC', 'CC', 'GC'] as const;
+
 type JsonRecord = Record<string, unknown>;
 
 function isRecord(value: unknown): value is JsonRecord {
@@ -232,8 +236,8 @@ export async function startChromiumMemoryCapture(
   await session.send('HeapProfiler.collectGarbage');
   const baselineHeap = decodeV8HeapUsage(await session.send('Runtime.getHeapUsage'));
   await session.send('HeapProfiler.startSampling', {
-    samplingInterval: 32 * 1024,
-    stackDepth: 128,
+    samplingInterval: ISSUE_745_V8_SAMPLING_INTERVAL_BYTES,
+    stackDepth: ISSUE_745_V8_STACK_DEPTH,
     includeObjectsCollectedByMajorGC: true,
     includeObjectsCollectedByMinorGC: true,
   });
@@ -268,7 +272,7 @@ export interface FirefoxMemoryReport {
   readonly phase: FirefoxMemoryReportPhase;
   readonly appOrigin: string;
   readonly measuredAt: string;
-  readonly collectionSequence: readonly ['GC', 'CC', 'GC'];
+  readonly collectionSequence: typeof FIREFOX_RETENTION_COLLECTION_SEQUENCE;
   readonly reportText: string;
 }
 
@@ -297,7 +301,7 @@ export function decodeFirefoxMemoryReport(
     phase,
     appOrigin,
     measuredAt,
-    collectionSequence: ['GC', 'CC', 'GC'],
+    collectionSequence: FIREFOX_RETENTION_COLLECTION_SEQUENCE,
     reportText,
   };
 }
@@ -316,7 +320,7 @@ export async function captureFirefoxMemoryReport(
   try {
     await reportPage.goto('about:memory', { waitUntil: 'load', timeout: 30_000 });
     await reportPage.waitForSelector('#measureButton', { state: 'visible', timeout: 30_000 });
-    for (const control of ['GC', 'CC', 'GC'] as const) {
+    for (const control of FIREFOX_RETENTION_COLLECTION_SEQUENCE) {
       await reportPage.getByRole('button', { name: control, exact: true }).click();
     }
     await reportPage.locator('#measureButton').click();
