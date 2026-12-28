@@ -70,7 +70,7 @@ function remainingMs() {
   return remaining;
 }
 
-async function withinDeadline<T>(promise, timeoutMs, description) {
+async function withinDeadline(promise, timeoutMs, description) {
   let timer;
   try {
     return await Promise.race([
