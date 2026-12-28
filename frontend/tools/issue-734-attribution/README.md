@@ -82,6 +82,12 @@ The metrics have deliberately different contracts:
   page in an **unrouted sibling BrowserContext**. The workload page remains in its
   original isolated context; the report page does not inherit that context's
   request-deny route, which would block Firefox's internal `chrome://global/` assets.
+  Firefox's Remote Agent also denies privileged-page navigation by default.
+  The opt-in memory-profile mode starts Firefox with
+  `MOZ_REMOTE_ALLOW_SYSTEM_ACCESS=1`; ordinary captures explicitly clear this
+  variable. This grants privileged Gecko API access to the automation client, so
+  it is restricted to this isolated, locally launched memory capture and must not
+  be exposed to untrusted remote clients.
   Each report waits for completed global heap minimization (three GC/CC passes plus
   cache flushing). Inspect the benchmark app's
   `explicit/window-objects/top(app origin)` subtree and its JS compartment/zone
