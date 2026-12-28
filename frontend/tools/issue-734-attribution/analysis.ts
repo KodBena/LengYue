@@ -1,5 +1,5 @@
 /**
- * scripts/perf-issue-734-analysis.ts
+ * tools/issue-734-attribution/analysis.ts
  *
  * Pure, version-tolerant analysis primitives for issue #734 Chrome traces,
  * raw Gecko profiles, and workload witness comparisons. This module reports

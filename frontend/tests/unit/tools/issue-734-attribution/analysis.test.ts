@@ -874,24 +874,82 @@ describe('Issue #734 Chromium trace analysis', () => {
     expect(analysis.v8CpuProfiles[0]?.topFunctions[0]).toMatchObject({
       functionName: 'navigateNext',
       sampleCount: 2,
-      estimatedSelfMs: 2,
+      estimatedSelfMs: null,
     });
     expect(analysis.v8CpuProfiles[0]?.workloadWindows[0]).toMatchObject({
       window: { sampleName: 'sample-1', startUs: 100, endUs: 150100 },
       sampleCount: 3,
-      // The first 1 ms sample bucket starts at the profile anchor (0 µs),
-      // but the workload starts at 100 µs, so only 0.9 ms of that bucket
-      // belongs to this workload: 0.9 + 1 + 1 = 2.9 ms.
-      sampledDurationMs: 2.9,
+      workloadWindowDurationMs: 150,
+      sampleWeightMs: 50,
+      samplingMethod: 'equal-sample-share',
     });
     expect(analysis.v8CpuProfiles[0]?.workloadWindows[0]?.topFunctions[0]).toMatchObject({
       functionName: 'navigateNext',
       sampleCount: 2,
-      // The first navigateNext bucket contributes 0.9 ms after clipping
-      // the 0–1 ms sample interval to the workload's 0.1 ms start.
-      estimatedSelfMs: 1.9,
+      // Two of the three workload-window stack samples belong to navigateNext.
+      // Its estimate is therefore 2/3 of the measured 150 ms workload interval.
+      estimatedSelfMs: 100,
     });
   });
+  it('attributes signed V8 sample-time sequences by stack-sample share within the measured window', () => {
+    const trace = [
+      { name: 'scenario:tree-expand-collapse:sample-1:start', cat: 'blink.user_timing', ph: 'I', ts: 100 },
+      { name: 'scenario:tree-expand-collapse:sample-1:end', cat: 'blink.user_timing', ph: 'I', ts: 30100 },
+      {
+        name: 'Profile',
+        ph: 'P',
+        pid: 70,
+        tid: 71,
+        id: 'signed-tree-cpu',
+        ts: 0,
+        args: { data: { startTime: 500 } },
+      },
+      {
+        name: 'ProfileChunk',
+        ph: 'P',
+        pid: 70,
+        tid: 99,
+        id: 'signed-tree-cpu',
+        ts: 25000,
+        args: {
+          data: {
+            cpuProfile: {
+              nodes: [
+                { id: 1, callFrame: { functionName: '(root)', url: 'app.js' }, children: [2] },
+                { id: 2, callFrame: { functionName: 'treeExpand', url: 'tree.ts' }, children: [] },
+              ],
+              samples: [2, 2, 1],
+            },
+            // The second sample time moves backwards by 1 ms. It remains a
+            // valid signed timestamp difference and must not be clamped away.
+            timeDeltas: [10000, -1000, 10000],
+          },
+        },
+      },
+    ];
+
+    const analysis = analyzeChromiumTrace(trace, 'tree-expand-collapse');
+    expect(analysis.v8WorkloadScopeStatus).toBe('admitted');
+    expect(analysis.v8CpuProfiles[0]).toMatchObject({
+      sampleCount: 3,
+      negativeTimeDeltaCount: 1,
+      sampleTimestampRegressionCount: 1,
+      workloadScopeStatus: 'admitted',
+    });
+    expect(analysis.v8CpuProfiles[0]?.workloadWindows[0]).toMatchObject({
+      window: { sampleName: 'sample-1', startUs: 100, endUs: 30100 },
+      sampleCount: 3,
+      workloadWindowDurationMs: 30,
+      sampleWeightMs: 10,
+      samplingMethod: 'equal-sample-share',
+    });
+    expect(analysis.v8CpuProfiles[0]?.workloadWindows[0]?.topFunctions[0]).toMatchObject({
+      functionName: 'treeExpand',
+      sampleCount: 2,
+      estimatedSelfMs: 20,
+    });
+  });
+
   it('refuses workload CPU attribution when a streamed chunk has no external timeDeltas', () => {
     const trace = [
       { name: 'scenario:tree-expand-collapse:sample-1:start', cat: 'blink.user_timing', ph: 'I', ts: 100 },
