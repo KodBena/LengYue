@@ -78,7 +78,7 @@ The metrics have deliberately different contracts:
   `scenario:tree-expand-collapse:start/end`. Gecko samples are timestamped and byte
   weighted, but do not record frees or object lifetimes.
 - Firefox's baseline and post-scenario `about:memory` reports each come from a fresh
-  report page after the same GC/CC/GC sequence. Inspect the benchmark app's
+  report page after completed global heap minimization (three GC/CC passes plus cache flushing). Inspect the benchmark app's
   `explicit/window-objects/top(app origin)` subtree and its JS compartment/zone
   children. Reports contain page URLs; the capture uses an isolated BrowserContext,
   but treat the raw text as privacy-sensitive.
