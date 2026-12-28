@@ -223,7 +223,7 @@ function sidecarProblems(sidecar) {
       isJsonRecord(output) &&
       typeof output.name === 'string' &&
       typeof output.geometry === 'string' &&
-      /^\\d+x\\d+\\+\\d+\\+\\d+$/u.test(output.geometry),
+      /^\d+x\d+[-+]\d+[-+]\d+$/u.test(output.geometry),
     );
     if (
       display === null ||
