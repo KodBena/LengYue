@@ -27,6 +27,14 @@ function optionalFiniteNonNegative(value: unknown, field: string): number | null
   return requiredFiniteNonNegative(value, field);
 }
 
+function optionalSafeInteger(value: unknown, field: string): number | null {
+  if (value === undefined || value === null) return null;
+  if (typeof value !== 'number' || !Number.isSafeInteger(value)) {
+    throw new TypeError('Profiler response field "' + field + '" must be a safe integer when present.');
+  }
+  return value;
+}
+
 function optionalString(value: unknown, field: string): string | null {
   if (value === undefined || value === null) return null;
   if (typeof value !== 'string') {
@@ -124,12 +132,8 @@ export function summarizeV8AllocationProfile(value: unknown): V8AllocationSummar
       throw new TypeError('HeapProfiler profile contains duplicate node id ' + id + '.');
     }
     const callFrame = nodeValue.callFrame;
-    const lineNumber = callFrame.lineNumber === undefined || callFrame.lineNumber === null
-      ? null
-      : requiredFiniteNonNegative(callFrame.lineNumber, 'callFrame.lineNumber');
-    const columnNumber = callFrame.columnNumber === undefined || callFrame.columnNumber === null
-      ? null
-      : requiredFiniteNonNegative(callFrame.columnNumber, 'callFrame.columnNumber');
+    const lineNumber = optionalSafeInteger(callFrame.lineNumber, 'callFrame.lineNumber');
+    const columnNumber = optionalSafeInteger(callFrame.columnNumber, 'callFrame.columnNumber');
     nodes.set(id, {
       parentId,
       frame: {
@@ -140,11 +144,13 @@ export function summarizeV8AllocationProfile(value: unknown): V8AllocationSummar
         columnNumber,
       },
     });
-    if (nodeValue.children !== undefined && !Array.isArray(nodeValue.children)) {
+    const childrenValue = nodeValue.children;
+    if (childrenValue !== undefined && !Array.isArray(childrenValue)) {
       throw new TypeError('HeapProfiler profile node children must be an array when present.');
     }
-    for (const child of nodeValue.children ?? []) {
-      visitNode(child, id);
+    if (Array.isArray(childrenValue)) {
+      const children: readonly unknown[] = childrenValue;
+      for (const child of children) visitNode(child, id);
     }
   };
   visitNode(value.head, null);
@@ -154,9 +160,10 @@ export function summarizeV8AllocationProfile(value: unknown): V8AllocationSummar
     sampleCount: number;
     estimatedSampledBytes: number;
   }>();
+  const samples: readonly unknown[] = value.samples;
   let totalSampledBytes = 0;
 
-  for (const [sampleIndex, sampleValue] of value.samples.entries()) {
+  for (const [sampleIndex, sampleValue] of samples.entries()) {
     if (!isRecord(sampleValue)) {
       throw new TypeError('HeapProfiler sample ' + sampleIndex + ' must be an object.');
     }
@@ -211,7 +218,7 @@ export function summarizeV8AllocationProfile(value: unknown): V8AllocationSummar
     .slice(0, 30);
 
   return {
-    sampleCount: value.samples.length,
+    sampleCount: samples.length,
     estimatedSampledBytes: totalSampledBytes,
     topStacks,
   };
