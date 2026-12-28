@@ -173,10 +173,10 @@ async function writeIssue745MemoryArtifact() {
       ],
     },
     retainedHeap: {
-      kind: 'firefox-about-memory-report-after-gc-cc-gc',
+      kind: 'firefox-about-memory-report-after-global-heap-minimization',
       baseline: memoryBaseline,
       postScenario: memoryPostScenario,
-      interpretation: 'Use the explicit/window-objects/top(app origin) subtree and its js-compartment/js-zone children. The raw report is retained so browser-version-specific tree structure is not silently normalized.',
+      interpretation: 'The report follows completed global heap minimization (three GC/CC passes plus cache flushing). Use the explicit/window-objects/top(app origin) subtree and its js-compartment/js-zone children. The raw report is retained so browser-version-specific tree structure is not silently normalized.',
       privacyNotice: 'about:memory text contains the list of open page URLs; this capture used an isolated BrowserContext.',
     },
   };
