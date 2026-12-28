@@ -1070,3 +1070,14 @@ The relative imports are now corrected explicitly: the four scenario files impor
 The dedicated `frontend/tools/issue-734-attribution/` directory now owns all Issue #734-only Node entrypoints and policy code as well as the #741 analysis tools: the ABBA capture producer, typed campaign outcome policy, native-profile analyzer, browser-provenance decoder and V8 clock diagnostic. Shared capture substrate remains under `frontend/scripts/` (owned child-process isolation, X11 inspection, Chrome/Firefox capture adapters and capture-host identity), because those helpers are reusable infrastructure rather than Issue #734 policy.
 
 The package scripts and strict Node-native TypeScript project point to the dedicated directory. The capture producer still resolves the frontend root from its own location and addresses shared capture helpers through their explicit `scripts/` paths. Its output remains external to Git. This closes the remaining generic-scripts-root leakage of Issue #734-specific tooling; the SPA workload modules are separately grouped under `src/composables/perf/issue-734/`.
+
+
+## Final-suite stale mock/reference correction (2026-12-28)
+
+After the source relocation passed both TypeScript projects and the focused attribution tests, the full Vitest suite found three stale consumers of the old `treeScreenWitness` module path. Two unit tests imported the previous path. The #739 keyboard integration test also mocked the old path via a literal `vi.mock(...)` string; because that mock no longer matched the imported module, the test executed the real DOM witness in its non-rendering harness and failed with zero visible TreeWidgets. This is not a change to the workload witness or a reproduced browser defect.
+
+**Generalized failure class:** module relocations leave non-import module identifiers (especially mock registrations and path strings) outside the compiler's ordinary import graph.
+
+**Type discipline:** the integration mock now uses Vitest's `vi.mock(import('...'), importOriginal => ...)` form so the mocked module specifier is an import expression checked as part of the module graph. The two unit tests import the relocated module path directly.
+
+**Operational lapse:** the relocation review covered source imports and direct test imports but did not search all test harness mock registrations and path literals. The full suite exposed the missed references. The correction updates those consumers and preserves the test's intentional DOM witness mock; it does not weaken the test or bypass the actual workload.

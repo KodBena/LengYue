@@ -11,7 +11,7 @@ import {
   measureMainlineViewportVisibility,
   type MainlineNodeScreenBounds,
   type TreeScreenRect,
-} from '../../../../src/composables/perf/treeScreenWitness';
+} from '../../../../src/composables/perf/issue-734/treeScreenWitness';
 
 const viewport: TreeScreenRect = {
   left: 0,

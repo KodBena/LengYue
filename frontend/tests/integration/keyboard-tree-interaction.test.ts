@@ -20,10 +20,8 @@ import { createKeyboardAutorepeatScenario } from '../../src/composables/perf/iss
 import { resetWorkspace } from '../../src/store';
 import { resetFakeAnalysisService } from '../fakes/analysis-service';
 
-vi.mock('../../src/composables/perf/treeScreenWitness', async () => {
-  const actual = await vi.importActual<typeof import('../../src/composables/perf/treeScreenWitness')>(
-    '../../src/composables/perf/treeScreenWitness',
-  );
+vi.mock(import('../../src/composables/perf/issue-734/treeScreenWitness'), async (importOriginal) => {
+  const actual = await importOriginal();
   return {
     ...actual,
     visibleTreeSvg: vi.fn(() => ({} as SVGSVGElement)),
