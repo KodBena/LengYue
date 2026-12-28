@@ -55,7 +55,7 @@ export function parseXrandrDisplayEvidence(display, output) {
   }
 
   const connectedOutputs = output.split(/\r?\n/u).flatMap(line => {
-    const match = line.match(/^([^\s]+)\s+connected(?:\s+primary)?\s+(\d+x\d+\+\d+\+\d+)(?:\s|$)/u);
+    const match = line.match(/^([^\s]+)\s+connected(?:\s+primary)?\s+(\d+x\d+[-+]\d+[-+]\d+)(?:\s|$)/u);
     return match ? [{ name: match[1], geometry: match[2] }] : [];
   });
   if (connectedOutputs.length === 0) {
@@ -63,6 +63,14 @@ export function parseXrandrDisplayEvidence(display, output) {
       kind: 'rejected',
       reason: 'XRandR reported no connected display output with an active mode.',
     };
+  }
+  if (connectedOutputs.some(output => {
+    const dimensions = output.geometry.match(/^(\\d+)x(\\d+)/u);
+    return dimensions === null ||
+      Number(dimensions[1]) <= 0 ||
+      Number(dimensions[2]) <= 0;
+  })) {
+    return { kind: 'rejected', reason: 'XRandR reported a connected output with invalid geometry.' };
   }
   return {
     kind: 'admitted',
