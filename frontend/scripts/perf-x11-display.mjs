@@ -65,7 +65,7 @@ export function parseXrandrDisplayEvidence(display, output) {
     };
   }
   if (connectedOutputs.some(output => {
-    const dimensions = output.geometry.match(/^(\\d+)x(\\d+)/u);
+    const dimensions = output.geometry.match(/^(\d+)x(\d+)/u);
     return dimensions === null ||
       Number(dimensions[1]) <= 0 ||
       Number(dimensions[2]) <= 0;
