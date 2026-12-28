@@ -331,12 +331,16 @@ export async function captureFirefoxMemoryReport(
       { timeout: 60_000 },
     );
     await reportPage.locator('#measureButton').click();
+    const appOrigin = new URL(appUrl).origin;
     await reportPage.waitForFunction(
-      () => {
+      origin => {
         const text = document.body?.innerText ?? '';
-        return text.includes('explicit') && text.includes('window-objects');
+        return document.title.includes('live measurement') &&
+          text.includes(origin) &&
+          text.includes('explicit') &&
+          text.includes('window-objects');
       },
-      null,
+      appOrigin,
       { timeout: 60_000 },
     );
     const reportText = await reportPage.locator('body').innerText();
