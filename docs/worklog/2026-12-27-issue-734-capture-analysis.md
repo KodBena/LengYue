@@ -1026,3 +1026,15 @@ The analyser now counts negative deltas and timestamp regressions without reject
 All issue-specific analyzer code is grouped under `frontend/tools/issue-734-attribution/`; its unit tests live under `frontend/tests/unit/tools/issue-734-attribution/`. The tools consume external capture directories and are not imported by the SPA. Raw profiles, traces, sidecars and campaign logs remain outside Git. The production instrumentation and benchmark-only store lifecycle changes are inventoried separately in `docs/worklog/2026-12-28-issue-734-production-instrumentation-removal-register.md`; they are not silently removed by this close-out.
 
 The c3 clock diagnostic and the profile summaries described above were already collected. This close-out does not claim that raw c3 profiles were copied into the repository or that a fresh capture was performed. The analyser can be run against the retained external c3 directory to materialize the per-window function tables when those local artifacts are available. No keyboard-parity detour or additional browser campaign is part of this decision.
+
+
+## Tool relocation typecheck correction (2026-12-28)
+
+The first CI run after isolating the attribution tools failed at the strict Node-native TypeScript check before running tests. It found two relocation/contract defects:
+
+1. The moved analyzer retained one `../src/lib/error-message.ts` module specifier from its former `scripts/` location. Its new `tools/issue-734-attribution/` location requires `../../src/lib/error-message.ts`.
+2. The summarizer returned `workloadWindowDurationMs: number | null` for both whole-profile and workload-window calls. The workload result type requires a measured duration, but the shared nullable signature did not express that refinement.
+
+The type correction now uses overloads: a call with a validated `ChromiumTraceWorkloadWindow` returns a summary whose workload duration is non-null; a whole-profile call with `null` returns a summary whose workload duration is explicitly unavailable. This keeps the two evidence shapes distinct at the signature boundary rather than asserting or casting a value after the call.
+
+The operational lapse was not running the Node-native typecheck after the path move and after changing the summary result contract. CI caught it before test execution. The corrected commit is pushed for a complete workflow rerun; no tests, lint or production build are claimed from the failed run.

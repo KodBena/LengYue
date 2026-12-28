@@ -9,7 +9,7 @@
  * License: Public Domain (The Unlicense)
  */
 
-import { errorToMessage } from '../src/lib/error-message.ts';
+import { errorToMessage } from '../../src/lib/error-message.ts';
 
 type JsonRecord = Record<string, unknown>;
 
@@ -2083,17 +2083,35 @@ function decodeSignedSampleTimeDeltaUs(value: unknown): SignedSampleTimeDeltaUs 
     : null;
 }
 
+type V8SampleSummary = {
+  readonly sampleCount: number;
+  readonly workloadWindowDurationMs: number | null;
+  readonly sampleWeightMs: number | null;
+  readonly topFunctions: readonly V8CpuFrameCount[];
+};
+
+type V8WindowSampleSummary = Omit<V8SampleSummary, 'workloadWindowDurationMs'> & {
+  readonly workloadWindowDurationMs: number;
+};
+
+function summarizeV8Samples(
+  observations: readonly V8CpuSampleObservation[],
+  nodes: ReadonlyMap<number, JsonRecord>,
+  topN: number,
+  window: ChromiumTraceWorkloadWindow,
+): V8WindowSampleSummary;
+function summarizeV8Samples(
+  observations: readonly V8CpuSampleObservation[],
+  nodes: ReadonlyMap<number, JsonRecord>,
+  topN: number,
+  window: null,
+): V8SampleSummary;
 function summarizeV8Samples(
   observations: readonly V8CpuSampleObservation[],
   nodes: ReadonlyMap<number, JsonRecord>,
   topN: number,
   window: ChromiumTraceWorkloadWindow | null,
-): {
-  readonly sampleCount: number;
-  readonly workloadWindowDurationMs: number | null;
-  readonly sampleWeightMs: number | null;
-  readonly topFunctions: readonly V8CpuFrameCount[];
-} {
+): V8SampleSummary {
   const selected = observations.filter(observation =>
     window === null ||
     (observation.timestampUs >= window.startUs && observation.timestampUs < window.endUs),
