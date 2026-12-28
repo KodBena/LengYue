@@ -24,6 +24,7 @@ import { cpus } from 'node:os';
 import { spawnSync } from 'node:child_process';
 import { readFlagValue } from './sgf-load-cli.mjs';
 import { errorToMessage } from '../src/lib/error-message.ts';
+import { getTreeLayoutWitness } from '../src/composables/perf/issue-734/tree-layout-witness.ts';
 
 const frontendRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const repositoryRoot = resolve(frontendRoot, '..');
@@ -111,7 +112,6 @@ try {
     { navigateNext, navigateTo, getPath },
     { computeLayout, filterToExpandedSubtree },
     { useTreeExpansion },
-    { getTreeLayoutWitness },
   ] = await Promise.all([
     vite.ssrLoadModule('/src/engine/sgf-load.ts'),
     vite.ssrLoadModule('/src/engine/sgf-load-witness.ts'),
@@ -119,7 +119,6 @@ try {
     vite.ssrLoadModule('/src/engine/navigator.ts'),
     vite.ssrLoadModule('/src/engine/tree.ts'),
     vite.ssrLoadModule('/src/composables/forest/useTreeExpansion.ts'),
-    vite.ssrLoadModule('/src/engine/tree-layout-witness.ts'),
   ]);
 
   async function runOnce(label) {
