@@ -19,9 +19,9 @@ const INHERITED_STARTUP_OPTIONS = [
   'MOZ_PROFILER_STARTUP_FILTERS',
 ] as const;
 
-export interface Issue734FirefoxProfilerOptions {
-  readonly includeJsAllocations: boolean;
-}
+export type Issue734FirefoxProfilerOptions =
+  | { readonly kind: 'standard' }
+  | { readonly kind: 'issue-745-memory-profile' };
 
 export function createIssue734FirefoxProfilerEnvironment(
   baseEnvironment: NodeJS.ProcessEnv,
@@ -35,9 +35,15 @@ export function createIssue734FirefoxProfilerEnvironment(
   }
   const environment: NodeJS.ProcessEnv = { ...baseEnvironment };
   for (const key of INHERITED_STARTUP_OPTIONS) delete environment[key];
+  // Do not inherit privileged automation access into ordinary captures.
+  delete environment.MOZ_REMOTE_ALLOW_SYSTEM_ACCESS;
   environment.MOZ_PROFILER_STARTUP = '1';
   environment.MOZ_PROFILER_SHUTDOWN = profilePath;
-  if (options.includeJsAllocations) {
+  if (options.kind === 'issue-745-memory-profile') {
+    // about:memory is a privileged Firefox page. Mozilla's Remote Agent
+    // requires this explicit opt-in; it grants privileged Gecko API access,
+    // so it is limited to this isolated, local, opt-in memory capture.
+    environment.MOZ_REMOTE_ALLOW_SYSTEM_ACCESS = '1';
     // Gecko's jsallocations feature emits timestamped, byte-weighted JS
     // allocation markers with stacks. It does not record object frees.
     environment.MOZ_PROFILER_STARTUP_FEATURES = ISSUE_745_GECKO_PROFILE_FEATURES;
