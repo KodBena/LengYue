@@ -360,6 +360,11 @@ describe('Issue #734 Gecko raw-profile analysis', () => {
       sampleCount: 2,
       estimatedSampledMs: 2,
       topSelfFrames: [{ location: 'doWork', samples: 2, estimatedSampledMs: 2 }],
+      topCallStacks: [{
+        framesLeafToRoot: ['doWork', '(root)'],
+        samples: 2,
+        estimatedSampledMs: 2,
+      }],
       // This legacy marker has no category table column; the payload itself
       // supplies "GC", which the decoder must preserve.
       gcMarkerCounts: [{ name: 'GarbageCollection', category: 'GC', phase: 'legacy-instant', count: 1 }],
@@ -915,8 +920,8 @@ describe('Issue #734 Chromium trace analysis', () => {
           data: {
             cpuProfile: {
               nodes: [
-                { id: 1, callFrame: { functionName: '(root)', url: 'app.js' }, children: [2] },
-                { id: 2, callFrame: { functionName: 'treeExpand', url: 'tree.ts' }, children: [] },
+                { id: 1, callFrame: { functionName: '(root)', url: 'app.js', scriptId: 'root-script', lineNumber: 0, columnNumber: 0 }, children: [2] },
+                { id: 2, callFrame: { functionName: 'treeExpand', url: 'tree.ts', scriptId: 'tree-script', lineNumber: 12, columnNumber: 4 }, children: [] },
               ],
               samples: [2, 2, 1],
             },
@@ -947,6 +952,26 @@ describe('Issue #734 Chromium trace analysis', () => {
       functionName: 'treeExpand',
       sampleCount: 2,
       estimatedSelfMs: 20,
+    });
+    expect(analysis.v8CpuProfiles[0]?.workloadWindows[0]?.topCallStacks[0]).toMatchObject({
+      framesLeafToRoot: [
+        {
+          functionName: 'treeExpand',
+          url: 'tree.ts',
+          scriptId: 'tree-script',
+          lineNumberZeroBased: 12,
+          columnNumberZeroBased: 4,
+        },
+        {
+          functionName: '(root)',
+          url: 'app.js',
+          scriptId: 'root-script',
+          lineNumberZeroBased: 0,
+          columnNumberZeroBased: 0,
+        },
+      ],
+      sampleCount: 2,
+      estimatedSampledMs: 20,
     });
   });
 
