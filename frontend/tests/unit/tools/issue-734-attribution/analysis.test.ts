@@ -468,8 +468,9 @@ describe('Issue #734 Gecko raw-profile analysis', () => {
       matchedIntervalCount: 1,
       containedIntervalCount: 1,
       boundaryClippedIntervalCount: 0,
-      clippedDurationMs: { sampleCount: 1, median: 0.4 },
+      clippedDurationMs: { sampleCount: 1 },
     });
+    expect(slice?.clippedDurationMs.median).toBeCloseTo(0.4, 10);
     expect(major).toMatchObject({
       matchedIntervalCount: 1,
       containedIntervalCount: 0,
