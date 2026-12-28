@@ -93,9 +93,26 @@ function splitAboutMemoryPath(label: string): readonly string[] {
   return segments.filter(segment => segment.length > 0);
 }
 
+function isCompleteTopPathSegment(segment: string): boolean {
+  if (!segment.startsWith('top(') || !segment.endsWith(')')) return false;
+  let parenthesisDepth = 1;
+  for (let index = 'top('.length; index < segment.length; index += 1) {
+    const character = segment[index];
+    if (character === '(') {
+      parenthesisDepth += 1;
+    } else if (character === ')') {
+      parenthesisDepth -= 1;
+      if (parenthesisDepth < 0 || (
+        parenthesisDepth === 0 && index !== segment.length - 1
+      )) return false;
+    }
+  }
+  return parenthesisDepth === 0;
+}
+
 function decodePathSegment(segment: string): AboutMemoryPathSegment {
   if (segment === 'window-objects') return { kind: 'window-objects' };
-  if (segment.startsWith('top(') && segment.endsWith(')')) {
+  if (isCompleteTopPathSegment(segment)) {
     const rawTarget = segment
       .slice('top('.length, -1)
       .replace(/,\s*id=\d+$/u, '')
@@ -112,6 +129,7 @@ function decodePathSegment(segment: string): AboutMemoryPathSegment {
   return { kind: 'other', value: segment };
 }
 
+function parseAboutMemoryNodes(
 function parseAboutMemoryNodes(reportText: string): readonly AboutMemoryNode[] {
   const nodes: AboutMemoryNode[] = [];
   reportText.split(/\r?\n/u).forEach((line, lineIndex) => {

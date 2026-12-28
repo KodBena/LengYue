@@ -499,11 +499,14 @@ describe('Issue #745 about:memory analysis', () => {
     expect(result.deltaBytes.appTop).toBe(Math.round(0.25 * 1024 * 1024));
   });
 
-  it('does not recognize a malformed app-origin top path segment', () => {
+  it.each([
+    'window-objects/top(' + APP_ORIGIN + '/',
+    'window-objects/top(' + APP_ORIGIN + '/, id=20))',
+  ])('does not recognize a malformed app-origin top path segment: %s', path => {
     const baseline = memorySnapshot('baseline', 10, 5, 2);
     baseline.reportText = [
       '10.00 MB (100.0%) -- explicit',
-      '├──5.00 MB (50.0%) -- window-objects/top(' + APP_ORIGIN + '/',
+      '├──5.00 MB (50.0%) -- ' + path,
     ].join('\n');
     expect(() => analyzeIssue745FirefoxMemory({
       retainedHeap: {
@@ -514,7 +517,7 @@ describe('Issue #745 about:memory analysis', () => {
     }, APP_ORIGIN)).toThrow('no top(app origin) descendant');
   });
 
-  it('does not admit an app-origin top row outside the window-objects subtree', () => {
+  it('does not admit an app-origin top row outside the window-objects subtree', () => {  it('does not admit an app-origin top row outside the window-objects subtree', () => {
     const baseline = memorySnapshot('baseline', 10, 5, 2);
     baseline.reportText = [
       '10.00 MB (100.0%) -- explicit',

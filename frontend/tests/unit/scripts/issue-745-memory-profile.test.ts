@@ -173,17 +173,21 @@ describe('Issue #745 Firefox post-GC memory report boundary', () => {
     expect(report.appOrigin).toBe('http://localhost:5173');
   });
 
-  it('rejects an app-origin top row outside the window-objects subtree', () => {
-    const reportOutsideWindowObjects = [
+  it.each([
+    'top(http://localhost:5173/',
+    'top(http://localhost:5173/, id=1))',
+  ])('rejects malformed app-origin top path segments: %s', topSegment => {
+    const malformedTopPath = [
       '10.00 MB (100.0%) -- explicit',
-      '├──5.00 MB (50.0%) -- window-objects',
-      '└──2.00 MB (20.0%) -- top(http://localhost:5173/, id=1)',
+      '├──5.00 MB (50.0%) -- window-objects/' + topSegment,
     ].join('\n');
     expect(() => decodeFirefoxMemoryReport(
-      reportOutsideWindowObjects,
+      malformedTopPath,
       'http://localhost:5173/',
       'post-scenario',
       '2026-12-28T12:00:00.000Z',
     )).toThrow('explicit/window-objects/top(app origin)');
   });
+
+
 });
