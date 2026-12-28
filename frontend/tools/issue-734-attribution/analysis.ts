@@ -1992,13 +1992,26 @@ function pairDurations(
   return completed;
 }
 
-interface V8ProfileChunk {
+interface V8ProfileChunkBase {
   readonly traceTimestampUs: number | null;
   readonly sourceOrder: number;
   readonly nodes: readonly unknown[];
-  readonly samples: readonly unknown[];
-  readonly timeDeltas: readonly unknown[] | null;
 }
+
+type V8ProfileChunk =
+  | (V8ProfileChunkBase & {
+      readonly kind: 'node-update';
+    })
+  | (V8ProfileChunkBase & {
+      readonly kind: 'sample-batch';
+      readonly samples: readonly unknown[];
+      readonly timeDeltas: readonly unknown[];
+    })
+  | (V8ProfileChunkBase & {
+      readonly kind: 'invalid-sample-batch';
+      readonly samples: readonly unknown[];
+      readonly timeDeltas: readonly unknown[] | null;
+    });
 
 interface V8ProfileAccumulator {
   readonly id: string;
@@ -2340,26 +2353,48 @@ function analyzeV8Profiles(
     }
     const rawSamples = asArray(payload.samples) ?? [];
     const rawTimeDeltas = asArray(data.timeDeltas);
-    if (rawTimeDeltas === null && rawSamples.length > 0) {
-      profile.problems.push('ProfileChunk is missing args.data.timeDeltas.');
-    } else if (rawTimeDeltas !== null && rawTimeDeltas.length !== rawSamples.length) {
-      profile.problems.push(
-        'ProfileChunk sample/timeDeltas length mismatch (' +
-        rawSamples.length + ' samples, ' + rawTimeDeltas.length + ' deltas).',
-      );
-    }
+    const nodes = asArray(payload.nodes) ?? [];
     const traceTimestampUs = finiteNumber(value.ts);
     if (traceTimestampUs === null) {
       profile.problems.push('ProfileChunk has no finite trace timestamp.');
     }
-    profile.chunks.push({
-      traceTimestampUs,
-      sourceOrder,
-      nodes: asArray(payload.nodes) ?? [],
-      samples: rawSamples,
-      timeDeltas: rawTimeDeltas,
-    });
-    for (const nodeValue of asArray(payload.nodes) ?? []) {
+    if (rawSamples.length === 0) {
+      // Node updates are independent stream records; they do not carry sample
+      // timestamps and therefore have no timeDeltas requirement.
+      profile.chunks.push({
+        kind: 'node-update',
+        traceTimestampUs,
+        sourceOrder,
+        nodes,
+      });
+    } else if (rawTimeDeltas === null || rawTimeDeltas.length !== rawSamples.length) {
+      if (rawTimeDeltas === null) {
+        profile.problems.push('ProfileChunk is missing args.data.timeDeltas.');
+      } else {
+        profile.problems.push(
+          'ProfileChunk sample/timeDeltas length mismatch (' +
+          rawSamples.length + ' samples, ' + rawTimeDeltas.length + ' deltas).',
+        );
+      }
+      profile.chunks.push({
+        kind: 'invalid-sample-batch',
+        traceTimestampUs,
+        sourceOrder,
+        nodes,
+        samples: rawSamples,
+        timeDeltas: rawTimeDeltas,
+      });
+    } else {
+      profile.chunks.push({
+        kind: 'sample-batch',
+        traceTimestampUs,
+        sourceOrder,
+        nodes,
+        samples: rawSamples,
+        timeDeltas: rawTimeDeltas,
+      });
+    }
+    for (const nodeValue of nodes) {
       if (!isJsonRecord(nodeValue)) continue;
       const nodeId = integer(nodeValue.id);
       if (nodeId !== null) profile.nodes.set(nodeId, nodeValue);
@@ -2392,8 +2427,9 @@ function analyzeV8Profiles(
     let previousSampleTimestampUs: number | null = null;
 
     for (const chunk of orderedChunks) {
+      if (chunk.kind === 'node-update') continue;
       rawSampleCount += chunk.samples.length;
-      if (chunk.timeDeltas === null || chunk.timeDeltas.length !== chunk.samples.length) {
+      if (chunk.kind === 'invalid-sample-batch') {
         sequenceValid = false;
         continue;
       }
