@@ -16,9 +16,14 @@ const INHERITED_STARTUP_OPTIONS = [
   'MOZ_PROFILER_STARTUP_FILTERS',
 ] as const;
 
+export interface Issue734FirefoxProfilerOptions {
+  readonly includeJsAllocations: boolean;
+}
+
 export function createIssue734FirefoxProfilerEnvironment(
   baseEnvironment: NodeJS.ProcessEnv,
   profilePath: string,
+  options: Issue734FirefoxProfilerOptions,
 ): NodeJS.ProcessEnv {
   if (!isAbsolute(profilePath) || extname(profilePath).toLowerCase() !== '.json') {
     throw new TypeError(
@@ -29,6 +34,11 @@ export function createIssue734FirefoxProfilerEnvironment(
   for (const key of INHERITED_STARTUP_OPTIONS) delete environment[key];
   environment.MOZ_PROFILER_STARTUP = '1';
   environment.MOZ_PROFILER_SHUTDOWN = profilePath;
+  if (options.includeJsAllocations) {
+    // Gecko's jsallocations feature emits timestamped, byte-weighted JS
+    // allocation markers with stacks. It does not record object frees.
+    environment.MOZ_PROFILER_STARTUP_FEATURES = 'js,jsallocations';
+  }
   return environment;
 }
 
