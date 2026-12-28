@@ -52,6 +52,53 @@ interface CompactDistribution {
   readonly p90: number;
 }
 
+/** Physical X11 output identity, independent of browser and page emulation. */
+interface HostDisplayOutputWitness {
+  readonly name: string;
+  readonly geometry: string;
+}
+
+interface HostDisplayWitness {
+  readonly kind: 'x11-host-display';
+  readonly display: string;
+  readonly framebuffer: {
+    readonly width: number;
+    readonly height: number;
+  };
+  readonly connectedOutputs: readonly HostDisplayOutputWitness[];
+}
+
+/** Browser Screen API observation; retained for diagnosis, not workload identity. */
+interface BrowserScreenObservation {
+  readonly width: number;
+  readonly height: number;
+}
+
+/** Playwright page viewport, which is an explicit workload input. */
+interface PageViewportWitness {
+  readonly width: number;
+  readonly height: number;
+}
+
+/** Window and Screen API observations from one browser page. */
+interface PagePresentationObservation {
+  readonly visibilityState: 'visible';
+  readonly outerWindow: {
+    readonly width: number;
+    readonly height: number;
+  };
+  readonly browserScreen: BrowserScreenObservation;
+}
+
+interface WorkloadEnvironmentSignature extends JsonRecord {
+  readonly browserMode: 'headed' | 'headless';
+  readonly hostDisplay: HostDisplayWitness | null;
+  readonly platform: string;
+  readonly hardwareConcurrency: number;
+  readonly viewport: PageViewportWitness;
+  readonly deviceScaleFactor: number;
+}
+
 export interface TimedAutorepeatSampleEvidence {
   readonly sampleIndex: number;
   readonly deliveredKeydownCount: number;
@@ -2030,6 +2077,59 @@ function formatWorkloadWitnessValue(value: WorkloadWitnessValue): string {
   return JSON.stringify(value.value) ?? String(value.value);
 }
 
+function decodeHostDisplayWitness(value: unknown): HostDisplayWitness | null {
+  if (!isJsonRecord(value)) return null;
+  const display = stringValue(value.display);
+  const width = integer(value.screenWidth);
+  const height = integer(value.screenHeight);
+  const outputs = asArray(value.connectedOutputs);
+  if (
+    value.backend !== 'x11' ||
+    value.probe !== 'xrandr --query' ||
+    display === null || display.length === 0 ||
+    width === null || width <= 0 ||
+    height === null || height <= 0 ||
+    outputs === null || outputs.length === 0
+  ) return null;
+
+  const connectedOutputs: HostDisplayOutputWitness[] = [];
+  for (const output of outputs) {
+    if (!isJsonRecord(output)) return null;
+    const name = stringValue(output.name);
+    const geometry = stringValue(output.geometry);
+    if (name === null || name.length === 0 || geometry === null || geometry.length === 0) {
+      return null;
+    }
+    connectedOutputs.push({ name, geometry });
+  }
+  connectedOutputs.sort((left, right) => left.name.localeCompare(right.name));
+  return {
+    kind: 'x11-host-display',
+    display,
+    framebuffer: { width, height },
+    connectedOutputs,
+  };
+}
+
+function decodePagePresentationObservation(value: unknown): PagePresentationObservation | null {
+  if (!isJsonRecord(value) || value.visibilityState !== 'visible') return null;
+  const outerWidth = finiteNumber(value.outerWidth);
+  const outerHeight = finiteNumber(value.outerHeight);
+  const screenWidth = integer(value.screenWidth);
+  const screenHeight = integer(value.screenHeight);
+  if (
+    outerWidth === null || outerWidth <= 0 ||
+    outerHeight === null || outerHeight <= 0 ||
+    screenWidth === null || screenWidth <= 0 ||
+    screenHeight === null || screenHeight <= 0
+  ) return null;
+  return {
+    visibilityState: 'visible',
+    outerWindow: { width: outerWidth, height: outerHeight },
+    browserScreen: { width: screenWidth, height: screenHeight },
+  };
+}
+
 function workloadSignature(summary: JsonRecord, scenario: WorkloadComparison['scenario']): JsonRecord | null {
   const browserMode = stringValue(summary.browserMode);
   if (browserMode !== 'headed' && browserMode !== 'headless') return null;
@@ -2048,56 +2148,29 @@ function workloadSignature(summary: JsonRecord, scenario: WorkloadComparison['sc
     environment === null || viewportWidth === null || viewportHeight === null ||
     deviceScaleFactor === null || hardwareConcurrency === null || platform === null
   ) return null;
-  let displaySignature: JsonRecord | null = null;
+  let hostDisplay: HostDisplayWitness | null = null;
   if (browserMode === 'headed') {
-    const display = isJsonRecord(summary.x11Display) ? summary.x11Display : null;
-    const presentation = isJsonRecord(summary.pagePresentation) ? summary.pagePresentation : null;
-    const outputs = Array.isArray(display?.connectedOutputs)
-      ? display.connectedOutputs.filter(isJsonRecord)
-      : [];
-    const outputSignature = outputs.flatMap(output => {
-      const name = stringValue(output.name);
-      const geometry = stringValue(output.geometry);
-      return name !== null && geometry !== null ? [{ name, geometry }] : [];
-    }).sort((left, right) => left.name.localeCompare(right.name));
-    const displayId = stringValue(display?.display);
-    const displayWidth = integer(display?.screenWidth);
-    const displayHeight = integer(display?.screenHeight);
-    const pageScreenWidth = integer(presentation?.screenWidth);
-    const pageScreenHeight = integer(presentation?.screenHeight);
+    hostDisplay = decodeHostDisplayWitness(summary.x11Display);
+    // Browser Screen API and outer-window measurements are independently
+    // validated and retained on each capture. They are not host-display
+    // identity or inputs to this SPA workload: window.screen can be emulated
+    // differently by browser contexts even when X11 and the page viewport
+    // agree. Do not compare these observations as workload equality fields.
     if (
-      display === null ||
-      display.backend !== 'x11' ||
-      display.probe !== 'xrandr --query' ||
-      displayId === null || displayId.length === 0 ||
-      displayWidth === null || displayWidth <= 0 ||
-      displayHeight === null || displayHeight <= 0 ||
-      outputSignature.length === 0 ||
-      presentation === null ||
-      presentation.visibilityState !== 'visible' ||
-      finiteNumber(presentation.outerWidth) === null ||
-      (finiteNumber(presentation.outerWidth) ?? 0) <= 0 ||
-      finiteNumber(presentation.outerHeight) === null ||
-      (finiteNumber(presentation.outerHeight) ?? 0) <= 0 ||
-      pageScreenWidth === null || pageScreenWidth <= 0 ||
-      pageScreenHeight === null || pageScreenHeight <= 0
+      hostDisplay === null ||
+      decodePagePresentationObservation(summary.pagePresentation) === null
     ) return null;
-    displaySignature = {
-      backend: 'x11',
-      display: displayId,
-      screenWidth: displayWidth,
-      screenHeight: displayHeight,
-      connectedOutputs: outputSignature,
-      pageScreenWidth,
-      pageScreenHeight,
-    };
   }
-  const environmentSignature = {
+  const viewportWitness: PageViewportWitness = {
+    width: viewportWidth,
+    height: viewportHeight,
+  };
+  const environmentSignature: WorkloadEnvironmentSignature = {
     browserMode,
-    display: displaySignature,
+    hostDisplay,
     platform,
     hardwareConcurrency,
-    viewport: { width: viewportWidth, height: viewportHeight },
+    viewport: viewportWitness,
     deviceScaleFactor,
   };
   if (scenario === 'keyboard-autorepeat') {

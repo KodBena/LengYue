@@ -773,6 +773,45 @@ function buildMarkdown(report) {
       `| ${capture.browser ?? 'unknown'} | ${capture.browserMode ?? 'unknown'} | ${displayLabel} | ${capture.scenario ?? 'unknown'} | ${capture.status} | ${capture.sidecarStatus ?? '—'} | ${capture.scenarioEvidenceStatus ?? '—'} | ${capture.nativeAnalysisStatus ?? '—'} | ${capture.artifactPath ? capture.artifactPath.split(sep).at(-1) : 'missing'} | ${reasons.replaceAll('|', '\\|')} |`,
     );
   }
+  lines.push(
+    '',
+    '## Browser presentation observations',
+    '',
+    'Browser Screen API and outer-window dimensions are retained as per-capture observations, not workload identity. Cross-browser workload equality uses the attested host X11 display/output geometry and the actual page viewport; a browser Screen API difference alone does not establish different application work.',
+    '',
+    '| Browser | Capture | Host X11 framebuffer | Browser Screen API | Outer window | Page viewport |',
+    '| --- | --- | --- | --- | --- | --- |',
+  );
+  for (const capture of report.captures) {
+    const display = isJsonRecord(capture.x11Display) ? capture.x11Display : null;
+    const presentation = isJsonRecord(capture.pagePresentation) ? capture.pagePresentation : null;
+    const summary = isJsonRecord(capture.scenarioSummary) ? capture.scenarioSummary : null;
+    const environment = isJsonRecord(summary?.environment) ? summary.environment : null;
+    const viewport = isJsonRecord(environment?.viewport) ? environment.viewport : null;
+    const dimensions = (value, widthKey, heightKey) => {
+      if (!isJsonRecord(value)) return 'unavailable';
+      const width = value[widthKey];
+      const height = value[heightKey];
+      return Number.isFinite(width) && width > 0 && Number.isFinite(height) && height > 0
+        ? String(width) + '×' + String(height)
+        : 'unavailable';
+    };
+    const captureName = typeof capture.sidecarPath === 'string'
+      ? capture.sidecarPath.split(sep).at(-1)
+      : 'unknown capture';
+    lines.push(
+      '| ' + String(capture.browser ?? 'unknown') +
+      ' | ' + String(captureName ?? 'unknown capture') +
+      ' | ' + dimensions(display, 'screenWidth', 'screenHeight') +
+      ' | ' + dimensions(presentation, 'screenWidth', 'screenHeight') +
+      ' | ' + dimensions(presentation, 'outerWidth', 'outerHeight') +
+      ' | ' + dimensions(viewport, 'width', 'height') + ' |',
+    );
+  }
+  lines.push(
+    '',
+    'The host X11 framebuffer is measured independently with XRandR. window.screen is a browser-exposed API value and may reflect browser-context emulation; it is not interchangeable with host output geometry or window.innerWidth/window.innerHeight.',
+  );
   lines.push('', '## Workload equivalence', '', '| Scenario | Comparable | Captures | Browsers | Reason(s) |', '| --- | --- | ---: | --- | --- |');
   for (const comparison of report.workloadComparisons) {
     lines.push(
@@ -1160,6 +1199,7 @@ async function main() {
       'Isolation sidecar, typed SPA workload summary, raw artefact integrity, and native-profiler decoding are independent evidence admissions; native parsing failure does not invalidate an independently captured User Timing summary.',
       'Campaign execution status and exact subprocess diagnostics are recorded in campaign-manifest.json; stdout/stderr and chronological event logs remain beside the raw captures.',
       'Tree workloads are cross-browser comparable only when both browsers agree on graph, fork, viewport, collapsed/expanded DOM and layout witnesses. Timed autorepeat is separately characterized as delivered input and processed navigation; it is not an equivalent fixed-command workload when the resulting paths differ.',
+      'Host X11 framebuffer/output geometry and page viewport are separate workload-environment inputs. Browser Screen API dimensions and outer-window geometry remain per-capture presentation observations and are not tree workload equality keys.',
       'Chromium PipelineReporter measures browser pipeline latency-to-present, not isolated CPU or paint time.',
       'Gecko function costs are statistical sampler estimates (sample count multiplied by the configured interval), not exact function execution durations.',
       'Gecko GC-like marker names are candidates only; marker counts are not GC pause durations unless a separately validated duration field is available.',

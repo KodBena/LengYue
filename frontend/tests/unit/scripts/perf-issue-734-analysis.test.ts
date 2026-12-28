@@ -815,6 +815,93 @@ describe('Issue #734 workload comparability', () => {
     expect(missingModeComparison.comparable).toBe(false);
   });
 
+  it('separates browser Screen API observations from headed tree workload identity', () => {
+    const display = {
+      backend: 'x11',
+      display: ':0.0',
+      probe: 'xrandr --query',
+      screenWidth: 1280,
+      screenHeight: 800,
+      connectedOutputs: [{ name: 'Virtual-1', geometry: '1280x800+0+0' }],
+    };
+    const chromium = treeSummary({
+      browserMode: 'headed',
+      x11Display: structuredClone(display),
+      pagePresentation: {
+        visibilityState: 'visible',
+        outerWidth: 1288,
+        outerHeight: 805,
+        screenWidth: 1280,
+        screenHeight: 720,
+      },
+    });
+    const firefox = treeSummary({
+      browserMode: 'headed',
+      x11Display: structuredClone(display),
+      pagePresentation: {
+        visibilityState: 'visible',
+        outerWidth: 1282,
+        outerHeight: 831,
+        screenWidth: 1280,
+        screenHeight: 800,
+      },
+    });
+
+    const comparison = compareWorkloadSummaries([
+      { browser: 'chromium', scenario: 'tree-expand-collapse', summary: chromium },
+      { browser: 'firefox', scenario: 'tree-expand-collapse', summary: firefox },
+    ], 'tree-expand-collapse');
+
+    expect(comparison.comparable).toBe(true);
+    expect(comparison.differences).toEqual([]);
+    expect(comparison.referenceWorkload?.environment).toMatchObject({
+      hostDisplay: {
+        kind: 'x11-host-display',
+        display: ':0.0',
+        framebuffer: { width: 1280, height: 800 },
+        connectedOutputs: [{ name: 'Virtual-1', geometry: '1280x800+0+0' }],
+      },
+      viewport: { width: 1280, height: 720 },
+    });
+    expect(comparison.referenceWorkload?.environment).not.toHaveProperty('browserScreen');
+
+    const differentHostFramebuffer = treeSummary({
+      browserMode: 'headed',
+      x11Display: { ...structuredClone(display), screenHeight: 801 },
+      pagePresentation: {
+        visibilityState: 'visible',
+        outerWidth: 1282,
+        outerHeight: 831,
+        screenWidth: 1280,
+        screenHeight: 800,
+      },
+    });
+    expect(compareWorkloadSummaries([
+      { browser: 'chromium', scenario: 'tree-expand-collapse', summary: chromium },
+      { browser: 'firefox', scenario: 'tree-expand-collapse', summary: differentHostFramebuffer },
+    ], 'tree-expand-collapse').comparable).toBe(false);
+
+    const differentViewport = treeSummary({
+      browserMode: 'headed',
+      x11Display: structuredClone(display),
+      pagePresentation: {
+        visibilityState: 'visible',
+        outerWidth: 1282,
+        outerHeight: 831,
+        screenWidth: 1280,
+        screenHeight: 800,
+      },
+      environment: {
+        ...browserEnvironment(),
+        viewport: { width: 1280, height: 721 },
+      },
+    });
+    expect(compareWorkloadSummaries([
+      { browser: 'chromium', scenario: 'tree-expand-collapse', summary: chromium },
+      { browser: 'firefox', scenario: 'tree-expand-collapse', summary: differentViewport },
+    ], 'tree-expand-collapse').comparable).toBe(false);
+  });
+
   it('requires matching X11 display and visible-window evidence for headed workloads', () => {
     const display = {
       backend: 'x11',

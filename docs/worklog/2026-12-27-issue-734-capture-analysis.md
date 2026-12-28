@@ -222,3 +222,19 @@ reasons and the manifest task/log ledger. This makes partial campaign analysis
 useful without allowing an incomplete campaign to be mistaken for a successful
 result. The producer's own stdout/stderr transcript is retained separately
 from each child task's exact stdout/stderr and timestamped event-order log.
+
+## Addendum — separate host display, browser screen and page viewport evidence (2026-12-28)
+
+The latest admitted campaign evidence resolves the #741 tree mismatch. All eight tree captures used the same host fingerprint, X11 display :0.0, XRandR framebuffer 1280×800, connected output Virtual-1 at 1280×800, page viewport 1280×720, and device scale factor 1. The four Google Chrome captures reported window.screen 1280×720; the four Firefox captures reported 1280×800. Both engines' captures were individually valid, and the graph, collapsed/expanded DOM counts, layout checksums and tree screen calibration matched.
+
+The recorded outer-window dimensions also differ by engine (Chrome 1288×805; Firefox 1282×831). In particular, Chrome's reported outer-window height exceeds its reported Screen API height. This reinforces that window.screen is a browser-exposed presentation observation, not an authoritative measurement of the host X11 framebuffer. The maintainer's source search for screen.width/height, window.screen, and CSS device-width/height returned no application references (exit status 1). The scenario's measured viewport remains explicit and equal.
+
+**Defect class:** measurements from distinct authorities and coordinate spaces were conflated into one workload identity. The comparison signature combined the host X11 framebuffer/output witness with browser Screen API dimensions, making a browser-specific presentation observation reject otherwise equivalent application work.
+
+**Type/contract:** the comparison boundary now distinguishes HostDisplayWitness (XRandR framebuffer and connected outputs), BrowserScreenObservation (the Screen API), PagePresentationObservation (visibility and outer-window measurements), and PageViewportWitness (the page's actual viewport). Workload identity includes host display and page viewport. Browser screen and outer-window observations remain required, validated, retained per capture, and emitted separately in the Markdown report; they are not equality keys. A genuine host-display or viewport mismatch remains fail-closed.
+
+**Operational lapse:** the original comparison assembled host and browser-provided values into a single display signature without establishing which authority represented the tested workload's environment. The capture sidecar already retained the separate raw observations, but the analyzer treated browser Screen API equality as a prerequisite for tree comparability.
+
+Regression coverage models the observed 720/800 case, verifies that it remains comparable with equal host/viewport evidence, and verifies that host-framebuffer and page-viewport mismatches still reject comparison.
+
+Verification: source and test changes are committed, but the focused test, strict typecheck, lint, build and CI have not been executed in this session. No campaign recapture is justified by the present evidence; rerun the analyzer against the existing c1 artifacts after the change. The keyboard autorepeat equivalence gate remains independent and unresolved.
