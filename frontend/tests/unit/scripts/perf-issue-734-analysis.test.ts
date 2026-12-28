@@ -30,6 +30,7 @@ function browserEnvironment() {
 }
 
 interface KeyboardSummaryFixture extends Record<string, unknown> {
+  readonly repeatsPerSample: number;
   readonly presentationMilestone: unknown;
   readonly measured: Array<Record<string, unknown> & {
     navigationEventIndices: number[];
@@ -37,6 +38,7 @@ interface KeyboardSummaryFixture extends Record<string, unknown> {
 }
 
 interface KeyboardSummaryOverrides extends Record<string, unknown> {
+  readonly repeatsPerSample?: number;
   readonly presentationMilestone?: unknown;
   readonly measured?: KeyboardSummaryFixture['measured'];
 }
@@ -90,6 +92,7 @@ function keyboardSummary(
   return {
     ...base,
     ...overrides,
+    repeatsPerSample: overrides.repeatsPerSample ?? base.repeatsPerSample,
     measured: overrides.measured ?? base.measured,
     presentationMilestone: overrides.presentationMilestone ?? base.presentationMilestone,
   };
