@@ -1985,6 +1985,7 @@ function workloadSignature(summary: JsonRecord, scenario: WorkloadComparison['sc
       const geometry = stringValue(output.geometry);
       return name !== null && geometry !== null ? [{ name, geometry }] : [];
     }).sort((left, right) => left.name.localeCompare(right.name));
+    const displayId = stringValue(display?.display);
     const displayWidth = integer(display?.screenWidth);
     const displayHeight = integer(display?.screenHeight);
     const pageScreenWidth = integer(presentation?.screenWidth);
@@ -1993,6 +1994,7 @@ function workloadSignature(summary: JsonRecord, scenario: WorkloadComparison['sc
       display === null ||
       display.backend !== 'x11' ||
       display.probe !== 'xrandr --query' ||
+      displayId === null || displayId.length === 0 ||
       displayWidth === null || displayWidth <= 0 ||
       displayHeight === null || displayHeight <= 0 ||
       outputSignature.length === 0 ||
@@ -2007,6 +2009,7 @@ function workloadSignature(summary: JsonRecord, scenario: WorkloadComparison['sc
     ) return null;
     displaySignature = {
       backend: 'x11',
+      display: displayId,
       screenWidth: displayWidth,
       screenHeight: displayHeight,
       connectedOutputs: outputSignature,
