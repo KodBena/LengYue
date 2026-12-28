@@ -2073,7 +2073,9 @@ function cpuProfileData(event: JsonRecord): JsonRecord {
 function cpuProfilePayload(event: JsonRecord): JsonRecord | null {
   const data = cpuProfileData(event);
   const profile = isJsonRecord(data.cpuProfile) ? data.cpuProfile : null;
-  return profile;
+  return profile !== null && (Array.isArray(profile.nodes) || Array.isArray(profile.samples))
+    ? profile
+    : null;
 }
 
 /** Decode a V8 sample-to-sample timestamp difference without imposing duration semantics. */
