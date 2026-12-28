@@ -34,9 +34,9 @@ import {
 import {
   assertIssue734FirefoxProfileJson,
   createIssue734FirefoxProfilerEnvironment,
+  ISSUE_745_GECKO_PROFILE_FEATURES,
 } from './perf-firefox-profiler.ts';
 import { captureFirefoxMemoryReport } from './issue-745-memory-profile.ts';
-import { ISSUE_745_GECKO_PROFILE_FEATURES } from './perf-firefox-profiler.ts';
 
 const argv = process.argv.slice(2);
 const scenario = argv[0];
