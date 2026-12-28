@@ -58,6 +58,7 @@ interface GeckoProfileOptions {
   readonly scenarioEnd?: boolean;
   readonly duplicateScenarioStart?: boolean;
   readonly duplicateScenarioEnd?: boolean;
+  readonly payloadlessMarker?: boolean;
   readonly measuredRepetitions?: number;
 }
 
@@ -65,7 +66,7 @@ function geckoProfile(
   allocationSizes = [8, 64, 128, 32, 256],
   options: GeckoProfileOptions = {},
 ) {
-  const strings = ['UserTiming', 'JS allocation', 'TreeNodeFactory'];
+  const strings = ['UserTiming', 'JS allocation', 'TreeNodeFactory', 'PlainMarker'];
   const markerRows: unknown[][] = [];
   const measuredRepetitions = options.measuredRepetitions ?? 1;
   if (!Number.isSafeInteger(measuredRepetitions) || measuredRepetitions < 1) {
@@ -78,6 +79,11 @@ function geckoProfile(
     markerRows.push(marker(0, 3, userTiming('scenario:tree-expand-collapse:start')));
   }
   markerRows.push(marker(1, 1, allocation(allocationSizes[0] ?? 8, false)));
+  if (options.payloadlessMarker === true) {
+    // Gecko rows may omit the optional data cell when a marker has no payload.
+    // The row still carries its required timing/category/name columns.
+    markerRows.push([3, 4, null, 0, 0]);
+  }
 
   let lastSampleEnd = 10;
   for (let index = 0; index < measuredRepetitions; index += 1) {
@@ -210,6 +216,18 @@ describe('Issue #745 Gecko JS allocation analysis', () => {
       allocationCount: 2,
       estimatedSampledBytes: 192,
     }]);
+  });
+
+  it('normalizes an omitted optional data cell on a non-allocation marker row', () => {
+    const result = analyzeIssue745GeckoAllocations(
+      geckoProfile([8, 64, 128, 32, 256], { payloadlessMarker: true }),
+      1,
+    );
+    expect(result.allocations.status).toBe('admitted');
+    expect(result.allocations.allocationRecordsInProfile).toBe(5);
+    expect(result.allocations.allocationRecordsInScenario).toBe(3);
+    expect(result.allocations.allocationRecordsInMeasuredWindows).toBe(2);
+    expect(result.allocations.estimatedSampledBytesInScenario).toBe(224);
   });
 
   it.each([

@@ -325,10 +325,13 @@ function columnIndex(schema: JsonRecord, field: string, tableName: string): numb
 
 function rowCell(rowValue: unknown, column: number, tableName: string, rowIndex: number): unknown {
   const row = Array.isArray(rowValue) ? rowValue : null;
-  if (row === null || !(column in row)) {
-    throw new TypeError('Gecko ' + tableName + ' row ' + rowIndex + ' is missing column ' + column + '.');
+  if (row === null) {
+    throw new TypeError('Gecko ' + tableName + ' row ' + rowIndex + ' is not an array.');
   }
-  return row[column];
+  // Match the shared Gecko decoder's normalized-table contract: omitted cells
+  // are null. Consumers enforce requiredness after decoding the cell, while
+  // optional marker payloads may legitimately be absent on non-allocation rows.
+  return column in row ? row[column] : null;
 }
 
 function decodeAllocationStack(
