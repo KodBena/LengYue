@@ -13,6 +13,7 @@
  *     --output "$HOME/w/capture_output/c3/v8-clock-diagnostic.json"
  */
 import { mkdir, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises';
+import { errorToMessage } from '../src/lib/error-message';
 import { homedir } from 'node:os';
 import { basename, dirname, isAbsolute, join, resolve } from 'node:path';
 
@@ -649,6 +650,6 @@ async function main() {
     '; incomplete V8 profiles: ' + incompleteProfiles + '\n');
 }
 main().catch(error => {
-  process.stderr.write((error instanceof Error ? error.stack : String(error)) + '\n');
+  process.stderr.write(errorToMessage(error) + '\n');
   process.exitCode = 1;
 });

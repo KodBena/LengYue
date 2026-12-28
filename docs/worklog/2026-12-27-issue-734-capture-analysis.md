@@ -917,3 +917,28 @@ V8-clock diagnostic regression test on pull requests, in addition to the
 existing full frontend typecheck and Vitest suite. This closes the execution
 path that had allowed feature-branch pushes to go unverified: the workflow's
 push trigger is main-only, and the feature branch previously had no PR.
+
+
+## V8 diagnostic CLI error-message boundary (2026-12-28)
+
+The first complete frontend CI run passed the Node-native typecheck, focused
+V8 diagnostic tests, integration regressions, and the full configured Vitest
+suite (379 files passed, 3 skipped; 4,502 tests passed, 8 skipped). ESLint
+then rejected the diagnostic CLI's local
+`error instanceof Error ? error.stack : String(error)` conversion
+at the fatal-error boundary.
+
+The generalized defect class is duplicate unknown-to-message policy: an
+arbitrary thrown value is converted to display text outside the canonical
+boundary, allowing subtly divergent conversions and bypassing the repository
+contract. The type discipline is to accept `unknown` at the boundary
+and delegate conversion to `errorToMessage(unknown): string` while
+retaining owner-specific context and process exit policy. The diagnostic now
+imports `../src/lib/error-message` and passes the unknown error to
+`errorToMessage`.
+
+The operational lapse was not running ESLint in the pre-commit verification
+sequence; the prior focused typecheck/test and full suite did not enforce this
+source-level boundary. The repository PR workflow now runs ESLint before the
+production build, and the change is pushed to the existing draft PR for a
+full rerun.
