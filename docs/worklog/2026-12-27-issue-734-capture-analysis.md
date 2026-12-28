@@ -308,3 +308,16 @@ cursor-path reveal policy: mainline edges remain implicit, only selected
 variation edges are revealed, and unrelated sibling branches remain hidden.
 The DOM witness still validates every path node against the actual SVG, so a
 mismatch in the renderer's reveal state fails closed.
+
+
+### Calibration correction — distinguish the active path from SVG traversal order
+
+The SVG renderer inserts nodes in engine-layout traversal order: root first,
+then the root's first child. The selected cursor path can instead enter a later
+variation child. Calibration must therefore use the root's actual first
+rendered child as its one-cell orientation/scale anchor, not `mainline[1]`.
+The exported calibration helper now reads that child identity from the board
+graph and resolves its position in the same filtered layout. The selected
+cursor path remains the independent set used to classify viewport-visible
+nodes. This keeps coordinate calibration valid when the active path follows a
+variation.

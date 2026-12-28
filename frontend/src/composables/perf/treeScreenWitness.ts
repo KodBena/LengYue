@@ -60,17 +60,20 @@ export function calibrationFor(
   svg: SVGSVGElement,
   board: BoardState,
   layout: ReturnType<typeof computeLayout>,
-  mainline: readonly NodeId[],
+  _mainline: readonly NodeId[],
 ): TreeScreenCalibration {
   const circles = [...svg.querySelectorAll<SVGCircleElement>('.node-circle')];
   const rootCircle = circles[0];
   const firstChildCircle = circles[1];
   const rootPosition = rootCircle ? screenPoint(rootCircle) : null;
   const firstChildPosition = firstChildCircle ? screenPoint(firstChildCircle) : null;
-  const firstMainlineChild = mainline[1];
+  // SVG insertion order follows the layout traversal: root, then child[0].
+  // The selected cursor path can enter a later variation child, so its
+  // second path node is not necessarily the SVG's first rendered child.
+  const firstRenderedChild = board.nodes[board.rootNodeId]?.children[0];
   const rootGridPosition = layout.positions.get(board.rootNodeId);
-  const childGridPosition = firstMainlineChild
-    ? layout.positions.get(firstMainlineChild)
+  const childGridPosition = firstRenderedChild
+    ? layout.positions.get(firstRenderedChild)
     : undefined;
 
   if (!rootPosition || !firstChildPosition || !rootGridPosition || !childGridPosition) {
