@@ -301,7 +301,7 @@ function analyzeV8Profiles(events: unknown[], windows: WorkloadWindow[]): V8Prof
     profiles.set(key, profile);
   }
 
-  return [...profiles.values()].map(profile => {
+  return [...profiles.values()].map((profile): V8ProfileDiagnostic => {
     const problems: string[] = [];
     const anchor = profile.anchors.length === 1 ? profile.anchors[0] : null;
     if (profile.anchors.length !== 1) {
@@ -568,6 +568,7 @@ function analyzeV8Profiles(events: unknown[], windows: WorkloadWindow[]): V8Prof
       maximumSampleTimestampUs,
       nonFiniteDeltaCount,
       nonNumericDeltaCount,
+      nonIntegerDeltaCount,
       missingDeltaArrayCount,
       sampleDeltaLengthMismatchCount,
       invalidDeltaExamples,

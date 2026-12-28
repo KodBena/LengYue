@@ -892,3 +892,28 @@ the new output name; this follow-up aligns the read-side type with the
 serialized result. The operational lapse was updating the assertion without
 updating the adjacent structural type. No runtime behavior changed. The
 updated test has not yet been rerun.
+
+
+## Required V8 diagnostic projection counter omission (2026-12-28)
+
+The maintainer's strict Node-native typecheck caught the V8 diagnostic result
+object omitting `nonIntegerDeltaCount` even though the counter is
+declared in `V8ProfileDiagnostic` and maintained while decoding.
+The generalized defect class is incomplete serialization of a typed evidence
+record: a computed field existed in the decoder state and the result contract
+but was dropped at the projection boundary. The type discipline is to
+contextually type the record constructor itself, not rely on an outer
+`Array.map` expression to propagate its element type. The projection
+callback now declares its `V8ProfileDiagnostic` return type, and
+includes the non-integer counter in the serialized result.
+
+The operational lapse was committing the new result member without running
+the Node-native typecheck. The earlier Vitest regression did not exercise
+compile-time completeness of the aggregate record.
+
+The frontend static CI workflow now runs both
+`npx tsc --noEmit -p tsconfig.node-native.json` and the focused
+V8-clock diagnostic regression test on pull requests, in addition to the
+existing full frontend typecheck and Vitest suite. This closes the execution
+path that had allowed feature-branch pushes to go unverified: the workflow's
+push trigger is main-only, and the feature branch previously had no PR.

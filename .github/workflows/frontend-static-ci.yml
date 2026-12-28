@@ -44,6 +44,10 @@ jobs:
         run: npm run contract:workspace-document:check
       - name: Typecheck (includes Workspace CardId path parity)
         run: npx vue-tsc -b
+      - name: Typecheck native Node scripts
+        run: npx tsc --noEmit -p tsconfig.node-native.json
+      - name: Issue 741 V8 clock diagnostic regression tests
+        run: npm run test:run -- tests/unit/scripts/perf-issue-734-v8-clock-diagnostic.test.ts
       - name: VM User Timing regression — vmThreads
         run: >-
           npx vitest run --project integration --pool=vmThreads

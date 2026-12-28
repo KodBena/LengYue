@@ -174,6 +174,7 @@ describe('Issue #741 V8 clock diagnostic CLI', () => {
           maximumSampleTimestampUs: 100400,
           nonFiniteDeltaCount: 0,
           nonNumericDeltaCount: 0,
+          nonIntegerDeltaCount: 0,
           endTimeFieldPresentCount: 1,
           finalBoundaryTraceTimestampUs: 100500,
           finalChunkSampleResidualUs: 100,
@@ -414,6 +415,7 @@ describe('Issue #741 V8 clock diagnostic CLI', () => {
           mappedSampleCount: number;
           cumulativeTimeDeltaUs: number | null;
           nonNumericDeltaCount: number;
+          nonIntegerDeltaCount: number;
           invalidDeltaExamples: Array<{
             sampleIndexInChunk: number;
             sampleIndexInProfile: number;
@@ -434,6 +436,7 @@ describe('Issue #741 V8 clock diagnostic CLI', () => {
       mappedSampleCount: 2,
       cumulativeTimeDeltaUs: null,
       nonNumericDeltaCount: 1,
+      nonIntegerDeltaCount: 0,
       invalidDeltaExamples: [{
         sampleIndexInChunk: 1,
         sampleIndexInProfile: 3,
