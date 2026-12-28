@@ -9,6 +9,8 @@
  */
 import { extname, isAbsolute } from 'node:path';
 
+export const ISSUE_745_GECKO_PROFILE_FEATURES = 'default,jsallocations';
+
 const INHERITED_STARTUP_OPTIONS = [
   'MOZ_PROFILER_STARTUP_ENTRIES',
   'MOZ_PROFILER_STARTUP_INTERVAL',
@@ -38,7 +40,7 @@ export function createIssue734FirefoxProfilerEnvironment(
   if (options.includeJsAllocations) {
     // Gecko's jsallocations feature emits timestamped, byte-weighted JS
     // allocation markers with stacks. It does not record object frees.
-    environment.MOZ_PROFILER_STARTUP_FEATURES = 'default,jsallocations';
+    environment.MOZ_PROFILER_STARTUP_FEATURES = ISSUE_745_GECKO_PROFILE_FEATURES;
   }
   return environment;
 }
