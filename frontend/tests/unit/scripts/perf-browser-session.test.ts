@@ -138,8 +138,8 @@ describe('CDP benchmark drivers', () => {
     expect(source).toContain(
       "kind: memoryProfileEnabled ? 'issue-745-memory-profile' : 'standard'",
     );
-    expect(source).toContain("environment.MOZ_REMOTE_ALLOW_SYSTEM_ACCESS = '1'");
-    expect(source).toContain("delete environment.MOZ_REMOTE_ALLOW_SYSTEM_ACCESS");
+    expect(profilerEnvironment).toContain("environment.MOZ_REMOTE_ALLOW_SYSTEM_ACCESS = '1'");
+    expect(profilerEnvironment).toContain("delete environment.MOZ_REMOTE_ALLOW_SYSTEM_ACCESS");
     expect(profilerEnvironment).toContain("environment.MOZ_PROFILER_STARTUP = '1'");
     expect(profilerEnvironment).toContain('environment.MOZ_PROFILER_SHUTDOWN = profilePath');
     expect(source).toContain('const profile = await stat(profilePath)');
