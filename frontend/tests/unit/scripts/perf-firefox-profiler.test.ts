@@ -14,7 +14,13 @@ import {
 describe('Issue-734 Firefox profiler environment', () => {
   it('preserves the base environment and targets one absolute local JSON file', () => {
     const environment = createIssue734FirefoxProfilerEnvironment(
-      { PATH: '/usr/bin', DISPLAY: ':0', MOZ_REMOTE_ALLOW_SYSTEM_ACCESS: '1', MOZ_PROFILER_STARTUP_FEATURES: 'js,stackwalk', MOZ_PROFILER_STARTUP_FEATURES_BITFIELD: '0' },
+      {
+        PATH: '/usr/bin',
+        DISPLAY: ':0',
+        MOZ_REMOTE_ALLOW_SYSTEM_ACCESS: '1',
+        MOZ_PROFILER_STARTUP_FEATURES: 'js,stackwalk',
+        MOZ_PROFILER_STARTUP_FEATURES_BITFIELD: '0',
+      },
       '/tmp/keyboard-autorepeat.profile.json',
       { kind: 'standard' },
     );
@@ -29,9 +35,13 @@ describe('Issue-734 Firefox profiler environment', () => {
     expect(environment.MOZ_PROFILER_STARTUP_FEATURES_BITFIELD).toBeUndefined();
   });
 
-  it('adds JS-allocation sampling without discarding default features', () => {
+  it('adds privileged report access and JS-allocation sampling in memory mode', () => {
     const environment = createIssue734FirefoxProfilerEnvironment(
-      { PATH: '/usr/bin', MOZ_REMOTE_ALLOW_SYSTEM_ACCESS: '0', MOZ_PROFILER_STARTUP_FEATURES: 'nativeallocations' },
+      {
+        PATH: '/usr/bin',
+        MOZ_REMOTE_ALLOW_SYSTEM_ACCESS: '0',
+        MOZ_PROFILER_STARTUP_FEATURES: 'nativeallocations',
+      },
       '/tmp/tree-expand-collapse.profile.json',
       { kind: 'issue-745-memory-profile' },
     );
