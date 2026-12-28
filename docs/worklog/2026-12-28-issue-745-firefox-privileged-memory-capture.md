@@ -7,16 +7,25 @@
 - **Base branch:** `investigation/745-gecko-gc-window-durations`
 - **Base revision:** `ae6b6b471facccfc83ec66101b7d536bc1515eab`
 - **Workstream start revision:** `8e87b7a99c95b54292729bfbd0e46fabec7f01a3`
-- **Latest source revision at this checkpoint:** `79203afa5266b6a024b28a8cc9911e678b7ccec2` (CI pending)
+- **Latest source revision at this checkpoint:** `d4a7b8bef41113089055805032c46567a7d0e2f3` (CI run [52310459845](https://github.com/KodBena/LengYue/actions/runs/52310459845) passed)
 - **PRs:** [#758](https://github.com/KodBena/LengYue/pull/758) (GC window duration evidence); [#759](https://github.com/KodBena/LengYue/pull/759) (allocation/retention capture implementation).
 - **Issue:** [#745](https://github.com/KodBena/LengYue/issues/745).
 - **Scope:** make the existing Firefox allocation + post-GC retained-heap capture executable without changing the #734 workload, relaxing the app's network policy, or replacing its Playwright workload driver.
 - **Invariants:** keep Chromium artifacts untouched; preserve every failed Firefox attempt; no allocation/retention conclusions until both browser artifacts and their audits are valid; no cross-browser comparison of unlike absolute heap counters; no force push/history rewrite.
 - **Current evidence:** c5 established GC/CC contribution to Firefox's slow tail (comment 8148644526 on #745). Chromium's new #745 capture exists locally and must be preserved; its isolation audit still needs inspection. Firefox attempts at `firefox/`, `firefox-retry/`, and `firefox-system-access/` all failed in setup before running the workload.
 - **Current unresolved boundary:** the same-process Juggler + WebDriver BiDi implementation is now present in the smoke probe and Firefox capture driver. Actual coexistence, privileged navigation, and cross-context visibility on Firefox 162.0.1 remain unproven until the capture-host smoke command succeeds.
-- **Next steps:** verify CI on the current head; run `node scripts/perf-issue-745-firefox-bidi-smoke.mjs` from `frontend/` (40-second overall deadline; no capture artefacts); only after it passes, run the Firefox tree workload once to the new `firefox-system-access` output directory and inspect the audit/profile/sidecar. Preserve the Chromium capture and all three previous failed Firefox directories.
+- **Next steps:** verify CI on the current head; run `node scripts/perf-issue-745-firefox-bidi-smoke.mjs` from `frontend/` (40-second overall deadline; no capture artefacts); only after it passes, run the Firefox tree workload once to a new `firefox-bidi` output directory and inspect the audit/profile/sidecar. Preserve the Chromium capture and all three previous failed Firefox directories.
 
 ## Chronological record
+
+### 2026-12-28 — hosted verification of the same-process BiDi implementation
+
+- Verified PR head `d4a7b8bef41113089055805032c46567a7d0e2f3` through hosted CI run [52310459845](https://github.com/KodBena/LengYue/actions/runs/52310459845). Typechecks, targeted regression witnesses, full configured Vitest, lint, and production build all passed.
+- The smoke probe is artifact-free and has a 40-second overall deadline. It launches Firefox via Playwright BrowserServer, connects Juggler, establishes the strict isolated SPA workload context, connects the loopback Remote Agent over BiDi, opens/measures `about:memory`, verifies that report contains the SPA origin, then verifies Juggler still controls the workload page. Cleanup has bounded close/kill fallback.
+- **Not yet verified:** runtime coexistence and visibility on the capture host's Firefox 162.0.1. Hosted CI does not prove that. The next operator action is exactly one command from `frontend/`: `node scripts/perf-issue-745-firefox-bidi-smoke.mjs`. Do not run the benchmark workload unless the JSON result says `"result": "passed"`.
+- If smoke passes, the next workload run uses one new output directory, `$HOME/w/issue-745-memory/firefox-bidi`. Do not rerun or overwrite Chromium or any of the three failed Firefox directories.
+- Latest branch head recorded here: `d4a7b8bef41113089055805032c46567a7d0e2f3`. PR #759 remains open and unmerged. No Firefox allocation or retained-heap conclusion exists yet.
+
 
 ### 2026-12-28 — integrate the dual-protocol reporter into the real Firefox capture
 
