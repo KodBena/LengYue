@@ -1047,3 +1047,12 @@ The second post-relocation CI run passed the Node-native typecheck but failed in
 The imports and URL literals are now redirected to `tools/issue-734-attribution/`. The retirement register was also extended with the remaining production integration points found by a full source-patch survey: the ephemeral option on `loadSgfFile`, the lease refusal surfaced by `useCloseBoardGuard`, the issue-only compatibility export, the generic scenario teardown adaptation and the existing close-at-scale caller's typed-result adaptation. The latter is API fallout, not a new instrumentation point.
 
 The operational lapse was treating the analyzer's direct tests as the complete relocation consumer set; existing tests outside the analyzer directory were not included in the search. This correction updates those dependent consumers rather than restoring duplicate modules at the old locations. The new CI run must verify the complete suite.
+
+
+## Issue-only SPA scenario source isolation (2026-12-28)
+
+The issue-specific scenario implementation is now grouped under `frontend/src/composables/perf/issue-734/`: keyboard stimulus/pass, tree expansion scenario, their common fixture/lifecycle support, DOM/tree witnesses, typed failure boundary, and opt-in keybinding dispatch observer. The scenario registry and the two shared production owners still import or call into this directory, but no issue-specific workload implementation remains scattered at the generic `perf/` root or under `src/lib` / `src/engine`.
+
+This directory remains part of application source because the dev-only scenario harness executes it in the SPA. Its runtime installation is still gated by `import.meta.env.DEV`; the underlying shared production hooks are documented individually in the removal register. The independent Node analyser/CLI and V8 clock diagnostic remain in `frontend/tools/issue-734-attribution/`, outside the application source.
+
+The relocation updates the registry, keybinding dispatcher, integration/unit test imports and tree-witness ownership. It does not remove any instrumentation or change the production keyboard/rAF semantics. This is a containment boundary for eventual retirement, not a claim that the remaining shared production seams have already been removed.

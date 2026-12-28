@@ -16,7 +16,7 @@ import { mount, type VueWrapper } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useUserIORegistry } from '../../src/composables/useUserIORegistry';
 import { runScenario } from '../../src/composables/perf/scenarioContext';
-import { createKeyboardAutorepeatScenario } from '../../src/composables/perf/keyboardTreeInteraction';
+import { createKeyboardAutorepeatScenario } from '../../src/composables/perf/issue-734/keyboardTreeInteraction';
 import { resetWorkspace } from '../../src/store';
 import { resetFakeAnalysisService } from '../fakes/analysis-service';
 

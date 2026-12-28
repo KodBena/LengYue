@@ -7,16 +7,16 @@
  *
  * License: Public Domain (The Unlicense)
  */
-import type { BoardState, NodeId } from '../../types';
+import type { BoardState, NodeId } from '../../../types';
 import { Issue734ScenarioError } from './issue734Failure';
-import { computeLayout } from '../../engine/tree';
+import { computeLayout } from '../../../engine/tree';
 import {
   checksumTreeLayout,
   treeGridPointFromScreen,
   type TreeLayoutWitness,
   type TreeScreenCalibration,
   type TreeScreenPoint,
-} from '../../engine/tree-layout-witness';
+} from '.././tree-layout-witness';
 
 interface TreeDomWitness extends TreeLayoutWitness {
   readonly orientation: TreeScreenCalibration['orientation'];

@@ -11,8 +11,8 @@
  *
  * License: Public Domain (The Unlicense)
  */
-import type { KeybindingActionId } from '../types';
-import type { KeybindingDispatchMode } from './keybindings';
+import type { KeybindingActionId } from '../../../types';
+import type { KeybindingDispatchMode } from '../../../lib/keybindings';
 
 export interface KeybindingEventClaim {
   readonly actionId: KeybindingActionId;

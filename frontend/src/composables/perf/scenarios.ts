@@ -55,14 +55,14 @@ import { installSgfLoadBrowserBenchmark } from './sgfLoadScenario';
 import {
   createKeyboardAutorepeatScenario,
   createTreeExpandCollapseScenario,
-} from './keyboardTreeInteraction';
+} from './issue-734/keyboardTreeInteraction';
 import type { BoardId } from '../../types';
 import type { PerfScenario, ScenarioContext } from './types';
 import {
   isIssue734ScenarioName,
   serializeIssue734ScenarioFailure,
   type Issue734FailurePayload,
-} from './issue734Failure';
+} from './issue-734/issue734Failure';
 
 /** Per-run configuration shared by the built-in scenario factories. */
 export interface ScenarioConfig {
