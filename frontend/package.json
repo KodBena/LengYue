@@ -33,6 +33,7 @@
     "perf:sgf-import": "node scripts/run-sgf-import-memory-benchmark.ts",
     "perf:sgf-import:browser": "node scripts/sgf-load-browser.mjs --import-files 20000 --out .benchmarks/sgf-import/browser.json",
     "perf:issue-734:capture": "node scripts/perf-issue-734-capture.mjs",
+    "perf:issue-734:v8-clock-diagnostic": "node scripts/perf-issue-734-v8-clock-diagnostic.ts",
     "perf:issue-734:analyze": "node scripts/perf-issue-734-analyze.mjs"
   },
   "dependencies": {

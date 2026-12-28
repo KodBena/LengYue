@@ -13,18 +13,103 @@ import { mkdir, readFile, readdir, rename, rm, writeFile } from 'node:fs/promise
 import { homedir } from 'node:os';
 import { basename, dirname, isAbsolute, join, resolve } from 'node:path';
 
-function isRecord(value) {
+type WorkloadWindow = {
+  sampleName: string;
+  startUs: number;
+  endUs: number;
+  clockDomain: 'chromium-trace-us';
+};
+type WorkloadWindowDecode = {
+  status: 'admitted' | 'rejected';
+  problems: string[];
+  windows: WorkloadWindow[];
+};
+type ProfileAnchor = {
+  traceTimestampUs: number | null;
+  tid: number | null;
+  monotonicStartUs: number | null;
+};
+type ProfileChunk = {
+  traceTimestampUs: number | null;
+  sourceOrder: number;
+  tid: number | null;
+  sampleCount: number;
+  timeDeltas: unknown[] | null;
+  monotonicEndUs: number | null;
+};
+type ProfileGroup = {
+  pid: number;
+  profileId: string;
+  anchors: ProfileAnchor[];
+  chunks: ProfileChunk[];
+};
+type SampleObservation = { timestampUs: number | null; deltaUs: number };
+type WindowSampleDiagnostic = {
+  sampleName: string;
+  startUs: number;
+  endUs: number;
+  sampleCount: number;
+  selectedDeltaUs: number;
+  firstSampleTimestampUs: number | null;
+  lastSampleTimestampUs: number | null;
+};
+type V8ProfileDiagnostic = {
+  pid: number;
+  profileId: string;
+  profileAnchorCount: number;
+  sampledThreadId: number | null;
+  chunkThreadIds: number[];
+  chunkCount: number;
+  finalBoundaryCount: number;
+  sampleCount: number;
+  timeDeltaCount: number;
+  cumulativeTimeDeltaUs: number;
+  startClockOffsetUs: number | null;
+  endClockOffsetUs: number | null;
+  clockOffsetDriftUs: number | null;
+  traceDurationUs: number | null;
+  monotonicDurationUs: number | null;
+  traceMinusDeltaUs: number | null;
+  monotonicMinusDeltaUs: number | null;
+  samplesByWorkloadWindow: WindowSampleDiagnostic[];
+  reconciliationStatus: 'measured-complete' | 'incomplete';
+  problems: string[];
+};
+type CaptureSuccess = {
+  capture: string;
+  browserVersion: string | null;
+  tracePath: string;
+  traceEventCount: number;
+  workloadWindowStatus: 'admitted' | 'rejected';
+  workloadWindowProblems: string[];
+  workloadWindows: WorkloadWindow[];
+  profiles: V8ProfileDiagnostic[];
+};
+type CaptureFailure = { capture: string; error: string };
+type CaptureDiagnostic = CaptureSuccess | CaptureFailure;
+type ClockDiagnostic = {
+  schemaVersion: 1;
+  generatedAt: string;
+  inputRoot: string;
+  treeSidecarCount: number;
+  chromiumCaptureCount: number;
+  captures: CaptureDiagnostic[];
+  outputPath?: string;
+};
+
+
+function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
-function finiteNumber(value) {
+function finiteNumber(value: unknown): number | null {
   return typeof value === 'number' && Number.isFinite(value) ? value : null;
 }
-function eventId(value) {
+function eventId(value: unknown): string | null {
   if (typeof value === 'string' && value.length > 0) return value;
   if (typeof value === 'number' && Number.isSafeInteger(value)) return String(value);
   return null;
 }
-function parseArguments(args) {
+function parseArguments(args: string[]): { inputRoot: string; outputPath: string } {
   let inputRoot = resolve(homedir(), 'w/capture_output/c3');
   let outputPath = null;
   for (let index = 0; index < args.length; index += 1) {
@@ -38,7 +123,7 @@ function parseArguments(args) {
   }
   return { inputRoot, outputPath: outputPath ?? join(inputRoot, 'v8-clock-diagnostic.json') };
 }
-async function walkFiles(directory) {
+async function walkFiles(directory: string): Promise<string[]> {
   const output = [];
   for (const entry of await readdir(directory, { withFileTypes: true })) {
     const path = join(directory, entry.name);
@@ -48,9 +133,9 @@ async function walkFiles(directory) {
   return output;
 }
 
-function decodeTraceWindows(events) {
-  const endpoints = new Map();
-  const problems = [];
+function decodeTraceWindows(events: unknown[]): WorkloadWindowDecode {
+  const endpoints = new Map<string, { sampleIndex: number; starts: number[]; ends: number[] }>();
+  const problems: string[] = [];
   const pattern = /^scenario:tree-expand-collapse:(sample-([1-9][0-9]*)):(start|end)$/u;
   for (const event of events) {
     if (!isRecord(event)) continue;
@@ -103,32 +188,32 @@ function decodeTraceWindows(events) {
     : { status: 'rejected', problems: [...new Set(problems)], windows: [] };
 }
 
-function analyzeV8Profiles(events, windows) {
-  const profiles = new Map();
+function analyzeV8Profiles(events: unknown[], windows: WorkloadWindow[]): V8ProfileDiagnostic[] {
+  const profiles = new Map<string, ProfileGroup>();
   for (const [sourceOrder, event] of events.entries()) {
     if (!isRecord(event) || (event.name !== 'Profile' && event.name !== 'ProfileChunk')) continue;
     const id = eventId(event.id);
-    const pid = Number.isSafeInteger(event.pid) ? event.pid : null;
+    const pid = typeof event.pid === 'number' && Number.isSafeInteger(event.pid) ? event.pid : null;
     if (id === null || pid === null) continue;
     const key = String(pid) + ':' + id;
-    const profile = profiles.get(key) ?? { pid, profileId: id, anchors: [], chunks: [] };
+    const profile: ProfileGroup = profiles.get(key) ?? { pid, profileId: id, anchors: [], chunks: [] };
     const data = isRecord(event.args) && isRecord(event.args.data) ? event.args.data : {};
     const traceTimestampUs = finiteNumber(event.ts);
     if (event.name === 'Profile') {
-      profile.anchors.push({ traceTimestampUs, tid: Number.isSafeInteger(event.tid) ? event.tid : null,
+      profile.anchors.push({ traceTimestampUs, tid: typeof event.tid === 'number' && Number.isSafeInteger(event.tid) ? event.tid : null,
         monotonicStartUs: finiteNumber(data.startTime) });
     } else {
       const cpuProfile = isRecord(data.cpuProfile) ? data.cpuProfile : {};
       const samples = Array.isArray(cpuProfile.samples) ? cpuProfile.samples : [];
       const timeDeltas = Array.isArray(data.timeDeltas) ? data.timeDeltas : null;
       profile.chunks.push({ traceTimestampUs, sourceOrder,
-        tid: Number.isSafeInteger(event.tid) ? event.tid : null,
+        tid: typeof event.tid === 'number' && Number.isSafeInteger(event.tid) ? event.tid : null,
         sampleCount: samples.length, timeDeltas, monotonicEndUs: finiteNumber(data.endTime) });
     }
     profiles.set(key, profile);
   }
   return [...profiles.values()].map(profile => {
-    const problems = [];
+    const problems: string[] = [];
     const anchor = profile.anchors.length === 1 ? profile.anchors[0] : null;
     if (profile.anchors.length !== 1) problems.push('Exactly one Profile anchor event is required; found ' + profile.anchors.length + '.');
     if (anchor !== null && (anchor.traceTimestampUs === null || anchor.monotonicStartUs === null || anchor.tid === null)) {
@@ -138,13 +223,13 @@ function analyzeV8Profiles(events, windows) {
       (a.traceTimestampUs ?? Number.POSITIVE_INFINITY) - (b.traceTimestampUs ?? Number.POSITIVE_INFINITY) ||
       a.sourceOrder - b.sourceOrder);
     const endBoundaries = chunks.filter(chunk => chunk.monotonicEndUs !== null);
-    const ending = endBoundaries.length === 1 ? endBoundaries[0] : null;
+    const ending = endBoundaries.length === 1 ? (endBoundaries[0] ?? null) : null;
     if (endBoundaries.length !== 1) problems.push('Exactly one final ProfileChunk endTime boundary is required; found ' + endBoundaries.length + '.');
     if (ending !== null && ending.traceTimestampUs === null) problems.push('Final ProfileChunk endTime has no translated trace timestamp.');
     let sampleCount = 0;
     let deltaCount = 0;
     let cumulativeDeltaUs = 0;
-    const observations = [];
+    const observations: SampleObservation[] = [];
     for (const chunk of chunks) {
       sampleCount += chunk.sampleCount;
       if (chunk.sampleCount === 0 && (chunk.timeDeltas === null || chunk.timeDeltas.length === 0)) continue;
@@ -201,7 +286,7 @@ function analyzeV8Profiles(events, windows) {
       sampledThreadId: anchor?.tid ?? null,
       chunkThreadIds: [...new Set(chunks.map(chunk => chunk.tid).filter(value => value !== null))],
       chunkCount: chunks.length, finalBoundaryCount: endBoundaries.length,
-      sampleCount, timeDeltaCount: deltaCount, cumulativeTimeDeltaUs,
+      sampleCount, timeDeltaCount: deltaCount, cumulativeTimeDeltaUs: cumulativeDeltaUs,
       startClockOffsetUs, endClockOffsetUs, clockOffsetDriftUs,
       traceDurationUs, monotonicDurationUs,
       traceMinusDeltaUs: traceDurationUs !== null ? traceDurationUs - cumulativeDeltaUs : null,
@@ -215,7 +300,7 @@ function analyzeV8Profiles(events, windows) {
   });
 }
 
-async function analyzeCapture(sidecarPath) {
+async function analyzeCapture(sidecarPath: string): Promise<CaptureSuccess | null> {
   const sidecar = JSON.parse(await readFile(sidecarPath, 'utf8'));
   if (!isRecord(sidecar)) throw new TypeError('Isolation sidecar is not a JSON object.');
   if (sidecar.browser !== 'chromium') return null;
@@ -225,18 +310,19 @@ async function analyzeCapture(sidecarPath) {
     : isAbsolute(storedPath) ? resolve(storedPath) : resolve(dirname(sidecarPath), storedPath);
   const trace = JSON.parse(await readFile(tracePath, 'utf8'));
   if (!isRecord(trace) || !Array.isArray(trace.traceEvents)) throw new TypeError('Raw Chromium trace has no traceEvents array.');
-  const windowDecode = decodeTraceWindows(trace.traceEvents);
+  const traceEvents = trace.traceEvents;
+  const windowDecode = decodeTraceWindows(traceEvents);
   return { capture: basename(sidecarPath),
     browserVersion: typeof sidecar.browserVersion === 'string' ? sidecar.browserVersion : null,
-    tracePath, traceEventCount: trace.traceEvents.length,
+    tracePath, traceEventCount: traceEvents.length,
     workloadWindowStatus: windowDecode.status, workloadWindowProblems: windowDecode.problems,
-    workloadWindows: windowDecode.windows, profiles: analyzeV8Profiles(trace.traceEvents, windowDecode.windows) };
+    workloadWindows: windowDecode.windows, profiles: analyzeV8Profiles(traceEvents, windowDecode.windows) };
 }
 
-async function buildDiagnostic(inputRoot) {
+async function buildDiagnostic(inputRoot: string): Promise<ClockDiagnostic> {
   const allFiles = await walkFiles(inputRoot);
   const sidecars = allFiles.filter(path => basename(path).startsWith('tree-expand-collapse-') && path.endsWith('.isolation.json')).sort();
-  const captures = [];
+  const captures: CaptureDiagnostic[] = [];
   for (const sidecarPath of sidecars) {
     try {
       const result = await analyzeCapture(sidecarPath);
@@ -248,7 +334,7 @@ async function buildDiagnostic(inputRoot) {
   return { schemaVersion: 1, generatedAt: new Date().toISOString(), inputRoot,
     treeSidecarCount: sidecars.length, chromiumCaptureCount: captures.length, captures };
 }
-async function writeAtomically(outputPath, value) {
+async function writeAtomically(outputPath: string, value: ClockDiagnostic): Promise<void> {
   await mkdir(dirname(outputPath), { recursive: true });
   const temporaryPath = outputPath + '.' + process.pid + '.tmp';
   try {
@@ -266,7 +352,7 @@ async function main() {
   await writeAtomically(options.outputPath, diagnostic);
   const failedCaptures = diagnostic.captures.filter(capture => 'error' in capture).length;
   const incompleteProfiles = diagnostic.captures.reduce((sum, capture) =>
-    sum + (Array.isArray(capture.profiles)
+    sum + ('profiles' in capture
       ? capture.profiles.filter(profile => profile.reconciliationStatus !== 'measured-complete').length
       : 0), 0);
   process.stdout.write('Wrote ' + options.outputPath + '\n' +

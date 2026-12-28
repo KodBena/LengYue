@@ -21,6 +21,7 @@
   "include": [
     "scripts/perf-issue-734-analysis.ts",
     "scripts/perf-owned-child-process.ts",
-    "scripts/perf-issue-734-campaign-policy.ts"
+    "scripts/perf-issue-734-campaign-policy.ts",
+    "scripts/perf-issue-734-v8-clock-diagnostic.ts"
   ]
 }
