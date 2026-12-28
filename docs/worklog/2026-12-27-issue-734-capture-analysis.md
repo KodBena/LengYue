@@ -585,3 +585,52 @@ attribution until a corrected diagnostic reconciles the Profile anchor,
 external per-chunk deltas, and final ProfileChunk boundary. No new browser
 campaign is justified until that check establishes that the existing trace
 lacks the required timing evidence.
+
+## Diagnostic correction — V8 clock export (2026-12-28)
+
+The first inline V8 clock diagnostic did not produce evidence. Its invocation
+redirected stdout directly to the destination with shell `>`, which truncates
+the destination before Node starts. The script also used optional-chain
+comparisons of the form `ending?.traceUs !== null`; when `ending` was null,
+the comparison evaluated as `undefined !== null`, and the following
+dereference threw. The same defect existed in the anchor guard. This explains
+the zero-byte `v8-clock-diagnostic.json` committed on eph-bench-2. That file
+must be treated as an empty failed output, not as a diagnostic result.
+
+The generalized defect is a nullable value being used through an optional
+chain while its absence is tested against `null` rather than narrowed
+explicitly. The operational lapse was not executing the generated diagnostic
+against a small fixture or checking its exit status and output byte count
+before asking the maintainer to commit the result.
+
+A replacement diagnostic is now present at
+`frontend/scripts/perf-issue-734-v8-clock-diagnostic.mjs`. It groups
+Profile/ProfileChunk by `(pid, profileId)` independently of event TID, reads
+`args.data.timeDeltas` and `args.data.endTime`, preserves the Profile event
+sampled TID and translated trace timestamp, and checks for unique anchor and
+final end-boundary records. It reports start/end clock offsets, their drift,
+trace-vs-monotonic durations, sample-delta residuals, and sample counts in
+each per-sample User Timing interval. It does not impose an undocumented
+numeric tolerance or claim the mapping is admitted merely because values
+exist.
+
+The replacement writes JSON to a PID-specific temporary file and renames it
+into place only after serialization succeeds. Per-capture read/parse failures
+are recorded in the JSON output; a fatal input/output failure is reported on
+stderr and leaves any existing destination untouched.
+
+Clock interpretation follows Chromium DevTools' SamplesHandler: the Profile
+event's translated trace timestamp supplies the trace-clock origin; its
+`args.data.startTime` is a CLOCK_MONOTONIC value and is not itself used as a
+trace timestamp. ProfileChunk `timeDeltas` are decoded from `args.data`, and
+the final chunk's `args.data.endTime` is compared with that chunk's translated
+trace timestamp. References:
+
+- https://github.com/ChromeDevTools/devtools-frontend/blob/main/front_end/models/trace/handlers/SamplesHandler.ts
+- https://chromium.googlesource.com/v8/v8/+/main/src/profiler/profile-generator.cc
+
+**Verification boundary:** the replacement script passed a JavaScript syntax
+parse in this session. It has not yet been executed against the local c3 raw
+trace files. No clock reconciliation result is claimed until a non-empty
+output with all four Chromium captures and their profile-level diagnostics is
+available and inspected.
