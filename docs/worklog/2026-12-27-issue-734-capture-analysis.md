@@ -476,3 +476,75 @@ new #734 browser campaign, admission of the fixed-cursor presentation witness,
 or comparative performance conclusions. The latest commit
 `c4ff35ab90e73c896ff353502836ea83fdff887d` has no GitHub status checks or push
 workflow runs recorded, so hosted CI remains a separate acceptance item.
+
+## Addendum — workload-scoped native profiler attribution (2026-12-28)
+
+The c3 campaign evidence was extended with the maintainer's compact profiler
+timeline export at eph-bench-2:frontend/ephemera/x.json. It covers all eight
+tree captures. The four Firefox profiles expose all five workload sample
+start/end marks in the Web Content process. Their child-process meta.startTime
+offsets from the root profile are 979.9316 ms, 961.0698 ms, 969.2339 ms and
+959.8391 ms. The windows are enclosed by the corresponding thread sample
+timelines. The existing Firefox profiles therefore contain the origin and
+workload marks needed for process-aligned scoping; recapture is not required
+merely to discover those offsets.
+
+The Chromium trace export establishes that Profile and ProfileChunk events
+use the same process/profile identity but different event TIDs. The initial
+Profile event carries the sampled-thread identity and trace timestamp.
+ProfileChunk records carry samples and their timeDeltas in sibling args.data
+fields beside args.data.cpuProfile. The previous analyzer grouped by
+PID/TID/profile ID and read timeDeltas from inside cpuProfile, thereby
+breaking the stream association and discarding the sample timing.
+
+**Defect class:** native-profiler records from one logical profile were
+partitioned by the transport event's thread identity, and a field from a
+versioned external record was read from the wrong structural owner. As a
+result, workload-scoped sample evidence could not be reconstructed even when
+the trace contained it.
+
+**Type/contract:** V8 Profile and ProfileChunk are now joined by the
+process/profile identity, with the Profile event retaining the sampled TID
+and trace-clock anchor. timeDeltas are decoded at their actual sibling path.
+The analyzer constructs a distinct per-sample trace-clock window from unique
+User Timing start/end marks; V8 stack evidence is projected into those windows.
+Gecko windows are constructed from exactly one start/end pair per sample,
+bound to one source thread, then aligned from each process-local profile clock
+using the child/root meta.startTime offset. The resulting evidence types keep
+process/thread identity and the time unit/clock-domain label.
+
+Per-window Gecko stack/category counts and GC marker phases are now retained.
+A marker interval that only overlaps a workload boundary remains labelled as
+an overlap; it is not promoted to a contained interval or a pause duration.
+Chromium collector spans and V8 GC phase spans are included only when their
+complete spans fit inside the individual workload window. Scenario-envelope
+memory counters remain separate. The old native 'phase distributions' were
+actually User Timing duration distributions; that aggregation has been
+removed rather than relabelled as CPU evidence.
+
+Native artifact parse admission and native workload-attribution admission are
+now separate report fields. The latter additionally requires admitted
+sidecar/SPA provenance for each contributing tree capture. Successful JSON
+decoding or artifact integrity alone cannot make whole-profile stacks or GC
+markers workload-attributable.
+
+**Operational lapse:** the analyzer treated successful parse/integrity
+admission as sufficient for stack/GC aggregation without applying the decoded
+User Timing windows. The Chromium decoder also used an over-specific
+PID/TID/profile key and assumed a different timeDeltas owner. The earlier
+report then aggregated User Timing duration measurements under a native
+profiler heading.
+
+**Verification boundary:** source and regression tests have been authored,
+but no local execution of the focused tests, strict typecheck, lint, build or
+full suite is claimed in this session. The branch has no hosted push workflow
+run or commit status checks recorded at this point. The x.json export's
+Chromium summary was produced by a diagnostic that itself read the wrong
+timeDeltas path and did not retain the external ProfileChunk end boundary.
+Consequently, V8's monotonic-to-trace clock mapping—including the
+suspend/resume discontinuity condition—remains unverified against the raw c3
+trace. The implementation must not claim Chromium native workload
+attribution until a corrected diagnostic reconciles the Profile anchor,
+external per-chunk deltas, and final ProfileChunk boundary. No new browser
+campaign is justified until that check establishes that the existing trace
+lacks the required timing evidence.
