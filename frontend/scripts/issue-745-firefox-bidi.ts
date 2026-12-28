@@ -11,7 +11,10 @@ import { createServer } from 'node:net';
 
 export type FirefoxRemoteAgentMode =
   | { readonly kind: 'standard' }
-  | { readonly kind: 'issue-745-memory-report' };
+  | {
+      readonly kind: 'issue-745-memory-report';
+      readonly port: number;
+    };
 
 export interface FirefoxBiDiTimeouts {
   readonly socketOpenMs: number;
@@ -132,6 +135,17 @@ export function createFirefoxRemoteAgentEnvironment(
     environment.MOZ_REMOTE_ALLOW_SYSTEM_ACCESS = '1';
   }
   return environment;
+}
+
+/** The discriminated mode owns the exact Remote Agent command-line capability. */
+export function createFirefoxRemoteAgentArguments(
+  mode: FirefoxRemoteAgentMode,
+): readonly string[] {
+  if (mode.kind === 'standard') return [];
+  if (!Number.isSafeInteger(mode.port) || mode.port < 1 || mode.port > 65_535) {
+    throw new RangeError('Firefox Remote Agent port must be an integer in [1, 65535].');
+  }
+  return ['--remote-debugging-port=' + mode.port];
 }
 
 /** Reserve an ephemeral loopback port for the in-process Firefox Remote Agent. */
