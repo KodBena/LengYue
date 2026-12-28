@@ -78,14 +78,26 @@ The metrics have deliberately different contracts:
   startup through shutdown, so allocation markers must be filtered to
   `scenario:tree-expand-collapse:start/end`. Gecko samples are timestamped and byte
   weighted, but do not record frees or object lifetimes.
-- Firefox's baseline and post-scenario `about:memory` reports each come from a fresh
-  page in an **unrouted sibling BrowserContext**. The workload page remains in its
-  original isolated context; the report page does not inherit that context's
-  request-deny route, which would block Firefox's internal `chrome://global/` assets.
-  Each report waits for completed global heap minimization (three GC/CC passes plus
-  cache flushing). Inspect the benchmark app's
-  `explicit/window-objects/top(app origin)` subtree and its JS compartment/zone
-  children. Reports contain page URLs; treat the raw text as privacy-sensitive.
+- Firefox's baseline and post-scenario `about:memory` reports each use a fresh,
+  separate tab opened through Mozilla's **loopback WebDriver BiDi Remote Agent**.
+  The SPA workload remains owned by Playwright/Juggler in its original isolated
+  BrowserContext; BiDi owns only the privileged report tab in the **same Firefox
+  process**. This prevents the workload context's strict request-deny route from
+  blocking Firefox's internal `chrome://global/` assets while allowing the global
+  memory reporter to observe the live SPA page.
+- The opt-in `--memory-profile` mode launches Firefox with
+  `--remote-debugging-port=<loopback port>` and
+  `MOZ_REMOTE_ALLOW_SYSTEM_ACCESS=1`. The latter grants the automation client
+  unrestricted Gecko API access. The Remote Agent listener must remain bound to
+  `127.0.0.1`; do not expose its port to a network or an untrusted client.
+  Ordinary Firefox captures clear any inherited system-access setting and do not
+  start the Remote Agent.
+- Each report waits for the `#measureButton` readiness witness, completed global
+  heap minimization (three GC/CC passes plus cache flushing), and the actual live
+  report containing the benchmark app origin in its
+  `explicit/window-objects/top(app origin)` subtree and JS compartment/zone
+  children. The audit and memory sidecar record the protocol and loopback port.
+  Reports contain page URLs; treat the raw text as privacy-sensitive.
 
 Do not compare the browsers' absolute retained-heap numbers as if their memory
 reporters measured the same runtime boundary. Do not equate allocation sample weights
