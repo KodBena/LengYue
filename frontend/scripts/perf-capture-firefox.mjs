@@ -179,7 +179,7 @@ async function writeIssue745MemoryArtifact() {
       privacyNotice: 'about:memory text contains the list of open page URLs; this capture used an isolated BrowserContext.',
     },
   };
-  const serialized = JSON.stringify(artifact, null, 2) + '\\n';
+  const serialized = JSON.stringify(artifact, null, 2) + '\n';
   await mkdir(outDir, { recursive: true });
   await writeFile(memoryProfilePath, serialized, 'utf8');
   memoryProfileBytes = Buffer.byteLength(serialized);
