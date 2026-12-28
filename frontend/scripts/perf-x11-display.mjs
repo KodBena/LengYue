@@ -78,41 +78,20 @@ export function parseXrandrDisplayEvidence(display, output) {
 }
 
 /**
- * Verify that a real X11 server is reachable and exposes an active output.
+ * Convert the subprocess outcome into an admitted or rejected display
+ * attestation. This is the single boundary between process execution and
+ * the trusted X11 evidence type.
  *
- * The command runner is injectable so tests can cover process outcomes
- * without requiring a local graphical session.
- *
- * @param {NodeJS.ProcessEnv} environment
- * @param {(command: string, args: readonly string[], options: object) => {
+ * @param {string} display
+ * @param {{
  *   readonly status: number | null,
  *   readonly stdout: string | Buffer,
  *   readonly stderr: string | Buffer,
  *   readonly error?: Error,
- * }} commandRunner
+ * }} result
  * @returns {X11DisplayResult}
  */
-export function inspectX11Display(
-  environment = process.env,
-  commandRunner = spawnSync,
-) {
-  if (process.platform !== 'linux') {
-    return { kind: 'rejected', reason: 'X11 display attestation is supported only on Linux.' };
-  }
-  const display = environment.DISPLAY?.trim() ?? '';
-  if (display.length === 0) {
-    return { kind: 'rejected', reason: 'DISPLAY is unset; headed capture requires an X11 display.' };
-  }
-  const result = commandRunner(
-    'xrandr',
-    ['--display', display, '--query'],
-    {
-      encoding: 'utf8',
-      env: environment,
-      timeout: 5_000,
-      windowsHide: true,
-    },
-  );
+export function decodeXrandrProbeResult(display, result) {
   if (result.error !== undefined) {
     return {
       kind: 'rejected',
@@ -128,4 +107,31 @@ export function inspectX11Display(
     };
   }
   return parseXrandrDisplayEvidence(display, String(result.stdout));
+}
+
+/**
+ * Verify that a real X11 server is reachable and exposes an active output.
+ *
+ * @param {NodeJS.ProcessEnv} environment
+ * @returns {X11DisplayResult}
+ */
+export function inspectX11Display(environment = process.env) {
+  if (process.platform !== 'linux') {
+    return { kind: 'rejected', reason: 'X11 display attestation is supported only on Linux.' };
+  }
+  const display = environment.DISPLAY?.trim() ?? '';
+  if (display.length === 0) {
+    return { kind: 'rejected', reason: 'DISPLAY is unset; headed capture requires an X11 display.' };
+  }
+  const result = spawnSync(
+    'xrandr',
+    ['--display', display, '--query'],
+    {
+      encoding: 'utf8',
+      env: environment,
+      timeout: 5_000,
+      windowsHide: true,
+    },
+  );
+  return decodeXrandrProbeResult(display, result);
 }
