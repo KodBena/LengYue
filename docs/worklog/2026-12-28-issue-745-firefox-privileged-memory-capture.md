@@ -7,7 +7,7 @@
 - **Base branch:** `investigation/745-gecko-gc-window-durations`
 - **Base revision:** `ae6b6b471facccfc83ec66101b7d536bc1515eab`
 - **Workstream start revision:** `8e87b7a99c95b54292729bfbd0e46fabec7f01a3`
-- **Latest verified revision at this checkpoint:** `8e87b7a99c95b54292729bfbd0e46fabec7f01a3`
+- **Latest verified revision at this checkpoint:** `6bdad51172f476cc27cd63100b2b88606e1f57f4` (source checkpoint; CI pending)
 - **PRs:** [#758](https://github.com/KodBena/LengYue/pull/758) (GC window duration evidence); [#759](https://github.com/KodBena/LengYue/pull/759) (allocation/retention capture implementation).
 - **Issue:** [#745](https://github.com/KodBena/LengYue/issues/745).
 - **Scope:** make the existing Firefox allocation + post-GC retained-heap capture executable without changing the #734 workload, relaxing the app's network policy, or replacing its Playwright workload driver.
@@ -17,6 +17,15 @@
 - **Next steps:** implement a bounded, local dual-protocol smoke probe; prove Juggler can still drive the isolated SPA while BiDi opens `about:memory` and its report contains the SPA origin; run CI; then ask for exactly one machine-local smoke command. Only after that succeeds should the normal Firefox memory-report capture be migrated to BiDi and the full Firefox workload rerun.
 
 ## Chronological record
+
+### 2026-12-28 — build the same-process dual-protocol smoke probe
+
+- Implemented `frontend/scripts/issue-745-firefox-bidi.ts` with a discriminated launch privilege mode, loopback ephemeral-port reservation, a typed WebDriver BiDi command boundary, exact Firefox version admission, bounded command/socket waits, report-readiness checks, global memory-minimization completion, and report-content validation against the SPA origin.
+- Implemented `frontend/scripts/perf-issue-745-firefox-bidi-smoke.mjs`. It launches Firefox through Playwright/Juggler with a loopback Remote Agent port, creates a fresh isolated workload BrowserContext, loads the SPA, opens and measures `about:memory` over BiDi, then re-evaluates the workload page over Juggler and checks the closed-network audit. It writes no profiler/capture artifacts and has a 40-second overall deadline plus bounded per-stage operations and cleanup.
+- Added unit contracts for environment privilege isolation, port allocation, BiDi command ordering, same-version endpoint admission, report content, and non-responsive command timeout. Added both new helper and tests to the strict Node TypeScript project; added the helper and profiler environment to the native NodeNext TypeScript project.
+- Source-only validation is not runtime proof. The actual Firefox 162.0.1 smoke command remains the outstanding witness for protocol coexistence, privileged-page navigation and same-process SPA visibility. No workload capture was performed in this implementation step.
+- Current branch head at implementation checkpoint: `6bdad51172f476cc27cd63100b2b88606e1f57f4`. CI has not yet been observed for this checkpoint. The three invalid Firefox attempts and successful Chromium artifacts remain untouched.
+
 
 ### 2026-12-28 — investigation resumed after third Firefox capture failure
 
