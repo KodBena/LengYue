@@ -1992,24 +1992,39 @@ function pairDurations(
   return completed;
 }
 
+type NonEmptyReadonlyArray<T> = readonly [T, ...T[]];
+
+function isNonEmptyArray<T>(
+  values: readonly T[],
+): values is NonEmptyReadonlyArray<T> {
+  return values.length > 0;
+}
+
 interface V8ProfileChunkBase {
   readonly traceTimestampUs: number | null;
   readonly sourceOrder: number;
-  readonly nodes: readonly unknown[];
 }
 
 type V8ProfileChunk =
   | (V8ProfileChunkBase & {
       readonly kind: 'node-update';
+      readonly nodes: NonEmptyReadonlyArray<unknown>;
     })
   | (V8ProfileChunkBase & {
       readonly kind: 'sample-batch';
-      readonly samples: readonly unknown[];
-      readonly timeDeltas: readonly unknown[];
+      readonly nodes: readonly unknown[];
+      readonly samples: NonEmptyReadonlyArray<unknown>;
+      readonly timeDeltas: NonEmptyReadonlyArray<unknown>;
+    })
+  | (V8ProfileChunkBase & {
+      readonly kind: 'invalid-node-update';
+      readonly nodes: NonEmptyReadonlyArray<unknown>;
+      readonly timeDeltas: NonEmptyReadonlyArray<unknown>;
     })
   | (V8ProfileChunkBase & {
       readonly kind: 'invalid-sample-batch';
-      readonly samples: readonly unknown[];
+      readonly nodes: readonly unknown[];
+      readonly samples: NonEmptyReadonlyArray<unknown>;
       readonly timeDeltas: readonly unknown[] | null;
     });
 
@@ -2141,7 +2156,9 @@ function cpuProfileData(event: JsonRecord): JsonRecord {
 function cpuProfilePayload(event: JsonRecord): JsonRecord | null {
   const data = cpuProfileData(event);
   const profile = isJsonRecord(data.cpuProfile) ? data.cpuProfile : null;
-  return profile !== null && (Array.isArray(profile.nodes) || Array.isArray(profile.samples))
+  return profile !== null &&
+    ((Array.isArray(profile.nodes) && profile.nodes.length > 0) ||
+      (Array.isArray(profile.samples) && profile.samples.length > 0))
     ? profile
     : null;
 }
@@ -2358,16 +2375,35 @@ function analyzeV8Profiles(
     if (traceTimestampUs === null) {
       profile.problems.push('ProfileChunk has no finite trace timestamp.');
     }
-    if (rawSamples.length === 0) {
-      // Node updates are independent stream records; they do not carry sample
-      // timestamps and therefore have no timeDeltas requirement.
-      profile.chunks.push({
-        kind: 'node-update',
-        traceTimestampUs,
-        sourceOrder,
-        nodes,
-      });
-    } else if (rawTimeDeltas === null || rawTimeDeltas.length !== rawSamples.length) {
+    if (!isNonEmptyArray(rawSamples)) {
+      // A node-only update is valid without sample timestamps. Unexpected
+      // non-empty deltas cannot be attached to a zero-sample update.
+      if (!isNonEmptyArray(nodes)) {
+        profile.problems.push('ProfileChunk contains neither node updates nor samples.');
+        continue;
+      }
+      if (isNonEmptyArray(rawTimeDeltas ?? [])) {
+        profile.problems.push('Node-only ProfileChunk unexpectedly contains timeDeltas.');
+        profile.chunks.push({
+          kind: 'invalid-node-update',
+          traceTimestampUs,
+          sourceOrder,
+          nodes,
+          timeDeltas: rawTimeDeltas as NonEmptyReadonlyArray<unknown>,
+        });
+      } else {
+        profile.chunks.push({
+          kind: 'node-update',
+          traceTimestampUs,
+          sourceOrder,
+          nodes,
+        });
+      }
+    } else if (
+      rawTimeDeltas === null ||
+      !isNonEmptyArray(rawTimeDeltas) ||
+      rawTimeDeltas.length !== rawSamples.length
+    ) {
       if (rawTimeDeltas === null) {
         profile.problems.push('ProfileChunk is missing args.data.timeDeltas.');
       } else {
@@ -2428,6 +2464,10 @@ function analyzeV8Profiles(
 
     for (const chunk of orderedChunks) {
       if (chunk.kind === 'node-update') continue;
+      if (chunk.kind === 'invalid-node-update') {
+        sequenceValid = false;
+        continue;
+      }
       rawSampleCount += chunk.samples.length;
       if (chunk.kind === 'invalid-sample-batch') {
         sequenceValid = false;
