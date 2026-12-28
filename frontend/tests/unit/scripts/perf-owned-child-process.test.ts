@@ -18,6 +18,7 @@ const captureUrl = new URL('../../../scripts/perf-issue-734-capture.mjs', import
 const chromiumUrl = new URL('../../../scripts/perf-capture.mjs', import.meta.url);
 const firefoxUrl = new URL('../../../scripts/perf-capture-firefox.mjs', import.meta.url);
 const ownedProcessUrl = new URL('../../../scripts/perf-owned-child-process.ts', import.meta.url);
+const x11DisplayUrl = new URL('../../../scripts/perf-x11-display.mjs', import.meta.url);
 const packageJson = JSON.parse(readFileSync(new URL('../../../package.json', import.meta.url), 'utf8'));
 
 describe('Issue #734 command process boundaries', () => {
@@ -39,7 +40,7 @@ describe('Issue #734 command process boundaries', () => {
     expect(result.stdout).toContain('default: finish the matrix');
   });
 
-  it.each([analyzerUrl, captureUrl, chromiumUrl, firefoxUrl])(
+  it.each([analyzerUrl, captureUrl, chromiumUrl, firefoxUrl, x11DisplayUrl])(
     'keeps JavaScript entry point %s syntactically valid before runtime',
     scriptUrl => {
       const scriptPath = fileURLToPath(scriptUrl);
