@@ -7,9 +7,13 @@
  */
 import { describe, expect, it } from 'vitest';
 import {
+  captureFirefoxMemoryReport,
   decodeFirefoxMemoryReport,
   decodeV8HeapUsage,
   summarizeV8AllocationProfile,
+  type FirefoxMemoryReportBrowser,
+  type FirefoxMemoryReportContext,
+  type FirefoxMemoryReportPage,
 } from '../../../scripts/issue-745-memory-profile';
 
 describe('Issue #745 V8 heap usage boundary', () => {
@@ -132,10 +136,108 @@ describe('Issue #745 Firefox post-GC memory report boundary', () => {
     );
     expect(report).toMatchObject({
       kind: 'firefox-about-memory-report',
+      captureContext: 'isolated-unrouted-sibling',
       phase: 'baseline',
       appOrigin: 'http://localhost:5173',
       collectionOperation: 'global-heap-minimization',
     });
+  });
+
+
+  it('uses an unrouted sibling context and readiness witnesses instead of the load event', async () => {
+    const operations: string[] = [];
+    let contextClosed = false;
+    const reportText =
+      'explicit\\n └── window-objects\\n └── top(http://localhost:5173, id=1)\\n';
+
+    const page: FirefoxMemoryReportPage = {
+      goto: async (url, options) => {
+        operations.push(`goto:${url}:${options.waitUntil}`);
+      },
+      waitForSelector: async (selector, options) => {
+        operations.push(`visible:${selector}:${options.state}`);
+      },
+      getByRole: (role, options) => ({
+        click: async () => operations.push(`click:${role}:${options.name}`),
+      }),
+      waitForFunction: async (_predicate, argument) => {
+        operations.push(`wait:${argument}`);
+      },
+      locator: selector => ({
+        click: async () => operations.push(`click:${selector}`),
+        innerText: async () => {
+          operations.push(`read:${selector}`);
+          return selector === 'body'
+            ? 'live measurement\\n' + reportText
+            : '';
+        },
+      }),
+    };
+    const context: FirefoxMemoryReportContext = {
+      newPage: async () => page,
+      close: async () => {
+        contextClosed = true;
+        operations.push('close-context');
+      },
+    };
+    const browser: FirefoxMemoryReportBrowser = {
+      newContext: async () => {
+        operations.push('new-sibling-context');
+        return context;
+      },
+    };
+
+    const report = await captureFirefoxMemoryReport(
+      browser,
+      'http://localhost:5173/',
+      'baseline',
+    );
+
+    expect(operations).toEqual([
+      'new-sibling-context',
+      'goto:about:memory:commit',
+      'visible:#measureButton:visible',
+      'click:button:Minimize memory usage',
+      'wait:Memory minimization completed',
+      'click:#measureButton',
+      'wait:http://localhost:5173',
+      'read:body',
+      'close-context',
+    ]);
+    expect(contextClosed).toBe(true);
+    expect(report.captureContext).toBe('isolated-unrouted-sibling');
+    expect(report.appOrigin).toBe('http://localhost:5173');
+  });
+
+  it('closes the sibling context if internal-page navigation fails', async () => {
+    let contextClosed = false;
+    const context: FirefoxMemoryReportContext = {
+      newPage: async () => ({
+        goto: async () => {
+          throw new Error('about:memory navigation failed');
+        },
+        waitForSelector: async () => undefined,
+        getByRole: () => ({ click: async () => undefined }),
+        waitForFunction: async () => undefined,
+        locator: () => ({
+          click: async () => undefined,
+          innerText: async () => '',
+        }),
+      }),
+      close: async () => {
+        contextClosed = true;
+      },
+    };
+    const browser: FirefoxMemoryReportBrowser = {
+      newContext: async () => context,
+    };
+
+    await expect(captureFirefoxMemoryReport(
+      browser,
+      'http://localhost:5173/',
+      'post-scenario',
+    )).rejects.toThrow('about:memory navigation failed');
+    expect(contextClosed).toBe(true);
   });
 
   it('rejects reports that omit the benchmark window', () => {
