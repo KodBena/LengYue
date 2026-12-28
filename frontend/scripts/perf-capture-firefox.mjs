@@ -36,6 +36,7 @@ import {
   createIssue734FirefoxProfilerEnvironment,
 } from './perf-firefox-profiler.ts';
 import { captureFirefoxMemoryReport } from './issue-745-memory-profile.ts';
+import { ISSUE_745_GECKO_PROFILE_FEATURES } from './perf-firefox-profiler.ts';
 
 const argv = process.argv.slice(2);
 const scenario = argv[0];
@@ -162,7 +163,7 @@ async function writeIssue745MemoryArtifact() {
     },
     allocation: {
       kind: 'gecko-js-allocation-samples',
-      feature: 'default,jsallocations',
+      feature: ISSUE_745_GECKO_PROFILE_FEATURES,
       samplingWeightUnit: 'bytes',
       profilePath,
       limitations: [
@@ -239,7 +240,7 @@ async function writeAudit() {
       path: memoryProfilePath,
       written: memoryProfileWritten,
       bytes: memoryProfileBytes,
-      allocationFeature: memoryProfileEnabled ? 'default,jsallocations' : null,
+      allocationFeature: memoryProfileEnabled ? ISSUE_745_GECKO_PROFILE_FEATURES : null,
     },
     profile: {
       mode: 'MOZ_PROFILER_STARTUP + MOZ_PROFILER_SHUTDOWN',
