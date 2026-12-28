@@ -800,8 +800,8 @@ function buildMarkdown(report) {
     '',
     '## Capture admission',
     '',
-    '| Browser | Mode | X11 display witness | Scenario | Overall | Sidecar | SPA evidence | Presentation milestone | Native analysis | Artefact | Reason(s) |',
-    '| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |',
+    '| Browser | Mode | X11 display witness | Scenario | Overall | Sidecar | SPA evidence | Presentation milestone | Native parse | Native workload scope | Artefact | Reason(s) |'
+    '| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |'
   );
   for (const capture of report.captures) {
     const captureReasons = [
@@ -826,7 +826,7 @@ function buildMarkdown(report) {
         (outputNames.join(', ') || 'no output names') + ' · page ' +
         (pageVisible ? 'visible' : 'not visible');
     lines.push(
-      `| ${capture.browser ?? 'unknown'} | ${capture.browserMode ?? 'unknown'} | ${displayLabel} | ${capture.scenario ?? 'unknown'} | ${capture.status} | ${capture.sidecarStatus ?? '—'} | ${capture.scenarioEvidenceStatus ?? '—'} | ${capture.presentationMilestoneStatus ?? '—'} | ${capture.nativeAnalysisStatus ?? '—'} | ${capture.artifactPath ? capture.artifactPath.split(sep).at(-1) : 'missing'} | ${reasons.replaceAll('|', '\\|')} |`,
+      `| ${capture.browser ?? 'unknown'} | ${capture.browserMode ?? 'unknown'} | ${displayLabel} | ${capture.scenario ?? 'unknown'} | ${capture.status} | ${capture.sidecarStatus ?? '—'} | ${capture.scenarioEvidenceStatus ?? '—'} | ${capture.presentationMilestoneStatus ?? '—'} | ${capture.nativeAnalysisStatus ?? '—'} | ${capture.nativeWorkloadScopeStatus ?? '—'} | ${capture.artifactPath ? capture.artifactPath.split(sep).at(-1) : 'missing'} | ${reasons.replaceAll('|', '\\|')} |`,
     );
   }
   lines.push(
@@ -992,101 +992,100 @@ function buildMarkdown(report) {
       );
     }
   }
-  lines.push('', '## Native profiler phase distributions', '');
-  if (report.phaseDistributions.length === 0) {
-    lines.push('No cross-browser native-profiler phase distributions were emitted: the workload must match and every contributing Chromium and Firefox native trace/profile must decode successfully. Per-capture SPA evidence and parser diagnostics remain available above and in the JSON report.');
-  } else {
-    lines.push('| Scenario | Browser | Phase | n | Median (ms) | p90 (ms) |', '| --- | --- | --- | ---: | ---: | ---: |');
-    for (const item of report.phaseDistributions) {
-      lines.push(
-        `| ${item.scenario} | ${item.browser} | ${item.phase} | ${item.distributionMs.sampleCount} | ${item.distributionMs.median?.toFixed(3) ?? 'n/a'} | ${item.distributionMs.p90?.toFixed(3) ?? 'n/a'} |`,
-      );
-    }
+  lines.push('', '## Native workload-scoped CPU and GC evidence', '');
+  if (report.nativeWorkloadAttribution.length === 0) {
+    lines.push('No tree capture has admitted per-sample native CPU/GC attribution. Successful profile parsing alone does not qualify whole-profile stacks or GC markers for this comparison.');
   }
-  lines.push('', '## Memory and garbage-collection evidence', '');
-  const validCaptures = report.captures.filter(capture => capture.nativeAnalysisStatus === 'admitted');
-  if (validCaptures.length === 0) {
-    lines.push('No native-profiler captures were admitted for memory/GC analysis.');
-  }
-  for (const capture of validCaptures) {
-    lines.push(
-      `### ${capture.browser} / ${capture.scenario} (${capture.artifactPath ? capture.artifactPath.split(sep).at(-1) : 'artefact'})`,
-      '',
-    );
-    if (capture.browser === 'chromium' && isJsonRecord(capture.analysis)) {
-      const memory = isJsonRecord(capture.analysis.memoryCounters)
-        ? capture.analysis.memoryCounters
-        : null;
-      if (memory === null || memory.sampleCount === 0 || !Array.isArray(memory.processes)) {
-        lines.push('No UpdateCounters heap/DOM samples were observed in the scenario window.');
-      } else {
-        lines.push('Heap and DOM counters are kept process-scoped:');
-        for (const process of memory.processes) {
-          if (!isJsonRecord(process)) continue;
-          const heap = isJsonRecord(process.jsHeapUsedBytes) ? process.jsHeapUsedBytes : {};
-          lines.push(
-            `- PID ${String(process.pid)}: n=${String(process.sampleCount)}, JS heap median/p90=${String(heap.median ?? 'n/a')}/${String(heap.p90 ?? 'n/a')} bytes, first-to-last delta=${String(process.firstToLastHeapDeltaBytes ?? 'n/a')} bytes, peak=${String(process.peakHeapUsedBytes ?? 'n/a')} bytes.`,
-          );
+  for (const capture of report.nativeWorkloadAttribution) {
+    lines.push('### ' + String(capture.browser) + ' ' + String(capture.browserVersion ?? 'unknown version') +
+      ' — ' + String(capture.capture), '');
+    for (const item of capture.windows) {
+      if (!isJsonRecord(item) || !isJsonRecord(item.window)) continue;
+      const window = item.window;
+      const start = window.startMs ?? window.startUs;
+      const end = window.endMs ?? window.endUs;
+      const unit = window.clockDomain === 'chromium-trace-us' ? ' µs' : ' ms';
+      lines.push('#### ' + String(window.sampleName) + ' (' + String(start) + '–' + String(end) + unit + ')', '');
+      if (capture.kind === 'gecko-profile') {
+        const threads = Array.isArray(item.threads) ? item.threads : [];
+        if (threads.length === 0) lines.push('No Gecko thread stack samples fell inside this window.');
+        for (const thread of threads) {
+          if (!isJsonRecord(thread)) continue;
+          lines.push('- ' + String(thread.processName) + ' / ' + String(thread.threadName) +
+            ' (PID ' + String(thread.pid) + ', TID ' + String(thread.tid) + '): n=' +
+            String(thread.sampleCount) + ', sample-interval estimate=' +
+            String(thread.estimatedSampledMs ?? 'unavailable') + ' ms.');
+          const frames = Array.isArray(thread.topSelfFrames) ? thread.topSelfFrames : [];
+          for (const frame of frames.slice(0, 8)) {
+            if (!isJsonRecord(frame)) continue;
+            lines.push('  - self ' + String(frame.location) + ': n=' + String(frame.samples) +
+              ', sample-interval estimate=' + String(frame.estimatedSampledMs ?? 'unavailable') + ' ms.');
+          }
+          const categories = Array.isArray(thread.categorySamples) ? thread.categorySamples : [];
+          for (const category of categories.filter(value => isJsonRecord(value) &&
+            /\bgc\b|\bgc(?=[A-Z])|garbage.?collect|cycle.?collector/i.test(String(value.category)))) {
+            lines.push('  - sampled category ' + String(category.category) + ' / ' +
+              String(category.subcategory ?? 'Other') + ': n=' + String(category.samples) +
+              ', sample-interval estimate=' + String(category.estimatedSampledMs ?? 'unavailable') + ' ms.');
+          }
+          const markers = Array.isArray(thread.gcMarkerCounts) ? thread.gcMarkerCounts : [];
+          for (const marker of markers) {
+            if (!isJsonRecord(marker)) continue;
+            lines.push('  - GC marker ' + String(marker.name) + ' [' +
+              String(marker.category ?? 'uncategorized') + ', phase=' + String(marker.phase) +
+              ']: n=' + String(marker.count) + '.');
+          }
         }
-      }
-      const collectors = Array.isArray(capture.analysis.gcCollectorEvents)
-        ? capture.analysis.gcCollectorEvents
-        : [];
-      if (collectors.length === 0) {
-        lines.push('No MajorGC/MinorGC/GCEvent collector spans were observed in the scenario window.');
-      } else {
+      } else if (capture.kind === 'chromium-trace') {
+        const profiles = Array.isArray(item.cpuProfiles) ? item.cpuProfiles : [];
+        if (profiles.length === 0) lines.push('No V8 CPU profile samples fell inside this workload window.');
+        for (const profile of profiles) {
+          if (!isJsonRecord(profile)) continue;
+          lines.push('- V8 profile PID ' + String(profile.pid) + ', sampled TID ' + String(profile.tid) +
+            ', profile ' + String(profile.profileId) + ': n=' + String(profile.sampleCount) +
+            ', sample-weight estimate=' + String(profile.sampledDurationMs ?? 'unavailable') + ' ms.');
+          const functions = Array.isArray(profile.topFunctions) ? profile.topFunctions : [];
+          for (const fn of functions.slice(0, 8)) {
+            if (!isJsonRecord(fn)) continue;
+            lines.push('  - self ' + String(fn.functionName) + ' (' + String(fn.url) +
+              '): n=' + String(fn.sampleCount) + ', sample-weight estimate=' +
+              String(fn.estimatedSelfMs ?? 'unavailable') + ' ms.');
+          }
+        }
+        const collectors = Array.isArray(item.gcCollectorEvents) ? item.gcCollectorEvents : [];
         for (const event of collectors) {
           if (!isJsonRecord(event) || !isJsonRecord(event.durationMs)) continue;
-          lines.push(
-            `- ${String(event.name)} PID ${String(event.pid)}: n=${String(event.eventCount)}, duration median/p90=${String(event.durationMs.median ?? 'n/a')}/${String(event.durationMs.p90 ?? 'n/a')} ms; heap before/after median=${String(isJsonRecord(event.usedHeapSizeBeforeBytes) ? event.usedHeapSizeBeforeBytes.median ?? 'n/a' : 'n/a')}/${String(isJsonRecord(event.usedHeapSizeAfterBytes) ? event.usedHeapSizeAfterBytes.median ?? 'n/a' : 'n/a')} bytes.`,
-          );
+          lines.push('- GC collector ' + String(event.name) + ' PID ' + String(event.pid) +
+            ': n=' + String(event.eventCount) + ', duration median/p90=' +
+            String(event.durationMs.median ?? 'n/a') + '/' + String(event.durationMs.p90 ?? 'n/a') + ' ms.');
         }
-      }
-      const phases = Array.isArray(capture.analysis.gcPhaseEvents)
-        ? capture.analysis.gcPhaseEvents
-        : [];
-      if (!capture.detailedV8GcEnabled) {
-        lines.push('Detailed disabled-by-default-v8.gc phases were not enabled in this capture.');
-      } else if (phases.length === 0) {
-        lines.push('The detailed V8 GC category was enabled, but no V8.GC phase spans were observed in the scenario window.');
-      } else {
-        lines.push('Detailed V8 GC phase spans (do not sum nested phases):');
+        const phases = Array.isArray(item.gcPhaseEvents) ? item.gcPhaseEvents : [];
         for (const phase of phases) {
           if (!isJsonRecord(phase) || !isJsonRecord(phase.durationMs)) continue;
-          lines.push(
-            `- PID ${String(phase.pid)} ${String(phase.name)}: n=${String(phase.eventCount)}, median/p90=${String(phase.durationMs.median ?? 'n/a')}/${String(phase.durationMs.p90 ?? 'n/a')} ms.`,
-          );
+          lines.push('- V8 GC phase ' + String(phase.name) + ' PID ' + String(phase.pid) +
+            ': n=' + String(phase.eventCount) + ', median/p90=' +
+            String(phase.durationMs.median ?? 'n/a') + '/' + String(phase.durationMs.p90 ?? 'n/a') +
+            ' ms (do not sum nested phases).');
         }
       }
-    } else if (capture.browser === 'firefox' && isJsonRecord(capture.analysis)) {
-      lines.push(
-        `GC/CC category sample count: ${String(capture.analysis.gcCategorySampleCount ?? 'unavailable')}; sampled-time estimate: ${String(capture.analysis.gcCategoryEstimatedSampledMs ?? 'unavailable')} ms.`,
-      );
-      for (const thread of Array.isArray(capture.analysis.threads) ? capture.analysis.threads : []) {
-        if (!isJsonRecord(thread)) continue;
-        const gcCategories = Array.isArray(thread.categorySamples)
-          ? thread.categorySamples.filter(category =>
-            isJsonRecord(category) && /\bgc\b|\bgc(?=[A-Z])|garbage.?collect|cycle.?collector/i.test(String(category.category)),
-          )
-          : [];
-        const markers = Array.isArray(thread.gcMarkerCandidates) ? thread.gcMarkerCandidates : [];
-        lines.push(
-          `- ${String(thread.processName ?? thread.processType ?? 'process')} / ${String(thread.threadName)}: eventDelay samples=${String(isJsonRecord(thread.eventDelayMs) ? thread.eventDelayMs.sampleCount : 0)}; GC/CC frame categories=${gcCategories.map(category => isJsonRecord(category) ? `${String(category.category)} / ${String(category.subcategory ?? 'Other')} (n=${String(category.samples)})` : '').join(', ') || 'none observed'}; marker candidates=${markers.map(marker => isJsonRecord(marker) ? `${String(marker.name)} (n=${String(marker.count)})` : '').join(', ') || 'none observed'}.`,
-        );
-        const markerIntervals = Array.isArray(thread.gcMarkerIntervals) ? thread.gcMarkerIntervals : [];
-        for (const interval of markerIntervals) {
-          if (!isJsonRecord(interval) || !isJsonRecord(interval.durationMs)) continue;
-          lines.push(
-            '  - GC/CC marker interval ' + String(interval.name) +
-            ' [' + String(interval.category ?? 'uncategorized') + ']: matched=' +
-            String(interval.matchedIntervals) + ', duration median/p90=' +
-            String(interval.durationMs.median ?? 'n/a') + '/' +
-            String(interval.durationMs.p90 ?? 'n/a') + ' ms, unmatched start/end=' +
-            String(interval.unmatchedStartCount) + '/' +
-            String(interval.unmatchedEndCount) + '.',
-          );
-        }
-      }
+      lines.push('');
+    }
+  }
+  lines.push('', '## Scenario-envelope memory counters', '');
+  lines.push('UpdateCounters are sampled over the scenario envelope, not assigned to individual sample windows. These are contextual memory observations, not causal CPU/GC attribution.');
+  const memoryCaptures = report.captures.filter(capture => capture.browser === 'chromium' &&
+    capture.nativeAnalysisStatus === 'admitted' && isJsonRecord(capture.analysis));
+  for (const capture of memoryCaptures) {
+    const memory = isJsonRecord(capture.analysis.memoryCounters) ? capture.analysis.memoryCounters : null;
+    if (memory === null || memory.sampleCount === 0 || !Array.isArray(memory.processes)) continue;
+    lines.push('### ' + String(capture.browser) + ' / ' +
+      String(capture.artifactPath ? capture.artifactPath.split(sep).at(-1) : 'artefact'), '');
+    for (const process of memory.processes) {
+      if (!isJsonRecord(process) || !isJsonRecord(process.jsHeapUsedBytes)) continue;
+      lines.push('- PID ' + String(process.pid) + ': n=' + String(process.sampleCount) +
+        ', JS heap median/p90=' + String(process.jsHeapUsedBytes.median ?? 'n/a') + '/' +
+        String(process.jsHeapUsedBytes.p90 ?? 'n/a') + ' bytes, peak=' +
+        String(process.peakHeapUsedBytes ?? 'n/a') + ' bytes.');
     }
     lines.push('');
   }
