@@ -28,7 +28,7 @@ describe('Issue-734 Firefox profiler environment', () => {
     expect(environment.MOZ_PROFILER_STARTUP_FEATURES_BITFIELD).toBeUndefined();
   });
 
-  it('enables only the requested Gecko JS-allocation feature set', () => {
+  it('adds JS-allocation sampling without discarding default features', () => {
     const environment = createIssue734FirefoxProfilerEnvironment(
       { PATH: '/usr/bin', MOZ_PROFILER_STARTUP_FEATURES: 'nativeallocations' },
       '/tmp/tree-expand-collapse.profile.json',
