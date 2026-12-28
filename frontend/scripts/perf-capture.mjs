@@ -64,6 +64,8 @@ import { homedir } from 'node:os';
 import { decodeChromiumBrowserIdentity } from '../tools/issue-734-attribution/browserProvenance.ts';
 import { currentCaptureHostIdentity } from './perf-capture-host.mjs';
 import {
+  ISSUE_745_V8_SAMPLING_INTERVAL_BYTES,
+  ISSUE_745_V8_STACK_DEPTH,
   startChromiumMemoryCapture,
   stopChromiumMemoryCapture,
 } from './issue-745-memory-profile.ts';
@@ -224,8 +226,8 @@ async function writeIssue745MemoryArtifact() {
     allocation: {
       kind: 'v8-sampled-allocation-estimate',
       unit: 'estimated sampled bytes',
-      samplingIntervalBytes: 32 * 1024,
-      stackDepth: 128,
+      samplingIntervalBytes: ISSUE_745_V8_SAMPLING_INTERVAL_BYTES,
+      stackDepth: ISSUE_745_V8_STACK_DEPTH,
       includesObjectsCollectedByMajorGC: true,
       includesObjectsCollectedByMinorGC: true,
       sampleOrdinalsAreNotWallClockTimestamps: true,
