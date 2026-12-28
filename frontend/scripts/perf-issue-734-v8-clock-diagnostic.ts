@@ -2,9 +2,10 @@
  * Diagnose Chromium V8 Profile/ProfileChunk clock alignment for Issue #734.
  * The Profile event ts anchors the translated trace clock; its args.data.startTime
  * is monotonic. ProfileChunk timeDeltas are monotonic deltas accumulated across
- * chunks. The final args.data.endTime is also monotonic; its event ts is the
- * translated trace-clock endpoint. Offset drift and per-chunk residuals are
- * reported without inventing an acceptance tolerance.
+ * chunks and are signed: a negative delta is a backwards sample timestamp,
+ * not an invalid duration. The final args.data.endTime is monotonic; its event
+ * ts is the translated trace-clock endpoint. A missing endTime means the profile
+ * terminator was not observed, not that accumulated sample timestamps vanish.
  *
  * Usage:
  *   node scripts/perf-issue-734-v8-clock-diagnostic.ts \
@@ -63,13 +64,14 @@ type ProfileGroup = {
   anchors: ProfileAnchor[];
   chunks: ProfileChunk[];
 };
-type SampleObservation = { timestampUs: number | null; deltaUs: number };
+type SignedTimeDeltaUs = number & { readonly __brand: 'SignedTimeDeltaUs' };
+type SampleObservation = { timestampUs: number; deltaUs: SignedTimeDeltaUs };
 type WindowSampleDiagnostic = {
   sampleName: string;
   startUs: number;
   endUs: number;
   sampleCount: number;
-  selectedDeltaUs: number;
+  selectedSignedDeltaUs: number;
   firstSampleTimestampUs: number | null;
   lastSampleTimestampUs: number | null;
 };
@@ -78,6 +80,8 @@ type V8ProfileDiagnostic = {
   profileId: string;
   profileAnchorCount: number;
   profileStartTraceTimestampUs: number | null;
+  profileStartMonotonicUs: number | null;
+  profileTerminationStatus: 'terminated' | 'not-observed' | 'ambiguous';
   profileStartMonotonicUs: number | null;
   sampledThreadId: number | null;
   chunkThreadIds: number[];
@@ -90,6 +94,7 @@ type V8ProfileDiagnostic = {
   finalBoundaryCount: number;
   finalBoundaryTraceTimestampUs: number | null;
   finalBoundaryMonotonicUs: number | null;
+  finalChunkSampleResidualUs: number | null;
   sampleCount: number;
   timeDeltaCount: number;
   mappedSampleCount: number;
@@ -98,6 +103,10 @@ type V8ProfileDiagnostic = {
   positiveDeltaCount: number;
   zeroDeltaCount: number;
   negativeDeltaCount: number;
+  sampleTimestampRegressionCount: number;
+  totalBackwardStepUs: number;
+  minimumSampleTimestampUs: number | null;
+  maximumSampleTimestampUs: number | null;
   nonFiniteDeltaCount: number;
   nonNumericDeltaCount: number;
   missingDeltaArrayCount: number;
@@ -249,6 +258,12 @@ function percentile(values: number[], fraction: number): number | null {
   return lower + (upper - lower) * (position - lowerIndex);
 }
 
+function signedTimeDeltaUs(value: unknown): SignedTimeDeltaUs | null {
+  return typeof value === 'number' && Number.isSafeInteger(value)
+    ? value as SignedTimeDeltaUs
+    : null;
+}
+
 function analyzeV8Profiles(events: unknown[], windows: WorkloadWindow[]): V8ProfileDiagnostic[] {
   const profiles = new Map<string, ProfileGroup>();
   for (const [sourceOrder, event] of events.entries()) {
@@ -304,9 +319,9 @@ function analyzeV8Profiles(events: unknown[], windows: WorkloadWindow[]): V8Prof
     const ending = endTimeChunks.length === 1 && finiteEndBoundaries.length === 1
       ? (finiteEndBoundaries[0] ?? null)
       : null;
-    if (endTimeChunks.length !== 1) {
-      problems.push('Exactly one final ProfileChunk args.data.endTime field is required; found ' + endTimeChunks.length + '.');
-    } else if (finiteEndBoundaries.length !== 1) {
+    if (endTimeChunks.length > 1) {
+      problems.push('Multiple ProfileChunk args.data.endTime fields make the final boundary ambiguous.');
+    } else if (endTimeChunks.length === 1 && finiteEndBoundaries.length !== 1) {
       problems.push('The final ProfileChunk endTime field is not a finite numeric CLOCK_MONOTONIC value.');
     }
 
@@ -317,8 +332,11 @@ function analyzeV8Profiles(events: unknown[], windows: WorkloadWindow[]): V8Prof
     let positiveDeltaCount = 0;
     let zeroDeltaCount = 0;
     let negativeDeltaCount = 0;
+    let sampleTimestampRegressionCount = 0;
+    let totalBackwardStepUs = 0;
     let nonFiniteDeltaCount = 0;
     let nonNumericDeltaCount = 0;
+    let nonIntegerDeltaCount = 0;
     let missingDeltaArrayCount = 0;
     let sampleDeltaLengthMismatchCount = 0;
     let profileSampleIndex = 0;
@@ -326,6 +344,9 @@ function analyzeV8Profiles(events: unknown[], windows: WorkloadWindow[]): V8Prof
     const observations: SampleObservation[] = [];
     const invalidDeltaExamples: InvalidDeltaExample[] = [];
     const chunkResidualValues: number[] = [];
+    let minimumSampleTimestampUs: number | null = null;
+    let maximumSampleTimestampUs: number | null = null;
+    let previousSampleTimestampUs: number | null = null;
 
     for (const chunk of chunks) {
       sampleCount += chunk.sampleCount;
@@ -380,30 +401,50 @@ function analyzeV8Profiles(events: unknown[], windows: WorkloadWindow[]): V8Prof
           sequenceValid = false;
           continue;
         }
-        if (rawDelta < 0) {
-          negativeDeltaCount += 1;
+        if (!Number.isSafeInteger(rawDelta)) {
+          nonIntegerDeltaCount += 1;
           if (invalidDeltaExamples.length < 10) {
             invalidDeltaExamples.push({
               chunkTraceTimestampUs: chunk.traceTimestampUs,
               sampleIndexInChunk: sampleIndexInChunk + 1,
               sampleIndexInProfile,
-              valueKind: 'negative-number',
+              valueKind: 'non-integer-number',
               value: String(rawDelta),
             });
           }
           sequenceValid = false;
           continue;
         }
-        if (rawDelta === 0) zeroDeltaCount += 1;
-        else positiveDeltaCount += 1;
+
+        const deltaUs = signedTimeDeltaUs(rawDelta);
+        if (deltaUs === null) {
+          sequenceValid = false;
+          continue;
+        }
+        if (deltaUs < 0) {
+          negativeDeltaCount += 1;
+          totalBackwardStepUs += -deltaUs;
+        } else if (deltaUs === 0) {
+          zeroDeltaCount += 1;
+        } else {
+          positiveDeltaCount += 1;
+        }
 
         if (sequenceValid && anchor?.traceTimestampUs !== null && anchor?.traceTimestampUs !== undefined) {
-          cumulativeDeltaUs += rawDelta;
+          cumulativeDeltaUs += deltaUs;
           const timestampUs = anchor.traceTimestampUs + cumulativeDeltaUs;
-          observations.push({ timestampUs, deltaUs: rawDelta });
+          observations.push({ timestampUs, deltaUs });
           mappedSampleCount += 1;
           chunkMappedCount += 1;
           chunkLastSampleTimestampUs = timestampUs;
+          minimumSampleTimestampUs = minimumSampleTimestampUs === null
+            ? timestampUs : Math.min(minimumSampleTimestampUs, timestampUs);
+          maximumSampleTimestampUs = maximumSampleTimestampUs === null
+            ? timestampUs : Math.max(maximumSampleTimestampUs, timestampUs);
+          if (previousSampleTimestampUs !== null && timestampUs < previousSampleTimestampUs) {
+            sampleTimestampRegressionCount += 1;
+          }
+          previousSampleTimestampUs = timestampUs;
         }
       }
       profileSampleIndex += chunk.sampleCount;
@@ -417,12 +458,12 @@ function analyzeV8Profiles(events: unknown[], windows: WorkloadWindow[]): V8Prof
     if (deltaCount !== sampleCount) {
       problems.push('Total sample/timeDeltas count mismatch: ' + sampleCount + ' samples, ' + deltaCount + ' deltas.');
     }
-    if (negativeDeltaCount > 0 || nonFiniteDeltaCount > 0 || nonNumericDeltaCount > 0) {
+    if (nonFiniteDeltaCount > 0 || nonNumericDeltaCount > 0 || nonIntegerDeltaCount > 0) {
       problems.push(
         'V8 sample-time sequence contains invalid deltas: ' +
-        negativeDeltaCount + ' negative, ' +
         nonFiniteDeltaCount + ' non-finite, ' +
-        nonNumericDeltaCount + ' non-numeric.',
+        nonNumericDeltaCount + ' non-numeric, ' +
+        nonIntegerDeltaCount + ' non-integer.',
       );
     }
     const sequenceComplete = sequenceValid && mappedSampleCount === sampleCount &&
@@ -441,24 +482,25 @@ function analyzeV8Profiles(events: unknown[], windows: WorkloadWindow[]): V8Prof
       ? ending.traceTimestampUs - ending.monotonicEndUs : null;
     const clockOffsetDriftUs = startClockOffsetUs !== null && endClockOffsetUs !== null
       ? endClockOffsetUs - startClockOffsetUs : null;
-    const traceDurationUs = anchor !== null && anchor.traceTimestampUs !== null && ending !== null && ending.traceTimestampUs !== null
-      ? ending.traceTimestampUs - anchor.traceTimestampUs : null;
+    const lastChunk = [...chunks].reverse().find(chunk => chunk.traceTimestampUs !== null) ?? null;
+    const traceDurationUs = anchor !== null && anchor.traceTimestampUs !== null && lastChunk !== null && lastChunk.traceTimestampUs !== null
+      ? lastChunk.traceTimestampUs - anchor.traceTimestampUs : null;
     const monotonicDurationUs = anchor !== null && anchor.monotonicStartUs !== null && ending !== null && ending.monotonicEndUs !== null
       ? ending.monotonicEndUs - anchor.monotonicStartUs : null;
     const samplesByWorkloadWindow = windows.map(window => {
       let selectedSamples = 0;
-      let selectedDeltaUs = 0;
+      let selectedSignedDeltaUs = 0;
       let firstSampleTimestampUs: number | null = null;
       let lastSampleTimestampUs: number | null = null;
       for (const observation of observations) {
-        if (observation.timestampUs === null || observation.timestampUs < window.startUs || observation.timestampUs >= window.endUs) continue;
+        if (observation.timestampUs < window.startUs || observation.timestampUs >= window.endUs) continue;
         selectedSamples += 1;
-        selectedDeltaUs += observation.deltaUs;
+        selectedSignedDeltaUs += observation.deltaUs;
         firstSampleTimestampUs ??= observation.timestampUs;
         lastSampleTimestampUs = observation.timestampUs;
       }
       return { sampleName: window.sampleName, startUs: window.startUs, endUs: window.endUs,
-        sampleCount: selectedSamples, selectedDeltaUs, firstSampleTimestampUs, lastSampleTimestampUs };
+        sampleCount: selectedSamples, selectedSignedDeltaUs, firstSampleTimestampUs, lastSampleTimestampUs };
     });
     const sortedResiduals = [...chunkResidualValues].sort((left, right) => left - right);
     const residualSummary: ChunkClockResidualSummary = {
@@ -474,10 +516,20 @@ function analyzeV8Profiles(events: unknown[], windows: WorkloadWindow[]): V8Prof
       endTimeValueKinds[chunk.endTimeValueKind] = (endTimeValueKinds[chunk.endTimeValueKind] ?? 0) + 1;
     }
     const firstChunk = chunks.find(chunk => chunk.traceTimestampUs !== null) ?? null;
-    const lastChunk = [...chunks].reverse().find(chunk => chunk.traceTimestampUs !== null) ?? null;
+    const finalChunkSampleResidualUs = lastChunk !== null && observations.length > 0 &&
+      lastChunk.traceTimestampUs !== null
+      ? lastChunk.traceTimestampUs - (observations[observations.length - 1]?.timestampUs ?? lastChunk.traceTimestampUs)
+      : null;
+    const profileTerminationStatus = endTimeChunks.length === 1 && ending !== null
+      ? 'terminated'
+      : endTimeChunks.length === 0
+        ? 'not-observed'
+        : 'ambiguous';
+    const sampleChunksWithSamples = chunks.filter(chunk => chunk.sampleCount > 0).length;
     const reconciliationComplete = problems.length === 0 && sequenceComplete &&
-      startClockOffsetUs !== null && endClockOffsetUs !== null &&
-      traceDurationUs !== null && monotonicDurationUs !== null;
+      startClockOffsetUs !== null &&
+      residualSummary.count === sampleChunksWithSamples &&
+      residualSummary.negativeCount === 0;
 
     return {
       pid: profile.pid,
@@ -485,6 +537,7 @@ function analyzeV8Profiles(events: unknown[], windows: WorkloadWindow[]): V8Prof
       profileAnchorCount: profile.anchors.length,
       profileStartTraceTimestampUs: anchor?.traceTimestampUs ?? null,
       profileStartMonotonicUs: anchor?.monotonicStartUs ?? null,
+      profileTerminationStatus,
       sampledThreadId: anchor?.tid ?? null,
       chunkThreadIds: [...new Set(chunks.map(chunk => chunk.tid).filter(value => value !== null))],
       chunkCount: chunks.length,
@@ -496,6 +549,7 @@ function analyzeV8Profiles(events: unknown[], windows: WorkloadWindow[]): V8Prof
       finalBoundaryCount: finiteEndBoundaries.length,
       finalBoundaryTraceTimestampUs: ending?.traceTimestampUs ?? null,
       finalBoundaryMonotonicUs: ending?.monotonicEndUs ?? null,
+      finalChunkSampleResidualUs,
       sampleCount,
       timeDeltaCount: deltaCount,
       mappedSampleCount,
@@ -504,6 +558,10 @@ function analyzeV8Profiles(events: unknown[], windows: WorkloadWindow[]): V8Prof
       positiveDeltaCount,
       zeroDeltaCount,
       negativeDeltaCount,
+      sampleTimestampRegressionCount,
+      totalBackwardStepUs,
+      minimumSampleTimestampUs,
+      maximumSampleTimestampUs,
       nonFiniteDeltaCount,
       nonNumericDeltaCount,
       missingDeltaArrayCount,

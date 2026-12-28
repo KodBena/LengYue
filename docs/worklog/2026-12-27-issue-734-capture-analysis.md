@@ -817,3 +817,49 @@ References:
 Verification boundary: the maintainer's report has been inspected, but the
 revised diagnostic has not yet been run against the raw c3 traces. No
 conclusion about Chromium V8 workload attribution is claimed.
+
+
+## Signed V8 sample-time deltas (2026-12-28)
+
+Inspection of the second diagnostic output showed that the negative values
+were not non-finite or non-numeric corruption. They are signed integer
+differences emitted by V8 between consecutive sample time ticks. The V8
+streaming producer explicitly serializes the difference between the current
+sample timestamp and the preceding timestamp as an integer. Its consumer
+(Chrome DevTools) appends these values without rejecting negative numbers and
+accumulates them to reconstruct the profile timeline. Therefore, negative
+values represent backwards sample timestamps and must be retained in the
+reconstruction, not treated as an invalid encoding or silently discarded.
+
+The generalized defect class was a sign-domain collapse: a signed time
+difference was modeled as a non-negative duration. The type distinction is
+between a signed sample-time delta (usable to reconstruct the next timestamp)
+and a non-negative elapsed-time weight (usable to estimate time spent in a
+sample's stack). One cannot substitute the latter for the former. The
+operational lapse was treating the word "delta" as synonymous with positive
+duration and not following the actual V8 serializer/consumer arithmetic.
+
+The diagnostic now validates signed safe-integer deltas, accumulates negative
+values exactly, records timestamp regressions and their total backwards step,
+and reports chunk-event residuals against the reconstructed last sample in
+each chunk. Absence of the final endTime marker is represented separately
+as profileTerminationStatus = not-observed; it does not prevent reconstruction
+of sample timestamps when all sample/delta pairs are present. This matches the
+DevTools fallback that derives profile end time from accumulated deltas if no
+terminal marker is present.
+
+A separate malformed-representation test verifies that a non-numeric delta
+still stops reconstruction at that point and leaves later sample timestamps
+unavailable. The signed-delta fixture verifies that a profile without a final
+endTime marker can nevertheless have a complete reconstructed sample
+timeline, including a backwards timestamp step, when every sample/delta pair
+is available.
+
+References:
+- https://chromium.googlesource.com/v8/v8/+/main/src/profiler/profile-generator.cc
+- https://github.com/ChromeDevTools/devtools-frontend/blob/main/front_end/models/trace/handlers/SamplesHandler.ts
+
+Verification boundary: the maintainer's preceding focused tests passed on the
+prior diagnostic implementation. These new signed-delta changes and regression
+tests have been committed but have not yet been run against the repository.
+The raw c3 captures have not yet been reprocessed with this signed arithmetic.
