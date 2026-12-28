@@ -4,8 +4,9 @@
  *
  * License: Public Domain (The Unlicense)
  */
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import {
+  decodeXrandrProbeResult,
   inspectX11Display,
   parseXrandrDisplayEvidence,
 } from '../../../scripts/perf-x11-display.mjs';
@@ -46,29 +47,33 @@ describe('headed capture X11 display attestation', () => {
     });
   });
 
-  it('rejects a missing DISPLAY before invoking any external command', () => {
-    const commandRunner = vi.fn();
-    expect(inspectX11Display({}, commandRunner)).toMatchObject({
+  it('rejects a missing DISPLAY before executing the XRandR probe', () => {
+    expect(inspectX11Display({})).toMatchObject({
       kind: 'rejected',
       reason: expect.stringContaining('DISPLAY is unset'),
     });
-    expect(commandRunner).not.toHaveBeenCalled();
   });
 
-  it('rejects an X11 server query failure instead of claiming headed evidence', () => {
-    const commandRunner = vi.fn(() => ({
+  it('rejects an XRandR process failure instead of claiming headed evidence', () => {
+    expect(decodeXrandrProbeResult(':7', {
       status: 1,
       stdout: '',
       stderr: 'Authorization required',
-    }));
-    expect(inspectX11Display({ DISPLAY: ':7' }, commandRunner)).toMatchObject({
+    })).toMatchObject({
       kind: 'rejected',
       reason: expect.stringContaining('Authorization required'),
     });
-    expect(commandRunner).toHaveBeenCalledWith(
-      'xrandr',
-      ['--display', ':7', '--query'],
-      expect.objectContaining({ timeout: 5_000 }),
-    );
+  });
+
+  it('rejects failure to execute xrandr instead of claiming headed evidence', () => {
+    expect(decodeXrandrProbeResult(':7', {
+      status: null,
+      stdout: '',
+      stderr: '',
+      error: new Error('spawn xrandr ENOENT'),
+    })).toMatchObject({
+      kind: 'rejected',
+      reason: expect.stringContaining('spawn xrandr ENOENT'),
+    });
   });
 });
