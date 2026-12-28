@@ -2021,7 +2021,7 @@ function collectWorkloadWitnessDifferences(
         : { kind: 'missing' },
     });
   };
-  visit('$', reference, observed, true, true);
+  visit('', reference, observed, true, true);
   return differences;
 }
 
