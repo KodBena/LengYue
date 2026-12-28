@@ -408,3 +408,24 @@ reference after consolidation, and the target TypeScript compiler was not
 available to detect the unresolved symbol. The follow-up is a separate
 forward-only commit; the branch still requires the maintainer's target
 toolchain build before it can be considered verified.
+
+### Correction — preserve the repeat-count type in the keyboard fixture
+
+The maintainer's next target build reduced the remaining compiler failures to
+one test-fixture error: the fixture's `Record<string, unknown>` contract left
+`repeatsPerSample` unknown at the assertion that derives the legacy requested
+keydown count. The fixture now declares `repeatsPerSample: number`, its
+override contract accepts only an optional number, and the constructor
+re-establishes the numeric value explicitly after spreading overrides.
+
+**Type-level prevention:** the test fixture must not represent a known numeric
+field as an arbitrary unknown record entry. Its contract now makes nonnumeric
+repeat counts unrepresentable to callers of the fixture.
+
+**Operational lapse:** the fixture-only typing change was not followed by a
+target TypeScript build before handoff. The maintainer's build exposed the
+incomplete fixture contract; the correction was made without weakening the
+assertion or adding a cast.
+
+Verification status: the reported single error is addressed in source, but
+the target build, lint and tests have not been rerun from this environment.
