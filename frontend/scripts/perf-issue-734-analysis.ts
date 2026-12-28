@@ -275,6 +275,25 @@ export function isJsonRecord(value: unknown): value is JsonRecord {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
+/**
+ * A browser capture whose isolation boundary and structured SPA workload
+ * evidence have both been admitted. Native profiler parsing is intentionally
+ * independent and is not part of this type.
+ */
+export interface AdmittedSpaCapture extends JsonRecord {
+  readonly sidecarStatus: 'admitted';
+  readonly scenarioEvidenceStatus: 'admitted';
+  readonly scenarioSummary: JsonRecord;
+}
+
+/** Translate the untrusted analyzer record into an admitted SPA evidence boundary. */
+export function isAdmittedSpaCapture(value: unknown): value is AdmittedSpaCapture {
+  return isJsonRecord(value) &&
+    value.sidecarStatus === 'admitted' &&
+    value.scenarioEvidenceStatus === 'admitted' &&
+    isJsonRecord(value.scenarioSummary);
+}
+
 export function describeIssue734Failure(value: unknown): string {
   if (typeof value === 'string') return value;
   if (isJsonRecord(value)) {
