@@ -750,6 +750,57 @@ function abbaOrder(captures, scenario) {
   };
 }
 
+function workloadGcDurationTotals(attributions) {
+  const totals = new Map();
+  const add = (browser, family, eventCount, totalMs) => {
+    if (!Number.isSafeInteger(eventCount) || eventCount <= 0 ||
+        typeof totalMs !== 'number' || !Number.isFinite(totalMs)) return;
+    const key = JSON.stringify([browser, family]);
+    const total = totals.get(key) ?? { browser, family, eventCount: 0, totalMs: 0 };
+    total.eventCount += eventCount;
+    total.totalMs += totalMs;
+    totals.set(key, total);
+  };
+
+  for (const capture of attributions) {
+    if (!isJsonRecord(capture) || !Array.isArray(capture.windows)) continue;
+    for (const item of capture.windows) {
+      if (!isJsonRecord(item)) continue;
+      if (capture.kind === 'gecko-profile') {
+        const threads = Array.isArray(item.threads) ? item.threads : [];
+        for (const thread of threads) {
+          if (!isJsonRecord(thread) ||
+              thread.processName !== 'Web Content' ||
+              thread.threadName !== 'GeckoMain') continue;
+          const intervals = Array.isArray(thread.gcMarkerIntervals)
+            ? thread.gcMarkerIntervals
+            : [];
+          for (const interval of intervals) {
+            if (!isJsonRecord(interval) ||
+                !isJsonRecord(interval.clippedDurationMs)) continue;
+            const family = String(interval.name) + ' [' +
+              String(interval.category ?? 'uncategorized') + ']';
+            add(String(capture.browser), family,
+              interval.matchedIntervalCount, interval.clippedDurationMs.totalMs);
+          }
+        }
+      } else if (capture.kind === 'chromium-trace') {
+        const collectors = Array.isArray(item.gcCollectorEvents)
+          ? item.gcCollectorEvents
+          : [];
+        for (const event of collectors) {
+          if (!isJsonRecord(event) || !isJsonRecord(event.durationMs)) continue;
+          add(String(capture.browser), String(event.name) + ' (collector events)',
+            event.eventCount, event.durationMs.totalMs);
+        }
+      }
+    }
+  }
+
+  return [...totals.values()].sort((left, right) =>
+    left.browser.localeCompare(right.browser) || left.family.localeCompare(right.family));
+}
+
 function buildMarkdown(report) {
   const lines = [
     '# Issue #734 capture analysis',
@@ -996,6 +1047,25 @@ function buildMarkdown(report) {
     }
   }
   lines.push('', '## Native workload-scoped CPU and GC evidence', '');
+  const gcDurationTotals = workloadGcDurationTotals(report.nativeWorkloadAttribution);
+  lines.push('### GC marker / collector-event duration sums across admitted tree windows', '');
+  if (gcDurationTotals.length === 0) {
+    lines.push('No workload-scoped GC duration sums are available in this generated artifact.');
+  } else {
+    lines.push(
+      '| Browser | Marker / collector family | Intervals / events | Sum of individual durations (ms) |',
+      '| --- | --- | ---: | ---: |',
+    );
+    for (const total of gcDurationTotals) {
+      lines.push('| ' + total.browser + ' | ' + total.family + ' | ' +
+        total.eventCount + ' | ' + total.totalMs.toFixed(3) + ' |');
+    }
+  }
+  lines.push(
+    '',
+    'These sums add individual clipped Gecko marker intervals on Web Content / GeckoMain and Chromium collector-event durations across the reported trace PIDs. They are not interval unions or unique blocked wall time; do not add overlapping marker families. In particular, GCMajor and CC are cycle envelopes, not uninterrupted pauses.',
+    '',
+  );
   if (report.nativeWorkloadAttribution.length === 0) {
     lines.push('No tree capture has admitted per-sample native CPU/GC attribution. Successful profile parsing alone does not qualify whole-profile stacks or GC markers for this comparison.');
   }
@@ -1058,7 +1128,9 @@ function buildMarkdown(report) {
               String(interval.boundaryClippedIntervalCount) + ', per-interval clipped duration ' +
               'min/median/p90/max=' + String(duration.min ?? 'n/a') + '/' +
               String(duration.median ?? 'n/a') + '/' + String(duration.p90 ?? 'n/a') + '/' +
-              String(duration.max ?? 'n/a') + ' ms. These are marker spans, not exclusive pause time.');
+              String(duration.max ?? 'n/a') + ' ms, sum of individual intervals=' +
+              (Number.isFinite(duration.totalMs) ? duration.totalMs.toFixed(3) : 'unavailable') +
+              ' ms. This is a per-family event-duration sum, not unique blocked time.');
           }
         }
       } else if (capture.kind === 'chromium-trace') {
@@ -1103,7 +1175,10 @@ function buildMarkdown(report) {
           if (!isJsonRecord(event) || !isJsonRecord(event.durationMs)) continue;
           lines.push('- GC collector ' + String(event.name) + ' PID ' + String(event.pid) +
             ': n=' + String(event.eventCount) + ', duration median/p90=' +
-            String(event.durationMs.median ?? 'n/a') + '/' + String(event.durationMs.p90 ?? 'n/a') + ' ms.');
+            String(event.durationMs.median ?? 'n/a') + '/' + String(event.durationMs.p90 ?? 'n/a') +
+            ' ms, event-duration sum=' +
+            (Number.isFinite(event.durationMs.totalMs) ? event.durationMs.totalMs.toFixed(3) : 'unavailable') +
+            ' ms.');
         }
         const phases = Array.isArray(item.gcPhaseEvents) ? item.gcPhaseEvents : [];
         for (const phase of phases) {
@@ -1422,7 +1497,7 @@ async function main() {
       'Gecko function and call-stack costs are statistical sampler estimates (sample count multiplied by the configured interval), not exact function execution durations.',
       'Gecko workload call stacks are retained leaf-to-root from the raw frame/stack tables; native frame addresses remain unsymbolicated unless the profile itself provides symbols.',
       'V8 CPU call stacks retain the raw profile scriptId and zero-based line/column coordinates. The capture does not retain the exact served module or source map, so source-coordinate mapping to the checked-out source is not independently verified.',
-      'Gecko GC marker counts are activity observations, not pause durations. Matched marker intervals are clipped to workload windows, but those spans are not necessarily exclusive pause time; in particular, GCMajor is a cycle envelope rather than one continuous pause.',
+      'Gecko GC markers and Chromium collector events now carry per-window sums of individual durations. These sums are not interval unions or unique blocked time; overlapping markers and nested families must not be added, and GCMajor is a cycle envelope rather than one continuous pause.',
       'Chromium LongTasks are not GC events. V8 CPU sample weights, Gecko stack samples, browser frame latency, and DOM/Vue measures are separate evidence surfaces.',
       'The pure Node fixed-command navigation baseline is not compared with browser timed-autorepeat. Node/browser structural comparison is limited to the graph and tree expansion witnesses.',
       'Cross-browser timing attribution requires explicit product/version/executable identity and proof that both browser processes ran on the same capture host; CDP attachment does not establish the peer process host.',
