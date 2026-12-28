@@ -16,6 +16,7 @@ describe('Issue-734 Firefox profiler environment', () => {
     const environment = createIssue734FirefoxProfilerEnvironment(
       { PATH: '/usr/bin', DISPLAY: ':0', MOZ_PROFILER_STARTUP_FEATURES: 'js,stackwalk' },
       '/tmp/keyboard-autorepeat.profile.json',
+      { includeJsAllocations: false },
     );
     expect(environment).toMatchObject({
       PATH: '/usr/bin',
@@ -24,6 +25,16 @@ describe('Issue-734 Firefox profiler environment', () => {
       MOZ_PROFILER_SHUTDOWN: '/tmp/keyboard-autorepeat.profile.json',
     });
     expect(environment.MOZ_PROFILER_STARTUP_FEATURES).toBeUndefined();
+  });
+
+  it('enables only the requested Gecko JS-allocation feature set', () => {
+    const environment = createIssue734FirefoxProfilerEnvironment(
+      { PATH: '/usr/bin', MOZ_PROFILER_STARTUP_FEATURES: 'nativeallocations' },
+      '/tmp/tree-expand-collapse.profile.json',
+      { includeJsAllocations: true },
+    );
+    expect(environment.MOZ_PROFILER_STARTUP_FEATURES).toBe('js,jsallocations');
+    expect(environment.MOZ_PROFILER_STARTUP).toBe('1');
   });
 
   it.each([
