@@ -24,6 +24,7 @@ import {
 import {
   acquireFirefoxRemoteAgentPort,
   connectFirefoxPrivilegedMemoryReporter,
+  createFirefoxRemoteAgentArguments,
   createFirefoxRemoteAgentEnvironment,
 } from './issue-745-firefox-bidi.ts';
 
@@ -104,16 +105,18 @@ async function run() {
   );
 
   stage = 'launch-firefox-with-juggler-and-remote-agent';
-  const env = createFirefoxRemoteAgentEnvironment(
-    process.env,
-    { kind: 'issue-745-memory-report' },
-  );
+  const launchMode = {
+    kind: 'issue-745-memory-report',
+    port: remoteAgentPort,
+  };
+  const env = createFirefoxRemoteAgentEnvironment(process.env, launchMode);
+  const remoteAgentArguments = createFirefoxRemoteAgentArguments(launchMode);
   browser = await withinDeadline(
     firefox.launch({
       headless: true,
       timeout: 8_000,
       env,
-      args: ['--remote-debugging-port=' + remoteAgentPort],
+      args: [...remoteAgentArguments],
       executablePath: resolvedExecutablePath,
     }),
     9_000,
