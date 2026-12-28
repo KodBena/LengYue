@@ -1105,7 +1105,7 @@ export function validateIssue745FirefoxCaptureAttestation(
     privileged.protocol !== 'webdriver-bidi-remote-agent' ||
     privileged.bindAddress !== '127.0.0.1' ||
     privileged.sessionConnected !== true ||
-    privileged.privilegedSystemAccess !== true
+    privileged.environmentVariable !== 'MOZ_REMOTE_ALLOW_SYSTEM_ACCESS'
   ) {
     throw new TypeError('Memory sidecar does not attest the same-process loopback Remote Agent session.');
   }
