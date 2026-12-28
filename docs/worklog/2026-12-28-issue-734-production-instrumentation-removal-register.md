@@ -48,3 +48,17 @@ The generic `scenarioContext` marker API may be shared by other harnesses; the n
 7. Run the relevant input/store/UI tests, strict typechecks, lint, production build and required CI. Confirm the production bundle no longer contains Issue734-only controls/globals or observer paths.
 
 No instrumentation is removed by this register itself.
+
+## Additional production adapters and API fallout
+
+The inventory review of the full #738/#740 source patches found these additional integration points around the benchmark fixture lifecycle. They are not timing probes, but they must be included in the eventual removal/remediation sequence because they were introduced to make ephemeral fixtures and the lease-protected close result work safely.
+
+| ID | Source location | Instrumentation / runtime contamination or API fallout | Gate and retirement action |
+|---|---|---|---|
+| R-14 | `src/composables/sgf/loadSgfFile.ts` | Adds `SgfFileLoadOptions.workspaceOwnership: 'persistent' | 'ephemeral'` and selects `addEphemeralBoard` for the benchmark fixture. This is in a normal production SGF-load boundary; ordinary callers retain the default persistent behavior. | Remove the option and ephemeral branch once the benchmark fixture loader is retired. Restore the ordinary `addBoard` publication contract. |
+| R-15 | `src/composables/board/useCloseBoardGuard.ts` and locale entries for `board.close.leaseProtected` | Maps the new `BoardCloseResult.lease-protected` case to a user-facing warning, making the internal benchmark lease visible to a user who tries to close its board. | Remove the lease-specific branch and translation keys when the lease is retired. Preserve the normal close confirmation and genuine not-found behavior. |
+| R-16 | `src/composables/perf/keyboardTreeInteraction.ts` | Compatibility export module that exposes the two Issue734 scenario factories as a single registry import. | Delete with the scenario modules and registry entries; it has no independent workload behavior. |
+| R-17 | `src/composables/perf/scenarioContext.ts` | Generic scenario teardown now checks the typed close result and surfaces a lease-protected fixture as a teardown failure. This is shared harness code modified specifically for the lease contract. | Remove only the lease-protection adaptation when no scenarios can hold a lease. Retain the shared scenario teardown and ordinary close error handling. |
+| R-18 | `src/composables/perf/closeAtScale.ts` | Existing close-at-scale performance scenario now checks the new `BoardCloseResult` and fails when the result is not `closed`. This is API fallout, not #734 timing instrumentation. | When the lease API and `BoardCloseResult` are retired or changed, restore this caller to the resulting typed close contract; do not remove the independent close-at-scale scenario. |
+
+The full #738/#740 patch also changes unrelated library-import UX/operational contracts and node-ID encoding. Those are not #734 instrumentation and are deliberately not listed as measurement hooks.

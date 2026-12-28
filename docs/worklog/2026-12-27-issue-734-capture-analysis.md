@@ -1038,3 +1038,12 @@ The first CI run after isolating the attribution tools failed at the strict Node
 The type correction now uses overloads: a call with a validated `ChromiumTraceWorkloadWindow` returns a summary whose workload duration is non-null; a whole-profile call with `null` returns a summary whose workload duration is explicitly unavailable. This keeps the two evidence shapes distinct at the signature boundary rather than asserting or casting a value after the call.
 
 The operational lapse was not running the Node-native typecheck after the path move and after changing the summary result contract. CI caught it before test execution. The corrected commit is pushed for a complete workflow rerun; no tests, lint or production build are claimed from the failed run.
+
+
+## Moved-tool test consumer correction (2026-12-28)
+
+The second post-relocation CI run passed the Node-native typecheck but failed in the full Vitest suite. Two existing tests still resolved moved modules from their former locations: `browser-provenance.test.ts` imported the analyzer-only helper from `src/composables/perf/`, and `perf-owned-child-process.test.ts` loaded the old analyzer and CLI paths. The implementation and module contracts were correct; those test consumers had not been included in the relocation edit set.
+
+The imports and URL literals are now redirected to `tools/issue-734-attribution/`. The retirement register was also extended with the remaining production integration points found by a full source-patch survey: the ephemeral option on `loadSgfFile`, the lease refusal surfaced by `useCloseBoardGuard`, the issue-only compatibility export, the generic scenario teardown adaptation and the existing close-at-scale caller's typed-result adaptation. The latter is API fallout, not a new instrumentation point.
+
+The operational lapse was treating the analyzer's direct tests as the complete relocation consumer set; existing tests outside the analyzer directory were not included in the search. This correction updates those dependent consumers rather than restoring duplicate modules at the old locations. The new CI run must verify the complete suite.

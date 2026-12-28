@@ -13,7 +13,7 @@ import {
   validateBrowserIdentity,
   validateCaptureHostIdentity,
   assessBrowserAttribution,
-} from '../../../src/composables/perf/browserProvenance';
+} from '../../../tools/issue-734-attribution/browserProvenance';
 
 const chromiumVersion = {
   protocolVersion: '1.3',
