@@ -1035,6 +1035,30 @@ describe('Issue #734 Chromium trace analysis', () => {
     });
   });
 
+  it('rejects empty V8 profile chunks instead of treating empty arrays as node updates', () => {
+    const trace = [
+      { name: 'scenario:tree-expand-collapse:sample-1:start', cat: 'blink.user_timing', ph: 'I', ts: 100 },
+      { name: 'scenario:tree-expand-collapse:sample-1:end', cat: 'blink.user_timing', ph: 'I', ts: 2100 },
+      { name: 'Profile', ph: 'P', pid: 7, tid: 8, id: 'empty-tree-cpu', ts: 0 },
+      {
+        name: 'ProfileChunk',
+        ph: 'P',
+        pid: 7,
+        tid: 99,
+        id: 'empty-tree-cpu',
+        ts: 3000,
+        args: { data: { cpuProfile: { nodes: [], samples: [] }, timeDeltas: [] } },
+      },
+    ];
+    const analysis = analyzeChromiumTrace(trace, 'tree-expand-collapse');
+
+    expect(analysis.v8WorkloadScopeStatus).toBe('rejected');
+    expect(analysis.v8CpuProfiles[0]?.workloadScopeStatus).toBe('rejected');
+    expect(analysis.v8CpuProfiles[0]?.workloadScopeProblems).toContain(
+      'ProfileChunk has no args.data.cpuProfile payload.',
+    );
+  });
+
   it('refuses workload CPU attribution when a streamed chunk has no external timeDeltas', () => {
     const trace = [
       { name: 'scenario:tree-expand-collapse:sample-1:start', cat: 'blink.user_timing', ph: 'I', ts: 100 },
