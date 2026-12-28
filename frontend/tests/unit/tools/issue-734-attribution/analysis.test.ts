@@ -950,6 +950,66 @@ describe('Issue #734 Chromium trace analysis', () => {
     });
   });
 
+  it('accumulates V8 node updates separately from streamed sample-only chunks', () => {
+    const trace = [
+      { name: 'scenario:tree-expand-collapse:sample-1:start', cat: 'blink.user_timing', ph: 'I', ts: 100 },
+      { name: 'scenario:tree-expand-collapse:sample-1:end', cat: 'blink.user_timing', ph: 'I', ts: 30100 },
+      { name: 'Profile', ph: 'P', pid: 70, tid: 71, id: 'partial-tree-cpu', ts: 0 },
+      {
+        name: 'ProfileChunk',
+        ph: 'P',
+        pid: 70,
+        tid: 99,
+        id: 'partial-tree-cpu',
+        ts: 1000,
+        args: {
+          data: {
+            cpuProfile: {
+              nodes: [
+                { id: 1, callFrame: { functionName: '(root)', url: 'app.js' }, children: [2] },
+                { id: 2, callFrame: { functionName: 'treeExpand', url: 'tree.ts' }, children: [] },
+              ],
+            },
+          },
+        },
+      },
+      {
+        name: 'ProfileChunk',
+        ph: 'P',
+        pid: 70,
+        tid: 99,
+        id: 'partial-tree-cpu',
+        ts: 25000,
+        args: {
+          data: {
+            cpuProfile: { samples: [2, 2, 1] },
+            timeDeltas: [10000, -1000, 10000],
+          },
+        },
+      },
+    ];
+
+    const analysis = analyzeChromiumTrace(trace, 'tree-expand-collapse');
+    expect(analysis.v8WorkloadScopeStatus).toBe('admitted');
+    expect(analysis.v8CpuProfiles[0]).toMatchObject({
+      sampleCount: 3,
+      negativeTimeDeltaCount: 1,
+      sampleTimestampRegressionCount: 1,
+      workloadScopeStatus: 'admitted',
+    });
+    expect(analysis.v8CpuProfiles[0]?.workloadWindows[0]).toMatchObject({
+      sampleCount: 3,
+      sampleWeightMs: 10,
+      samplingMethod: 'equal-sample-share',
+    });
+    expect(analysis.v8CpuProfiles[0]?.workloadWindows[0]?.topFunctions[0]).toMatchObject({
+      functionName: 'treeExpand',
+      sampleCount: 2,
+      estimatedSelfMs: 20,
+      estimatedInclusiveMs: 20,
+    });
+  });
+
   it('refuses workload CPU attribution when a streamed chunk has no external timeDeltas', () => {
     const trace = [
       { name: 'scenario:tree-expand-collapse:sample-1:start', cat: 'blink.user_timing', ph: 'I', ts: 100 },
