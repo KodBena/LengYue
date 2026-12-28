@@ -55,6 +55,7 @@ const cleanupTimeoutMs = 3_000;
 const deadline = Date.now() + overallTimeoutMs;
 
 let stage = 'preflight';
+let browserServer;
 let browser;
 let context;
 let page;
@@ -111,8 +112,8 @@ async function run() {
   };
   const env = createFirefoxRemoteAgentEnvironment(process.env, launchMode);
   const remoteAgentArguments = createFirefoxRemoteAgentArguments(launchMode);
-  browser = await withinDeadline(
-    firefox.launch({
+  browserServer = await withinDeadline(
+    firefox.launchServer({
       headless: true,
       timeout: 8_000,
       env,
@@ -121,6 +122,11 @@ async function run() {
     }),
     9_000,
     'Firefox launch',
+  );
+  browser = await withinDeadline(
+    firefox.connect(browserServer.wsEndpoint(), { timeout: 3_000 }),
+    4_000,
+    'Playwright/Juggler connection to Firefox',
   );
   browserVersion = browser.version();
 
@@ -243,7 +249,23 @@ try {
 } finally {
   await boundedClose('WebDriver BiDi session', async () => reporter?.close());
   await boundedClose('Playwright workload context', async () => context?.close());
-  await boundedClose('Firefox process', async () => browser?.close());
+  await boundedClose('Playwright/Juggler connection', async () => browser?.close());
+  if (browserServer !== undefined) {
+    try {
+      await withinDeadline(browserServer.close(), 2_500, 'graceful Firefox process close');
+    } catch (error) {
+      console.error('[perf:#745:firefox-smoke] graceful Firefox close failed: ' + errorToMessage(error));
+      try {
+        await withinDeadline(browserServer.kill(), 2_500, 'Firefox process kill');
+      } catch (killError) {
+        console.error('[perf:#745:firefox-smoke] BrowserServer kill failed: ' + errorToMessage(killError));
+        const child = browserServer.process();
+        if (child.exitCode === null && child.signalCode === null) {
+          child.kill('SIGKILL');
+        }
+      }
+    }
+  }
 }
 
 const output = result ?? failure ?? {
