@@ -133,6 +133,13 @@ describe('CDP benchmark drivers', () => {
     expect(source).toContain("import { firefox } from 'playwright-core'");
     expect(source).toContain('installIssue734BrowserIsolation(context, url, apiBaseUrl)');
     expect(source).toContain('assertIssue734ApiAuditClean(audit)');
+    expect(source).toContain(
+      "{ kind: memoryProfileEnabled ? 'issue-745-memory-report' : 'standard' }",
+    );
+    expect(source).toContain("args: ['--remote-debugging-port=' + remoteAgentPort]");
+    expect(source).toContain('connectFirefoxPrivilegedMemoryReporter');
+    expect(source).toContain('await memoryReporter?.close()');
+    expect(source).not.toContain('captureFirefoxMemoryReport(browser');
     const profilerEnvironmentCreatedAt = source.indexOf(
       'createIssue734FirefoxProfilerEnvironment(',
     );
