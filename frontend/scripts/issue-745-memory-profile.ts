@@ -7,7 +7,7 @@
  *
  * License: Public Domain (The Unlicense)
  */
-import type { BrowserContext, CDPSession } from 'playwright-core';
+import type { CDPSession } from 'playwright-core';
 
 export const ISSUE_745_V8_SAMPLING_INTERVAL_BYTES = 32 * 1024;
 export const ISSUE_745_V8_STACK_DEPTH = 128;
@@ -266,6 +266,36 @@ export async function stopChromiumMemoryCapture(
   };
 }
 
+export interface FirefoxMemoryReportPage {
+  goto(url: string, options: { readonly waitUntil: 'commit'; readonly timeout: number }): Promise<unknown>;
+  waitForSelector(
+    selector: string,
+    options: { readonly state: 'visible'; readonly timeout: number },
+  ): Promise<unknown>;
+  getByRole(
+    role: 'button',
+    options: { readonly name: string; readonly exact: true },
+  ): { click(): Promise<void> };
+  waitForFunction(
+    predicate: (argument: string) => boolean,
+    argument: string,
+    options: { readonly timeout: number },
+  ): Promise<unknown>;
+  locator(selector: string): {
+    click(): Promise<void>;
+    innerText(): Promise<string>;
+  };
+}
+
+export interface FirefoxMemoryReportContext {
+  newPage(): Promise<FirefoxMemoryReportPage>;
+  close(): Promise<void>;
+}
+
+export interface FirefoxMemoryReportBrowser {
+  newContext(): Promise<FirefoxMemoryReportContext>;
+}
+
 export type FirefoxMemoryReportPhase = 'baseline' | 'post-scenario';
 
 export interface FirefoxMemoryReport {
@@ -313,13 +343,21 @@ export function decodeFirefoxMemoryReport(
  * the measurement page itself grow as its report DOM is rebuilt.
  */
 export async function captureFirefoxMemoryReport(
-  context: BrowserContext,
+  browser: FirefoxMemoryReportBrowser,
   appUrl: string,
   phase: FirefoxMemoryReportPhase,
 ): Promise<FirefoxMemoryReport> {
-  const reportPage = await context.newPage();
+  // Do not reuse the workload BrowserContext: its global request-deny route
+  // intentionally blocks non-app origins and would prevent about:memory from
+  // loading Firefox's own resource:// scripts. A sibling context is isolated
+  // from that route while the browser-wide memory reporters still observe the
+  // application page in this same Firefox process.
+  const reportContext = await browser.newContext();
   try {
-    await reportPage.goto('about:memory', { waitUntil: 'load', timeout: 30_000 });
+    const reportPage = await reportContext.newPage();
+    await reportPage.goto('about:memory', { waitUntil: 'commit', timeout: 30_000 });
+    // about:memory builds its controls from window.onload. The commit event is
+    // only a navigation boundary; the visible control is the readiness witness.
     await reportPage.waitForSelector('#measureButton', { state: 'visible', timeout: 30_000 });
     await reportPage.getByRole('button', {
       name: FIREFOX_RETENTION_COLLECTION_BUTTON,
@@ -351,6 +389,6 @@ export async function captureFirefoxMemoryReport(
       new Date().toISOString(),
     );
   } finally {
-    await reportPage.close();
+    await reportContext.close();
   }
 }
