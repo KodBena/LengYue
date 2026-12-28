@@ -757,6 +757,57 @@ describe('Issue #734 workload comparability', () => {
     expect(missingModeComparison.comparable).toBe(false);
   });
 
+  it('requires matching X11 display and visible-window evidence for headed workloads', () => {
+    const display = {
+      backend: 'x11',
+      display: ':0',
+      probe: 'xrandr --query',
+      screenWidth: 3840,
+      screenHeight: 1080,
+      connectedOutputs: [{ name: 'eDP-1', geometry: '1920x1080+0+0' }],
+    };
+    const presentation = {
+      visibilityState: 'visible',
+      outerWidth: 1296,
+      outerHeight: 759,
+      screenWidth: 1920,
+      screenHeight: 1080,
+    };
+    const chromium = keyboardSummary({
+      browserMode: 'headed',
+      x11Display: display,
+      pagePresentation: presentation,
+    });
+    const firefox = keyboardSummary({
+      browserMode: 'headed',
+      x11Display: structuredClone(display),
+      pagePresentation: structuredClone(presentation),
+    });
+    expect(compareWorkloadSummaries([
+      { browser: 'chromium', scenario: 'keyboard-autorepeat', summary: chromium },
+      { browser: 'firefox', scenario: 'keyboard-autorepeat', summary: firefox },
+    ], 'keyboard-autorepeat').comparable).toBe(true);
+
+    const otherDisplay = keyboardSummary({
+      browserMode: 'headed',
+      x11Display: {
+        ...structuredClone(display),
+        connectedOutputs: [{ name: 'HDMI-1', geometry: '1920x1080+0+0' }],
+      },
+      pagePresentation: presentation,
+    });
+    expect(compareWorkloadSummaries([
+      { browser: 'chromium', scenario: 'keyboard-autorepeat', summary: chromium },
+      { browser: 'firefox', scenario: 'keyboard-autorepeat', summary: otherDisplay },
+    ], 'keyboard-autorepeat').comparable).toBe(false);
+
+    const withoutDisplay = keyboardSummary({ browserMode: 'headed' });
+    expect(compareWorkloadSummaries([
+      { browser: 'chromium', scenario: 'keyboard-autorepeat', summary: withoutDisplay },
+      { browser: 'firefox', scenario: 'keyboard-autorepeat', summary: firefox },
+    ], 'keyboard-autorepeat').comparable).toBe(false);
+  });
+
   it('requires complete matching tree fork and collapsed/expanded witnesses', () => {
     const summary = treeSummary();
     const comparison = compareWorkloadSummaries([
