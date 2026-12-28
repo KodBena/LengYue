@@ -35,17 +35,22 @@ import {
   assertIssue734FirefoxProfileJson,
   createIssue734FirefoxProfilerEnvironment,
 } from './perf-firefox-profiler.ts';
+import { captureFirefoxMemoryReport } from './issue-745-memory-profile.ts';
 
 const argv = process.argv.slice(2);
 const scenario = argv[0];
 // Standalone Firefox capture remains headed by default; the full campaign
 // explicitly supplies --headless to match its default Chromium launch.
 const headless = argv.includes('--headless');
+const memoryProfileEnabled = argv.includes('--memory-profile');
 if (scenario !== 'keyboard-autorepeat' && scenario !== 'tree-expand-collapse') {
   console.error(
     'usage: npm run perf:capture:firefox -- <keyboard-autorepeat|tree-expand-collapse> [--url URL] [--api-origin URL] [--warmups N] [--repetitions N] [--expansion-cycles N] [--key-repeats N] [--key-initial-delay-ms N] [--key-repeat-hz N] [--headless]',
   );
   process.exit(2);
+}
+if (memoryProfileEnabled && scenario !== 'tree-expand-collapse') {
+  throw new TypeError('--memory-profile is restricted to the tree-expand-collapse workload.');
 }
 
 function flag(name, fallback) {
@@ -97,12 +102,19 @@ for (const [option, property] of [
 const stamp = new Date().toISOString().replace(/[:.]/gu, '-');
 const captureId = `${scenario}-${stamp}-${process.pid}`;
 const profilePath = join(outDir, `${captureId}.profile.json`);
+const memoryProfilePath = memoryProfileEnabled
+  ? join(outDir, `${captureId}.memory.json`)
+  : null;
 const auditPath = join(outDir, `${captureId}.isolation.json`);
 
 let browser;
 let benchmarkSession;
 let page;
 let audit = null;
+let memoryBaseline = null;
+let memoryPostScenario = null;
+let memoryProfileWritten = false;
+let memoryProfileBytes = 0;
 let browserVersion = null;
 let browserIdentity = null;
 let browserIdentityFailure = null;
@@ -126,6 +138,56 @@ function typedFailure(kind, message, errorName = 'Error') {
   return createIssue734Failure(scenario, kind, message, errorName);
 }
 
+async function writeIssue745MemoryArtifact() {
+  if (!memoryProfileEnabled) return;
+  if (
+    memoryProfilePath === null ||
+    memoryBaseline === null ||
+    memoryPostScenario === null
+  ) {
+    throw new Error('Issue #745 Firefox memory capture is missing its baseline or post-scenario report.');
+  }
+  const artifact = {
+    schemaVersion: 1,
+    benchmark: 'issue-745-allocation-retention',
+    browser: 'firefox',
+    scenario: 'tree-expand-collapse',
+    scope: {
+      kind: 'scenario-run',
+      allocationProfileWindow: [
+        'scenario:tree-expand-collapse:start',
+        'scenario:tree-expand-collapse:end',
+      ],
+      note: 'The Gecko profiler starts with the browser; JS allocation markers must be filtered to the scenario envelope. Fixture setup, warmups, measured repetitions, and scenario teardown are inside that envelope.',
+    },
+    allocation: {
+      kind: 'gecko-js-allocation-samples',
+      feature: 'js,jsallocations',
+      samplingWeightUnit: 'bytes',
+      profilePath,
+      limitations: [
+        'Allocation samples are statistical byte weights, not exact per-object allocation sizes.',
+        'The JS allocation feature records allocations and stacks, not frees or object lifetimes.',
+        'Startup and post-scenario profiler events must be excluded using the scenario User Timing marks.',
+      ],
+    },
+    retainedHeap: {
+      kind: 'firefox-about-memory-report-after-gc-cc-gc',
+      baseline: memoryBaseline,
+      postScenario: memoryPostScenario,
+      interpretation: 'Use the explicit/window-objects/top(app origin) subtree and its js-compartment/js-zone children. The raw report is retained so browser-version-specific tree structure is not silently normalized.',
+      privacyNotice: 'about:memory text contains the list of open page URLs; this capture used an isolated BrowserContext.',
+    },
+  };
+  const serialized = JSON.stringify(artifact, null, 2) + '\\n';
+  await mkdir(outDir, { recursive: true });
+  await writeFile(memoryProfilePath, serialized, 'utf8');
+  memoryProfileBytes = Buffer.byteLength(serialized);
+  memoryProfileWritten = memoryProfileBytes > 0;
+  if (!memoryProfileWritten) throw new Error('Issue #745 Firefox memory sidecar was empty after writing.');
+  console.log(`[perf:#745] wrote memory evidence → ${memoryProfilePath} (${memoryProfileBytes} bytes)`);
+}
+
 async function writeAudit() {
   const failures = [
     scenarioFailure,
@@ -147,7 +209,8 @@ async function writeAudit() {
     profileExists &&
     profileBytes > 0 &&
     profileJsonObjectParsed &&
-    scenarioSummary !== null;
+    scenarioSummary !== null &&
+    (!memoryProfileEnabled || memoryProfileWritten);
   await mkdir(dirname(auditPath), { recursive: true });
   await writeFile(auditPath, JSON.stringify({
     schemaVersion: 6,
@@ -171,6 +234,13 @@ async function writeAudit() {
     webSockets: audit?.webSockets ?? [],
     externalReadsRefused: audit?.externalReadsRefused ?? [],
     auditInstalled: audit !== null,
+    memoryProfile: {
+      enabled: memoryProfileEnabled,
+      path: memoryProfilePath,
+      written: memoryProfileWritten,
+      bytes: memoryProfileBytes,
+      allocationFeature: memoryProfileEnabled ? 'js,jsallocations' : null,
+    },
     profile: {
       mode: 'MOZ_PROFILER_STARTUP + MOZ_PROFILER_SHUTDOWN',
       environmentConfigured: profilerEnvironmentConfigured,
@@ -205,7 +275,11 @@ try {
     }
     x11DisplayAttestation = display.evidence;
   }
-  const profilerEnvironment = createIssue734FirefoxProfilerEnvironment(process.env, profilePath);
+  const profilerEnvironment = createIssue734FirefoxProfilerEnvironment(
+    process.env,
+    profilePath,
+    { includeJsAllocations: memoryProfileEnabled },
+  );
   if (!headless) profilerEnvironment.GDK_BACKEND = 'x11';
   profilerEnvironmentConfigured = true;
   const launchOptions = {
@@ -265,6 +339,10 @@ try {
     null,
     { timeout: 30_000 },
   );
+  if (memoryProfileEnabled) {
+    memoryBaseline = await captureFirefoxMemoryReport(context, url, 'baseline');
+    await page.bringToFront();
+  }
   await page.evaluate(config => { window.__issue734BenchmarkConfig = config; }, cfg);
 
   phase = 'scenario';
@@ -318,6 +396,19 @@ try {
         );
         console.error(`[perf:#734:firefox] capture invalid: ${captureFailure.message}`);
       }
+      if (memoryProfileEnabled && captureFailure === null) {
+        try {
+          memoryPostScenario = await captureFirefoxMemoryReport(context, url, 'post-scenario');
+          await page.bringToFront();
+        } catch (error) {
+          captureFailure = typedFailure(
+            'capture-finalization',
+            'Issue #745 post-scenario Firefox memory report failed: ' + errorToMessage(error),
+            error instanceof Error ? error.name : 'NonErrorThrown',
+          );
+          console.error(`[perf:#734:firefox] memory report failed: ${captureFailure.message}`);
+        }
+      }
     }
   } catch (error) {
     scenarioFailure ??= typedFailure(
@@ -363,6 +454,18 @@ try {
       `Firefox process close failed: ${errorToMessage(error)}`,
       error instanceof Error ? error.name : 'NonErrorThrown',
     );
+  }
+
+  if (memoryProfileEnabled && memoryBaseline !== null && memoryPostScenario !== null) {
+    try {
+      await writeIssue745MemoryArtifact();
+    } catch (error) {
+      captureFailure ??= typedFailure(
+        'capture-finalization',
+        'Issue #745 Firefox memory sidecar failed: ' + errorToMessage(error),
+        error instanceof Error ? error.name : 'NonErrorThrown',
+      );
+    }
   }
 
   // Gecko writes its raw profile during process shutdown. Require both a
