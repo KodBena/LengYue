@@ -15,7 +15,7 @@ const activeXrandrOutput = [
   'eDP-1 connected primary 1920x1080+0+0 (normal left inverted right x axis y axis)',
   'HDMI-1 connected 1920x1080+1920+0 (normal left inverted right x axis y axis)',
   'DP-1 disconnected (normal left inverted right x axis y axis)',
-].join('\\n');
+].join('\n');
 
 describe('headed capture X11 display attestation', () => {
   it('admits a reachable X11 screen with active connected outputs', () => {
@@ -39,7 +39,7 @@ describe('headed capture X11 display attestation', () => {
     const output = [
       'Screen 0: minimum 320 x 200, current 1920 x 1080, maximum 16384 x 16384',
       'DP-1 disconnected (normal left inverted right x axis y axis)',
-    ].join('\\n');
+    ].join('\n');
     expect(parseXrandrDisplayEvidence(':0', output)).toMatchObject({
       kind: 'rejected',
       reason: expect.stringContaining('no connected display output'),
