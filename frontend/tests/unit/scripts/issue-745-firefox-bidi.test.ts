@@ -23,14 +23,18 @@ interface BiDiCommand {
 class FakeBiDiSocket extends EventTarget {
   readyState = WebSocket.OPEN;
   readonly commands: BiDiCommand[] = [];
+  private readonly browserVersion: string;
+  private readonly suppressMethods: readonly string[];
   private readonly reportText =
     'explicit\nwindow-objects\nhttp://localhost:5173\njs-compartment\n';
 
   constructor(
-    private readonly browserVersion = '162.0.1',
-    private readonly suppressMethods: readonly string[] = [],
+    browserVersion = '162.0.1',
+    suppressMethods: readonly string[] = [],
   ) {
     super();
+    this.browserVersion = browserVersion;
+    this.suppressMethods = suppressMethods;
     queueMicrotask(() => this.dispatchEvent(new Event('open')));
   }
 
