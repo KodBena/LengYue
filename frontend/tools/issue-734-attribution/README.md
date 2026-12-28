@@ -55,6 +55,7 @@ repetitions, ten expand/collapse cycles per repetition):
 ```sh
 npm run perf:capture -- tree-expand-collapse --memory-profile \
   --warmups 1 --repetitions 5 --expansion-cycles 10 \
+  --executable /usr/bin/google-chrome \
   --out "$HOME/w/issue-745-memory/chromium"
 
 npm run perf:capture:firefox -- tree-expand-collapse --memory-profile --headless \
