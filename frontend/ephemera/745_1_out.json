@@ -1,0 +1,2874 @@
+{
+  "browser": "chromium",
+  "browserVersion": "159.0.8154.112",
+  "browserMode": "headless",
+  "scenario": "tree-expand-collapse",
+  "appOrigin": "http://localhost:5173",
+  "valid": true,
+  "auditInstalled": true,
+  "scenarioCompleted": true,
+  "scenarioSummaryAvailable": true,
+  "scenarioSummary": {
+    "scenario": "tree-expand-collapse",
+    "environment": {
+      "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36",
+      "platform": "Linux x86_64",
+      "hardwareConcurrency": 4,
+      "viewport": {
+        "width": 1280,
+        "height": 720
+      },
+      "deviceScaleFactor": 1
+    },
+    "graphWitness": {
+      "firstGameTreeAstNodeCount": 9303,
+      "engineNodeCount": 9302,
+      "mainLineMoveCount": 301,
+      "mainLineNodeCount": 302,
+      "variationNodeCount": 9000,
+      "branchingNodeCount": 300,
+      "fanOutDistribution": {
+        "0": 901,
+        "1": 8101,
+        "4": 300
+      },
+      "maximumDepth": 310,
+      "moveNodeCount": 9301,
+      "setupOnlyNodeCount": 1,
+      "otherNodeCount": 0,
+      "structuralChecksum": "1e9bebb69d1490bb"
+    },
+    "forkId": "n-dyqo5i77gmdellr8ldicbwv1c-3",
+    "forkChildCount": 4,
+    "variationChildCount": 3,
+    "warmupCount": 1,
+    "repetitionCount": 5,
+    "cyclesPerRepetition": 10,
+    "collapsedWitness": {
+      "visibleNodeCount": 302,
+      "visibleEdgeCount": 301,
+      "layoutChecksum": "7ccb08d275a3ccfa"
+    },
+    "expandedWitness": {
+      "visibleNodeCount": 332,
+      "visibleEdgeCount": 331,
+      "layoutChecksum": "23dcb8cb47424df5"
+    },
+    "screen": {
+      "orientation": "vertical",
+      "cellSizePx": 24
+    },
+    "aggregate": {
+      "expandDispatchMs": {
+        "sampleCount": 50,
+        "median": 0.09999990463256836,
+        "p90": 0.19999980926513672
+      },
+      "expandVueFlushMs": {
+        "sampleCount": 50,
+        "median": 23,
+        "p90": 23.600000381469727
+      },
+      "expandTwoFrameMs": {
+        "sampleCount": 50,
+        "median": 6.799999713897705,
+        "p90": 7.399999618530273
+      },
+      "collapseDispatchMs": {
+        "sampleCount": 50,
+        "median": 0.09999990463256836,
+        "p90": 0.19999980926513672
+      },
+      "collapseVueFlushMs": {
+        "sampleCount": 50,
+        "median": 22.100000381469727,
+        "p90": 23.09999990463257
+      },
+      "collapseTwoFrameMs": {
+        "sampleCount": 50,
+        "median": 7.099999904632568,
+        "p90": 7.900000095367432
+      }
+    }
+  },
+  "realBackendRequests": 0,
+  "requestCount": 18,
+  "allRequestsStubbed": true,
+  "webSockets": [
+    {
+      "url": "ws://localhost:5173/?token=thJ580YwqElT",
+      "disposition": "forwarded-app-hmr"
+    }
+  ],
+  "externalReadsRefused": [],
+  "trace": {
+    "exists": true,
+    "bytes": 44151939
+  },
+  "memoryProfile": {
+    "enabled": true,
+    "written": true,
+    "bytes": 29879454
+  },
+  "scenarioFailure": null,
+  "isolationFailure": null,
+  "captureFailure": null,
+  "failure": null
+}
+{
+  "schemaVersion": 1,
+  "benchmark": "issue-745-allocation-retention",
+  "browser": "chromium",
+  "scenario": "tree-expand-collapse",
+  "scope": {
+    "kind": "scenario-run",
+    "includes": "fixture setup, warmups, measured repetitions, and scenario teardown",
+    "excludes": "browser startup, SPA bootstrap, baseline GC, and post-run GC"
+  },
+  "allocation": {
+    "kind": "v8-sampled-allocation-estimate",
+    "unit": "estimated sampled bytes",
+    "samplingIntervalBytes": 32768,
+    "stackDepth": 128,
+    "sampleOrdinalsAreNotWallClockTimestamps": true,
+    "summary": {
+      "sampleCount": 14635,
+      "estimatedSampledBytes": 559501272,
+      "topStacks": [
+        {
+          "sampleCount": 1185,
+          "estimatedSampledBytes": 85442596,
+          "framesLeafToRoot": [
+            {
+              "functionName": "values",
+              "url": "",
+              "lineNumber": -1,
+              "columnNumber": -1
+            },
+            {
+              "functionName": "",
+              "url": "http://localhost:5173/src/composables/forest/useTreeLayout.ts",
+              "lineNumber": 39,
+              "columnNumber": 75
+            },
+            {
+              "functionName": "measureSgfLoadPhase",
+              "url": "http://localhost:5173/src/engine/sgf-load-observer.ts",
+              "lineNumber": 26,
+              "columnNumber": 35
+            },
+            {
+              "functionName": "",
+              "url": "http://localhost:5173/src/composables/forest/useTreeLayout.ts",
+              "lineNumber": 32,
+              "columnNumber": 13
+            },
+            {
+              "functionName": "callWithErrorHandling",
+              "url": "http://localhost:5173/node_modules/.vite/deps/vue.js?v=3ce52acf",
+              "lineNumber": 170,
+              "columnNumber": 30
+            },
+            {
+              "functionName": "callWithAsyncErrorHandling",
+              "url": "http://localhost:5173/node_modules/.vite/deps/vue.js?v=3ce52acf",
+              "lineNumber": 177,
+              "columnNumber": 35
+            },
+            {
+              "functionName": "baseWatchOptions.call",
+              "url": "http://localhost:5173/node_modules/.vite/deps/vue.js?v=3ce52acf",
+              "lineNumber": 746,
+              "columnNumber": 25
+            },
+            {
+              "functionName": "getter",
+              "url": "http://localhost:5173/node_modules/.vite/deps/reactivity.esm-bundler-XrkCbMrH.js?v=3ce52acf",
+              "lineNumber": 1743,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "run",
+              "url": "http://localhost:5173/node_modules/.vite/deps/reactivity.esm-bundler-XrkCbMrH.js?v=3ce52acf",
+              "lineNumber": 495,
+              "columnNumber": 4
+            },
+            {
+              "functionName": "job",
+              "url": "http://localhost:5173/node_modules/.vite/deps/reactivity.esm-bundler-XrkCbMrH.js?v=3ce52acf",
+              "lineNumber": 1787,
+              "columnNumber": 13
+            },
+            {
+              "functionName": "callWithErrorHandling",
+              "url": "http://localhost:5173/node_modules/.vite/deps/vue.js?v=3ce52acf",
+              "lineNumber": 170,
+              "columnNumber": 30
+            },
+            {
+              "functionName": "flushJobs",
+              "url": "http://localhost:5173/node_modules/.vite/deps/vue.js?v=3ce52acf",
+              "lineNumber": 338,
+              "columnNumber": 18
+            },
+            {
+              "functionName": "(root)",
+              "url": "",
+              "lineNumber": -1,
+              "columnNumber": -1
+            }
+          ]
+        },
+        {
+          "sampleCount": 1891,
+          "estimatedSampledBytes": 62380532,
+          "framesLeafToRoot": [
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "(root)",
+              "url": "",
+              "lineNumber": -1,
+              "columnNumber": -1
+            }
+          ]
+        },
+        {
+          "sampleCount": 1872,
+          "estimatedSampledBytes": 61736524,
+          "framesLeafToRoot": [
+            {
+              "functionName": "validateMove",
+              "url": "http://localhost:5173/src/engine/rules.ts",
+              "lineNumber": 42,
+              "columnNumber": 28
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "hydrate",
+              "url": "http://localhost:5173/src/engine/sgf-loader.ts",
+              "lineNumber": 218,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "(root)",
+              "url": "",
+              "lineNumber": -1,
+              "columnNumber": -1
+            }
+          ]
+        },
+        {
+          "sampleCount": 514,
+          "estimatedSampledBytes": 39483024,
+          "framesLeafToRoot": [
+            {
+              "functionName": "ownKeys",
+              "url": "http://localhost:5173/node_modules/.vite/deps/reactivity.esm-bundler-XrkCbMrH.js?v=3ce52acf",
+              "lineNumber": 1174,
+              "columnNumber": 8
+            },
+            {
+              "functionName": "values",
+              "url": "",
+              "lineNumber": -1,
+              "columnNumber": -1
+            },
+            {
+              "functionName": "",
+              "url": "http://localhost:5173/src/composables/forest/useTreeLayout.ts",
+              "lineNumber": 39,
+              "columnNumber": 75
+            },
+            {
+              "functionName": "measureSgfLoadPhase",
+              "url": "http://localhost:5173/src/engine/sgf-load-observer.ts",
+              "lineNumber": 26,
+              "columnNumber": 35
+            },
+            {
+              "functionName": "",
+              "url": "http://localhost:5173/src/composables/forest/useTreeLayout.ts",
+              "lineNumber": 32,
+              "columnNumber": 13
+            },
+            {
+              "functionName": "callWithErrorHandling",
+              "url": "http://localhost:5173/node_modules/.vite/deps/vue.js?v=3ce52acf",
+              "lineNumber": 170,
+              "columnNumber": 30
+            },
+            {
+              "functionName": "callWithAsyncErrorHandling",
+              "url": "http://localhost:5173/node_modules/.vite/deps/vue.js?v=3ce52acf",
+              "lineNumber": 177,
+              "columnNumber": 35
+            },
+            {
+              "functionName": "baseWatchOptions.call",
+              "url": "http://localhost:5173/node_modules/.vite/deps/vue.js?v=3ce52acf",
+              "lineNumber": 746,
+              "columnNumber": 25
+            },
+            {
+              "functionName": "getter",
+              "url": "http://localhost:5173/node_modules/.vite/deps/reactivity.esm-bundler-XrkCbMrH.js?v=3ce52acf",
+              "lineNumber": 1743,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "run",
+              "url": "http://localhost:5173/node_modules/.vite/deps/reactivity.esm-bundler-XrkCbMrH.js?v=3ce52acf",
+              "lineNumber": 495,
+              "columnNumber": 4
+            },
+            {
+              "functionName": "job",
+              "url": "http://localhost:5173/node_modules/.vite/deps/reactivity.esm-bundler-XrkCbMrH.js?v=3ce52acf",
+              "lineNumber": 1787,
+              "columnNumber": 13
+            },
+            {
+              "functionName": "callWithErrorHandling",
+              "url": "http://localhost:5173/node_modules/.vite/deps/vue.js?v=3ce52acf",
+              "lineNumber": 170,
+              "columnNumber": 30
+            },
+            {
+              "functionName": "flushJobs",
+              "url": "http://localhost:5173/node_modules/.vite/deps/vue.js?v=3ce52acf",
+              "lineNumber": 338,
+              "columnNumber": 18
+            },
+            {
+              "functionName": "(root)",
+              "url": "",
+              "lineNumber": -1,
+              "columnNumber": -1
+            }
+          ]
+        },
+        {
+          "sampleCount": 659,
+          "estimatedSampledBytes": 21684412,
+          "framesLeafToRoot": [
+            {
+              "functionName": "entries",
+              "url": "",
+              "lineNumber": -1,
+              "columnNumber": -1
+            },
+            {
+              "functionName": "serializeProperties",
+              "url": "http://localhost:5173/src/engine/sgf-writer.ts",
+              "lineNumber": 4,
+              "columnNumber": 28
+            },
+            {
+              "functionName": "serializeActivePath",
+              "url": "http://localhost:5173/src/engine/sgf-writer.ts",
+              "lineNumber": 120,
+              "columnNumber": 35
+            },
+            {
+              "functionName": "",
+              "url": "http://localhost:5173/src/composables/cards/useNodePositionHashes.ts",
+              "lineNumber": 252,
+              "columnNumber": 33
+            },
+            {
+              "functionName": "map",
+              "url": "",
+              "lineNumber": -1,
+              "columnNumber": -1
+            },
+            {
+              "functionName": "flush",
+              "url": "http://localhost:5173/src/composables/cards/useNodePositionHashes.ts",
+              "lineNumber": 221,
+              "columnNumber": 20
+            },
+            {
+              "functionName": "",
+              "url": "",
+              "lineNumber": -1,
+              "columnNumber": -1
+            },
+            {
+              "functionName": "(root)",
+              "url": "",
+              "lineNumber": -1,
+              "columnNumber": -1
+            }
+          ]
+        },
+        {
+          "sampleCount": 507,
+          "estimatedSampledBytes": 16684504,
+          "framesLeafToRoot": [
+            {
+              "functionName": "entries",
+              "url": "",
+              "lineNumber": -1,
+              "columnNumber": -1
+            },
+            {
+              "functionName": "serializeProperties",
+              "url": "http://localhost:5173/src/engine/sgf-writer.ts",
+              "lineNumber": 4,
+              "columnNumber": 28
+            },
+            {
+              "functionName": "serializeActivePath",
+              "url": "http://localhost:5173/src/engine/sgf-writer.ts",
+              "lineNumber": 120,
+              "columnNumber": 35
+            },
+            {
+              "functionName": "",
+              "url": "http://localhost:5173/src/composables/cards/useNodePositionHashes.ts",
+              "lineNumber": 252,
+              "columnNumber": 33
+            },
+            {
+              "functionName": "map",
+              "url": "",
+              "lineNumber": -1,
+              "columnNumber": -1
+            },
+            {
+              "functionName": "flush",
+              "url": "http://localhost:5173/src/composables/cards/useNodePositionHashes.ts",
+              "lineNumber": 221,
+              "columnNumber": 20
+            },
+            {
+              "functionName": "",
+              "url": "http://localhost:5173/src/composables/cards/useNodePositionHashes.ts",
+              "lineNumber": 184,
+              "columnNumber": 22
+            },
+            {
+              "functionName": "(root)",
+              "url": "",
+              "lineNumber": -1,
+              "columnNumber": -1
+            }
+          ]
+        },
+        {
+          "sampleCount": 436,
+          "estimatedSampledBytes": 14293824,
+          "framesLeafToRoot": [
+            {
+              "functionName": "get",
+              "url": "http://localhost:5173/node_modules/.vite/deps/reactivity.esm-bundler-XrkCbMrH.js?v=3ce52acf",
+              "lineNumber": 1103,
+              "columnNumber": 4
+            },
+            {
+              "functionName": "values",
+              "url": "",
+              "lineNumber": -1,
+              "columnNumber": -1
+            },
+            {
+              "functionName": "",
+              "url": "http://localhost:5173/src/composables/forest/useTreeLayout.ts",
+              "lineNumber": 39,
+              "columnNumber": 75
+            },
+            {
+              "functionName": "measureSgfLoadPhase",
+              "url": "http://localhost:5173/src/engine/sgf-load-observer.ts",
+              "lineNumber": 26,
+              "columnNumber": 35
+            },
+            {
+              "functionName": "",
+              "url": "http://localhost:5173/src/composables/forest/useTreeLayout.ts",
+              "lineNumber": 32,
+              "columnNumber": 13
+            },
+            {
+              "functionName": "callWithErrorHandling",
+              "url": "http://localhost:5173/node_modules/.vite/deps/vue.js?v=3ce52acf",
+              "lineNumber": 170,
+              "columnNumber": 30
+            },
+            {
+              "functionName": "callWithAsyncErrorHandling",
+              "url": "http://localhost:5173/node_modules/.vite/deps/vue.js?v=3ce52acf",
+              "lineNumber": 177,
+              "columnNumber": 35
+            },
+            {
+              "functionName": "baseWatchOptions.call",
+              "url": "http://localhost:5173/node_modules/.vite/deps/vue.js?v=3ce52acf",
+              "lineNumber": 746,
+              "columnNumber": 25
+            },
+            {
+              "functionName": "getter",
+              "url": "http://localhost:5173/node_modules/.vite/deps/reactivity.esm-bundler-XrkCbMrH.js?v=3ce52acf",
+              "lineNumber": 1743,
+              "columnNumber": 16
+            },
+            {
+              "functionName": "run",
+              "url": "http://localhost:5173/node_modules/.vite/deps/reactivity.esm-bundler-XrkCbMrH.js?v=3ce52acf",
+              "lineNumber": 495,
+              "columnNumber": 4
+            },
+            {
+              "functionName": "job",
+              "url": "http://localhost:5173/node_modules/.vite/deps/reactivity.esm-bundler-XrkCbMrH.js?v=3ce52acf",
+              "lineNumber": 1787,
+              "columnNumber": 13
+            },
+            {
+              "functionName": "callWithErrorHandling",
+              "url": "http://localhost:5173/node_modules/.vite/deps/vue.js?v=3ce52acf",
+              "lineNumber": 170,
+              "columnNumber": 30
+            },
+            {
+              "functionName": "flushJobs",
+              "url": "http://localhost:5173/node_modules/.vite/deps/vue.js?v=3ce52acf",
+              "lineNumber": 338,
+              "columnNumber": 18
+            },
+            {
+              "functionName": "(root)",
+              "url": "",
+              "lineNumber": -1,
+              "columnNumber": -1
+            }
+          ]
+        },
+        {
+          "sampleCount": 347,
+          "estimatedSampledBytes": 11523096,
+          "framesLeafToRoot": [
+            {
+              "functionName": "visit",
+              "url": "http://localhost:5173/src/engine/tree.ts",
+              "lineNumber": 7,
+              "columnNumber": 15
+            },
+            {
+              "functionName": "visit",
+              "url": "http://localhost:5173/src/engine/tree.ts",
+              "lineNumber": 7,
+              "columnNumber": 15
+            },
+            {
+              "functionName": "visit",
+              "url": "http://localhost:5173/src/engine/tree.ts",
+              "lineNumber": 7,
+              "columnNumber": 15
+            },
+            {
+              "functionName": "visit",
+              "url": "http://localhost:5173/src/engine/tree.ts",
+              "lineNumber": 7,
+              "columnNumber": 15
+            },
+            {
+              "functionName": "visit",
+              "url": "http://localhost:5173/src/engine/tree.ts",
+              "lineNumber": 7,
+              "columnNumber": 15
+            },
+            {
+              "functionName": "visit",
+              "url": "http://localhost:5173/src/engine/tree.ts",
+              "lineNumber": 7,
+              "columnNumber": 15
+            },
+            {
+              "functionName": "visit",
+              "url": "http://localhost:5173/src/engine/tree.ts",
+              "lineNumber": 7,
+              "columnNumber": 15
+            },
+            {
+              "functionName": "visit",
+              "url": "http://localhost:5173/src/engine/tree.ts",
+              "lineNumber": 7,
+              "columnNumber": 15
+            },
+            {
+              "functionName": "visit",
+              "url": "http://localhost:5173/src/engine/tree.ts",
+              "lineNumber": 7,
+              "columnNumber": 15
+            },
+            {
+              "functionName": "visit",
+              "url": "http://localhost:5173/src/engine/tree.ts",
+              "lineNumber": 7,
+              "columnNumber": 15
+            },
+            {
+              "functionName": "visit",
+              "url": "http://localhost:5173/src/engine/tree.ts",
+              "lineNumber": 7,
+              "columnNumber": 15
+            },
+            {
+              "functionName": "visit",
+              "url": "http://localhost:5173/src/engine/tree.ts",
+              "lineNumber": 7,
+              "columnNumber": 15
+            },
+            {
+              "functionName": "visit",
+              "url": "http://localhost:5173/src/engine/tree.ts",
+              "lineNumber": 7,
+              "columnNumber": 15
+            },
+            {
+              "functionName": "visit",
+              "url": "http://localhost:5173/src/engine/tree.ts",
+              "lineNumber": 7,
+              "columnNumber": 15
+            },
+            {
+              "functionName": "visit",
+              "url": "http://localhost:5173/src/engine/tree.ts",
+              "lineNumber": 7,
+              "columnNumber": 15
+            },
+            {
+              "functionName": "visit",
+              "url": "http://localhost:5173/src/engine/tree.ts",
+              "lineNumber": 7,
+              "columnNumber": 15
+            },
+            {
+              "functionName": "visit",
+              "url": "http://localhost:5173/src/engine/tree.ts",
+              "lineNumber": 7,
+              "columnNumber": 15
+            },
+            {
+              "functionName": "visit",
+              "url": "http://localhost:5173/src/engine/tree.ts",
+              "lineNumber": 7,
+              "columnNumber": 15
+            },
+            {
+              "functionName": "visit",
+              "url": "http://localhost:5173/src/engine/tree.ts",
+              "lineNumber": 7,
+              "columnNumber": 15
+            },
+            {
+              "functionName": "visit",
+              "url": "http://localhost:5173/src/engine/tree.ts",
+              "lineNumber": 7,
+              "columnNumber": 15
+            },
+            {
+              "functionName": "visit",
+              "url": "http://localhost:5173/src/engine/tree.ts",
+              "lineNumber": 7,
+              "columnNumber": 15
+            },
+            {
+              "functionName": "visit",
+              "url": "http://localhost:5173/src/engine/tree.ts",
+              "lineNumber": 7,
+              "columnNumber": 15
+            },
+            {
+              "functionName": "visit",
+              "url": "http://localhost:5173/src/engine/tree.ts",
+              "lineNumber": 7,
+              "columnNumber": 15
+            },
+            {
+              "functionName": "visit",
+              "url": "http://localhost:5173/src/engine/tree.ts",
+              "lineNumber": 7,
+              "columnNumber": 15
+            },
+            {
+              "functionName": "visit",
+              "url": "http://localhost:5173/src/engine/tree.ts",
+              "lineNumber": 7,
+              "columnNumber": 15
+            },
+            {
+              "functionName": "visit",
+              "url": "http://localhost:5173/src/engine/tree.ts",
+              "lineNumber": 7,
+              "columnNumber": 15
+            },
+            {
+              "functionName": "visit",
+              "url": "http://localhost:5173/src/engine/tree.ts",
+              "lineNumber": 7,
+              "columnNumber": 15
+            },
+            {
+              "functionName": "visit",
+              "url": "http://localhost:5173/src/engine/tree.ts",
+              "lineNumber": 7,
+              "columnNumber": 15
+            },
+            {
+              "functionName": "visit",
+              "url": "http://localhost:5173/src/engine/tree.ts",
+              "lineNumber": 7,
+              "columnNumber": 15
+            },
+            {
+              "functionName": "visit",
+              "url": "http://localhost:5173/src/engine/tree.ts",
+              "lineNumber": 7,
+              "columnNumber": 15
+            },
+            {
+              "functionName": "visit",
+              "url": "http://localhost:5173/src/engine/tree.ts",
+              "lineNumber": 7,
+              "columnNumber": 15
+            },
+            {
+              "functionName": "visit",
+              "url": "http://localhost:5173/src/engine/tree.ts",
+              "lineNumber": 7,
+              "columnNumber": 15
+            },
+            {
+              "functionName": "visit",
+              "url": "http://localhost:5173/src/engine/tree.ts",
+              "lineNumber": 7,
+              "columnNumber": 15
+            },
+            {
+              "functionName": "visit",
+              "url": "http://localhost:5173/src/engine/tree.ts",
+              "lineNumber": 7,
+              "columnNumber": 15
+            },
+            {
+              "functionName": "visit",
+              "url": "http://localhost:5173/src/engine/tree.ts",
+              "lineNumber": 7,
+              "columnNumber": 15
+            },
+            {
+              "functionName": "visit",
+              "url": "http://localhost:5173/src/engine/tree.ts",
+              "lineNumber": 7,
+              "columnNumber": 15
+            },
+            {
+              "functionName": "visit",
+              "url": "http://localhost:5173/src/engine/tree.ts",
+              "lineNumber": 7,
+              "columnNumber": 15
+            },
+            {
+              "functionName": "visit",
+              "url": "http://localhost:5173/src/engine/tree.ts",
+              "lineNumber": 7,
+              "columnNumber": 15
+            },
+            {
+              "functionName": "visit",
+              "url": "http://localhost:5173/src/engine/tree.ts",
+              "lineNumber": 7,
+              "columnNumber": 15
+            },
+            {
+              "functionName": "visit",
+              "url": "http://localhost:5173/src/engine/tree.ts",
+              "lineNumber": 7,
+              "columnNumber": 15
+            },
+            {
+              "functionName": "visit",
+              "url": "http://localhost:5173/src/engine/tree.ts",
+              "lineNumber": 7,
+              "columnNumber": 15
+            },
+            {
+              "functionName": "visit",
+              "url": "http://localhost:5173/src/engine/tree.ts",
+              "lineNumber": 7,
+              "columnNumber": 15
+            },
+            {
+              "functionName": "visit",
+              "url": "http://localhost:5173/src/engine/tree.ts",
+              "lineNumber": 7,
+              "columnNumber": 15
+            },
+            {
+              "functionName": "visit",
+              "url": "http://localhost:5173/src/engine/tree.ts",
+              "lineNumber": 7,
+              "columnNumber": 15
+            },
+            {
+              "functionName": "visit",
+              "url": "http://localhost:5173/src/engine/tree.ts",
+              "lineNumber": 7,
+              "columnNumber": 15
+            },
+            {
+              "functionName": "visit",
+              "url": "http://localhost:5173/src/engine/tree.ts",
+              "lineNumber": 7,
+              "columnNumber": 15
+            },
+            {
+              "functionName": "visit",
+              "url": "http://localhost:5173/src/engine/tree.ts",
+              "lineNumber": 7,
+              "columnNumber": 15
+            },
+            {
+              "functionName": "visit",
+              "url": "http://localhost:5173/src/engine/tree.ts",
+              "lineNumber": 7,
+              "columnNumber": 15
+            },
+            {
+              "functionName": "visit",
+              "url": "http://localhost:5173/src/engine/tree.ts",
+              "lineNumber": 7,
+              "columnNumber": 15
+            },
+            {
+              "functionName": "visit",
+              "url": "http://localhost:5173/src/engine/tree.ts",
+              "lineNumber": 7,
+              "columnNumber": 15
+            },
+            {
+              "functionName": "visit",
+              "url": "http://localhost:5173/src/engine/tree.ts",
+              "lineNumber": 7,
+              "columnNumber": 15
+            },
+            {
+              "functionName": "visit",
+              "url": "http://localhost:5173/src/engine/tree.ts",
+              "lineNumber": 7,
+              "columnNumber": 15
+            },
+            {
+              "functionName": "visit",
+              "url": "http://localhost:5173/src/engine/tree.ts",
+              "lineNumber": 7,
+              "columnNumber": 15
+            },
+            {
+              "functionName": "visit",
+              "url": "http://localhost:5173/src/engine/tree.ts",
+              "lineNumber": 7,
+              "columnNumber": 15
+            },
+            {
+              "functionName": "visit",
+              "url": "http://localhost:5173/src/engine/tree.ts",
+              "lineNumber": 7,
+              "columnNumber": 15
+            },
+            {
+              "functionName": "visit",
+              "url": "http://localhost:5173/src/engine/tree.ts",
+              "lineNumber": 7,
+              "columnNumber": 15
+            },
+            {
+              "functionName": "visit",
+              "url": "http://localhost:5173/src/engine/tree.ts",
+              "lineNumber": 7,
+              "columnNumber": 15
+            },
+            {
+              "functionName": "visit",
+              "url": "http://localhost:5173/src/engine/tree.ts",
+              "lineNumber": 7,
+              "columnNumber": 15
+            },
+            {
+              "functionName": "visit",
+              "url": "http://localhost:5173/src/engine/tree.ts",
+              "lineNumber": 7,
+              "columnNumber": 15
+            },
+            {
+              "functionName": "visit",
+              "url": "http://localhost:5173/src/engine/tree.ts",
+              "lineNumber": 7,
+              "columnNumber": 15
+            },
+            {
+              "functionName": "visit",
+              "url": "http://localhost:5173/src/engine/tree.ts",
+              "lineNumber": 7,
+              "columnNumber": 15
+            },
+            {
+              "functionName": "visit",
+              "url": "http://localhost:5173/src/engine/tree.ts",
+              "lineNumber": 7,
+              "columnNumber": 15
+            },
+            {
+              "functionName": "visit",
+              "url": "http://localhost:5173/src/engine/tree.ts",
+              "lineNumber": 7,
+              "columnNumber": 15
+            },
+            {
+              "functionName": "visit",
+              "url": "http://localhost:5173/src/engine/tree.ts",
+              "lineNumber": 7,
+              "columnNumber": 15
+            },
+            {
+              "functionName": "visit",
+              "url": "http://localhost:5173/src/engine/tree.ts",
+              "lineNumber": 7,
+              "columnNumber": 15
+            },
+            {
+              "functionName": "visit",
+              "url": "http://localhost:5173/src/engine/tree.ts",
+              "lineNumber": 7,
+              "columnNumber": 15
+            },
+            {
+              "functionName": "visit",
+              "url": "http://localhost:5173/src/engine/tree.ts",
+              "lineNumber": 7,
+              "columnNumber": 15
+            },
+            {
+              "functionName": "visit",
+              "url": "http://localhost:5173/src/engine/tree.ts",
+              "lineNumber": 7,
+              "columnNumber": 15
+            },
+            {
+              "functionName": "visit",
+              "url": "http://localhost:5173/src/engine/tree.ts",
+              "lineNumber": 7,
+              "columnNumber": 15
+            },
+            {
+              "functionName": "visit",
+              "url": "http://localhost:5173/src/engine/tree.ts",
+              "lineNumber": 7,
+              "columnNumber": 15
+            },
+            {
+              "functionName": "visit",
+              "url": "http://localhost:5173/src/engine/tree.ts",
+              "lineNumber": 7,
+              "columnNumber": 15
+            },
+            {
+              "functionName": "visit",
+              "url": "http://localhost:5173/src/engine/tree.ts",
+              "lineNumber": 7,
+              "columnNumber": 15
+            },
+            {
+              "functionName": "visit",
+              "url": "http://localhost:5173/src/engine/tree.ts",
+              "lineNumber": 7,
+              "columnNumber": 15
+            },
+            {
+              "functionName": "visit",
+              "url": "http://localhost:5173/src/engine/tree.ts",
+              "lineNumber": 7,
+              "columnNumber": 15
+            },
+            {
+              "functionName": "visit",
+              "url": "http://localhost:5173/src/engine/tree.ts",
+              "lineNumber": 7,
+              "columnNumber": 15
+            },
+            {
+              "functionName": "visit",
+              "url": "http://localhost:5173/src/engine/tree.ts",
+              "lineNumber": 7,
+              "columnNumber": 15
+            },
+            {
+              "functionName": "visit",
+              "url": "http://localhost:5173/src/engine/tree.ts",
+              "lineNumber": 7,
+              "columnNumber": 15
+            },
+            {
+              "functionName": "visit",
+              "url": "http://localhost:5173/src/engine/tree.ts",
+              "lineNumber": 7,
+              "columnNumber": 15
+            },
+            {
+              "functionName": "visit",
+              "url": "http://localhost:5173/src/engine/tree.ts",
+              "lineNumber": 7,
+              "columnNumber": 15
+            },
+            {
+              "functionName": "visit",
+              "url": "http://localhost:5173/src/engine/tree.ts",
+              "lineNumber": 7,
+              "columnNumber": 15
+            },
+            {
+              "functionName": "visit",
+              "url": "http://localhost:5173/src/engine/tree.ts",
+              "lineNumber": 7,
+              "columnNumber": 15
+            },
+            {
+              "functionName": "visit",
+              "url": "http://localhost:5173/src/engine/tree.ts",
+              "lineNumber": 7,
+              "columnNumber": 15
+            },
+            {
+              "functionName": "visit",
+              "url": "http://localhost:5173/src/engine/tree.ts",
+              "lineNumber": 7,
+              "columnNumber": 15
+            },
+            {
+              "functionName": "visit",
+              "url": "http://localhost:5173/src/engine/tree.ts",
+              "lineNumber": 7,
+              "columnNumber": 15
+            },
+            {
+              "functionName": "visit",
+              "url": "http://localhost:5173/src/engine/tree.ts",
+              "lineNumber": 7,
+              "columnNumber": 15
+            },
+            {
+              "functionName": "visit",
+              "url": "http://localhost:5173/src/engine/tree.ts",
+              "lineNumber": 7,
+              "columnNumber": 15
+            },
+            {
+              "functionName": "visit",
+              "url": "http://localhost:5173/src/engine/tree.ts",
+              "lineNumber": 7,
+              "columnNumber": 15
+            },
+            {
+              "functionName": "visit",
+              "url": "http://localhost:5173/src/engine/tree.ts",
+              "lineNumber": 7,
+              "columnNumber": 15
+            },
+            {
+              "functionName": "visit",
+              "url": "http://localhost:5173/src/engine/tree.ts",
+              "lineNumber": 7,
+              "columnNumber": 15
+            },
+            {
+              "functionName": "visit",
+              "url": "http://localhost:5173/src/engine/tree.ts",
+              "lineNumber": 7,
+              "columnNumber": 15
+            },
+            {
+              "functionName": "visit",
+              "url": "http://localhost:5173/src/engine/tree.ts",
+              "lineNumber": 7,
+              "columnNumber": 15
+            },
+            {
+              "functionName": "visit",
+              "url": "http://localhost:5173/src/engine/tree.ts",
+              "lineNumber": 7,
+              "columnNumber": 15
+            },
+            {
+              "functionName": "visit",
+              "url": "http://localhost:5173/src/engine/tree.ts",
+              "lineNumber": 7,
+              "columnNumber": 15
+            },
+            {
+              "functionName": "visit",
+              "url": "http://localhost:5173/src/engine/tree.ts",
+              "lineNumber": 7,
+              "columnNumber": 15
+            },
+            {
+              "functionName": "visit",
+              "url": "http://localhost:5173/src/engine/tree.ts",
+              "lineNumber": 7,
+              "columnNumber": 15
+            },
+            {
+              "functionName": "visit",
+              "url": "http://localhost:5173/src/engine/tree.ts",
+              "lineNumber": 7,
+              "columnNumber": 15
+            },
+            {
+              "functionName": "visit",
+              "url": "http://localhost:5173/src/engine/tree.ts",
+              "lineNumber": 7,
+              "columnNumber": 15
+            },
+            {
+              "functionName": "visit",
+              "url": "http://localhost:5173/src/engine/tree.ts",
+              "lineNumber": 7,
+              "columnNumber": 15
+            },
+            {
+              "functionName": "visit",
+              "url": "http://localhost:5173/src/engine/tree.ts",
+              "lineNumber": 7,
+              "columnNumber": 15
+            },
+            {
+              "functionName": "visit",
+              "url": "http://localhost:5173/src/engine/tree.ts",
+              "lineNumber": 7,
+              "columnNumber": 15
+            },
+            {
+              "functionName": "visit",
+              "url": "http://localhost:5173/src/engine/tree.ts",
+              "lineNumber": 7,
+              "columnNumber": 15
+            },
+            {
+              "functionName": "visit",
+              "url": "http://localhost:5173/src/engine/tree.ts",
+              "lineNumber": 7,
+              "columnNumber": 15
+            },
+            {
+              "functionName": "visit",
+              "url": "http://localhost:5173/src/engine/tree.ts",
+              "lineNumber": 7,
+              "columnNumber": 15
+            },
+            {
+              "functionName": "visit",
+              "url": "http://localhost:5173/src/engine/tree.ts",
+              "lineNumber": 7,
+              "columnNumber": 15
+            },
+            {
+              "functionName": "visit",
+              "url": "http://localhost:5173/src/engine/tree.ts",
+              "lineNumber": 7,
+              "columnNumber": 15
+            },
+            {
+              "functionName": "visit",
+              "url": "http://localhost:5173/src/engine/tree.ts",
+              "lineNumber": 7,
+              "columnNumber": 15
+            },
+            {
+              "functionName": "visit",
+              "url": "http://localhost:5173/src/engine/tree.ts",
+              "lineNumber": 7,
+              "columnNumber": 15
+            },
+            {
+              "functionName": "visit",
+              "url": "http://localhost:5173/src/engine/tree.ts",
+              "lineNumber": 7,
+              "columnNumber": 15
+            },
+            {
+              "functionName": "visit",
+              "url": "http://localhost:5173/src/engine/tree.ts",
+              "lineNumber": 7,
+              "columnNumber": 15
+            },
+            {
+              "functionName": "visit",
+              "url": "http://localhost:5173/src/engine/tree.ts",
+              "lineNumber": 7,
+              "columnNumber": 15
+            },
+            {
+              "functionName": "visit",
+              "url": "http://localhost:5173/src/engine/tree.ts",
+              "lineNumber": 7,
+              "columnNumber": 15
+            },
+            {
+              "functionName": "visit",
+              "url": "http://localhost:5173/src/engine/tree.ts",
+              "lineNumber": 7,
+              "columnNumber": 15
+            },
+            {
+              "functionName": "visit",
+              "url": "http://localhost:5173/src/engine/tree.ts",
+              "lineNumber": 7,
+              "columnNumber": 15
+            },
+            {
+              "functionName": "visit",
+              "url": "http://localhost:5173/src/engine/tree.ts",
+              "lineNumber": 7,
+              "columnNumber": 15
+            },
+            {
+              "functionName": "visit",
+              "url": "http://localhost:5173/src/engine/tree.ts",
+              "lineNumber": 7,
+              "columnNumber": 15
+            },
+            {
+              "functionName": "visit",
+              "url": "http://localhost:5173/src/engine/tree.ts",
+              "lineNumber": 7,
+              "columnNumber": 15
+            },
+            {
+              "functionName": "visit",
+              "url": "http://localhost:5173/src/engine/tree.ts",
+              "lineNumber": 7,
+              "columnNumber": 15
+            },
+            {
+              "functionName": "visit",
+              "url": "http://localhost:5173/src/engine/tree.ts",
+              "lineNumber": 7,
+              "columnNumber": 15
+            },
+            {
+              "functionName": "visit",
+              "url": "http://localhost:5173/src/engine/tree.ts",
+              "lineNumber": 7,
+              "columnNumber": 15
+            },
+            {
+              "functionName": "visit",
+              "url": "http://localhost:5173/src/engine/tree.ts",
+              "lineNumber": 7,
+              "columnNumber": 15
+            },
+            {
+              "functionName": "visit",
+              "url": "http://localhost:5173/src/engine/tree.ts",
+              "lineNumber": 7,
+              "columnNumber": 15
+            },
+            {
+              "functionName": "visit",
+              "url": "http://localhost:5173/src/engine/tree.ts",
+              "lineNumber": 7,
+              "columnNumber": 15
+            },
+            {
+              "functionName": "visit",
+              "url": "http://localhost:5173/src/engine/tree.ts",
+              "lineNumber": 7,
+              "columnNumber": 15
+            },
+            {
+              "functionName": "visit",
+              "url": "http://localhost:5173/src/engine/tree.ts",
+              "lineNumber": 7,
+              "columnNumber": 15
+            },
+            {
+              "functionName": "visit",
+              "url": "http://localhost:5173/src/engine/tree.ts",
+              "lineNumber": 7,
+              "columnNumber": 15
+            },
+            {
+              "functionName": "visit",
+              "url": "http://localhost:5173/src/engine/tree.ts",
+              "lineNumber": 7,
+              "columnNumber": 15
+            },
+            {
+              "functionName": "visit",
+              "url": "http://localhost:5173/src/engine/tree.ts",
+              "lineNumber": 7,
+              "columnNumber": 15
+            },
+            {
+              "functionName": "visit",
+              "url": "http://localhost:5173/src/engine/tree.ts",
+              "lineNumber": 7,
+              "columnNumber": 15
+            },
+            {
+              "functionName": "(root)",
+              "url": "",
+              "lineNumber": -1,
+              "columnNumber": -1
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "retainedHeap": {
+    "kind": "v8-isolate-used-heap-after-forced-gc",
+    "unit": "bytes",
+    "baseline": {
+      "usedSizeBytes": 12141496,
+      "totalSizeBytes": 12828672,
+      "embedderHeapUsedSizeBytes": 3395328,
+      "backingStorageSizeBytes": 31487413
+    },
+    "postScenario": {
+      "usedSizeBytes": 13888100,
+      "totalSizeBytes": 14667776,
+      "embedderHeapUsedSizeBytes": 3511376,
+      "backingStorageSizeBytes": 31487971
+    },
+    "deltaBytes": 1746604
+  },
+  "profilerWindow": {
+    "startedAt": "2026-12-28T12:26:00.918Z",
+    "stoppedAt": "2026-12-28T12:26:06.514Z"
+  }
+}
