@@ -116,11 +116,17 @@ export interface AboutMemorySnapshotAnalysis {
   readonly phase: 'baseline' | 'post-scenario';
   readonly measuredAt: string;
   readonly appOrigin: string;
+  readonly explicitTreeCount: number;
+  readonly windowObjectsTreeCount: number;
+  /** Sum of each process' explicit root; process trees are independent report roots. */
   readonly explicitBytes: number;
+  /** Sum of each process' window-objects subtree. */
   readonly windowObjectsBytes: number;
+  /** Sum of top(app origin) roots across process trees, without adding descendants. */
   readonly appTopBytes: number;
   readonly appTopNodeCount: number;
   readonly appTopNodes: readonly {
+    readonly processTreeIndex: number;
     readonly label: string;
     readonly bytes: number;
     readonly percent: string;
@@ -932,40 +938,77 @@ function analyzeAboutMemorySnapshot(
     throw new TypeError('about:memory report lacks explicit, window-objects, or the app origin witness.');
   }
   const nodes = parseAboutMemoryNodes(reportText);
-  const explicit = nodes.find(node => node.depth === 0 && node.label === 'explicit');
-  const windowObjects = nodes.find(node => node.label.startsWith('window-objects'));
-  if (explicit === undefined || windowObjects === undefined) {
-    throw new TypeError('about:memory report does not expose parseable explicit and window-objects tree nodes.');
+  const explicitRootIndexes = nodes
+    .map((node, index) => ({ node, index }))
+    .filter(({ node }) => node.depth === 0 && node.label === 'explicit')
+    .map(({ index }) => index);
+  if (explicitRootIndexes.length === 0) {
+    throw new TypeError('about:memory report has no parseable explicit process root.');
   }
 
-  const appNodeIndices = nodes
-    .map((node, index) => ({ node, index }))
-    .filter(({ node }) => node.label.includes('top(' + appOrigin));
-  if (appNodeIndices.length === 0) {
-    throw new TypeError('about:memory report has no top(app origin) tree node.');
-  }
-  const appTopNodes = appNodeIndices.map(({ node, index }) => {
-    const descendants: AboutMemoryNode[] = [];
-    for (let cursor = index + 1; cursor < nodes.length; cursor += 1) {
-      const child = nodes[cursor];
-      if (child === undefined || child.depth <= node.depth) break;
-      descendants.push(child);
+  const appTopNodes: AboutMemorySnapshotAnalysis['appTopNodes'][number][] = [];
+  let explicitBytes = 0;
+  let windowObjectsBytes = 0;
+  let windowObjectsTreeCount = 0;
+  for (const [treeOffset, rootIndex] of explicitRootIndexes.entries()) {
+    const root = nodes[rootIndex];
+    if (root === undefined) {
+      throw new RangeError('about:memory explicit root index is inconsistent.');
     }
-    return {
-      label: safeMemoryLabel(node.label, appOrigin),
-      bytes: node.bytes,
-      percent: node.percent,
-      largestDescendants: descendants
-        .slice()
-        .sort((left, right) => right.bytes - left.bytes || left.label.localeCompare(right.label))
-        .slice(0, topN)
-        .map(child => ({
-          label: safeMemoryLabel(child.label, appOrigin),
-          bytes: child.bytes,
-          depth: child.depth - node.depth,
-        })),
-    };
-  });
+    const rootEnd = explicitRootIndexes[treeOffset + 1] ?? nodes.length;
+    const windowObjects = nodes
+      .map((node, index) => ({ node, index }))
+      .filter(({ node, index }) =>
+        index > rootIndex &&
+        index < rootEnd &&
+        node.depth > root.depth &&
+        node.label.startsWith('window-objects'),
+      );
+    explicitBytes = checkedAdd(explicitBytes, root.bytes, 'about:memory explicit bytes');
+    for (const { node: windowNode, index: windowIndex } of windowObjects) {
+      windowObjectsTreeCount += 1;
+      windowObjectsBytes = checkedAdd(
+        windowObjectsBytes,
+        windowNode.bytes,
+        'about:memory window-objects bytes',
+      );
+      const windowEnd = nodes.findIndex((candidate, index) =>
+        index > windowIndex && index < rootEnd && candidate.depth <= windowNode.depth,
+      );
+      const subtreeEnd = windowEnd === -1 ? rootEnd : windowEnd;
+      for (let index = windowIndex + 1; index < subtreeEnd; index += 1) {
+        const node = nodes[index];
+        if (node === undefined || !node.label.includes('top(' + appOrigin)) continue;
+        const descendants: AboutMemoryNode[] = [];
+        for (let cursor = index + 1; cursor < subtreeEnd; cursor += 1) {
+          const child = nodes[cursor];
+          if (child === undefined || child.depth <= node.depth) break;
+          descendants.push(child);
+        }
+        appTopNodes.push({
+          processTreeIndex: treeOffset + 1,
+          label: safeMemoryLabel(node.label, appOrigin),
+          bytes: node.bytes,
+          percent: node.percent,
+          largestDescendants: descendants
+            .slice()
+            .sort((left, right) => right.bytes - left.bytes || left.label.localeCompare(right.label))
+            .slice(0, topN)
+            .map(child => ({
+              label: safeMemoryLabel(child.label, appOrigin),
+              bytes: child.bytes,
+              depth: child.depth - node.depth,
+            })),
+        });
+      }
+    }
+  }
+  if (windowObjectsTreeCount === 0) {
+    throw new TypeError('about:memory report has no window-objects subtree under an explicit process root.');
+  }
+  if (appTopNodes.length === 0) {
+    throw new TypeError('about:memory report has no top(app origin) descendant under any explicit/window-objects process tree.');
+  }
   const appTopBytes = appTopNodes.reduce(
     (sum, node) => checkedAdd(sum, node.bytes, 'about:memory app-origin subtree size'),
     0,
@@ -974,8 +1017,10 @@ function analyzeAboutMemorySnapshot(
     phase: expectedPhase,
     measuredAt,
     appOrigin,
-    explicitBytes: explicit.bytes,
-    windowObjectsBytes: windowObjects.bytes,
+    explicitTreeCount: explicitRootIndexes.length,
+    windowObjectsTreeCount,
+    explicitBytes,
+    windowObjectsBytes,
     appTopBytes,
     appTopNodeCount: appTopNodes.length,
     appTopNodes,
