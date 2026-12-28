@@ -129,7 +129,13 @@ describe('CDP benchmark drivers', () => {
     expect(source).toContain("import { firefox } from 'playwright-core'");
     expect(source).toContain('installIssue734BrowserIsolation(context, url, apiBaseUrl)');
     expect(source).toContain('assertIssue734ApiAuditClean(audit)');
-    expect(source).toContain('createIssue734FirefoxProfilerEnvironment(process.env, profilePath)');
+    const profilerEnvironmentCreatedAt = source.indexOf(
+      'createIssue734FirefoxProfilerEnvironment(',
+    );
+    const browserLaunchAt = source.indexOf('browser = await firefox.launch(launchOptions)');
+    expect(profilerEnvironmentCreatedAt).toBeGreaterThanOrEqual(0);
+    expect(profilerEnvironmentCreatedAt).toBeLessThan(browserLaunchAt);
+    expect(source).toMatch(/includeJsAllocations\\s*:\\s*memoryProfileEnabled/u);
     expect(profilerEnvironment).toContain("environment.MOZ_PROFILER_STARTUP = '1'");
     expect(profilerEnvironment).toContain('environment.MOZ_PROFILER_SHUTDOWN = profilePath');
     expect(source).toContain('const profile = await stat(profilePath)');
