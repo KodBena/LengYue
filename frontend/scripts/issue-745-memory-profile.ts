@@ -11,7 +11,8 @@ import type { BrowserContext, CDPSession } from 'playwright-core';
 
 export const ISSUE_745_V8_SAMPLING_INTERVAL_BYTES = 32 * 1024;
 export const ISSUE_745_V8_STACK_DEPTH = 128;
-export const FIREFOX_RETENTION_COLLECTION_SEQUENCE = ['GC', 'CC', 'GC'] as const;
+export const FIREFOX_RETENTION_COLLECTION_BUTTON = 'Minimize memory usage';
+export const FIREFOX_RETENTION_COLLECTION_COMPLETION = 'Memory minimization completed';
 
 type JsonRecord = Record<string, unknown>;
 
@@ -272,7 +273,7 @@ export interface FirefoxMemoryReport {
   readonly phase: FirefoxMemoryReportPhase;
   readonly appOrigin: string;
   readonly measuredAt: string;
-  readonly collectionSequence: typeof FIREFOX_RETENTION_COLLECTION_SEQUENCE;
+  readonly collectionOperation: 'global-heap-minimization';
   readonly reportText: string;
 }
 
@@ -301,7 +302,7 @@ export function decodeFirefoxMemoryReport(
     phase,
     appOrigin,
     measuredAt,
-    collectionSequence: FIREFOX_RETENTION_COLLECTION_SEQUENCE,
+    collectionOperation: 'global-heap-minimization',
     reportText,
   };
 }
@@ -320,9 +321,15 @@ export async function captureFirefoxMemoryReport(
   try {
     await reportPage.goto('about:memory', { waitUntil: 'load', timeout: 30_000 });
     await reportPage.waitForSelector('#measureButton', { state: 'visible', timeout: 30_000 });
-    for (const control of FIREFOX_RETENTION_COLLECTION_SEQUENCE) {
-      await reportPage.getByRole('button', { name: control, exact: true }).click();
-    }
+    await reportPage.getByRole('button', {
+      name: FIREFOX_RETENTION_COLLECTION_BUTTON,
+      exact: true,
+    }).click();
+    await reportPage.waitForFunction(
+      completion => document.body?.innerText.includes(completion) ?? false,
+      FIREFOX_RETENTION_COLLECTION_COMPLETION,
+      { timeout: 60_000 },
+    );
     await reportPage.locator('#measureButton').click();
     await reportPage.waitForFunction(
       () => {
