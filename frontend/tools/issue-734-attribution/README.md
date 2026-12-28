@@ -7,6 +7,7 @@ This directory contains the complete Issue #734/#741-specific command-line toolc
 - `analysis.ts` / `analyze.mjs`: sidecar, SPA evidence, Gecko and Chromium workload-scoped native-profile analysis.
 - `browserProvenance.ts`: browser product/version/executable and capture-host identity decoder.
 - `v8-clock-diagnostic.ts`: supplementary V8 Profile/ProfileChunk clock and signed-delta diagnostic.
+- `inspect-v8-source-maps.mjs`: no-recapture V8 generated-coordinate/source-map inspection against the currently served Vite module.
 
 The directory is outside `src/`: these tools run under Node and are not imported by the SPA. The Issue #734 browser workload implementations themselves live separately under `src/composables/perf/issue-734/`, where the dev-only scenario harness invokes them.
 
@@ -17,6 +18,7 @@ Run from `frontend/`:
 ```sh
 npm run perf:issue-734:capture -- --out "$HOME/w/capture_output/c3"
 npm run perf:issue-734:analyze -- --input "$HOME/w/capture_output/c3"
+npm run perf:issue-734:source-map-audit -- --input "$HOME/w/capture_output/c3"
 npm run perf:issue-734:v8-clock-diagnostic -- \
   --input "$HOME/w/capture_output/c3" \
   --output "$HOME/w/capture_output/c3/v8-clock-diagnostic.json"
@@ -25,6 +27,8 @@ npm run perf:issue-734:v8-clock-diagnostic -- \
 The capture producer creates a new external output directory with the campaign manifest, per-task logs, sidecars and raw profiler artefacts. The analyzer writes JSON and Markdown reports into the selected input directory by default. Keep raw profiles, traces, isolation sidecars and campaign logs outside Git.
 
 The producer imports reusable process ownership, X11 inspection, browser capture adapters and capture-host identity from `scripts/`. Those shared adapters remain in their normal location; the Issue #734-specific orchestration and outcome policy do not.
+
+The source-map audit reads the existing Chromium traces and fetches the currently served Vite module. It maps raw V8 `lineNumber`/`columnNumber` coordinates and compares `sourcesContent` with the checkout when available. Run it while the same Vite development server is still reachable at the recorded app origin. Because c3 did not capture module/source-map hashes, a current mapping is diagnostic evidence, not proof that the fetched module is byte-identical to the historical module.
 
 ## Statistical interpretation
 

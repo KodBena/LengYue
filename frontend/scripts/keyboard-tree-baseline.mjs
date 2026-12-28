@@ -119,7 +119,7 @@ try {
     vite.ssrLoadModule('/src/engine/navigator.ts'),
     vite.ssrLoadModule('/src/engine/tree.ts'),
     vite.ssrLoadModule('/src/composables/forest/useTreeExpansion.ts'),
-    vite.ssrLoadModule('/src/engine/tree-layout-witness.ts'),
+    vite.ssrLoadModule('/src/composables/perf/issue-734/tree-layout-witness.ts'),
   ]);
 
   async function runOnce(label) {

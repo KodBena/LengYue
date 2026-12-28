@@ -208,6 +208,13 @@ export interface GeckoFrameCount {
   readonly estimatedSampledMs: number | null;
 }
 
+/** One observed Gecko stack, ordered from the sampled leaf frame to the root. */
+export interface GeckoCallStackCount {
+  readonly framesLeafToRoot: readonly string[];
+  readonly samples: number;
+  readonly estimatedSampledMs: number | null;
+}
+
 export interface GeckoMarkerCount {
   readonly name: string;
   readonly count: number;
@@ -262,6 +269,7 @@ export interface GeckoThreadWorkloadWindowAnalysis {
   readonly estimatedSampledMs: number | null;
   readonly topSelfFrames: readonly GeckoFrameCount[];
   readonly topInclusiveFrames: readonly GeckoFrameCount[];
+  readonly topCallStacks: readonly GeckoCallStackCount[];
   readonly categorySamples: readonly GeckoCategorySamples[];
   readonly gcMarkerCounts: readonly GeckoScopedGcMarkerCount[];
 }
@@ -427,6 +435,24 @@ export interface V8CpuFrameCount {
   readonly estimatedInclusiveMs: number | null;
 }
 
+/** Profile-provided frame identity; source coordinates are retained as emitted. */
+export interface V8CpuCallStackFrame {
+  readonly functionName: string;
+  readonly url: string;
+  readonly scriptId: string | null;
+  /** V8 CPUProfile CallFrame coordinates are zero-based. */
+  readonly lineNumberZeroBased: number | null;
+  /** V8 CPUProfile CallFrame coordinates are zero-based. */
+  readonly columnNumberZeroBased: number | null;
+}
+
+/** One observed V8 stack, ordered from the sampled leaf frame to the root. */
+export interface V8CpuCallStackCount {
+  readonly framesLeafToRoot: readonly V8CpuCallStackFrame[];
+  readonly sampleCount: number;
+  readonly estimatedSampledMs: number | null;
+}
+
 export interface ChromiumTraceWorkloadWindow {
   readonly sampleName: string;
   readonly startUs: number;
@@ -443,6 +469,7 @@ export interface V8CpuProfileWindowAnalysis {
   readonly sampleWeightMs: number | null;
   readonly samplingMethod: 'equal-sample-share';
   readonly topFunctions: readonly V8CpuFrameCount[];
+  readonly topCallStacks: readonly V8CpuCallStackCount[];
 }
 
 export interface V8CpuProfileAnalysis {
@@ -457,6 +484,7 @@ export interface V8CpuProfileAnalysis {
   /** Reconstructed sample timestamps that regress relative to the preceding sample. */
   readonly sampleTimestampRegressionCount: number;
   readonly topFunctions: readonly V8CpuFrameCount[];
+  readonly topCallStacks: readonly V8CpuCallStackCount[];
   readonly workloadScopeStatus: 'admitted' | 'rejected';
   readonly workloadScopeProblems: readonly string[];
   readonly workloadWindows: readonly V8CpuProfileWindowAnalysis[];
@@ -1539,6 +1567,11 @@ function summarizeGeckoThreadWorkloadWindow(
   });
   const self = new Map<string, { samples: number; sampledMs: number }>();
   const inclusive = new Map<string, { samples: number; sampledMs: number }>();
+  const callStacks = new Map<string, {
+    readonly framesLeafToRoot: readonly string[];
+    samples: number;
+    sampledMs: number;
+  }>();
   const categories = new Map<string, {
     readonly category: string;
     readonly subcategory: string | null;
@@ -1565,6 +1598,15 @@ function summarizeGeckoThreadWorkloadWindow(
       if (sample.weightMs !== null) aggregate.sampledMs += sample.weightMs;
       inclusive.set(location, aggregate);
     }
+    const stackKey = JSON.stringify(sample.callPath);
+    const stackAggregate = callStacks.get(stackKey) ?? {
+      framesLeafToRoot: sample.callPath,
+      samples: 0,
+      sampledMs: 0,
+    };
+    stackAggregate.samples += 1;
+    if (sample.weightMs !== null) stackAggregate.sampledMs += sample.weightMs;
+    callStacks.set(stackKey, stackAggregate);
     if (sample.category !== null) {
       const key = JSON.stringify([sample.category.category, sample.category.subcategory]);
       const aggregate = categories.get(key) ?? {
@@ -1590,6 +1632,18 @@ function summarizeGeckoThreadWorkloadWindow(
       }))
       .sort((left, right) => right.samples - left.samples || left.location.localeCompare(right.location))
       .slice(0, topN);
+
+  const topCallStacks: GeckoCallStackCount[] = [...callStacks.values()]
+    .map(stack => ({
+      framesLeafToRoot: stack.framesLeafToRoot,
+      samples: stack.samples,
+      estimatedSampledMs: completeWeights ? stack.sampledMs : null,
+    }))
+    .sort((left, right) =>
+      right.samples - left.samples ||
+      JSON.stringify(left.framesLeafToRoot).localeCompare(JSON.stringify(right.framesLeafToRoot)),
+    )
+    .slice(0, topN);
 
   const markerCounts = new Map<string, number>();
   for (const marker of thread.gcMarkerObservations) {
@@ -1650,6 +1704,7 @@ function summarizeGeckoThreadWorkloadWindow(
     estimatedSampledMs: completeWeights ? estimatedSampledMs : null,
     topSelfFrames: toFrameCounts(self),
     topInclusiveFrames: toFrameCounts(inclusive),
+    topCallStacks,
     categorySamples: [...categories.values()]
       .map(category => ({
         category: category.category,
@@ -1937,13 +1992,60 @@ function pairDurations(
   return completed;
 }
 
-interface V8ProfileChunk {
+type NonEmptyReadonlyArray<T> = readonly [T, ...T[]];
+
+function isNonEmptyArray<T>(
+  values: readonly T[],
+): values is NonEmptyReadonlyArray<T> {
+  return values.length > 0;
+}
+
+interface V8ProfileChunkBase {
   readonly traceTimestampUs: number | null;
   readonly sourceOrder: number;
-  readonly nodes: readonly unknown[];
-  readonly samples: readonly unknown[];
-  readonly timeDeltas: readonly unknown[] | null;
 }
+
+type V8ProfileChunk =
+  | (V8ProfileChunkBase & {
+      readonly kind: 'node-update';
+      readonly nodes: NonEmptyReadonlyArray<unknown>;
+    })
+  | (V8ProfileChunkBase & {
+      readonly kind: 'sample-batch';
+      readonly nodes: readonly unknown[];
+      readonly samples: NonEmptyReadonlyArray<unknown>;
+      readonly timeDeltas: NonEmptyReadonlyArray<unknown>;
+    })
+  | (V8ProfileChunkBase & {
+      readonly kind: 'invalid-node-update';
+      readonly nodes: NonEmptyReadonlyArray<unknown>;
+      readonly timeDeltas: NonEmptyReadonlyArray<unknown>;
+    })
+  | (V8ProfileChunkBase & {
+      readonly kind: 'invalid-sample-batch';
+      readonly nodes: readonly unknown[];
+      readonly samples: NonEmptyReadonlyArray<unknown>;
+      readonly timeDeltas: readonly unknown[] | null;
+    });
+
+interface V8ProfileNodeCallFrame {
+  readonly functionName: string | null;
+  readonly url: string | null;
+  readonly scriptId: string | null;
+  readonly lineNumber: number | null;
+  readonly columnNumber: number | null;
+}
+
+/** Chromium trace PartialNode contract: each node points to its parent ID. */
+interface V8ProfileNode {
+  readonly id: number;
+  readonly parent: number | null;
+  readonly callFrame: V8ProfileNodeCallFrame;
+}
+
+type V8ProfileNodeDecode =
+  | { readonly kind: 'admitted'; readonly node: V8ProfileNode }
+  | { readonly kind: 'rejected'; readonly reason: string };
 
 interface V8ProfileAccumulator {
   readonly id: string;
@@ -1951,9 +2053,89 @@ interface V8ProfileAccumulator {
   tid: number | null;
   profileStartTraceTimeUs: number | null;
   profileAnchorCount: number;
-  readonly nodes: Map<number, JsonRecord>;
+  readonly nodes: Map<number, V8ProfileNode>;
   readonly chunks: V8ProfileChunk[];
   readonly problems: string[];
+}
+
+function decodeV8ProfileNode(value: unknown): V8ProfileNodeDecode {
+  if (!isJsonRecord(value)) {
+    return { kind: 'rejected', reason: 'ProfileChunk contains a non-object V8 profile node.' };
+  }
+  const id = integer(value.id);
+  if (id === null || id < 0) {
+    return { kind: 'rejected', reason: 'ProfileChunk contains a V8 profile node with an invalid ID.' };
+  }
+  if (!isJsonRecord(value.callFrame)) {
+    return {
+      kind: 'rejected',
+      reason: 'V8 profile node ' + id + ' has no callFrame object.',
+    };
+  }
+  const rawParent = value.parent;
+  const parent = rawParent === undefined || rawParent === null
+    ? null
+    : integer(rawParent);
+  if (rawParent !== undefined && rawParent !== null && (parent === null || parent < 0)) {
+    return {
+      kind: 'rejected',
+      reason: 'V8 profile node ' + id + ' has an invalid parent node ID.',
+    };
+  }
+  return {
+    kind: 'admitted',
+    node: {
+      id,
+      parent,
+      callFrame: {
+        functionName: stringValue(value.callFrame.functionName),
+        url: stringValue(value.callFrame.url),
+        scriptId: stringValue(value.callFrame.scriptId),
+        lineNumber: integer(value.callFrame.lineNumber),
+        columnNumber: integer(value.callFrame.columnNumber),
+      },
+    },
+  };
+}
+
+function sameV8ProfileNode(left: V8ProfileNode, right: V8ProfileNode): boolean {
+  return left.parent === right.parent &&
+    left.callFrame.functionName === right.callFrame.functionName &&
+    left.callFrame.url === right.callFrame.url &&
+    left.callFrame.scriptId === right.callFrame.scriptId &&
+    left.callFrame.lineNumber === right.callFrame.lineNumber &&
+    left.callFrame.columnNumber === right.callFrame.columnNumber;
+}
+
+/** Validate the streamed parent graph after all node-update chunks are accumulated. */
+function validateV8ProfileNodeGraph(nodes: ReadonlyMap<number, V8ProfileNode>): string[] {
+  const problems: string[] = [];
+  for (const node of nodes.values()) {
+    if (node.parent !== null && !nodes.has(node.parent)) {
+      problems.push(
+        'V8 profile node ' + node.id + ' references absent parent node ' + node.parent + '.',
+      );
+    }
+  }
+
+  const completed = new Set<number>();
+  for (const nodeId of nodes.keys()) {
+    const visiting = new Set<number>();
+    let cursor: number | null = nodeId;
+    while (cursor !== null) {
+      if (visiting.has(cursor)) {
+        problems.push('V8 profile parent links contain a cycle at node ' + cursor + '.');
+        break;
+      }
+      if (completed.has(cursor)) break;
+      visiting.add(cursor);
+      const node = nodes.get(cursor);
+      if (node === undefined) break;
+      cursor = node.parent;
+    }
+    for (const visited of visiting) completed.add(visited);
+  }
+  return [...new Set(problems)];
 }
 
 type SignedSampleTimeDeltaUs = number & {
@@ -2073,7 +2255,11 @@ function cpuProfileData(event: JsonRecord): JsonRecord {
 function cpuProfilePayload(event: JsonRecord): JsonRecord | null {
   const data = cpuProfileData(event);
   const profile = isJsonRecord(data.cpuProfile) ? data.cpuProfile : null;
-  return profile !== null && Array.isArray(profile.nodes) ? profile : null;
+  return profile !== null &&
+    ((Array.isArray(profile.nodes) && profile.nodes.length > 0) ||
+      (Array.isArray(profile.samples) && profile.samples.length > 0))
+    ? profile
+    : null;
 }
 
 /** Decode a V8 sample-to-sample timestamp difference without imposing duration semantics. */
@@ -2088,6 +2274,7 @@ type V8SampleSummary = {
   readonly workloadWindowDurationMs: number | null;
   readonly sampleWeightMs: number | null;
   readonly topFunctions: readonly V8CpuFrameCount[];
+  readonly topCallStacks: readonly V8CpuCallStackCount[];
 };
 
 type V8WindowSampleSummary = Omit<V8SampleSummary, 'workloadWindowDurationMs'> & {
@@ -2096,19 +2283,19 @@ type V8WindowSampleSummary = Omit<V8SampleSummary, 'workloadWindowDurationMs'> &
 
 function summarizeV8Samples(
   observations: readonly V8CpuSampleObservation[],
-  nodes: ReadonlyMap<number, JsonRecord>,
+  nodes: ReadonlyMap<number, V8ProfileNode>,
   topN: number,
   window: ChromiumTraceWorkloadWindow,
 ): V8WindowSampleSummary;
 function summarizeV8Samples(
   observations: readonly V8CpuSampleObservation[],
-  nodes: ReadonlyMap<number, JsonRecord>,
+  nodes: ReadonlyMap<number, V8ProfileNode>,
   topN: number,
   window: null,
 ): V8SampleSummary;
 function summarizeV8Samples(
   observations: readonly V8CpuSampleObservation[],
-  nodes: ReadonlyMap<number, JsonRecord>,
+  nodes: ReadonlyMap<number, V8ProfileNode>,
   topN: number,
   window: ChromiumTraceWorkloadWindow | null,
 ): V8SampleSummary {
@@ -2123,26 +2310,37 @@ function summarizeV8Samples(
     ? workloadWindowDurationMs / selected.length
     : null;
 
-  const parentById = new Map<number, number>();
-  for (const [nodeId, node] of nodes) {
-    const children = asArray(node.children) ?? [];
-    for (const childValue of children) {
-      const child = integer(childValue);
-      if (child !== null) parentById.set(child, nodeId);
-    }
-  }
-
   const selfCounts = new Map<number, number>();
   const inclusiveCounts = new Map<number, number>();
+  const callStackCounts = new Map<string, {
+    readonly framesLeafToRoot: readonly V8CpuCallStackFrame[];
+    sampleCount: number;
+  }>();
   for (const sample of selected) {
     selfCounts.set(sample.nodeId, (selfCounts.get(sample.nodeId) ?? 0) + 1);
     let cursor: number | undefined = sample.nodeId;
     const visited = new Set<number>();
+    const framesLeafToRoot: V8CpuCallStackFrame[] = [];
     while (cursor !== undefined) {
       if (visited.has(cursor)) break;
       visited.add(cursor);
       inclusiveCounts.set(cursor, (inclusiveCounts.get(cursor) ?? 0) + 1);
-      cursor = parentById.get(cursor);
+      const node = nodes.get(cursor);
+      if (node === undefined) break;
+      framesLeafToRoot.push({
+        functionName: node.callFrame.functionName ?? '(anonymous)',
+        url: node.callFrame.url ?? '',
+        scriptId: node.callFrame.scriptId,
+        lineNumberZeroBased: node.callFrame.lineNumber,
+        columnNumberZeroBased: node.callFrame.columnNumber,
+      });
+      cursor = node.parent ?? undefined;
+    }
+    if (framesLeafToRoot.length > 0) {
+      const key = JSON.stringify(framesLeafToRoot);
+      const aggregate = callStackCounts.get(key) ?? { framesLeafToRoot, sampleCount: 0 };
+      aggregate.sampleCount += 1;
+      callStackCounts.set(key, aggregate);
     }
   }
 
@@ -2150,14 +2348,14 @@ function summarizeV8Samples(
     .filter(nodeId => (selfCounts.get(nodeId) ?? 0) > 0)
     .map(nodeId => {
       const node = nodes.get(nodeId);
-      const callFrame = isJsonRecord(node?.callFrame) ? node.callFrame : {};
+      const callFrame = node?.callFrame;
       const selfSampleCount = selfCounts.get(nodeId) ?? 0;
       const inclusiveSampleCount = inclusiveCounts.get(nodeId) ?? 0;
       return {
-        functionName: stringValue(callFrame.functionName) ?? '(anonymous)',
-        url: stringValue(callFrame.url) ?? '',
-        lineNumber: integer(callFrame.lineNumber),
-        columnNumber: integer(callFrame.columnNumber),
+        functionName: callFrame?.functionName ?? '(anonymous)',
+        url: callFrame?.url ?? '',
+        lineNumber: callFrame?.lineNumber ?? null,
+        columnNumber: callFrame?.columnNumber ?? null,
         sampleCount: selfSampleCount,
         estimatedSelfMs: sampleWeightMs === null
           ? null
@@ -2175,11 +2373,26 @@ function summarizeV8Samples(
     .slice(0, topN)
     .map(({ inclusiveSampleCount: _inclusiveSampleCount, ...entry }) => entry);
 
+  const topCallStacks: V8CpuCallStackCount[] = [...callStackCounts.values()]
+    .map(stack => ({
+      framesLeafToRoot: stack.framesLeafToRoot,
+      sampleCount: stack.sampleCount,
+      estimatedSampledMs: sampleWeightMs === null
+        ? null
+        : stack.sampleCount * sampleWeightMs,
+    }))
+    .sort((left, right) =>
+      right.sampleCount - left.sampleCount ||
+      JSON.stringify(left.framesLeafToRoot).localeCompare(JSON.stringify(right.framesLeafToRoot)),
+    )
+    .slice(0, topN);
+
   return {
     sampleCount: selected.length,
     workloadWindowDurationMs,
     sampleWeightMs,
     topFunctions,
+    topCallStacks,
   };
 }
 
@@ -2245,29 +2458,81 @@ function analyzeV8Profiles(
     }
     const rawSamples = asArray(payload.samples) ?? [];
     const rawTimeDeltas = asArray(data.timeDeltas);
-    if (rawTimeDeltas === null && rawSamples.length > 0) {
-      profile.problems.push('ProfileChunk is missing args.data.timeDeltas.');
-    } else if (rawTimeDeltas !== null && rawTimeDeltas.length !== rawSamples.length) {
-      profile.problems.push(
-        'ProfileChunk sample/timeDeltas length mismatch (' +
-        rawSamples.length + ' samples, ' + rawTimeDeltas.length + ' deltas).',
-      );
-    }
+    const nodes = asArray(payload.nodes) ?? [];
     const traceTimestampUs = finiteNumber(value.ts);
     if (traceTimestampUs === null) {
       profile.problems.push('ProfileChunk has no finite trace timestamp.');
     }
-    profile.chunks.push({
-      traceTimestampUs,
-      sourceOrder,
-      nodes: asArray(payload.nodes) ?? [],
-      samples: rawSamples,
-      timeDeltas: rawTimeDeltas,
-    });
-    for (const nodeValue of asArray(payload.nodes) ?? []) {
-      if (!isJsonRecord(nodeValue)) continue;
-      const nodeId = integer(nodeValue.id);
-      if (nodeId !== null) profile.nodes.set(nodeId, nodeValue);
+    if (!isNonEmptyArray(rawSamples)) {
+      // A node-only update is valid without sample timestamps. Unexpected
+      // non-empty deltas cannot be attached to a zero-sample update.
+      if (!isNonEmptyArray(nodes)) {
+        profile.problems.push('ProfileChunk contains neither node updates nor samples.');
+        continue;
+      }
+      if (isNonEmptyArray(rawTimeDeltas ?? [])) {
+        profile.problems.push('Node-only ProfileChunk unexpectedly contains timeDeltas.');
+        profile.chunks.push({
+          kind: 'invalid-node-update',
+          traceTimestampUs,
+          sourceOrder,
+          nodes,
+          timeDeltas: rawTimeDeltas as NonEmptyReadonlyArray<unknown>,
+        });
+      } else {
+        profile.chunks.push({
+          kind: 'node-update',
+          traceTimestampUs,
+          sourceOrder,
+          nodes,
+        });
+      }
+    } else if (
+      rawTimeDeltas === null ||
+      !isNonEmptyArray(rawTimeDeltas) ||
+      rawTimeDeltas.length !== rawSamples.length
+    ) {
+      if (rawTimeDeltas === null) {
+        profile.problems.push('ProfileChunk is missing args.data.timeDeltas.');
+      } else {
+        profile.problems.push(
+          'ProfileChunk sample/timeDeltas length mismatch (' +
+          rawSamples.length + ' samples, ' + rawTimeDeltas.length + ' deltas).',
+        );
+      }
+      profile.chunks.push({
+        kind: 'invalid-sample-batch',
+        traceTimestampUs,
+        sourceOrder,
+        nodes,
+        samples: rawSamples,
+        timeDeltas: rawTimeDeltas,
+      });
+    } else {
+      profile.chunks.push({
+        kind: 'sample-batch',
+        traceTimestampUs,
+        sourceOrder,
+        nodes,
+        samples: rawSamples,
+        timeDeltas: rawTimeDeltas,
+      });
+    }
+    for (const nodeValue of nodes) {
+      const decodedNode = decodeV8ProfileNode(nodeValue);
+      if (decodedNode.kind === 'rejected') {
+        profile.problems.push(decodedNode.reason);
+        continue;
+      }
+      const existing = profile.nodes.get(decodedNode.node.id);
+      if (existing !== undefined && !sameV8ProfileNode(existing, decodedNode.node)) {
+        profile.problems.push(
+          'V8 profile node ' + decodedNode.node.id +
+          ' has conflicting definitions across ProfileChunks.',
+        );
+        continue;
+      }
+      profile.nodes.set(decodedNode.node.id, decodedNode.node);
     }
   }
 
@@ -2282,6 +2547,8 @@ function analyzeV8Profiles(
       problems.push('The sampled thread identity is unavailable from the Profile anchor event.');
     }
     if (profile.chunks.length === 0) problems.push('No ProfileChunk events were found.');
+    const nodeGraphProblems = validateV8ProfileNodeGraph(profile.nodes);
+    problems.push(...nodeGraphProblems);
 
     const orderedChunks = [...profile.chunks].sort((left, right) =>
       (left.traceTimestampUs ?? Number.POSITIVE_INFINITY) -
@@ -2290,15 +2557,20 @@ function analyzeV8Profiles(
     );
     const observations: V8CpuSampleObservation[] = [];
     let cumulativeDeltaUs = 0;
-    let sequenceValid = profile.profileStartTraceTimeUs !== null;
+    let sequenceValid = profile.profileStartTraceTimeUs !== null && nodeGraphProblems.length === 0;
     let rawSampleCount = 0;
     let negativeTimeDeltaCount = 0;
     let sampleTimestampRegressionCount = 0;
     let previousSampleTimestampUs: number | null = null;
 
     for (const chunk of orderedChunks) {
+      if (chunk.kind === 'node-update') continue;
+      if (chunk.kind === 'invalid-node-update') {
+        sequenceValid = false;
+        continue;
+      }
       rawSampleCount += chunk.samples.length;
-      if (chunk.timeDeltas === null || chunk.timeDeltas.length !== chunk.samples.length) {
+      if (chunk.kind === 'invalid-sample-batch') {
         sequenceValid = false;
         continue;
       }
@@ -2307,6 +2579,11 @@ function analyzeV8Profiles(
         const deltaUs = decodeSignedSampleTimeDeltaUs(chunk.timeDeltas[sampleIndex]);
         if (nodeId === null || nodeId < 0) {
           problems.push('A ProfileChunk sample has an invalid V8 node ID.');
+          sequenceValid = false;
+          continue;
+        }
+        if (!profile.nodes.has(nodeId)) {
+          problems.push('A ProfileChunk sample references absent V8 node ID ' + nodeId + '.');
           sequenceValid = false;
           continue;
         }
@@ -2358,6 +2635,7 @@ function analyzeV8Profiles(
       negativeTimeDeltaCount,
       sampleTimestampRegressionCount,
       topFunctions: timingAdmitted ? fullSummary.topFunctions : [],
+      topCallStacks: timingAdmitted ? fullSummary.topCallStacks : [],
       workloadScopeStatus: workloadWindowResult.kind === 'admitted' && timingAdmitted
         ? 'admitted'
         : 'rejected',

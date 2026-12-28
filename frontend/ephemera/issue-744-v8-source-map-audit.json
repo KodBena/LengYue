@@ -1,0 +1,439 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-12-28T07:34:25.841Z",
+  "inputRoot": "/home/bork/w/capture_output/c5",
+  "sourceFile": "src/composables/forest/useTreeLayout.ts",
+  "workspaceSourceSha256": "cd1b0189bc4078f150d38f3f0983539eab1c20c526c3bf48c4e1062ef454577e",
+  "captures": [
+    {
+      "capture": "tree-expand-collapse-2026-12-28T07-30-10-051Z.json",
+      "frames": [
+        {
+          "url": "http://localhost:5173/src/composables/forest/useTreeLayout.ts",
+          "scriptId": null,
+          "functionName": "",
+          "lineNumberZeroBased": 32,
+          "columnNumberZeroBased": 13,
+          "sampledNodeDefinitions": 12
+        },
+        {
+          "url": "http://localhost:5173/src/composables/forest/useTreeLayout.ts",
+          "scriptId": null,
+          "functionName": "",
+          "lineNumberZeroBased": 39,
+          "columnNumberZeroBased": 75,
+          "sampledNodeDefinitions": 14
+        },
+        {
+          "url": "http://localhost:5173/src/composables/forest/useTreeLayout.ts",
+          "scriptId": null,
+          "functionName": "",
+          "lineNumberZeroBased": 52,
+          "columnNumberZeroBased": 70,
+          "sampledNodeDefinitions": 3
+        },
+        {
+          "url": "http://localhost:5173/src/composables/forest/useTreeLayout.ts",
+          "scriptId": null,
+          "functionName": "",
+          "lineNumberZeroBased": 40,
+          "columnNumberZeroBased": 44,
+          "sampledNodeDefinitions": 1
+        }
+      ],
+      "modules": [
+        {
+          "moduleUrl": "http://localhost:5173/src/composables/forest/useTreeLayout.ts",
+          "sourceMapUrl": null,
+          "moduleFetchStatus": "fetched",
+          "sourceMapStatus": "loaded",
+          "sourceMapSources": [
+            "useTreeLayout.ts"
+          ],
+          "mappedFrames": [
+            {
+              "url": "http://localhost:5173/src/composables/forest/useTreeLayout.ts",
+              "scriptId": null,
+              "functionName": "",
+              "lineNumberZeroBased": 32,
+              "columnNumberZeroBased": 13,
+              "sampledNodeDefinitions": 12,
+              "originalSource": "http://localhost:5173/src/composables/forest/useTreeLayout.ts",
+              "originalLine": 69,
+              "originalColumn": 2,
+              "originalName": null,
+              "originalLineText": "  watchEffect(() => {",
+              "sourceContentSha256": "cd1b0189bc4078f150d38f3f0983539eab1c20c526c3bf48c4e1062ef454577e",
+              "sourceContentMatchesWorkspace": true
+            },
+            {
+              "url": "http://localhost:5173/src/composables/forest/useTreeLayout.ts",
+              "scriptId": null,
+              "functionName": "",
+              "lineNumberZeroBased": 39,
+              "columnNumberZeroBased": 75,
+              "sampledNodeDefinitions": 14,
+              "originalSource": "http://localhost:5173/src/composables/forest/useTreeLayout.ts",
+              "originalLine": 78,
+              "originalColumn": 51,
+              "originalName": null,
+              "originalLineText": "    const prepared = measureSgfLoadPhase(observer, 'visible-subtree-filter', () => {",
+              "sourceContentSha256": "cd1b0189bc4078f150d38f3f0983539eab1c20c526c3bf48c4e1062ef454577e",
+              "sourceContentMatchesWorkspace": true
+            },
+            {
+              "url": "http://localhost:5173/src/composables/forest/useTreeLayout.ts",
+              "scriptId": null,
+              "functionName": "",
+              "lineNumberZeroBased": 52,
+              "columnNumberZeroBased": 70,
+              "sampledNodeDefinitions": 3,
+              "originalSource": "http://localhost:5173/src/composables/forest/useTreeLayout.ts",
+              "originalLine": 94,
+              "originalColumn": 8,
+              "originalName": null,
+              "originalLineText": "        'tree-layout',",
+              "sourceContentSha256": "cd1b0189bc4078f150d38f3f0983539eab1c20c526c3bf48c4e1062ef454577e",
+              "sourceContentMatchesWorkspace": true
+            },
+            {
+              "url": "http://localhost:5173/src/composables/forest/useTreeLayout.ts",
+              "scriptId": null,
+              "functionName": "",
+              "lineNumberZeroBased": 40,
+              "columnNumberZeroBased": 44,
+              "sampledNodeDefinitions": 1,
+              "originalSource": "http://localhost:5173/src/composables/forest/useTreeLayout.ts",
+              "originalLine": 79,
+              "originalColumn": 42,
+              "originalName": null,
+              "originalLineText": "      const rootId = Object.values(nodes).find(n => n.parent === null)?.id;",
+              "sourceContentSha256": "cd1b0189bc4078f150d38f3f0983539eab1c20c526c3bf48c4e1062ef454577e",
+              "sourceContentMatchesWorkspace": true
+            }
+          ],
+          "failure": null,
+          "moduleSha256": "ecb13a2ef216af5b826f64395ff7b266992671b06aab2a9b2bf8f9349fe4ce53"
+        }
+      ]
+    },
+    {
+      "capture": "tree-expand-collapse-2026-12-28T07-30-51-493Z.json",
+      "frames": [
+        {
+          "url": "http://localhost:5173/src/composables/forest/useTreeLayout.ts",
+          "scriptId": null,
+          "functionName": "",
+          "lineNumberZeroBased": 32,
+          "columnNumberZeroBased": 13,
+          "sampledNodeDefinitions": 14
+        },
+        {
+          "url": "http://localhost:5173/src/composables/forest/useTreeLayout.ts",
+          "scriptId": null,
+          "functionName": "",
+          "lineNumberZeroBased": 39,
+          "columnNumberZeroBased": 75,
+          "sampledNodeDefinitions": 14
+        },
+        {
+          "url": "http://localhost:5173/src/composables/forest/useTreeLayout.ts",
+          "scriptId": null,
+          "functionName": "",
+          "lineNumberZeroBased": 52,
+          "columnNumberZeroBased": 70,
+          "sampledNodeDefinitions": 7
+        }
+      ],
+      "modules": [
+        {
+          "moduleUrl": "http://localhost:5173/src/composables/forest/useTreeLayout.ts",
+          "sourceMapUrl": null,
+          "moduleFetchStatus": "fetched",
+          "sourceMapStatus": "loaded",
+          "sourceMapSources": [
+            "useTreeLayout.ts"
+          ],
+          "mappedFrames": [
+            {
+              "url": "http://localhost:5173/src/composables/forest/useTreeLayout.ts",
+              "scriptId": null,
+              "functionName": "",
+              "lineNumberZeroBased": 32,
+              "columnNumberZeroBased": 13,
+              "sampledNodeDefinitions": 14,
+              "originalSource": "http://localhost:5173/src/composables/forest/useTreeLayout.ts",
+              "originalLine": 69,
+              "originalColumn": 2,
+              "originalName": null,
+              "originalLineText": "  watchEffect(() => {",
+              "sourceContentSha256": "cd1b0189bc4078f150d38f3f0983539eab1c20c526c3bf48c4e1062ef454577e",
+              "sourceContentMatchesWorkspace": true
+            },
+            {
+              "url": "http://localhost:5173/src/composables/forest/useTreeLayout.ts",
+              "scriptId": null,
+              "functionName": "",
+              "lineNumberZeroBased": 39,
+              "columnNumberZeroBased": 75,
+              "sampledNodeDefinitions": 14,
+              "originalSource": "http://localhost:5173/src/composables/forest/useTreeLayout.ts",
+              "originalLine": 78,
+              "originalColumn": 51,
+              "originalName": null,
+              "originalLineText": "    const prepared = measureSgfLoadPhase(observer, 'visible-subtree-filter', () => {",
+              "sourceContentSha256": "cd1b0189bc4078f150d38f3f0983539eab1c20c526c3bf48c4e1062ef454577e",
+              "sourceContentMatchesWorkspace": true
+            },
+            {
+              "url": "http://localhost:5173/src/composables/forest/useTreeLayout.ts",
+              "scriptId": null,
+              "functionName": "",
+              "lineNumberZeroBased": 52,
+              "columnNumberZeroBased": 70,
+              "sampledNodeDefinitions": 7,
+              "originalSource": "http://localhost:5173/src/composables/forest/useTreeLayout.ts",
+              "originalLine": 94,
+              "originalColumn": 8,
+              "originalName": null,
+              "originalLineText": "        'tree-layout',",
+              "sourceContentSha256": "cd1b0189bc4078f150d38f3f0983539eab1c20c526c3bf48c4e1062ef454577e",
+              "sourceContentMatchesWorkspace": true
+            }
+          ],
+          "failure": null,
+          "moduleSha256": "ecb13a2ef216af5b826f64395ff7b266992671b06aab2a9b2bf8f9349fe4ce53"
+        }
+      ]
+    },
+    {
+      "capture": "tree-expand-collapse-2026-12-28T07-31-04-402Z.json",
+      "frames": [
+        {
+          "url": "http://localhost:5173/src/composables/forest/useTreeLayout.ts",
+          "scriptId": null,
+          "functionName": "",
+          "lineNumberZeroBased": 32,
+          "columnNumberZeroBased": 13,
+          "sampledNodeDefinitions": 12
+        },
+        {
+          "url": "http://localhost:5173/src/composables/forest/useTreeLayout.ts",
+          "scriptId": null,
+          "functionName": "",
+          "lineNumberZeroBased": 39,
+          "columnNumberZeroBased": 75,
+          "sampledNodeDefinitions": 14
+        },
+        {
+          "url": "http://localhost:5173/src/composables/forest/useTreeLayout.ts",
+          "scriptId": null,
+          "functionName": "",
+          "lineNumberZeroBased": 52,
+          "columnNumberZeroBased": 70,
+          "sampledNodeDefinitions": 3
+        },
+        {
+          "url": "http://localhost:5173/src/composables/forest/useTreeLayout.ts",
+          "scriptId": null,
+          "functionName": "",
+          "lineNumberZeroBased": 40,
+          "columnNumberZeroBased": 44,
+          "sampledNodeDefinitions": 1
+        }
+      ],
+      "modules": [
+        {
+          "moduleUrl": "http://localhost:5173/src/composables/forest/useTreeLayout.ts",
+          "sourceMapUrl": null,
+          "moduleFetchStatus": "fetched",
+          "sourceMapStatus": "loaded",
+          "sourceMapSources": [
+            "useTreeLayout.ts"
+          ],
+          "mappedFrames": [
+            {
+              "url": "http://localhost:5173/src/composables/forest/useTreeLayout.ts",
+              "scriptId": null,
+              "functionName": "",
+              "lineNumberZeroBased": 32,
+              "columnNumberZeroBased": 13,
+              "sampledNodeDefinitions": 12,
+              "originalSource": "http://localhost:5173/src/composables/forest/useTreeLayout.ts",
+              "originalLine": 69,
+              "originalColumn": 2,
+              "originalName": null,
+              "originalLineText": "  watchEffect(() => {",
+              "sourceContentSha256": "cd1b0189bc4078f150d38f3f0983539eab1c20c526c3bf48c4e1062ef454577e",
+              "sourceContentMatchesWorkspace": true
+            },
+            {
+              "url": "http://localhost:5173/src/composables/forest/useTreeLayout.ts",
+              "scriptId": null,
+              "functionName": "",
+              "lineNumberZeroBased": 39,
+              "columnNumberZeroBased": 75,
+              "sampledNodeDefinitions": 14,
+              "originalSource": "http://localhost:5173/src/composables/forest/useTreeLayout.ts",
+              "originalLine": 78,
+              "originalColumn": 51,
+              "originalName": null,
+              "originalLineText": "    const prepared = measureSgfLoadPhase(observer, 'visible-subtree-filter', () => {",
+              "sourceContentSha256": "cd1b0189bc4078f150d38f3f0983539eab1c20c526c3bf48c4e1062ef454577e",
+              "sourceContentMatchesWorkspace": true
+            },
+            {
+              "url": "http://localhost:5173/src/composables/forest/useTreeLayout.ts",
+              "scriptId": null,
+              "functionName": "",
+              "lineNumberZeroBased": 52,
+              "columnNumberZeroBased": 70,
+              "sampledNodeDefinitions": 3,
+              "originalSource": "http://localhost:5173/src/composables/forest/useTreeLayout.ts",
+              "originalLine": 94,
+              "originalColumn": 8,
+              "originalName": null,
+              "originalLineText": "        'tree-layout',",
+              "sourceContentSha256": "cd1b0189bc4078f150d38f3f0983539eab1c20c526c3bf48c4e1062ef454577e",
+              "sourceContentMatchesWorkspace": true
+            },
+            {
+              "url": "http://localhost:5173/src/composables/forest/useTreeLayout.ts",
+              "scriptId": null,
+              "functionName": "",
+              "lineNumberZeroBased": 40,
+              "columnNumberZeroBased": 44,
+              "sampledNodeDefinitions": 1,
+              "originalSource": "http://localhost:5173/src/composables/forest/useTreeLayout.ts",
+              "originalLine": 79,
+              "originalColumn": 42,
+              "originalName": null,
+              "originalLineText": "      const rootId = Object.values(nodes).find(n => n.parent === null)?.id;",
+              "sourceContentSha256": "cd1b0189bc4078f150d38f3f0983539eab1c20c526c3bf48c4e1062ef454577e",
+              "sourceContentMatchesWorkspace": true
+            }
+          ],
+          "failure": null,
+          "moduleSha256": "ecb13a2ef216af5b826f64395ff7b266992671b06aab2a9b2bf8f9349fe4ce53"
+        }
+      ]
+    },
+    {
+      "capture": "tree-expand-collapse-2026-12-28T07-31-45-962Z.json",
+      "frames": [
+        {
+          "url": "http://localhost:5173/src/composables/forest/useTreeLayout.ts",
+          "scriptId": null,
+          "functionName": "",
+          "lineNumberZeroBased": 32,
+          "columnNumberZeroBased": 13,
+          "sampledNodeDefinitions": 12
+        },
+        {
+          "url": "http://localhost:5173/src/composables/forest/useTreeLayout.ts",
+          "scriptId": null,
+          "functionName": "",
+          "lineNumberZeroBased": 39,
+          "columnNumberZeroBased": 75,
+          "sampledNodeDefinitions": 14
+        },
+        {
+          "url": "http://localhost:5173/src/composables/forest/useTreeLayout.ts",
+          "scriptId": null,
+          "functionName": "",
+          "lineNumberZeroBased": 52,
+          "columnNumberZeroBased": 70,
+          "sampledNodeDefinitions": 3
+        },
+        {
+          "url": "http://localhost:5173/src/composables/forest/useTreeLayout.ts",
+          "scriptId": null,
+          "functionName": "",
+          "lineNumberZeroBased": 40,
+          "columnNumberZeroBased": 44,
+          "sampledNodeDefinitions": 1
+        }
+      ],
+      "modules": [
+        {
+          "moduleUrl": "http://localhost:5173/src/composables/forest/useTreeLayout.ts",
+          "sourceMapUrl": null,
+          "moduleFetchStatus": "fetched",
+          "sourceMapStatus": "loaded",
+          "sourceMapSources": [
+            "useTreeLayout.ts"
+          ],
+          "mappedFrames": [
+            {
+              "url": "http://localhost:5173/src/composables/forest/useTreeLayout.ts",
+              "scriptId": null,
+              "functionName": "",
+              "lineNumberZeroBased": 32,
+              "columnNumberZeroBased": 13,
+              "sampledNodeDefinitions": 12,
+              "originalSource": "http://localhost:5173/src/composables/forest/useTreeLayout.ts",
+              "originalLine": 69,
+              "originalColumn": 2,
+              "originalName": null,
+              "originalLineText": "  watchEffect(() => {",
+              "sourceContentSha256": "cd1b0189bc4078f150d38f3f0983539eab1c20c526c3bf48c4e1062ef454577e",
+              "sourceContentMatchesWorkspace": true
+            },
+            {
+              "url": "http://localhost:5173/src/composables/forest/useTreeLayout.ts",
+              "scriptId": null,
+              "functionName": "",
+              "lineNumberZeroBased": 39,
+              "columnNumberZeroBased": 75,
+              "sampledNodeDefinitions": 14,
+              "originalSource": "http://localhost:5173/src/composables/forest/useTreeLayout.ts",
+              "originalLine": 78,
+              "originalColumn": 51,
+              "originalName": null,
+              "originalLineText": "    const prepared = measureSgfLoadPhase(observer, 'visible-subtree-filter', () => {",
+              "sourceContentSha256": "cd1b0189bc4078f150d38f3f0983539eab1c20c526c3bf48c4e1062ef454577e",
+              "sourceContentMatchesWorkspace": true
+            },
+            {
+              "url": "http://localhost:5173/src/composables/forest/useTreeLayout.ts",
+              "scriptId": null,
+              "functionName": "",
+              "lineNumberZeroBased": 52,
+              "columnNumberZeroBased": 70,
+              "sampledNodeDefinitions": 3,
+              "originalSource": "http://localhost:5173/src/composables/forest/useTreeLayout.ts",
+              "originalLine": 94,
+              "originalColumn": 8,
+              "originalName": null,
+              "originalLineText": "        'tree-layout',",
+              "sourceContentSha256": "cd1b0189bc4078f150d38f3f0983539eab1c20c526c3bf48c4e1062ef454577e",
+              "sourceContentMatchesWorkspace": true
+            },
+            {
+              "url": "http://localhost:5173/src/composables/forest/useTreeLayout.ts",
+              "scriptId": null,
+              "functionName": "",
+              "lineNumberZeroBased": 40,
+              "columnNumberZeroBased": 44,
+              "sampledNodeDefinitions": 1,
+              "originalSource": "http://localhost:5173/src/composables/forest/useTreeLayout.ts",
+              "originalLine": 79,
+              "originalColumn": 42,
+              "originalName": null,
+              "originalLineText": "      const rootId = Object.values(nodes).find(n => n.parent === null)?.id;",
+              "sourceContentSha256": "cd1b0189bc4078f150d38f3f0983539eab1c20c526c3bf48c4e1062ef454577e",
+              "sourceContentMatchesWorkspace": true
+            }
+          ],
+          "failure": null,
+          "moduleSha256": "ecb13a2ef216af5b826f64395ff7b266992671b06aab2a9b2bf8f9349fe4ce53"
+        }
+      ]
+    }
+  ],
+  "limitations": [
+    "V8 CPUProfile CallFrame lineNumber and columnNumber are zero-based generated-script coordinates; source-map lookup converts only the line to the source-map API one-based convention.",
+    "This command reads the current Vite-served module and source map. c3 did not preserve those bytes or their hashes, so this audit alone cannot prove historical identity with the module loaded during the captures.",
+    "A sourcesContent match verifies the fetched map against the current checkout file, not against an unrecorded past server state."
+  ]
+}

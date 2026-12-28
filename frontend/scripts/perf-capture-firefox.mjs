@@ -17,14 +17,14 @@ import { firefox } from 'playwright-core';
 import { loadEnv } from 'vite';
 import { mkdir, readFile, stat, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
-import { decodeFirefoxBrowserIdentity } from '../src/composables/perf/browserProvenance.ts';
+import { decodeFirefoxBrowserIdentity } from '../tools/issue-734-attribution/browserProvenance.ts';
 import { currentCaptureHostIdentity } from './perf-capture-host.mjs';
 import { fileURLToPath } from 'node:url';
 import { errorToMessage } from '../src/lib/error-message.ts';
 import {
   createIssue734Failure,
   parseIssue734FailurePayload,
-} from '../src/composables/perf/issue734Failure.ts';
+} from '../src/composables/perf/issue-734/issue734Failure.ts';
 import { createOwnedBenchmarkBrowserSession } from './perf-browser-session.ts';
 import { inspectX11Display } from './perf-x11-display.mjs';
 import {

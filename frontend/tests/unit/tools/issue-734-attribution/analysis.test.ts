@@ -360,6 +360,11 @@ describe('Issue #734 Gecko raw-profile analysis', () => {
       sampleCount: 2,
       estimatedSampledMs: 2,
       topSelfFrames: [{ location: 'doWork', samples: 2, estimatedSampledMs: 2 }],
+      topCallStacks: [{
+        framesLeafToRoot: ['doWork', '(root)'],
+        samples: 2,
+        estimatedSampledMs: 2,
+      }],
       // This legacy marker has no category table column; the payload itself
       // supplies "GC", which the decoder must preserve.
       gcMarkerCounts: [{ name: 'GarbageCollection', category: 'GC', phase: 'legacy-instant', count: 1 }],
@@ -807,8 +812,8 @@ describe('Issue #734 Chromium trace analysis', () => {
           data: {
             cpuProfile: {
               nodes: [
-                { id: 1, callFrame: { functionName: 'root', url: 'app.js' }, children: [2] },
-                { id: 2, callFrame: { functionName: 'navigateNext', url: 'navigator.ts' }, children: [] },
+                { id: 1, callFrame: { functionName: 'root', url: 'app.js' } },
+                { id: 2, callFrame: { functionName: 'navigateNext', url: 'navigator.ts' }, parent: 1 },
               ],
               samples: [2, 2, 1],
             },
@@ -915,8 +920,8 @@ describe('Issue #734 Chromium trace analysis', () => {
           data: {
             cpuProfile: {
               nodes: [
-                { id: 1, callFrame: { functionName: '(root)', url: 'app.js' }, children: [2] },
-                { id: 2, callFrame: { functionName: 'treeExpand', url: 'tree.ts' }, children: [] },
+                { id: 1, callFrame: { functionName: '(root)', url: 'app.js', scriptId: 'root-script', lineNumber: 0, columnNumber: 0 } },
+                { id: 2, callFrame: { functionName: 'treeExpand', url: 'tree.ts', scriptId: 'tree-script', lineNumber: 12, columnNumber: 4 }, parent: 1 },
               ],
               samples: [2, 2, 1],
             },
@@ -948,6 +953,145 @@ describe('Issue #734 Chromium trace analysis', () => {
       sampleCount: 2,
       estimatedSelfMs: 20,
     });
+    expect(analysis.v8CpuProfiles[0]?.workloadWindows[0]?.topCallStacks[0]).toMatchObject({
+      framesLeafToRoot: [
+        {
+          functionName: 'treeExpand',
+          url: 'tree.ts',
+          scriptId: 'tree-script',
+          lineNumberZeroBased: 12,
+          columnNumberZeroBased: 4,
+        },
+        {
+          functionName: '(root)',
+          url: 'app.js',
+          scriptId: 'root-script',
+          lineNumberZeroBased: 0,
+          columnNumberZeroBased: 0,
+        },
+      ],
+      sampleCount: 2,
+      estimatedSampledMs: 20,
+    });
+  });
+
+  it('accumulates V8 node updates separately from streamed sample-only chunks', () => {
+    const trace = [
+      { name: 'scenario:tree-expand-collapse:sample-1:start', cat: 'blink.user_timing', ph: 'I', ts: 100 },
+      { name: 'scenario:tree-expand-collapse:sample-1:end', cat: 'blink.user_timing', ph: 'I', ts: 30100 },
+      { name: 'Profile', ph: 'P', pid: 70, tid: 71, id: 'partial-tree-cpu', ts: 0 },
+      {
+        name: 'ProfileChunk',
+        ph: 'P',
+        pid: 70,
+        tid: 99,
+        id: 'partial-tree-cpu',
+        ts: 1000,
+        args: {
+          data: {
+            cpuProfile: {
+              nodes: [
+                { id: 1, callFrame: { functionName: '(root)', url: 'app.js' } },
+                { id: 2, callFrame: { functionName: 'treeExpand', url: 'tree.ts' }, parent: 1 },
+              ],
+            },
+          },
+        },
+      },
+      {
+        name: 'ProfileChunk',
+        ph: 'P',
+        pid: 70,
+        tid: 99,
+        id: 'partial-tree-cpu',
+        ts: 25000,
+        args: {
+          data: {
+            cpuProfile: { samples: [2, 2, 1] },
+            timeDeltas: [10000, -1000, 10000],
+          },
+        },
+      },
+    ];
+
+    const analysis = analyzeChromiumTrace(trace, 'tree-expand-collapse');
+    expect(analysis.v8WorkloadScopeStatus).toBe('admitted');
+    expect(analysis.v8CpuProfiles[0]).toMatchObject({
+      sampleCount: 3,
+      negativeTimeDeltaCount: 1,
+      sampleTimestampRegressionCount: 1,
+      workloadScopeStatus: 'admitted',
+    });
+    expect(analysis.v8CpuProfiles[0]?.workloadWindows[0]).toMatchObject({
+      sampleCount: 3,
+      sampleWeightMs: 10,
+      samplingMethod: 'equal-sample-share',
+    });
+    expect(analysis.v8CpuProfiles[0]?.workloadWindows[0]?.topFunctions[0]).toMatchObject({
+      functionName: 'treeExpand',
+      sampleCount: 2,
+      estimatedSelfMs: 20,
+      estimatedInclusiveMs: 20,
+    });
+  });
+
+  it('rejects empty V8 profile chunks instead of treating empty arrays as node updates', () => {
+    const trace = [
+      { name: 'scenario:tree-expand-collapse:sample-1:start', cat: 'blink.user_timing', ph: 'I', ts: 100 },
+      { name: 'scenario:tree-expand-collapse:sample-1:end', cat: 'blink.user_timing', ph: 'I', ts: 2100 },
+      { name: 'Profile', ph: 'P', pid: 7, tid: 8, id: 'empty-tree-cpu', ts: 0 },
+      {
+        name: 'ProfileChunk',
+        ph: 'P',
+        pid: 7,
+        tid: 99,
+        id: 'empty-tree-cpu',
+        ts: 3000,
+        args: { data: { cpuProfile: { nodes: [], samples: [] }, timeDeltas: [] } },
+      },
+    ];
+    const analysis = analyzeChromiumTrace(trace, 'tree-expand-collapse');
+
+    expect(analysis.v8WorkloadScopeStatus).toBe('rejected');
+    expect(analysis.v8CpuProfiles[0]?.workloadScopeStatus).toBe('rejected');
+    expect(analysis.v8CpuProfiles[0]?.workloadScopeProblems).toContain(
+      'ProfileChunk has no args.data.cpuProfile payload.',
+    );
+  });
+
+  it('rejects a V8 sample tree whose PartialNode parent is absent', () => {
+    const trace = [
+      { name: 'scenario:tree-expand-collapse:sample-1:start', cat: 'blink.user_timing', ph: 'I', ts: 100 },
+      { name: 'scenario:tree-expand-collapse:sample-1:end', cat: 'blink.user_timing', ph: 'I', ts: 2100 },
+      { name: 'Profile', ph: 'P', pid: 7, tid: 8, id: 'broken-parent-tree', ts: 0 },
+      {
+        name: 'ProfileChunk',
+        ph: 'P',
+        pid: 7,
+        tid: 99,
+        id: 'broken-parent-tree',
+        ts: 3000,
+        args: {
+          data: {
+            cpuProfile: {
+              nodes: [
+                { id: 1, callFrame: { functionName: '(root)', url: '' } },
+                { id: 2, callFrame: { functionName: 'treeExpand', url: 'tree.ts' }, parent: 99 },
+              ],
+              samples: [2],
+            },
+            timeDeltas: [1000],
+          },
+        },
+      },
+    ];
+    const analysis = analyzeChromiumTrace(trace, 'tree-expand-collapse');
+
+    expect(analysis.v8WorkloadScopeStatus).toBe('rejected');
+    expect(analysis.v8CpuProfiles[0]?.workloadScopeProblems).toContain(
+      'V8 profile node 2 references absent parent node 99.',
+    );
+    expect(analysis.v8CpuProfiles[0]?.workloadWindows).toEqual([]);
   });
 
   it('refuses workload CPU attribution when a streamed chunk has no external timeDeltas', () => {
