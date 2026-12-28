@@ -9,7 +9,7 @@
  * License: Public Domain (The Unlicense)
  */
 
-import { errorToMessage } from '../src/lib/error-message';
+import { errorToMessage } from '../src/lib/error-message.ts';
 
 type JsonRecord = Record<string, unknown>;
 
