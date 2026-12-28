@@ -138,6 +138,60 @@ export type TimedAutorepeatEvidenceResult =
   | { readonly kind: 'admitted'; readonly evidence: SyntheticTimedAutorepeatEvidence }
   | { readonly kind: 'rejected'; readonly reasons: readonly string[] };
 
+export interface TreePresentationScreenRect {
+  readonly left: number;
+  readonly top: number;
+  readonly right: number;
+  readonly bottom: number;
+}
+
+export interface TreePresentationLayoutWitness {
+  readonly visibleNodeCount: number;
+  readonly visibleEdgeCount: number;
+  readonly layoutChecksum: string;
+}
+
+export interface TreePresentationViewportWitness {
+  readonly orientation: 'vertical' | 'horizontal';
+  readonly cellSizePx: number;
+  readonly pathNodeCount: number;
+  readonly treeLayoutWitness: TreePresentationLayoutWitness;
+  readonly cursorPathIndex: number;
+  readonly targetPathIndex: number;
+  readonly visibleMainlinePathIndices: readonly number[];
+  readonly visibleMainlineLineCount: number;
+  readonly targetCursorCenterVisible: boolean;
+  readonly intersectingMainlinePathIndices: readonly number[];
+  readonly partiallyVisibleMainlinePathIndices: readonly number[];
+  readonly fullyVisibleMainlinePathIndices: readonly number[];
+  readonly viewport: {
+    readonly scrollport: TreePresentationScreenRect;
+    readonly visibleClip: TreePresentationScreenRect;
+    readonly clientWidthPx: number;
+    readonly clientHeightPx: number;
+    readonly scrollWidthPx: number;
+    readonly scrollHeightPx: number;
+    readonly scrollLeftPx: number;
+    readonly scrollTopPx: number;
+  };
+}
+
+export interface TreePresentationMilestoneEvidence {
+  readonly kind: 'fixed-mainline-cursor';
+  readonly command: 'nav.goTo';
+  readonly targetPathIndex: number;
+  readonly pathNodeCount: number;
+  readonly commandDispatchMs: number;
+  readonly vueFlushMs: number;
+  readonly twoFrameSettleMs: number;
+  readonly elapsedMs: number;
+  readonly viewportWitness: TreePresentationViewportWitness;
+}
+
+export type TreePresentationMilestoneEvidenceResult =
+  | { readonly kind: 'admitted'; readonly evidence: TreePresentationMilestoneEvidence }
+  | { readonly kind: 'rejected'; readonly reasons: readonly string[] };
+
 export interface Distribution {
   readonly sampleCount: number;
   readonly min: number | null;
@@ -2011,6 +2065,258 @@ export function decodeTimedAutorepeatEvidence(
 }
 
 
+
+/**
+ * Decode the fixed-cursor TreeWidget presentation witness independently from
+ * timed-autorepeat workload admission. Missing or malformed DOM geometry must
+ * never be silently interpreted as zero visible lines.
+ */
+export function decodeTreePresentationMilestoneEvidence(
+  summaryValue: unknown,
+): TreePresentationMilestoneEvidenceResult {
+  const reasons: string[] = [];
+  if (!isJsonRecord(summaryValue)) {
+    return { kind: 'rejected', reasons: ['keyboard summary is not an object'] };
+  }
+  const value = isJsonRecord(summaryValue.presentationMilestone)
+    ? summaryValue.presentationMilestone
+    : null;
+  if (value === null) {
+    return { kind: 'rejected', reasons: ['fixed-cursor tree presentation milestone is missing'] };
+  }
+  if (value.kind !== 'fixed-mainline-cursor') {
+    reasons.push('presentation milestone kind must be fixed-mainline-cursor');
+  }
+  if (value.command !== 'nav.goTo') {
+    reasons.push('presentation milestone command must be nav.goTo');
+  }
+
+  const targetPathIndex = integer(value.targetPathIndex);
+  const pathNodeCount = integer(value.pathNodeCount);
+  const mainlineNodeCount = integer(summaryValue.mainlineNodeCount);
+  const commandDispatchMs = finiteNumber(value.commandDispatchMs);
+  const vueFlushMs = finiteNumber(value.vueFlushMs);
+  const twoFrameSettleMs = finiteNumber(value.twoFrameSettleMs);
+  const elapsedMs = finiteNumber(value.elapsedMs);
+  if (
+    targetPathIndex === null || pathNodeCount === null || pathNodeCount < 2 ||
+    targetPathIndex < 0 ||
+    targetPathIndex >= pathNodeCount ||
+    targetPathIndex !== Math.floor((pathNodeCount - 1) / 2) ||
+    mainlineNodeCount === null || mainlineNodeCount !== pathNodeCount
+  ) {
+    reasons.push('presentation milestone path length or midpoint target is invalid');
+  }
+  if (
+    commandDispatchMs === null || commandDispatchMs < 0 ||
+    vueFlushMs === null || vueFlushMs < 0 ||
+    twoFrameSettleMs === null || twoFrameSettleMs < 0 ||
+    elapsedMs === null || elapsedMs < 0 ||
+    (elapsedMs !== null && twoFrameSettleMs !== null && elapsedMs < twoFrameSettleMs)
+  ) {
+    reasons.push('presentation milestone timing phases are invalid');
+  }
+
+  const witness = isJsonRecord(value.viewportWitness) ? value.viewportWitness : null;
+  const environment = isJsonRecord(summaryValue.environment) ? summaryValue.environment : null;
+  const pageViewportValue = isJsonRecord(environment?.viewport) ? environment.viewport : null;
+  const pageViewportWidth = integer(pageViewportValue?.width);
+  const pageViewportHeight = integer(pageViewportValue?.height);
+  if (
+    pageViewportWidth === null || pageViewportWidth < 1 ||
+    pageViewportHeight === null || pageViewportHeight < 1
+  ) {
+    reasons.push('presentation milestone page viewport is missing or invalid');
+  }
+  if (witness === null) {
+    reasons.push('presentation milestone viewport witness is missing');
+    return { kind: 'rejected', reasons: [...new Set(reasons)] };
+  }
+  const orientation = stringValue(witness.orientation);
+  const cellSizePx = finiteNumber(witness.cellSizePx);
+  const witnessPathNodeCount = integer(witness.pathNodeCount);
+  const cursorPathIndex = integer(witness.cursorPathIndex);
+  const witnessTargetPathIndex = integer(witness.targetPathIndex);
+  const visibleMainlineLineCount = integer(witness.visibleMainlineLineCount);
+  const targetCursorCenterVisible = witness.targetCursorCenterVisible;
+  const treeLayoutValue = isJsonRecord(witness.treeLayoutWitness)
+    ? witness.treeLayoutWitness
+    : null;
+  const treeVisibleNodeCount = integer(treeLayoutValue?.visibleNodeCount);
+  const treeVisibleEdgeCount = integer(treeLayoutValue?.visibleEdgeCount);
+  const treeLayoutChecksum = stringValue(treeLayoutValue?.layoutChecksum);
+  if (
+    (orientation !== 'vertical' && orientation !== 'horizontal') ||
+    cellSizePx === null || cellSizePx <= 0 ||
+    pathNodeCount === null || witnessPathNodeCount !== pathNodeCount ||
+    targetPathIndex === null || witnessTargetPathIndex !== targetPathIndex ||
+    cursorPathIndex === null || cursorPathIndex !== targetPathIndex ||
+    typeof targetCursorCenterVisible !== 'boolean' ||
+    treeLayoutValue === null ||
+    treeVisibleNodeCount === null || treeVisibleNodeCount < (pathNodeCount ?? 0) ||
+    treeVisibleEdgeCount === null || treeVisibleEdgeCount < (pathNodeCount ?? 0) - 1 ||
+    treeLayoutChecksum === null || treeLayoutChecksum.length === 0
+  ) {
+    reasons.push('presentation milestone tree layout or cursor witness is incomplete');
+  }
+
+  const decodePathIndices = (field: string): number[] | null => {
+    const raw = asArray(witness[field]);
+    if (raw === null) {
+      reasons.push('presentation milestone ' + field + ' must be an array');
+      return null;
+    }
+    const decoded: number[] = [];
+    let previous = -1;
+    for (const [index, rawValue] of raw.entries()) {
+      const parsed = integer(rawValue);
+      if (
+        parsed === null || pathNodeCount === null ||
+        parsed < 0 || parsed >= pathNodeCount || parsed <= previous
+      ) {
+        reasons.push('presentation milestone ' + field + ' contains an invalid or unordered path index at position ' + index);
+        return null;
+      }
+      decoded.push(parsed);
+      previous = parsed;
+    }
+    return decoded;
+  };
+  const visiblePathIndices = decodePathIndices('visibleMainlinePathIndices');
+  const intersectingPathIndices = decodePathIndices('intersectingMainlinePathIndices');
+  const partialPathIndices = decodePathIndices('partiallyVisibleMainlinePathIndices');
+  const fullyVisiblePathIndices = decodePathIndices('fullyVisibleMainlinePathIndices');
+  if (
+    visiblePathIndices === null || intersectingPathIndices === null ||
+    partialPathIndices === null || fullyVisiblePathIndices === null
+  ) {
+    reasons.push('presentation milestone visibility index sets are incomplete');
+  } else {
+    const intersecting = new Set(intersectingPathIndices);
+    const partial = new Set(partialPathIndices);
+    const fullyVisible = new Set(fullyVisiblePathIndices);
+    if (visibleMainlineLineCount !== visiblePathIndices.length) {
+      reasons.push('visible mainline line count disagrees with visible path indices');
+    }
+    if (!visiblePathIndices.every(index => intersecting.has(index))) {
+      reasons.push('centre-visible mainline nodes are not a subset of intersecting nodes');
+    }
+    if (
+      partialPathIndices.some(index => fullyVisible.has(index)) ||
+      [...partialPathIndices, ...fullyVisiblePathIndices].length !== intersectingPathIndices.length ||
+      !intersectingPathIndices.every(index => partial.has(index) || fullyVisible.has(index))
+    ) {
+      reasons.push('partial and fully-visible mainline nodes do not partition intersecting nodes');
+    }
+    if (
+      typeof targetCursorCenterVisible === 'boolean' &&
+      targetCursorCenterVisible !== visiblePathIndices.includes(targetPathIndex ?? -1)
+    ) {
+      reasons.push('target cursor visibility disagrees with the visible mainline path indices');
+    }
+  }
+
+  const decodeRect = (record: unknown, label: string, allowEmpty: boolean): TreePresentationScreenRect | null => {
+    if (!isJsonRecord(record)) {
+      reasons.push('presentation milestone ' + label + ' rectangle is missing');
+      return null;
+    }
+    const left = finiteNumber(record.left);
+    const top = finiteNumber(record.top);
+    const right = finiteNumber(record.right);
+    const bottom = finiteNumber(record.bottom);
+    if (
+      left === null || top === null || right === null || bottom === null ||
+      (allowEmpty ? right < left || bottom < top : right <= left || bottom <= top)
+    ) {
+      reasons.push('presentation milestone ' + label + ' rectangle is invalid');
+      return null;
+    }
+    return { left, top, right, bottom };
+  };
+  const viewportValue = isJsonRecord(witness.viewport) ? witness.viewport : null;
+  if (viewportValue === null) {
+    reasons.push('presentation milestone scrollport geometry is missing');
+    return { kind: 'rejected', reasons: [...new Set(reasons)] };
+  }
+  const scrollport = decodeRect(viewportValue.scrollport, 'scrollport', false);
+  const visibleClip = decodeRect(viewportValue.visibleClip, 'visible clip', true);
+  const clientWidthPx = integer(viewportValue.clientWidthPx);
+  const clientHeightPx = integer(viewportValue.clientHeightPx);
+  const scrollWidthPx = integer(viewportValue.scrollWidthPx);
+  const scrollHeightPx = integer(viewportValue.scrollHeightPx);
+  const scrollLeftPx = finiteNumber(viewportValue.scrollLeftPx);
+  const scrollTopPx = finiteNumber(viewportValue.scrollTopPx);
+  if (
+    clientWidthPx === null || clientWidthPx < 1 ||
+    clientHeightPx === null || clientHeightPx < 1 ||
+    scrollWidthPx === null || scrollWidthPx < clientWidthPx ||
+    scrollHeightPx === null || scrollHeightPx < clientHeightPx ||
+    scrollLeftPx === null || scrollLeftPx < 0 ||
+    scrollTopPx === null || scrollTopPx < 0 ||
+    scrollport === null || visibleClip === null
+  ) {
+    reasons.push('presentation milestone scrollport dimensions or offsets are invalid');
+  } else if (
+    Math.abs((scrollport.right - scrollport.left) - clientWidthPx) > 0.01 ||
+    Math.abs((scrollport.bottom - scrollport.top) - clientHeightPx) > 0.01 ||
+    visibleClip.left < scrollport.left - 0.01 ||
+    visibleClip.top < scrollport.top - 0.01 ||
+    visibleClip.right > scrollport.right + 0.01 ||
+    visibleClip.bottom > scrollport.bottom + 0.01 ||
+    visibleClip.left < 0 || visibleClip.top < 0 ||
+    (pageViewportWidth !== null && visibleClip.right > pageViewportWidth + 0.01) ||
+    (pageViewportHeight !== null && visibleClip.bottom > pageViewportHeight + 0.01)
+  ) {
+    reasons.push('presentation milestone effective clip disagrees with the TreeWidget scrollport');
+  }
+
+  if (reasons.length > 0) {
+    return { kind: 'rejected', reasons: [...new Set(reasons)] };
+  }
+
+  return {
+    kind: 'admitted',
+    evidence: {
+      kind: 'fixed-mainline-cursor',
+      command: 'nav.goTo',
+      targetPathIndex: targetPathIndex!,
+      pathNodeCount: pathNodeCount!,
+      commandDispatchMs: commandDispatchMs!,
+      vueFlushMs: vueFlushMs!,
+      twoFrameSettleMs: twoFrameSettleMs!,
+      elapsedMs: elapsedMs!,
+      viewportWitness: {
+        orientation: orientation as 'vertical' | 'horizontal',
+        cellSizePx: cellSizePx!,
+        pathNodeCount: witnessPathNodeCount!,
+        treeLayoutWitness: {
+          visibleNodeCount: treeVisibleNodeCount!,
+          visibleEdgeCount: treeVisibleEdgeCount!,
+          layoutChecksum: treeLayoutChecksum!,
+        },
+        cursorPathIndex: cursorPathIndex!,
+        targetPathIndex: witnessTargetPathIndex!,
+        visibleMainlinePathIndices: visiblePathIndices!,
+        visibleMainlineLineCount: visibleMainlineLineCount!,
+        targetCursorCenterVisible: targetCursorCenterVisible as boolean,
+        intersectingMainlinePathIndices: intersectingPathIndices!,
+        partiallyVisibleMainlinePathIndices: partialPathIndices!,
+        fullyVisibleMainlinePathIndices: fullyVisiblePathIndices!,
+        viewport: {
+          scrollport: scrollport!,
+          visibleClip: visibleClip!,
+          clientWidthPx: clientWidthPx!,
+          clientHeightPx: clientHeightPx!,
+          scrollWidthPx: scrollWidthPx!,
+          scrollHeightPx: scrollHeightPx!,
+          scrollLeftPx: scrollLeftPx!,
+          scrollTopPx: scrollTopPx!,
+        },
+      },
+    },
+  };
+}
 
 function jsonEqual(left: unknown, right: unknown): boolean {
   return JSON.stringify(left) === JSON.stringify(right);

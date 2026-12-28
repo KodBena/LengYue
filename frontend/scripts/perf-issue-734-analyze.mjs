@@ -35,6 +35,7 @@ import {
   analyzeChromiumTrace,
   analyzeGeckoProfile,
   decodeTimedAutorepeatEvidence,
+  decodeTreePresentationMilestoneEvidence,
   decodeTreeExpansionEvidence,
   compareWorkloadSummaries,
   isChromiumTrace,
@@ -350,7 +351,7 @@ async function analyzeCapture(inputRoot, sidecarPath, topN) {
       sidecarProblems: [message], scenarioEvidenceProblems: [],
       nativeAnalysisProblems: [], artifactIntegrityProblems: [],
       browserIdentityFailure: null, browserIdentity: null, captureHost: null,
-      scenarioEvidence: null, analysis: null, scenarioSummary: null,
+      scenarioEvidence: null, presentationMilestoneStatus: 'not-applicable', presentationMilestoneEvidence: null, presentationMilestoneProblems: [], analysis: null, scenarioSummary: null,
     };
   }
   if (!isJsonRecord(sidecar)) {
@@ -364,7 +365,7 @@ async function analyzeCapture(inputRoot, sidecarPath, topN) {
       scenarioEvidenceProblems: [], nativeAnalysisProblems: [],
       artifactIntegrityProblems: [], browserIdentityFailure: null,
       browserIdentity: null, captureHost: null, scenarioEvidence: null,
-      analysis: null, scenarioSummary: null,
+      presentationMilestoneStatus: 'not-applicable', presentationMilestoneEvidence: null, presentationMilestoneProblems: [], analysis: null, scenarioSummary: null,
     };
   }
 
@@ -391,6 +392,18 @@ async function analyzeCapture(inputRoot, sidecarPath, topN) {
     : null;
   const scenarioSummary = bindScenarioSummaryToCapture(sidecar.scenarioSummary, sidecar);
   const decodedScenario = inspectScenarioSummary(sidecar.scenario, scenarioSummary);
+  const decodedPresentationMilestone = sidecar.scenario === 'keyboard-autorepeat'
+    ? decodeTreePresentationMilestoneEvidence(scenarioSummary)
+    : null;
+  const presentationMilestoneStatus = sidecar.scenario === 'keyboard-autorepeat'
+    ? (decodedPresentationMilestone?.kind === 'admitted' ? 'admitted' : 'rejected')
+    : 'not-applicable';
+  const presentationMilestoneEvidence = decodedPresentationMilestone?.kind === 'admitted'
+    ? decodedPresentationMilestone.evidence
+    : null;
+  const presentationMilestoneProblems = decodedPresentationMilestone?.kind === 'rejected'
+    ? [...decodedPresentationMilestone.reasons]
+    : [];
   const scenarioEvidenceProblems = [...decodedScenario.problems];
   let artifactPath = null;
   let artifactBytes = null;
@@ -497,6 +510,9 @@ async function analyzeCapture(inputRoot, sidecarPath, topN) {
     traceCategories,
     detailedV8GcEnabled: traceCategories.includes('disabled-by-default-v8.gc'),
     scenarioEvidence: decodedScenario.evidence,
+    presentationMilestoneStatus,
+    presentationMilestoneEvidence,
+    presentationMilestoneProblems,
     scenarioSummary,
     analysis,
   };
@@ -738,10 +754,11 @@ function buildMarkdown(report) {
     '## Analysis gate',
     '',
     report.admissible
-      ? 'Full campaign admissible: producer ledger, sidecars, SPA workloads, native profiles, ABBA blocks, and baseline evidence passed.'
+      ? 'Full campaign admissible: producer ledger, sidecars, SPA workloads, fixed-cursor presentation witnesses, native profiles, ABBA blocks, and baseline evidence passed.'
       : 'Full profiler campaign NOT admissible: one or more required evidence surfaces remain incomplete.',
     `Independent SPA evidence: **${report.spaEvidenceAdmissible ? 'admitted' : 'not admitted'}** (${report.scenarioEvidenceAdmittedCount}/${report.captureCount} capture summaries admitted).`,
     `Native profiler evidence: **${report.nativeProfilerEvidenceAdmissible ? 'admitted' : 'not admitted'}** (${report.nativeAnalysisAdmittedCount}/${report.captureCount} raw profiles/traces admitted).`,
+    `Fixed-cursor TreeWidget presentation evidence: **${report.presentationMilestoneEvidenceAdmissible ? 'admitted' : 'not admitted'}** (${report.captures.filter(capture => capture.scenario === 'keyboard-autorepeat' && capture.presentationMilestoneStatus === 'admitted').length}/${report.captures.filter(capture => capture.scenario === 'keyboard-autorepeat').length} keyboard captures admitted).`,
     '',
   );
   for (const failure of report.admissionFailures) lines.push('- ' + failure);
@@ -749,11 +766,12 @@ function buildMarkdown(report) {
     '',
     '## Capture admission',
     '',
-    '| Browser | Mode | X11 display witness | Scenario | Overall | Sidecar | SPA evidence | Native analysis | Artefact | Reason(s) |',
-    '| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |',
+    '| Browser | Mode | X11 display witness | Scenario | Overall | Sidecar | SPA evidence | Presentation milestone | Native analysis | Artefact | Reason(s) |',
+    '| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |',
   );
   for (const capture of report.captures) {
-    const reasons = capture.problems.length > 0 ? capture.problems.join('; ') : '—';
+    const captureReasons = [...capture.problems, ...(capture.presentationMilestoneProblems ?? [])];
+    const reasons = captureReasons.length > 0 ? [...new Set(captureReasons)].join('; ') : '—';
     const display = isJsonRecord(capture.x11Display) ? capture.x11Display : null;
     const outputs = Array.isArray(display?.connectedOutputs)
       ? display.connectedOutputs.filter(isJsonRecord)
@@ -770,7 +788,7 @@ function buildMarkdown(report) {
         (outputNames.join(', ') || 'no output names') + ' · page ' +
         (pageVisible ? 'visible' : 'not visible');
     lines.push(
-      `| ${capture.browser ?? 'unknown'} | ${capture.browserMode ?? 'unknown'} | ${displayLabel} | ${capture.scenario ?? 'unknown'} | ${capture.status} | ${capture.sidecarStatus ?? '—'} | ${capture.scenarioEvidenceStatus ?? '—'} | ${capture.nativeAnalysisStatus ?? '—'} | ${capture.artifactPath ? capture.artifactPath.split(sep).at(-1) : 'missing'} | ${reasons.replaceAll('|', '\\|')} |`,
+      `| ${capture.browser ?? 'unknown'} | ${capture.browserMode ?? 'unknown'} | ${displayLabel} | ${capture.scenario ?? 'unknown'} | ${capture.status} | ${capture.sidecarStatus ?? '—'} | ${capture.scenarioEvidenceStatus ?? '—'} | ${capture.presentationMilestoneStatus ?? '—'} | ${capture.nativeAnalysisStatus ?? '—'} | ${capture.artifactPath ? capture.artifactPath.split(sep).at(-1) : 'missing'} | ${reasons.replaceAll('|', '\\|')} |`,
     );
   }
   lines.push(
@@ -839,6 +857,86 @@ function buildMarkdown(report) {
   lines.push(
     '',
     'Delivered, claimed, invoked, and processed counts are separate stages. Inter-arrival describes observed delivery; it is not the requested cadence. The original campaign predates schedule-offset recording, so its dispatch offset is explicitly unavailable.',
+    '',
+    '## Fixed-cursor TreeWidget presentation milestone',
+    '',
+    'This is a fixed-command output observation after the timed-autorepeat samples. Each browser navigates to the same midpoint mainline node with `nav.goTo`, waits for Vue flush and two animation frames, then measures rendered node-circle geometry against the TreeWidget scrollport, clipping ancestors and page viewport.',
+    '',
+    'A visible line is defined as a mainline node whose rendered circle centre lies inside the measured effective clip. Partially intersecting and fully contained circles are reported separately. Mainline indices are root-based (the root is index 0). This output witness is independent of timed-autorepeat workload equivalence.',
+    '',
+    '| Browser | Capture | Evidence | Page viewport | Tree scrollport | Effective clip | Orientation / cell (px) | Cursor / target index | Visible centres | Partially intersecting | Fully visible | Target visible | Scroll offset (px) | Time to two-frame observation (ms) | Tree nodes / edges / checksum |',
+    '| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | ---: | --- |',
+  );
+  for (const capture of report.captures.filter(item => item.scenario === 'keyboard-autorepeat')) {
+    const captureName = typeof capture.sidecarPath === 'string'
+      ? capture.sidecarPath.split(sep).at(-1) ?? 'unknown capture'
+      : 'unknown capture';
+    const milestone = isJsonRecord(capture.presentationMilestoneEvidence)
+      ? capture.presentationMilestoneEvidence
+      : null;
+    const witness = isJsonRecord(milestone?.viewportWitness)
+      ? milestone.viewportWitness
+      : null;
+    const viewport = isJsonRecord(witness?.viewport) ? witness.viewport : null;
+    const summary = isJsonRecord(capture.scenarioSummary) ? capture.scenarioSummary : null;
+    const environment = isJsonRecord(summary?.environment) ? summary.environment : null;
+    const pageViewport = isJsonRecord(environment?.viewport) ? environment.viewport : null;
+    if (milestone === null || witness === null || viewport === null) {
+      const unavailableCells = Array.from({ length: 12 }, () => 'unavailable');
+      lines.push(
+        '| ' + [
+          String(capture.browser ?? 'unknown'),
+          captureName,
+          'rejected: ' + (capture.presentationMilestoneProblems ?? []).join('; ').replaceAll('|', '\\|'),
+          ...unavailableCells,
+        ].join(' | ') + ' |',
+      );
+      continue;
+    }
+    const size = (width, height) =>
+      Number.isFinite(width) && width >= 0 && Number.isFinite(height) && height >= 0
+        ? String(width) + '×' + String(height)
+        : 'unavailable';
+    const rectSize = rect => isJsonRecord(rect)
+      ? size(rect.right - rect.left, rect.bottom - rect.top)
+      : 'unavailable';
+    const indices = value => Array.isArray(value)
+      ? value.filter(Number.isSafeInteger).join(', ')
+      : 'unavailable';
+    const scrollOffset = size(viewport.scrollLeftPx, viewport.scrollTopPx);
+    const tree = isJsonRecord(witness.treeLayoutWitness) ? witness.treeLayoutWitness : null;
+    const layoutLabel = tree === null
+      ? 'unavailable'
+      : String(tree.visibleNodeCount ?? 'n/a') + ' / ' +
+        String(tree.visibleEdgeCount ?? 'n/a') + ' / ' +
+        String(tree.layoutChecksum ?? 'n/a');
+    const elapsed = Number.isFinite(milestone.elapsedMs)
+      ? milestone.elapsedMs.toFixed(2)
+      : 'unavailable';
+    lines.push(
+      '| ' + String(capture.browser ?? 'unknown') +
+      ' | ' + captureName +
+      ' | admitted' +
+      ' | ' + size(pageViewport?.width, pageViewport?.height) +
+      ' | ' + size(viewport.clientWidthPx, viewport.clientHeightPx) +
+      ' | ' + rectSize(viewport.visibleClip) +
+      ' | ' + String(witness.orientation ?? 'unavailable') + ' / ' +
+        (Number.isFinite(witness.cellSizePx) ? String(witness.cellSizePx) : 'unavailable') +
+      ' | ' + String(witness.cursorPathIndex ?? 'n/a') + ' / ' +
+        String(witness.targetPathIndex ?? 'n/a') +
+      ' | ' + String(witness.visibleMainlineLineCount ?? 'n/a') +
+        ' [' + indices(witness.visibleMainlinePathIndices) + ']' +
+      ' | ' + indices(witness.partiallyVisibleMainlinePathIndices) +
+      ' | ' + indices(witness.fullyVisibleMainlinePathIndices) +
+      ' | ' + (witness.targetCursorCenterVisible === true ? 'yes' : 'no') +
+      ' | ' + scrollOffset +
+      ' | ' + elapsed +
+      ' | ' + layoutLabel + ' |',
+    );
+  }
+  lines.push(
+    '',
+    'The elapsed time is measured from the fixed navigation command until the post-flush, two-frame DOM observation. It is not browser process startup/shutdown time or an isolated CPU/paint duration. Compare page viewport, scrollport/effective clip, orientation, cell size, graph and tree-layout witnesses before attributing a visible-line difference to a browser engine.',
     '',
     '## SPA User Timing distributions',
     '',
@@ -1101,6 +1199,26 @@ async function main() {
     }
   }
   if (captures.length === 0) admissionFailures.push('no browser capture sidecars were available for analysis.');
+  const keyboardCaptures = captures.filter(capture => capture.scenario === 'keyboard-autorepeat');
+  const presentationMilestoneFailures = [];
+  if (keyboardCaptures.length === 0) {
+    presentationMilestoneFailures.push('no keyboard captures were available for the fixed-cursor TreeWidget presentation witness');
+  }
+  for (const capture of keyboardCaptures) {
+    if (capture.presentationMilestoneStatus !== 'admitted') {
+      presentationMilestoneFailures.push(
+        String(capture.browser ?? 'unknown') + '/keyboard-autorepeat fixed-cursor presentation witness was rejected: ' +
+        (capture.presentationMilestoneProblems ?? []).join('; '),
+      );
+    }
+  }
+  const presentationMilestoneEvidenceAdmissible =
+    keyboardCaptures.length > 0 &&
+    keyboardCaptures.every(capture =>
+      capture.sidecarStatus === 'admitted' &&
+      capture.presentationMilestoneStatus === 'admitted'
+    );
+  admissionFailures.push(...presentationMilestoneFailures);
   if (!browserAttribution.performanceComparisonEligible) {
     admissionFailures.push(
       'browser identity and same-host provenance are insufficient for cross-browser performance attribution: ' +
@@ -1177,6 +1295,8 @@ async function main() {
     admissible: admissionFailures.length === 0,
     spaEvidenceAdmissible,
     spaEvidenceFailures,
+    presentationMilestoneEvidenceAdmissible,
+    presentationMilestoneFailures,
     nativeProfilerEvidenceAdmissible,
     browserAttributionAdmissible: browserAttribution.identityAdmissible &&
       browserAttribution.sameHost === true &&
@@ -1199,6 +1319,7 @@ async function main() {
       'Isolation sidecar, typed SPA workload summary, raw artefact integrity, and native-profiler decoding are independent evidence admissions; native parsing failure does not invalidate an independently captured User Timing summary.',
       'Campaign execution status and exact subprocess diagnostics are recorded in campaign-manifest.json; stdout/stderr and chronological event logs remain beside the raw captures.',
       'Tree workloads are cross-browser comparable only when both browsers agree on graph, fork, viewport, collapsed/expanded DOM and layout witnesses. Timed autorepeat is separately characterized as delivered input and processed navigation; it is not an equivalent fixed-command workload when the resulting paths differ.',
+      'The fixed-cursor TreeWidget presentation milestone is independently decoded from timed-autorepeat equivalence, but its capture provenance still requires an admitted isolation sidecar. Visible line count means mainline node-circle centres inside the effective scrollport/page clipping rectangle; partial intersections and viewport geometry are retained separately.',
       'Host X11 framebuffer/output geometry and page viewport are separate workload-environment inputs. Browser Screen API dimensions and outer-window geometry remain per-capture presentation observations and are not tree workload equality keys.',
       'Chromium PipelineReporter measures browser pipeline latency-to-present, not isolated CPU or paint time.',
       'Gecko function costs are statistical sampler estimates (sample count multiplied by the configured interval), not exact function execution durations.',
@@ -1218,6 +1339,7 @@ async function main() {
   console.log(
     `[perf:#734:analyze] ${report.validCaptureCount}/${report.captureCount} captures fully admitted; ` +
     `SPA evidence=${spaEvidenceAdmissible}; native profiler evidence=${nativeProfilerEvidenceAdmissible}; ` +
+    `presentation milestone evidence=${presentationMilestoneEvidenceAdmissible}; ` +
     `keyboard workload-equivalent=${workloadComparisons[0]?.comparable ?? false}; ` +
     `tree comparable=${workloadComparisons[1]?.comparable ?? false}`,
   );

@@ -238,3 +238,56 @@ The recorded outer-window dimensions also differ by engine (Chrome 1288×805; Fi
 Regression coverage models the observed 720/800 case, verifies that it remains comparable with equal host/viewport evidence, and verifies that host-framebuffer and page-viewport mismatches still reject comparison.
 
 Verification: source and test changes are committed, but the focused test, strict typecheck, lint, build and CI have not been executed in this session. No campaign recapture is justified by the present evidence; rerun the analyzer against the existing c1 artifacts after the change. The keyboard autorepeat equivalence gate remains independent and unresolved.
+
+
+## Addendum — fixed-cursor TreeWidget viewport witness (2026-12-28)
+
+The #741 line-7/line-8 observation was not represented by the existing tree
+workload evidence. The tree scenario recorded graph cardinality, SVG node/edge
+counts, layout checksum and expansion timing, but it did not record which
+mainline move nodes were actually visible inside the user-facing TreeWidget
+scrollport. The keyboard scenario recorded cursor paths, but its timed
+autorepeat paths were not equivalent across browsers. Neither was a valid
+substitute for a fixed-command presentation observation.
+
+**Defect class:** an externally observed UI result was not part of the
+benchmark's typed evidence contract. A structurally identical rendered tree
+could therefore be reported without enough information to determine whether
+the same mainline nodes were visible to the user.
+
+**Type/contract:** the new `TreeMainlineViewportWitness` is derived from the
+exact mainline path, the rendered SVG node-circle bounds, and the measured
+TreeWidget scrollport/effective clipping rectangle. Its path-index sets
+distinguish centre-visible nodes, any partial intersection, and full
+containment. Construction fails when any mainline node lacks a unique rendered
+counterpart or its geometry is invalid. The analyzer separately decodes
+`TreePresentationMilestoneEvidence`; it checks the midpoint cursor, viewport
+geometry, layout witness, ordered path indices, and the partition between
+partial and fully visible intersections. Missing or contradictory output
+evidence remains unavailable/rejected, never a zero-line result.
+
+**Operational lapse:** the initial #734 capture contract treated tree structure
+and expansion as sufficient UI evidence, and did not add a fixed cursor
+milestone or retain scrollport geometry when the maintainer first reported the
+visible-line difference.
+
+The keyboard scenario now adds a separate `nav.goTo` milestone to the
+midpoint of the same fixture mainline after its timed-autorepeat samples. It
+waits for Vue flush and two animation frames, then records page viewport,
+TreeWidget client size, effective clip, scroll offsets, orientation/cell size,
+visible mainline indices, partial/full intersections, cursor visibility,
+rendered tree counts/checksum, and elapsed time from the fixed command through
+the two-frame observation. This is outside the autorepeat measurement windows
+and does not change the latest-wins input path or claim that timed-autorepeat
+work is equivalent.
+
+The analyzer reports this as an independent presentation-evidence class and
+includes per-capture rows in Markdown. The full campaign admission gate now
+requires a valid milestone for each keyboard capture; SPA workload admission
+and native-profiler admission remain separate. The result does not itself
+establish that the original line-7/line-8 symptom has been reproduced; a new
+same-host Chrome/Firefox campaign must supply that evidence.
+
+Focused pure geometry and analyzer decoder tests were added, and the existing
+keyboard scenario integration test now checks the separate milestone channel.
+No local test, typecheck, lint, build or hosted CI result is claimed yet.

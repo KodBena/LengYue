@@ -20,6 +20,58 @@ import { createKeyboardAutorepeatScenario } from '../../src/composables/perf/key
 import { resetWorkspace } from '../../src/store';
 import { resetFakeAnalysisService } from '../fakes/analysis-service';
 
+vi.mock('../../src/composables/perf/treeScreenWitness', async () => {
+  const actual = await vi.importActual<typeof import('../../src/composables/perf/treeScreenWitness')>(
+    '../../src/composables/perf/treeScreenWitness',
+  );
+  return {
+    ...actual,
+    visibleTreeSvg: vi.fn(() => ({} as SVGSVGElement)),
+    readMainlineViewportWitness: vi.fn((
+      _svg: SVGSVGElement,
+      board: { readonly currentNodeId: string },
+      _layout: unknown,
+      mainline: readonly string[],
+      targetPathIndex: number,
+    ) => {
+      const cursorPathIndex = mainline.indexOf(board.currentNodeId);
+      const visibleMainlinePathIndices = Array.from(
+        { length: 8 },
+        (_unused, index) => targetPathIndex - 3 + index,
+      );
+      const clip = { left: 0, top: 0, right: 1280, bottom: 720 };
+      return {
+        orientation: 'vertical' as const,
+        cellSizePx: 24,
+        pathNodeCount: mainline.length,
+        treeLayoutWitness: {
+          visibleNodeCount: mainline.length,
+          visibleEdgeCount: mainline.length - 1,
+          layoutChecksum: 'test-layout-checksum',
+        },
+        cursorPathIndex,
+        targetPathIndex,
+        visibleMainlinePathIndices,
+        visibleMainlineLineCount: visibleMainlinePathIndices.length,
+        targetCursorCenterVisible: visibleMainlinePathIndices.includes(targetPathIndex),
+        intersectingMainlinePathIndices: visibleMainlinePathIndices,
+        partiallyVisibleMainlinePathIndices: [],
+        fullyVisibleMainlinePathIndices: visibleMainlinePathIndices,
+        viewport: {
+          scrollport: clip,
+          visibleClip: clip,
+          clientWidthPx: 1280,
+          clientHeightPx: 720,
+          scrollWidthPx: 1280,
+          scrollHeightPx: 4096,
+          scrollLeftPx: 0,
+          scrollTopPx: 3250,
+        },
+      };
+    }),
+  };
+});
+
 vi.mock('../../src/services/analysis-service', async () => {
   const { fakeAnalysisService } = await import('../fakes/analysis-service');
   return { analysisService: fakeAnalysisService };
@@ -49,14 +101,42 @@ interface KeyboardSampleEvidence {
   readonly processedCursorIndices: readonly (number | null)[];
 }
 
+interface KeyboardPresentationMilestoneEvidence {
+  readonly kind: 'fixed-mainline-cursor';
+  readonly targetPathIndex: number;
+  readonly pathNodeCount: number;
+  readonly elapsedMs: number;
+  readonly viewportWitness: {
+    readonly cursorPathIndex: number;
+    readonly visibleMainlineLineCount: number;
+    readonly targetCursorCenterVisible: boolean;
+  };
+}
+
 interface KeyboardSummaryEvidence {
   readonly measured: readonly KeyboardSampleEvidence[];
+  readonly presentationMilestone: KeyboardPresentationMilestoneEvidence;
 }
 
 function isKeyboardSummaryEvidence(value: unknown): value is KeyboardSummaryEvidence {
   if (typeof value !== 'object' || value === null || !('measured' in value)) return false;
   const measured: unknown = value.measured;
-  if (!Array.isArray(measured)) return false;
+  const milestone: unknown = value.presentationMilestone;
+  if (!Array.isArray(measured) || typeof milestone !== 'object' || milestone === null) return false;
+  if (
+    !('kind' in milestone) || milestone.kind !== 'fixed-mainline-cursor' ||
+    !('targetPathIndex' in milestone) || typeof milestone.targetPathIndex !== 'number' ||
+    !('pathNodeCount' in milestone) || typeof milestone.pathNodeCount !== 'number' ||
+    !('elapsedMs' in milestone) || typeof milestone.elapsedMs !== 'number' ||
+    !('viewportWitness' in milestone) ||
+    typeof milestone.viewportWitness !== 'object' || milestone.viewportWitness === null
+  ) return false;
+  const viewportWitness = milestone.viewportWitness;
+  if (
+    !('cursorPathIndex' in viewportWitness) || typeof viewportWitness.cursorPathIndex !== 'number' ||
+    !('visibleMainlineLineCount' in viewportWitness) || typeof viewportWitness.visibleMainlineLineCount !== 'number' ||
+    !('targetCursorCenterVisible' in viewportWitness) || typeof viewportWitness.targetCursorCenterVisible !== 'boolean'
+  ) return false;
   return measured.every(sample =>
     typeof sample === 'object' &&
     sample !== null &&
@@ -126,6 +206,17 @@ describe('#739 keyboard observer lifetime and independent workload evidence', ()
       throw new Error('keyboard scenario did not emit its typed evidence summary');
     }
     expect(summaryValue.measured).toHaveLength(5);
+    expect(summaryValue.presentationMilestone.kind).toBe('fixed-mainline-cursor');
+    expect(summaryValue.presentationMilestone.pathNodeCount).toBeGreaterThan(2);
+    expect(summaryValue.presentationMilestone.targetPathIndex).toBe(
+      Math.floor((summaryValue.presentationMilestone.pathNodeCount - 1) / 2),
+    );
+    expect(summaryValue.presentationMilestone.viewportWitness.cursorPathIndex).toBe(
+      summaryValue.presentationMilestone.targetPathIndex,
+    );
+    expect(summaryValue.presentationMilestone.viewportWitness.visibleMainlineLineCount).toBe(8);
+    expect(summaryValue.presentationMilestone.viewportWitness.targetCursorCenterVisible).toBe(true);
+    expect(summaryValue.presentationMilestone.elapsedMs).toBeGreaterThan(0);
 
     for (const sample of summaryValue.measured) {
       expect(sample.deliveredKeydownCount).toBe(5);

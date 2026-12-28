@@ -6,21 +6,118 @@
  *
  * License: Public Domain (The Unlicense)
  */
+import { nextTick } from 'vue';
+import type { BoardState } from '../../types';
+import { computeLayout, filterToExpandedSubtree } from '../../engine/tree';
 import type { PerfScenario } from './types';
 import {
+  assertActiveBenchmarkBoard,
   browserEnvironment,
+  frame,
   mainlinePath,
   requireInteger,
   requirePositiveFinite,
   resolveCommonOptions,
+  settleTwoFrames,
   summarize,
   withFixture,
   type KeyboardTreeScenarioOptions,
 } from './keyboardTreeScenarioSupport';
 import { runKeyboardPass, type KeyboardSample } from './keyboardAutorepeatPass';
+import { readMainlineViewportWitness, visibleTreeSvg } from './treeScreenWitness';
 
 const DEFAULT_INITIAL_DELAY_MS = 195;
 const DEFAULT_REPEAT_HZ = 62;
+
+interface TreePresentationMilestone {
+  readonly kind: 'fixed-mainline-cursor';
+  readonly command: 'nav.goTo';
+  readonly targetPathIndex: number;
+  readonly pathNodeCount: number;
+  readonly commandDispatchMs: number;
+  readonly vueFlushMs: number;
+  readonly twoFrameSettleMs: number;
+  readonly elapsedMs: number;
+  readonly viewportWitness: ReturnType<typeof readMainlineViewportWitness>;
+}
+
+/**
+ * Measure one fixed, browser-independent presentation milestone. This runs
+ * outside the timed-autorepeat sample windows: every browser receives the same
+ * mainline cursor target, and the witness records the actual rendered rows
+ * inside TreeWidget's scrollport.
+ */
+async function measureTreePresentationMilestone(
+  ctx: Parameters<PerfScenario['run']>[0],
+  board: BoardState,
+  path: ReturnType<typeof mainlinePath>,
+): Promise<TreePresentationMilestone> {
+  assertActiveBenchmarkBoard(board, 'fixed-cursor presentation setup');
+  ctx.nav.home();
+  await settleTwoFrames();
+
+  const targetPathIndex = Math.floor((path.length - 1) / 2);
+  const targetNodeId = path[targetPathIndex];
+  if (!targetNodeId) {
+    throw new Error('#734 fixed-cursor presentation target is missing from the mainline.');
+  }
+
+  const startedAt = performance.now();
+  ctx.nav.goTo(targetNodeId);
+  const commandDispatchMs = performance.now() - startedAt;
+
+  const vueFlushStartedAt = performance.now();
+  await nextTick();
+  const vueFlushMs = performance.now() - vueFlushStartedAt;
+
+  const twoFrameStartedAt = performance.now();
+  await frame();
+  await frame();
+  const twoFrameSettleMs = performance.now() - twoFrameStartedAt;
+  const elapsedMs = performance.now() - startedAt;
+
+  assertActiveBenchmarkBoard(board, 'fixed-cursor presentation observation');
+  if (board.currentNodeId !== targetNodeId) {
+    throw new Error(
+      '#734 fixed-cursor presentation reached an unexpected board node: expected path index ' +
+      targetPathIndex + '.',
+    );
+  }
+
+  // TreeWidget begins with variation edges collapsed. Use the same production
+  // filter/layout primitives to derive the exact expected SVG grid rather than
+  // allowing hidden SGF branches to shift mainline coordinates.
+  const collapsedNodes = filterToExpandedSubtree(
+    board.nodes,
+    () => false,
+    board.rootNodeId,
+  );
+  const layout = computeLayout(collapsedNodes, board.rootNodeId);
+  const viewportWitness = readMainlineViewportWitness(
+    visibleTreeSvg(),
+    board,
+    layout,
+    path,
+    targetPathIndex,
+  );
+  if (viewportWitness.cursorPathIndex !== targetPathIndex) {
+    throw new Error(
+      '#734 fixed-cursor presentation witness does not identify the target cursor path index.',
+    );
+  }
+
+  return {
+    kind: 'fixed-mainline-cursor',
+    command: 'nav.goTo',
+    targetPathIndex,
+    pathNodeCount: path.length,
+    commandDispatchMs,
+    vueFlushMs,
+    twoFrameSettleMs,
+    elapsedMs,
+    viewportWitness,
+  };
+}
 
 function resolveKeyboardOptions(options: KeyboardTreeScenarioOptions) {
   return {
@@ -75,6 +172,13 @@ export function createKeyboardAutorepeatScenario(
           measured.push(sample);
         }
 
+        const presentationMilestone = await measureTreePresentationMilestone(
+          ctx,
+          fixture.board,
+          path,
+        );
+        ctx.mark('tree-presentation-milestone', presentationMilestone);
+
         const referenceSample = measured[0];
         if (!referenceSample) {
           throw new Error('#734 keyboard benchmark produced no measured samples.');
@@ -113,6 +217,7 @@ export function createKeyboardAutorepeatScenario(
           environment: browserEnvironment(),
           graphWitness: fixture.graphWitness,
           navigationWorkloadEquivalent,
+          presentationMilestone,
           mainlineNodeCount: path.length,
           initialDelayMs: cfg.keyboardInitialDelayMs,
           repeatHz: cfg.keyboardRepeatHz,

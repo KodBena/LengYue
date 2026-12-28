@@ -212,6 +212,18 @@ The two workloads deliberately separate different cost boundaries:
   indices, cursor transitions, and resulting path; a mismatch is reported, not
   normalized away. Do not compare timing aggregates as equivalent when it is
   false. The latest-wins rAF coalescing is not bypassed.
+  After the measured repeat samples, the scenario separately navigates to the
+  midpoint mainline path index with one fixed `nav.goTo` command. It records
+  the time from that command through Vue flush and two animation frames, then
+  reads the actual rendered `.node-circle` geometry against the TreeWidget
+  scrollport and clipping ancestors. The output retains the root-based
+  mainline path indices whose node centres are visible, partially intersecting
+  node circles, fully visible node circles, target-cursor visibility, page and
+  tree viewport geometry, scroll offsets, orientation/cell size, and the
+  rendered tree-layout witness. This is a separate fixed-cursor presentation
+  observation; it is not included in the autorepeat sample windows, does not
+  turn the timed input paths into an equivalent workload, and is not an
+  isolated CPU or paint measurement.
 - `tree-expand-collapse` resets the cursor to the root and resolves one
   specific mainline fork to the actual rendered SVG toggle. It keeps that
   same DOM element for each cycle, waits for Vue's flush and two animation

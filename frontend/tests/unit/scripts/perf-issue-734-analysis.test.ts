@@ -15,6 +15,7 @@ import {
   bindScenarioSummaryToCapture,
   describeIssue734Failure,
   decodeTimedAutorepeatEvidence,
+  decodeTreePresentationMilestoneEvidence,
   decodeTreeExpansionEvidence,
 } from '../../../scripts/perf-issue-734-analysis';
 
@@ -71,6 +72,58 @@ function keyboardSummary(overrides: Record<string, unknown> = {}) {
     })),
     ...overrides,
   };
+}
+
+function treePresentationSummary(overrides: Record<string, unknown> = {}) {
+  const visibleMainlinePathIndices = [7, 8, 9, 10, 11];
+  const fullyVisibleMainlinePathIndices = [7, 8, 9, 10, 11];
+  const partiallyVisibleMainlinePathIndices = [12];
+  const intersectingMainlinePathIndices = [
+    ...fullyVisibleMainlinePathIndices,
+    ...partiallyVisibleMainlinePathIndices,
+  ];
+  const scrollport = { left: 100, top: 50, right: 400, bottom: 230 };
+  return keyboardSummary({
+    presentationMilestone: {
+      kind: 'fixed-mainline-cursor',
+      command: 'nav.goTo',
+      targetPathIndex: 9,
+      pathNodeCount: 20,
+      commandDispatchMs: 0.1,
+      vueFlushMs: 2,
+      twoFrameSettleMs: 20,
+      elapsedMs: 22.1,
+      viewportWitness: {
+        orientation: 'vertical',
+        cellSizePx: 24,
+        pathNodeCount: 20,
+        treeLayoutWitness: {
+          visibleNodeCount: 20,
+          visibleEdgeCount: 19,
+          layoutChecksum: 'tree-layout-checksum',
+        },
+        cursorPathIndex: 9,
+        targetPathIndex: 9,
+        visibleMainlinePathIndices,
+        visibleMainlineLineCount: visibleMainlinePathIndices.length,
+        targetCursorCenterVisible: true,
+        intersectingMainlinePathIndices,
+        partiallyVisibleMainlinePathIndices,
+        fullyVisibleMainlinePathIndices,
+        viewport: {
+          scrollport,
+          visibleClip: scrollport,
+          clientWidthPx: 300,
+          clientHeightPx: 180,
+          scrollWidthPx: 300,
+          scrollHeightPx: 600,
+          scrollLeftPx: 0,
+          scrollTopPx: 200,
+        },
+      },
+    },
+    ...overrides,
+  });
 }
 
 function treeSummary(overrides: Record<string, unknown> = {}) {
@@ -1091,6 +1144,78 @@ describe('Issue #734 workload comparability', () => {
     );
     expect(decoded.reasons).toContain(
       'summary.variationChildCount must equal summary.forkChildCount - 1',
+    );
+  });
+
+  it('admits a fixed-cursor tree presentation witness independently of keyboard path equivalence', () => {
+    const summary = treePresentationSummary({
+      navigationWorkloadEquivalent: false,
+    });
+    const decoded = decodeTreePresentationMilestoneEvidence(summary);
+    expect(decoded.kind).toBe('admitted');
+    if (decoded.kind !== 'admitted') throw new Error(decoded.reasons.join('; '));
+    expect(decoded.evidence.elapsedMs).toBe(22.1);
+    expect(decoded.evidence.viewportWitness.visibleMainlineLineCount).toBe(5);
+    expect(decoded.evidence.viewportWitness.targetCursorCenterVisible).toBe(true);
+    expect(decoded.evidence.viewportWitness.partiallyVisibleMainlinePathIndices).toEqual([12]);
+  });
+
+  it('rejects a missing fixed-cursor presentation milestone without rejecting other keyboard evidence', () => {
+    const summary = keyboardSummary();
+    expect(decodeTimedAutorepeatEvidence(summary).kind).toBe('admitted');
+    expect(decodeTreePresentationMilestoneEvidence(summary)).toEqual({
+      kind: 'rejected',
+      reasons: ['fixed-cursor tree presentation milestone is missing'],
+    });
+  });
+
+  it('rejects inconsistent visible counts and target cursor witnesses', () => {
+    const summary = treePresentationSummary();
+    const milestone = summary.presentationMilestone as Record<string, unknown>;
+    const witness = milestone.viewportWitness as Record<string, unknown>;
+    const decoded = decodeTreePresentationMilestoneEvidence({
+      ...summary,
+      presentationMilestone: {
+        ...milestone,
+        viewportWitness: {
+          ...witness,
+          visibleMainlineLineCount: 4,
+          cursorPathIndex: 8,
+          targetCursorCenterVisible: false,
+        },
+      },
+    });
+    expect(decoded.kind).toBe('rejected');
+    if (decoded.kind !== 'rejected') throw new Error('inconsistent presentation evidence was admitted');
+    expect(decoded.reasons).toContain(
+      'presentation milestone tree layout or cursor witness is incomplete',
+    );
+    expect(decoded.reasons).toContain(
+      'visible mainline line count disagrees with visible path indices',
+    );
+    expect(decoded.reasons).toContain(
+      'target cursor visibility disagrees with the visible mainline path indices',
+    );
+  });
+
+  it('rejects partial/full intersection sets that do not partition visible geometry', () => {
+    const summary = treePresentationSummary();
+    const milestone = summary.presentationMilestone as Record<string, unknown>;
+    const witness = milestone.viewportWitness as Record<string, unknown>;
+    const decoded = decodeTreePresentationMilestoneEvidence({
+      ...summary,
+      presentationMilestone: {
+        ...milestone,
+        viewportWitness: {
+          ...witness,
+          partiallyVisibleMainlinePathIndices: [11, 12],
+        },
+      },
+    });
+    expect(decoded.kind).toBe('rejected');
+    if (decoded.kind !== 'rejected') throw new Error('overlapping visibility sets were admitted');
+    expect(decoded.reasons).toContain(
+      'partial and fully-visible mainline nodes do not partition intersecting nodes',
     );
   });
 
