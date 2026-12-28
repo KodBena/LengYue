@@ -960,3 +960,10 @@ Reviewing tsconfig.node-native.json clarified that this command runs the diagnos
 The generalized class is a compile-time/runtime module-identity mismatch: a specifier can satisfy TypeScript's source substitution while naming no runtime file. The contract is a source extension that the native Node loader can honor, and the tsconfig's allowImportingTsExtensions option expresses that contract. The operational lapse was fixing the compiler's suggested extension without validating the command's direct-TS runtime model. The .ts import is now consistent with both the typecheck mode and execution mode.
 
 The previous c5fd6ce commit contains the intermediate .js correction; it remains in history. This addendum records the superseding correction rather than rewriting the worklog. The updated command must pass CI before the import boundary is considered verified.
+
+
+## Per-capture error projection uses shared message boundary (2026-12-28)
+
+The second lint run showed that the same duplicated unknown-to-message conversion remained in the per-capture catch boundary inside buildDiagnostic. The previous correction had changed only the fatal CLI catch, not the capture-local conversion. Both boundaries now delegate to errorToMessage(error), while retaining their owners' distinct behavior: a failed sidecar becomes a per-capture error record; an unrecoverable CLI failure is written to stderr and sets the process exit code.
+
+The generalized defect is duplicated representation conversion at multiple ownership boundaries, not one offending ternary. The operational lapse was a one-occurrence edit followed by insufficient source-wide search for equivalent conversions. The source-wide scan after this correction reports no remaining instanceof Error or String(error) conversions in this script. The CI lint rule and complete test suite remain the verification gates; this change has not yet been rerun in CI.

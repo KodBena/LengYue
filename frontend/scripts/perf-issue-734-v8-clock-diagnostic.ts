@@ -617,7 +617,7 @@ async function buildDiagnostic(inputRoot: string): Promise<ClockDiagnostic> {
       const result = await analyzeCapture(sidecarPath);
       if (result !== null) captures.push(result);
     } catch (error) {
-      captures.push({ capture: basename(sidecarPath), error: error instanceof Error ? error.message : String(error) });
+      captures.push({ capture: basename(sidecarPath), error: errorToMessage(error) });
     }
   }
   return { schemaVersion: 1, generatedAt: new Date().toISOString(), inputRoot,
