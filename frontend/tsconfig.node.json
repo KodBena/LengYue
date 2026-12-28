@@ -40,5 +40,9 @@
     "scripts/perf-owned-child-process.ts",
     "tests/unit/scripts/perf-issue-734-analysis.test.ts",
     "tests/unit/scripts/perf-owned-child-process.test.ts",
+    "scripts/issue-745-firefox-bidi.ts",
+    "scripts/perf-firefox-profiler.ts",
+    "tests/unit/scripts/issue-745-firefox-bidi.test.ts",
+    "tests/unit/scripts/perf-firefox-profiler.test.ts",
   ]
 }
