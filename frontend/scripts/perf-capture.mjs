@@ -72,7 +72,7 @@ import {
 const argv = process.argv.slice(2);
 const scenario = argv[0];
 if (!scenario || scenario.startsWith('--')) {
-  console.error('usage: node scripts/perf-capture.mjs <scenario> [--url U] [--out DIR] [--visits N] [--model SUBSTR] [--proxy-url WS] [--adapt] [--sgf FILE] [--popover-target T] [--api-origin URL] [--headed] [--connect CDP_URL] [--executable PATH] [--wait-engine-ms N]');
+  console.error('usage: node scripts/perf-capture.mjs <scenario> [--url U] [--out DIR] [--visits N] [--model SUBSTR] [--proxy-url WS] [--adapt] [--sgf FILE] [--popover-target T] [--api-origin URL] [--headed] [--connect CDP_URL] [--executable PATH] [--wait-engine-ms N] [--memory-profile]');
   process.exit(2);
 }
 function flag(name, fallback) {
