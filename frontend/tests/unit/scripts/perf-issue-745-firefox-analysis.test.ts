@@ -229,7 +229,7 @@ describe('Issue #745 about:memory analysis', () => {
     expect(result.baseline.windowObjectsBytes).toBe(1.5 * 1024 * 1024);
     expect(result.baseline.appTopBytes).toBe(0.25 * 1024 * 1024);
     expect(result.baseline.appTopNodes[0]?.processTreeIndex).toBe(2);
-    expect(result.deltaBytes.appTop).toBe(0.05 * 1024 * 1024);
+    expect(result.deltaBytes.appTop).toBe(Math.round(0.30 * 1024 * 1024) - Math.round(0.25 * 1024 * 1024));
   });
 
   it('rejects a memory report that does not contain the attested app-origin subtree', () => {
