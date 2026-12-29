@@ -158,7 +158,18 @@ export function loadSgfDetailed(
   observer?: SgfLoadObserver,
 ): SgfLoadResult {
   const nodes: Record<NodeId, GameNode> = {};
-  const sabakiRoot = requireParsedSgfRoot(sabakiOutput);
+  // PERF-INSTRUMENTATION: optional phase boundary for AST transformation; parser-root validation and the engine transform retain one measured phase.
+  const { rootId, size, sabakiRoot } = measureSgfLoadPhase(observer, 'ast-to-engine-transform', () => {
+    const parsedRoot = requireParsedSgfRoot(sabakiOutput);
+    const boardSize = parseBoardSize(parsedRoot.data['SZ']?.[0]);
+    const transformedRootId = transform(
+      parsedRoot,
+      null,
+      nodes,
+      boardSize,
+    );
+    return { rootId: transformedRootId, size: boardSize, sabakiRoot: parsedRoot };
+  });
   // PERF-INSTRUMENTATION: AST witness traversal is opt-in with the observer and separately timed; ordinary file loads do not count or revisit AST nodes.
   const astWitness: SgfAstWitness = observer === undefined
     ? { kind: 'not-requested' }
@@ -170,17 +181,6 @@ export function loadSgfDetailed(
           () => countFirstGameTreeAstNodes(sabakiRoot),
         ),
       };
-  // PERF-INSTRUMENTATION: optional phase boundary for AST transformation; no clock/sampling occurs when observer is absent.
-  const { rootId, size } = measureSgfLoadPhase(observer, 'ast-to-engine-transform', () => {
-    const boardSize = parseBoardSize(sabakiRoot.data['SZ']?.[0]);
-    const transformedRootId = transform(
-      sabakiRoot,
-      null,
-      nodes,
-      boardSize,
-    );
-    return { rootId: transformedRootId, size: boardSize };
-  });
 
   // 0. Make the root the single home of the initial position (ADR-0000
   // display/analysis-divergence class — see `sgf-normalize.ts`). Must

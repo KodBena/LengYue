@@ -40,8 +40,8 @@ describe('shared SGF parse/load instrumentation', () => {
 
     expect(phases).toEqual([
       'sgf-parse',
-      'ast-structural-witness',
       'ast-to-engine-transform',
+      'ast-structural-witness',
       'leading-setup-normalization',
       'full-graph-hydration',
     ]);
