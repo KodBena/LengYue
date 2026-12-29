@@ -1428,8 +1428,7 @@ a purpose-named boundary returning its nominal brand (`MonotonicInstant` or
 neither brand can satisfy the other. Consumers do not read the host clock
 directly. Functional acquisition is required and fail-loud; diagnostic
 acquisition is best-effort, non-fatal, and never governs application control
-flow. The `PERF-INSTRUMENTATION:` marker remains required for instrumentation
-sites as the audit index; it does not replace the type boundary.
+flow.
 
 **Self-application (P8 enforcement).** In the frontend, ESLint rejects direct
 `performance.now()` reads outside the single functional facade;
