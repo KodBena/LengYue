@@ -4,4 +4,4 @@
  *
  * License: Public Domain (The Unlicense)
  */
-export const SGF_LOAD_BENCHMARK_SCHEMA_VERSION = 2 as const;
+export const SGF_LOAD_BENCHMARK_SCHEMA_VERSION = 3 as const;

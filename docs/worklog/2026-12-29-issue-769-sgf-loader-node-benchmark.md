@@ -15,7 +15,7 @@ This extraction adopts the independently useful SGF parser/engine trust boundary
 - The optional observer owns measurement policy; instrumented code owns phase meanings. With no observer, helper calls invoke the operation directly and do not read a timing clock or memory counters.
 - All production-path observer/measurement entry points and the per-node structural witness counter are marked `PERF-INSTRUMENTATION:`. Inventory them with `rg -n 'PERF-INSTRUMENTATION:' frontend/src`.
 
-The AST visitation counter is deliberately retained for the structural workload witness and is a per-node operation on the production loader path. Its marker makes the cost visible to the later no-observer audit; this PR does not claim that it is free.
+The AST structural witness is now requested only when an observer is supplied. The count is computed in a separate, explicitly measured `ast-structural-witness` traversal; ordinary file loads return `{ kind: 'not-requested' }` and perform no witness traversal. The discriminated result type makes the witness's absence explicit. This corrects the earlier unconditional per-node callback/counter, which would have added benchmark-only work to every product import.
 
 ## Private fixtures and reproducibility
 

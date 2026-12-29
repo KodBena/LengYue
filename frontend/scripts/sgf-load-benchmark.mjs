@@ -282,8 +282,14 @@ async function runOnce(filePath, parseAndLoadSgf, getSgfGraphWitness, getActiveV
   const startedAt = performance.now();
   const content = await observer.measureAsync('file-read', () => readFile(filePath, 'utf8'));
   const loaded = parseAndLoadSgf(content, observer);
+  if (loaded.astWitness.kind !== 'measured') {
+    throw new Error('Observed SGF benchmark load did not return its AST witness.');
+  }
   observer.measure('active-path-selection', () => getActiveVariationPath(loaded.board));
-  const graphWitness = getSgfGraphWitness(loaded.board, loaded.firstGameTreeAstNodeCount);
+  const graphWitness = getSgfGraphWitness(
+    loaded.board,
+    loaded.astWitness.firstGameTreeAstNodeCount,
+  );
   return {
     elapsedMs: performance.now() - startedAt,
     fileSizeBytes: Buffer.byteLength(content, 'utf8'),

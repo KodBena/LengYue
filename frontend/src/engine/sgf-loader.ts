@@ -125,9 +125,32 @@ function requireParsedSgfRoot(value: unknown): ParsedSgfNode {
   return requireParsedSgfNode(value[0]);
 }
 
+export type SgfAstWitness =
+  | { readonly kind: 'not-requested' }
+  | { readonly kind: 'measured'; readonly firstGameTreeAstNodeCount: number };
+
 export interface SgfLoadResult {
   readonly board: BoardState;
-  readonly firstGameTreeAstNodeCount: number;
+  readonly astWitness: SgfAstWitness;
+}
+
+/**
+ * Count the first parsed game tree only when a measurement observer is
+ * explicitly supplied. This is a separate traversal, isolated from the
+ * production transform and reported as its own phase.
+ */
+function countFirstGameTreeAstNodes(root: ParsedSgfNode): number {
+  let count = 0;
+  const pending: ParsedSgfNode[] = [root];
+  while (pending.length > 0) {
+    const node = pending.pop();
+    if (node === undefined) throw new Error('SGF AST witness traversal stack underflow.');
+    count += 1;
+    for (const child of node.children ?? []) {
+      pending.push(requireParsedSgfNode(child));
+    }
+  }
+  return count;
 }
 
 export function loadSgfDetailed(
@@ -135,18 +158,26 @@ export function loadSgfDetailed(
   observer?: SgfLoadObserver,
 ): SgfLoadResult {
   const nodes: Record<NodeId, GameNode> = {};
-  // PERF-INSTRUMENTATION: per-node AST visitation count supplies the stable structural witness for SGF benchmark workloads.
-  let firstGameTreeAstNodeCount = 0;
+  const sabakiRoot = requireParsedSgfRoot(sabakiOutput);
+  // PERF-INSTRUMENTATION: AST witness traversal is opt-in with the observer and separately timed; ordinary file loads do not count or revisit AST nodes.
+  const astWitness: SgfAstWitness = observer === undefined
+    ? { kind: 'not-requested' }
+    : {
+        kind: 'measured',
+        firstGameTreeAstNodeCount: measureSgfLoadPhase(
+          observer,
+          'ast-structural-witness',
+          () => countFirstGameTreeAstNodes(sabakiRoot),
+        ),
+      };
   // PERF-INSTRUMENTATION: optional phase boundary for AST transformation; no clock/sampling occurs when observer is absent.
   const { rootId, size } = measureSgfLoadPhase(observer, 'ast-to-engine-transform', () => {
-    const sabakiRoot = requireParsedSgfRoot(sabakiOutput);
     const boardSize = parseBoardSize(sabakiRoot.data['SZ']?.[0]);
     const transformedRootId = transform(
       sabakiRoot,
       null,
       nodes,
       boardSize,
-      () => { firstGameTreeAstNodeCount += 1; },
     );
     return { rootId: transformedRootId, size: boardSize };
   });
@@ -216,7 +247,7 @@ export function loadSgfDetailed(
     }
   }
 
-  return { board: state, firstGameTreeAstNodeCount };
+  return { board: state, astWitness };
 }
 
 /** Backwards-compatible board-only projection for existing engine consumers. */
@@ -225,14 +256,11 @@ export function loadSgf(sabakiOutput: unknown, observer?: SgfLoadObserver): Boar
 }
 
 function transform(
-  sabakiNodeInput: unknown,
+  sabakiNode: ParsedSgfNode,
   parentId: NodeId | null,
   nodes: Record<NodeId, GameNode>,
   size: number,
-  visit: () => void,
 ): NodeId {
-  const sabakiNode = requireParsedSgfNode(sabakiNodeInput);
-  visit();
   // ADR-0003 band boundary: this Band-3 transform asks the sole production
   // NodeId allocator for a root/child identity. The session-wide sequence
   // prevents cross-board aliasing; the occupied-key guard protects retained
@@ -259,7 +287,7 @@ function transform(
 
   if (sabakiNode.children) {
     for (const child of sabakiNode.children) {
-      const childId = transform(child, id, nodes, size, visit);
+      const childId = transform(requireParsedSgfNode(child), id, nodes, size);
       node.children.push(childId);
     }
   }

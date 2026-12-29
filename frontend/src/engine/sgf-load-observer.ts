@@ -11,6 +11,7 @@
 export const SGF_LOAD_PHASES = [
   'file-read',
   'sgf-parse',
+  'ast-structural-witness',
   'ast-to-engine-transform',
   'leading-setup-normalization',
   'full-graph-hydration',
