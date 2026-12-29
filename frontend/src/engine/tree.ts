@@ -3,7 +3,7 @@
  * Grid-based tree layout logic and tree graph transformations.
  */
 
-import { createRootedGameTree, RootedGameTreeContractError } from '../types/game';
+import { deriveRootedGameTree, RootedGameTreeContractError } from '../types/game';
 import type { GameNode, GameNodeMap, NodeId, RootedGameTree } from '../types';
 
 export interface NodePosition {
@@ -75,7 +75,7 @@ export function filterToExpandedSubtree(
   }
 
   visit(rootNodeId);
-  return createRootedGameTree(rootNodeId, result);
+  return deriveRootedGameTree(tree, result);
 }
 /**
  * A persistent per-depth occupancy profile. Each level contains the exact

@@ -233,12 +233,14 @@ export class RootedGameTreeContractError extends Error {
 }
 
 /**
- * Validate the owner-held root/node relation without enumerating the graph.
- * The returned value retains the canonical node-table reference; it does not
- * copy the graph or become a second owner of its state.
+ * Validate a candidate root/node relation. This is intentionally private:
+ * callers must either present the owning BoardState or derive from a value
+ * whose root identity has already been validated.
  */
-export function createRootedGameTree(board: BoardState): RootedGameTree {
-  const { rootNodeId, nodes } = board;
+function makeRootedGameTree(
+  rootNodeId: NodeId,
+  nodes: GameNodeMap,
+): RootedGameTree {
   const root = nodes[rootNodeId];
   if (!root) {
     throw new RootedGameTreeContractError(
@@ -265,6 +267,27 @@ export function createRootedGameTree(board: BoardState): RootedGameTree {
     nodes,
   });
 }
+
+/**
+ * Construct the initial rooted-game-tree view from its state owner.
+ * The owner supplies root identity and node table as one coherent value.
+ */
+export function createRootedGameTree(board: BoardState): RootedGameTree {
+  return makeRootedGameTree(board.rootNodeId, board.nodes);
+}
+
+/**
+ * Derive a rooted view from an already-validated tree and a transformed node
+ * table. The root identity comes only from the source value, never from a
+ * second caller-supplied argument. Used for visibility projections.
+ */
+export function deriveRootedGameTree(
+  source: RootedGameTree,
+  nodes: GameNodeMap,
+): RootedGameTree {
+  return makeRootedGameTree(source.rootNodeId, nodes);
+}
+
 export interface BoardState {
   id: BoardId;
   rootNodeId: NodeId;

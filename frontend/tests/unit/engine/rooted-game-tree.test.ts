@@ -10,7 +10,6 @@
 import { describe, expect, it } from 'vitest';
 import {
   createRootedGameTree,
-  type GameNode,
   type NodeId,
 } from '../../../src/types';
 import { computeLayout } from '../../../src/engine/tree';
@@ -18,17 +17,6 @@ import { createInitialBoard } from '../../../src/store/board-factory';
 
 function nodeId(value: string): NodeId {
   return value as NodeId; // A fixture identity, not a production construction path.
-}
-
-function node(id: NodeId, parent: NodeId | null = null): GameNode {
-  return {
-    id,
-    parent,
-    children: [],
-    activeChildIndex: 0,
-    properties: {},
-    move: null,
-  };
 }
 
 describe('createRootedGameTree', () => {
