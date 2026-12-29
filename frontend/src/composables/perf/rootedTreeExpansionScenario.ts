@@ -254,6 +254,24 @@ function findForkToggle(svg: SVGSVGElement, forkId: NodeId): SVGGElement {
   return target;
 }
 
+function circleCenter(
+  group: SVGGElement,
+  nodeId: NodeId,
+): { readonly x: number; readonly y: number } {
+  const circle = group.querySelector<SVGCircleElement>('.node-circle');
+  const xAttribute = circle?.getAttribute('cx');
+  const yAttribute = circle?.getAttribute('cy');
+  if (xAttribute === null || xAttribute === undefined || yAttribute === null || yAttribute === undefined) {
+    throw new Error('#782 node ' + nodeId + ' is missing rendered circle coordinates.');
+  }
+  const x = Number(xAttribute);
+  const y = Number(yAttribute);
+  if (!Number.isFinite(x) || !Number.isFinite(y)) {
+    throw new Error('#782 node ' + nodeId + ' has non-finite rendered circle coordinates.');
+  }
+  return { x, y };
+}
+
 function assertDomWitness(
   svg: SVGSVGElement,
   expectedTree: RootedGameTree,
@@ -261,22 +279,88 @@ function assertDomWitness(
   expected: LayoutWitness,
   stage: string,
 ): void {
-  const nodeIds = [...svg.querySelectorAll<SVGGElement>('[data-tree-node-id]')]
-    .map(element => element.dataset.treeNodeId)
-    .filter((id): id is string => id !== undefined)
-    .sort();
-  const expectedNodeIds = Object.keys(expectedTree.nodes).sort();
-  const actualEdges = svg.querySelectorAll('.tree-edges path').length;
+  const groups = [...svg.querySelectorAll<SVGGElement>('[data-tree-node-id]')];
+  const groupsByNodeId = new Map<string, SVGGElement>();
+  for (const group of groups) {
+    const nodeId = group.dataset.treeNodeId;
+    if (nodeId === undefined || nodeId.length === 0 || groupsByNodeId.has(nodeId)) {
+      throw new Error('#782 ' + stage + ' DOM witness contains a missing or duplicated node identity.');
+    }
+    groupsByNodeId.set(nodeId, group);
+  }
 
   if (
-    nodeIds.length !== expectedLayout.positions.size ||
-    nodeIds.length !== expectedNodeIds.length ||
-    nodeIds.some((id, index) => id !== expectedNodeIds[index]) ||
-    actualEdges !== expected.visibleEdgeCount ||
-    expected.visibleNodeCount !== expectedLayout.positions.size
+    groupsByNodeId.size !== expectedLayout.positions.size ||
+    groupsByNodeId.size !== Object.keys(expectedTree.nodes).length
   ) {
     throw new Error(
-      `#782 ${stage} DOM witness mismatch: nodes=${nodeIds.length}/${expectedLayout.positions.size}, edges=${actualEdges}/${expected.visibleEdgeCount}.`,
+      '#782 ' + stage + ' DOM witness node count mismatch: actual=' +
+      groupsByNodeId.size + ', layout=' + expectedLayout.positions.size + '.',
+    );
+  }
+
+  const rootId = expectedTree.rootNodeId;
+  const firstChildId = expectedTree.nodes[rootId]?.children[0];
+  if (firstChildId === undefined) {
+    throw new Error('#782 ' + stage + ' expected tree has no mainline child for geometry calibration.');
+  }
+  const rootGroup = groupsByNodeId.get(rootId);
+  const firstChildGroup = groupsByNodeId.get(firstChildId);
+  const rootPosition = expectedLayout.positions.get(rootId);
+  const firstChildPosition = expectedLayout.positions.get(firstChildId);
+  if (!rootGroup || !firstChildGroup || !rootPosition || !firstChildPosition) {
+    throw new Error('#782 ' + stage + ' DOM witness could not calibrate the rooted layout.');
+  }
+
+  const origin = circleCenter(rootGroup, rootId);
+  const firstChild = circleCenter(firstChildGroup, firstChildId);
+  const dx = Math.abs(firstChild.x - origin.x);
+  const dy = Math.abs(firstChild.y - origin.y);
+  const cellSize = dx + dy;
+  if (!Number.isFinite(cellSize) || cellSize <= 0) {
+    throw new Error('#782 ' + stage + ' root and mainline child have degenerate rendered geometry.');
+  }
+  const horizontal = dx > 0;
+  const coordinates: string[] = [];
+
+  for (const [nodeId, expectedPosition] of expectedLayout.positions) {
+    const group = groupsByNodeId.get(nodeId);
+    if (!group) {
+      throw new Error('#782 ' + stage + ' DOM witness is missing layout node ' + nodeId + '.');
+    }
+    const actual = circleCenter(group, nodeId);
+    const gridX = horizontal
+      ? (actual.y - origin.y) / cellSize
+      : (actual.x - origin.x) / cellSize;
+    const gridY = horizontal
+      ? (actual.x - origin.x) / cellSize
+      : (actual.y - origin.y) / cellSize;
+    const roundedGridX = Math.round(gridX);
+    const roundedGridY = Math.round(gridY);
+    if (
+      Math.abs(gridX - roundedGridX) > 0.001 ||
+      Math.abs(gridY - roundedGridY) > 0.001 ||
+      roundedGridX !== expectedPosition.gx ||
+      roundedGridY !== expectedPosition.gy
+    ) {
+      throw new Error(
+        '#782 ' + stage + ' DOM geometry differs from engine layout at node ' + nodeId + '.',
+      );
+    }
+    coordinates.push(String(roundedGridX) + ',' + String(roundedGridY) + '\n');
+  }
+
+  const actualEdges = svg.querySelectorAll('.tree-edges path').length;
+  const actualChecksum = fnv1a64(coordinates.sort().join(''));
+  if (
+    actualEdges !== expected.visibleEdgeCount ||
+    expected.visibleNodeCount !== expectedLayout.positions.size ||
+    actualChecksum !== expected.layoutChecksum
+  ) {
+    throw new Error(
+      '#782 ' + stage + ' DOM witness mismatch: nodes=' + groupsByNodeId.size +
+      ', edges=' + actualEdges + '/' + expected.visibleEdgeCount +
+      ', layout checksum=' + actualChecksum + '/' + expected.layoutChecksum + '.',
     );
   }
 }
