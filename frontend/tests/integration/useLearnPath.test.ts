@@ -18,7 +18,7 @@
  * (not added to the selection).
  *
  * ── Determinism trick ─────────────────────────────────────────────────
- * `applyGoMove`'s node ids are `Math.random()`-keyed (src/logic.ts), so
+ * `applyGoMove`'s node ids are allocated from the runtime session namespace (src/engine/node-id.ts), so
  * a node id can't be predicted in the abstract. The "existing-child
  * reuse" branch in `applyGoMove` is the way out: the anchor board
  * fixture below is built by actually PLAYING every position the test

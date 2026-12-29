@@ -21,14 +21,14 @@ import {
   removeSelectionSlot,
 } from '../../../src/composables/cards/mint-selection';
 import { runBoardCloseHandlers, runWorkspaceResetHandlers } from '../../../src/store/teardown-registry';
-import { asNodeId } from '../../../src/store/board-factory';
+import { nodeIdForTest } from '../../helpers/node-id';
 import type { BoardId, NodeId } from '../../../src/types';
 
 const BOARD_A = 'board-a' as BoardId;
 const BOARD_B = 'board-b' as BoardId;
-const N1 = asNodeId('n1');
-const N2 = asNodeId('n2');
-const N3 = asNodeId('n3');
+const N1 = nodeIdForTest('n1');
+const N2 = nodeIdForTest('n2');
+const N3 = nodeIdForTest('n3');
 
 beforeEach(() => {
   removeSelectionSlot(BOARD_A);

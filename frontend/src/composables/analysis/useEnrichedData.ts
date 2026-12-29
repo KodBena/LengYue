@@ -111,10 +111,10 @@ export function useEnrichedData(
     let dirty = false;
     for (const key of changedKeys) {
       // key = `${key}:${nodeId}` where the key-part is EITHER the raw or the
-      // enriched key (the two spaces are disjoint strings). Split on the first
-      // ':' (keys carry none, NodeIds are UUID-style) and accept a change to
-      // either store for this node; `getCombined` re-reads both so the patch
-      // reflects the current raw + enrichment view regardless of which moved.
+      // enriched key (the two spaces are disjoint strings). The key part is
+      // separated at the first ':', and allocator-generated NodeIds contain no
+      // ':'. `getCombined` re-reads both stores so the patch reflects the
+      // current raw + enrichment view regardless of which one moved.
       const sep = key.indexOf(':');
       if (sep < 0) continue;
       const keyPart = key.slice(0, sep);
