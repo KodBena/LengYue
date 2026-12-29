@@ -24,7 +24,7 @@
  * Usage:
  *   node scripts/perf-heap.mjs <scenario> [--cycles N] [--warmup K]
  *        [--model SUBSTR] [--visits N] [--proxy-url WS] [--adapt] [--sgf F]
- *        [--connect CDP_URL] [--headed] [--snapshot] [--url U] [--out DIR]
+ *        [--connect CDP_URL] [--headed] [--snapshot] [--url U] [--out DIR] [--persist]
  *
  * Examples:
  *   node scripts/perf-heap.mjs nav-only --cycles 30           # board lifecycle
@@ -36,6 +36,7 @@ import { chromium } from 'playwright-core';
 import { mkdir, writeFile, readFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
+import { createOwnedBenchmarkBrowserSession } from './perf-browser-session.ts';
 
 const argv = process.argv.slice(2);
 const scenario = argv[0];
@@ -54,12 +55,10 @@ const warmup = Number(flag('warmup', '1'));
 const headed = argv.includes('--headed');
 const connectUrl = flag('connect', undefined);
 const wantSnapshot = argv.includes('--snapshot');
-// A memory profiler should be side-effect-free on the user's synced
-// workspace. By default we block /documents/ WRITES (stub 200) so scenario
-// mutations — especially `workspace-reset`, which CLEARS boards — never
-// persist to the shared local_user document. Reads still hydrate. `--persist`
-// opts out. (In --connect mode this affects the user's live tabs for the run;
-// prefer launch mode for no-persist runs.)
+// A memory profiler should be additive-neutral on the user's synced workspace.
+// A fresh BrowserContext prevents reuse of the user's tabs, cookies, and storage.
+// By default /documents/** mutations are intercepted in that context; reads and
+// the configured engine connection remain live. --persist explicitly opts out.
 const persist = argv.includes('--persist');
 const cfg = {};
 if (flag('visits', undefined) !== undefined) cfg.visits = Number(flag('visits'));
@@ -75,20 +74,19 @@ const fmtMB = (b) => (b / (1024 * 1024)).toFixed(2);
 
 console.log(`[perf-heap] scenario=${scenario} cycles=${cycles} warmup=${warmup} ${connectUrl ? `connect=${connectUrl}` : `headed=${headed}`}`);
 
-const ownsBrowser = !connectUrl;
 const browser = connectUrl
   ? await chromium.connectOverCDP(connectUrl)
   : await chromium.launch({ executablePath: '/usr/bin/chromium', headless: !headed });
 
+let benchmarkSession = null;
 let page = null;
 try {
-  const context = connectUrl ? (browser.contexts()[0] ?? await browser.newContext()) : await browser.newContext();
+  benchmarkSession = await createOwnedBenchmarkBrowserSession(browser, {
+    workspaceWrites: persist ? 'allowed' : 'blocked',
+  });
+  const context = benchmarkSession.context;
   if (!persist) {
-    await context.route('**/documents/**', (route) =>
-      route.request().method() === 'GET'
-        ? route.continue()
-        : route.fulfill({ status: 200, contentType: 'application/json', body: '{}' }));
-    console.log('[perf-heap] workspace persistence blocked (--persist to allow)');
+    console.log('[perf-heap] workspace-document writes blocked (--persist to allow)');
   }
   page = await context.newPage();
   page.on('pageerror', (e) => console.error(`  [page:error] ${e.message}`));
@@ -194,6 +192,9 @@ try {
   try {
     if (page) await page.evaluate(() => window.__perfScenario?.disconnect?.());
   } catch { /* page gone */ }
-  if (!ownsBrowser && page) { try { await page.close(); } catch { /* tab gone */ } }
-  await browser.close();
+  try {
+    await benchmarkSession?.close();
+  } finally {
+    await browser.close();
+  }
 }
