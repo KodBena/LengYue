@@ -28,6 +28,7 @@
     "tools/issue-734-attribution/v8-clock-diagnostic.ts",
     "tools/issue-734-attribution/campaign-policy.ts",
     "scripts/issue-745-firefox-bidi.ts",
-    "scripts/perf-firefox-profiler.ts"
+    "scripts/perf-firefox-profiler.ts",
+    "scripts/issue-745-firefox-analysis.ts"
   ]
 }

@@ -116,3 +116,71 @@ Do not compare the browsers' absolute retained-heap numbers as if their memory
 reporters measured the same runtime boundary. Do not equate allocation sample weights
 with exact allocated bytes, retained objects, or object lifetimes. The capture records
 the raw profile/report evidence so those distinctions can be checked during attribution.
+
+
+## Issue #745 local Firefox profile analysis
+
+Keep the Firefox `.profile.json`, `.memory.json`, and `.isolation.json` together
+in their existing local capture directory. The profile is large and contains more
+than the evidence needed for a compact report; **do not upload or commit the raw
+profile or raw about:memory report**.
+
+Run from `frontend/`:
+
+```sh
+npm run perf:issue-745:analyze -- \
+  --input "$HOME/w/issue-745-memory/firefox-bidi"
+```
+
+The analyzer writes two new files under `<input>/analysis/`:
+
+- `issue-745-firefox-analysis.json`: structured evidence, source artifact sizes
+  and SHA-256 hashes, capture admission, allocation summaries and memory deltas.
+- `issue-745-firefox-analysis.md`: readable tables and interpretation constraints.
+
+The output directory must be new (the analyzer refuses to overwrite an existing
+report). Use `--out <directory>` to choose another output directory and
+`--top <count>` to change the number of ranked classes/stacks (1–100).
+
+Admission requires one exact, matching capture trio. The isolation audit must
+attest a completed scenario, stubbed API requests, no refused external reads,
+the app HMR WebSocket only, no real backend traffic, the Firefox profile, and
+the connected same-process loopback WebDriver BiDi memory reporter. Sidecar paths
+and byte lengths must agree with the discovered local files. The analyzer records
+all three inputs' SHA-256 hashes but does not embed their contents.
+
+Allocation weights use a typed scope. The preferred scope is the full Gecko
+`scenario:tree-expand-collapse:start/end` User Timing envelope, admitted only
+when exactly one start and one end mark occur on one clock-aligned source
+thread. If that envelope is missing or ambiguous, the analyzer may instead
+admit a measured-windows-only scope, but only when every expected
+`sample-N:start/end` window is independently admitted, non-overlapping,
+clock-aligned, sourced from one thread, and the window count matches
+`scenarioSummary.repetitionCount` in the isolation audit.
+
+In measured-windows-only mode, allocation classes, types, stacks, nursery
+classification, and totals cover only those measured repetitions. Full-scenario
+totals and before/after/setup/warmup/teardown remainders are explicitly
+unavailable (JSON `null`), not zero and not inferred. The report labels the
+selected scope. An incomplete or malformed measured-window set still rejects
+allocation analysis. A malformed allocation record, unknown process clock,
+or absent JS allocation data is never silently treated as zero.
+
+The allocation weights are Gecko's statistical byte weights, not an exact count
+of every byte allocated. The records do not contain object frees or object
+identities; they cannot establish per-object survival or a leak. The nursery
+field describes the allocation-time nursery classification, not whether an
+object survived collection.
+
+The memory report is reduced to the `explicit` → `window-objects` →
+`top(app origin)` subtree. It reports baseline/post-scenario bytes and deltas
+after the capture driver's global heap-minimization operation. The raw report
+text, including unrelated page URLs, is deliberately excluded. A positive
+retained-byte delta is an observation after that minimization procedure, not
+proof of a leak. Allocation sample weights and retained bytes are different
+measurement surfaces and must not be subtracted from each other.
+
+GC category samples, marker counts, and matched interval spans are retained as
+separate evidence. Per-window sums of individual GC/CC marker intervals are not
+a wall-time union; overlapping marker families must not be added as unique
+blocked time.
