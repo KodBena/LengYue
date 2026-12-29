@@ -31,11 +31,10 @@ import type { GameNode, NodeId, BoardId, RootedGameTree } from '../../types';
 
 /**
  * ─── Branded-type signature discipline (Commit 2-extension) ──────────────────
- * The previous prop and emit signatures used loose `string` and
- * `Record<string, GameNode>` for what are always branded values from the
- * store. The branded forms (NodeId, BoardId, Record<NodeId, GameNode>)
- * match the actual upstream types and propagate compile-time honesty
- * through to the consumer (App.vue).
+ * The tree input is a validated `RootedGameTree`, preserving the owning
+ * BoardState's root identity and canonical node table as one branded value.
+ * The separate BoardId and NodeId contracts remain branded at their
+ * respective component and event boundaries.
  *
  * Caller side: App.vue passes a validated `RootedGameTree` projection
  * of the active BoardState. Its root identity and canonical node table

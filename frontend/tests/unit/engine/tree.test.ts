@@ -9,6 +9,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { createRootedGameTree } from '../../../src/types';
+import { createInitialBoard } from '../../../src/store/board-factory';
 import type { GameNode, NodeId, RootedGameTree } from '../../../src/types';
 import { computeLayout, filterToExpandedSubtree } from '../../../src/engine/tree';
 
@@ -42,7 +43,10 @@ function rootedTree(
   nodes: Record<NodeId, GameNode>,
   rootId: NodeId = nodeId('root'),
 ): RootedGameTree {
-  return createRootedGameTree(rootId, nodes);
+  const board = createInitialBoard();
+  board.rootNodeId = rootId;
+  board.nodes = nodes;
+  return createRootedGameTree(board);
 }
 
 function expectNoCellCollisions(positions: ReadonlyMap<NodeId, { gx: number; gy: number }>): void {
@@ -65,6 +69,7 @@ describe('filterToExpandedSubtree', () => {
 
     const visible = filterToExpandedSubtree(rootedTree(nodes), () => true);
 
+    expect(visible.rootNodeId).toBe(nodeId('root'));
     expect(visible.nodes[nodeId('root')]).toBe(nodes[nodeId('root')]);
     expect(visible.nodes[nodeId('root')].children).toBe(nodes[nodeId('root')].children);
     expect(visible.nodes[nodeId('main')]).toBe(nodes[nodeId('main')]);

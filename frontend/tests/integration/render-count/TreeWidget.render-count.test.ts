@@ -9,7 +9,7 @@
  * TreeWidget: the active-node ring is set imperatively (`activeRingEl`
  * ref + `watch(activeRingPos, …)`), and the template `<circle>` carries
  * no nav-reactive binding. So the render function reads tree *structure*
- * (`props.nodes`, the layout, the expansion set) but NOT the move cursor
+ * (`props.tree.nodes`, the layout, the expansion set) but NOT the move cursor
  * — and a navigation step *within already-visible territory* must
  * therefore re-run the render function ZERO times.
  *
