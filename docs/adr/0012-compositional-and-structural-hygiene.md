@@ -1418,6 +1418,23 @@ gates hydration's merge (or an ETag/412 conditional-PUT loop) plus retry-with-ba
 — so a failed effect remains a live, typed obligation until discharged, never a
 banner racing the user's next reload.
 
+### Amendment — 2026-12-29: P8 requires purpose-branded monotonic timestamps
+
+**Rule (checkable).** Functional-control timestamps (deadlines, scheduling, RTT,
+animation) and diagnostic/measurement timestamps are distinct semantic types,
+even when both come from the same host monotonic clock. Acquire each only through
+a purpose-named boundary returning its nominal brand (`MonotonicInstant` or
+`DiagnosticTimestamp`); an unbranded `number` cannot satisfy either, and
+neither brand can satisfy the other. Consumers do not read the host clock
+directly. Functional acquisition is required and fail-loud; diagnostic
+acquisition is best-effort, non-fatal, and never governs application control
+flow.
+
+**Self-application (P8 enforcement).** In the frontend, ESLint rejects direct
+`performance.now()` reads outside the single functional facade;
+`tryUserTimingNow()` is the diagnostic acquisition boundary.
+
+
 ## License
 
 Public Domain (The Unlicense).

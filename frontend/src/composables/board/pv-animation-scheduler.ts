@@ -2,13 +2,19 @@
  * src/composables/board/pv-animation-scheduler.ts
  *
  * Owns pending PV-animation deadlines. Pausing captures each action's
- * remaining wall-clock delay; resuming schedules those same actions from
- * their saved remainders rather than restarting the animation timeline.
+ * remaining monotonic-clock delay; resuming schedules those same actions
+ * from their saved remainders rather than restarting the animation timeline.
  * The window-mode planner also lives here, beside the timer mechanism.
  *
  * License: Public Domain (The Unlicense)
  */
-import { NEXT_TICK_DEFER_MS } from '../../lib/timing';
+import {
+  NEXT_TICK_DEFER_MS,
+  monotonicNow,
+  monotonicDeadlineAfter,
+  monotonicElapsedMilliseconds,
+  type MonotonicInstant,
+} from '../../lib/timing';
 
 export type PvAnimationPhase = 'initial-frame' | 'timeline';
 
@@ -35,7 +41,7 @@ export interface PvWindowSchedule {
 
 interface PendingPvAction {
   readonly handle: ReturnType<typeof setTimeout>;
-  readonly dueAt: number;
+  readonly dueAt: MonotonicInstant;
   readonly phase: PvAnimationPhase;
   readonly action: () => void;
 }
@@ -50,7 +56,7 @@ export function createPvAnimationScheduler(): PvAnimationScheduler {
     phase: PvAnimationPhase = 'timeline',
   ): void {
     if (disposed) return;
-    const dueAt = performance.now() + delayMs;
+    const dueAt = monotonicDeadlineAfter(monotonicNow(), delayMs);
     let task!: PendingPvAction;
     const handle = setTimeout(() => {
       pending.delete(task);
@@ -68,9 +74,9 @@ export function createPvAnimationScheduler(): PvAnimationScheduler {
 
   function pause(): PausedPvAction[] {
     if (disposed) return [];
-    const now = performance.now();
+    const now = monotonicNow();
     const paused = [...pending].map(task => ({
-      remainingMs: Math.max(0, task.dueAt - now),
+      remainingMs: Math.max(0, monotonicElapsedMilliseconds(now, task.dueAt)),
       phase: task.phase,
       action: task.action,
     }));

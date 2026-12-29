@@ -22,12 +22,13 @@
  *     unmount automatically.
  *
  * INDEPENDENT TIMERS BY DESIGN: each consumer gets its own throttle instance,
- * so their fires stay phase-offset and the redraw load stays distributed. A
- * single shared timer/clock would phase-align every projection into one
+ * so its timeout schedule remains phase-offset and the redraw load stays
+ * distributed. Sharing a timer would phase-align every projection into one
  * synchronised burst per window — the cross-component analogue of an
  * O(N)-burst — which is the opposite of what coalescing is for. The shared
- * thing here is the mechanism (and, via lib/timing.ts, the default cadence),
- * not the clock.
+ * monotonic clock source supplies instants; it does not couple timer schedules.
+ * The shared thing here is the mechanism and, via lib/timing.ts, the cadence,
+ * not the timer instance.
  *
  * Domain band (ADR-0003): truly agnostic. A throttle over a reactive value;
  * no game-tree or Go vocabulary.
@@ -36,6 +37,7 @@
  */
 
 import { ref, watch, onUnmounted, type Ref } from 'vue';
+import { monotonicNow, monotonicElapsedMilliseconds } from '../lib/timing';
 
 export interface TrailingThrottle {
   /**
@@ -56,14 +58,14 @@ export interface TrailingThrottle {
  */
 export function createTrailingThrottle(fn: () => void, intervalMs: number): TrailingThrottle {
   let pendingTimer: number | null = null;
-  let lastRunAt = performance.now();
+  let lastRunAt = monotonicNow();
   return {
     schedule(): void {
       if (pendingTimer !== null) return;
-      const wait = Math.max(0, intervalMs - (performance.now() - lastRunAt));
+      const wait = Math.max(0, intervalMs - monotonicElapsedMilliseconds(lastRunAt, monotonicNow()));
       pendingTimer = window.setTimeout(() => {
         pendingTimer = null;
-        lastRunAt = performance.now();
+        lastRunAt = monotonicNow();
         fn();
       }, wait);
     },

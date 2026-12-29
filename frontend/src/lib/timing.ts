@@ -1,11 +1,16 @@
 /**
  * src/lib/timing.ts
  *
- * Central catalog of the application's timing constants — every
- * authored time-based literal (debounce/throttle windows, timeouts,
- * display durations, interaction delays, polling cadences, render
- * retries, and the engine wire-protocol floor), co-located on one
- * auditable surface.
+ * Central application-timing surface: the named timing-constant catalog
+ * plus the purpose-branded functional monotonic clock contract. Functional
+ * deadlines use MonotonicInstant / monotonicNow(); optional diagnostic
+ * timestamps use the distinct DiagnosticTimestamp brand minted by the
+ * User Timing boundary. Both brands share one host monotonic time origin.
+ *
+ * The catalog covers every authored time-based literal (debounce/throttle
+ * windows, timeouts, display durations, interaction delays, polling
+ * cadences, render retries, and the engine wire-protocol floor), co-located
+ * on one auditable surface.
  *
  * Co-location is NOT collapse. Each constant is its own named export
  * with its own value; tuning one does not move another. The only
@@ -48,6 +53,70 @@
  *
  * License: Public Domain (The Unlicense)
  */
+
+/**
+ * Functional and diagnostic timestamps share the browser's monotonic clock
+ * origin, but they serve different purposes and are not interchangeable.
+ * Application deadlines use MonotonicInstant from the required,
+ * fail-loud monotonicNow() boundary. Diagnostic timestamps are minted only
+ * by utils/user-timing.ts::tryUserTimingNow(), whose read is optional and
+ * failure-isolated so observability cannot enter application control flow.
+ */
+declare const monotonicInstantBrand: unique symbol;
+declare const diagnosticTimestampBrand: unique symbol;
+
+export type MonotonicInstant = number & {
+  readonly [monotonicInstantBrand]: true;
+};
+
+export type DiagnosticTimestamp = number & {
+  readonly [diagnosticTimestampBrand]: true;
+};
+
+/**
+ * The zero instant of performance.now()'s relative monotonic time origin.
+ * Use this only when preserving an explicit origin baseline; observed clock
+ * readings must come from monotonicNow().
+ */
+// This is a genuine instant in the monotonic domain, not an absence sentinel.
+export const MONOTONIC_TIME_ORIGIN: MonotonicInstant = 0 as MonotonicInstant;
+
+/** Read the required host monotonic clock for functional application timing. */
+export function monotonicNow(): MonotonicInstant {
+  // Unlike the diagnostic clock boundary, this is required for application
+  // behavior: host failures propagate unchanged and the native reading is
+  // returned without fallback, coercion, or precision loss.
+  // eslint-disable-next-line no-restricted-properties -- sole required functional monotonic clock acquisition boundary.
+  return performance.now() as MonotonicInstant;
+}
+
+/** Add a delay to an existing instant without erasing its clock provenance. */
+export function monotonicDeadlineAfter(
+  instant: MonotonicInstant,
+  delayMs: number,
+): MonotonicInstant {
+  // Arithmetic on a monotonic instant remains in the same time-origin domain.
+  return (instant + delayMs) as MonotonicInstant;
+}
+
+/** Return the signed millisecond distance from one monotonic instant to another. */
+export function monotonicElapsedMilliseconds(
+  from: MonotonicInstant,
+  to: MonotonicInstant,
+): number {
+  return to - from;
+}
+
+// Compile-time invariants: raw numbers and the two purpose brands must remain
+// mutually non-assignable. vue-tsc -b checks these aliases with the app source.
+type IsAssignable<From, To> = [From] extends [To] ? true : false;
+type AssertFalse<T extends false> = T;
+export type ClockPurposeSeparationAssertions = readonly [
+  AssertFalse<IsAssignable<number, MonotonicInstant>>,
+  AssertFalse<IsAssignable<number, DiagnosticTimestamp>>,
+  AssertFalse<IsAssignable<MonotonicInstant, DiagnosticTimestamp>>,
+  AssertFalse<IsAssignable<DiagnosticTimestamp, MonotonicInstant>>,
+];
 
 // ═══════════════════════════════════════════════════════════════════
 // §1 — Reactivity-coalescing windows  [band-1]

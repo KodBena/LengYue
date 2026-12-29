@@ -15,6 +15,8 @@
  * License: Public Domain (The Unlicense)
  */
 
+import type { DiagnosticTimestamp } from '../lib/timing';
+
 export type UserTimingResult =
   | { readonly kind: 'recorded' }
   | { readonly kind: 'unavailable' }
@@ -30,7 +32,7 @@ export type UserTimingMeasureRequest =
   | {
       readonly kind: 'since-start-time';
       readonly name: string;
-      readonly startTime: number;
+      readonly startTime: DiagnosticTimestamp;
     };
 
 type UserTimingMethodName = 'mark' | 'measure' | 'now';
@@ -110,13 +112,15 @@ export function tryUserTimingMeasure(request: UserTimingMeasureRequest): UserTim
 
 // PERF-INSTRUMENTATION: optional monotonic-clock boundary for measured paths; unavailable/failed clocks remain non-fatal.
 /** Read the host's monotonic clock for an optional measurement; undefined means unavailable/failed. */
-export function tryUserTimingNow(): number | undefined {
+export function tryUserTimingNow(): DiagnosticTimestamp | undefined {
   const access = resolveUserTimingMethod('now');
   if (access.kind !== 'available') return undefined;
 
   try {
     const value = access.invoke();
-    return typeof value === 'number' && Number.isFinite(value) ? value : undefined;
+    if (typeof value !== 'number' || !Number.isFinite(value)) return undefined;
+    // The finite-value check proves the host result before this diagnostic-only mint.
+    return value as DiagnosticTimestamp;
   } catch {
     return undefined;
   }
