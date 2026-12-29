@@ -237,10 +237,8 @@ export class RootedGameTreeContractError extends Error {
  * The returned value retains the canonical node-table reference; it does not
  * copy the graph or become a second owner of its state.
  */
-export function createRootedGameTree(
-  rootNodeId: NodeId,
-  nodes: GameNodeMap,
-): RootedGameTree {
+export function createRootedGameTree(board: BoardState): RootedGameTree {
+  const { rootNodeId, nodes } = board;
   const root = nodes[rootNodeId];
   if (!root) {
     throw new RootedGameTreeContractError(

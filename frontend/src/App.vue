@@ -268,7 +268,7 @@ const activeBoardId = computed<BoardId | null>(() => activeBoard.value?.id ?? nu
 const activeBoardTree = computed<RootedGameTree>(() => {
   const board = activeBoard.value;
   if (!board) throw new Error('Cannot construct the active tree without an active board.');
-  return createRootedGameTree(board.rootNodeId, board.nodes);
+  return createRootedGameTree(board);
 });
 // Batch card-minting selection (commissioner-designed, ledger rows
 // 926/957/1008) — reads the module-scope registry both `TreeWidget`'s
