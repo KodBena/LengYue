@@ -16,8 +16,8 @@
  * this step instead drives `wizard.importStaging`
  * (`useWizardImportStaging.ts`), a distinct composable owned by
  * `useSetupWizard.ts` for the wizard session's lifetime, whose
- * `pickFiles`/`pickDirectory`/`dropItems` PARSE files into an
- * in-memory `StagedImportFile[]` plan and touch neither the store nor
+ * `pickFiles`/`pickDirectory`/`dropItems` capture native File handles
+ * into a handle-only `StagedImportFile[]` plan and touch neither the store nor
  * `libraryService`. The plan only ever reaches the backend via
  * `useSetupWizard.ts`'s `finish()` (the last step's Next/Finish
  * button) — dismissing the wizard via backdrop/×/Escape calls
@@ -25,8 +25,8 @@
  * externally-visible effect unless the whole wizard is genuinely
  * finished. See that composable's header for the full rationale.
  *
- * This is therefore its own self-contained staging UI (idle / reading
- * / staged / errored), not `LibraryImportPanel.vue` reused: that
+ * This is therefore its own self-contained staging UI (idle / staged
+ * / errored), not `LibraryImportPanel.vue` reused: that
  * component's states/copy ("Imported N new games") describe a
  * completed upload, which would misrepresent a merely-staged plan —
  * exactly the kind of factually-wrong recap the commission called
@@ -44,7 +44,7 @@ const props = defineProps<{
 
 const wizardProseMaxWidthCss = computed(() => `${WIZARD_PROSE_MEASURE_CH}ch`);
 
-const stagedCount = computed(() => props.staging.plan.value.length);
+const stagingView = computed(() => props.staging.view.value);
 
 function onDrop(ev: DragEvent): void {
   ev.preventDefault();
@@ -79,10 +79,6 @@ function onDragOver(ev: DragEvent): void {
         </div>
       </div>
 
-      <p v-if="staging.phase.value === 'reading'" class="reading-status">
-        {{ $t('wizard.sgfImport.reading') }}
-      </p>
-
       <div v-if="staging.phase.value === 'errored'" class="error-row">
         <p class="err" role="alert">{{ $t('wizard.sgfImport.error', { message: staging.errorMessage.value ?? '' }) }}</p>
         <button class="import-btn" type="button" @click="staging.clear">
@@ -90,13 +86,19 @@ function onDragOver(ev: DragEvent): void {
         </button>
       </div>
 
-      <div v-if="stagedCount > 0" class="staged-summary">
-        <p class="staged-count">{{ $t('wizard.sgfImport.staged', stagedCount) }}</p>
+      <div v-if="stagingView.totalFiles > 0" class="staged-summary">
+        <p class="staged-count">{{ $t('wizard.sgfImport.staged', stagingView.totalFiles) }}</p>
         <ul class="staged-list">
-          <li v-for="f in staging.plan.value" :key="f.fileName + f.input.sourcePath" class="staged-item">
-            {{ f.fileName }}
+          <li v-for="(fileName, index) in stagingView.previewFileNames" :key="index" class="staged-item">
+            {{ fileName }}
           </li>
         </ul>
+        <p v-if="stagingView.omittedPreviewCount > 0" class="staged-item-more">
+          {{ $t('wizard.sgfImport.more', { count: stagingView.omittedPreviewCount }) }}
+        </p>
+        <p v-if="stagingView.oversizedFileCount > 0" class="staged-warning" role="status">
+          {{ $t('wizard.sgfImport.oversized', { count: stagingView.oversizedFileCount }) }}
+        </p>
         <button class="import-btn" type="button" @click="staging.clear">
           {{ $t('wizard.sgfImport.clear') }}
         </button>
@@ -150,7 +152,6 @@ function onDragOver(ev: DragEvent): void {
   border-color: var(--accent-primary);
 }
 
-.reading-status { color: var(--text-0); font-size: var(--text-body); margin: 0; }
 .error-row { display: flex; flex-direction: column; gap: var(--space-tight); align-items: flex-start; }
 .err { color: var(--state-error); font-weight: bold; margin: 0; }
 
@@ -170,5 +171,10 @@ function onDragOver(ev: DragEvent): void {
   color: var(--text-0);
   font-size: var(--text-tiny);
   font-family: var(--font-mono);
+}
+.staged-item-more, .staged-warning {
+  color: var(--text-0);
+  font-size: var(--text-tiny);
+  margin: 0;
 }
 </style>

@@ -75,7 +75,7 @@ const currentStepComponent = computed(() => STEP_COMPONENTS[wizard.stepId.value]
       :is="currentStepComponent"
       v-bind="
         wizard.stepId.value === 'finish'
-          ? { visitedSteps: wizard.visitedSteps.value, stagedImportCount: wizard.importStaging.plan.value.length }
+          ? { visitedSteps: wizard.visitedSteps.value, stagedImportCount: wizard.importStaging.view.value.totalFiles }
           : wizard.stepId.value === 'sgfImport'
             ? { staging: wizard.importStaging }
             : {}
