@@ -41,7 +41,7 @@ describe('createRootedGameTree', () => {
 
   it('refuses a table entry whose node identity does not match the owner root key', () => {
     const board = createInitialBoard();
-    board.nodes[board.rootNodeId] = node(nodeId('other'));
+    board.nodes[board.rootNodeId].id = nodeId('other');
 
     expect(() => createRootedGameTree(board)).toThrowError(
       expect.objectContaining({ name: 'RootedGameTreeContractError', code: 'root-id-mismatch' }),

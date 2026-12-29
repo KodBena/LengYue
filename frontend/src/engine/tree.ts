@@ -1,6 +1,8 @@
 /**
  * src/engine/tree.ts
  * Grid-based tree layout logic and tree graph transformations.
+ *
+ * License: Public Domain (The Unlicense)
  */
 
 import { deriveRootedGameTree, RootedGameTreeContractError } from '../types/game';
@@ -20,7 +22,7 @@ export interface NodePosition {
 
 // Branded-type signature discipline (Commit 5a-extension): the positions
 // Map's key type was `string`, which forced the consumer (TreeWidget) into
-// type errors when indexing `props.nodes` (Record<NodeId, GameNode>) with
+// type errors when indexing `props.tree.nodes` (GameNodeMap) with
 // the Map's keys. Tightening the key type to NodeId here propagates honesty
 // to the consumer with no consumer-side change required.
 export interface LayoutResult {
