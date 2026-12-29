@@ -22,7 +22,7 @@
  * Usage:
  *   node scripts/perf-capture.mjs <scenario> [--url U] [--out DIR]
  *        [--visits N] [--model SUBSTR] [--proxy-url WS] [--adapt] [--sgf FILE]
- *        [--popover-target queue|sliders] [--headed] [--connect CDP_URL]
+ *        [--popover-target queue|sliders] [--headed] [--connect CDP_URL] [--persist]
  *        [--wait-engine-ms N]
  *
  * Faithfulness modes (rendering path):
@@ -32,10 +32,13 @@
  *               observable on the desktop, isolated storage.
  *   --connect http://localhost:9222
  *               attach to a Chromium YOU launched
- *               (`chromium --remote-debugging-port=9222`) — your real
- *               desktop session; most faithful, observable live. We open a
- *               throwaway tab, run the scenario, and only disconnect (never
- *               close your browser).
+ *               (`chromium --remote-debugging-port=9222`). The capture uses a
+ *               fresh BrowserContext; existing tabs, cookies, and storage are
+ *               not reused. Only the CDP connection is disconnected.
+ *
+ * Workspace writes through /documents/** are blocked by default in the
+ * capture context. --persist explicitly allows them. Other API reads and the
+ * configured engine connection remain live; this is not a closed API sandbox.
  *
  * Examples:
  *   node scripts/perf-capture.mjs nav-only
@@ -48,12 +51,13 @@ import { chromium } from 'playwright-core';
 import { mkdir, writeFile, readFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
+import { createOwnedBenchmarkBrowserSession } from './perf-browser-session.ts';
 
 // ── arg parsing (minimal; fail loud on the obvious mistakes) ──────────────────
 const argv = process.argv.slice(2);
 const scenario = argv[0];
 if (!scenario || scenario.startsWith('--')) {
-  console.error('usage: node scripts/perf-capture.mjs <scenario> [--url U] [--out DIR] [--visits N] [--model SUBSTR] [--proxy-url WS] [--adapt] [--sgf FILE] [--popover-target T] [--headed] [--connect CDP_URL] [--wait-engine-ms N]');
+  console.error('usage: node scripts/perf-capture.mjs <scenario> [--url U] [--out DIR] [--visits N] [--model SUBSTR] [--proxy-url WS] [--adapt] [--sgf FILE] [--popover-target T] [--headed] [--connect CDP_URL] [--persist] [--wait-engine-ms N]');
   process.exit(2);
 }
 function flag(name, fallback) {
@@ -68,6 +72,7 @@ const headed = argv.includes('--headed');
 // in a real desktop/X11 session — the faithful "what the user observes"
 // rendering path (real compositor + vsync + paint), vs the headless default.
 const connectUrl = flag('connect', undefined);
+const persist = argv.includes('--persist');
 // The analysis scenarios connect the engine themselves (ctx.connectEngine);
 // this optional pre-wait is only for scenarios that assume an already-connected
 // engine. Default 0 (off).
@@ -116,19 +121,22 @@ const outPath = join(outDir, `${scenario}-${stamp}.json`);
 
 console.log(`[perf-capture] scenario=${scenario} url=${url} out=${outPath} ${connectUrl ? `connect=${connectUrl}` : `headed=${headed}`}`);
 
-// Two modes: attach to a user-launched Chromium (faithful X11 session, real
-// paint), or launch our own (headless default, or --headed). connectOverCDP's
-// browser.close() only disconnects — it never kills the user's Chromium.
-const ownsBrowser = !connectUrl;
+// Attach to a user-launched Chromium or launch an owned one. In either mode,
+// the benchmark acquires a fresh context and never selects an ambient context.
 const browser = connectUrl
   ? await chromium.connectOverCDP(connectUrl)
   : await chromium.launch({ executablePath: '/usr/bin/chromium', headless: !headed });
 
+let benchmarkSession = null;
 let page = null;
 try {
-  const context = connectUrl
-    ? (browser.contexts()[0] ?? await browser.newContext())
-    : await browser.newContext();
+  benchmarkSession = await createOwnedBenchmarkBrowserSession(browser, {
+    workspaceWrites: persist ? 'allowed' : 'blocked',
+  });
+  const context = benchmarkSession.context;
+  if (!persist) {
+    console.log('[perf-capture] workspace-document writes blocked (--persist to allow)');
+  }
   page = await context.newPage();
   page.on('console', (m) => console.log(`  [page:${m.type()}] ${m.text()}`));
   page.on('pageerror', (e) => console.error(`  [page:error] ${e.message}`));
@@ -209,10 +217,11 @@ try {
   } catch (err) {
     console.warn(`[perf-capture] disconnect on teardown failed: ${err?.message ?? err}`);
   }
-  // In connect mode, close only the tab we opened; browser.close() then just
-  // disconnects the CDP session, leaving the user's Chromium running.
-  if (!ownsBrowser && page) {
-    try { await page.close(); } catch { /* tab already gone */ }
+  // Close the exact fresh context acquired above before disconnecting CDP.
+  // browser.close() only disconnects in connect mode; the user's browser stays up.
+  try {
+    await benchmarkSession?.close();
+  } finally {
+    await browser.close();
   }
-  await browser.close();
 }
