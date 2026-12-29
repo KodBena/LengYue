@@ -63,12 +63,18 @@ import { mkdir, writeFile, readFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { decodeChromiumBrowserIdentity } from '../tools/issue-734-attribution/browserProvenance.ts';
 import { currentCaptureHostIdentity } from './perf-capture-host.mjs';
+import {
+  ISSUE_745_V8_SAMPLING_INTERVAL_BYTES,
+  ISSUE_745_V8_STACK_DEPTH,
+  startChromiumMemoryCapture,
+  stopChromiumMemoryCapture,
+} from './issue-745-memory-profile.ts';
 
 // ── arg parsing (minimal; fail loud on the obvious mistakes) ──────────────────
 const argv = process.argv.slice(2);
 const scenario = argv[0];
 if (!scenario || scenario.startsWith('--')) {
-  console.error('usage: node scripts/perf-capture.mjs <scenario> [--url U] [--out DIR] [--visits N] [--model SUBSTR] [--proxy-url WS] [--adapt] [--sgf FILE] [--popover-target T] [--api-origin URL] [--headed] [--connect CDP_URL] [--executable PATH] [--wait-engine-ms N]');
+  console.error('usage: node scripts/perf-capture.mjs <scenario> [--url U] [--out DIR] [--visits N] [--model SUBSTR] [--proxy-url WS] [--adapt] [--sgf FILE] [--popover-target T] [--api-origin URL] [--headed] [--connect CDP_URL] [--executable PATH] [--wait-engine-ms N] [--memory-profile]');
   process.exit(2);
 }
 function flag(name, fallback) {
@@ -110,6 +116,10 @@ const issue734ScenarioName = scenario === 'keyboard-autorepeat'
     ? 'tree-expand-collapse'
     : null;
 const issue734Scenario = issue734ScenarioName !== null;
+const memoryProfileEnabled = argv.includes('--memory-profile');
+if (memoryProfileEnabled && scenario !== 'tree-expand-collapse') {
+  throw new TypeError('--memory-profile is restricted to the tree-expand-collapse workload.');
+}
 // The analysis scenarios connect the engine themselves (ctx.connectEngine);
 // this optional pre-wait is only for scenarios that assume an already-connected
 // engine. Default 0 (off).
@@ -164,6 +174,9 @@ const TRACE_CATEGORIES = [
 
 const stamp = new Date().toISOString().replace(/[:.]/g, '-');
 const outPath = join(outDir, `${scenario}-${stamp}.json`);
+const memoryProfilePath = memoryProfileEnabled
+  ? outPath.replace(/\.json$/u, '.memory.json')
+  : null;
 
 console.log(`[perf-capture] scenario=${scenario} url=${url} out=${outPath} ${connectUrl ? `connect=${connectUrl}` : `headed=${headed}`}`);
 
@@ -189,6 +202,59 @@ let x11DisplayAttestation = null;
 let pagePresentation = null;
 let captureStage = 'capture-setup';
 let page = null;
+let client = null;
+let memoryCaptureStarted = null;
+let memoryCaptureResult = null;
+let memoryProfileWritten = false;
+let memoryProfileBytes = 0;
+
+async function writeIssue745MemoryArtifact() {
+  if (!memoryProfileEnabled || memoryProfileWritten) return;
+  if (memoryCaptureResult === null || memoryProfilePath === null) {
+    throw new Error('Issue #745 memory sampling completed without a profile result.');
+  }
+  const artifact = {
+    schemaVersion: 1,
+    benchmark: 'issue-745-allocation-retention',
+    browser: 'chromium',
+    scenario: 'tree-expand-collapse',
+    scope: {
+      kind: 'scenario-run',
+      includes: 'fixture setup, warmups, measured repetitions, and scenario teardown',
+      excludes: 'browser startup, SPA bootstrap, baseline GC, and post-run GC',
+    },
+    allocation: {
+      kind: 'v8-sampled-allocation-estimate',
+      unit: 'estimated sampled bytes',
+      samplingIntervalBytes: ISSUE_745_V8_SAMPLING_INTERVAL_BYTES,
+      stackDepth: ISSUE_745_V8_STACK_DEPTH,
+      includesObjectsCollectedByMajorGC: true,
+      includesObjectsCollectedByMinorGC: true,
+      sampleOrdinalsAreNotWallClockTimestamps: true,
+      summary: memoryCaptureResult.allocationSummary,
+      profile: memoryCaptureResult.allocationProfile,
+    },
+    retainedHeap: {
+      kind: 'v8-isolate-used-heap-after-forced-gc',
+      unit: 'bytes',
+      baseline: memoryCaptureResult.baselineHeap,
+      postScenario: memoryCaptureResult.postGcHeap,
+      deltaBytes: memoryCaptureResult.postGcHeapDeltaBytes,
+      interpretation: 'Aggregate V8 heap usage after forced collection; not object counts or a source-attributed retained-object profile.',
+    },
+    profilerWindow: {
+      startedAt: memoryCaptureResult.startedAt,
+      stoppedAt: memoryCaptureResult.stoppedAt,
+    },
+  };
+  const serialized = JSON.stringify(artifact, null, 2) + '\n';
+  await mkdir(outDir, { recursive: true });
+  await writeFile(memoryProfilePath, serialized, 'utf8');
+  memoryProfileBytes = Buffer.byteLength(serialized);
+  memoryProfileWritten = memoryProfileBytes > 0;
+  if (!memoryProfileWritten) throw new Error('Issue #745 memory sidecar was empty after writing.');
+  console.log(`[perf:#745] wrote memory evidence → ${memoryProfilePath} (${memoryProfileBytes} bytes)`);
+}
 
 async function writeIssue734IsolationAudit() {
   if (!issue734Scenario || issue734AuditWritten) return;
@@ -202,7 +268,8 @@ async function writeIssue734IsolationAudit() {
     issue734ScenarioFailure === null &&
     issue734IsolationFailure === null &&
     issue734CaptureFailure === null &&
-    issue734ScenarioSummary !== null;
+    issue734ScenarioSummary !== null &&
+    (!memoryProfileEnabled || memoryProfileWritten);
   await mkdir(outDir, { recursive: true });
   await writeFile(auditPath, JSON.stringify({
     schemaVersion: 6,
@@ -231,6 +298,12 @@ async function writeIssue734IsolationAudit() {
       exists: issue734TraceWritten,
       bytes: issue734TraceBytes,
       categories: TRACE_CATEGORIES.split(','),
+    },
+    memoryProfile: {
+      enabled: memoryProfileEnabled,
+      path: memoryProfilePath,
+      written: memoryProfileWritten,
+      bytes: memoryProfileBytes,
     },
     scenarioCompleted: issue734ScenarioCompleted,
     scenarioSummaryAvailable: issue734ScenarioSummary !== null,
@@ -352,12 +425,15 @@ try {
     console.log(`[perf-capture] engine connected: ${connected}`);
   }
 
-  const client = await context.newCDPSession(page);
+  client = await context.newCDPSession(page);
   console.log('[perf-capture] starting trace…');
   await client.send('Tracing.start', {
     transferMode: 'ReturnAsStream',
     categories: TRACE_CATEGORIES,
   });
+  if (memoryProfileEnabled) {
+    memoryCaptureStarted = await startChromiumMemoryCapture(client);
+  }
 
   console.log('[perf-capture] running scenario…');
   captureStage = 'scenario';
@@ -366,6 +442,11 @@ try {
       ({ name, c }) => window.__perfScenario.run(name, c),
       { name: scenario, c: cfg },
     );
+    if (memoryProfileEnabled && memoryCaptureStarted !== null && client !== null) {
+      memoryCaptureResult = await stopChromiumMemoryCapture(client, memoryCaptureStarted);
+      memoryCaptureStarted = null;
+      await writeIssue745MemoryArtifact();
+    }
     if (issue734Scenario) {
       issue734ScenarioCompleted = true;
       const summaryMarkName = issue734ScenarioName === 'keyboard-autorepeat'
@@ -451,6 +532,20 @@ try {
   }
   throw error;
 } finally {
+  if (memoryProfileEnabled && memoryCaptureStarted !== null && client !== null) {
+    try {
+      memoryCaptureResult = await stopChromiumMemoryCapture(client, memoryCaptureStarted);
+      memoryCaptureStarted = null;
+      await writeIssue745MemoryArtifact();
+    } catch (error) {
+      issue734CaptureFailure ??= createIssue734Failure(
+        'tree-expand-collapse',
+        'capture-finalization',
+        'Issue #745 memory profiler finalization failed: ' + errorToMessage(error),
+        error instanceof Error ? error.name : 'NonErrorThrown',
+      );
+    }
+  }
   // Terminate any in-flight query before tearing down: disconnect implicitly
   // terminates every query on the WS, so a heavy range analysis (e.g. 1000
   // visits × 100 turns) is not left churning on the proxy. The scenario's

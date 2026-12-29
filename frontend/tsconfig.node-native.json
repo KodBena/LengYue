@@ -26,6 +26,8 @@
     "tools/issue-734-attribution/analysis.ts",
     "tools/issue-734-attribution/browserProvenance.ts",
     "tools/issue-734-attribution/v8-clock-diagnostic.ts",
-    "tools/issue-734-attribution/campaign-policy.ts"
+    "tools/issue-734-attribution/campaign-policy.ts",
+    "scripts/issue-745-firefox-bidi.ts",
+    "scripts/perf-firefox-profiler.ts"
   ]
 }

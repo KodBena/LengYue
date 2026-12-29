@@ -41,3 +41,78 @@ Gecko and V8 results retain their native stack/process/thread identity. User Tim
 ## Ownership
 
 This is bounded tooling for the #734/#741 evidence campaign. Do not import it from application runtime code. Retire the directory only after the external c3 artifacts and resulting attribution report are archived.
+
+## Issue #745 allocation and retained-heap probe
+
+The standalone browser capture drivers accept an opt-in `--memory-profile` flag for
+`tree-expand-collapse` only. It adds memory evidence without changing the existing
+campaign producer or normal captures.
+
+Run each browser separately against the same served SPA, with the same capture-host
+configuration and the original #734 tree workload defaults (one warmup, five measured
+repetitions, ten expand/collapse cycles per repetition):
+
+```sh
+npm run perf:capture -- tree-expand-collapse --memory-profile \
+  --warmups 1 --repetitions 5 --expansion-cycles 10 \
+  --executable /usr/bin/google-chrome \
+  --out "$HOME/w/issue-745-memory/chromium"
+
+npm run perf:capture:firefox -- tree-expand-collapse --memory-profile --headless \
+  --warmups 1 --repetitions 5 --expansion-cycles 10 \
+  --out "$HOME/w/issue-745-memory/firefox"
+```
+
+Do not run the browsers concurrently. Keep each capture's trace/profile, memory sidecar
+and isolation audit together. The sidecars are local profiler artefacts; do not commit
+them.
+
+The metrics have deliberately different contracts:
+
+- Chromium uses CDP's 32 KiB Poisson heap sampling and includes samples from objects
+  discarded by major and minor GC. Its profile has allocation stacks and weighted byte
+  estimates, but sample ordinals are not wall-clock timestamps. The separate retained
+  measurement is V8 isolate used-heap bytes after forced GC, before and after the
+  scenario.
+- Firefox enables Gecko's `default,jsallocations` feature (the existing default profile feature set plus JS-allocation markers). Its profile includes browser
+  startup through shutdown, so allocation markers must be filtered to
+  `scenario:tree-expand-collapse:start/end`. Gecko samples are timestamped and byte
+  weighted, but do not record frees or object lifetimes.
+- Firefox's baseline and post-scenario `about:memory` reports each use a fresh,
+  separate tab opened through Mozilla's **loopback WebDriver BiDi Remote Agent**.
+  The SPA workload remains owned by Playwright/Juggler in its original isolated
+  BrowserContext; BiDi owns only the privileged report tab in the **same Firefox
+  process**. This prevents the workload context's strict request-deny route from
+  blocking Firefox's internal `chrome://global/` assets while allowing the global
+  memory reporter to observe the live SPA page.
+- The opt-in `--memory-profile` mode launches Firefox with
+  `--remote-debugging-port=<loopback port>` and
+  `MOZ_REMOTE_ALLOW_SYSTEM_ACCESS=1`. The latter grants the automation client
+  unrestricted Gecko API access. The Remote Agent listener must remain bound to
+  `127.0.0.1`; do not expose its port to a network or an untrusted client.
+  Ordinary Firefox captures clear any inherited system-access setting and do not
+  start the Remote Agent.
+- Each report waits for the `#measureButton` readiness witness, completed global
+  heap minimization (three GC/CC passes plus cache flushing), and the actual live
+  report containing the benchmark app origin in its
+  `explicit/window-objects/top(app origin)` subtree and JS compartment/zone
+  children. The audit and memory sidecar record the protocol and loopback port.
+  Reports contain page URLs; treat the raw text as privacy-sensitive.
+
+Before the Firefox allocation/retention capture, verify that the two automation
+protocols coexist in the same Firefox process. From `frontend/`, run:
+
+```sh
+node scripts/perf-issue-745-firefox-bidi-smoke.mjs
+```
+
+This bounded, artifact-free probe has a 40-second overall deadline. It verifies
+that Playwright/Juggler keeps control of the isolated SPA while loopback WebDriver
+BiDi opens `about:memory` and reports the loaded SPA origin from the same Firefox
+process. It emits one JSON result and writes no benchmark artefacts. A failed
+probe is not a Firefox capture; do not run the workload capture until it passes.
+
+Do not compare the browsers' absolute retained-heap numbers as if their memory
+reporters measured the same runtime boundary. Do not equate allocation sample weights
+with exact allocated bytes, retained objects, or object lifetimes. The capture records
+the raw profile/report evidence so those distinctions can be checked during attribution.

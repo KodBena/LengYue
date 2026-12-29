@@ -125,11 +125,28 @@ describe('CDP benchmark drivers', () => {
       new URL('../../../scripts/perf-firefox-profiler.ts', import.meta.url),
       'utf8',
     );
+    const remoteAgent = await readFile(
+      new URL('../../../scripts/issue-745-firefox-bidi.ts', import.meta.url),
+      'utf8',
+    );
 
     expect(source).toContain("import { firefox } from 'playwright-core'");
     expect(source).toContain('installIssue734BrowserIsolation(context, url, apiBaseUrl)');
     expect(source).toContain('assertIssue734ApiAuditClean(audit)');
-    expect(source).toContain('createIssue734FirefoxProfilerEnvironment(process.env, profilePath)');
+    expect(source).toContain("const remoteAgentMode = remoteAgentPort === null");
+    expect(source).toContain('createFirefoxRemoteAgentArguments(remoteAgentMode)');
+    expect(source).toContain('args: [...remoteAgentArguments]');
+    expect(source).toContain('connectFirefoxPrivilegedMemoryReporter');
+    expect(source).toContain('await memoryReporter?.close()');
+    expect(source).not.toContain('captureFirefoxMemoryReport(browser');
+    const profilerEnvironmentCreatedAt = source.indexOf(
+      'createIssue734FirefoxProfilerEnvironment(',
+    );
+    const browserLaunchAt = source.indexOf('browser = await firefox.launch(launchOptions)');
+    expect(profilerEnvironmentCreatedAt).toBeGreaterThanOrEqual(0);
+    expect(profilerEnvironmentCreatedAt).toBeLessThan(browserLaunchAt);
+    expect(profilerEnvironment).toContain('createFirefoxRemoteAgentEnvironment(baseEnvironment, options)');
+    expect(remoteAgent).toContain("environment.MOZ_REMOTE_ALLOW_SYSTEM_ACCESS = '1'");
     expect(profilerEnvironment).toContain("environment.MOZ_PROFILER_STARTUP = '1'");
     expect(profilerEnvironment).toContain('environment.MOZ_PROFILER_SHUTDOWN = profilePath');
     expect(source).toContain('const profile = await stat(profilePath)');
