@@ -1,0 +1,57 @@
+{
+  "schemaVersion": 1,
+  "benchmark": "rooted-tree-expand-collapse",
+  "baselineId": "c5",
+  "capturedOn": "2026-12-28",
+  "source": {
+    "report": "https://github.com/KodBena/LengYue/blob/fix/744-v8-partial-profile-chunks/docs/notes/investigation-chrome-firefox-tree-expansion-2026-12-28.md",
+    "commit": "9ec5b07c4fbaa9bb5ead49b873c23d0378e2bda6"
+  },
+  "browserMode": "headed",
+  "viewport": { "width": 1280, "height": 720 },
+  "browserVersions": {
+    "chromium": "159.0.8154.112",
+    "firefox": "162.0.1"
+  },
+  "captureProtocol": {
+    "capturesPerBrowser": 4,
+    "order": [
+      "chromium", "firefox", "firefox", "chromium",
+      "chromium", "firefox", "firefox", "chromium"
+    ],
+    "blocks": 2,
+    "ordering": "ABBA repeated twice",
+    "workloadWindowsPerCapture": 5,
+    "reportedValues": "median of the four per-capture medians"
+  },
+  "workload": {
+    "fixtureEngineNodeCount": 9302,
+    "collapsedVisibleNodes": 302,
+    "collapsedVisibleEdges": 301,
+    "expandedVisibleNodes": 332,
+    "expandedVisibleEdges": 331,
+    "warmupRepetitions": 1,
+    "measuredRepetitions": 5,
+    "cyclesPerRepetition": 10
+  },
+  "aggregate": {
+    "chromium": {
+      "expandVueFlushMs": 23.85,
+      "expandTwoFrameMs": 12.4,
+      "collapseVueFlushMs": 22.95,
+      "collapseTwoFrameMs": 12.9
+    },
+    "firefox": {
+      "expandVueFlushMs": 25.5,
+      "expandTwoFrameMs": 13.0,
+      "collapseVueFlushMs": 24.0,
+      "collapseTwoFrameMs": 15.0
+    }
+  },
+  "limits": [
+    "The c5 evidence supports the root-discovery scan as a repeated hot-path contributor but does not isolate its per-call CPU duration.",
+    "The c5 report does not publish per-call filter or layout phase timings; no numeric before/after delta for those phases is available.",
+    "The cross-browser native profiler formats are not equivalent.",
+    "The admitted c5 report does not include a machine fingerprint, so same-host identity cannot be independently checked by this runner."
+  ]
+}
