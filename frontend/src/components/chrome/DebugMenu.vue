@@ -62,6 +62,7 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n';
 import { useEngineControls } from '../../composables/useEngineControls';
+// PERF-INSTRUMENTATION: developer profiling controls (autonav, popover stress, jank stimulus); their DEV visibility is not by itself proof of bundle exclusion.
 import { useAutoNavigatePerf } from '../../composables/useAutoNavigatePerf';
 import { useAutoPopoverPerf } from '../../composables/useAutoPopoverPerf';
 import { useJankTest } from '../../composables/perf/useJankTest';

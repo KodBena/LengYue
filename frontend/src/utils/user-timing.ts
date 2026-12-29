@@ -81,6 +81,7 @@ function invokeUserTimingMethod(
   }
 }
 
+// PERF-INSTRUMENTATION: optional User Timing mark boundary; diagnostic failure must never escape into a control path.
 /** Emit a User Timing mark when the host supports it; never throws. */
 export function tryUserTimingMark(name: string, detail?: unknown): UserTimingResult {
   return invokeUserTimingMethod(
@@ -89,6 +90,7 @@ export function tryUserTimingMark(name: string, detail?: unknown): UserTimingRes
   );
 }
 
+// PERF-INSTRUMENTATION: optional User Timing measure boundary; diagnostic failure must never escape into a control path.
 /** Emit a measure between marks or from a captured start timestamp; never throws. */
 export function tryUserTimingMeasure(request: UserTimingMeasureRequest): UserTimingResult {
   if (request.kind === 'between-marks') {
@@ -106,6 +108,7 @@ export function tryUserTimingMeasure(request: UserTimingMeasureRequest): UserTim
   );
 }
 
+// PERF-INSTRUMENTATION: optional monotonic-clock boundary for measured paths; unavailable/failed clocks remain non-fatal.
 /** Read the host's monotonic clock for an optional measurement; undefined means unavailable/failed. */
 export function tryUserTimingNow(): number | undefined {
   const access = resolveUserTimingMethod('now');

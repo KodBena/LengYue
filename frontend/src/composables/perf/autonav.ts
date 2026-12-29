@@ -32,6 +32,7 @@ import { useQueryTelemetry, type QueryKind, type InFlightQuery } from '../useQue
 import { __devForceActiveAnalysisTab } from '../analysis/useAnalysisTabs';
 import type { BoardId } from '../../types';
 import { AUTONAV_MIN_STEP_INTERVAL_MS } from '../../lib/timing';
+// PERF-INSTRUMENTATION: DEV capture autonav marks; this stimulus is invoked only by explicit profiling scenarios.
 import { tryUserTimingMark } from '../../utils/user-timing';
 
 // magic-literal: App.vue `controlTabs` id for the Analysis pane; selecting
