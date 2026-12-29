@@ -45,7 +45,7 @@ describe('shared SGF parse/load instrumentation', () => {
       'leading-setup-normalization',
       'full-graph-hydration',
     ]);
-    expect(loaded.firstGameTreeAstNodeCount).toBe(7);
+    expect(loaded.astWitness.firstGameTreeAstNodeCount).toBe(7);
     expect(witness).toMatchObject({
       firstGameTreeAstNodeCount: 7,
       engineNodeCount: 6,
