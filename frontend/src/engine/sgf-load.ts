@@ -1,8 +1,8 @@
 /**
  * src/engine/sgf-load.ts
  *
- * The one parser -> typed engine-loader entry point used by real file loads,
- * existing-board loads, and the Node benchmark.
+ * Content-to-engine SGF parsing and loading entry point for the file-picker
+ * path and the Node benchmark.
  *
  * License: Public Domain (The Unlicense)
  */
