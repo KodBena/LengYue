@@ -340,3 +340,62 @@ references, so a textual expansion is multiplied across a saved graph.
   workspace-size delta should be re-measured against the same 251-node saved
   game; the 14-character-per-reference reduction is the deterministic format
   change, not a claim that the full 34 KB increase has been eliminated.
+
+
+## 2026-12-29 correction — Initial TreeWidget mount and full projection samples
+
+The 2026-12-26 browser report table's \`node-edge-projection\` and
+\`vue-render-patch\` figures were **within-repetition medians across multiple
+observer callbacks**. They were not the first TreeWidget mount duration and
+did not represent the sum of all projection callbacks in a repetition. The
+earlier prose therefore understated the initial render and the complete
+projection work when describing the initial load path.
+
+The underlying raw reports are unchanged and remain on the data-only branch
+\`eph-bench-1\`, commit
+[\`02848bff33f6056ad3723f4f81b3173c370f23d8\`](https://github.com/KodBena/LengYue/commit/02848bff33f6056ad3723f4f81b3173c370f23d8):
+- \`frontend/ephemera/benchmark-sgf-load/browser-variation-rich-benchmark.json\`
+- \`frontend/ephemera/benchmark-sgf-load/browser-mainline-control-benchmark.json\`
+
+Both captures used two warmups and five measured runs. The raw per-run
+\`vue-render-patch\` samples contain three callbacks: initial mount, followed by
+two updates. The raw \`node-edge-projection\` samples contain four callbacks.
+The corrected interpretation is:
+
+| Fixture / phase | Raw samples per measured run | Per-run aggregate |
+|---|---|---:|
+| Variation-rich first TreeWidget mount | 38.3, 35.2, 36.2, 35.1, 31.0 ms | median 35.2 ms; p90 38.3 ms |
+| Variation-rich subsequent Vue update patches | 10 samples: 1.4, 0.8, 0.8, 0.8, 0.7, 0.9, 1.3, 1.1, 0.9, 0.8 ms | median 0.8 ms; p90 1.3 ms |
+| Variation-rich all four projection callbacks, summed per run | 11.1, 10.6, 10.2, 10.5, 10.7 ms | median 10.6 ms; p90 11.1 ms |
+| Main-line control first TreeWidget mount | 19.5, 18.4, 18.4, 17.1, 18.3 ms | median 18.4 ms; p90 19.5 ms |
+| Main-line control subsequent Vue update patches | 10 samples: 0.9, 0.9, 1.0, 0.7, 1.0, 0.9, 1.0, 0.7, 1.2, 1.1 ms | median 0.9 ms; p90 1.1 ms |
+| Main-line control all four projection callbacks, summed per run | 8.5, 7.8, 7.4, 7.9, 7.7 ms | median 7.8 ms; p90 8.5 ms |
+
+The prior table's variation-rich \`vue-render-patch\` value (0.9 ms median)
+was the median of the three callbacks *within each run*, which selects a
+subsequent update patch rather than the much longer initial mount. Its
+\`node-edge-projection\` value (3.0 ms median) was likewise the within-run
+median of four callback samples, not their aggregate. The control figures
+have the same semantics: 1.0 ms was the per-run median of three render
+callbacks, and 2.1 ms was the within-run median of four projection callbacks.
+
+The \`first-stable-frame\` measurement remains a separate post-publication
+interval (variation-rich 25.1 ms median / 35.2 ms p90; control 10.2 / 11.0
+ms). It begins after \`loadSgfFile\` returns and is not the elapsed initial
+TreeWidget mount interval. These phase durations are distinct observations;
+they must not be summed into an end-to-end wall-clock duration.
+
+**Corrected conclusion:** the initial TreeWidget mount on the variation-rich
+fixture was approximately 35 ms (31–38.3 ms across the five measured runs),
+not 0.9 ms. The 0.9 ms figure characterises ordinary update patch work after
+mount. Full measured node/edge projection callback time was approximately
+10.6 ms per run, not 3.0 ms. The main-line control's initial mount was
+approximately 18.4 ms, and its projection callback aggregate was 7.8 ms.
+
+This correction changes the interpretation of the original report, not the
+raw measurements or the already completed #733 benchmark. It does not imply
+that either render patching or projection dominates SGF parse/transform/
+hydration, and it does not attribute the expansion workload's cost: the
+repeated expand/collapse phase requires its own observer-backed measurement
+under #746.
+
