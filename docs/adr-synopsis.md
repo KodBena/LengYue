@@ -162,7 +162,7 @@ commission prompt and full report of any delegated review whose verdict is
 cited as evidence are reproduced verbatim in an appendix; a verdict whose
 artifact cannot be produced on demand is no verdict; corrections are dated
 in-situ strikes, and large appendices are reference records consumed by
-pointer-citation); (12) audit markers locate, not attest (Rule 12, appended 2026-12-29 — the owning rule defines exact marker spelling, meaning, and scope; audits independently verify index coverage and substantive conformance).
+pointer-citation); (12) audit markers locate, not attest (Rule 12, appended 2026-12-29 — the subject-matter owner document defines token, placement, population, exclusions, per-instance explanation, enumeration, and independent audit checks; `PERF-INSTRUMENTATION:` in `docs/PERFORMANCE.md` is the worked example).
 
 **Why care.** The umbrella restructure surfaced a recurring failure
 pattern: documentation written reactively decays into low-trust

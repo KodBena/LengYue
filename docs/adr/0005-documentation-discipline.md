@@ -63,10 +63,10 @@
   only in a user-local memory note while invoked by name in committed
   documents. (Consolidation §6 repairs folded.)
   2026-12-29 — appended **Rule 12** (audit markers locate; they do not attest):
-  a marker's owning rule defines its exact spelling, meaning, and scope;
-  markers index in-scope sites or records for audit but do not establish
-  conformance. The audit checks marker coverage and the underlying
-  requirement independently.
+  the marker's subject-matter owner document defines its token, placement,
+  population, exclusions, local explanation, enumeration, and independent
+  audit checks; marker presence is not conformance evidence. The concrete
+  source-comment example is `PERF-INSTRUMENTATION:` in `docs/PERFORMANCE.md`.
 
 - **Scope:** All authoring of documentation across the three
   sub-projects. Includes ADRs, notes, READMEs, TODO entries,
@@ -429,20 +429,47 @@ discipline.
 
 *(Appended 2026-12-29.)*
 
-Where a convention uses a marker to make a class of sites or records
-discoverable for audit, its owning rule defines the marker's exact spelling,
-meaning, and scope. Every in-scope instance carries the marker so the audit
-can enumerate the declared population. The marker is an index, not an
-attestation: its presence does not establish conformance to the underlying
-requirement, and its absence does not silently exempt an in-scope instance.
-The audit checks both marker coverage and substantive conformance against
-the governing requirement.
+**Example — `PERF-INSTRUMENTATION:`.** In this repository, this exact
+source-comment marker indexes frontend source sites that introduce
+performance observation, profiling, or profiling stimuli: profiler
+marks/measures, measurement-only clock reads, observer or measurement hooks
+and wrappers, explicit stress/capture stimuli, and imports or registrations
+that make those facilities reachable. The marker is adjacent to the
+introducing site; its accompanying explanation states the site's purpose
+and applicable activation gate or condition. Functional clock reads used
+for application behavior are outside its scope. The authoritative contract
+for this marker—its population, exclusions, annotation requirements, and
+audit procedure—lives in `docs/PERFORMANCE.md`, not in a point-in-time
+worklog or in the current set of matches.
 
-**Enforcement surface: review-only**, through the audit/review that uses the
-marker. A marker match alone is never a passing result. If an audit finds
-recurring coverage omissions, ADR-0011 Rule 2 requires evaluating a
-mechanism for that marker's declared scope rather than adding further prose.
+**General rule.** A marker used to enumerate an auditable population is a
+source annotation and index, not proof about the item it marks. Before a
+marker is relied upon, its subject-matter owner document MUST define:
+(1) the exact token and annotation carrier/placement; (2) the population it
+indexes, including exclusions; (3) the required per-instance explanation or
+metadata; (4) a repeatable enumeration procedure; and (5) the substantive
+audit checks beyond marker presence. Every in-scope instance bears the
+marker at the specified location. The audit compares the enumerated set
+with the actual population, then checks the governing requirement
+independently. A missing marker does not exempt a relevant instance; a
+present marker does not certify conformance.
 
+**Rationale.** Without complete marker coverage, a source site that adds
+measurement or profiling work can escape an inventory and therefore escape
+overhead review. Conversely, a marker can be present while its site is
+unconditionally active or included in a production bundle; treating the
+marker as an attestation would mistake discoverability for evidence that
+the site is appropriately gated. The performance example exposes both
+directions of failure. The generalized rule therefore requires an
+authoritative population contract, an index that can be enumerated, and
+an independent check of the underlying behavior.
+
+**Enforcement surface: review-only**, at the audit moment named by the
+subject-matter owner document. Enumeration makes the candidate population
+mechanically discoverable; the audit still checks completeness and
+substantive conformance. If coverage omissions recur, ADR-0011 Rule 2
+requires evaluating a mechanism for the declared scope rather than adding
+another prose reminder.
 
 ## Consequences
 
