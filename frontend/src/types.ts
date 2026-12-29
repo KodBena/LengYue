@@ -315,7 +315,13 @@ export type {
   LibraryGame,
   LibraryFilter,
   LibraryImportInput,
+  LibraryImportSource,
   LibraryImportOutcome,
+  LibraryImportCounts,
+  LibraryImportErrorSample,
+  LibraryImportMetrics,
+  LibraryImportProgress,
+  LibraryImportSummary,
   StagedImportFile,
 } from './types/library';
 

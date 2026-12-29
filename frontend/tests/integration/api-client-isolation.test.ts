@@ -226,3 +226,50 @@ describe('request() on 401 — throws and leaves auth storage untouched', () => 
     expect(localStorage.getItem('auth_username')).toBe('bob');
   });
 });
+
+
+describe('ApiClient.requestJson — exact pre-fetch JSON byte budget', () => {
+  it('sends the exact serialized body and reports its UTF-8 byte length', async () => {
+    const body = { games: [{ raw_content: '囲碁 🀄', source_path: null }] };
+    const expected = JSON.stringify(body);
+    const bytes: number[] = [];
+    installFetch((_path, init) => json(200, { accepted: true }));
+
+    const client = new ApiClient();
+    await expect(client.requestJson(
+      'POST',
+      '/library/games/import',
+      body,
+      new TextEncoder().encode(expected).byteLength,
+      byteLength => bytes.push(byteLength),
+    )).resolves.toEqual({ accepted: true });
+
+    expect(bytes).toEqual([new TextEncoder().encode(expected).byteLength]);
+    expect(fetchedPaths).toEqual(['/library/games/import']);
+  });
+
+  it('refuses an over-budget body before fetch', async () => {
+    const body = { raw_content: '🀄'.repeat(10) };
+    const expected = JSON.stringify(body);
+    installFetch(() => json(200, { accepted: true }));
+
+    const client = new ApiClient();
+    await expect(client.requestJson(
+      'POST',
+      '/library/games/import',
+      body,
+      new TextEncoder().encode(expected).byteLength - 1,
+    )).rejects.toThrow(/exceeds its byte budget/);
+
+    expect(fetchedPaths).toEqual([]);
+  });
+
+  it('rejects an invalid byte budget before serialization or fetch', async () => {
+    installFetch(() => json(200, { accepted: true }));
+    const client = new ApiClient();
+
+    await expect(client.requestJson('POST', '/library/games/import', {}, 0))
+      .rejects.toThrow(/positive safe integer/);
+    expect(fetchedPaths).toEqual([]);
+  });
+});
