@@ -185,7 +185,7 @@ export class StabilityTrajectoryStore {
 
     for (const key of Array.from(trajectories.keys())) {
       // Key shape: `${hash}|${extractorId}|${nodeId}` — the last
-      // segment is the nodeId. NodeIds are UUIDs (no '|' in them),
+      // segment is the nodeId. Allocator-generated NodeIds contain no '|',
       // so the last split-segment is unambiguous.
       const nodeId = key.substring(key.lastIndexOf('|') + 1) as NodeId;
       if (wanted.has(nodeId)) {

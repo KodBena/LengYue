@@ -159,10 +159,10 @@ export function purgeBoardThumbnails(boardId: BoardId): void {
  * next identity's first warmPath call actually warms (rather than
  * short-circuiting on a stale fingerprint match).
  *
- * Resource-ownership audit pair O9. NodeIds are UUID-style and don't
- * collide across users — this is memory hygiene, not a privacy concern
- * (cf. clearCardThumbnailCache / O10 where the raw-CardId collision
- * motivates the cleanup).
+ * Resource-ownership audit pair O9. The session-wide allocator keeps
+ * NodeIds unique across identity changes within this frontend runtime.
+ * This cleanup is memory hygiene, not collision or privacy mitigation
+ * (cf. clearCardThumbnailCache / O10 where raw CardId collisions matter).
  */
 export function purgeAllThumbnails(): void {
   snapshotCache.value.clear();
@@ -186,7 +186,7 @@ registerBoardCloseHandler({
 registerWorkspaceResetHandler({
   label: 'board-thumbnails',
   // Drops every cached board snapshot on identity flip (memory hygiene —
-  // NodeIds are UUID-style, no cross-user collision). (Audit O9.)
+  // the NodeId namespace and sequence are frontend-runtime scoped). (Audit O9.)
   run: () => purgeAllThumbnails(),
 });
 
