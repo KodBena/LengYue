@@ -11,9 +11,9 @@
  * The property under test throughout: `stageFiles`/`pickFiles`/
  * `pickDirectory`/`dropItems`/`clear` NEVER call
  * `libraryService.importGames` — only `commit()` does. That is what
- * makes this module a pure core in the ADR-0012 P9 sense: parsing and
- * validating a plan touches no backend, no matter how many times it's
- * invoked or reset.
+ * makes this module a pure core in the ADR-0012 P9 sense: capturing and
+ * validating deferred source handles touches no backend, no matter how
+ * many times staging is invoked or reset.
  *
  * License: Public Domain (The Unlicense)
  */
@@ -34,6 +34,30 @@ vi.mock('../../../src/services/library-service', async () => {
 
 import { libraryService } from '../../../src/services/library-service';
 import { useWizardImportStaging } from '../../../src/composables/library/useWizardImportStaging';
+import { LIBRARY_IMPORT_BUDGET } from '../../../src/services/library-import-budget';
+
+function summary(
+  totalFiles: number,
+  counts = { created: 0, deduplicated: 0, errored: 0 },
+) {
+  return {
+    totalFiles,
+    filesRead: totalFiles,
+    filesCompleted: totalFiles,
+    counts,
+    errorSamples: [],
+    omittedErrorSamples: 0,
+    metrics: {
+      requestCount: 0,
+      peakBatchFiles: 0,
+      peakBatchSourceBytes: 0,
+      peakRawStringBytes: 0,
+      peakRequestBodyBytes: 0,
+      peakConcurrentReads: 0,
+    },
+  };
+}
+
 
 const mockImport = vi.mocked(libraryService.importGames);
 
@@ -56,14 +80,18 @@ describe('useWizardImportStaging — phase state machine', () => {
   it('starts in idle phase with an empty plan', () => {
     const s = useWizardImportStaging();
     expect(s.phase.value).toBe('idle');
-    expect(s.plan.value).toEqual([]);
+    expect(s.view.value.totalFiles).toBe(0);
   });
 
-  it('stageFiles() transitions idle → reading → staged, with zero service calls', async () => {
+  it('stageFiles() stores a deferred handle without reading or writing', async () => {
+    const file = makeFile('a.sgf', '(;FF[4])');
+    const text = vi.spyOn(file, 'text');
     const s = useWizardImportStaging();
-    await s.stageFiles([makeFile('a.sgf', '(;FF[4])')]);
+    await s.stageFiles([file]);
     expect(s.phase.value).toBe('staged');
-    expect(s.plan.value.length).toBe(1);
+    expect(s.view.value.totalFiles).toBe(1);
+    expect(s.view.value.previewFileNames).toEqual(['a.sgf']);
+    expect(text).not.toHaveBeenCalled();
     expect(mockImport).not.toHaveBeenCalled();
   });
 
@@ -74,21 +102,21 @@ describe('useWizardImportStaging — phase state machine', () => {
       makeFile('game.sgf', '(;FF[4])'),
       makeFile('GAME2.SGF', '(;FF[4])'), // case-insensitive
     ]);
-    expect(s.plan.value.length).toBe(2);
+    expect(s.view.value.totalFiles).toBe(2);
   });
 
   it('no-ops on empty/all-filtered input — stays idle, nothing staged', async () => {
     const s = useWizardImportStaging();
     await s.stageFiles([makeFile('readme.txt', 'hi')]);
     expect(s.phase.value).toBe('idle');
-    expect(s.plan.value).toEqual([]);
+    expect(s.view.value.totalFiles).toBe(0);
   });
 
   it('accumulates across multiple stageFiles() rounds', async () => {
     const s = useWizardImportStaging();
     await s.stageFiles([makeFile('a.sgf', '(;FF[4])')]);
     await s.stageFiles([makeFile('b.sgf', '(;FF[4])')]);
-    expect(s.plan.value.map(f => f.fileName)).toEqual(['a.sgf', 'b.sgf']);
+    expect(s.view.value.previewFileNames).toEqual(['a.sgf', 'b.sgf']);
   });
 
   it('clear() drops the plan and returns to idle', async () => {
@@ -96,46 +124,61 @@ describe('useWizardImportStaging — phase state machine', () => {
     await s.stageFiles([makeFile('a.sgf', '(;FF[4])')]);
     s.clear();
     expect(s.phase.value).toBe('idle');
-    expect(s.plan.value).toEqual([]);
+    expect(s.view.value.totalFiles).toBe(0);
+  });
+
+  it('caps the renderer preview and warns about oversized files before Finish', async () => {
+    const files = Array.from({ length: 105 }, (_, index) =>
+      makeFile('f-' + index + '.sgf', '(;FF[4])'),
+    );
+    files[0] = new File(
+      [new Uint8Array(LIBRARY_IMPORT_BUDGET.maxSourceBytesPerBatch + 1)],
+      'oversized.sgf',
+    );
+    const s = useWizardImportStaging();
+
+    await s.stageFiles(files);
+
+    expect(s.view.value.totalFiles).toBe(105);
+    expect(s.view.value.previewFileNames).toHaveLength(100);
+    expect(s.view.value.previewFileNames[0]).toBe('oversized.sgf');
+    expect(s.view.value.omittedPreviewCount).toBe(5);
+    expect(s.view.value.oversizedFileCount).toBe(1);
   });
 });
 
-describe('useWizardImportStaging — sourcePath capture', () => {
-  it('forwards webkitRelativePath as sourcePath into the staged input, same wire shape as useLibraryImport', async () => {
-    const s = useWizardImportStaging();
-    await s.stageFiles([
-      makeFile('x.sgf', '(;FF[4])', 'sgf_db/1996/x.sgf'),
-      makeFile('y.sgf', '(;FF[4])'),
-    ]);
-    expect(s.plan.value[0].input.sourcePath).toBe('sgf_db/1996/x.sgf');
-    expect(s.plan.value[1].input.sourcePath).toBeNull();
-  });
-});
 
 describe('useWizardImportStaging — commit() is the sole imperative-shell verb', () => {
   it('is a no-op — zero service calls — when the plan is empty', async () => {
     const s = useWizardImportStaging();
-    const outcomes = await s.commit();
-    expect(outcomes).toEqual([]);
+    const result = await s.commit();
+    expect(result.totalFiles).toBe(0);
+    expect(result.counts).toEqual({ created: 0, deduplicated: 0, errored: 0 });
     expect(mockImport).not.toHaveBeenCalled();
   });
 
   it('sends every staged input, in order, exactly once', async () => {
-    mockImport.mockResolvedValueOnce([
-      { status: 'created', gameId: 1 as never, clientGameId: 'a' as never, displayOrdinal: 1 as never },
-      { status: 'created', gameId: 2 as never, clientGameId: 'b' as never, displayOrdinal: 2 as never },
-    ]);
+    mockImport.mockResolvedValueOnce(summary(2, { created: 2, deduplicated: 0, errored: 0 }));
     const s = useWizardImportStaging();
-    await s.stageFiles([makeFile('a.sgf', '(;FF[4])'), makeFile('b.sgf', '(;FF[4])')]);
+    await s.stageFiles([
+      makeFile('a.sgf', '(;FF[4])', 'sgf_db/1996/a.sgf'),
+      makeFile('b.sgf', '(;FF[4])'),
+    ]);
 
-    const outcomes = await s.commit();
+    const result = await s.commit();
 
     expect(mockImport).toHaveBeenCalledTimes(1);
-    expect(mockImport.mock.calls[0][0]).toEqual([
-      { rawContent: '(;FF[4])', sourcePath: null },
-      { rawContent: '(;FF[4])', sourcePath: null },
+    const sources = mockImport.mock.calls[0][0];
+    expect(sources.map(source => source.file.name)).toEqual(['a.sgf', 'b.sgf']);
+    expect(sources.map(source => source.file.webkitRelativePath ?? null)).toEqual([
+      'sgf_db/1996/a.sgf',
+      null,
     ]);
-    expect(outcomes.length).toBe(2);
+    expect(await Promise.all(sources.map(source => source.file.text()))).toEqual([
+      '(;FF[4])',
+      '(;FF[4])',
+    ]);
+    expect(result.counts.created).toBe(2);
   });
 
   it('propagates a chunk-level throw to the caller (useSetupWizard.ts decides how loudly to report it)', async () => {
@@ -149,8 +192,8 @@ describe('useWizardImportStaging — commit() is the sole imperative-shell verb'
     const s = useWizardImportStaging();
     await s.stageFiles([makeFile('a.sgf', '(;FF[4])')]);
     s.clear();
-    const outcomes = await s.commit();
-    expect(outcomes).toEqual([]);
+    const result = await s.commit();
+    expect(result.totalFiles).toBe(0);
     expect(mockImport).not.toHaveBeenCalled();
   });
 });

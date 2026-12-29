@@ -160,27 +160,34 @@ export function useSetupWizard(): SetupWizard {
    * The sole imperative-shell trigger for the staged SGF import
    * (file header). No-op — zero `libraryService` calls — when
    * nothing is staged, mirroring `WizardImportStaging.commit()`'s own
-   * empty-plan short-circuit. Per-file `errored` outcomes and a
-   * chunk-level throw are both reported via `pushSystemMessage`
+   * empty-plan short-circuit. Per-file error counts and a
+   * request-level throw are both reported via `pushSystemMessage`
    * (ADR-0002 fail-loudly: a partial or total import failure must be
    * visible, never swallowed) rather than blocking wizard completion
    * — this step is explicitly optional.
    */
   async function commitStagedImport(): Promise<void> {
-    if (importStaging.plan.value.length === 0) return;
+    if (importStaging.view.value.totalFiles === 0) return;
     const t = i18n.global.t;
     try {
-      const outcomes = await importStaging.commit();
-      const erroredCount = outcomes.filter(o => o.status === 'errored').length;
-      if (erroredCount > 0) {
+      const summary = await importStaging.commit();
+      if (summary.counts.errored > 0) {
         pushSystemMessage(
           'error',
-          t('wizard.sgfImport.result.errored', { count: erroredCount, total: outcomes.length }),
+          t('wizard.sgfImport.result.errored', {
+            count: summary.counts.errored,
+            total: summary.totalFiles,
+          }),
         );
       }
     } catch (err) {
       const detail = errorToMessage(err);
       pushSystemMessage('error', t('wizard.sgfImport.result.failed', { detail }));
+    } finally {
+      // The wizard closes after Finish regardless of an optional import
+      // failure; release the staged File handles rather than retaining
+      // the selected corpus on the wizard owner.
+      importStaging.clear();
     }
   }
 
