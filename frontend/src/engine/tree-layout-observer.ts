@@ -1,6 +1,6 @@
 /**
- * Typed optional observation boundary for the two synchronous tree-layout
- * phases. An absent observer means direct execution with no clock reads.
+ * Typed optional observation boundary for filter, layout, and asynchronous
+ * hash-fill phases. An absent observer means direct execution with no sampling.
  *
  * License: Public Domain (The Unlicense)
  */

@@ -232,7 +232,7 @@ async function flush(state: BoardState): Promise<void> {
       const ids = [...s.pending];
       s.pending.clear();
       if (ids.length === 0) return;
-    
+
       // Chunked flush (ledger row 637 — see file header): the backend caps
       // a single hash-batch request at HASH_BATCH_MAX_ITEMS. Chunks are
       // awaited SEQUENTIALLY (never Promise.all — the debounce above already
@@ -249,7 +249,7 @@ async function flush(state: BoardState): Promise<void> {
         // whatever chunk was about to run, matching the single-request
         // guard's discipline (re-review, eviction gap) at chunk granularity.
         if (!perBoard.has(state.id)) return;
-    
+
         const chunk = chunks[chunkIndex];
         try {
           // Serialization can itself throw (getPath's fail-loud posture on a
@@ -261,7 +261,7 @@ async function flush(state: BoardState): Promise<void> {
           // practice — the try/catch is defense-in-depth, not a known gap.
           const rawContents = chunk.map(id => serializeActivePath(state, id));
           const hashes = await backendService.hashPositionsBatch(rawContents);
-    
+
           // Board-close guard (re-review, eviction gap): `closeBoard` may
           // have run WHILE this fetch was in flight — a `clearTimeout` can't
           // reach a fetch already past its `await`. The board-close handler
@@ -272,14 +272,14 @@ async function flush(state: BoardState): Promise<void> {
           // (already purged) `node-position-hashes.ts` cache for a closed
           // board.
           if (!perBoard.has(state.id)) return;
-    
+
           chunk.forEach((id, i) => cacheNodeHash(id, hashes[i]));
           s.notifiedThisEpisode = false; // recovered — a future failure notifies again
         } catch {
           // Same board-close guard as the success path: don't surface a
           // failure notice for a board the user already closed.
           if (!perBoard.has(state.id)) return;
-    
+
           // Partial-failure semantics (ADR-0002, ledger row 637): every
           // chunk before this one already landed and stays cached. THIS
           // chunk's ids, and every chunk after it that was never sent, are

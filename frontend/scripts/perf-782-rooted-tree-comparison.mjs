@@ -22,7 +22,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import { access, mkdir, mkdtemp, readdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { constants as fsConstants } from 'node:fs';
 import { homedir } from 'node:os';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const FRONTEND_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -361,12 +361,14 @@ function createComparison(baseline, captures, headless) {
       capture.result.workload.cyclesPerRepetition === baseline.workload.cyclesPerRepetition),
     baselineHostIdentityAvailable: false,
   };
-  const versionAndModeMatch =
+  const measurementDimensionsMatch =
     comparability.browserVersionsMatch.chromium &&
     comparability.browserVersionsMatch.firefox &&
     comparability.browserModeMatches &&
     comparability.viewportMatches &&
     comparability.fixtureAndWorkloadMatch;
+  const beforeAfterComparisonAdmitted =
+    measurementDimensionsMatch && comparability.baselineHostIdentityAvailable;
 
   const deltas = {};
   for (const browser of ['chromium', 'firefox']) {
@@ -378,7 +380,7 @@ function createComparison(baseline, captures, headless) {
         baselineMedianMs: before,
         currentMedianMs: after,
         deltaMs: after - before,
-        deltaPercent: versionAndModeMatch && before !== 0
+        deltaPercent: beforeAfterComparisonAdmitted && before !== 0
           ? ((after / before) - 1) * 100
           : null,
       };
@@ -398,9 +400,9 @@ function createComparison(baseline, captures, headless) {
     deltas,
     comparability: {
       ...comparability,
-      assessment: versionAndModeMatch
-        ? 'Browser versions, mode, viewport, fixture and workload match the admitted c5 report. The c5 report lacks a host fingerprint, so same-host identity remains unverified.'
-        : 'One or more browser/workload dimensions differ from c5. Deltas are withheld; use the current phase timings descriptively.',
+      assessment: !measurementDimensionsMatch
+        ? 'One or more browser/workload dimensions differ from c5. Treat all elapsed-time differences as descriptive; use the current phase timings as post-change measurements.'
+        : 'Browser versions, mode, viewport, fixture and workload match c5, but c5 did not record a host fingerprint. Elapsed-time differences are descriptive only; percentage deltas are withheld because same-host identity cannot be verified.',
     },
     interpretationLimits: [
       'The c5 native profiles repeatedly attributed root discovery through Object.values(nodes), but did not isolate per-call CPU time.',
@@ -436,11 +438,9 @@ function renderMarkdown(report, runDirectory, source) {
       const key = pair[0];
       const label = pair[1];
       const metric = report.deltas[browser][key];
-      const delta = metric.deltaPercent === null
-        ? 'withheld'
-        : (metric.deltaMs >= 0 ? '+' : '') + metric.deltaMs.toFixed(2) +
-          ' ms (' + (metric.deltaPercent >= 0 ? '+' : '') +
-          metric.deltaPercent.toFixed(1) + '%)';
+      const delta = (metric.deltaMs >= 0 ? '+' : '') + metric.deltaMs.toFixed(2) +
+        ' ms (descriptive; same-host comparison not admitted)' +
+        (metric.deltaPercent === null ? '' : ' / ' + metric.deltaPercent.toFixed(1) + '%');
       lines.push(
         '| ' + browser + ' | ' + label + ' | ' +
         metric.baselineMedianMs.toFixed(2) + ' | ' +
@@ -536,6 +536,10 @@ async function main() {
   const outputRoot = resolve(
     options.out ?? join(homedir(), 'w', 'capture_output', '782'),
   );
+  const relativeOutputPath = relative(REPOSITORY_ROOT, outputRoot);
+  if (relativeOutputPath === '' || (!relativeOutputPath.startsWith('..' + sep) && relativeOutputPath !== '..' && !isAbsolute(relativeOutputPath))) {
+    throw new Error('Evidence output must be outside the repository so captures cannot enter Git status.');
+  }
   await mkdir(outputRoot, { recursive: true });
   const stamp = new Date().toISOString().replace(/[:.]/gu, '-');
   const runDirectory = await mkdtemp(join(outputRoot, 'rooted-tree-' + stamp + '-'));
