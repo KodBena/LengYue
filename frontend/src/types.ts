@@ -24,9 +24,10 @@
  *                               ProfileState / SessionState / GlobalStore), colocated with
  *                               `store/defaults.ts`.
  *
- * This barrel is a RUNTIME module, not types-only: three value
- * exports flow through it (`BUNDLE_COMPRESSION_SCHEMES`,
- * `QeuboError`, `CardTreeOverflowError`). The leaf modules above
+ * This barrel is a RUNTIME module, not types-only: value exports flow
+ * through it (`BUNDLE_COMPRESSION_SCHEMES`, `QeuboError`,
+ * `CardTreeOverflowError`, and the rooted-game-tree constructor/error).
+ * The leaf modules above
  * therefore never import from this barrel — they import from sibling
  * leaf modules directly — which keeps the re-export graph acyclic.
  *
@@ -142,9 +143,15 @@ export type {
   NodeDelta,
   GameNode,
   GameNodeMap,
+  RootedGameTree,
+  RootedGameTreeContractErrorCode,
   BoardState,
   EnginePlayGameSession,
   EnginePlayGameConfig,
+} from './types/game';
+export {
+  createRootedGameTree,
+  RootedGameTreeContractError,
 } from './types/game';
 
 // ── Engine-connection state ───────────────────────────────────────────────────

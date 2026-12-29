@@ -26,6 +26,7 @@ import { i18n } from '../../src/i18n';
 import { addToSelection, getSelectedNodeIds, removeFromSelectionOne, removeSelectionSlot } from '../../src/composables/cards/mint-selection';
 import type { BoardState, GameNode, BoardId } from '../../src/types';
 import TreeWidget from '../../src/components/tree/TreeWidget.vue';
+import { rootedGameTreeOf } from '../helpers/rooted-game-tree';
 import { installRenderEnvStubs, removeRenderEnvStubs } from './render-count/jsdom-stubs';
 
 /** A board with one child node under root — enough for a second `node-circle` to click. */
@@ -52,7 +53,7 @@ function loadBoardIntoStore(board: BoardState): BoardState {
 
 async function mountTreeFor(board: BoardState): Promise<VueWrapper<InstanceType<typeof TreeWidget>>> {
   const wrapper = mount(TreeWidget, {
-    props: { nodes: board.nodes, boardId: board.id },
+    props: { tree: rootedGameTreeOf(board), boardId: board.id },
     global: { plugins: [i18n] },
   });
   await nextTick();
@@ -148,7 +149,7 @@ describe('TreeWidget — ctrl+click batch-mint selection (ledger rows 926/957/10
     addToSelection(boardId, sentinelNodeId);
     removeFromSelectionOne(boardId, sentinelNodeId);
     wrapper = mount(TreeWidget, {
-      props: { nodes: board.nodes, boardId: board.id, selectedForMintIds: getSelectedNodeIds(boardId) },
+      props: { tree: rootedGameTreeOf(board), boardId: board.id, selectedForMintIds: getSelectedNodeIds(boardId) },
       global: { plugins: [i18n] },
     });
     await nextTick();

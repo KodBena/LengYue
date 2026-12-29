@@ -202,6 +202,71 @@ export interface GameNode {
  * application's mutable state container.
  */
 export type GameNodeMap = Readonly<Record<NodeId, GameNode>>;
+
+/**
+ * The coherent input contract for operations that need both a game graph
+ * and its authoritative root. The private symbol brand prevents callers
+ * from pairing an arbitrary node table with an unrelated root identity.
+ */
+const rootedGameTreeBrand: unique symbol = Symbol('RootedGameTree');
+
+export interface RootedGameTree {
+  readonly [rootedGameTreeBrand]: true;
+  readonly rootNodeId: NodeId;
+  readonly nodes: GameNodeMap;
+}
+
+export type RootedGameTreeContractErrorCode =
+  | 'missing-root'
+  | 'root-id-mismatch'
+  | 'root-has-parent';
+
+/** A rooted graph that fails its boundary invariants is not a layout input. */
+export class RootedGameTreeContractError extends Error {
+  readonly code: RootedGameTreeContractErrorCode;
+
+  constructor(code: RootedGameTreeContractErrorCode, message: string) {
+    super(message);
+    this.name = 'RootedGameTreeContractError';
+    this.code = code;
+  }
+}
+
+/**
+ * Validate the owner-held root/node relation without enumerating the graph.
+ * The returned value retains the canonical node-table reference; it does not
+ * copy the graph or become a second owner of its state.
+ */
+export function createRootedGameTree(
+  rootNodeId: NodeId,
+  nodes: GameNodeMap,
+): RootedGameTree {
+  const root = nodes[rootNodeId];
+  if (!root) {
+    throw new RootedGameTreeContractError(
+      'missing-root',
+      `Rooted game tree root ${rootNodeId} is absent from its node table.`,
+    );
+  }
+  if (root.id !== rootNodeId) {
+    throw new RootedGameTreeContractError(
+      'root-id-mismatch',
+      `Rooted game tree entry ${rootNodeId} identifies node ${root.id}.`,
+    );
+  }
+  if (root.parent !== null) {
+    throw new RootedGameTreeContractError(
+      'root-has-parent',
+      `Rooted game tree root ${rootNodeId} has parent ${root.parent}.`,
+    );
+  }
+
+  return Object.freeze({
+    [rootedGameTreeBrand]: true as const,
+    rootNodeId,
+    nodes,
+  });
+}
 export interface BoardState {
   id: BoardId;
   rootNodeId: NodeId;

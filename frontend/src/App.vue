@@ -159,7 +159,8 @@ import {
   pushSystemMessage,
 } from './store';
 
-import type { BoardId } from './types';
+import { createRootedGameTree } from './types';
+import type { BoardId, RootedGameTree } from './types';
 import type { RulesetName } from './engine/rulesets';
 import { getKomi, getRulesetResolution } from './engine/util';
 import { normalizeKomiForRuleset } from './engine/katago/komi-calibration';
@@ -261,6 +262,14 @@ const metadata           = useMetadata(activeBoard);
 const auth               = useAuth();
 
 const activeBoardId = computed<BoardId | null>(() => activeBoard.value?.id ?? null);
+// This projection preserves BoardState's owner-held root/node relation while
+// exposing only the game-tree contract TreeWidget needs. It is stable across
+// cursor-only changes; construction performs only the root boundary checks.
+const activeBoardTree = computed<RootedGameTree>(() => {
+  const board = activeBoard.value;
+  if (!board) throw new Error('Cannot construct the active tree without an active board.');
+  return createRootedGameTree(board.rootNodeId, board.nodes);
+});
 // Batch card-minting selection (commissioner-designed, ledger rows
 // 926/957/1008) — reads the module-scope registry both `TreeWidget`'s
 // ctrl+click handler and `LearnPathModal` (via `useLearnPath`) write
@@ -1494,7 +1503,7 @@ const exclusiveHeaderOnlyByPath = computed<Record<string, boolean>>(() => ({
             <TreeWidget
               v-if="activeBoard"
               ref="treeWidgetRef"
-              :nodes="activeBoard.nodes"
+              :tree="activeBoardTree"
               :board-id="activeBoard.id"
               :orientation="activeTreeOrientation"
               :game-head-ids="activeBoardGameHeadIds"

@@ -27,7 +27,7 @@ import { themeColor }        from '../../utils/theme-color';
 import FloatingThumbnail    from '../chrome/FloatingThumbnail.vue';
 import { boardsById }        from '../../store';
 import { px, type Px }       from '../../state/feasible-layout';
-import type { GameNode, NodeId, BoardId } from '../../types';
+import type { GameNode, NodeId, BoardId, RootedGameTree } from '../../types';
 
 /**
  * ─── Branded-type signature discipline (Commit 2-extension) ──────────────────
@@ -37,10 +37,9 @@ import type { GameNode, NodeId, BoardId } from '../../types';
  * match the actual upstream types and propagate compile-time honesty
  * through to the consumer (App.vue).
  *
- * Caller side: App.vue passes `activeBoard.nodes` (already
- * Record<NodeId, GameNode>) and `activeBoard.id` (BoardId). Both are
- * nav-stable, so App's template reading them does not re-render on
- * navigation.
+ * Caller side: App.vue passes a validated `RootedGameTree` projection
+ * of the active BoardState. Its root identity and canonical node table
+ * cross this boundary together; neither is rediscovered by the widget.
  *
  * `currentNodeId` is NOT a prop (Arc 2 / App-decouple —
  * docs/notes/perf-audit-game-scroll-2026-05-28.md): it is self-sourced
@@ -55,7 +54,7 @@ import type { GameNode, NodeId, BoardId } from '../../types';
  */
 const props = withDefaults(
   defineProps<{
-    nodes: Record<NodeId, GameNode>;
+    tree: RootedGameTree;
     boardId: BoardId;
     orientation?: 'vertical' | 'horizontal';
     // Set of NodeIds that are current "game heads" — the single
@@ -228,8 +227,8 @@ const expansion = useTreeExpansion();
 const { variationMarkerLabels } = useThumbnailCache();
 const { requestHashFill } = useNodePositionHashes();
 
-const nodesRef  = toRef(props, 'nodes');
-const { layout } = useTreeLayout(nodesRef, undefined, expansion);
+const treeRef   = toRef(props, 'tree');
+const { layout } = useTreeLayout(treeRef, undefined, expansion);
 
 // Self-sourced current node (Arc 2 / App-decouple). Reads the cursor
 // off the store's O(1) `boardsById` index keyed by the `boardId` prop
@@ -277,9 +276,9 @@ function onToggleLeave() {
 // before Vue's next render/observer flush.
 function onToggleClick(parentId: NodeId): void {
   const cursorPath = currentNodeId.value
-    ? getPath(props.nodes, currentNodeId.value)
+    ? getPath(props.tree.nodes, currentNodeId.value)
     : null;
-  const outcome = expansion.toggle(props.nodes, parentId, cursorPath);
+  const outcome = expansion.toggle(props.tree.nodes, parentId, cursorPath);
   if (outcome.kind === 'collapsed' && outcome.cursor.kind === 'relocated-to-fork') {
     // NodeId is board-local. The BoardId must travel with it; using the
     // active-board navigation shortcut here would mutate a different board
@@ -432,7 +431,7 @@ onMounted(() => updateActiveRing(activeRingPos.value)); // seed (the ref is null
 
 watch(currentNodeId, async (newId, _oldId) => {
   if (!newId) return;
-  expansion.ensureVisible(props.nodes, newId);
+  expansion.ensureVisible(props.tree.nodes, newId);
 
   // Wait for Vue to trigger useTreeLayout and patch the DOM.
   await nextTick();
@@ -469,7 +468,7 @@ const nodeList = computed(() => {
   }> = [];
 
   layout.value.positions.forEach((pos, id) => {
-    const node = props.nodes[id];
+    const node = props.tree.nodes[id];
     if (!node) return;
     const { x: px, y: py } = toPixels(pos.gx, pos.gy);
     const { x: ix, y: iy } = indicatorPixels(pos.gx, pos.gy);
@@ -480,12 +479,12 @@ const nodeList = computed(() => {
     let isParentExpanded = false;
 
     if (node.parent) {
-      const parentNode = props.nodes[node.parent];
+      const parentNode = props.tree.nodes[node.parent];
       // If this node is the FIRST child (mainline) and its parent has variations
       if (parentNode && parentNode.children.length > 1 && parentNode.children[0] === id) {
         hasSiblings = true;
         parentIdForToggle = node.parent;
-        isParentExpanded = expansion.isBranchExpanded(props.nodes, node.parent);
+        isParentExpanded = expansion.isBranchExpanded(props.tree.nodes, node.parent);
       }
     }
 
@@ -528,7 +527,7 @@ watch(nodeList, (items) => {
 const edges = computed(() => {
   const result: Array<{ d: string; id: string }> = [];
   layout.value.positions.forEach((pos, nodeId) => {
-    const node = props.nodes[nodeId];
+    const node = props.tree.nodes[nodeId];
     if (!node) return;
     const start = toPixels(pos.gx, pos.gy);
     for (const childId of node.children) {

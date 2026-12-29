@@ -3,7 +3,8 @@
  * Grid-based tree layout logic and tree graph transformations.
  */
 
-import type { GameNode, NodeId } from '../types';
+import { createRootedGameTree, RootedGameTreeContractError } from '../types/game';
+import type { GameNode, GameNodeMap, NodeId, RootedGameTree } from '../types';
 
 export interface NodePosition {
   gx: number; 
@@ -34,10 +35,10 @@ export interface LayoutResult {
  * variation edge keyed by both its parent and child identities.
  */
 export function filterToExpandedSubtree(
-  nodes: Record<NodeId, GameNode>,
+  tree: RootedGameTree,
   isBranchRevealed: (parentId: NodeId, childId: NodeId) => boolean,
-  rootId: NodeId,
-): Record<NodeId, GameNode> {
+): RootedGameTree {
+  const { nodes, rootNodeId } = tree;
   const result: Record<NodeId, GameNode> = {};
 
   function visit(nodeId: NodeId): void {
@@ -73,8 +74,8 @@ export function filterToExpandedSubtree(
     for (const childId of childrenToVisit) visit(childId);
   }
 
-  visit(rootId);
-  return result;
+  visit(rootNodeId);
+  return createRootedGameTree(rootNodeId, result);
 }
 /**
  * A persistent per-depth occupancy profile. Each level contains the exact
@@ -162,7 +163,7 @@ function mergeProfiles(
 }
 
 function buildRelativeLayout(
-  nodes: Record<NodeId, GameNode>,
+  nodes: GameNodeMap,
   nodeId: NodeId,
 ): RelativeSubtreeLayout | null {
   const node = nodes[nodeId];
@@ -218,12 +219,15 @@ function buildRelativeLayout(
  * top-down; no DFS-global counter can strand tracks or move an unrelated
  * branch merely because another subtree has more variation edges.
  */
-export function computeLayout(
-  nodes: Record<NodeId, GameNode>,
-  rootId: NodeId,
-): LayoutResult {
-  const relative = buildRelativeLayout(nodes, rootId);
-  if (!relative) return { positions: new Map(), cols: 1, rows: 1 };
+export function computeLayout(tree: RootedGameTree): LayoutResult {
+  const { nodes, rootNodeId } = tree;
+  const relative = buildRelativeLayout(nodes, rootNodeId);
+  if (!relative) {
+    throw new RootedGameTreeContractError(
+      'missing-root',
+      `Rooted game tree root ${rootNodeId} is absent from its node table.`,
+    );
+  }
 
   const positions = new Map<NodeId, NodePosition>();
   let highestOccupiedTrack = 0;

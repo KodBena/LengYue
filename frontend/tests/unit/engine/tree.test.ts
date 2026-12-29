@@ -8,7 +8,8 @@
  * License: Public Domain (The Unlicense)
  */
 import { describe, expect, it } from 'vitest';
-import type { GameNode, NodeId } from '../../../src/types';
+import { createRootedGameTree } from '../../../src/types';
+import type { GameNode, NodeId, RootedGameTree } from '../../../src/types';
 import { computeLayout, filterToExpandedSubtree } from '../../../src/engine/tree';
 
 function nodeId(value: string): NodeId {
@@ -37,6 +38,13 @@ function makeGraph(
   return nodes;
 }
 
+function rootedTree(
+  nodes: Record<NodeId, GameNode>,
+  rootId: NodeId = nodeId('root'),
+): RootedGameTree {
+  return createRootedGameTree(rootId, nodes);
+}
+
 function expectNoCellCollisions(positions: ReadonlyMap<NodeId, { gx: number; gy: number }>): void {
   const cells = new Set<string>();
   for (const [id, position] of positions) {
@@ -55,12 +63,12 @@ describe('filterToExpandedSubtree', () => {
       ['variation', 'root'],
     ]);
 
-    const visible = filterToExpandedSubtree(nodes, () => true, nodeId('root'));
+    const visible = filterToExpandedSubtree(rootedTree(nodes), () => true);
 
-    expect(visible[nodeId('root')]).toBe(nodes[nodeId('root')]);
-    expect(visible[nodeId('root')].children).toBe(nodes[nodeId('root')].children);
-    expect(visible[nodeId('main')]).toBe(nodes[nodeId('main')]);
-    expect(visible[nodeId('main-leaf')]).toBe(nodes[nodeId('main-leaf')]);
+    expect(visible.nodes[nodeId('root')]).toBe(nodes[nodeId('root')]);
+    expect(visible.nodes[nodeId('root')].children).toBe(nodes[nodeId('root')].children);
+    expect(visible.nodes[nodeId('main')]).toBe(nodes[nodeId('main')]);
+    expect(visible.nodes[nodeId('main-leaf')]).toBe(nodes[nodeId('main-leaf')]);
   });
 
   it('reveals only selected parent→child edges while preserving each mainline', () => {
@@ -75,22 +83,21 @@ describe('filterToExpandedSubtree', () => {
       ['branch-b', 'root'],
     ]);
     const visible = filterToExpandedSubtree(
-      nodes,
+      rootedTree(nodes),
       (parentId, childId) =>
         (parentId === nodeId('root') && childId === nodeId('branch-a')) ||
         (parentId === nodeId('branch-a') && childId === nodeId('branch-path')),
-      nodeId('root'),
     );
 
-    expect(visible[nodeId('root')].children).toEqual([
+    expect(visible.nodes[nodeId('root')].children).toEqual([
       nodeId('main'), nodeId('branch-a'),
     ]);
-    expect(visible[nodeId('branch-a')].children).toEqual([
+    expect(visible.nodes[nodeId('branch-a')].children).toEqual([
       nodeId('branch-main'), nodeId('branch-path'),
     ]);
-    expect(visible[nodeId('branch-a')]).toBeDefined();
-    expect(visible[nodeId('branch-hidden')]).toBeUndefined();
-    expect(visible[nodeId('branch-b')]).toBeUndefined();
+    expect(visible.nodes[nodeId('branch-a')]).toBeDefined();
+    expect(visible.nodes[nodeId('branch-hidden')]).toBeUndefined();
+    expect(visible.nodes[nodeId('branch-b')]).toBeUndefined();
   });
 });
 
@@ -102,7 +109,7 @@ describe('computeLayout', () => {
       ['variation-child', 'variation'],
     ]);
 
-    expect(() => computeLayout(nodes, nodeId('root'))).toThrow(
+    expect(() => computeLayout(rootedTree(nodes))).toThrow(
       'Game tree node root references missing child missing-mainline',
     );
   });
@@ -122,7 +129,7 @@ describe('computeLayout', () => {
       ['independent-child', 'independent'],
     ]);
 
-    const full = computeLayout(nodes, nodeId('root'));
+    const full = computeLayout(rootedTree(nodes));
     expect(full.cols).toBe(6);
     expect(full.positions.get(nodeId('v1'))?.gx).toBe(1);
     expect(full.positions.get(nodeId('v5'))?.gx).toBe(5);
@@ -141,7 +148,7 @@ describe('computeLayout', () => {
     };
     delete reduced[nodeId('v5')];
 
-    const withoutV5 = computeLayout(reduced, nodeId('root'));
+    const withoutV5 = computeLayout(rootedTree(reduced));
     expect(withoutV5.cols).toBe(5);
     expect(withoutV5.positions.get(nodeId('independent'))?.gx).toBe(1);
     expect(withoutV5.positions.get(nodeId('independent-child'))?.gx).toBe(1);
@@ -158,7 +165,7 @@ describe('computeLayout', () => {
       ['variation-b', 'root', ['b-child']],
       ['b-child', 'variation-b'],
     ]);
-    const layout = computeLayout(nodes, nodeId('root'));
+    const layout = computeLayout(rootedTree(nodes));
     expect(layout.positions.get(nodeId('main'))?.gx).toBe(0);
     expect(layout.positions.get(nodeId('variation-a'))?.gx).toBe(1);
     expect(layout.positions.get(nodeId('variation-b'))?.gx).toBe(2);

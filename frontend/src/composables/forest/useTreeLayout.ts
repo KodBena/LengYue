@@ -3,19 +3,14 @@
  *
  * Pluggable Tree Layout Composable.
  *
- * ## Reactivity
- *
- * `watchEffect` is used instead of `watch` so that all reactive reads made
- * during layout computation are automatically tracked as dependencies. This
- * covers two sources:
- *   1. `nodesRef.value`                 — the node graph (structural changes)
- *   2. `expansion.expandedBranches.value`  — the nested edge-visibility map (UI state changes)
+ * The layout boundary consumes one validated RootedGameTree value. It never
+ * attempts to infer the owner-authoritative root from the node collection.
  *
  * License: Public Domain (The Unlicense)
  */
 
 import { shallowRef, watchEffect, markRaw, type Ref } from 'vue';
-import type { GameNode, NodeId } from '../../types';
+import type { RootedGameTree } from '../../types';
 import {
   computeLayout,
   filterToExpandedSubtree,
@@ -23,21 +18,8 @@ import {
 } from '../../engine/tree';
 import type { TreeExpansionState } from './useTreeExpansion';
 
-/**
- * A pure function from a (filtered) node graph to a LayoutResult.
- *
- * Branded-type signature discipline (Commit 5a-extension): the algorithm
- * type's `nodes` and `rootId` parameters were `Record<string, GameNode>`
- * and `string` — loose types that didn't match the upstream BoardState
- * (Record<NodeId, GameNode>). Tightening here propagates from tree.ts's
- * tightening of computeLayout/filterToExpandedSubtree, and propagates
- * downstream to TreeWidget's forEach((pos, id) => ...) callbacks where
- * `id` now infers as NodeId from LayoutResult.positions's key type.
- */
-export type TreeLayoutAlgorithm = (
-  nodes: Record<NodeId, GameNode>,
-  rootId: NodeId,
-) => LayoutResult;
+/** A pure layout algorithm over one coherent, validated rooted graph. */
+export type TreeLayoutAlgorithm = (tree: RootedGameTree) => LayoutResult;
 
 export interface TreeLayoutState {
   readonly layout: Ref<LayoutResult>;
@@ -52,35 +34,30 @@ const EMPTY_LAYOUT: LayoutResult = {
 };
 
 /**
- * Returns a reactive `LayoutResult` that recomputes whenever the node graph
- * or expansion state changes.
+ * Returns a reactive LayoutResult that recomputes when graph content or
+ * expansion state changes. The RootedGameTree contract was validated at the
+ * owner-to-consumer boundary before this composable was called.
  */
 export function useTreeLayout(
-  nodesRef: Ref<Record<NodeId, GameNode>>,
+  treeRef: Ref<RootedGameTree>,
   algorithm: TreeLayoutAlgorithm = gridTreeLayout,
   expansion?: TreeExpansionState,
 ): TreeLayoutState {
   const layout = shallowRef<LayoutResult>(markRaw({ ...EMPTY_LAYOUT }));
 
   watchEffect(() => {
-    const nodes = nodesRef.value;
+    const tree = treeRef.value;
 
     // Read the shallow visibility-map ref to register the dependency.
     // The composable mutates only affected parent sets, then triggerRef
     // publishes one invalidation per logical toggle/path-reveal operation.
     void expansion?.expandedBranches.value;
 
-    const rootId = Object.values(nodes).find(n => n.parent === null)?.id;
-    if (!rootId) {
-      layout.value = markRaw({ ...EMPTY_LAYOUT });
-      return;
-    }
+    const treeToLayout = expansion
+      ? filterToExpandedSubtree(tree, expansion.isBranchRevealed)
+      : tree;
 
-    const nodesToLayout = expansion
-      ? filterToExpandedSubtree(nodes, expansion.isBranchRevealed, rootId)
-      : nodes;
-
-    layout.value = markRaw(algorithm(nodesToLayout, rootId));
+    layout.value = markRaw(algorithm(treeToLayout));
   });
 
   return { layout };
