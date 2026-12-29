@@ -8,7 +8,7 @@ import {
   measureTreeLayoutPhase,
   type TreeLayoutMeasurementObserver,
   type TreeLayoutMeasurementPhase,
-} from '../../src/engine/tree-layout-observer';
+} from '../../../src/engine/tree-layout-observer';
 
 describe('tree-layout optional observation boundary', () => {
   it('executes the operation directly without observer work when absent', () => {

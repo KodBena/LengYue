@@ -40,7 +40,6 @@ const EXPECTED_EXPANDED_EDGES = 331;
 const WARMUP_REPETITIONS = 1;
 const MEASURED_REPETITIONS = 5;
 const CYCLES_PER_REPETITION = 10;
-const HASH_FILL_SETTLE_MS = 750;
 
 interface ToggleMeasurement {
   readonly dispatchMs: number;
@@ -94,11 +93,11 @@ class TreePhaseObserver implements TreeLayoutMeasurementObserver {
     this.samples.delete(phase);
     if (values.length !== 1) {
       throw new Error(
-        \`Expected exactly one \${phase} observation for one tree toggle; observed \${values.length}.\`,
+        `Expected exactly one ${phase} observation for one tree toggle; observed ${values.length}.`,
       );
     }
     const value = values[0];
-    if (value === undefined) throw new Error(\`Missing \${phase} observation.\`);
+    if (value === undefined) throw new Error(`Missing ${phase} observation.`);
     return value;
   }
 
@@ -126,6 +125,47 @@ function sleep(ms: number): Promise<void> {
 
 function frame(): Promise<void> {
   return new Promise(resolve => requestAnimationFrame(() => resolve()));
+}
+
+interface HashFillBatchWaiter {
+  readonly completed: Promise<void>;
+  close(): void;
+}
+
+/** Wait for the browser to finish the variation-node hash batch started by the priming toggle. */
+function observeHashFillBatch(timeoutMs = 30_000): HashFillBatchWaiter {
+  let settled = false;
+  let timeout: number | undefined;
+  let resolveCompletion: (() => void) | undefined;
+  let rejectCompletion: ((reason: Error) => void) | undefined;
+  const completed = new Promise<void>((resolve, reject) => {
+    resolveCompletion = resolve;
+    rejectCompletion = reject;
+  });
+  const observer = new PerformanceObserver(list => {
+    const completedBatch = list.getEntriesByType('resource').some(entry =>
+      entry.name.includes('/positions/hash-batch'),
+    );
+    if (!completedBatch || settled) return;
+    settled = true;
+    if (timeout !== undefined) window.clearTimeout(timeout);
+    resolveCompletion?.();
+  });
+  observer.observe({ entryTypes: ['resource'] });
+  timeout = window.setTimeout(() => {
+    if (settled) return;
+    settled = true;
+    rejectCompletion?.(new Error(
+      'Timed out waiting for the variation-node POST /positions/hash-batch request to settle.',
+    ));
+  }, timeoutMs);
+  return {
+    completed,
+    close() {
+      observer.disconnect();
+      if (timeout !== undefined) window.clearTimeout(timeout);
+    },
+  };
 }
 
 async function settleTwoFrames(): Promise<void> {
@@ -171,8 +211,8 @@ function witnessFor(tree: RootedGameTree, layout: LayoutResult): LayoutWitness {
 
   for (const [nodeId, position] of layout.positions) {
     const node = tree.nodes[nodeId];
-    if (!node) throw new Error(\`Layout references absent node \${nodeId}.\`);
-    coordinates.push(\`\${position.gx},\${position.gy}\\n\`);
+    if (!node) throw new Error(`Layout references absent node ${nodeId}.`);
+    coordinates.push(`${position.gx},${position.gy}\n`);
     for (const childId of node.children) {
       if (layout.positions.has(childId)) visibleEdgeCount += 1;
     }
@@ -190,7 +230,7 @@ function assertExpectedFixture(board: BoardState, path: readonly NodeId[]): void
   const engineNodeCount = Object.keys(board.nodes).length;
   if (engineNodeCount !== EXPECTED_ENGINE_NODE_COUNT) {
     throw new Error(
-      \`The #782 fixture drifted: expected \${EXPECTED_ENGINE_NODE_COUNT} engine nodes, found \${engineNodeCount}.\`,
+      `The #782 fixture drifted: expected ${EXPECTED_ENGINE_NODE_COUNT} engine nodes, found ${engineNodeCount}.`,
     );
   }
   if (path[0] !== board.rootNodeId || path.length < 2) {
@@ -206,7 +246,7 @@ function visibleTreeSvg(): SVGSVGElement {
     });
   if (visible.length !== 1) {
     throw new Error(
-      \`#782 requires exactly one visible TreeWidget; found \${visible.length}.\`,
+      `#782 requires exactly one visible TreeWidget; found ${visible.length}.`,
     );
   }
   const svg = visible[0];
@@ -219,7 +259,7 @@ function findForkToggle(svg: SVGSVGElement, forkId: NodeId): SVGGElement {
     .filter(group => group.dataset.treeParentId === forkId);
   if (matches.length !== 1) {
     throw new Error(
-      \`#782 expected one rendered toggle for fork \${forkId}; found \${matches.length}.\`,
+      `#782 expected one rendered toggle for fork ${forkId}; found ${matches.length}.`,
     );
   }
   const target = matches[0];
@@ -249,7 +289,7 @@ function assertDomWitness(
     expected.visibleNodeCount !== expectedLayout.positions.size
   ) {
     throw new Error(
-      \`#782 \${stage} DOM witness mismatch: nodes=\${nodeIds.length}/\${expectedLayout.positions.size}, edges=\${actualEdges}/\${expected.visibleEdgeCount}.\`,
+      `#782 ${stage} DOM witness mismatch: nodes=${nodeIds.length}/${expectedLayout.positions.size}, edges=${actualEdges}/${expected.visibleEdgeCount}.`,
     );
   }
 }
@@ -259,7 +299,7 @@ function assertToggleState(target: SVGGElement, expanded: boolean): void {
   const expected = expanded ? 1 : 2;
   if (actual !== expected) {
     throw new Error(
-      \`#782 fork toggle state mismatch: expected \${expected} marks, found \${actual}.\`,
+      `#782 fork toggle state mismatch: expected ${expected} marks, found ${actual}.`,
     );
   }
 }
@@ -348,7 +388,7 @@ async function waitForWorkspace(ctx: ScenarioContext, timeoutMs = 60_000): Promi
   while (ctx.store.workspaceLoadState.kind !== 'loaded') {
     if (performance.now() >= deadline) {
       throw new Error(
-        \`Workspace hydration did not reach loaded state within \${timeoutMs} ms (state=\${ctx.store.workspaceLoadState.kind}). Check the configured backend/API service.\`,
+        `Workspace hydration did not reach loaded state within ${timeoutMs} ms (state=${ctx.store.workspaceLoadState.kind}). Check the configured backend/API service.`,
       );
     }
     await sleep(100);
@@ -399,8 +439,8 @@ export function rootedTreeExpansionScenario(): PerfScenario {
       ) {
         throw new Error(
           '#782 fixed-workload witness drifted: ' +
-          \`collapsed=\${collapsedWitness.visibleNodeCount}/\${collapsedWitness.visibleEdgeCount}, \` +
-          \`expanded=\${expandedWitness.visibleNodeCount}/\${expandedWitness.visibleEdgeCount}.\`,
+          `collapsed=${collapsedWitness.visibleNodeCount}/${collapsedWitness.visibleEdgeCount}, ` +
+          `expanded=${expandedWitness.visibleNodeCount}/${expandedWitness.visibleEdgeCount}.`,
         );
       }
 
@@ -415,19 +455,24 @@ export function rootedTreeExpansionScenario(): PerfScenario {
         assertToggleState(target, false);
         assertDomWitness(svg, collapsedTree, collapsedLayout, collapsedWitness, 'initial collapsed');
 
-        // Prime variation-only node hash filling; keep its debounce and request
-        // outside the measured repetitions to avoid counting setup churn.
+        // Prime variation-only node hash filling. Observe the actual batch
+        // resource rather than sleeping for a guessed debounce/backend delay.
         observer.clear();
-        await clickAndMeasure(
-          svg, forkId, true,
-          expandedTree, expandedLayout, expandedWitness, observer,
-        );
-        await clickAndMeasure(
-          svg, forkId, false,
-          collapsedTree, collapsedLayout, collapsedWitness, observer,
-        );
-        await sleep(HASH_FILL_SETTLE_MS);
-        await settleTwoFrames();
+        const hashFillBatch = observeHashFillBatch();
+        try {
+          await clickAndMeasure(
+            svg, forkId, true,
+            expandedTree, expandedLayout, expandedWitness, observer,
+          );
+          await clickAndMeasure(
+            svg, forkId, false,
+            collapsedTree, collapsedLayout, collapsedWitness, observer,
+          );
+          await hashFillBatch.completed;
+          await settleTwoFrames();
+        } finally {
+          hashFillBatch.close();
+        }
         observer.clear();
 
         for (let index = 0; index < WARMUP_REPETITIONS; index += 1) {
@@ -443,7 +488,7 @@ export function rootedTreeExpansionScenario(): PerfScenario {
         const measuredByRepetition: CycleMeasurement[][] = [];
         for (let index = 0; index < MEASURED_REPETITIONS; index += 1) {
           let sample: CycleMeasurement[] | undefined;
-          await ctx.measure(\`sample-\${index + 1}\`, async () => {
+          await ctx.measure(`sample-${index + 1}`, async () => {
             sample = await runExpansionCycles(
               ctx, svg, forkId,
               collapsedTree, collapsedLayout, collapsedWitness,
@@ -511,7 +556,7 @@ export function rootedTreeExpansionScenario(): PerfScenario {
         };
 
         ctx.mark('rooted-tree-expansion-summary', summary);
-        console.info(\`PERF782_RESULT=\${JSON.stringify(summary)}\`);
+        console.info(`PERF782_RESULT=${JSON.stringify(summary)}`);
       } finally {
         unregisterTreeLayoutObserver(boardId, observer);
       }
