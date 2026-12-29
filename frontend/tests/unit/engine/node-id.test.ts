@@ -64,4 +64,32 @@ describe('session-wide NodeId allocation', () => {
     expect(new Set(producedIds).size).toBe(producedIds.length);
     expect(producedIds.every(id => !id.includes('|') && !id.includes(':'))).toBe(true);
   });
+
+  it('preserves a 9,303-node SGF graph when the legacy random source is constant', () => {
+    const random = vi.spyOn(Math, 'random').mockReturnValue(0.5);
+    try {
+      const children = Array.from({ length: 9_302 }, () => ({
+        data: { B: ['aa'] },
+        children: [],
+      }));
+      const loaded = loadSgf([{
+        data: {
+          FF: ['4'],
+          GM: ['1'],
+          SZ: ['9'],
+          KM: ['6.5'],
+          PL: ['B'],
+        },
+        children,
+      }]);
+
+      const root = loaded.nodes[loaded.rootNodeId];
+      if (!root) throw new Error('The loaded SGF omitted its root node.');
+      expect(root.children).toHaveLength(9_302);
+      expect(new Set(root.children).size).toBe(9_302);
+      expect(Object.keys(loaded.nodes)).toHaveLength(9_303);
+    } finally {
+      random.mockRestore();
+    }
+  });
 });
