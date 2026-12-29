@@ -802,7 +802,7 @@ export class AnalysisService {
     const framing = resolveWinrateFraming(overrideSettings);
 
     // PERF-INSTRUMENTATION: query-start clock used by DEBUG_PACKETS receive-latency diagnostics.
-    this.activeQueries.set(queryId, { boardId, mode: 'analyze', turnToNodeId, rawKey, enrichedKey, framing, startedAt: DEBUG_PACKETS ? tryUserTimingNow() : undefined, analyzedTurnCount: analyzeTurns.length, finalizedTurns: new Set() });
+    this.activeQueries.set(queryId, { boardId, mode: 'analyze', turnToNodeId, rawKey, enrichedKey, framing, startedAt: tryUserTimingNow(), analyzedTurnCount: analyzeTurns.length, finalizedTurns: new Set() });
 
     // Queue telemetry — register at construction so the Toolbar's
     // queue tooltip can render this range query and its ETA.
@@ -1066,7 +1066,7 @@ export class AnalysisService {
     // so the natural-completion threshold is 1 — the first
     // authoritative final reaps the restart thunk.
     // PERF-INSTRUMENTATION: query-start clock used by DEBUG_PACKETS receive-latency diagnostics.
-    this.activeQueries.set(queryId, { boardId, mode, turnToNodeId, rawKey, enrichedKey, framing, startedAt: DEBUG_PACKETS ? tryUserTimingNow() : undefined, ponderCeiling, analyzedTurnCount: 1, finalizedTurns: new Set() });
+    this.activeQueries.set(queryId, { boardId, mode, turnToNodeId, rawKey, enrichedKey, framing, startedAt: tryUserTimingNow(), ponderCeiling, analyzedTurnCount: 1, finalizedTurns: new Set() });
 
     // Queue telemetry — single-turn entry. For ponder, the per-turn
     // visit budget is the ponderMaxVisits ceiling; for analyze, the
