@@ -169,8 +169,38 @@ describe('workspaceLoadState — cold-load honest gate (ADR-0019 audit S1)', () 
       data: {
         schemaVersion: CURRENT_SCHEMA_VERSION,
         boards: [
-          { id: 'b1', nodes: {}, rootNodeId: 'r1', activeNodeId: 'r1', games: {} },
-          { id: 'b2', nodes: {}, rootNodeId: 'r2', activeNodeId: 'r2', games: {} },
+          {
+            id: 'b1',
+            nodes: {
+              r1: {
+                id: 'r1',
+                parent: null,
+                children: [],
+                activeChildIndex: 0,
+                properties: {},
+                move: null,
+              },
+            },
+            rootNodeId: 'r1',
+            activeNodeId: 'r1',
+            games: {},
+          },
+          {
+            id: 'b2',
+            nodes: {
+              r2: {
+                id: 'r2',
+                parent: null,
+                children: [],
+                activeChildIndex: 0,
+                properties: {},
+                move: null,
+              },
+            },
+            rootNodeId: 'r2',
+            activeNodeId: 'r2',
+            games: {},
+          },
         ],
         activeBoardIndex: 0,
       },
