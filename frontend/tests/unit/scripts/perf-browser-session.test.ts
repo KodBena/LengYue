@@ -141,7 +141,7 @@ describe('owned benchmark browser session', () => {
   });
 });
 
-const contextDrivers = ['perf-capture.mjs', 'perf-heap.mjs'] as const;
+const contextDrivers = ['perf-capture.mjs', 'perf-heap.mjs', 'perf-capture-firefox.mjs'] as const;
 
 describe('browser capture drivers', () => {
   it.each(contextDrivers)('%s acquires and disposes an isolated context', async fileName => {
