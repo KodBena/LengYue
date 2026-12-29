@@ -194,6 +194,24 @@
  *       deliberately, all Error-shaped at adoption).
  *
  *   Syntactic guards (`src/**` `.ts` + `.vue`, via no-restricted-syntax):
+ *     - no raw-byte SGF parser entrypoints — rationale: @sabaki/sgf 3.6.0
+ *       adds per-game charset decoding behind its raw-byte entrypoints.
+ *       The SPA's file-picker and library-import paths already materialize
+ *       text with File.text(); all five production parser imports use the
+ *       canonical `sgf` default binding and call `sgf.parse(string)`. Passing
+ *       untrusted bytes into the package would activate a new decoder on a
+ *       trust boundary the application does not currently use. The package
+ *       has no published TypeScript declarations (current imports therefore
+ *       carry `@ts-ignore`), so the compiler cannot narrow its exported API:
+ *       `no-restricted-properties` blocks `parseBuffer`, `parseFile`,
+ *       `tokenizeBuffer`, and `stringifyDates`, while import-shape selectors
+ *       pin the default binding to `sgf` so renaming cannot bypass that rule.
+ *       Measured at adoption: zero uses of the four restricted members in
+ *       the repository; zero non-canonical production import forms. Any
+ *       deliberate raw-byte support first requires re-review of upstream
+ *       `decode.js` as untrusted-input handling code, plus a written,
+ *       call-site-specific `eslint-disable` justification. Tests remain
+ *       outside the existing lint surface (`tests/**` is globally ignored).
  *     - no error-message reverse-engineering — rationale: a throw site that
  *       bakes structure into an error MESSAGE, reparsed downstream by
  *       `.match`/`.includes`/regex `.test`, is a brittleness hazard — a format
@@ -622,6 +640,48 @@ const ANY_ASSERTION_SELECTORS = [
   },
 ];
 
+const SGF_RAW_BYTES_MESSAGE =
+  'Keep @sabaki/sgf on its decoded-text API. The SPA must materialize file ' +
+  'content as text before calling sgf.parse. If raw-byte support is ' +
+  'deliberately introduced, re-review the package decode.js as ' +
+  'untrusted-input handling code first, then use a call-site-specific ' +
+  'eslint-disable with a written justification.';
+
+const SGF_RAW_BYTES_PROPERTIES = [
+  'parseBuffer',
+  'parseFile',
+  'tokenizeBuffer',
+  'stringifyDates',
+].map(property => ({ object: 'sgf', property, message: SGF_RAW_BYTES_MESSAGE }));
+
+const SGF_IMPORT_BOUNDARY_MESSAGE =
+  'Import @sabaki/sgf only as its canonical default binding named sgf. ' +
+  'The raw-byte member guard is keyed to sgf; do not rename, namespace-import, ' +
+  'or named-import the package. If raw-byte support is deliberate, re-review ' +
+  'decode.js and document the specific call-site exception.';
+
+const SGF_IMPORT_BOUNDARY_SELECTORS = [
+  {
+    selector:
+      "ImportDeclaration[source.value='@sabaki/sgf'] > ImportDefaultSpecifier:not([local.name='sgf'])",
+    message: SGF_IMPORT_BOUNDARY_MESSAGE,
+  },
+  {
+    selector:
+      "ImportDeclaration[source.value='@sabaki/sgf'] > :matches(ImportSpecifier, ImportNamespaceSpecifier)",
+    message: SGF_IMPORT_BOUNDARY_MESSAGE,
+  },
+  {
+    selector:
+      "CallExpression[callee.name='require'][arguments.0.value='@sabaki/sgf']",
+    message: SGF_IMPORT_BOUNDARY_MESSAGE,
+  },
+  {
+    selector: "ImportExpression[source.value='@sabaki/sgf']",
+    message: SGF_IMPORT_BOUNDARY_MESSAGE,
+  },
+];
+
 export default [
   {
     ignores: [
@@ -772,6 +832,9 @@ export default [
   {
     files: ['src/**/*.ts', 'src/**/*.vue'],
     rules: {
+      // rationale: keep the SGF parser on decoded text; raw-byte entrypoints
+      // introduce the package's new per-game decoder at an untrusted boundary.
+      'no-restricted-properties': ['error', ...SGF_RAW_BYTES_PROPERTIES],
       'no-restricted-syntax': [
         'error',
         {
@@ -799,6 +862,8 @@ export default [
         // drop the G1 selectors above. Rationale + measured adoption in
         // the header; selector constant above.
         ...ANY_ASSERTION_SELECTORS,
+        // Keep the import binding canonical so the member restrictions cannot be evaded by aliasing.
+        ...SGF_IMPORT_BOUNDARY_SELECTORS,
         // Routing-brand fence (2026-06-12 missing-`model` incident): the
         // RoutedAnalysisQuery brand is minted ONLY by
         // finalizeAnalysisRouting (src/engine/katago/query-routing.ts,
