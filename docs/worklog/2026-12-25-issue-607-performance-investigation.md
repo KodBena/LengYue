@@ -308,3 +308,61 @@ The safe ownership sequence is:
 Playwright documents BrowserContexts as isolated browser sessions: a new context does not share cookies/cache with other contexts and non-persistent contexts do not write browsing data to disk. `connectOverCDP` exposes the existing default context, so the harness must deliberately avoid `browser.contexts()[0]` and create its own isolated context instead. See [Browser.newContext](https://playwright.dev/docs/api/class-browser) and [connectOverCDP](https://playwright.dev/docs/api/class-browsertype).
 
 This corrects the earlier wording that excluded `--connect` outright. The prohibition is specifically against borrowing the user's existing default context—not against connecting to the visible browser process. Fresh headless/visible launch remains supported for unattended runs; attached live mode is optional and must have the same storage-isolation guarantee.
+
+
+---
+
+## Session — 2026-12-26: #734 implementation begins
+
+- **Branch:** `feat/734-browser-js-rendering-discrimination`
+- **Base:** `docs/607-performance` at `f9ab2e18387a1d9ff11378369685b40fbe7c911e` (the merged #737 tip; #735 already supplies the #733 completion).
+- **Starting revision:** `f9ab2e18387a1d9ff11378369685b40fbe7c911e`.
+- **Scope:** deterministic real-keyboard-dispatch navigation and repeated high-fan-out expansion/collapse in Chrome and Firefox, with graph/workload witnesses and phase attribution; keep #670's pure allocator work separate.
+- **Dependency verification:** #732 is completed by merged PR #737; #733 is completed by merged PR #735. Their implementation and evidence are in the base branch.
+- **Defect questions, before correction:**
+  - **(a) Type/contract:** a browser automation session must own a freshly created non-persistent `BrowserContext`; obtaining a context from `browser.contexts()` cannot satisfy that contract. The session factory should expose only context creation and return a branded owner carrying the exact context plus its disposal operation.
+  - **(b) Operational lapse:** CDP attachment was implemented as a tab-creation convenience without preserving the context-isolation invariant in the API or a regression gate. The user-context reuse shape was therefore left representable in two capture drivers.
+- **Outward source survey:** `frontend/scripts/perf-capture.mjs` and `frontend/scripts/perf-heap.mjs` both select `browser.contexts()[0]` in CDP mode (confirmed instances). `frontend/scripts/sgf-load-browser.mjs` unconditionally creates its own context and is a disconfirming sibling for that particular failure shape. The survey is limited to the browser capture drivers identified by the current perf tooling; other Playwright use sites remain to be inspected before the class-wide survey can be called complete.
+- **Initial state:** branch was created from the exact base SHA above. No source or documentation files have yet been changed on this branch. No tests, builds, or browser captures have been run.
+- **Tooling constraint:** the current session has GitHub source/API access but no mounted repository checkout or available Firefox MCP profiler actions. Local execution and Gecko profiling are therefore not yet verified here; do not infer timings or cross-browser attribution from static source inspection.
+- **Next steps:** implement a typed owned-context factory and strict regression test; update both CDP drivers to use it; inspect the remaining browser scenario path; add deterministic keyboard-repeat and expansion workloads using production dispatch/expansion contracts; document Firefox capture procedure and update this worklog with each verified checkpoint.
+
+
+---
+
+## Session — 2026-12-26: #734 implementation checkpoint
+
+- **Branch:** `feat/734-browser-js-rendering-discrimination`
+- **Base:** `docs/607-performance` at `f9ab2e18387a1d9ff11378369685b40fbe7c911e`.
+- **Dependencies:** #732 completed by #737; #733 completed by #735.
+- **Implemented:**
+  - A branded `OwnedBenchmarkBrowserSession` whose only acquisition capability is `Browser.newContext`; it fixes viewport/scale and blocks service workers. CDP and heap capture drivers now close only the context they created; no driver selects `browser.contexts()[0]`.
+  - A pure Node baseline over the shared variation-rich SGF using the production parser, `navigateNext`, `useTreeExpansion`, visibility filtering and layout.
+  - A DEV-only keyboard workload dispatching one `ArrowDown` keydown plus deterministic repeats at 195 ms / 62 Hz through the production window keybinding listener. It records claimed events, actual intervals, dispatch durations, and actual cursor advancement.
+  - A DEV-only tree workload repeatedly toggling the same rendered first-mainline-fork target. Every cycle measures dispatch, Vue flush, and two-frame completion, and checks DOM node/edge counts and rendered CSS-pixel geometry against an engine-derived, NodeId-independent layout witness.
+  - A closed synthetic API identity for `local_user`, empty isolated workspace, deterministic bootstrap fixtures, local no-op persistence, and deterministic ephemeral `/positions/hash-batch` values. Unknown API routes, mutations, external HTTP requests, and non-app WebSockets are refused; valid and invalid attempts are recorded in an isolation sidecar.
+  - A Playwright-launched Firefox harness using the same API policy and context owner, with manual DevTools Performance start/stop gates.
+  - Updated `docs/PERFORMANCE.md`, `frontend/FILES.md`, and this worklog.
+- **Defect questions:**
+  - **(a) Type/contract:** benchmark execution can own only a newly constructed isolated `BrowserContext`; it cannot borrow a process's ambient context. API/bootstrap behavior is also a closed discriminated policy: only explicitly modelled requests receive stubbed responses.
+  - **(b) Operational lapse:** CDP attachment and no-token bootstrap were allowed to inherit convenience defaults without an executable isolation invariant. A second unreviewed assumption was that a fresh context alone prevented backend identity creation; the API boundary is now explicitly stubbed and audited.
+- **Outward survey:** two actual context-reuse instances were found and corrected (`perf-capture.mjs`, `perf-heap.mjs`); the existing SGF browser runner is retained as a correct control. The SPA tree path additionally revealed automatic visible-node hash batching, now locally stubbed. Other browser/network call sites outside the identified benchmark paths have not been exhaustively audited.
+- **Verification state:** source and API contracts were statically inspected against the current production keybinding, navigation, tree layout, expansion, and hash-batch call sites. Unit tests and strict typecheck have been added to the relevant Vitest/Node configuration, but have **not** been executed in this session. No Chromium or Firefox profiles/captures have been run, so no performance attribution or comparative result is claimed.
+- **Known validation boundary:** browser traces must be rejected when their API sidecar is invalid or their structural witnesses do not match the Node baseline. Cross-browser captures and real timings remain outstanding.
+
+
+### #734 implementation addendum — in-SPA controls and browser ordering (2026-12-26)
+
+- Added two dev-only controls to the existing `DebugMenu.vue` corner overlay: keyboard autorepeat and tree expand/collapse. The controls close the popover before workload setup, publish a stable status/test selector outside the popover, and call the same typed scenario registry used by the Chromium capture.
+- Firefox capture now sets the scenario config through the typed `window.__issue734BenchmarkConfig` seam and clicks the actual in-SPA DEBUG control. The automation waits for the UI's completed/failed state; it no longer calls the registry directly.
+- Documented an ABBA capture order (Chromium, Firefox, Firefox, Chromium) and the need to preserve browser Memory/GC evidence alongside Chrome's V8 CPU profile and existing heap capture path.
+- The connected tool surface has no Firefox-native profiler start/stop action. The issue's maintainable fallback is implemented: a fresh Playwright Firefox process with manual Firefox DevTools Performance recording, the same in-SPA control, the same fixture, and the same closed API boundary.
+- The API sidecar now persists on failed Chromium setup/scenario paths as an invalid record. CORS preflight is allowed only for explicitly stubbed method/path pairs.
+
+
+### #734 implementation addendum — command completion and deployment boundary (2026-12-26)
+
+- The browser keyboard pass now observes the actual reactive cursor mutation synchronously and emits `keyboard-navigation-processed` User Timing marks, with the last dispatched event index and dispatch-to-cursor-update latency. This makes the first synchronous navigation action and later rAF-coalesced actions distinguishable in the trace. The Node baseline records per-call `navigateNext` durations and the normalized root-to-cursor path; the browser records the same path as mainline indices (never generated NodeIds).
+- The capture drivers resolve the API origin through Vite's development-mode `loadEnv`, so project `.env` values and the SPA agree. CORS preflight responses permit only explicitly stubbed method/path pairs and include the actual app origin.
+- `docs/PERFORMANCE.md` explicitly records where production bundles may contain these diagnostics despite runtime guards: `main.ts` statically imports the DEV-gated registry, and `App.vue` statically imports the `DebugMenu.vue` component whose root DEV condition prevents rendering but does not guarantee bundle exclusion. The new scenario modules have no module-load benchmark side effects; API/session/Node/Firefox harnesses remain Node-only tools.
+- Chromium commands retain the existing `--cpu-profile` trace category for V8 CPU attribution, in addition to GC, Vue User Timing, style/layout, paint and frame tracks.

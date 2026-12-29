@@ -54,21 +54,23 @@ import {
   closeSetupWizard,
 } from '../../src/composables/useSetupWizardSignal';
 import { libraryService } from '../../src/services/library-service';
-import type { LibraryImportSummary } from '../../src/types';
+import type { LibraryImportErrorSample, LibraryImportSummary } from '../../src/types';
 
 const mockImport = vi.mocked(libraryService.importGames);
 
 function importSummary(
   totalFiles: number,
   counts = { created: 0, deduplicated: 0, errored: 0 },
+  errorSamples: readonly LibraryImportErrorSample[] = [],
+  omittedErrorSamples = 0,
 ): LibraryImportSummary {
   return {
     totalFiles,
     filesRead: totalFiles,
     filesCompleted: totalFiles,
     counts,
-    errorSamples: [],
-    omittedErrorSamples: 0,
+    errorSamples,
+    omittedErrorSamples,
     metrics: {
       requestCount: 1,
       peakBatchFiles: totalFiles,
@@ -310,7 +312,12 @@ describe('useSetupWizard — staged SGF import is atomic with the wizard', () =>
   });
 
   it('a per-file errored outcome surfaces loudly via a system message, but still finishes', async () => {
-    mockImport.mockResolvedValueOnce(importSummary(2, { created: 1, deduplicated: 0, errored: 1 }));
+    mockImport.mockResolvedValueOnce(importSummary(
+      2,
+      { created: 0, deduplicated: 0, errored: 2 },
+      [{ fileName: 'broken.sgf', message: 'Malformed SGF at line 1.' }],
+      1,
+    ));
     const wizard = useSetupWizard();
     openSetupWizard();
     await wizard.importStaging.stageFiles([
@@ -322,8 +329,14 @@ describe('useSetupWizard — staged SGF import is atomic with the wizard', () =>
 
     expect(store.profile.settings.onboarding.completed).toBe(true); // optional step: failure doesn't trap the user
     expect(setupWizardOpen.value).toBe(false);
-    const errorMsg = store.engine.messages.find(m => m.type === 'error' && m.text.includes('1'));
-    expect(errorMsg).toBeDefined();
+    expect(store.engine.messages.some(
+      m => m.type === 'error' &&
+        m.text.includes('broken.sgf') &&
+        m.text.includes('Malformed SGF at line 1.'),
+    )).toBe(true);
+    expect(store.engine.messages.some(
+      m => m.type === 'warning' && m.text.includes('1 additional file error'),
+    )).toBe(true);
   });
 
   it('a chunk-level throw surfaces loudly via a system message, but still finishes', async () => {

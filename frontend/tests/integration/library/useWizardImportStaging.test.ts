@@ -127,13 +127,17 @@ describe('useWizardImportStaging — phase state machine', () => {
     expect(s.view.value.totalFiles).toBe(0);
   });
 
-  it('caps the renderer preview and warns about oversized files before Finish', async () => {
+  it('caps the renderer preview and warns only when a singleton exceeds the serialized request budget', async () => {
     const files = Array.from({ length: 105 }, (_, index) =>
       makeFile('f-' + index + '.sgf', '(;FF[4])'),
     );
     files[0] = new File(
+      [new Uint8Array(Math.floor(LIBRARY_IMPORT_BUDGET.maxRequestBodyBytes / 6) + 1)],
+      'over-request-budget.sgf',
+    );
+    files[1] = new File(
       [new Uint8Array(LIBRARY_IMPORT_BUDGET.maxSourceBytesPerBatch + 1)],
-      'oversized.sgf',
+      'large-singleton.sgf',
     );
     const s = useWizardImportStaging();
 
@@ -141,9 +145,10 @@ describe('useWizardImportStaging — phase state machine', () => {
 
     expect(s.view.value.totalFiles).toBe(105);
     expect(s.view.value.previewFileNames).toHaveLength(100);
-    expect(s.view.value.previewFileNames[0]).toBe('oversized.sgf');
+    expect(s.view.value.previewFileNames[0]).toBe('over-request-budget.sgf');
+    expect(s.view.value.previewFileNames[1]).toBe('large-singleton.sgf');
     expect(s.view.value.omittedPreviewCount).toBe(5);
-    expect(s.view.value.oversizedFileCount).toBe(1);
+    expect(s.view.value.requestBudgetRejectedFileCount).toBe(1);
   });
 });
 

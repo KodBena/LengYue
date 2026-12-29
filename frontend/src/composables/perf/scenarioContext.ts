@@ -243,7 +243,13 @@ function createScenarioContext(name: string): {
     spawned.length = 0;
     for (let i = createdBoards.length - 1; i >= 0; i--) {
       try {
-        closeBoard(createdBoards[i]);
+        const result = closeBoard(createdBoards[i]);
+        if (result.kind === 'lease-protected') {
+          throw new Error(
+            'scenarioContext.teardown: fixture board is still protected by an active-board lease: ' +
+              createdBoards[i],
+          );
+        }
       } catch (err) {
         console.error(`[perf] closeBoard(${createdBoards[i]}) threw:`, err);
       }

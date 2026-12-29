@@ -96,8 +96,8 @@ function onDragOver(ev: DragEvent): void {
         <p v-if="stagingView.omittedPreviewCount > 0" class="staged-item-more">
           {{ $t('wizard.sgfImport.more', { count: stagingView.omittedPreviewCount }) }}
         </p>
-        <p v-if="stagingView.oversizedFileCount > 0" class="staged-warning" role="status">
-          {{ $t('wizard.sgfImport.oversized', { count: stagingView.oversizedFileCount }) }}
+        <p v-if="stagingView.requestBudgetRejectedFileCount > 0" class="staged-warning" role="status">
+          {{ $t('wizard.sgfImport.requestBudgetExceeded', { count: stagingView.requestBudgetRejectedFileCount }) }}
         </p>
         <button class="import-btn" type="button" @click="staging.clear">
           {{ $t('wizard.sgfImport.clear') }}

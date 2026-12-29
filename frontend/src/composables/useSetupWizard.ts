@@ -179,6 +179,23 @@ export function useSetupWizard(): SetupWizard {
             total: summary.totalFiles,
           }),
         );
+        for (const sample of summary.errorSamples) {
+          pushSystemMessage(
+            'error',
+            t('wizard.sgfImport.result.fileError', {
+              fileName: sample.fileName,
+              detail: sample.message,
+            }),
+          );
+        }
+        if (summary.omittedErrorSamples > 0) {
+          pushSystemMessage(
+            'warning',
+            t('wizard.sgfImport.result.omitted', {
+              count: summary.omittedErrorSamples,
+            }),
+          );
+        }
       }
     } catch (err) {
       const detail = errorToMessage(err);

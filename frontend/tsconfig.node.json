@@ -31,6 +31,20 @@
     "tests/unit/scripts/vitest-benchmark-selection.test.ts",
     "scripts/sgf-import-memory-contract.ts",
     "scripts/run-sgf-import-memory-benchmark.ts",
-    "tests/unit/scripts/sgf-import-memory-contract.test.ts"
+    "scripts/perf-browser-session.ts",
+    "scripts/perf-browser-api.ts",
+    "tests/unit/scripts/sgf-import-memory-contract.test.ts",
+    "tests/unit/scripts/perf-browser-session.test.ts",
+    "tests/unit/scripts/perf-browser-api.test.ts",
+    "scripts/perf-issue-734-analysis.ts",
+    "scripts/perf-owned-child-process.ts",
+    "tests/unit/scripts/perf-issue-734-analysis.test.ts",
+    "tests/unit/scripts/perf-owned-child-process.test.ts",
+    "scripts/issue-745-firefox-bidi.ts",
+    "scripts/perf-firefox-profiler.ts",
+    "tests/unit/scripts/issue-745-firefox-bidi.test.ts",
+    "tests/unit/scripts/perf-firefox-profiler.test.ts",
+    "scripts/issue-745-firefox-analysis.ts",
+    "tests/unit/scripts/perf-issue-745-firefox-analysis.test.ts",
   ]
 }

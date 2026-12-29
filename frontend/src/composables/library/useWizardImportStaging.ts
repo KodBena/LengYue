@@ -21,6 +21,7 @@ import type { Ref } from 'vue';
 import { libraryService } from '../../services/library-service';
 import { emptyLibraryImportSummary } from '../../services/library-import-pipeline';
 import { LIBRARY_IMPORT_BUDGET } from '../../services/library-import-budget';
+import { classifyLibraryImportSourceAdmission } from '../../services/library-import-planner';
 import type {
   LibraryImportProgress,
   LibraryImportSummary,
@@ -40,7 +41,7 @@ export interface WizardImportStagingView {
   /** Bounded presentation projection; the renderer never receives the handle collection. */
   readonly previewFileNames: readonly string[];
   readonly omittedPreviewCount: number;
-  readonly oversizedFileCount: number;
+  readonly requestBudgetRejectedFileCount: number;
 }
 
 export interface WizardImportStaging {
@@ -77,9 +78,13 @@ export function useWizardImportStaging(): WizardImportStaging {
       totalFiles: staged.length,
       previewFileNames: preview.map(source => source.file.name),
       omittedPreviewCount: staged.length - preview.length,
-      oversizedFileCount: staged.filter(
-        source => source.file.size > LIBRARY_IMPORT_BUDGET.maxSourceBytesPerBatch,
-      ).length,
+      requestBudgetRejectedFileCount: staged.filter(source => {
+        const admission = classifyLibraryImportSourceAdmission(
+          source,
+          LIBRARY_IMPORT_BUDGET,
+        );
+        return admission.kind === 'rejected' && admission.reason === 'request-byte-budget';
+      }).length,
     };
   });
   const errorMessage = ref<string | null>(null);

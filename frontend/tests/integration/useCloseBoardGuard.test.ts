@@ -64,7 +64,8 @@ describe('useCloseBoardGuard — opt-in confirm-before-destroy policy', () => {
   beforeEach(() => {
     document.body.querySelectorAll(':scope > .modal-backdrop').forEach(element => element.remove());
     resetWorkspace();
-    vi.mocked(closeBoard).mockClear();
+    vi.mocked(closeBoard).mockReset();
+    vi.mocked(closeBoard).mockImplementation(boardId => ({ kind: 'closed', boardId }));
     modalWrapper = mount(ConfirmCloseBoardModal, { global: { plugins: [i18n] } });
   });
 
@@ -148,6 +149,28 @@ describe('useCloseBoardGuard — opt-in confirm-before-destroy policy', () => {
     await pending;
 
     expect(closeBoard).toHaveBeenCalledWith(board.id);
+  });
+
+  it('surfaces an active benchmark lease refusal instead of reporting a successful close', async () => {
+    const board = createInitialBoard();
+    addBoard(board);
+    vi.mocked(closeBoard).mockReturnValueOnce({
+      kind: 'lease-protected',
+      boardId: board.id as BoardId,
+    });
+    const beforeMessages = store.engine.messages.length;
+    const { requestCloseBoard } = useCloseBoardGuard(
+      { value: modalWrapper.vm } as { value: InstanceType<typeof ConfirmCloseBoardModal> },
+    );
+
+    await requestCloseBoard(board.id as BoardId);
+
+    expect(store.engine.messages.slice(beforeMessages)).toContainEqual(
+      expect.objectContaining({
+        type: 'warning',
+        text: i18n.global.t('board.close.leaseProtected'),
+      }),
+    );
   });
 
   it('is a no-op when the target board no longer exists', async () => {

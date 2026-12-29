@@ -8,7 +8,7 @@
  * License: Public Domain (The Unlicense)
  */
 
-import { addBoard } from '../../store';
+import { addBoard, addEphemeralBoard } from '../../store';
 import { getActiveVariationPath } from '../../engine/util';
 import { navigateTo } from '../../engine/navigator';
 import { parseAndLoadSgf } from '../../engine/sgf-load';
@@ -20,6 +20,8 @@ export type SgfFileLoadResult = SgfLoadResult;
 export interface SgfFileLoadOptions {
   readonly observer?: SgfLoadObserver;
   readonly navigateToLastNode?: boolean;
+  /** Ephemeral boards are visible in-session but omitted from workspace persistence. */
+  readonly workspaceOwnership?: 'persistent' | 'ephemeral';
 }
 
 /**
@@ -30,7 +32,11 @@ export async function loadSgfFile(
   file: File,
   options: SgfFileLoadOptions = {},
 ): Promise<SgfFileLoadResult> {
-  const { observer, navigateToLastNode = false } = options;
+  const {
+    observer,
+    navigateToLastNode = false,
+    workspaceOwnership = 'persistent',
+  } = options;
   const content = await measureSgfLoadPhaseAsync(observer, 'file-read', () => file.text());
   const loaded = parseAndLoadSgf(content, observer);
   const { board } = loaded;
@@ -47,7 +53,10 @@ export async function loadSgfFile(
 
   if (observer) registerSgfLoadObserver(board.id, observer);
   try {
-    measureSgfLoadPhase(observer, 'board-publication', () => addBoard(board));
+    measureSgfLoadPhase(observer, 'board-publication', () => {
+      if (workspaceOwnership === 'ephemeral') addEphemeralBoard(board);
+      else addBoard(board);
+    });
   } catch (error) {
     if (observer) unregisterSgfLoadObserver(board.id, observer);
     throw error;

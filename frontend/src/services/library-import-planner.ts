@@ -11,7 +11,10 @@
 import { errorToMessage } from '../lib/error-message';
 import { utf8ByteLength } from '../lib/utf8-byte-length';
 import type { LibraryImportSource } from '../types';
-import type { LibraryImportBudget } from './library-import-budget';
+import {
+  isWithinLibraryImportSourceByteBudget,
+  type LibraryImportBudget,
+} from './library-import-budget';
 
 export interface PlannedBatch {
   readonly kind: 'batch';
@@ -76,6 +79,78 @@ function estimateItemRequestBytes(
   return utf8ByteLength(metadata) - 2 + sourceSizeBytes * 6;
 }
 
+export type LibraryImportSourceAdmission =
+  | {
+      readonly kind: 'admitted';
+      readonly sourceSizeBytes: number;
+      readonly sourcePath: string | null;
+      readonly itemRequestBytes: number;
+      readonly estimatedRequestBytes: number;
+    }
+  | {
+      readonly kind: 'rejected';
+      readonly reason: 'invalid-source-path';
+      readonly sourceSizeBytes: number;
+      readonly message: string;
+    }
+  | {
+      readonly kind: 'rejected';
+      readonly reason: 'request-byte-budget';
+      readonly sourceSizeBytes: number;
+      readonly message: string;
+      readonly estimatedRequestBytes: number;
+      readonly maxRequestBodyBytes: number;
+    };
+
+/**
+ * Classify one source using the exact singleton request envelope and escaping
+ * estimate used by batch planning. The 8 MiB source budget is intentionally
+ * absent here: it constrains aggregate multi-file batches, not singleton
+ * admission.
+ */
+export function classifyLibraryImportSourceAdmission(
+  source: LibraryImportSource,
+  budget: LibraryImportBudget,
+): LibraryImportSourceAdmission {
+  // Derive byte size from the same File handle whose metadata is classified;
+  // callers cannot supply a size that disagrees with that handle.
+  const sourceSizeBytes = assertSourceContract(source);
+
+  let sourcePath: string | null;
+  try {
+    sourcePath = sourcePathOf(source);
+  } catch (error) {
+    return {
+      kind: 'rejected',
+      reason: 'invalid-source-path',
+      sourceSizeBytes,
+      message: errorToMessage(error),
+    };
+  }
+
+  const itemRequestBytes = estimateItemRequestBytes(sourceSizeBytes, sourcePath);
+  const estimatedRequestBytes = requestEnvelopeBytes() + itemRequestBytes;
+  if (estimatedRequestBytes > budget.maxRequestBodyBytes) {
+    return {
+      kind: 'rejected',
+      reason: 'request-byte-budget',
+      sourceSizeBytes,
+      message: 'File cannot fit within the serialized import request byte budget of ' +
+        budget.maxRequestBodyBytes + ' bytes.',
+      estimatedRequestBytes,
+      maxRequestBodyBytes: budget.maxRequestBodyBytes,
+    };
+  }
+
+  return {
+    kind: 'admitted',
+    sourceSizeBytes,
+    sourcePath,
+    itemRequestBytes,
+    estimatedRequestBytes,
+  };
+}
+
 export function* planLibraryImportBatches(
   sources: readonly LibraryImportSource[],
   budget: LibraryImportBudget,
@@ -85,16 +160,14 @@ export function* planLibraryImportBatches(
   let currentRequestBytes = requestEnvelopeBytes();
 
   for (const source of sources) {
-    // The source's File handle is the typed input contract. A violated
-    // handle contract is refused here; optional path metadata is separately
-    // translated into this file's RejectedSource below.
-    const sourceSizeBytes = assertSourceContract(source);
-    let itemBytes: number;
-    try {
-      itemBytes = estimateItemRequestBytes(sourceSizeBytes, sourcePathOf(source));
-    } catch (error) {
-      // A malformed relative path is one file's failure, not a failure of
-      // the whole ordered import plan. Flush earlier accepted sources first.
+    // The source's File handle is the typed input contract. The classifier
+    // validates it and derives size from that same handle; optional path
+    // metadata is translated into this file's RejectedSource below.
+    const admission = classifyLibraryImportSourceAdmission(source, budget);
+    if (admission.kind === 'rejected') {
+      // Invalid source metadata and an unfit singleton are file-local
+      // admission failures. Flush earlier accepted sources first so order is
+      // preserved and the failure cannot poison the rest of the plan.
       if (current.length > 0) {
         yield {
           kind: 'batch',
@@ -109,59 +182,19 @@ export function* planLibraryImportBatches(
       yield {
         kind: 'rejected',
         source,
-        message: errorToMessage(error),
+        message: admission.message,
       };
       continue;
     }
-
-    if (sourceSizeBytes > budget.maxSourceBytesPerBatch) {
-      if (current.length > 0) {
-        yield {
-          kind: 'batch',
-          sources: current,
-          sourceBytes: currentSourceBytes,
-          estimatedRequestBytes: currentRequestBytes,
-        };
-        current = [];
-        currentSourceBytes = 0;
-        currentRequestBytes = requestEnvelopeBytes();
-      }
-      yield {
-        kind: 'rejected',
-        source,
-        message: 'File exceeds the per-batch source byte budget of ' +
-          budget.maxSourceBytesPerBatch + ' bytes.',
-      };
-      continue;
-    }
-
-    if (requestEnvelopeBytes() + itemBytes > budget.maxRequestBodyBytes) {
-      if (current.length > 0) {
-        yield {
-          kind: 'batch',
-          sources: current,
-          sourceBytes: currentSourceBytes,
-          estimatedRequestBytes: currentRequestBytes,
-        };
-        current = [];
-        currentSourceBytes = 0;
-        currentRequestBytes = requestEnvelopeBytes();
-      }
-      yield {
-        kind: 'rejected',
-        source,
-        message: 'File cannot fit within the serialized import request byte budget of ' +
-          budget.maxRequestBodyBytes + ' bytes.',
-      };
-      continue;
-    }
+    const sourceSizeBytes = admission.sourceSizeBytes;
+    const itemBytes = admission.itemRequestBytes;
 
     const nextSourceBytes = currentSourceBytes + sourceSizeBytes;
     const nextRequestBytes = currentRequestBytes +
       (current.length === 0 ? 0 : 1) + itemBytes;
     const batchWouldOverflow = current.length > 0 && (
       current.length >= budget.maxFilesPerBatch ||
-      nextSourceBytes > budget.maxSourceBytesPerBatch ||
+      !isWithinLibraryImportSourceByteBudget(current.length + 1, nextSourceBytes, budget) ||
       nextRequestBytes > budget.maxRequestBodyBytes
     );
 

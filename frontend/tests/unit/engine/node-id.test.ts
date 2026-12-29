@@ -17,9 +17,15 @@ describe('session-wide NodeId allocation', () => {
       ids.add(id);
     }
     expect(ids.size).toBe(10_002);
-    expect([...ids].some(id => id.startsWith('root-'))).toBe(true);
-    expect([...ids].some(id => id.startsWith('node-'))).toBe(true);
+    expect([...ids].some(id => id.startsWith('r-'))).toBe(true);
+    expect([...ids].some(id => id.startsWith('n-'))).toBe(true);
     expect([...ids].every(id => !id.includes('|') && !id.includes(':'))).toBe(true);
+  });
+
+  it('uses a compact full-width namespace encoding rather than short random ids', () => {
+    const id = allocateNodeId('node');
+    expect(id).toMatch(/^n-[0-9a-z]{25}-[0-9a-z]+$/u);
+    expect(id.length).toBeLessThan(35);
   });
 
   it('skips an existing key instead of returning it', () => {

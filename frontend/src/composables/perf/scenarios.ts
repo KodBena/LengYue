@@ -10,6 +10,8 @@
  * The built-ins span the regimes the perf arc distinguishes:
  *
  *   - `nav-only`            — autonav to leaf, no analysis (regime-A baseline).
+ *   - `keyboard-autorepeat` — deterministic X11-rate ArrowDown events through the production keybinding registry.
+ *   - `tree-expand-collapse` — repeated expansion/collapse of one rendered variation fork with DOM/layout witnesses.
  *   - `nav-range`           — autonav while a full-game range analysis streams
  *                             (regime-B: the interleaving case).
  *   - `full-stress`         — `nav-range` plus concurrent popover churn.
@@ -50,8 +52,17 @@ import { DEFAULT_FIXTURE_SGF } from './fixtures';
 import { jankExtendedScenario } from './jankExtended';
 import { closeAtScaleScenario } from './closeAtScale';
 import { installSgfLoadBrowserBenchmark } from './sgfLoadScenario';
+import {
+  createKeyboardAutorepeatScenario,
+  createTreeExpandCollapseScenario,
+} from './issue-734/keyboardTreeInteraction';
 import type { BoardId } from '../../types';
 import type { PerfScenario, ScenarioContext } from './types';
+import {
+  isIssue734ScenarioName,
+  serializeIssue734ScenarioFailure,
+  type Issue734FailurePayload,
+} from './issue-734/issue734Failure';
 
 /** Per-run configuration shared by the built-in scenario factories. */
 export interface ScenarioConfig {
@@ -69,6 +80,18 @@ export interface ScenarioConfig {
   readonly adaptive?: boolean;
   /** Target board count for `close-at-scale`. Default MANY_BOARDS_TARGET (230). */
   readonly boards?: number;
+  /** OS-style repeated ArrowDown events for #734; default is one mainline traversal. */
+  readonly keyboardRepeats?: number;
+  /** Initial delay before first repeat keydown; #734 protocol default 195 ms. */
+  readonly keyboardInitialDelayMs?: number;
+  /** Repeat keydown frequency; #734 protocol default 62 Hz. */
+  readonly keyboardRepeatHz?: number;
+  /** Expand/collapse pairs per #734 tree scenario repetition; default 10. */
+  readonly expansionCycles?: number;
+  /** Unmeasured warmup repetitions for #734 scenarios; default 1. */
+  readonly warmups?: number;
+  /** Measured repetitions for #734 scenarios; default 5. */
+  readonly repetitions?: number;
 }
 
 // magic-literal: default per-turn visit budget. 1000 visits/move is the
@@ -139,6 +162,14 @@ function analysisNavRangeScenario(name: string, subTab: string): ScenarioFactory
 }
 
 const REGISTRY: ReadonlyMap<string, ScenarioFactory> = new Map<string, ScenarioFactory>([
+  [
+    'keyboard-autorepeat',
+    (cfg) => createKeyboardAutorepeatScenario(cfg),
+  ],
+  [
+    'tree-expand-collapse',
+    (cfg) => createTreeExpandCollapseScenario(cfg),
+  ],
   [
     'nav-only',
     (_cfg) => ({
@@ -268,6 +299,10 @@ export interface PerfScenarioGlobal {
 declare global {
   interface Window {
     __perfScenario?: PerfScenarioGlobal;
+    /** Optional one-shot config read by the dev-only #734 in-SPA controls. */
+    __issue734BenchmarkConfig?: ScenarioConfig;
+    /** Last typed #734 failure, retained across the Playwright boundary. */
+    __issue734LastFailure?: Issue734FailurePayload | null;
   }
 }
 
@@ -279,8 +314,23 @@ declare global {
 export function installPerfScenarios(): void {
   if (!import.meta.env.DEV) return;
   installSgfLoadBrowserBenchmark();
+  window.__issue734LastFailure = null;
   window.__perfScenario = {
-    run: (name, cfg) => runScenarioByName(name, cfg),
+    run: async (name, cfg) => {
+      const issue734Scenario = isIssue734ScenarioName(name) ? name : null;
+      if (issue734Scenario !== null) window.__issue734LastFailure = null;
+      try {
+        await runScenarioByName(name, cfg);
+      } catch (error) {
+        if (issue734Scenario !== null) {
+          window.__issue734LastFailure = serializeIssue734ScenarioFailure(
+            issue734Scenario,
+            error,
+          );
+        }
+        throw error;
+      }
+    },
     list: () => listScenarios(),
     disconnect: () => analysisService.disconnect(),
   };

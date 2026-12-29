@@ -51,6 +51,7 @@ import type { Ref } from 'vue';
 import { libraryService } from '../../services/library-service';
 import type {
   LibraryImportCounts,
+  LibraryImportErrorSample,
   LibraryImportProgress,
   LibraryImportSource,
   LibraryImportSummary,
@@ -73,6 +74,8 @@ export interface ImportProgressState {
   filesCompleted: number;
   requestsStarted: number;
   counts: ImportCounts;
+  errorSamples: LibraryImportErrorSample[];
+  omittedErrorSamples: number;
 }
 
 export interface LibraryImport {
@@ -80,6 +83,8 @@ export interface LibraryImport {
   readonly progress: Readonly<ImportProgressState>;
   readonly lastSummary: Readonly<Ref<LibraryImportSummary | null>>;
   readonly errorMessage: Readonly<Ref<string | null>>;
+  /** Notice that a second submission was refused while an import was active. */
+  readonly busyNotice: Readonly<Ref<string | null>>;
 
   /** OS picker for individual SGF files. Multi-select; no source path captured. */
   pickFiles: () => void;
@@ -258,6 +263,8 @@ const INITIAL_PROGRESS: ImportProgressState = {
   filesCompleted: 0,
   requestsStarted: 0,
   counts: { created: 0, deduplicated: 0, errored: 0 },
+  errorSamples: [],
+  omittedErrorSamples: 0,
 };
 
 export function useLibraryImport(
@@ -265,11 +272,30 @@ export function useLibraryImport(
   extensionFilter: LibraryImportFileFilter = isSgfFile,
 ): LibraryImport {
   const phase = ref<ImportPhase>('idle');
-  const progress = reactive<ImportProgressState>({ ...INITIAL_PROGRESS, counts: { ...INITIAL_PROGRESS.counts } });
+  const progress = reactive<ImportProgressState>({
+    ...INITIAL_PROGRESS,
+    counts: { ...INITIAL_PROGRESS.counts },
+    errorSamples: [...INITIAL_PROGRESS.errorSamples],
+  });
   const lastSummary = ref<LibraryImportSummary | null>(null);
   const errorMessage = ref<string | null>(null);
+  const busyNotice = ref<string | null>(null);
+  // Operational lock is independent of the UI phase projection. reset() must
+  // not be able to clear the visible phase and admit a second import while the
+  // first operation is still awaiting a reader or transport.
+  let importInFlight = false;
+
+  function refuseConcurrentSubmission(): boolean {
+    if (!importInFlight) return false;
+    busyNotice.value = 'An import is already in progress. This additional selection was not started.';
+    return true;
+  }
 
   function reset(): void {
+    if (importInFlight) {
+      busyNotice.value = 'The active import cannot be reset until its operation settles.';
+      return;
+    }
     phase.value = 'idle';
     progress.filesRead = 0;
     progress.filesTotal = 0;
@@ -278,13 +304,19 @@ export function useLibraryImport(
     progress.counts.created = 0;
     progress.counts.deduplicated = 0;
     progress.counts.errored = 0;
+    progress.errorSamples.splice(0);
+    progress.omittedErrorSamples = 0;
     lastSummary.value = null;
     errorMessage.value = null;
+    busyNotice.value = null;
   }
 
   async function importAcceptedSources(sources: readonly LibraryImportSource[]): Promise<void> {
+    if (refuseConcurrentSubmission()) return;
     reset();
     if (sources.length === 0) return;
+    importInFlight = true;
+    let refreshAttempted = false;
     try {
       phase.value = 'reading';
       progress.filesTotal = sources.length;
@@ -297,22 +329,41 @@ export function useLibraryImport(
         progress.counts.created = event.counts.created;
         progress.counts.deduplicated = event.counts.deduplicated;
         progress.counts.errored = event.counts.errored;
+        progress.errorSamples.splice(0, progress.errorSamples.length, ...event.errorSamples);
+        progress.omittedErrorSamples = event.omittedErrorSamples;
       });
       lastSummary.value = summary;
       phase.value = 'done';
+      refreshAttempted = true;
       onImportComplete?.();
     } catch (err) {
       phase.value = 'errored';
       errorMessage.value = errorToMessage(err);
+      // A later batch may fail after earlier batches have committed. Refresh
+      // the Library once when any earlier creation is confirmed; never retry
+      // the ambiguous failed request or discard the visible partial counts.
+      if (!refreshAttempted && progress.counts.created > 0) {
+        refreshAttempted = true;
+        try {
+          onImportComplete?.();
+        } catch (refreshError) {
+          errorMessage.value += ' Library refresh also failed: ' + errorToMessage(refreshError);
+        }
+      }
+    } finally {
+      importInFlight = false;
+      busyNotice.value = null;
     }
   }
 
   async function importFiles(rawFiles: readonly File[]): Promise<void> {
+    if (refuseConcurrentSubmission()) return;
     const acceptedFiles = rawFiles.filter(file => extensionFilter(file.name));
     await importAcceptedSources(filesToSources(acceptedFiles));
   }
 
   function pickFiles(): void {
+    if (refuseConcurrentSubmission()) return;
     openNativeFilePicker(
       { directory: false, accept: extensionFilter === isSgfFile ? '.sgf' : false },
       files => { void importFiles(files); },
@@ -320,10 +371,12 @@ export function useLibraryImport(
   }
 
   function pickDirectory(): void {
+    if (refuseConcurrentSubmission()) return;
     openNativeFilePicker({ directory: true }, files => { void importFiles(files); });
   }
 
   async function dropItems(items: DataTransferItemList): Promise<void> {
+    if (refuseConcurrentSubmission()) return;
     const acceptedFiles = await collectDroppedFiles(items, extensionFilter);
     await importAcceptedSources(filesToSources(acceptedFiles));
   }
@@ -333,6 +386,7 @@ export function useLibraryImport(
     progress,
     lastSummary: shallowReadonly(lastSummary),
     errorMessage: shallowReadonly(errorMessage),
+    busyNotice: shallowReadonly(busyNotice),
     pickFiles,
     pickDirectory,
     dropItems,
