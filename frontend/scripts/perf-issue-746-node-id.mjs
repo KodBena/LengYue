@@ -314,6 +314,7 @@ async function runOne(content, engine) {
   return {
     parseMs,
     graphWitness,
+    pairedSamples,
     fork: { childCount: fork.children.length, variationChildCount: revealedChildIds.size },
     operations: {
       cycles,
