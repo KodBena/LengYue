@@ -33,6 +33,7 @@ import { useQueryTelemetry } from './useQueryTelemetry';
 import { summarizeAnalysisQueue } from './useAutoNavigatePerf';
 import { __devForcePopoverOpen } from './chrome/useHoverPopover';
 import { POPOVER_STRESS_HALF_PERIOD_MS } from '../lib/timing';
+// PERF-INSTRUMENTATION: explicit opt-in DEV popover-stress marks; no marks are emitted until the harness is started.
 import { tryUserTimingMark } from '../utils/user-timing';
 
 export function useAutoPopoverPerf() {

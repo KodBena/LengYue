@@ -29,6 +29,7 @@ import { analysisService } from '../../services/analysis-service';
 import { deriveBoardAnalysisViewContext } from '../../state/analysis-config';
 import { libraryService } from '../../services/library-service';
 import { runAutonav } from './autonav';
+// PERF-INSTRUMENTATION: explicit DEV scenario boundary marks/measures; the scenario runner owns invocation.
 import { tryUserTimingMark, tryUserTimingMeasure } from '../../utils/user-timing';
 import type { BoardId, GameSourceId, QueryId } from '../../types';
 import type { PerfScenario, QueryHandle, RangeOpts, ScenarioContext, ScenarioStimulus } from './types';

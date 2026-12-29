@@ -16,6 +16,7 @@ import { store, pushSystemMessage } from './store';
 // `store/teardown-registrations.ts` for the rationale.
 import './store/teardown-registrations';
 import { serializeBoard, serializeActivePath } from './engine/sgf-writer';
+// PERF-INSTRUMENTATION: static dev-scenario module edge; audit production bundle residency separately from the DEV-gated installer call.
 import { installPerfScenarios } from './composables/perf/scenarios';
 import { i18n } from './i18n';
 import { createRejectionBackstop } from './lib/unhandled-rejection-backstop';
@@ -40,6 +41,7 @@ if (import.meta.env.DEV) {
 
 const app = createApp(App);
 
+// PERF-INSTRUMENTATION: Vue component setup/render/patch/unmount marks; assignment is DEV-gated.
 // ADR-0009: emit Vue's performance.mark() / performance.measure()
 // points (component setup, render, patch, unmount) so Firefox
 // DevTools Performance profiles attribute per-frame work to
