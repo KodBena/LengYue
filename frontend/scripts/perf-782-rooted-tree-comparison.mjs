@@ -524,6 +524,16 @@ async function main() {
     frontendWorkingTree: 'clean',
   };
   const baseline = JSON.parse(await readFile(BASELINE_PATH, 'utf8'));
+  const actualFixtureGitBlobSha = gitValue([
+    'hash-object',
+    'frontend/performance/sgf-load/fixtures/shared/variation-rich.sgf',
+  ]);
+  if (actualFixtureGitBlobSha !== baseline.workload.fixtureGitBlobSha) {
+    throw new Error(
+      'The variation-rich SGF fixture does not match the admitted c5 Git blob: expected ' +
+      baseline.workload.fixtureGitBlobSha + ', found ' + actualFixtureGitBlobSha + '.',
+    );
+  }
   const chromiumExecutable = await locateExecutable(
     options.chromiumExecutable,
     process.env.CHROMIUM_EXECUTABLE ?? process.env.CHROME_EXECUTABLE,
@@ -564,7 +574,11 @@ async function main() {
       firefoxExecutable,
       workspaceDocumentWrites: 'blocked',
     },
-    baseline: { id: baseline.baselineId, source: baseline.source },
+    baseline: {
+      id: baseline.baselineId,
+      source: baseline.source,
+      fixtureGitBlobSha: actualFixtureGitBlobSha,
+    },
     captureOrder: CAPTURE_ORDER,
     captures: [],
     failures: [],

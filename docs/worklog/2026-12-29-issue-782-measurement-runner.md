@@ -14,7 +14,7 @@ The command requires Node 26, installed frontend dependencies, system Chromium a
 
 ## Owned run and failure semantics
 
-Before launching anything, the runner verifies that the frontend working tree is clean, required browser executables exist, Node is the repository's required major version, and the evidence destination is outside the Git repository.
+Before launching anything, the runner verifies that the frontend working tree is clean, required browser executables exist, Node is the repository's required major version, and the evidence destination is outside the Git repository. It also recomputes the fixture's Git blob SHA from the checked-out file and refuses to run unless it exactly matches the c5 baseline pin.
 
 Each invocation creates a unique output directory below `$HOME/w/capture_output/782/` (or `--out DIR`). It writes an atomic `manifest.json` before the first capture and updates it after each completed capture. Browser logs, raw Chromium traces, Firefox profiles/audit sidecars, each scenario result, and the final comparison remain in that directory. A failed stage is recorded with its name and message; completed captures are retained, the active capture and owned Vite process groups are terminated, and the final manifest is written with `status: failed`. The runner does not delete partial evidence or modify repository files. A signal follows the same cleanup path.
 
