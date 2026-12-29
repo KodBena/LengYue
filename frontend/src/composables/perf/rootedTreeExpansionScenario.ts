@@ -17,6 +17,7 @@ import {
   type LayoutResult,
 } from '../../engine/tree';
 import { getActiveVariationPath } from '../../engine/util';
+import { loadSgfIntoBoard } from '../sgf/loadIntoBoard';
 import { createRootedGameTree } from '../../types/game';
 import { boardsById } from '../../store';
 import type { BoardId, BoardState, NodeId, RootedGameTree } from '../../types';
@@ -483,11 +484,17 @@ export function rootedTreeExpansionScenario(): PerfScenario {
       await waitForWorkspace(ctx);
 
       const observer = new TreePhaseObserver();
-      const boardId: BoardId = ctx.loadSgf(variationRichSgf);
-      const board = boardsById.value[boardId];
-      if (!board) throw new Error('#782 fixture load did not publish its board.');
+      const boardId: BoardId = ctx.createBoard();
+      registerTreeLayoutObserver(boardId, observer);
+      try {
+        // Publish the observer before replacing the blank board's rooted graph.
+        // TreeWidget and its hash-fill owner therefore see the observer on the
+        // first fixture render, rather than missing the initial debounce window.
+        loadSgfIntoBoard(boardId, variationRichSgf);
+        const board = boardsById.value[boardId];
+        if (!board) throw new Error('#782 fixture load did not publish its board.');
 
-      const mainlinePath = getActiveVariationPath(board);
+        const mainlinePath = getActiveVariationPath(board);
       assertExpectedFixture(board, mainlinePath);
 
       const forkId = mainlinePath.find(
@@ -525,8 +532,6 @@ export function rootedTreeExpansionScenario(): PerfScenario {
         );
       }
 
-      registerTreeLayoutObserver(boardId, observer);
-      try {
         ctx.nav.home();
         await observer.waitForInitialLayout();
         await settleTwoFrames();
@@ -611,6 +616,7 @@ export function rootedTreeExpansionScenario(): PerfScenario {
             collapsed: collapsedWitness,
             expanded: expandedWitness,
           },
+          rawSamples: measured,
           aggregate: {
             expandDispatchMs: summarizeCycles(measured, sample => sample.expand.dispatchMs),
             expandVueFlushMs: summarizeCycles(measured, sample => sample.expand.vueFlushMs),
