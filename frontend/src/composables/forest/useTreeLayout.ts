@@ -16,6 +16,10 @@ import {
   filterToExpandedSubtree,
   type LayoutResult,
 } from '../../engine/tree';
+import {
+  measureTreeLayoutPhase,
+  type TreeLayoutMeasurementObserver,
+} from '../../engine/tree-layout-observer';
 import type { TreeExpansionState } from './useTreeExpansion';
 
 /** A pure layout algorithm over one coherent, validated rooted graph. */
@@ -42,6 +46,7 @@ export function useTreeLayout(
   treeRef: Ref<RootedGameTree>,
   algorithm: TreeLayoutAlgorithm = gridTreeLayout,
   expansion?: TreeExpansionState,
+  observerLookup?: () => TreeLayoutMeasurementObserver | undefined,
 ): TreeLayoutState {
   const layout = shallowRef<LayoutResult>(markRaw({ ...EMPTY_LAYOUT }));
 
@@ -53,11 +58,23 @@ export function useTreeLayout(
     // publishes one invalidation per logical toggle/path-reveal operation.
     void expansion?.expandedBranches.value;
 
-    const treeToLayout = expansion
-      ? filterToExpandedSubtree(tree, expansion.isBranchRevealed)
-      : tree;
+    // PERF-INSTRUMENTATION: optional filter/layout phase attribution; the absent-observer path invokes each operation directly with no clock reads or sample allocation.
+    const observer = observerLookup?.();
+    const treeToLayout = measureTreeLayoutPhase(
+      observer,
+      'visible-subtree-filter',
+      () => expansion
+        ? filterToExpandedSubtree(tree, expansion.isBranchRevealed)
+        : tree,
+    );
 
-    layout.value = markRaw(algorithm(treeToLayout));
+    layout.value = markRaw(
+      measureTreeLayoutPhase(
+        observer,
+        'tree-layout',
+        () => algorithm(treeToLayout),
+      ),
+    );
   });
 
   return { layout };
