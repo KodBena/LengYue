@@ -7,7 +7,38 @@ import { describe, expect, it } from 'vitest';
 import {
   assertFirefoxProfileJson,
   createFirefoxProfilerEnvironment,
+  isFirefoxProfileCaptureValid,
+  type FirefoxProfileCaptureEvidence,
 } from '../../../scripts/perf-firefox-profiler';
+
+const completeCapture = {
+  scenarioCompleted: true,
+  browserShutdown: true,
+  profileExists: true,
+  profileBytes: 128,
+  profileJsonObjectParsed: true,
+  failures: [],
+} satisfies FirefoxProfileCaptureEvidence;
+
+describe('Firefox profile capture validity', () => {
+  it('keeps a verified profile valid when only best-effort engine disconnect failed', () => {
+    expect(isFirefoxProfileCaptureValid({
+      ...completeCapture,
+      failures: [{ stage: 'engine-disconnect' }],
+    })).toBe(true);
+  });
+
+  it('invalidates an incomplete capture or any other recorded failure', () => {
+    expect(isFirefoxProfileCaptureValid({
+      ...completeCapture,
+      failures: [{ stage: 'browser-context-close' }],
+    })).toBe(false);
+    expect(isFirefoxProfileCaptureValid({
+      ...completeCapture,
+      scenarioCompleted: false,
+    })).toBe(false);
+  });
+});
 
 describe('Firefox profiler environment', () => {
   it('sets one absolute JSON destination and strips inherited profiler/privileged options', () => {

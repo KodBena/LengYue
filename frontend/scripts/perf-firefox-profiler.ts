@@ -53,3 +53,30 @@ export function assertFirefoxProfileJson(serializedProfile: string): void {
     throw new TypeError('Firefox profiler output must be a top-level JSON object.');
   }
 }
+
+
+/** Evidence required to treat the Firefox profile as a usable capture artifact. */
+export interface FirefoxProfileCaptureEvidence {
+  readonly scenarioCompleted: boolean;
+  readonly browserShutdown: boolean;
+  readonly profileExists: boolean;
+  readonly profileBytes: number;
+  readonly profileJsonObjectParsed: boolean;
+  readonly failures: readonly Readonly<{ stage: string }>[];
+}
+
+/**
+ * A failed engine-disconnect hook is retained as a cleanup failure, but does
+ * not invalidate the profile when the owned context and browser subsequently
+ * shut down and profile integrity is confirmed. Other failures remain fatal.
+ */
+export function isFirefoxProfileCaptureValid(
+  evidence: FirefoxProfileCaptureEvidence,
+): boolean {
+  return evidence.scenarioCompleted &&
+    evidence.browserShutdown &&
+    evidence.profileExists &&
+    Number.isSafeInteger(evidence.profileBytes) && evidence.profileBytes > 0 &&
+    evidence.profileJsonObjectParsed &&
+    evidence.failures.every(({ stage }) => stage === 'engine-disconnect');
+}

@@ -27,12 +27,13 @@ import { createOwnedBenchmarkBrowserSession } from './perf-browser-session.ts';
 import {
   assertFirefoxProfileJson,
   createFirefoxProfilerEnvironment,
+  isFirefoxProfileCaptureValid,
 } from './perf-firefox-profiler.ts';
 
 const argv = process.argv.slice(2);
 const scenario = argv[0];
 if (scenario === undefined || scenario.startsWith('--')) {
-  console.error('usage: npm run perf:capture:firefox -- <scenario> [--url URL] [--out DIR] [--visits N] [--model SUBSTR] [--proxy-url WS] [--adapt] [--sgf FILE] [--popover-target TARGET] [--headed] [--executable PATH] [--wait-engine-ms N] [--persist]');
+  console.error('usage: npm run perf:capture:firefox -- <scenario> [--url URL] [--out DIR] [--visits N] [--boards N] [--model SUBSTR] [--proxy-url WS] [--adapt] [--sgf FILE] [--popover-target TARGET] [--headed] [--executable PATH] [--wait-engine-ms N] [--persist]');
   process.exit(2);
 }
 
@@ -259,8 +260,17 @@ try {
       'No privileged Remote Agent or about:memory access is enabled by this runner.',
     ],
     failures,
-    valid: scenarioCompleted && browserShutdown && profileExists &&
-      profileBytes > 0 && profileJsonObjectParsed && failures.length === 0,
+    // A failed best-effort engine disconnect remains recorded and keeps the
+    // CLI exit non-zero, but the subsequent context/browser shutdown terminates
+    // that connection and does not invalidate an otherwise complete profile.
+    valid: isFirefoxProfileCaptureValid({
+      scenarioCompleted,
+      browserShutdown,
+      profileExists,
+      profileBytes,
+      profileJsonObjectParsed,
+      failures,
+    }),
   };
 
   try {

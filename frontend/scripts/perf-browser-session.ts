@@ -3,9 +3,9 @@
  * that owns and disposes that exact context. The input contract deliberately
  * exposes only newContext(), never the browser's ambient contexts collection.
  *
- * Workspace-document mutations are blocked by default. This is deliberately
- * narrower than a closed API sandbox: reads and non-document API/engine traffic
- * remain live so existing analysis scenarios retain their meaning.
+ * Workspace-document mutations are rejected with HTTP 403 by default. This
+ * is deliberately narrower than a closed API sandbox: reads and non-document
+ * API/engine traffic remain live so existing analysis scenarios retain their meaning.
  *
  * License: Public Domain (The Unlicense)
  */
@@ -16,14 +16,15 @@ export type WorkspaceWritePolicy = 'blocked' | 'allowed';
 /** Capability to create a fresh, isolated context; existing contexts are not addressable. */
 export type BrowserContextFactory = Pick<Browser, 'newContext'>;
 
+const ownedBenchmarkBrowserSessionBrand: unique symbol = Symbol('owned-benchmark-browser-session');
+
 /** A context whose acquisition, workspace-write policy, and disposal are owned by one benchmark session. */
 export interface OwnedBenchmarkBrowserSession {
+  readonly [ownedBenchmarkBrowserSessionBrand]: true;
   readonly context: BrowserContext;
   readonly workspaceWrites: WorkspaceWritePolicy;
   close(): Promise<void>;
 }
-
-const ownedBenchmarkBrowserSessionBrand: unique symbol = Symbol('owned-benchmark-browser-session');
 
 /**
  * Create a fresh context and bind its lifetime to the returned owner.
@@ -62,10 +63,12 @@ export async function createOwnedBenchmarkBrowserSession(
               vary: 'Origin',
             };
         await route.fulfill({
-          status: 200,
+          status: 403,
           contentType: 'application/json',
           ...(headers === undefined ? {} : { headers }),
-          body: '{}',
+          body: JSON.stringify({
+            detail: 'Workspace-document writes are blocked by this benchmark context.',
+          }),
         });
       });
     }

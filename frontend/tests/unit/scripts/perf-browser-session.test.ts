@@ -5,15 +5,23 @@
  *
  * License: Public Domain (The Unlicense)
  */
-import type { BrowserContext, Route } from 'playwright-core';
+import type { Browser, BrowserContext, Route } from 'playwright-core';
 import { readFile } from 'node:fs/promises';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, expectTypeOf, it, vi } from 'vitest';
 import {
   createOwnedBenchmarkBrowserSession,
   type BrowserContextFactory,
 } from '../../../scripts/perf-browser-session';
 
 type RouteHandler = (route: Route) => void | Promise<void>;
+
+describe('browser context factory type', () => {
+  it('accepts a Playwright Browser while exposing only newContext', () => {
+    const fromPlaywrightBrowser = (browser: Browser): BrowserContextFactory => browser;
+    expect(fromPlaywrightBrowser).toBeTypeOf('function');
+    expectTypeOf<keyof BrowserContextFactory>().toEqualTypeOf<'newContext'>();
+  });
+});
 
 function fakeRoute(method: string, origin = 'http://localhost:5173') {
   const continueRoute = vi.fn(async () => undefined);
@@ -64,7 +72,7 @@ describe('owned benchmark browser session', () => {
     expect(userClose).not.toHaveBeenCalled();
   });
 
-  it('continues workspace reads/preflight and stubs mutations inside the owned context', async () => {
+  it('continues workspace reads/preflight and explicitly rejects mutations inside the owned context', async () => {
     let handler: RouteHandler | undefined;
     const route = vi.fn(async (_pattern: string, callback: unknown) => {
       handler = callback as RouteHandler;
@@ -93,14 +101,16 @@ describe('owned benchmark browser session', () => {
     await handler(put.route);
     expect(put.continueRoute).not.toHaveBeenCalled();
     expect(put.fulfillRoute).toHaveBeenCalledWith({
-      status: 200,
+      status: 403,
       contentType: 'application/json',
       headers: {
         'access-control-allow-origin': 'http://localhost:5173',
         'access-control-allow-credentials': 'true',
         vary: 'Origin',
       },
-      body: '{}',
+      body: JSON.stringify({
+        detail: 'Workspace-document writes are blocked by this benchmark context.',
+      }),
     });
     expect(session.workspaceWrites).toBe('blocked');
   });

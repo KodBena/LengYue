@@ -24,10 +24,15 @@
   },
   "include": [
     "vite.config.ts",
+    "scripts/perf-browser-session.ts",
+    "scripts/perf-firefox-profiler.ts",
     "scripts/vitest-benchmark-reporter.ts",
     "scripts/vitest-benchmark-selection.ts",
     "scripts/vitest-project-names.ts",
     "tests/unit/scripts/vitest-benchmark-environment.test.ts",
-    "tests/unit/scripts/vitest-benchmark-selection.test.ts"
+    "tests/unit/scripts/vitest-benchmark-selection.test.ts",
+    "tests/unit/scripts/perf-browser-session.test.ts",
+    "tests/unit/scripts/perf-capture-firefox.test.ts",
+    "tests/unit/scripts/perf-firefox-profiler.test.ts"
   ]
 }

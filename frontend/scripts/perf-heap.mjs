@@ -41,7 +41,7 @@ import { createOwnedBenchmarkBrowserSession } from './perf-browser-session.ts';
 const argv = process.argv.slice(2);
 const scenario = argv[0];
 if (!scenario || scenario.startsWith('--')) {
-  console.error('usage: node scripts/perf-heap.mjs <scenario> [--cycles N] [--warmup K] [--model S] [--visits N] [--proxy-url WS] [--adapt] [--sgf F] [--connect URL] [--headed] [--snapshot] [--url U] [--out DIR]');
+  console.error('usage: node scripts/perf-heap.mjs <scenario> [--cycles N] [--warmup K] [--model S] [--visits N] [--proxy-url WS] [--adapt] [--sgf F] [--connect URL] [--headed] [--snapshot] [--url U] [--out DIR] [--persist]');
   process.exit(2);
 }
 function flag(name, fallback) {
