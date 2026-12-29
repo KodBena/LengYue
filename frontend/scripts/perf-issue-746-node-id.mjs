@@ -106,6 +106,23 @@ function assertProjectionParity(label, expected, actual) {
   }
 }
 
+function assertLayoutParity(label, stringLayout, indexedTree, indexedLayout) {
+  if (stringLayout.cols !== indexedLayout.cols || stringLayout.rows !== indexedLayout.rows) {
+    throw new Error(label + ' layout dimensions differ between string and integer-index representations.');
+  }
+  for (const [nodeId, position] of stringLayout.positions) {
+    const nodeIndex = indexedTree.registry.requireIndex(nodeId);
+    const indexedPosition = indexedLayout.positions[nodeIndex];
+    if (
+      !indexedPosition ||
+      indexedPosition.gx !== position.gx ||
+      indexedPosition.gy !== position.gy
+    ) {
+      throw new Error(label + ' layout position differs for canonical NodeId ' + nodeId + '.');
+    }
+  }
+}
+
 function measureStringState(board, rootId, forkId, revealedChildIds, expanded, engine) {
   const filterStarted = performance.now();
   const filtered = engine.filterToExpandedSubtree(
@@ -169,11 +186,15 @@ async function runOne(content, engine) {
   const stringTotals = { filterMs: 0, layoutMs: 0, projectionMs: 0 };
   let expectedCollapsed = null;
   let expectedExpanded = null;
+  let expectedCollapsedLayout = null;
+  let expectedExpandedLayout = null;
   for (let cycle = 0; cycle < cycles; cycle += 1) {
     const collapsed = measureStringState(board, board.rootNodeId, forkId, revealedChildIds, false, engine);
     const expanded = measureStringState(board, board.rootNodeId, forkId, revealedChildIds, true, engine);
     expectedCollapsed = collapsed.projection;
     expectedExpanded = expanded.projection;
+    expectedCollapsedLayout = collapsed.layout;
+    expectedExpandedLayout = expanded.layout;
     addMetrics(stringTotals, collapsed);
     addMetrics(stringTotals, expanded);
   }
@@ -192,6 +213,8 @@ async function runOne(content, engine) {
     const expanded = measureIndexedState(indexedTree, forkIndex, revealedChildIndices, true, engine);
     assertProjectionParity('collapsed', expectedCollapsed, collapsed.projection);
     assertProjectionParity('expanded', expectedExpanded, expanded.projection);
+    assertLayoutParity('collapsed', expectedCollapsedLayout, indexedTree, collapsed.layout);
+    assertLayoutParity('expanded', expectedExpandedLayout, indexedTree, expanded.layout);
     addMetrics(indexedTotals, collapsed);
     addMetrics(indexedTotals, expanded);
   }
@@ -218,8 +241,20 @@ async function runOne(content, engine) {
     canonicalBoard,
     loaded.firstGameTreeAstNodeCount,
   );
-  if (restoredWitness.structuralChecksum !== graphWitness.structuralChecksum) {
-    throw new Error('Integer-index persistence boundary changed the canonical graph witness.');
+  const stringReloadedWitness = engine.getSgfGraphWitness(
+    stringReloaded,
+    loaded.firstGameTreeAstNodeCount,
+  );
+  const indexedReloadedWitness = engine.getSgfGraphWitness(
+    indexedReloaded,
+    loaded.firstGameTreeAstNodeCount,
+  );
+  if (
+    restoredWitness.structuralChecksum !== graphWitness.structuralChecksum ||
+    stringReloadedWitness.structuralChecksum !== graphWitness.structuralChecksum ||
+    indexedReloadedWitness.structuralChecksum !== graphWitness.structuralChecksum
+  ) {
+    throw new Error('String or integer-index persistence round-trip changed the canonical graph witness.');
   }
   if (indexedReloadTree.registry.size !== graphWitness.engineNodeCount) {
     throw new Error('Integer-index rehydration changed the graph node count.');
