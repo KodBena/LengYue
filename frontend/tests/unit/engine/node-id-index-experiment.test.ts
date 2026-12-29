@@ -8,7 +8,6 @@ import {
   NodeIndexRegistry,
   projectIndexedIdentities,
   restoreIndexedBoardTree,
-  type NodeIndex,
 } from '../../../src/engine/node-id-index-experiment';
 import { computeLayout, filterToExpandedSubtree } from '../../../src/engine/tree';
 import { createInitialBoard } from '../../../src/store/board-factory';
@@ -28,12 +27,29 @@ function makeFixture() {
   board.nodes[mainlineId] = makeNode(mainlineId, rootId, [leafId]);
   board.nodes[variationId] = makeNode(variationId, rootId, []);
   board.nodes[leafId] = makeNode(leafId, mainlineId, []);
+  board.games[rootId] = {
+    config: { userColor: 'B', engineMaxVisits: 64, engineModel: null },
+    currentHeadNodeId: variationId,
+  };
   return { board, rootId, variationId };
 }
 
+/** Compile-time witness: handles from distinct registries are not substitutable. */
+function assertRegistryScopeIsolation(): void {
+  const firstScope = Symbol('first');
+  const secondScope = Symbol('second');
+  const firstRegistry = new NodeIndexRegistry(firstScope);
+  const secondRegistry = new NodeIndexRegistry(secondScope);
+  const firstIndex = firstRegistry.register(allocateNodeId('node'));
+  // @ts-expect-error A NodeIndex is scoped to the unique registry that minted it.
+  secondRegistry.requireNodeId(firstIndex);
+}
+void assertRegistryScopeIsolation;
+
 describe('experimental runtime NodeIndex registry (#746)', () => {
   it('assigns dense indices and round-trips identities across boards', () => {
-    const registry = new NodeIndexRegistry();
+    const scope = Symbol('test');
+    const registry = new NodeIndexRegistry(scope);
     const first = allocateNodeId('root');
     const second = allocateNodeId('root');
     const move = allocateNodeId('node');
@@ -46,37 +62,43 @@ describe('experimental runtime NodeIndex registry (#746)', () => {
   });
 
   it('returns the original index when an identity is registered repeatedly', () => {
-    const registry = new NodeIndexRegistry();
+    const scope = Symbol('repeat');
+    const registry = new NodeIndexRegistry(scope);
     const nodeId = allocateNodeId('node');
     expect(registry.register(nodeId)).toBe(registry.register(nodeId));
     expect(registry.size).toBe(1);
   });
 
   it('refuses identities and indices outside its namespace', () => {
-    const registry = new NodeIndexRegistry();
+    const scope = Symbol('invalid');
+    const registry = new NodeIndexRegistry(scope);
     const registered = allocateNodeId('node');
     const unregistered = allocateNodeId('node');
     const index = registry.register(registered);
     expect(() => registry.requireIndex(unregistered)).toThrow(/not registered/u);
     // Negative/NaN values are malformed external numeric handles.
-    expect(() => registry.requireNodeId(-1 as NodeIndex)).toThrow(/non-negative safe integer/u);
-    expect(() => registry.requireNodeId(Number.NaN as NodeIndex)).toThrow(/non-negative safe integer/u);
+    expect(() => registry.requireNodeId(-1 as never)).toThrow(/non-negative safe integer/u);
+    expect(() => registry.requireNodeId(Number.NaN as never)).toThrow(/non-negative safe integer/u);
     expect(registry.requireNodeId(index)).toBe(registered);
   });
 
   it('keeps dense indices scoped to their owning registry', () => {
-    const firstRegistry = new NodeIndexRegistry();
-    const secondRegistry = new NodeIndexRegistry();
+    const firstScope = Symbol('first');
+    const secondScope = Symbol('second');
+    const firstRegistry = new NodeIndexRegistry(firstScope);
+    const secondRegistry = new NodeIndexRegistry(secondScope);
     const first = allocateNodeId('node');
     const second = allocateNodeId('node');
     const firstIndex = firstRegistry.register(first);
     const secondIndex = secondRegistry.register(second);
+
+    // Numeric values overlap, but their unique compile-time scopes do not.
     expect(firstIndex).toBe(secondIndex);
     expect(firstRegistry.requireNodeId(firstIndex)).toBe(first);
     expect(secondRegistry.requireNodeId(secondIndex)).toBe(second);
   });
 
-  it('preserves graph identity, layout and persistence boundaries', () => {
+  it('preserves graph, game-session identity, layout and persistence boundaries', () => {
     const { board, rootId, variationId } = makeFixture();
     const indexed = indexBoardTree(board);
     const rootIndex = indexed.registry.requireIndex(rootId);
