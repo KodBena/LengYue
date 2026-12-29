@@ -18,7 +18,7 @@ export function registerTreeLayoutObserver(
     throw new Error('Tree-layout observers may only be registered in development builds.');
   }
   if (observers.has(boardId)) {
-    throw new Error(\`A tree-layout observer is already registered for board \${boardId}.\`);
+    throw new Error(`A tree-layout observer is already registered for board ${boardId}.`);
   }
   observers.set(boardId, observer);
 }
