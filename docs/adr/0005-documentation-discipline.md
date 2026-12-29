@@ -62,6 +62,12 @@
   treated as no verdict; corrections are in-situ and dated. Previously defined
   only in a user-local memory note while invoked by name in committed
   documents. (Consolidation §6 repairs folded.)
+  2026-12-29 — appended **Rule 12** (audit markers locate; they do not attest):
+  the marker's subject-matter owner document defines its token, placement,
+  population, exclusions, local explanation, enumeration, and independent
+  audit checks; marker presence is not conformance evidence. The concrete
+  source-comment example is `PERF-INSTRUMENTATION:` in `docs/PERFORMANCE.md`.
+
 - **Scope:** All authoring of documentation across the three
   sub-projects. Includes ADRs, notes, READMEs, TODO entries,
   HANDOFFs, playbooks, and inter-team communications.
@@ -418,6 +424,59 @@ definition lived only in a user-local memory note while committed documents
 invoked "the standing verbatim-record discipline" by name: a named handle
 with no owning committed document, the Rule 1 failure shape applied to a
 discipline.
+
+### Rule 12: Audit markers locate; they do not attest
+
+*(Appended 2026-12-29.)*
+
+**Example — `PERF-INSTRUMENTATION:`.** In this repository, this exact
+source-comment marker indexes frontend source sites that introduce
+performance observation, profiling, or profiling stimuli: profiler
+marks/measures, measurement-only clock reads, observer or measurement hooks
+and wrappers, explicit stress/capture stimuli, and imports or registrations
+that make those facilities reachable. The marker is adjacent to the
+introducing site; its accompanying explanation states the site's purpose
+and applicable activation gate or condition. Functional clock reads used
+for application behavior are outside its scope. The authoritative contract
+for this marker—its population, exclusions, annotation requirements, and
+audit procedure—lives in `docs/PERFORMANCE.md`, not in a point-in-time
+worklog or in the current set of matches.
+
+**General rule.** An audit marker is a stable, machine-searchable label
+or annotation attached to an artifact or a location within it, identifying
+members of a defined population for audit. Its representation may be a
+comment token, metadata field, or equivalent; no programming language or
+document format is presumed. It is an index, not an attestation.
+
+The marker's contract belongs in the maintained, authoritative document
+that owns the subject matter being audited (the **owner document**), not
+solely in use-site comments, a generated hit list, or a point-in-time
+worklog. Before a marker is relied upon, the owner document MUST define:
+(1) the exact token and permitted carrier/placement; (2) the population it
+indexes, including exclusions; (3) the per-instance explanation or metadata
+required; (4) a repeatable enumeration procedure; and (5) the substantive
+audit checks independent of marker presence. Every in-scope artifact or
+location bears the marker at the specified location. The audit compares the
+enumerated set with the actual population, then checks the governing
+requirement independently. A missing marker does not exempt a relevant
+instance; a present marker does not certify conformance.
+
+**Rationale.** Without complete marker coverage, a source site that adds
+measurement or profiling work can escape an inventory and therefore escape
+overhead review. Conversely, a marker can be present while its site is
+unconditionally active or included in a production bundle; treating the
+marker as an attestation would mistake discoverability for evidence that
+the site is appropriately gated. The performance example exposes both
+directions of failure. The generalized rule therefore requires an
+authoritative population contract, an index that can be enumerated, and
+an independent check of the underlying behavior.
+
+**Enforcement surface: review-only**, at the audit moment named by the
+subject-matter owner document. Enumeration makes the candidate population
+mechanically discoverable; the audit still checks completeness and
+substantive conformance. If coverage omissions recur, ADR-0011 Rule 2
+requires evaluating a mechanism for the declared scope rather than adding
+another prose reminder.
 
 ## Consequences
 

@@ -134,7 +134,7 @@ authoring pattern that produces it.
 
 ## ADR-0005: Documentation Discipline
 
-**Decision.** Eleven rules for authoring documentation: (1) single
+**Decision.** Twelve rules for authoring documentation: (1) single
 source of truth per nominal handle; (2) a shared dispatch ledger for
 cross-team communications under `docs/dispatch/`; (3) reference
 descriptions describe relations between documents, not content
@@ -162,7 +162,7 @@ commission prompt and full report of any delegated review whose verdict is
 cited as evidence are reproduced verbatim in an appendix; a verdict whose
 artifact cannot be produced on demand is no verdict; corrections are dated
 in-situ strikes, and large appendices are reference records consumed by
-pointer-citation).
+pointer-citation); (12) audit markers locate, not attest (Rule 12, appended 2026-12-29 — the subject-matter owner document defines token, placement, population, exclusions, per-instance explanation, enumeration, and independent audit checks; `PERF-INSTRUMENTATION:` in `docs/PERFORMANCE.md` is the worked example).
 
 **Why care.** The umbrella restructure surfaced a recurring failure
 pattern: documentation written reactively decays into low-trust
