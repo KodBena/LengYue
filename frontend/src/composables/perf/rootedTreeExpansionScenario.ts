@@ -495,152 +495,152 @@ export function rootedTreeExpansionScenario(): PerfScenario {
         if (!board) throw new Error('#782 fixture load did not publish its board.');
 
         const mainlinePath = getActiveVariationPath(board);
-      assertExpectedFixture(board, mainlinePath);
-
-      const forkId = mainlinePath.find(
-        nodeId => (board.nodes[nodeId]?.children.length ?? 0) >= 3,
-      );
-      if (!forkId) throw new Error('#782 fixture has no variation-rich fork on its active path.');
-      const fork = board.nodes[forkId];
-      if (!fork || fork.children.length < 3) {
-        throw new Error('#782 selected fork does not have at least two variation children.');
-      }
-
-      const tree = createRootedGameTree(board);
-      const collapsedTree = filterToExpandedSubtree(tree, () => false);
-      const collapsedLayout = computeLayout(collapsedTree);
-      const collapsedWitness = witnessFor(collapsedTree, collapsedLayout);
-
-      const variationChildIds = new Set(fork.children.slice(1));
-      const expandedTree = filterToExpandedSubtree(
-        tree,
-        (parentId, childId) => parentId === forkId && variationChildIds.has(childId),
-      );
-      const expandedLayout = computeLayout(expandedTree);
-      const expandedWitness = witnessFor(expandedTree, expandedLayout);
-
-      if (
-        collapsedWitness.visibleNodeCount !== EXPECTED_COLLAPSED_NODES ||
-        collapsedWitness.visibleEdgeCount !== EXPECTED_COLLAPSED_EDGES ||
-        expandedWitness.visibleNodeCount !== EXPECTED_EXPANDED_NODES ||
-        expandedWitness.visibleEdgeCount !== EXPECTED_EXPANDED_EDGES
-      ) {
-        throw new Error(
-          '#782 fixed-workload witness drifted: ' +
-          `collapsed=${collapsedWitness.visibleNodeCount}/${collapsedWitness.visibleEdgeCount}, ` +
-          `expanded=${expandedWitness.visibleNodeCount}/${expandedWitness.visibleEdgeCount}.`,
+        assertExpectedFixture(board, mainlinePath);
+  
+        const forkId = mainlinePath.find(
+          nodeId => (board.nodes[nodeId]?.children.length ?? 0) >= 3,
         );
-      }
-
-        ctx.nav.home();
-        await observer.waitForInitialLayout();
-        await settleTwoFrames();
-
-        const svg = visibleTreeSvg();
-        const target = findForkToggle(svg, forkId);
-        assertToggleState(target, false);
-        assertDomWitness(svg, collapsedTree, collapsedLayout, collapsedWitness, 'initial collapsed');
-
-        // Wait for the initial collapsed-tree fill to finish before priming
-        // variation-only ids. The observer records the whole owner-held flush,
-        // including every sequential backend chunk, not an individual request.
-        await observer.waitForCount('node-position-hash-fill', 1);
-        observer.clear();
-        await clickAndMeasure(
-          svg, forkId, true,
-          expandedTree, expandedLayout, expandedWitness, observer,
+        if (!forkId) throw new Error('#782 fixture has no variation-rich fork on its active path.');
+        const fork = board.nodes[forkId];
+        if (!fork || fork.children.length < 3) {
+          throw new Error('#782 selected fork does not have at least two variation children.');
+        }
+  
+        const tree = createRootedGameTree(board);
+        const collapsedTree = filterToExpandedSubtree(tree, () => false);
+        const collapsedLayout = computeLayout(collapsedTree);
+        const collapsedWitness = witnessFor(collapsedTree, collapsedLayout);
+  
+        const variationChildIds = new Set(fork.children.slice(1));
+        const expandedTree = filterToExpandedSubtree(
+          tree,
+          (parentId, childId) => parentId === forkId && variationChildIds.has(childId),
         );
-        await clickAndMeasure(
-          svg, forkId, false,
-          collapsedTree, collapsedLayout, collapsedWitness, observer,
-        );
-        await observer.waitForCount('node-position-hash-fill', 1);
-        await settleTwoFrames();
-        observer.clear();
-
-        for (let index = 0; index < WARMUP_REPETITIONS; index += 1) {
-          await runExpansionCycles(
-            ctx, svg, forkId,
-            collapsedTree, collapsedLayout, collapsedWitness,
-            expandedTree, expandedLayout, expandedWitness,
-            observer, CYCLES_PER_REPETITION, -index - 1,
+        const expandedLayout = computeLayout(expandedTree);
+        const expandedWitness = witnessFor(expandedTree, expandedLayout);
+  
+        if (
+          collapsedWitness.visibleNodeCount !== EXPECTED_COLLAPSED_NODES ||
+          collapsedWitness.visibleEdgeCount !== EXPECTED_COLLAPSED_EDGES ||
+          expandedWitness.visibleNodeCount !== EXPECTED_EXPANDED_NODES ||
+          expandedWitness.visibleEdgeCount !== EXPECTED_EXPANDED_EDGES
+        ) {
+          throw new Error(
+            '#782 fixed-workload witness drifted: ' +
+            `collapsed=${collapsedWitness.visibleNodeCount}/${collapsedWitness.visibleEdgeCount}, ` +
+            `expanded=${expandedWitness.visibleNodeCount}/${expandedWitness.visibleEdgeCount}.`,
           );
         }
-
-        observer.clear();
-        const measuredByRepetition: CycleMeasurement[][] = [];
-        for (let index = 0; index < MEASURED_REPETITIONS; index += 1) {
-          let sample: CycleMeasurement[] | undefined;
-          await ctx.measure(`sample-${index + 1}`, async () => {
-            sample = await runExpansionCycles(
+  
+          ctx.nav.home();
+          await observer.waitForInitialLayout();
+          await settleTwoFrames();
+  
+          const svg = visibleTreeSvg();
+          const target = findForkToggle(svg, forkId);
+          assertToggleState(target, false);
+          assertDomWitness(svg, collapsedTree, collapsedLayout, collapsedWitness, 'initial collapsed');
+  
+          // Wait for the initial collapsed-tree fill to finish before priming
+          // variation-only ids. The observer records the whole owner-held flush,
+          // including every sequential backend chunk, not an individual request.
+          await observer.waitForCount('node-position-hash-fill', 1);
+          observer.clear();
+          await clickAndMeasure(
+            svg, forkId, true,
+            expandedTree, expandedLayout, expandedWitness, observer,
+          );
+          await clickAndMeasure(
+            svg, forkId, false,
+            collapsedTree, collapsedLayout, collapsedWitness, observer,
+          );
+          await observer.waitForCount('node-position-hash-fill', 1);
+          await settleTwoFrames();
+          observer.clear();
+  
+          for (let index = 0; index < WARMUP_REPETITIONS; index += 1) {
+            await runExpansionCycles(
               ctx, svg, forkId,
               collapsedTree, collapsedLayout, collapsedWitness,
               expandedTree, expandedLayout, expandedWitness,
-              observer, CYCLES_PER_REPETITION, index,
+              observer, CYCLES_PER_REPETITION, -index - 1,
             );
-          });
-          if (!sample) throw new Error('#782 measured repetition returned no samples.');
-          measuredByRepetition.push(sample);
-        }
-
-        const measured = measuredByRepetition.flat();
-        if (measured.length !== MEASURED_REPETITIONS * CYCLES_PER_REPETITION) {
-          throw new Error('#782 produced an incomplete measured cycle set.');
-        }
-
-        const expandFilter = measured.map(sample => sample.expand.filterMs);
-        const collapseFilter = measured.map(sample => sample.collapse.filterMs);
-        const expandLayout = measured.map(sample => sample.expand.layoutMs);
-        const collapseLayout = measured.map(sample => sample.collapse.layoutMs);
-
-        const summary = {
-          schemaVersion: 1,
-          scenario: SCENARIO_NAME,
-          environment: browserEnvironment(),
-          fixture: {
-            engineNodeCount: EXPECTED_ENGINE_NODE_COUNT,
-            sourceGitBlobSha: FIXTURE_SOURCE_GIT_BLOB_SHA,
-            rootNodeId: board.rootNodeId,
-            activePathLength: mainlinePath.length,
-            forkChildCount: fork.children.length,
-            variationChildCount: fork.children.length - 1,
-          },
-          workload: {
-            warmupRepetitions: WARMUP_REPETITIONS,
-            measuredRepetitions: MEASURED_REPETITIONS,
-            cyclesPerRepetition: CYCLES_PER_REPETITION,
-            measuredExpandCollapseCycles: measured.length,
-            viewport: { width: 1280, height: 720 },
-          },
-          visibleTreeWitness: {
-            collapsed: collapsedWitness,
-            expanded: expandedWitness,
-          },
-          rawSamples: measured,
-          aggregate: {
-            expandDispatchMs: summarizeCycles(measured, sample => sample.expand.dispatchMs),
-            expandVueFlushMs: summarizeCycles(measured, sample => sample.expand.vueFlushMs),
-            expandTwoFrameMs: summarizeCycles(measured, sample => sample.expand.twoFrameMs),
-            collapseDispatchMs: summarizeCycles(measured, sample => sample.collapse.dispatchMs),
-            collapseVueFlushMs: summarizeCycles(measured, sample => sample.collapse.vueFlushMs),
-            collapseTwoFrameMs: summarizeCycles(measured, sample => sample.collapse.twoFrameMs),
-            treeLayoutPhases: {
-              visibleSubtreeFilter: {
-                expand: summarize(expandFilter),
-                collapse: summarize(collapseFilter),
-                combined: summarize([...expandFilter, ...collapseFilter]),
-              },
-              treeLayout: {
-                expand: summarize(expandLayout),
-                collapse: summarize(collapseLayout),
-                combined: summarize([...expandLayout, ...collapseLayout]),
+          }
+  
+          observer.clear();
+          const measuredByRepetition: CycleMeasurement[][] = [];
+          for (let index = 0; index < MEASURED_REPETITIONS; index += 1) {
+            let sample: CycleMeasurement[] | undefined;
+            await ctx.measure(`sample-${index + 1}`, async () => {
+              sample = await runExpansionCycles(
+                ctx, svg, forkId,
+                collapsedTree, collapsedLayout, collapsedWitness,
+                expandedTree, expandedLayout, expandedWitness,
+                observer, CYCLES_PER_REPETITION, index,
+              );
+            });
+            if (!sample) throw new Error('#782 measured repetition returned no samples.');
+            measuredByRepetition.push(sample);
+          }
+  
+          const measured = measuredByRepetition.flat();
+          if (measured.length !== MEASURED_REPETITIONS * CYCLES_PER_REPETITION) {
+            throw new Error('#782 produced an incomplete measured cycle set.');
+          }
+  
+          const expandFilter = measured.map(sample => sample.expand.filterMs);
+          const collapseFilter = measured.map(sample => sample.collapse.filterMs);
+          const expandLayout = measured.map(sample => sample.expand.layoutMs);
+          const collapseLayout = measured.map(sample => sample.collapse.layoutMs);
+  
+          const summary = {
+            schemaVersion: 1,
+            scenario: SCENARIO_NAME,
+            environment: browserEnvironment(),
+            fixture: {
+              engineNodeCount: EXPECTED_ENGINE_NODE_COUNT,
+              sourceGitBlobSha: FIXTURE_SOURCE_GIT_BLOB_SHA,
+              rootNodeId: board.rootNodeId,
+              activePathLength: mainlinePath.length,
+              forkChildCount: fork.children.length,
+              variationChildCount: fork.children.length - 1,
+            },
+            workload: {
+              warmupRepetitions: WARMUP_REPETITIONS,
+              measuredRepetitions: MEASURED_REPETITIONS,
+              cyclesPerRepetition: CYCLES_PER_REPETITION,
+              measuredExpandCollapseCycles: measured.length,
+              viewport: { width: 1280, height: 720 },
+            },
+            visibleTreeWitness: {
+              collapsed: collapsedWitness,
+              expanded: expandedWitness,
+            },
+            rawSamples: measured,
+            aggregate: {
+              expandDispatchMs: summarizeCycles(measured, sample => sample.expand.dispatchMs),
+              expandVueFlushMs: summarizeCycles(measured, sample => sample.expand.vueFlushMs),
+              expandTwoFrameMs: summarizeCycles(measured, sample => sample.expand.twoFrameMs),
+              collapseDispatchMs: summarizeCycles(measured, sample => sample.collapse.dispatchMs),
+              collapseVueFlushMs: summarizeCycles(measured, sample => sample.collapse.vueFlushMs),
+              collapseTwoFrameMs: summarizeCycles(measured, sample => sample.collapse.twoFrameMs),
+              treeLayoutPhases: {
+                visibleSubtreeFilter: {
+                  expand: summarize(expandFilter),
+                  collapse: summarize(collapseFilter),
+                  combined: summarize([...expandFilter, ...collapseFilter]),
+                },
+                treeLayout: {
+                  expand: summarize(expandLayout),
+                  collapse: summarize(collapseLayout),
+                  combined: summarize([...expandLayout, ...collapseLayout]),
+                },
               },
             },
-          },
-        };
-
-        ctx.mark('rooted-tree-expansion-summary', summary);
-        console.info(`PERF782_RESULT=${JSON.stringify(summary)}`);
+          };
+  
+          ctx.mark('rooted-tree-expansion-summary', summary);
+          console.info(`PERF782_RESULT=${JSON.stringify(summary)}`);
       } finally {
         unregisterTreeLayoutObserver(boardId, observer);
       }
