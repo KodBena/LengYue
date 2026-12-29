@@ -212,6 +212,22 @@
  *       `decode.js` as untrusted-input handling code, plus a written,
  *       call-site-specific `eslint-disable` justification. Tests remain
  *       outside the existing lint surface (`tests/**` is globally ignored).
+ *     - no direct raw `performance.now()` acquisition in application source —
+ *       rationale: a bare number can be silently treated as a functional
+ *       monotonic instant or diagnostic timestamp and bypasses both brands.
+ *       All `frontend/src` consumers use the purpose-named facades; this
+ *       `no-restricted-properties` guard preserves that boundary at future
+ *       authoring sites. The sole direct functional member read is in
+ *       `src/lib/timing.ts::monotonicNow()` and carries one line-local,
+ *       justified exception. `src/utils/user-timing.ts::tryUserTimingNow()`
+ *       uses reflective capability lookup so its optional/partial-host
+ *       behavior remains explicit. The syntactic guard targets direct
+ *       `performance.now` property reads; it does not infer a clock read
+ *       hidden behind an arbitrary alias or dynamic property lookup. Measured
+ *       after migration: one intentional functional read (the annotated
+ *       facade), zero unclassified direct consumers. Tests and
+ *       measurement-only scripts remain outside `src/**` and are not
+ *       blocked by this app-source rule.
  *     - no error-message reverse-engineering — rationale: a throw site that
  *       bakes structure into an error MESSAGE, reparsed downstream by
  *       `.match`/`.includes`/regex `.test`, is a brittleness hazard — a format
@@ -654,6 +670,13 @@ const SGF_RAW_BYTES_PROPERTIES = [
   'stringifyDates',
 ].map(property => ({ object: 'sgf', property, message: SGF_RAW_BYTES_MESSAGE }));
 
+const MONOTONIC_CLOCK_PROPERTY = {
+  object: 'performance',
+  property: 'now',
+  message:
+    'Do not read performance.now() directly. Use monotonicNow() for required functional control time or tryUserTimingNow() for optional diagnostic time. The facade implementations are the only sanctioned acquisition boundaries.',
+};
+
 const SGF_IMPORT_BOUNDARY_MESSAGE =
   'Import @sabaki/sgf only as its canonical default binding named sgf. ' +
   'The raw-byte member guard is keyed to sgf; do not rename, namespace-import, ' +
@@ -834,7 +857,12 @@ export default [
     rules: {
       // rationale: keep the SGF parser on decoded text; raw-byte entrypoints
       // introduce the package's new per-game decoder at an untrusted boundary.
-      'no-restricted-properties': ['error', ...SGF_RAW_BYTES_PROPERTIES],
+      // rationale: retain both the decoded-text parser fence and the purpose-typed clock fence in one config entry.
+      'no-restricted-properties': [
+        'error',
+        ...SGF_RAW_BYTES_PROPERTIES,
+        MONOTONIC_CLOCK_PROPERTY,
+      ],
       'no-restricted-syntax': [
         'error',
         {
@@ -1329,27 +1357,4 @@ export default [
     },
   },
 
-  // ── Clock-purpose boundary — direct host-clock reads are forbidden ──
-  // rationale: a raw performance.now() is only a number and lets callers
-  // silently choose (or confuse) functional control time with diagnostic
-  // measurement time. The branded facades in src/lib/timing.ts and
-  // src/utils/user-timing.ts are the only sanctioned clock acquisition
-  // boundaries. This syntactic fence keeps direct member reads from being
-  // reintroduced in src; the sole functional acquisition is the annotated
-  // line inside monotonicNow(). The diagnostic boundary uses Reflect.get so
-  // it can continue to model a partial/throwing host capability explicitly.
-  {
-    files: ['src/**/*.ts', 'src/**/*.vue'],
-    rules: {
-      'no-restricted-properties': [
-        'error',
-        {
-          object: 'performance',
-          property: 'now',
-          message:
-            'Do not read performance.now() directly. Use monotonicNow() for required functional control time or tryUserTimingNow() for optional diagnostic time. The facade implementations are the only sanctioned acquisition boundaries.',
-        },
-      ],
-    },
-  },
 ];
