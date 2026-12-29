@@ -28,6 +28,9 @@ import {
   CHART_INIT_RETRY_MS,
   CHART_MARKER_DEBOUNCE_MS,
   CHART_RENDER_RETRY_TIMEOUT_MS,
+  monotonicNow,
+  monotonicElapsedMilliseconds,
+  type MonotonicInstant,
 } from '../lib/timing';
 import { createTrailingThrottle } from './useThrottledSnapshot';
 import { cappedRetry, type CappedRetryHandle } from '../lib/capped-retry';
@@ -71,7 +74,7 @@ export function useBaseChart(
   let chartState: EChartsInstanceState = { kind: 'uninitialized' };
   let initRetry: CappedRetryHandle | null = null;
   let markerTimer: number | null = null;
-  let lastMarkerTime = 0;
+  let lastMarkerTime: MonotonicInstant | null = null;
   let lastDataRefs: readonly (readonly CanonicalChartPoint[])[] = [];
   let lastZoomRange: string | undefined = '';
   let lastSeriesNames = '';
@@ -214,9 +217,9 @@ export function useBaseChart(
   };
 
   const debouncedUpdateMarker = () => {
-    const now = performance.now();
+    const now = monotonicNow();
     if (markerTimer !== null) clearTimeout(markerTimer);
-    if (now - lastMarkerTime > CHART_MARKER_DEBOUNCE_MS) {
+    if (lastMarkerTime === null || monotonicElapsedMilliseconds(lastMarkerTime, now) > CHART_MARKER_DEBOUNCE_MS) {
       updateMarker();
       lastMarkerTime = now;
       return;
@@ -224,7 +227,7 @@ export function useBaseChart(
     markerTimer = window.setTimeout(() => {
       markerTimer = null;
       updateMarker();
-      lastMarkerTime = performance.now();
+      lastMarkerTime = monotonicNow();
     }, CHART_MARKER_DEBOUNCE_MS);
   };
 

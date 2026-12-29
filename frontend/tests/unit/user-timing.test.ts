@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { DiagnosticTimestamp } from '../../src/lib/timing';
 import {
   tryUserTimingMark,
   tryUserTimingMeasure,
@@ -65,16 +66,19 @@ describe('User Timing capability boundary', () => {
   it('records a measure from a finite start timestamp', () => {
     const calls: unknown[][] = [];
     const host = {
+      now: () => 12.5,
       measure(this: object, ...args: unknown[]): void {
         calls.push([this, ...args]);
       },
     };
     vi.stubGlobal('performance', host);
+    const startTime = tryUserTimingNow();
+    if (startTime === undefined) throw new Error('test diagnostic clock unexpectedly unavailable');
 
     expect(tryUserTimingMeasure({
       kind: 'since-start-time',
       name: 'rb3:handler',
-      startTime: 12.5,
+      startTime,
     })).toEqual({ kind: 'recorded' });
     expect(calls).toEqual([[host, 'rb3:handler', { start: 12.5 }]]);
   });
@@ -90,7 +94,9 @@ describe('User Timing capability boundary', () => {
     expect(tryUserTimingMeasure({
       kind: 'since-start-time',
       name: 'rb3:handler',
-      startTime: Number.NaN,
+      // Deliberately forge a branded value to exercise the runtime defense
+      // against callers that bypass the typed diagnostic boundary.
+      startTime: Number.NaN as DiagnosticTimestamp,
     })).toEqual({ kind: 'failed' });
     expect(calls).toEqual([]);
   });
@@ -103,6 +109,16 @@ describe('User Timing capability boundary', () => {
 
   it('returns undefined when the host clock is unavailable or invalid', () => {
     vi.stubGlobal('performance', { now: () => Number.POSITIVE_INFINITY });
+
+    expect(tryUserTimingNow()).toBeUndefined();
+  });
+
+  it('does not propagate a throwing diagnostic clock implementation', () => {
+    vi.stubGlobal('performance', {
+      now(): never {
+        throw new Error('optional diagnostic clock failed');
+      },
+    });
 
     expect(tryUserTimingNow()).toBeUndefined();
   });

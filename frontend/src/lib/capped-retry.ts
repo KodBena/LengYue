@@ -22,6 +22,8 @@
  * License: Public Domain (The Unlicense)
  */
 
+import { monotonicNow, monotonicElapsedMilliseconds } from './timing';
+
 /**
  * A container's measured size at escalation time, in CSS pixels
  * (`clientWidth`/`clientHeight`). Optional per `CappedRetryOptions.readSize`
@@ -38,11 +40,11 @@ export interface CappedRetryOptions {
   /** Poll interval in ms between attempts (the caller's own tuned constant). */
   intervalMs: number;
   /**
-   * Wall-clock ceiling in ms, measured from the first attempt. Once
-   * exceeded, the retry stops rescheduling and calls `onExhausted`
-   * instead. Denominated in wall-clock time (not attempt count) because
-   * wall-clock is the resource actually being spent — a caller that
-   * changes `intervalMs` doesn't need to also re-derive an attempt-count
+   * Monotonic elapsed-time ceiling in ms, measured from the first
+   * attempt. Once exceeded, the retry stops rescheduling and calls
+   * `onExhausted` instead. It is measured in elapsed time (not attempt
+   * count) because that is the resource actually being spent — a caller
+   * that changes `intervalMs` doesn't need to re-derive an attempt-count
    * ceiling to keep the same effective timeout.
    */
   timeoutMs: number;
@@ -102,8 +104,8 @@ function defaultOnExhausted(
 /**
  * Calls `attempt()` immediately. If it returns `false` (not ready yet),
  * schedules a retry after `intervalMs`, repeating until either `attempt()`
- * returns `true` or `timeoutMs` of wall-clock time has elapsed since the
- * first call — at which point `onExhausted` fires once instead of
+ * returns `true` or `timeoutMs` of monotonic elapsed time has passed since
+ * the first call — at which point `onExhausted` fires once instead of
  * scheduling another retry.
  *
  * `attempt` is expected to be idempotent-on-failure: it may perform the
@@ -127,7 +129,7 @@ export function cappedRetry(
   ) => void = defaultOnExhausted,
 ): CappedRetryHandle {
   const { intervalMs, timeoutMs, label, readSize } = options;
-  const startedAt = performance.now();
+  const startedAt = monotonicNow();
   let attempts = 0;
   let timer: ReturnType<typeof setTimeout> | null = null;
 
@@ -135,7 +137,7 @@ export function cappedRetry(
     attempts += 1;
     timer = null;
     if (attempt()) return;
-    const elapsedMs = performance.now() - startedAt;
+    const elapsedMs = monotonicElapsedMilliseconds(startedAt, monotonicNow());
     if (elapsedMs >= timeoutMs) {
       const size = readSize ? readSize() : undefined;
       onExhausted(label, elapsedMs, attempts, size);

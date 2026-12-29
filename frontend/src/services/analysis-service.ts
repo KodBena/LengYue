@@ -88,6 +88,9 @@ import {
   KATAGO_FIRST_REPORT_FLOOR_S,
   ENGINE_METRICS_TICK_MS,
   ENGINE_HEARTBEAT_POLL_MS,
+  monotonicNow,
+  monotonicElapsedMilliseconds,
+  type DiagnosticTimestamp,
 } from '../lib/timing';
 import { errorToMessage } from '../lib/error-message';
 import { i18n } from '../i18n';
@@ -217,15 +220,11 @@ export class AnalysisService {
     rawKey: RawKey,
     enrichedKey: EnrichedKey,
     framing: WinrateFraming,
-    // Wall-clock anchor (performance.now()) captured at query-submit
-    // time. Used by the DEV-only per-packet timing log in
-    // `onAnalysisUpdate` so a contributor can see the time-to-first-
-    // packet under the user's chosen
-    // (firstReportDuringSearchAfter, reportDuringSearchEvery) pair
-    // and confirm whether the visible "first paint" delay sits at
-    // the wire, in this service, or downstream in a consumer that
-    // gates on `extra` / `moveInfos`. Always set; non-optional.
-    startedAt: number,
+    // Optional diagnostic monotonic timestamp captured at query-submit
+    // time for DEBUG_PACKETS only. It never participates in application
+    // state, deadlines, or control flow. A missing/failed diagnostic read
+    // remains absent and is rendered as n/a by the debug log.
+    startedAt: DiagnosticTimestamp | undefined,
     // Present only for ponder-mode queries; absent for analyzeRange
     // and analyzeActiveNode(mode='analyze'). When the final packet
     // arrives for a ponder query (isDuringSearch=false), the
@@ -565,9 +564,9 @@ export class AnalysisService {
       // outbound edge and reset on the pong (recordWatchdogPong
       // clears the pending marker).
       markWatchdogPingPending();
-      const start = performance.now();
+      const start = monotonicNow();
       const resp = await this.client.sendCommand({ id: `wd-${Date.now()}`, action: 'query_version' });
-      recordWatchdogPong(Math.round(performance.now() - start));
+      recordWatchdogPong(Math.round(monotonicElapsedMilliseconds(start, monotonicNow())));
       // Capture the version on each tick so a mid-session engine
       // restart with a version bump surfaces in the toolbar
       // without waiting for a full WebSocket reconnect. Also
@@ -803,7 +802,7 @@ export class AnalysisService {
     const framing = resolveWinrateFraming(overrideSettings);
 
     // PERF-INSTRUMENTATION: query-start clock used by DEBUG_PACKETS receive-latency diagnostics.
-    this.activeQueries.set(queryId, { boardId, mode: 'analyze', turnToNodeId, rawKey, enrichedKey, framing, startedAt: performance.now(), analyzedTurnCount: analyzeTurns.length, finalizedTurns: new Set() });
+    this.activeQueries.set(queryId, { boardId, mode: 'analyze', turnToNodeId, rawKey, enrichedKey, framing, startedAt: tryUserTimingNow(), analyzedTurnCount: analyzeTurns.length, finalizedTurns: new Set() });
 
     // Queue telemetry — register at construction so the Toolbar's
     // queue tooltip can render this range query and its ETA.
@@ -1067,7 +1066,7 @@ export class AnalysisService {
     // so the natural-completion threshold is 1 — the first
     // authoritative final reaps the restart thunk.
     // PERF-INSTRUMENTATION: query-start clock used by DEBUG_PACKETS receive-latency diagnostics.
-    this.activeQueries.set(queryId, { boardId, mode, turnToNodeId, rawKey, enrichedKey, framing, startedAt: performance.now(), ponderCeiling, analyzedTurnCount: 1, finalizedTurns: new Set() });
+    this.activeQueries.set(queryId, { boardId, mode, turnToNodeId, rawKey, enrichedKey, framing, startedAt: tryUserTimingNow(), ponderCeiling, analyzedTurnCount: 1, finalizedTurns: new Set() });
 
     // Queue telemetry — single-turn entry. For ponder, the per-turn
     // visit budget is the ponderMaxVisits ceiling; for analyze, the
@@ -1375,7 +1374,10 @@ export class AnalysisService {
     this.packetCount++;
     if (DEBUG_PACKETS) {
       const q = this.activeQueries.get(queryId);
-      const dt = q ? (performance.now() - q.startedAt).toFixed(1) : 'n/a';
+      const diagnosticNow = q?.startedAt === undefined ? undefined : tryUserTimingNow();
+      const dt = q?.startedAt !== undefined && diagnosticNow !== undefined
+        ? (diagnosticNow - q.startedAt).toFixed(1)
+        : 'n/a';
       console.log(
         `[analysis-service] packet +${dt}ms queryId=${queryId} `
         + `isDuringSearch=${response.isDuringSearch} rootVisits=${response.rootInfo?.visits} `
