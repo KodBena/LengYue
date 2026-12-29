@@ -25,6 +25,7 @@ import {
   summarize,
   withFixture,
   type KeyboardTreeScenarioOptions,
+  type TreePhaseObserver,
 } from './keyboardTreeScenarioSupport';
 import {
   assertDomWitness,
@@ -41,20 +42,33 @@ import {
 
 const DEFAULT_EXPANSION_CYCLES = 10;
 
+interface ClickMeasurement {
+  readonly dispatchMs: number;
+  readonly vueFlushMs: number;
+  readonly twoFrameMs: number;
+  readonly nodeEdgeProjectionMs: readonly number[];
+  readonly vueRenderPatchMs: readonly number[];
+}
+
 interface ExpansionCycleSample {
   readonly expandDispatchMs: number;
   readonly expandVueFlushMs: number;
   readonly expandTwoFrameMs: number;
+  readonly expandNodeEdgeProjectionMs: readonly number[];
+  readonly expandVueRenderPatchMs: readonly number[];
   readonly collapseDispatchMs: number;
   readonly collapseVueFlushMs: number;
   readonly collapseTwoFrameMs: number;
+  readonly collapseNodeEdgeProjectionMs: readonly number[];
+  readonly collapseVueRenderPatchMs: readonly number[];
 }
 
 async function clickAndMeasure(
   ctx: ScenarioContext,
   target: SVGGElement,
   expanded: boolean,
-): Promise<{ dispatchMs: number; vueFlushMs: number; twoFrameMs: number }> {
+  observer: TreePhaseObserver,
+): Promise<ClickMeasurement> {
   if (!target.isConnected) {
     throw new Error('#734 fork toggle was replaced; the benchmark must exercise one stable DOM target.');
   }
@@ -70,6 +84,20 @@ async function clickAndMeasure(
   await frame();
   const twoFrameMs = performance.now() - frameStartedAt;
 
+  const nodeEdgeProjectionMs = observer.take('node-edge-projection');
+  const vueRenderPatchMs = observer.take('vue-render-patch');
+  if (nodeEdgeProjectionMs.length === 0 || vueRenderPatchMs.length === 0) {
+    throw new Issue734ScenarioError(
+      'tree-expand-collapse',
+      'The registered TreeWidget observer did not record projection and render/patch work for the toggle.',
+      {
+        expanded,
+        nodeEdgeProjectionSamples: nodeEdgeProjectionMs.length,
+        vueRenderPatchSamples: vueRenderPatchMs.length,
+      },
+    );
+  }
+
   const markerCount = target.querySelectorAll('.toggle-mark').length;
   const expectedMarkers = expanded ? 1 : 2;
   if (markerCount !== expectedMarkers) {
@@ -84,8 +112,16 @@ async function clickAndMeasure(
     dispatchMs,
     vueFlushMs,
     twoFrameMs,
+    nodeEdgeProjectionMs,
+    vueRenderPatchMs,
   });
-  return { dispatchMs, vueFlushMs, twoFrameMs };
+  return {
+    dispatchMs,
+    vueFlushMs,
+    twoFrameMs,
+    nodeEdgeProjectionMs,
+    vueRenderPatchMs,
+  };
 }
 
 function forkWitnesses(board: BoardState, forkId: NodeId) {
@@ -152,6 +188,7 @@ async function runExpansionCycles(
   cycles: number,
   sampleIndex: number,
   board: BoardState,
+  observer: TreePhaseObserver,
 ): Promise<ExpansionCycleSample[]> {
   const samples: ExpansionCycleSample[] = [];
   for (let cycle = 0; cycle < cycles; cycle += 1) {
@@ -159,12 +196,12 @@ async function runExpansionCycles(
     if (target.querySelectorAll('.toggle-mark').length !== 2) {
       throw new Error('#734 expansion cycle did not begin collapsed.');
     }
-    const expanded = await clickAndMeasure(ctx, target, true);
+    const expanded = await clickAndMeasure(ctx, target, true, observer);
     const expandedDom = readDomWitness(svg, calibration);
     assertDomWitness('expanded', expandedDom, expandedWitness);
 
     assertActiveBenchmarkBoard(board, `tree expansion cycle ${cycle} collapse`);
-    const collapsed = await clickAndMeasure(ctx, target, false);
+    const collapsed = await clickAndMeasure(ctx, target, false, observer);
     const collapsedDom = readDomWitness(svg, calibration);
     assertDomWitness('collapsed', collapsedDom, collapsedWitness);
 
@@ -172,9 +209,13 @@ async function runExpansionCycles(
       expandDispatchMs: expanded.dispatchMs,
       expandVueFlushMs: expanded.vueFlushMs,
       expandTwoFrameMs: expanded.twoFrameMs,
+      expandNodeEdgeProjectionMs: expanded.nodeEdgeProjectionMs,
+      expandVueRenderPatchMs: expanded.vueRenderPatchMs,
       collapseDispatchMs: collapsed.dispatchMs,
       collapseVueFlushMs: collapsed.vueFlushMs,
       collapseTwoFrameMs: collapsed.twoFrameMs,
+      collapseNodeEdgeProjectionMs: collapsed.nodeEdgeProjectionMs,
+      collapseVueRenderPatchMs: collapsed.vueRenderPatchMs,
     });
     ctx.mark('fork-cycle-complete', {
       sampleIndex,
@@ -188,7 +229,15 @@ async function runExpansionCycles(
 }
 
 function summarizeExpansion(samples: readonly ExpansionCycleSample[]) {
-  const fields: ReadonlyArray<keyof ExpansionCycleSample> = [
+  const numericFields: ReadonlyArray<keyof Pick<
+    ExpansionCycleSample,
+    | 'expandDispatchMs'
+    | 'expandVueFlushMs'
+    | 'expandTwoFrameMs'
+    | 'collapseDispatchMs'
+    | 'collapseVueFlushMs'
+    | 'collapseTwoFrameMs'
+  >> = [
     'expandDispatchMs',
     'expandVueFlushMs',
     'expandTwoFrameMs',
@@ -196,10 +245,29 @@ function summarizeExpansion(samples: readonly ExpansionCycleSample[]) {
     'collapseVueFlushMs',
     'collapseTwoFrameMs',
   ];
-  return Object.fromEntries(fields.map(field => [
+  const numeric = Object.fromEntries(numericFields.map(field => [
     field,
     summarize(samples.map(sample => sample[field])),
   ]));
+  const expandProjection = samples.flatMap(sample => sample.expandNodeEdgeProjectionMs);
+  const collapseProjection = samples.flatMap(sample => sample.collapseNodeEdgeProjectionMs);
+  const expandRender = samples.flatMap(sample => sample.expandVueRenderPatchMs);
+  const collapseRender = samples.flatMap(sample => sample.collapseVueRenderPatchMs);
+  return {
+    ...numeric,
+    instrumentedPhases: {
+      nodeEdgeProjection: {
+        expand: { ...summarize(expandProjection), samplesMs: expandProjection },
+        collapse: { ...summarize(collapseProjection), samplesMs: collapseProjection },
+        combined: { ...summarize([...expandProjection, ...collapseProjection]), samplesMs: [...expandProjection, ...collapseProjection] },
+      },
+      vueRenderPatch: {
+        expand: { ...summarize(expandRender), samplesMs: expandRender },
+        collapse: { ...summarize(collapseRender), samplesMs: collapseRender },
+        combined: { ...summarize([...expandRender, ...collapseRender]), samplesMs: [...expandRender, ...collapseRender] },
+      },
+    },
+  };
 }
 
 function resolveExpansionOptions(options: KeyboardTreeScenarioOptions) {
@@ -221,6 +289,11 @@ export function createTreeExpandCollapseScenario(
     name: 'tree-expand-collapse',
     async run(ctx) {
       await withFixture(ctx, async fixture => {
+        const observer = fixture.treePhaseObserver;
+        if (!observer) {
+          throw new Error('#746 expansion timing requires the board-scoped TreeWidget observer.');
+        }
+        await observer.waitFor('delayed-node-position-hash-fill', 1);
         const path = mainlinePath(fixture.board);
         const forkId = path.find(nodeId => fixture.board.nodes[nodeId]?.children.length > 1);
         if (!forkId) throw new Error('#734 variation-rich fixture has no fork on the mainline.');
@@ -263,12 +336,28 @@ export function createTreeExpandCollapseScenario(
           witnesses.collapsedWitness,
         );
 
+        // Prime this exact fork once. Expansion introduces variation nodes to
+        // nodeList; wait for their existing debounced hash-fill request to
+        // settle before clearing the observer so the measured repetitions
+        // report only projection/render work, not the one-time fill lifecycle.
+        const hashFillCountBeforePrime = observer.count('delayed-node-position-hash-fill');
+        await runExpansionCycles(
+          ctx, svg, target, calibration,
+          witnesses.collapsedWitness, witnesses.expandedWitness,
+          1, -cfg.warmups - 2, fixture.board, observer,
+        );
+        await observer.waitFor(
+          'delayed-node-position-hash-fill',
+          hashFillCountBeforePrime + 1,
+        );
+        observer.clear();
+
         const warmups: ExpansionCycleSample[][] = [];
         for (let index = 0; index < cfg.warmups; index += 1) {
           warmups.push(await runExpansionCycles(
             ctx, svg, target, calibration,
             witnesses.collapsedWitness, witnesses.expandedWitness,
-            cfg.expansionCycles, -index - 1, fixture.board,
+            cfg.expansionCycles, -index - 1, fixture.board, observer,
           ));
         }
 
@@ -279,7 +368,7 @@ export function createTreeExpandCollapseScenario(
             sample = await runExpansionCycles(
               ctx, svg, target, calibration,
               witnesses.collapsedWitness, witnesses.expandedWitness,
-              cfg.expansionCycles, index, fixture.board,
+              cfg.expansionCycles, index, fixture.board, observer,
             );
           });
           if (!sample) throw new Error('#734 tree expansion benchmark sample did not return.');
@@ -307,7 +396,7 @@ export function createTreeExpandCollapseScenario(
         };
         ctx.mark('tree-expansion-summary', summary);
         console.info('[perf:#734] tree-expand-collapse', summary);
-      });
+      }, { observeTreePhases: true });
     },
   };
 }

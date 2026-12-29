@@ -36,7 +36,8 @@
     "perf:issue-734:v8-clock-diagnostic": "node tools/issue-734-attribution/v8-clock-diagnostic.ts",
     "perf:issue-734:analyze": "node tools/issue-734-attribution/analyze.mjs",
     "perf:issue-734:source-map-audit": "node tools/issue-734-attribution/inspect-v8-source-maps.mjs",
-    "perf:issue-745:analyze": "node scripts/perf-issue-745-firefox-analyze.mjs"
+    "perf:issue-745:analyze": "node scripts/perf-issue-745-firefox-analyze.mjs",
+    "perf:issue-746:node-id": "node scripts/perf-issue-746-node-id.mjs"
   },
   "dependencies": {
     "@codemirror/lang-python": "^6.2.1",

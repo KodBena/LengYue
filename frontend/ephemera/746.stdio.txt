@@ -1,0 +1,29 @@
+{
+  "graph": {
+    "firstGameTreeAstNodeCount": 9303,
+    "engineNodeCount": 9302,
+    "mainLineMoveCount": 301,
+    "mainLineNodeCount": 302,
+    "variationNodeCount": 9000,
+    "branchingNodeCount": 300,
+    "fanOutDistribution": {
+      "0": 901,
+      "1": 8101,
+      "4": 300
+    },
+    "maximumDepth": 310,
+    "moveNodeCount": 9301,
+    "setupOnlyNodeCount": 1,
+    "otherNodeCount": 0,
+    "structuralChecksum": "1e9bebb69d1490bb"
+  },
+  "cyclesPerRun": 20,
+  "stringOperationPerCycleMs": 0.7368780500002685,
+  "integerIndexOperationPerCycleMs": 0.6787313499999754,
+  "integerIndexBuildMs": 7.417677999999796,
+  "stringEndToEndMs": 46.928471999992325,
+  "integerIndexEndToEndMs": 72.79888000000392,
+  "integerIndexRatio": 1.5265393253030284,
+  "outputPath": "/home/bork/wt2/123/LengYue-745-analysis/frontend/.benchmarks/issue-746/node-id-comparison.json"
+}
+
