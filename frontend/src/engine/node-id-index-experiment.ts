@@ -30,7 +30,11 @@ export class NodeIndexRegistry<TScope extends symbol> {
   readonly #indexByNodeId = new Map<NodeId, NodeIndex<TScope>>();
   readonly #nodeIdByIndex: NodeId[] = [];
 
-  public constructor(readonly scope: TScope) {}
+  public constructor(scope: TScope) {
+    // The unique-symbol token exists to scope the type; it has no runtime
+    // identity semantics and need not be stored on the registry.
+    void scope;
+  }
 
   public register(nodeId: NodeId): NodeIndex<TScope> {
     const existing = this.#indexByNodeId.get(nodeId);
@@ -332,7 +336,7 @@ function buildIndexedRelativeLayout<TScope extends symbol>(
     if (!childLayout) {
       throw new Error('Indexed game tree references a missing child node.');
     }
-    const trackOffset = index === 0
+    const trackOffset: number = index === 0
       ? 0
       : firstAvailableOffset(childLayout.occupancy, childrenOccupancy);
     children.push({ layout: childLayout, trackOffset });
