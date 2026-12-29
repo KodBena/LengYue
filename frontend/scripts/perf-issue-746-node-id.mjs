@@ -183,22 +183,6 @@ async function runOne(content, engine) {
   const revealedChildIds = new Set(fork.children.slice(1));
   if (revealedChildIds.size === 0) throw new Error('Selected main-line fork has no side variations.');
 
-  const stringTotals = { filterMs: 0, layoutMs: 0, projectionMs: 0 };
-  let expectedCollapsed = null;
-  let expectedExpanded = null;
-  let expectedCollapsedLayout = null;
-  let expectedExpandedLayout = null;
-  for (let cycle = 0; cycle < cycles; cycle += 1) {
-    const collapsed = measureStringState(board, board.rootNodeId, forkId, revealedChildIds, false, engine);
-    const expanded = measureStringState(board, board.rootNodeId, forkId, revealedChildIds, true, engine);
-    expectedCollapsed = collapsed.projection;
-    expectedExpanded = expanded.projection;
-    expectedCollapsedLayout = collapsed.layout;
-    expectedExpandedLayout = expanded.layout;
-    addMetrics(stringTotals, collapsed);
-    addMetrics(stringTotals, expanded);
-  }
-
   const indexStarted = performance.now();
   const indexedTree = engine.indexBoardTree(board);
   const indexBuildMs = performance.now() - indexStarted;
@@ -207,17 +191,68 @@ async function runOne(content, engine) {
     [...revealedChildIds].map(childId => indexedTree.registry.requireIndex(childId)),
   );
 
+  const stringTotals = { filterMs: 0, layoutMs: 0, projectionMs: 0 };
   const indexedTotals = { filterMs: 0, layoutMs: 0, projectionMs: 0 };
+
+  // Pair the same collapsed/expanded transitions and alternate which
+  // representation runs first: S,I,I,S,... This prevents a fixed execution
+  // order from systematically favouring whichever implementation runs after
+  // more JIT warmup or earlier GC work in the repetition.
+  const pairedSamples = [];
   for (let cycle = 0; cycle < cycles; cycle += 1) {
-    const collapsed = measureIndexedState(indexedTree, forkIndex, revealedChildIndices, false, engine);
-    const expanded = measureIndexedState(indexedTree, forkIndex, revealedChildIndices, true, engine);
-    assertProjectionParity('collapsed', expectedCollapsed, collapsed.projection);
-    assertProjectionParity('expanded', expectedExpanded, expanded.projection);
-    assertLayoutParity('collapsed', expectedCollapsedLayout, indexedTree, collapsed.layout);
-    assertLayoutParity('expanded', expectedExpandedLayout, indexedTree, expanded.layout);
-    addMetrics(indexedTotals, collapsed);
-    addMetrics(indexedTotals, expanded);
+    const runStringCycle = () => {
+      const collapsed = measureStringState(
+        board, board.rootNodeId, forkId, revealedChildIds, false, engine,
+      );
+      const expanded = measureStringState(
+        board, board.rootNodeId, forkId, revealedChildIds, true, engine,
+      );
+      addMetrics(stringTotals, collapsed);
+      addMetrics(stringTotals, expanded);
+      return { collapsed, expanded };
+    };
+
+    const runIndexedCycle = () => {
+      const collapsed = measureIndexedState(
+        indexedTree, forkIndex, revealedChildIndices, false, engine,
+      );
+      const expanded = measureIndexedState(
+        indexedTree, forkIndex, revealedChildIndices, true, engine,
+      );
+      addMetrics(indexedTotals, collapsed);
+      addMetrics(indexedTotals, expanded);
+      return { collapsed, expanded };
+    };
+
+    let stringPair;
+    let indexedPair;
+    if (cycle % 2 === 0) {
+      stringPair = runStringCycle();
+      indexedPair = runIndexedCycle();
+    } else {
+      indexedPair = runIndexedCycle();
+      stringPair = runStringCycle();
+    }
+
+    assertProjectionParity('collapsed', stringPair.collapsed.projection, indexedPair.collapsed.projection);
+    assertProjectionParity('expanded', stringPair.expanded.projection, indexedPair.expanded.projection);
+    assertLayoutParity('collapsed', stringPair.collapsed.layout, indexedTree, indexedPair.collapsed.layout);
+    assertLayoutParity('expanded', stringPair.expanded.layout, indexedTree, indexedPair.expanded.layout);
+
+    pairedSamples.push({
+      cycle,
+      order: cycle % 2 === 0 ? ['string', 'integer-index'] : ['integer-index', 'string'],
+      string: {
+        collapsed: stringPair.collapsed.projection,
+        expanded: stringPair.expanded.projection,
+      },
+      integerIndex: {
+        collapsed: indexedPair.collapsed.projection,
+        expanded: indexedPair.expanded.projection,
+      },
+    });
   }
+
 
   const stringSerializeStarted = performance.now();
   const stringJson = JSON.stringify(board);
@@ -389,6 +424,7 @@ try {
       repetitionCount,
       cyclesPerRun: cycles,
       transitionsPerRun: cycles * 2,
+      order: 'paired alternating order: string then integer-index on even cycles, integer-index then string on odd cycles',
       semanticWitnesses: 'visible node/edge counts, canonical identity checksum, layout columns/rows and positions',
     },
     runtime: {
@@ -401,6 +437,7 @@ try {
     },
     warmups,
     measuredRuns,
+    pairedWitnesses: measuredRuns.map(run => run.pairedSamples),
     summary: {
       stringOperationPerCycle: summarizeRuns(measuredRuns, 'operations.string.perCycleMs'),
       integerIndexOperationPerCycle: summarizeRuns(measuredRuns, 'operations.integerIndex.perCycleMs'),
