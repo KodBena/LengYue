@@ -62,6 +62,12 @@
   treated as no verdict; corrections are in-situ and dated. Previously defined
   only in a user-local memory note while invoked by name in committed
   documents. (Consolidation §6 repairs folded.)
+  2026-12-29 — appended **Rule 12** (audit markers locate; they do not attest):
+  a marker's owning rule defines its exact spelling, meaning, and scope;
+  markers index in-scope sites or records for audit but do not establish
+  conformance. The audit checks marker coverage and the underlying
+  requirement independently.
+
 - **Scope:** All authoring of documentation across the three
   sub-projects. Includes ADRs, notes, READMEs, TODO entries,
   HANDOFFs, playbooks, and inter-team communications.
@@ -418,6 +424,25 @@ definition lived only in a user-local memory note while committed documents
 invoked "the standing verbatim-record discipline" by name: a named handle
 with no owning committed document, the Rule 1 failure shape applied to a
 discipline.
+
+### Rule 12: Audit markers locate; they do not attest
+
+*(Appended 2026-12-29.)*
+
+Where a convention uses a marker to make a class of sites or records
+discoverable for audit, its owning rule defines the marker's exact spelling,
+meaning, and scope. Every in-scope instance carries the marker so the audit
+can enumerate the declared population. The marker is an index, not an
+attestation: its presence does not establish conformance to the underlying
+requirement, and its absence does not silently exempt an in-scope instance.
+The audit checks both marker coverage and substantive conformance against
+the governing requirement.
+
+**Enforcement surface: review-only**, through the audit/review that uses the
+marker. A marker match alone is never a passing result. If an audit finds
+recurring coverage omissions, ADR-0011 Rule 2 requires evaluating a
+mechanism for that marker's declared scope rather than adding further prose.
+
 
 ## Consequences
 
