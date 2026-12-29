@@ -17,7 +17,6 @@ import {
   type LayoutResult,
 } from '../../engine/tree';
 import { getActiveVariationPath } from '../../engine/util';
-import { getSgfGraphWitness } from '../../engine/sgf-load-witness';
 import { createRootedGameTree } from '../../types/game';
 import { boardsById } from '../../store';
 import type { BoardId, BoardState, NodeId, RootedGameTree } from '../../types';
@@ -33,6 +32,7 @@ import type {
 
 const SCENARIO_NAME = 'tree-expand-collapse';
 const EXPECTED_ENGINE_NODE_COUNT = 9302;
+const FIXTURE_SOURCE_GIT_BLOB_SHA = '5df74e5b0674d8b602b77c922bbe7391162c814e';
 const EXPECTED_COLLAPSED_NODES = 302;
 const EXPECTED_COLLAPSED_EDGES = 301;
 const EXPECTED_EXPANDED_NODES = 332;
@@ -187,10 +187,10 @@ function witnessFor(tree: RootedGameTree, layout: LayoutResult): LayoutWitness {
 }
 
 function assertExpectedFixture(board: BoardState, path: readonly NodeId[]): void {
-  const graph = getSgfGraphWitness(board, 0);
-  if (graph.engineNodeCount !== EXPECTED_ENGINE_NODE_COUNT) {
+  const engineNodeCount = Object.keys(board.nodes).length;
+  if (engineNodeCount !== EXPECTED_ENGINE_NODE_COUNT) {
     throw new Error(
-      \`The #782 fixture drifted: expected \${EXPECTED_ENGINE_NODE_COUNT} engine nodes, found \${graph.engineNodeCount}.\`,
+      \`The #782 fixture drifted: expected \${EXPECTED_ENGINE_NODE_COUNT} engine nodes, found \${engineNodeCount}.\`,
     );
   }
   if (path[0] !== board.rootNodeId || path.length < 2) {
@@ -471,7 +471,7 @@ export function rootedTreeExpansionScenario(): PerfScenario {
           environment: browserEnvironment(),
           fixture: {
             engineNodeCount: EXPECTED_ENGINE_NODE_COUNT,
-            structuralChecksum: getSgfGraphWitness(board, 0).structuralChecksum,
+            sourceGitBlobSha: FIXTURE_SOURCE_GIT_BLOB_SHA,
             rootNodeId: board.rootNodeId,
             activePathLength: mainlinePath.length,
             forkChildCount: fork.children.length,

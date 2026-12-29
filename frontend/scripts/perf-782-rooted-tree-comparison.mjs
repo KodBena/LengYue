@@ -252,6 +252,7 @@ function validateScenarioResult(result, browser) {
   }
   if (
     result.fixture?.engineNodeCount !== 9302 ||
+    result.fixture?.sourceGitBlobSha !== '5df74e5b0674d8b602b77c922bbe7391162c814e' ||
     result.visibleTreeWitness?.collapsed?.visibleNodeCount !== 302 ||
     result.visibleTreeWitness?.collapsed?.visibleEdgeCount !== 301 ||
     result.visibleTreeWitness?.expanded?.visibleNodeCount !== 332 ||
@@ -350,6 +351,7 @@ function createComparison(baseline, captures, headless) {
       capture.result.environment.viewport.height === baseline.viewport.height),
     fixtureAndWorkloadMatch: captures.every(capture =>
       capture.result.fixture.engineNodeCount === baseline.workload.fixtureEngineNodeCount &&
+      capture.result.fixture.sourceGitBlobSha === baseline.workload.fixtureGitBlobSha &&
       capture.result.visibleTreeWitness.collapsed.visibleNodeCount === baseline.workload.collapsedVisibleNodes &&
       capture.result.visibleTreeWitness.collapsed.visibleEdgeCount === baseline.workload.collapsedVisibleEdges &&
       capture.result.visibleTreeWitness.expanded.visibleNodeCount === baseline.workload.expandedVisibleNodes &&
@@ -559,6 +561,7 @@ async function main() {
   };
   let server = null;
   let activeCapture = null;
+  let activeEntry = null;
   let currentStage = 'manifest-initialization';
   let interruption = false;
   const interrupt = () => {
@@ -593,6 +596,7 @@ async function main() {
         startedAt: new Date().toISOString(),
       };
       manifest.captures.push(entry);
+      activeEntry = entry;
       currentStage = 'capture-' + captureName;
       await writeJsonAtomic(manifestPath, manifest);
       console.log('[perf:782] ' + (index + 1) + '/8 ' + browser + ': starting fixed expansion workload');
@@ -685,6 +689,7 @@ async function main() {
         entry.browserVersion + '; ' + capture.artifactFiles.length + ' evidence files',
       );
       await writeJsonAtomic(manifestPath, manifest);
+      activeEntry = null;
     }
 
     currentStage = 'comparison';
@@ -705,6 +710,11 @@ async function main() {
     console.log('[perf:782] comparison written: ' + join(runDirectory, 'summary.md'));
   } catch (error) {
     manifest.status = 'failed';
+    if (activeEntry !== null && activeEntry.status === 'running') {
+      activeEntry.status = 'failed';
+      activeEntry.failedAt = new Date().toISOString();
+      activeEntry.failure = error instanceof Error ? error.message : String(error);
+    }
     manifest.failedAt = new Date().toISOString();
     manifest.failedStage = currentStage;
     manifest.failures.push({

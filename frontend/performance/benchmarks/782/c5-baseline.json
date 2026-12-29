@@ -26,6 +26,7 @@
   },
   "workload": {
     "fixtureEngineNodeCount": 9302,
+    "fixtureGitBlobSha": "5df74e5b0674d8b602b77c922bbe7391162c814e",
     "collapsedVisibleNodes": 302,
     "collapsedVisibleEdges": 301,
     "expandedVisibleNodes": 332,

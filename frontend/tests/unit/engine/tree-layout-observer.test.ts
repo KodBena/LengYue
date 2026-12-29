@@ -7,6 +7,7 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   measureTreeLayoutPhase,
   type TreeLayoutMeasurementObserver,
+  type TreeLayoutMeasurementPhase,
 } from '../../src/engine/tree-layout-observer';
 
 describe('tree-layout optional observation boundary', () => {
@@ -18,7 +19,7 @@ describe('tree-layout optional observation boundary', () => {
 
   it('delegates exactly once to the registered observer and preserves its result', () => {
     const operation = vi.fn(() => 'layout-result');
-    const measure = vi.fn((_phase, run) => run());
+    const measure = vi.fn(<T>(_phase: TreeLayoutMeasurementPhase, operation: () => T): T => operation());
     const observer: TreeLayoutMeasurementObserver = { measure };
     expect(measureTreeLayoutPhase(observer, 'tree-layout', operation)).toBe('layout-result');
     expect(measure).toHaveBeenCalledOnce();
@@ -30,7 +31,7 @@ describe('tree-layout optional observation boundary', () => {
     const failure = new Error('layout refused');
     const operation = () => { throw failure; };
     const observer: TreeLayoutMeasurementObserver = {
-      measure: (_phase, run) => run(),
+      measure: <T>(_phase: TreeLayoutMeasurementPhase, operation: () => T): T => operation(),
     };
     expect(() => measureTreeLayoutPhase(observer, 'tree-layout', operation)).toThrow(failure);
   });

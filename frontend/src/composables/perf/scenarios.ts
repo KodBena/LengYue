@@ -49,7 +49,6 @@ import { popoverStress, DEFAULT_POPOVER_TARGET } from './stimuli';
 import { DEFAULT_FIXTURE_SGF } from './fixtures';
 import { jankExtendedScenario } from './jankExtended';
 import { closeAtScaleScenario } from './closeAtScale';
-import { rootedTreeExpansionScenario } from './rootedTreeExpansionScenario';
 import type { BoardId } from '../../types';
 import type { PerfScenario, ScenarioContext } from './types';
 
@@ -139,10 +138,6 @@ function analysisNavRangeScenario(name: string, subTab: string): ScenarioFactory
 }
 
 const REGISTRY: ReadonlyMap<string, ScenarioFactory> = new Map<string, ScenarioFactory>([
-  [
-    'tree-expand-collapse',
-    () => rootedTreeExpansionScenario(),
-  ],
   [
     'nav-only',
     (_cfg) => ({
@@ -241,7 +236,7 @@ const REGISTRY: ReadonlyMap<string, ScenarioFactory> = new Map<string, ScenarioF
 
 /** Names of the registered scenarios, for pickers and diagnostics. */
 export function listScenarios(): string[] {
-  return [...REGISTRY.keys()];
+  return [...REGISTRY.keys(), 'tree-expand-collapse'];
 }
 
 /**
@@ -283,7 +278,14 @@ declare global {
 export function installPerfScenarios(): void {
   if (!import.meta.env.DEV) return;
   window.__perfScenario = {
-    run: (name, cfg) => runScenarioByName(name, cfg),
+    run: async (name, cfg) => {
+      if (name === 'tree-expand-collapse') {
+        const { rootedTreeExpansionScenario } = await import('./rootedTreeExpansionScenario');
+        await runScenario(rootedTreeExpansionScenario());
+        return;
+      }
+      await runScenarioByName(name, cfg);
+    },
     list: () => listScenarios(),
     disconnect: () => analysisService.disconnect(),
   };
