@@ -9,6 +9,7 @@
  */
 
 import { errorToMessage } from '../lib/error-message';
+import { utf8ByteLength } from '../lib/utf8-byte-length';
 import { ref, readonly } from 'vue';
 import { API_BASE_URL } from '../config/env';
 import { pushSystemMessage } from './system-message-sink';
@@ -39,6 +40,18 @@ export class ApiError extends Error {
     this.status = status;
     this.body = body;
   }
+}
+
+const SERIALIZED_JSON_BODY = Symbol('serialized-json-body');
+
+interface SerializedJsonBody {
+  readonly [SERIALIZED_JSON_BODY]: string;
+}
+
+function isSerializedJsonBody(value: unknown): value is SerializedJsonBody {
+  if (typeof value !== 'object' || value === null) return false;
+  const descriptor = Object.getOwnPropertyDescriptor(value, SERIALIZED_JSON_BODY);
+  return descriptor !== undefined && typeof descriptor.value === 'string';
 }
 
 const TOKEN_KEY = 'auth_token';
@@ -96,6 +109,42 @@ export class ApiClient {
   // check (path.startsWith('/auth/')) below would also catch it; the
   // flag is belt-and-suspenders.
   private isReauthInFlight = false;
+
+  /**
+   * Serializes a JSON request body once, enforces its exact UTF-8 byte
+   * budget before fetch, and passes the same serialized string through
+   * the normal request path (including the identity-honest 401 retry).
+   * This is a client-side construction ceiling, not a server pre-decode
+   * request-body guarantee.
+   */
+  public async requestJson<T>(
+    method: string,
+    path: string,
+    body: unknown,
+    maxBodyBytes: number,
+    onSerializedBodyBytes?: (byteLength: number) => void,
+    options?: { silentStatuses?: readonly number[] },
+  ): Promise<T> {
+    if (!Number.isSafeInteger(maxBodyBytes) || maxBodyBytes <= 0) {
+      throw new RangeError('maxBodyBytes must be a positive safe integer.');
+    }
+    const serialized = JSON.stringify(body);
+    if (typeof serialized !== 'string') {
+      throw new TypeError('JSON request body did not serialize to a string.');
+    }
+    const byteLength = utf8ByteLength(serialized);
+    onSerializedBodyBytes?.(byteLength);
+    if (byteLength > maxBodyBytes) {
+      throw new RangeError(
+        'Serialized JSON request exceeds its byte budget: ' +
+          byteLength + ' > ' + maxBodyBytes + '.',
+      );
+    }
+    const serializedBody: SerializedJsonBody = {
+      [SERIALIZED_JSON_BODY]: serialized,
+    };
+    return this.request<T>(method, path, serializedBody, options);
+  }
 
   /**
    * Generic request wrapper that automatically injects the JWT.
@@ -162,7 +211,10 @@ export class ApiClient {
         headers['Authorization'] = `Bearer ${this.token}`;
       }
       const payload: RequestInit = { method, headers };
-      if (body && !(body instanceof URLSearchParams)) {
+      if (isSerializedJsonBody(body)) {
+        headers['Content-Type'] = 'application/json';
+        payload.body = body[SERIALIZED_JSON_BODY];
+      } else if (body && !(body instanceof URLSearchParams)) {
         headers['Content-Type'] = 'application/json';
         payload.body = JSON.stringify(body);
       } else if (body instanceof URLSearchParams) {

@@ -53,7 +53,8 @@ import {
   resetWorkspace,
   mutateBoard,
 } from '../../src/store';
-import { createInitialBoard, asNodeId } from '../../src/store/board-factory';
+import { createInitialBoard } from '../../src/store/board-factory';
+import { nodeIdForTest } from '../helpers/node-id';
 import { applyGoMove } from '../../src/logic';
 import { reconcileEngineMoveDelta } from '../../src/composables/board/engine-move-delta-reconcile';
 import type { BoardId, BoardState, NodeId, GameNode } from '../../src/types';
@@ -117,7 +118,7 @@ describe('reconcileEngineMoveDelta — new-node case', () => {
     const rootId = board.rootNodeId;
 
     // Synthesise a fresh node (simulating what `applyGoMove` would build).
-    const newId = asNodeId('test-node-1');
+    const newId = nodeIdForTest('test-node-1');
     const newNode: GameNode = {
       id: newId,
       parent: rootId,
@@ -150,7 +151,7 @@ describe('reconcileEngineMoveDelta — new-node case', () => {
       draft.currentNodeId = rootId;
     });
 
-    const newId = asNodeId('test-node-2');
+    const newId = nodeIdForTest('test-node-2');
     const newNode: GameNode = {
       id: newId,
       parent: childId,
@@ -231,7 +232,7 @@ describe('reconcileEngineMoveDelta — existing-child-reuse case (newNode === nu
     const rootId = board.rootNodeId;
 
     // `absentId` is not a child of root — delta is internally inconsistent.
-    const absentId = asNodeId('not-a-child');
+    const absentId = nodeIdForTest('not-a-child');
 
     expect(() => reconcileEngineMoveDelta(boardId, {
       previousPointer: rootId,
@@ -259,7 +260,7 @@ describe('reconcileEngineMoveDelta — guard paths', () => {
 
     expect(() => reconcileEngineMoveDelta(boardId, {
       previousPointer: rootId,
-      newPointer: asNodeId('x'),
+      newPointer: nodeIdForTest('x'),
       newNode: null,
     }, 'usePlayMatch')).toThrow(/board .* disappeared mid-run/);
   });
@@ -269,11 +270,11 @@ describe('reconcileEngineMoveDelta — guard paths', () => {
     addBoard(board);
     const boardId = board.id;
 
-    const missingId = asNodeId('ghost-node');
+    const missingId = nodeIdForTest('ghost-node');
 
     expect(() => reconcileEngineMoveDelta(boardId, {
       previousPointer: missingId,
-      newPointer: asNodeId('x'),
+      newPointer: nodeIdForTest('x'),
       newNode: null,
     }, 'usePlayFromPosition')).toThrow(
       /parent node .* missing from board/,

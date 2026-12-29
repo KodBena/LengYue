@@ -185,8 +185,8 @@ export class StabilityTrajectoryStore {
 
     for (const key of Array.from(trajectories.keys())) {
       // Key shape: `${hash}|${extractorId}|${nodeId}` — the last
-      // segment is the nodeId. NodeIds are UUIDs (no '|' in them),
-      // so the last split-segment is unambiguous.
+      // segment is the nodeId. The session allocator emits hyphen-separated
+      // values with neither '|' nor ':'; the last split-segment is unambiguous.
       const nodeId = key.substring(key.lastIndexOf('|') + 1) as NodeId;
       if (wanted.has(nodeId)) {
         trajectories.delete(key);

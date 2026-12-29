@@ -22,7 +22,8 @@
  *
  * License: Public Domain (The Unlicense).
  */
-import { store, closeBoard } from '../../store';
+import { store, closeBoard, pushSystemMessage } from '../../store';
+import { i18n } from '../../i18n';
 import { resolveGameName } from '../../engine/util';
 import type { BoardId } from '../../types';
 import type { CloseBoardConfirmationPort } from '../../lib/ports/board-confirmation';
@@ -54,7 +55,19 @@ export function useCloseBoardGuard(
       if (!confirmed) return;
     }
 
-    closeBoard(id);
+    const result = closeBoard(id);
+    switch (result.kind) {
+      case 'closed':
+      case 'not-found':
+        return;
+      case 'lease-protected':
+        pushSystemMessage('warning', i18n.global.t('board.close.leaseProtected'));
+        return;
+      default: {
+        const exhaustive: never = result;
+        throw new Error('Unknown board-close result: ' + String(exhaustive));
+      }
+    }
   }
 
   return { requestCloseBoard };

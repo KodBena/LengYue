@@ -4,14 +4,12 @@
  * Tier-1 (pure-logic) and Tier-2 (effect-orchestration) tests for
  * the `LibraryService` ACL. The pure parts (snake_case ↔ camelCase
  * projection, sort-vocabulary map, exhaustiveness on the import-
- * outcome discriminator) and the orchestration parts (chunking
- * imports at `IMPORT_CHUNK_SIZE`, threading `onProgress`, null on
- * 404) are exercised through the service's public surface with
- * `api.request` mocked.
+ * outcome discriminator) and the orchestration parts (bounded source
+ * batches, progress, and null on 404) are exercised through the service's
+ * public surface with the HTTP request boundary mocked.
  *
- * `api.request` is mocked at module load via `vi.mock` so the
- * service singleton runs under the test's spy. Per-test reset via
- * `mockReset` in `beforeEach`.
+ * Both request() and requestJson() are mocked at module load; the latter
+ * reports the serialized body size to exercise the service's byte contract.
  *
  * License: Public Domain (The Unlicense)
  */
@@ -31,6 +29,7 @@ vi.mock('../../../src/services/api-client', async () => {
     ...actual,
     api: {
       request: vi.fn(),
+      requestJson: vi.fn(),
     },
   };
 });
@@ -38,16 +37,16 @@ vi.mock('../../../src/services/api-client', async () => {
 import { api, ApiError } from '../../../src/services/api-client';
 import {
   LibraryService,
-  IMPORT_CHUNK_SIZE,
   type ListGamesQuery,
-  type ImportProgress,
 } from '../../../src/services/library-service';
+import { LIBRARY_IMPORT_BUDGET } from '../../../src/services/library-import-budget';
 import type {
   LibraryFilter,
-  LibraryImportInput,
+  LibraryImportSource,
 } from '../../../src/types';
 
 const mockRequest = vi.mocked(api.request);
+const mockRequestJson = vi.mocked(api.requestJson);
 
 const EMPTY_FILTER: LibraryFilter = {
   playerWhiteLike: null,
@@ -69,6 +68,7 @@ const BASE_QUERY: ListGamesQuery = {
 
 beforeEach(() => {
   mockRequest.mockReset();
+  mockRequestJson.mockReset();
 });
 
 // ─── listGames: URL composition + projection ────────────────────────────────
@@ -220,154 +220,182 @@ describe('LibraryService.listPlayers', () => {
   });
 });
 
-// ─── importGames: chunking + progress + outcome projection ──────────────────
+// ─── importGames: bounded lazy source batches + outcome reduction ───────────
+
+function makeImportSource(
+  fileName: string,
+  content: string,
+  sourcePath: string | null = null,
+): LibraryImportSource {
+  const file = new File([], fileName);
+  Object.defineProperty(file, 'size', {
+    value: new TextEncoder().encode(content).byteLength,
+    configurable: true,
+  });
+  Object.defineProperty(file, 'text', {
+    value: async () => content,
+    configurable: true,
+  });
+  if (sourcePath !== null) {
+    Object.defineProperty(file, 'webkitRelativePath', {
+      value: sourcePath,
+      configurable: true,
+    });
+  }
+  return { file };
+}
+
+function createdWire(index: number) {
+  return {
+    status: 'created',
+    game_id: index,
+    client_game_id: '11111111-2222-3333-4444-555555555555',
+    display_ordinal: index,
+  };
+}
 
 describe('LibraryService.importGames', () => {
-  it('returns empty list without hitting the network on empty input', async () => {
+  it('returns an empty summary without hitting the network on empty input', async () => {
     const svc = new LibraryService();
     const result = await svc.importGames([]);
-    expect(result).toEqual([]);
-    expect(mockRequest).not.toHaveBeenCalled();
+
+    expect(result.totalFiles).toBe(0);
+    expect(result.counts).toEqual({ created: 0, deduplicated: 0, errored: 0 });
+    expect(result.errorSamples).toEqual([]);
+    expect(mockRequestJson).not.toHaveBeenCalled();
   });
 
-  it('issues one request for inputs at or below chunk size', async () => {
-    mockRequest.mockResolvedValueOnce({
-      outcomes: [{
-        status: 'created',
-        game_id: 1,
-        client_game_id: '11111111-2222-3333-4444-555555555555',
-      }],
-    });
+  it('sends one source batch through requestJson and projects the outcome', async () => {
+    mockRequestJson.mockResolvedValueOnce({
+      outcomes: [createdWire(7)],
+    } as never);
     const svc = new LibraryService();
-    const inputs: LibraryImportInput[] = [
-      { rawContent: 'sgf', sourcePath: null },
-    ];
-    const result = await svc.importGames(inputs);
-    expect(mockRequest).toHaveBeenCalledTimes(1);
-    expect(result).toHaveLength(1);
-    expect(result[0].status).toBe('created');
+    const result = await svc.importGames([
+      makeImportSource('one.sgf', '(;FF[4])'),
+    ]);
+
+    expect(mockRequestJson).toHaveBeenCalledTimes(1);
+    const [method, url, body, maxBytes] = mockRequestJson.mock.calls[0];
+    expect(method).toBe('POST');
+    expect(url).toBe('/library/games/import');
+    expect(maxBytes).toBeGreaterThan(0);
+    expect(body).toEqual({
+      games: [{ raw_content: '(;FF[4])', source_path: null }],
+    });
+    expect(result.counts).toEqual({ created: 1, deduplicated: 0, errored: 0 });
+    expect(result.filesCompleted).toBe(1);
   });
 
-  it('chunks inputs above IMPORT_CHUNK_SIZE into multiple requests', async () => {
-    // Build IMPORT_CHUNK_SIZE + 1 inputs → 2 chunks.
-    const inputs: LibraryImportInput[] = Array.from(
-      { length: IMPORT_CHUNK_SIZE + 1 },
-      (_, i) => ({ rawContent: `sgf-${i}`, sourcePath: null }),
+  it('limits each request by the backend item-count ceiling without prebuilding chunk arrays', async () => {
+    mockRequestJson.mockImplementation(async (_method, _url, body, _maximum, onBytes) => {
+      const request = body as { games: Array<{ raw_content: string; source_path: string | null }> };
+      const byteLength = new TextEncoder().encode(JSON.stringify(request)).byteLength;
+      onBytes?.(byteLength);
+      return {
+        outcomes: request.games.map((_, index) => createdWire(index + 1)),
+      } as never;
+    });
+    const sources = Array.from({ length: LIBRARY_IMPORT_BUDGET.maxFilesPerBatch + 1 }, (_, index) =>
+      makeImportSource('f-' + index + '.sgf', 'x'),
     );
-    mockRequest.mockResolvedValue({
-      outcomes: [{
-        status: 'created',
-        game_id: 1,
-        client_game_id: '11111111-2222-3333-4444-555555555555',
-      }],
-    });
 
-    const svc = new LibraryService();
-    await svc.importGames(inputs);
-    expect(mockRequest).toHaveBeenCalledTimes(2);
+    const result = await new LibraryService().importGames(sources);
+
+    expect(mockRequestJson).toHaveBeenCalledTimes(2);
+    const firstBody = mockRequestJson.mock.calls[0][2] as { games: unknown[] };
+    const secondBody = mockRequestJson.mock.calls[1][2] as { games: unknown[] };
+    expect(firstBody.games).toHaveLength(LIBRARY_IMPORT_BUDGET.maxFilesPerBatch);
+    expect(secondBody.games).toHaveLength(1);
+    expect(result.totalFiles).toBe(LIBRARY_IMPORT_BUDGET.maxFilesPerBatch + 1);
+    expect(result.counts.created).toBe(LIBRARY_IMPORT_BUDGET.maxFilesPerBatch + 1);
+    expect(result.metrics.peakRequestBodyBytes).toBeGreaterThan(0);
   });
 
-  it('fires onProgress once per chunk with chunkIndex and totalChunks', async () => {
-    const inputs: LibraryImportInput[] = Array.from(
-      { length: IMPORT_CHUNK_SIZE * 2 },
-      (_, i) => ({ rawContent: `sgf-${i}`, sourcePath: null }),
-    );
-    mockRequest.mockResolvedValue({
-      outcomes: [{ status: 'errored', error: 'x' }],
+  it('publishes reading and uploading progress with bounded counts', async () => {
+    mockRequestJson.mockImplementationOnce(async (_method, _url, body, _maximum, onBytes) => {
+      onBytes?.(new TextEncoder().encode(JSON.stringify(body)).byteLength);
+      return { outcomes: [createdWire(1)] } as never;
     });
+    const events: Array<{ stage: string; filesRead: number; filesCompleted: number }> = [];
 
-    const svc = new LibraryService();
-    const progressEvents: ImportProgress[] = [];
-    await svc.importGames(inputs, p => progressEvents.push(p));
+    const result = await new LibraryService().importGames(
+      [makeImportSource('progress.sgf', 'x')],
+      event => events.push({
+        stage: event.stage,
+        filesRead: event.filesRead,
+        filesCompleted: event.filesCompleted,
+      }),
+    );
 
-    expect(progressEvents).toHaveLength(2);
-    expect(progressEvents[0].chunkIndex).toBe(0);
-    expect(progressEvents[0].totalChunks).toBe(2);
-    expect(progressEvents[1].chunkIndex).toBe(1);
-    expect(progressEvents[1].totalChunks).toBe(2);
+    expect(events.map(event => event.stage)).toEqual([
+      'reading', 'reading', 'uploading', 'uploading',
+    ]);
+    expect(events[0].filesRead).toBe(1);
+    expect(events[0].filesCompleted).toBe(0);
+    expect(events[1].filesRead).toBe(1);
+    expect(events[1].filesCompleted).toBe(0);
+    expect(events[2].filesCompleted).toBe(0);
+    expect(events[3].filesCompleted).toBe(1);
+    expect(result.metrics.requestCount).toBe(1);
   });
 
   it('forwards source_path on the wire when provided', async () => {
-    mockRequest.mockResolvedValueOnce({ outcomes: [] });
-    const svc = new LibraryService();
-    await svc.importGames([
-      { rawContent: 'sgf-A', sourcePath: 'sgf_db/1996/x.sgf' },
-      { rawContent: 'sgf-B', sourcePath: null },
+    mockRequestJson.mockResolvedValueOnce({
+      outcomes: [createdWire(1), createdWire(2)],
+    } as never);
+    await new LibraryService().importGames([
+      makeImportSource('x.sgf', 'sgf-A', 'sgf_db/1996/x.sgf'),
+      makeImportSource('y.sgf', 'sgf-B'),
     ]);
-    const body = mockRequest.mock.calls[0][2] as { games: Array<{ raw_content: string; source_path: string | null }> };
+    const body = mockRequestJson.mock.calls[0][2] as {
+      games: Array<{ raw_content: string; source_path: string | null }>;
+    };
     expect(body.games[0].source_path).toBe('sgf_db/1996/x.sgf');
     expect(body.games[1].source_path).toBeNull();
   });
 
-  it('projects all three outcome variants to discriminated domain types', async () => {
-    mockRequest.mockResolvedValueOnce({
+  it('reduces all three per-file outcome variants without retaining the outcome array', async () => {
+    mockRequestJson.mockResolvedValueOnce({
       outcomes: [
-        { status: 'created', game_id: 1, client_game_id: 'aaaaaaaa-1111-2222-3333-444444444444' },
-        { status: 'deduplicated', game_id: 2, client_game_id: null },
+        createdWire(1),
+        {
+          status: 'deduplicated',
+          game_id: 2,
+          client_game_id: '22222222-2222-3333-4444-555555555555',
+          display_ordinal: 2,
+        },
         { status: 'errored', error: 'malformed' },
       ],
-    });
-    const svc = new LibraryService();
-    const result = await svc.importGames([
-      { rawContent: 'a', sourcePath: null },
-      { rawContent: 'a', sourcePath: null },
-      { rawContent: 'bad', sourcePath: null },
+    } as never);
+    const result = await new LibraryService().importGames([
+      makeImportSource('a.sgf', 'a'),
+      makeImportSource('b.sgf', 'b'),
+      makeImportSource('c.sgf', 'c'),
     ]);
-    expect(result).toHaveLength(3);
-    expect(result[0].status).toBe('created');
-    expect(result[1].status).toBe('deduplicated');
-    if (result[1].status === 'deduplicated') {
-      expect(result[1].clientGameId).toBeNull();
-    }
-    expect(result[2].status).toBe('errored');
-    if (result[2].status === 'errored') {
-      expect(result[2].error).toBe('malformed');
-    }
+
+    expect(result.counts).toEqual({ created: 1, deduplicated: 1, errored: 1 });
+    expect(result.filesCompleted).toBe(3);
+    expect(result.errorSamples).toEqual([{ fileName: 'c.sgf', message: 'malformed' }]);
+    expect('outcomes' in result).toBe(false);
   });
 
-  it('preserves outcome order across chunks', async () => {
-    // Two chunks of 1 SGF each; outcomes carry their game_id so we
-    // can confirm order across the chunk boundary.
-    const inputs: LibraryImportInput[] = Array.from(
-      { length: IMPORT_CHUNK_SIZE + 1 },
-      (_, i) => ({ rawContent: `sgf-${i}`, sourcePath: null }),
+  it('retains the source order across sequential request batches', async () => {
+    const sources = Array.from({ length: LIBRARY_IMPORT_BUDGET.maxFilesPerBatch + 1 }, (_, index) =>
+      makeImportSource('f-' + index + '.sgf', 'x-' + index),
     );
-    let callCount = 0;
-    mockRequest.mockImplementation(async () => {
-      callCount++;
+    mockRequestJson.mockImplementation(async (_method, _url, body) => {
+      const request = body as { games: Array<{ raw_content: string }> };
       return {
-        outcomes: [{
-          status: 'created',
-          game_id: callCount,
-          client_game_id: '11111111-2222-3333-4444-555555555555',
-        }],
-      };
+        outcomes: request.games.map((_, index) => createdWire(index + 1)),
+      } as never;
     });
 
-    const svc = new LibraryService();
-    // First chunk has IMPORT_CHUNK_SIZE outcomes, second has 1.
-    mockRequest.mockReset();
-    mockRequest
-      .mockResolvedValueOnce({
-        outcomes: Array.from({ length: IMPORT_CHUNK_SIZE }, (_, i) => ({
-          status: 'created',
-          game_id: 100 + i,
-          client_game_id: '11111111-2222-3333-4444-555555555555',
-        })),
-      })
-      .mockResolvedValueOnce({
-        outcomes: [{
-          status: 'created',
-          game_id: 999,
-          client_game_id: '11111111-2222-3333-4444-555555555555',
-        }],
-      });
+    await new LibraryService().importGames(sources);
 
-    const result = await svc.importGames(inputs);
-    expect(result).toHaveLength(IMPORT_CHUNK_SIZE + 1);
-    if (result[0].status === 'created') expect(result[0].gameId).toBe(100);
-    if (result[IMPORT_CHUNK_SIZE].status === 'created') {
-      expect(result[IMPORT_CHUNK_SIZE].gameId).toBe(999);
-    }
+    const first = mockRequestJson.mock.calls[0][2] as { games: Array<{ raw_content: string }> };
+    const second = mockRequestJson.mock.calls[1][2] as { games: Array<{ raw_content: string }> };
+    expect(first.games[0].raw_content).toBe('x-0');
+    expect(first.games[first.games.length - 1].raw_content).toBe('x-' + (LIBRARY_IMPORT_BUDGET.maxFilesPerBatch - 1));
+    expect(second.games[0].raw_content).toBe('x-' + LIBRARY_IMPORT_BUDGET.maxFilesPerBatch);
   });
 });

@@ -22,6 +22,7 @@ import {
   type LayoutResult,
 } from '../../engine/tree';
 import type { TreeExpansionState } from './useTreeExpansion';
+import { measureSgfLoadPhase, type SgfLoadObserver } from '../../engine/sgf-load-observer';
 
 /**
  * A pure function from a (filtered) node graph to a LayoutResult.
@@ -53,34 +54,47 @@ const EMPTY_LAYOUT: LayoutResult = {
 
 /**
  * Returns a reactive `LayoutResult` that recomputes whenever the node graph
- * or expansion state changes.
+ * or expansion state changes. The observer lookup is deliberately a plain
+ * callback rather than a Ref: installing or removing benchmark instrumentation
+ * must not become a dependency that invalidates production layout computation.
  */
 export function useTreeLayout(
   nodesRef: Ref<Record<NodeId, GameNode>>,
   algorithm: TreeLayoutAlgorithm = gridTreeLayout,
   expansion?: TreeExpansionState,
+  observerLookup?: () => SgfLoadObserver | undefined,
 ): TreeLayoutState {
   const layout = shallowRef<LayoutResult>(markRaw({ ...EMPTY_LAYOUT }));
 
   watchEffect(() => {
     const nodes = nodesRef.value;
+    const observer = observerLookup?.();
 
     // Read the shallow visibility-map ref to register the dependency.
     // The composable mutates only affected parent sets, then triggerRef
     // publishes one invalidation per logical toggle/path-reveal operation.
     void expansion?.expandedBranches.value;
 
-    const rootId = Object.values(nodes).find(n => n.parent === null)?.id;
-    if (!rootId) {
+    const prepared = measureSgfLoadPhase(observer, 'visible-subtree-filter', () => {
+      const rootId = Object.values(nodes).find(n => n.parent === null)?.id;
+      if (!rootId) return null;
+      const nodesToLayout = expansion
+        ? filterToExpandedSubtree(nodes, expansion.isBranchRevealed, rootId)
+        : nodes;
+      return { rootId, nodesToLayout };
+    });
+    if (!prepared) {
       layout.value = markRaw({ ...EMPTY_LAYOUT });
       return;
     }
 
-    const nodesToLayout = expansion
-      ? filterToExpandedSubtree(nodes, expansion.isBranchRevealed, rootId)
-      : nodes;
-
-    layout.value = markRaw(algorithm(nodesToLayout, rootId));
+    layout.value = markRaw(
+      measureSgfLoadPhase(
+        observer,
+        'tree-layout',
+        () => algorithm(prepared.nodesToLayout, prepared.rootId),
+      ),
+    );
   });
 
   return { layout };

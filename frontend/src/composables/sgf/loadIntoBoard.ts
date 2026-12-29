@@ -25,10 +25,8 @@
  * License: Public Domain (The Unlicense)
  */
 
-// @ts-ignore — @sabaki/sgf has no published types
-import sgf from '@sabaki/sgf';
 import { store, updateBoardState, mutateBoard } from '../../store';
-import { loadSgf } from '../../engine/sgf-loader';
+import { parseAndLoadSgf } from '../../engine/sgf-load';
 import { navigateTo } from '../../engine/navigator';
 import { getActiveVariationPath } from '../../engine/util';
 import { clearSelection } from '../cards/mint-selection';
@@ -49,8 +47,7 @@ export function loadSgfIntoBoard(
   sgfContent: string,
   stamp?: (board: BoardState) => void,
 ): void {
-  const sabakiTrees = sgf.parse(sgfContent);
-  const parsedBoard = loadSgf(sabakiTrees);
+  const parsedBoard = parseAndLoadSgf(sgfContent).board;
   // `BoardState.id` is a mutable `BoardId`; both sides are branded
   // `BoardId`, so the re-id is assignment, not a cast.
   parsedBoard.id = targetBoardId;

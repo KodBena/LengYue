@@ -144,6 +144,7 @@ import { cacheNodeHash, hasCachedNodeHash } from '../../state/node-position-hash
 import { registerBoardCloseHandler } from '../../store/teardown-registry';
 import type { BoardId, BoardState, NodeId } from '../../types';
 import { i18n } from '../../i18n';
+import { getSgfLoadObserver } from '../sgf/sgfLoadObserverRegistry';
 
 const DEBOUNCE_MS = 150; // ledger assumption row 535
 
@@ -157,6 +158,7 @@ interface PerBoardFillState {
   pending: Set<NodeId>;
   timer: ReturnType<typeof setTimeout> | null;
   notifiedThisEpisode: boolean;
+  scheduledAt: number | null;
 }
 
 export interface NodePositionHashFillHandle {
@@ -181,7 +183,7 @@ const perBoard = new Map<BoardId, PerBoardFillState>();
 function stateFor(boardId: BoardId): PerBoardFillState {
   let s = perBoard.get(boardId);
   if (!s) {
-    s = { pending: new Set<NodeId>(), timer: null, notifiedThisEpisode: false };
+    s = { pending: new Set<NodeId>(), timer: null, notifiedThisEpisode: false, scheduledAt: null };
     perBoard.set(boardId, s);
   }
   return s;
@@ -197,8 +199,46 @@ function requestHashFill(nodeIds: readonly NodeId[], state: BoardState): void {
   }
   if (!scheduledAny) return;
 
+  if (getSgfLoadObserver(state.id) && s.scheduledAt === null) {
+    // Start at the first new request in this debounce window, so the
+    // benchmark's delayed-fill phase includes the debounce latency as well
+    // as the batch flush itself.
+    s.scheduledAt = performance.now();
+  }
   if (s.timer !== null) clearTimeout(s.timer);
-  s.timer = setTimeout(() => { void flush(state); }, DEBOUNCE_MS);
+  s.timer = setTimeout(() => {
+    const observer = getSgfLoadObserver(state.id);
+    const scheduledAt = s.scheduledAt;
+    s.scheduledAt = null;
+    // A measurement interval is a value only when both the observer and
+    // its debounce-window start exist. In ordinary production operation
+    // this stays null, so the hash-fill path does not sample the clock.
+    const measurement = observer && scheduledAt !== null
+      ? { observer, scheduledAt, flushStartedAt: performance.now() }
+      : null;
+    if (measurement) {
+      measurement.observer.record(
+        'node-position-hash-fill-debounce',
+        measurement.flushStartedAt - measurement.scheduledAt,
+      );
+    }
+    const pendingFlush = flush(state);
+    if (measurement) {
+      void pendingFlush.finally(() => {
+        const finishedAt = performance.now();
+        measurement.observer.record(
+          'node-position-hash-fill-flush',
+          finishedAt - measurement.flushStartedAt,
+        );
+        measurement.observer.record(
+          'delayed-node-position-hash-fill',
+          finishedAt - measurement.scheduledAt,
+        );
+      });
+    } else {
+      void pendingFlush;
+    }
+  }, DEBOUNCE_MS);
 }
 
 // Splits `ids` into consecutive chunks of at most `HASH_BATCH_MAX_ITEMS`

@@ -44,7 +44,7 @@ vi.mock('../../src/services/backend-service', async () => {
 import { useMinting } from '../../src/composables/review/useMinting';
 import { useKnownPositions } from '../../src/composables/cards/useKnownPositions';
 import { fakeBackendService, resetFakeBackendService } from '../fakes/backend-service';
-import { asNodeId } from '../../src/store/board-factory';
+import { nodeIdForTest } from '../helpers/node-id';
 import {
   recordKnownPosition,
   purgeKnownPositions,
@@ -157,7 +157,7 @@ describe('useMinting — commitMintBatch remembers minted cards (state-module re
         parent_ref: null,
         game_metadata: {},
       }],
-      nodeOrder: [asNodeId('n1')],
+      nodeOrder: [nodeIdForTest('n1')],
     };
 
     expect(lookupKnownPosition(NOVEL_HASH)).toBeUndefined();
@@ -183,7 +183,7 @@ describe('useMinting — commitMintBatch remembers minted cards (state-module re
         parent_ref: null,
         game_metadata: {},
       }],
-      nodeOrder: [asNodeId('n1')],
+      nodeOrder: [nodeIdForTest('n1')],
     });
 
     clearAllCardRecords();
@@ -208,7 +208,7 @@ describe('useMinting — commitMintBatch remembers minted cards (state-module re
         parent_ref: null,
         game_metadata: {},
       }],
-      nodeOrder: [asNodeId('n1')],
+      nodeOrder: [nodeIdForTest('n1')],
     };
     await commitMintBatch(items);
 

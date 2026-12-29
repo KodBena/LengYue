@@ -4,9 +4,8 @@
  * Drives the SGF library's import surface: file picker,
  * directory picker, drag-and-drop, recursive directory walk via
  * `webkitGetAsEntry`, default `.sgf` admission policy, `webkitRelativePath`
- * capture into `LibraryImportInput.sourcePath`, then chunked
- * upload via `libraryService.importGames` with progressive
- * status emission.
+ * capture on deferred File handles, then bounded upload via the shared
+ * `libraryService.importGames` pipeline with progressive status emission.
  *
  * Three entry points:
  *
@@ -31,14 +30,14 @@
  *
  * Phase state machine: `idle → reading → uploading → done`
  * (or `errored`). `reset()` returns to `idle`. The component
- * renders progress + a final summary off this state.
+ * renders progress + a bounded aggregate summary off this state.
  *
- * Exported pure helpers (`isSgfFile`, `filesToInputs`,
- * `collectDroppedFiles`, `openNativeFilePicker`): the file-gathering
- * and parse-to-`LibraryImportInput` logic below touches no store and
- * no backend, so `useWizardImportStaging.ts` (the setup wizard's
- * pure-staging core, commission rows 1404/1407/1464/1468) reuses it
- * verbatim rather than forking a second parser — this file's own
+ * Exported helpers (`isSgfFile`, `filesToSources`,
+ * `collectDroppedFiles`, `openNativeFilePicker`) give both import
+ * surfaces one file-admission and source-handle construction path.
+ * `filesToSources` stores File handles and metadata only; it does not
+ * read content. The wizard stages these same handles until Finish —
+ * this file's own
  * EFFECTFUL `importFiles`/pickers/`dropItems` path (and the Library
  * tab's import UI that drives it) retains SGF defaults while accepting
  * a caller-supplied filename predicate for a different content domain.
@@ -49,13 +48,13 @@
 import { errorToMessage } from '../../lib/error-message';
 import { reactive, ref, shallowReadonly } from 'vue';
 import type { Ref } from 'vue';
-import {
-  IMPORT_CHUNK_SIZE,
-  libraryService,
-} from '../../services/library-service';
+import { libraryService } from '../../services/library-service';
 import type {
-  LibraryImportInput,
-  LibraryImportOutcome,
+  LibraryImportCounts,
+  LibraryImportErrorSample,
+  LibraryImportProgress,
+  LibraryImportSource,
+  LibraryImportSummary,
 } from '../../types';
 
 export type ImportPhase = 'idle' | 'reading' | 'uploading' | 'done' | 'errored';
@@ -63,25 +62,29 @@ export type ImportPhase = 'idle' | 'reading' | 'uploading' | 'done' | 'errored';
 /** File-admission policy shared by all library-import ingress paths. */
 export type LibraryImportFileFilter = (fileName: string) => boolean;
 
-export interface ImportCounts {
-  created: number;
-  deduplicated: number;
-  errored: number;
-}
+// UI progress is a reactive state container; derive its mutable projection
+// from the immutable result DTO rather than weakening the shared contract.
+export type ImportCounts = {
+  -readonly [Property in keyof LibraryImportCounts]: LibraryImportCounts[Property];
+};
 
 export interface ImportProgressState {
   filesRead: number;
   filesTotal: number;
-  chunksUploaded: number;
-  chunksTotal: number;
+  filesCompleted: number;
+  requestsStarted: number;
   counts: ImportCounts;
+  errorSamples: LibraryImportErrorSample[];
+  omittedErrorSamples: number;
 }
 
 export interface LibraryImport {
   readonly phase: Readonly<Ref<ImportPhase>>;
   readonly progress: Readonly<ImportProgressState>;
-  readonly lastOutcomes: Readonly<Ref<readonly LibraryImportOutcome[]>>;
+  readonly lastSummary: Readonly<Ref<LibraryImportSummary | null>>;
   readonly errorMessage: Readonly<Ref<string | null>>;
+  /** Notice that a second submission was refused while an import was active. */
+  readonly busyNotice: Readonly<Ref<string | null>>;
 
   /** OS picker for individual SGF files. Multi-select; no source path captured. */
   pickFiles: () => void;
@@ -114,34 +117,11 @@ export function isSgfFile(name: string): boolean {
   return name.toLowerCase().endsWith('.sgf');
 }
 
-// Read every File concurrently; the browser's file system layer
-// handles IOPS scheduling. For directories yielded by the
-// picker, `file.webkitRelativePath` is "<root>/sub/.../name.sgf";
-// for plain file-pickers, it's the empty string — we map to
-// null so the wire shape stays clean.
-export async function filesToInputs(
-  files: readonly File[],
-  onProgress: (filesRead: number) => void,
-): Promise<LibraryImportInput[]> {
-  const inputs: LibraryImportInput[] = new Array(files.length);
-  let done = 0;
-  await Promise.all(files.map(async (f, i) => {
-    const raw = await f.text();
-    // `webkitRelativePath` is `''` for plain file-picker selections
-    // (browser default) or `undefined` when the File was constructed
-    // synthetically without defineProperty (jsdom, tests). Either
-    // way, no captured path — emit `null` so the wire shape stays
-    // clean. The truthy branch handles browser-set non-empty paths
-    // and our defineProperty-synthesised drop-walk paths.
-    const rel = f.webkitRelativePath;
-    inputs[i] = {
-      rawContent: raw,
-      sourcePath: rel ? rel : null,
-    };
-    done++;
-    onProgress(done);
-  }));
-  return inputs;
+// Capture only the native File handle and its immutable metadata. Content
+// is materialized by the shared pipeline after the source has been admitted
+// into a count- and byte-bounded batch.
+export function filesToSources(files: readonly File[]): LibraryImportSource[] {
+  return files.map(file => ({ file }));
 }
 
 // FileSystemEntry types aren't standardised in lib.dom but
@@ -200,7 +180,7 @@ async function walkEntry(
     // Synthesise webkitRelativePath via Object.defineProperty —
     // the File constructor doesn't accept it directly. Drop
     // events expose entries without populating this field; we
-    // fill it so the downstream `filesToInputs` path treats
+    // fill it so the downstream `filesToSources` path treats
     // dropped directories identically to picked directories.
     Object.defineProperty(f, 'webkitRelativePath', {
       value: pathFromEntry(entry),
@@ -280,9 +260,11 @@ export function openNativeFilePicker(
 const INITIAL_PROGRESS: ImportProgressState = {
   filesRead: 0,
   filesTotal: 0,
-  chunksUploaded: 0,
-  chunksTotal: 0,
+  filesCompleted: 0,
+  requestsStarted: 0,
   counts: { created: 0, deduplicated: 0, errored: 0 },
+  errorSamples: [],
+  omittedErrorSamples: 0,
 };
 
 export function useLibraryImport(
@@ -290,56 +272,98 @@ export function useLibraryImport(
   extensionFilter: LibraryImportFileFilter = isSgfFile,
 ): LibraryImport {
   const phase = ref<ImportPhase>('idle');
-  const progress = reactive<ImportProgressState>({ ...INITIAL_PROGRESS, counts: { ...INITIAL_PROGRESS.counts } });
-  const lastOutcomes = ref<readonly LibraryImportOutcome[]>([]);
+  const progress = reactive<ImportProgressState>({
+    ...INITIAL_PROGRESS,
+    counts: { ...INITIAL_PROGRESS.counts },
+    errorSamples: [...INITIAL_PROGRESS.errorSamples],
+  });
+  const lastSummary = ref<LibraryImportSummary | null>(null);
   const errorMessage = ref<string | null>(null);
+  const busyNotice = ref<string | null>(null);
+  // Operational lock is independent of the UI phase projection. reset() must
+  // not be able to clear the visible phase and admit a second import while the
+  // first operation is still awaiting a reader or transport.
+  let importInFlight = false;
+
+  function refuseConcurrentSubmission(): boolean {
+    if (!importInFlight) return false;
+    busyNotice.value = 'An import is already in progress. This additional selection was not started.';
+    return true;
+  }
 
   function reset(): void {
+    if (importInFlight) {
+      busyNotice.value = 'The active import cannot be reset until its operation settles.';
+      return;
+    }
     phase.value = 'idle';
     progress.filesRead = 0;
     progress.filesTotal = 0;
-    progress.chunksUploaded = 0;
-    progress.chunksTotal = 0;
+    progress.filesCompleted = 0;
+    progress.requestsStarted = 0;
     progress.counts.created = 0;
     progress.counts.deduplicated = 0;
     progress.counts.errored = 0;
-    lastOutcomes.value = [];
+    progress.errorSamples.splice(0);
+    progress.omittedErrorSamples = 0;
+    lastSummary.value = null;
     errorMessage.value = null;
+    busyNotice.value = null;
   }
 
-  async function importAcceptedFiles(files: readonly File[]): Promise<void> {
+  async function importAcceptedSources(sources: readonly LibraryImportSource[]): Promise<void> {
+    if (refuseConcurrentSubmission()) return;
     reset();
-    if (files.length === 0) return;
+    if (sources.length === 0) return;
+    importInFlight = true;
+    let refreshAttempted = false;
     try {
       phase.value = 'reading';
-      progress.filesTotal = files.length;
-      const inputs = await filesToInputs(files, n => { progress.filesRead = n; });
-
-      phase.value = 'uploading';
-      progress.chunksTotal = Math.ceil(inputs.length / IMPORT_CHUNK_SIZE);
-
-      const outcomes = await libraryService.importGames(inputs, ev => {
-        progress.chunksUploaded = ev.chunkIndex + 1;
-        for (const o of ev.chunkOutcomes) {
-          if (o.status === 'created') progress.counts.created++;
-          else if (o.status === 'deduplicated') progress.counts.deduplicated++;
-          else progress.counts.errored++;
-        }
+      progress.filesTotal = sources.length;
+      const summary = await libraryService.importGames(sources, (event: LibraryImportProgress) => {
+        phase.value = event.stage;
+        progress.filesRead = event.filesRead;
+        progress.filesTotal = event.totalFiles;
+        progress.filesCompleted = event.filesCompleted;
+        progress.requestsStarted = event.requestCount;
+        progress.counts.created = event.counts.created;
+        progress.counts.deduplicated = event.counts.deduplicated;
+        progress.counts.errored = event.counts.errored;
+        progress.errorSamples.splice(0, progress.errorSamples.length, ...event.errorSamples);
+        progress.omittedErrorSamples = event.omittedErrorSamples;
       });
-      lastOutcomes.value = outcomes;
+      lastSummary.value = summary;
       phase.value = 'done';
+      refreshAttempted = true;
       onImportComplete?.();
     } catch (err) {
       phase.value = 'errored';
       errorMessage.value = errorToMessage(err);
+      // A later batch may fail after earlier batches have committed. Refresh
+      // the Library once when any earlier creation is confirmed; never retry
+      // the ambiguous failed request or discard the visible partial counts.
+      if (!refreshAttempted && progress.counts.created > 0) {
+        refreshAttempted = true;
+        try {
+          onImportComplete?.();
+        } catch (refreshError) {
+          errorMessage.value += ' Library refresh also failed: ' + errorToMessage(refreshError);
+        }
+      }
+    } finally {
+      importInFlight = false;
+      busyNotice.value = null;
     }
   }
 
   async function importFiles(rawFiles: readonly File[]): Promise<void> {
-    await importAcceptedFiles(rawFiles.filter(file => extensionFilter(file.name)));
+    if (refuseConcurrentSubmission()) return;
+    const acceptedFiles = rawFiles.filter(file => extensionFilter(file.name));
+    await importAcceptedSources(filesToSources(acceptedFiles));
   }
 
   function pickFiles(): void {
+    if (refuseConcurrentSubmission()) return;
     openNativeFilePicker(
       { directory: false, accept: extensionFilter === isSgfFile ? '.sgf' : false },
       files => { void importFiles(files); },
@@ -347,19 +371,22 @@ export function useLibraryImport(
   }
 
   function pickDirectory(): void {
+    if (refuseConcurrentSubmission()) return;
     openNativeFilePicker({ directory: true }, files => { void importFiles(files); });
   }
 
   async function dropItems(items: DataTransferItemList): Promise<void> {
+    if (refuseConcurrentSubmission()) return;
     const acceptedFiles = await collectDroppedFiles(items, extensionFilter);
-    await importAcceptedFiles(acceptedFiles);
+    await importAcceptedSources(filesToSources(acceptedFiles));
   }
 
   return {
     phase: shallowReadonly(phase),
     progress,
-    lastOutcomes: shallowReadonly(lastOutcomes),
+    lastSummary: shallowReadonly(lastSummary),
     errorMessage: shallowReadonly(errorMessage),
+    busyNotice: shallowReadonly(busyNotice),
     pickFiles,
     pickDirectory,
     dropItems,

@@ -16,7 +16,8 @@ import {
   filterUncardedSelection,
   type UncardedNodeId,
 } from '../../../src/composables/cards/batch-mint-core';
-import { createInitialBoard, asNodeId } from '../../../src/store/board-factory';
+import { createInitialBoard } from '../../../src/store/board-factory';
+import { nodeIdForTest } from '../../helpers/node-id';
 import type { BoardState, ContentHash, GameNode, NodeId } from '../../../src/types';
 
 /**
@@ -53,11 +54,11 @@ function buildTree(): { board: BoardState; ids: Record<'root' | 'a' | 'b' | 'c' 
   const root = board.rootNodeId;
   const ids = {
     root,
-    a: asNodeId('a'),
-    b: asNodeId('b'),
-    c: asNodeId('c'),
-    d: asNodeId('d'),
-    e: asNodeId('e'),
+    a: nodeIdForTest('a'),
+    b: nodeIdForTest('b'),
+    c: nodeIdForTest('c'),
+    d: nodeIdForTest('d'),
+    e: nodeIdForTest('e'),
   };
 
   function mk(id: NodeId, parent: NodeId | null): GameNode {

@@ -20,7 +20,8 @@ import { mount, type VueWrapper } from '@vue/test-utils';
 import { nextTick } from 'vue';
 
 import { addBoard, resetWorkspace, store } from '../../src/store';
-import { createInitialBoard, asNodeId } from '../../src/store/board-factory';
+import { createInitialBoard } from '../../src/store/board-factory';
+import { nodeIdForTest } from '../helpers/node-id';
 import { i18n } from '../../src/i18n';
 import { addToSelection, getSelectedNodeIds, removeFromSelectionOne, removeSelectionSlot } from '../../src/composables/cards/mint-selection';
 import type { BoardState, GameNode, BoardId } from '../../src/types';
@@ -30,7 +31,7 @@ import { installRenderEnvStubs, removeRenderEnvStubs } from './render-count/jsdo
 /** A board with one child node under root — enough for a second `node-circle` to click. */
 function boardWithChildMove(): BoardState {
   const board = createInitialBoard();
-  const childId = asNodeId('child-1');
+  const childId = nodeIdForTest('child-1');
   const childNode: GameNode = {
     id: childId,
     parent: board.rootNodeId,
@@ -143,7 +144,7 @@ describe('TreeWidget — ctrl+click batch-mint selection (ledger rows 926/957/10
     // was given, not a later replacement of `getSelectedNodeIds`'s
     // return reference (which only happens once, on the board's FIRST
     // ever selection write).
-    const sentinelNodeId = asNodeId('sentinel-force-create');
+    const sentinelNodeId = nodeIdForTest('sentinel-force-create');
     addToSelection(boardId, sentinelNodeId);
     removeFromSelectionOne(boardId, sentinelNodeId);
     wrapper = mount(TreeWidget, {

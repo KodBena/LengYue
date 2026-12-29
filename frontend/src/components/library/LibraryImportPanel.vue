@@ -56,7 +56,7 @@ function onDragOver(ev: DragEvent): void {
     </div>
 
     <div v-else-if="imp.phase.value === 'uploading'" class="import-progress">
-      <p>Uploading chunk {{ imp.progress.chunksUploaded }} / {{ imp.progress.chunksTotal }}</p>
+      <p>Uploading batch {{ imp.progress.requestsStarted }} · {{ imp.progress.filesCompleted }} / {{ imp.progress.filesTotal }} files confirmed</p>
       <p class="import-counts">
         <span class="ok">{{ imp.progress.counts.created }} new</span>
         ·
@@ -78,8 +78,23 @@ function onDragOver(ev: DragEvent): void {
 
     <div v-else-if="imp.phase.value === 'errored'" class="import-error">
       <p class="err">Import failed: {{ imp.errorMessage.value }}</p>
+      <p v-if="imp.progress.counts.created > 0">
+        {{ imp.progress.counts.created }} new game(s) were confirmed before the failure.
+      </p>
       <button class="import-btn" @click="imp.reset">Dismiss</button>
     </div>
+
+    <p v-if="imp.busyNotice.value" class="import-notice" role="status">
+      {{ imp.busyNotice.value }}
+    </p>
+    <ul v-if="imp.progress.errorSamples.length > 0" class="import-error-samples" aria-label="Import file errors">
+      <li v-for="(sample, index) in imp.progress.errorSamples" :key="index">
+        <strong>{{ sample.fileName }}:</strong> {{ sample.message }}
+      </li>
+    </ul>
+    <p v-if="imp.progress.omittedErrorSamples > 0" class="import-error-omitted">
+      {{ imp.progress.omittedErrorSamples }} additional file error(s) omitted.
+    </p>
   </div>
 </template>
 
@@ -137,4 +152,6 @@ function onDragOver(ev: DragEvent): void {
    text is --text-0, not an accent-family fallback. */
 .err { color: var(--text-0); }
 .muted { color: var(--text-0); }
+.import-notice, .import-error-omitted { color: var(--text-0); font-size: var(--text-tiny); margin: 0; }
+.import-error-samples { margin: 0; padding-inline-start: 1.25rem; color: var(--text-0); font-size: var(--text-tiny); display: flex; flex-direction: column; gap: 2px; }
 </style>

@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vue-tsc -b && vite build",
+    "build": "vue-tsc -b && tsc --noEmit -p tsconfig.node-native.json && vite build",
     "preview": "vite preview",
     "test": "vitest",
     "test:run": "vitest run",
@@ -13,6 +13,7 @@
     "lint": "eslint .",
     "gen:api": "openapi-typescript ${GENAPI_BASE_URL:-http://127.0.0.1:8764}/openapi.json -o src/types/backend.ts",
     "perf:capture": "node scripts/perf-capture.mjs",
+    "perf:capture:firefox": "node scripts/perf-capture-firefox.mjs",
     "perf:trace": "node scripts/perf-trace-parse.mjs",
     "perf:heap": "node scripts/perf-heap.mjs",
     "contract:workspace-document:generate": "node scripts/generate-workspace-document-contract.mjs",
@@ -25,7 +26,18 @@
     "style-tokens-audit": "node scripts/style-tokens-audit.mjs --check",
     "tauri": "tauri",
     "tauri:dev": "tauri dev",
-    "tauri:build": "tauri build"
+    "tauri:build": "tauri build",
+    "perf:sgf-load": "node scripts/sgf-load-benchmark.mjs",
+    "perf:sgf-load:browser": "node scripts/sgf-load-browser.mjs",
+    "perf:sgf-load:fixtures": "node scripts/generate-sgf-load-fixtures.mjs",
+    "perf:sgf-import": "node scripts/run-sgf-import-memory-benchmark.ts",
+    "perf:sgf-import:browser": "node scripts/sgf-load-browser.mjs --import-files 20000 --out .benchmarks/sgf-import/browser.json",
+    "perf:issue-734:capture": "node tools/issue-734-attribution/capture.mjs",
+    "perf:issue-734:v8-clock-diagnostic": "node tools/issue-734-attribution/v8-clock-diagnostic.ts",
+    "perf:issue-734:analyze": "node tools/issue-734-attribution/analyze.mjs",
+    "perf:issue-734:source-map-audit": "node tools/issue-734-attribution/inspect-v8-source-maps.mjs",
+    "perf:issue-745:analyze": "node scripts/perf-issue-745-firefox-analyze.mjs",
+    "perf:issue-746:node-id": "node scripts/perf-issue-746-node-id.mjs"
   },
   "dependencies": {
     "@codemirror/lang-python": "^6.2.1",
@@ -43,6 +55,7 @@
   "devDependencies": {
     "@tauri-apps/cli": "^2.13.0",
     "@types/node": "^26.6.12",
+    "@jridgewell/trace-mapping": "^0.3.31",
     "@typescript-eslint/eslint-plugin": "^8.76.0",
     "@typescript-eslint/parser": "^8.74.0",
     "@vitejs/plugin-vue": "^6.1.1",

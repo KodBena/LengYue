@@ -14,7 +14,8 @@ import { mount, type VueWrapper } from '@vue/test-utils';
 import { defineComponent, h, nextTick, ref } from 'vue';
 import MoveSuggestions from '../../src/components/board/MoveSuggestions.vue';
 import { i18n } from '../../src/i18n';
-import { asNodeId, createInitialBoard } from '../../src/store/board-factory';
+import { createInitialBoard } from '../../src/store/board-factory';
+import { nodeIdForTest } from '../helpers/node-id';
 import { addBoard, resetWorkspace } from '../../src/store';
 import { deriveBoardAnalysisViewContext } from '../../src/state/analysis-config';
 import { ledger } from '../../src/state/analysis-ledger';
@@ -157,7 +158,7 @@ describe('MoveSuggestions PV hover lifecycle', () => {
 
     // A different node is a different target domain even when the board and
     // analysis context are otherwise unchanged.
-    await wrapper.setProps({ currentNodeId: asNodeId('other-node') });
+    await wrapper.setProps({ currentNodeId: nodeIdForTest('other-node') });
     await nextTick();
     expect(wrapper.findAll('.pv-stone-group')).toHaveLength(0);
 

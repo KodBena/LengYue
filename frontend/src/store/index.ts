@@ -137,6 +137,25 @@ export function touchSession(): void {
  */
 export const boardsSetVersion = ref(0);
 
+// Benchmark fixture boards are visible to the live SPA but are excluded from
+// persistence. Their ownership is explicit and released by closeBoard.
+const ephemeralBoardIds = new Set<BoardId>();
+
+interface ActiveBoardLease {
+  readonly boardId: BoardId;
+  readonly owner: symbol;
+  /** Unique deferred targets, ordered oldest to newest selection intent. */
+  pendingBoardIds: BoardId[];
+}
+
+let activeBoardLease: ActiveBoardLease | null = null;
+
+function recordDeferredBoardSelection(lease: ActiveBoardLease, boardId: BoardId): void {
+  const previousIndex = lease.pendingBoardIds.indexOf(boardId);
+  if (previousIndex !== -1) lease.pendingBoardIds.splice(previousIndex, 1);
+  lease.pendingBoardIds.push(boardId);
+}
+
 export const store = reactive<GlobalStore>({
   activeBoardIndex: 0,
   boards: [createInitialBoard()],
@@ -501,9 +520,65 @@ export function setCardTreeManualExpand(boardId: BoardId, keys: readonly CardTre
 
 export function addBoard(boardState: BoardState): void {
   store.boards.push(boardState);
-  store.activeBoardIndex = store.boards.length - 1;
+  if (activeBoardLease === null) {
+    store.activeBoardIndex = store.boards.length - 1;
+  } else {
+    // Defer automatic activation while a benchmark owns the active board.
+    // Later selection intents may supersede this new board.
+    recordDeferredBoardSelection(activeBoardLease, boardState.id);
+  }
   boardsVersion.value++;
   boardsSetVersion.value++;
+}
+
+/** Publish a board for an in-SPA benchmark without making it durable. */
+export function addEphemeralBoard(boardState: BoardState): void {
+  if (store.boards.some(board => board.id === boardState.id)) {
+    throw new Error('Cannot add an ephemeral board whose BoardId is already present.');
+  }
+  ephemeralBoardIds.add(boardState.id);
+  try {
+    addBoard(boardState);
+  } catch (error) {
+    ephemeralBoardIds.delete(boardState.id);
+    throw error;
+  }
+}
+
+/**
+ * Keep the named board active while a measured workload uses the production
+ * keybinding registry. User board-selection requests are deferred, not lost.
+ */
+export function acquireActiveBoardLease(boardId: BoardId): () => void {
+  if (activeBoardLease !== null) {
+    throw new Error('An active-board benchmark lease is already held.');
+  }
+  const index = store.boards.findIndex(board => board.id === boardId);
+  if (index < 0) {
+    throw new Error('Cannot lease an active board that is not in the workspace.');
+  }
+  const lease: ActiveBoardLease = {
+    boardId,
+    owner: Symbol('active-board-lease'),
+    pendingBoardIds: [],
+  };
+  activeBoardLease = lease;
+  store.activeBoardIndex = index;
+  let released = false;
+  return () => {
+    if (released) return;
+    released = true;
+    if (activeBoardLease?.owner !== lease.owner) return;
+    const pendingBoardIds = [...lease.pendingBoardIds].reverse();
+    activeBoardLease = null;
+    for (const pendingBoardId of pendingBoardIds) {
+      const pendingIndex = store.boards.findIndex(board => board.id === pendingBoardId);
+      if (pendingIndex !== -1) {
+        store.activeBoardIndex = pendingIndex;
+        break;
+      }
+    }
+  };
 }
 
 export function createBoard(): void {
@@ -511,9 +586,13 @@ export function createBoard(): void {
 }
 
 export function setActiveBoard(index: number): void {
-  if (index >= 0 && index < store.boards.length) {
-    store.activeBoardIndex = index;
+  const target = store.boards[index];
+  if (!target) return;
+  if (activeBoardLease !== null) {
+    recordDeferredBoardSelection(activeBoardLease, target.id);
+    return;
   }
+  store.activeBoardIndex = index;
 }
 
 /**
@@ -568,9 +647,19 @@ export function boardScopedStoreCellLabels(): readonly string[] {
   return BOARD_SCOPED_STORE_CELLS.map(c => c.label);
 }
 
+/** Result of attempting to close one workspace board. */
+export type BoardCloseResult =
+  | { readonly kind: 'closed'; readonly boardId: BoardId }
+  | { readonly kind: 'not-found'; readonly boardId: BoardId }
+  | { readonly kind: 'lease-protected'; readonly boardId: BoardId };
+
 /**
  * Safely removes a board, shifting the active index.
  * If the last board is closed, spawns a fresh blank board.
+ *
+ * Returns `closed` after teardown, `not-found` when the BoardId is absent,
+ * or `lease-protected` when an active benchmark owns that board. Non-closed
+ * outcomes do not run teardown or mutate the workspace.
  *
  * Releases the closing board's external resources and per-board
  * workspace dictionaries before mutating the surviving boards.
@@ -693,7 +782,22 @@ export function boardScopedStoreCellLabels(): readonly string[] {
  * those tags the descriptive slug, not the bare number, is the
  * stable handle (the frozen plan is never edited).
  */
-export function closeBoard(boardId: BoardId): void {
+export function closeBoard(boardId: BoardId): BoardCloseResult {
+  const board = store.boards.find(b => b.id === boardId);
+  if (board === undefined) return { kind: 'not-found', boardId };
+
+  // The benchmark owns its fixture until its lease is released. Return the
+  // refusal explicitly so a user-facing caller cannot mistake it for a close.
+  if (activeBoardLease?.boardId === boardId) {
+    return { kind: 'lease-protected', boardId };
+  }
+  if (activeBoardLease !== null) {
+    // Remove this target from the deferred intent history, but retain earlier
+    // still-live selections as fallbacks for lease release.
+    activeBoardLease.pendingBoardIds =
+      activeBoardLease.pendingBoardIds.filter(pendingId => pendingId !== boardId);
+  }
+
   // Snapshot the closing board's node ids BEFORE any cleanup (and
   // necessarily before the splice below): the ledger and the
   // stability-trajectory store no longer reach up into the store to
@@ -701,13 +805,25 @@ export function closeBoard(boardId: BoardId): void {
   // `stability-trajectory-store → store` were import cycles), so the
   // caller hands them the nodes directly. The board must still be
   // present in `store.boards` for the lookup to resolve — Class-B
-  // before-splice invariant; a closed/missing board yields an empty
-  // array, a no-op purge.
-  const board = store.boards.find(b => b.id === boardId);
+  // before-splice invariant. The typed not-found result above ensures a
+  // missing board never enters the teardown path.
+  // A transient benchmark board must not become the workspace's only
+  // remaining board if the user closes the last durable tab during a run.
+  // Seed the ordinary blank-board fallback before removing that durable tab;
+  // addBoard defers selecting it while the benchmark lease is held.
+  if (
+    ephemeralBoardIds.size > 0 &&
+    !ephemeralBoardIds.has(boardId) &&
+    !store.boards.some(candidate =>
+      candidate.id !== boardId && !ephemeralBoardIds.has(candidate.id),
+    )
+  ) {
+    addBoard(createInitialBoard());
+  }
   // `board.nodes` is a Record<NodeId, …>, so its keys are NodeIds —
   // re-brand the Object.keys string[] widening (matches the cast the
   // old purgeBoard carried internally).
-  const nodeIds = (board ? Object.keys(board.nodes) : []) as NodeId[];
+  const nodeIds = Object.keys(board.nodes) as NodeId[];
 
   // Drop the per-board store cells via the BOARD_SCOPED_STORE_CELLS registry
   // (defined above) — reviews (O2), cardTreeNav (O14, card-tree-nav-slot),
@@ -757,17 +873,22 @@ export function closeBoard(boardId: BoardId): void {
   // Both purges short-circuit cleanly on an empty node list; the dictionary
   // deletes (the inline drain) are no-ops on a missing key.
   runBoardCloseHandlers(boardId, nodeIds);
+  ephemeralBoardIds.delete(boardId);
 
   if (store.boards.length <= 1) {
     store.boards = [createInitialBoard()];
     store.activeBoardIndex = 0;
     boardsVersion.value++;
     boardsSetVersion.value++;
-    return;
+    return { kind: 'closed', boardId };
   }
 
   const idx = store.boards.findIndex(b => b.id === boardId);
-  if (idx === -1) return;
+  if (idx === -1) {
+    throw new Error(
+      'closeBoard invariant violated: board disappeared during teardown: ' + boardId,
+    );
+  }
 
   store.boards.splice(idx, 1);
 
@@ -778,6 +899,7 @@ export function closeBoard(boardId: BoardId): void {
 
   boardsVersion.value++;
   boardsSetVersion.value++;
+  return { kind: 'closed', boardId };
 }
 
 export function updateBoardState(index: number, newState: BoardState): void {
@@ -918,6 +1040,10 @@ export function resetWorkspace(): void {
   // abortAllReviews' body for that ordering hazard.
   runWorkspaceResetHandlers();
 
+  // A reset invalidates any in-flight benchmark's board ownership. Its
+  // scenario-level active-board witness will refuse further measurements.
+  ephemeralBoardIds.clear();
+  activeBoardLease = null;
   store.boards = [createInitialBoard()];
   store.activeBoardIndex = 0;
   store.profile = structuredClone(defaultProfile);
@@ -971,6 +1097,10 @@ export function updateFromRemote(
   delete (migrated as { _pendingMigrationMessages?: unknown })._pendingMigrationMessages;
 
   if (migrated.boards) {
+    // Hydration replaces the entire board collection; no previous ephemeral
+    // markers or active-board lease can survive that ownership transition.
+    ephemeralBoardIds.clear();
+    activeBoardLease = null;
     store.boards = migrated.boards.map(normalizeBoard);
   }
   if (typeof migrated.activeBoardIndex === 'number') {
@@ -1025,10 +1155,29 @@ export function buildPersistencePayload(): {
   profile: GlobalStore['profile'];
   session: GlobalStore['session'];
 } {
+  // Preserve the ordinary persistence path's array identity and O(1) active
+  // index projection when no benchmark-owned boards exist.
+  const hasEphemeralBoards = ephemeralBoardIds.size > 0;
+  const boards = hasEphemeralBoards
+    ? store.boards.filter(board => !ephemeralBoardIds.has(board.id))
+    : store.boards;
+  // Preserve the established empty-workspace projection used by migration
+  // round-trip fixtures. The ephemeral filter must not add a new non-empty
+  // workspace invariant to buildPersistencePayload().
+  const active = store.boards[store.activeBoardIndex];
+  const activeBoardIndex = !hasEphemeralBoards
+    ? store.activeBoardIndex
+    : active && !ephemeralBoardIds.has(active.id)
+      ? boards.findIndex(board => board.id === active.id)
+      : Math.max(
+        0,
+        store.boards.slice(0, store.activeBoardIndex)
+          .filter(board => !ephemeralBoardIds.has(board.id)).length - 1,
+      );
   return {
     schemaVersion: CURRENT_SCHEMA_VERSION,
-    boards: store.boards,
-    activeBoardIndex: store.activeBoardIndex,
+    boards,
+    activeBoardIndex,
     profile: store.profile,
     session: store.session,
   };

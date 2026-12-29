@@ -11,7 +11,7 @@
  * Identity at runtime (the brand erases); the function exists so every
  * `QueryId` value flows through one named, greppable construction site rather
  * than scattered `as QueryId` casts (the IDENTIFIERS.md construction
- * discipline, mirroring `asNodeId` / `asBoardId`).
+ * discipline, mirroring the remaining `asBoardId` boundary adapter).
  *
  * License: Public Domain (The Unlicense)
  */
