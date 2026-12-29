@@ -24,6 +24,7 @@ import { constants as fsConstants } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { errorToMessage } from '../src/lib/error-message.ts';
 
 const FRONTEND_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const REPOSITORY_ROOT = resolve(FRONTEND_ROOT, '..');
@@ -722,14 +723,14 @@ async function main() {
     if (activeEntry !== null && activeEntry.status === 'running') {
       activeEntry.status = 'failed';
       activeEntry.failedAt = new Date().toISOString();
-      activeEntry.failure = error instanceof Error ? error.message : String(error);
+      activeEntry.failure = errorToMessage(error);
     }
     manifest.failedAt = new Date().toISOString();
     manifest.failedStage = currentStage;
     manifest.failures.push({
       stage: currentStage,
       name: error instanceof Error ? error.name : 'NonErrorThrown',
-      message: error instanceof Error ? error.message : String(error),
+      message: errorToMessage(error),
     });
     throw error;
   } finally {
@@ -766,6 +767,6 @@ async function main() {
 try {
   await main();
 } catch (error) {
-  console.error('[perf:782] FAILED: ' + (error instanceof Error ? error.message : String(error)));
+  console.error('[perf:782] FAILED: ' + (errorToMessage(error)));
   process.exitCode = 1;
 }

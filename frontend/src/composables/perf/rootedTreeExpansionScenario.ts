@@ -20,6 +20,8 @@ import { getActiveVariationPath } from '../../engine/util';
 import { createRootedGameTree } from '../../types/game';
 import { boardsById } from '../../store';
 import type { BoardId, BoardState, NodeId, RootedGameTree } from '../../types';
+import { monotonicDeadlineAfter, monotonicNow } from '../../lib/timing';
+import { tryUserTimingNow } from '../../utils/user-timing';
 import type { PerfScenario, ScenarioContext } from './types';
 import {
   registerTreeLayoutObserver,
@@ -66,11 +68,19 @@ interface LayoutWitness {
   readonly layoutChecksum: string;
 }
 
+function diagnosticTimestamp() {
+  const timestamp = tryUserTimingNow();
+  if (timestamp === undefined) {
+    throw new Error('The host monotonic clock is unavailable; refusing to emit an unmeasured sample.');
+  }
+  return timestamp;
+}
+
 class TreePhaseObserver implements TreeLayoutMeasurementObserver {
   private readonly samples = new Map<TreeLayoutMeasurementPhase, number[]>();
 
   private recordDuration(phase: TreeLayoutMeasurementPhase, startedAt: number): void {
-    const durationMs = performance.now() - startedAt;
+    const durationMs = diagnosticTimestamp() - startedAt;
     if (!Number.isFinite(durationMs) || durationMs < 0) {
       throw new Error('Tree-layout observer produced an invalid duration.');
     }
@@ -80,7 +90,7 @@ class TreePhaseObserver implements TreeLayoutMeasurementObserver {
   }
 
   measure<T>(phase: TreeLayoutMeasurementPhase, operation: () => T): T {
-    const startedAt = performance.now();
+    const startedAt = diagnosticTimestamp();
     try {
       return operation();
     } finally {
@@ -92,7 +102,7 @@ class TreePhaseObserver implements TreeLayoutMeasurementObserver {
     phase: TreeLayoutMeasurementPhase,
     operation: () => Promise<T>,
   ): Promise<T> {
-    const startedAt = performance.now();
+    const startedAt = diagnosticTimestamp();
     try {
       return await operation();
     } finally {
@@ -105,8 +115,8 @@ class TreePhaseObserver implements TreeLayoutMeasurementObserver {
   }
 
   async waitForCount(phase: TreeLayoutMeasurementPhase, minimum: number, timeoutMs = 30_000): Promise<void> {
-    const deadline = performance.now() + timeoutMs;
-    while (this.count(phase) < minimum && performance.now() < deadline) {
+    const deadline = monotonicDeadlineAfter(monotonicNow(), timeoutMs);
+    while (this.count(phase) < minimum && monotonicNow() < deadline) {
       await sleep(16);
     }
     if (this.count(phase) < minimum) {
@@ -130,10 +140,10 @@ class TreePhaseObserver implements TreeLayoutMeasurementObserver {
   }
 
   async waitForInitialLayout(timeoutMs = 10_000): Promise<void> {
-    const deadline = performance.now() + timeoutMs;
+    const deadline = monotonicDeadlineAfter(monotonicNow(), timeoutMs);
     while (
       (this.count('visible-subtree-filter') === 0 || this.count('tree-layout') === 0) &&
-      performance.now() < deadline
+      monotonicNow() < deadline
     ) {
       await sleep(16);
     }
@@ -387,18 +397,18 @@ async function clickAndMeasure(
   const target = findForkToggle(svg, forkId);
   if (!target.isConnected) throw new Error('#782 fork toggle was detached before dispatch.');
 
-  const dispatchStartedAt = performance.now();
+  const dispatchStartedAt = diagnosticTimestamp();
   target.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
-  const dispatchMs = performance.now() - dispatchStartedAt;
+  const dispatchMs = diagnosticTimestamp() - dispatchStartedAt;
 
-  const flushStartedAt = performance.now();
+  const flushStartedAt = diagnosticTimestamp();
   await nextTick();
-  const vueFlushMs = performance.now() - flushStartedAt;
+  const vueFlushMs = diagnosticTimestamp() - flushStartedAt;
 
-  const frameStartedAt = performance.now();
+  const frameStartedAt = diagnosticTimestamp();
   await frame();
   await frame();
-  const twoFrameMs = performance.now() - frameStartedAt;
+  const twoFrameMs = diagnosticTimestamp() - frameStartedAt;
 
   const afterRenderTarget = findForkToggle(svg, forkId);
   assertToggleState(afterRenderTarget, expanded);
@@ -455,9 +465,9 @@ function browserEnvironment() {
 }
 
 async function waitForWorkspace(ctx: ScenarioContext, timeoutMs = 60_000): Promise<void> {
-  const deadline = performance.now() + timeoutMs;
+  const deadline = monotonicDeadlineAfter(monotonicNow(), timeoutMs);
   while (ctx.store.workspaceLoadState.kind !== 'loaded') {
-    if (performance.now() >= deadline) {
+    if (monotonicNow() >= deadline) {
       throw new Error(
         `Workspace hydration did not reach loaded state within ${timeoutMs} ms (state=${ctx.store.workspaceLoadState.kind}). Check the configured backend/API service.`,
       );
