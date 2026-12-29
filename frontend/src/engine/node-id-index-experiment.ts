@@ -123,7 +123,18 @@ export function indexBoardTree(board: BoardState) {
     games: sourceGames,
     ...metadata
   } = board;
-  const sourceValues = Object.values(sourceNodes);
+  const sourceEntries = Object.entries(sourceNodes);
+  const sourceValues: GameNode[] = [];
+  for (const [rawNodeId, node] of sourceEntries) {
+    // Record< NodeId, ... > keys become strings at runtime; validate the
+    // value/key identity invariant at this boundary before indexing.
+    const nodeId = rawNodeId as NodeId;
+    if (!node || node.id !== nodeId) {
+      throw new Error('BoardState node table key does not match GameNode.id.');
+    }
+    sourceValues.push(node);
+  }
+
   const scope = Symbol('NodeIndexRegistry');
   const registry = new NodeIndexRegistry(scope);
 

@@ -82,6 +82,16 @@ describe('experimental runtime NodeIndex registry (#746)', () => {
     expect(registry.requireNodeId(index)).toBe(registered);
   });
 
+  it('rejects a node table key that disagrees with GameNode.id', () => {
+    const { board, rootId } = makeFixture();
+    const wrongKey = allocateNodeId('node');
+    const malformedNodes: Record<NodeId, GameNode> = {
+      [wrongKey]: board.nodes[rootId]!,
+    };
+    const malformedBoard = { ...board, nodes: malformedNodes };
+    expect(() => indexBoardTree(malformedBoard)).toThrow(/node table key/u);
+  });
+
   it('keeps dense indices scoped to their owning registry', () => {
     const firstScope = Symbol('first');
     const secondScope = Symbol('second');
