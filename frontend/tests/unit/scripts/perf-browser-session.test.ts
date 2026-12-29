@@ -151,10 +151,10 @@ describe('browser capture drivers', () => {
     );
     expect(source).toContain('createOwnedBenchmarkBrowserSession');
     expect(source).toMatch(
-      /benchmarkSession\\s*=\\s*await createOwnedBenchmarkBrowserSession\\(browser/,
+      /benchmarkSession\s*=\s*await createOwnedBenchmarkBrowserSession\(browser/,
     );
-    expect(source).not.toMatch(/browser\\.contexts\\s*\\(/);
-    expect(source).toMatch(/benchmarkSession\\?\\.close\\(\\)/);
+    expect(source).not.toMatch(/browser\.contexts\s*\(/);
+    expect(source).toMatch(/benchmarkSession\?\.close\(\)/);
     expect(source).toContain("workspaceWrites: persist ? 'allowed' : 'blocked'");
   });
 });
