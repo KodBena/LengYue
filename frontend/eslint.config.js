@@ -1328,4 +1328,28 @@ export default [
       'local/error-message-boundary': 'error',
     },
   },
+
+  // ── Clock-purpose boundary — direct host-clock reads are forbidden ──
+  // rationale: a raw performance.now() is only a number and lets callers
+  // silently choose (or confuse) functional control time with diagnostic
+  // measurement time. The branded facades in src/lib/timing.ts and
+  // src/utils/user-timing.ts are the only sanctioned clock acquisition
+  // boundaries. This syntactic fence keeps direct member reads from being
+  // reintroduced in src; the sole functional acquisition is the annotated
+  // line inside monotonicNow(). The diagnostic boundary uses Reflect.get so
+  // it can continue to model a partial/throwing host capability explicitly.
+  {
+    files: ['src/**/*.ts', 'src/**/*.vue'],
+    rules: {
+      'no-restricted-properties': [
+        'error',
+        {
+          object: 'performance',
+          property: 'now',
+          message:
+            'Do not read performance.now() directly. Use monotonicNow() for required functional control time or tryUserTimingNow() for optional diagnostic time. The facade implementations are the only sanctioned acquisition boundaries.',
+        },
+      ],
+    },
+  },
 ];

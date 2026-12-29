@@ -78,6 +78,7 @@ export function monotonicNow(): MonotonicInstant {
   // Unlike the diagnostic clock boundary, this is required for application
   // behavior: host failures propagate unchanged and the native reading is
   // returned without fallback, coercion, or precision loss.
+  // eslint-disable-next-line no-restricted-properties -- sole required functional monotonic clock acquisition boundary.
   return performance.now() as MonotonicInstant;
 }
 
