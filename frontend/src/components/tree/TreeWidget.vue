@@ -228,6 +228,7 @@ const { variationMarkerLabels } = useThumbnailCache();
 const { requestHashFill } = useNodePositionHashes();
 
 const treeRef = toRef(props, 'tree');
+// PERF-INSTRUMENTATION: dev-only node identity witness attributes support measurement admission without entering production DOM output.
 const exposeTreeMeasurementWitnesses = import.meta.env.DEV;
 // PERF-INSTRUMENTATION: board-scoped measurement lookup exists only in DEV; production consumers receive no observer and perform no sampling.
 const treeLayoutObserverLookup = import.meta.env.DEV

@@ -19,7 +19,7 @@
  * License: Public Domain (The Unlicense)
  */
 import { spawn, spawnSync } from 'node:child_process';
-import { access, mkdir, mkdtemp, readdir, readFile, rename, writeFile } from 'node:fs/promises';
+import { access, mkdir, mkdtemp, readdir, readFile, rename, unlink, writeFile } from 'node:fs/promises';
 import { constants as fsConstants } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
@@ -174,8 +174,13 @@ async function stopChild(child, label) {
 
 async function writeJsonAtomic(path, value) {
   const temporary = path + '.tmp-' + process.pid;
-  await writeFile(temporary, JSON.stringify(value, null, 2) + '\n', 'utf8');
-  await rename(temporary, path);
+  try {
+    await writeFile(temporary, JSON.stringify(value, null, 2) + '\n', 'utf8');
+    await rename(temporary, path);
+  } catch (error) {
+    await unlink(temporary).catch(() => undefined);
+    throw error;
+  }
 }
 
 function startVite() {
