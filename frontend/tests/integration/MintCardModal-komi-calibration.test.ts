@@ -38,7 +38,8 @@ vi.mock('../../src/services/backend-service', async () => {
 });
 
 import { store, addBoard } from '../../src/store';
-import { createInitialBoard, asNodeId } from '../../src/store/board-factory';
+import { createInitialBoard } from '../../src/store/board-factory';
+import { nodeIdForTest } from '../helpers/node-id';
 import { i18n } from '../../src/i18n';
 import MintCardModal from '../../src/components/modals/MintCardModal.vue';
 import KomiCalibrationControls from '../../src/components/modals/KomiCalibrationControls.vue';
@@ -55,7 +56,7 @@ captureExpectedDiagnostics([], [], [
 
 function boardWithChild() {
   const board = createInitialBoard();
-  const child = asNodeId('c1');
+  const child = nodeIdForTest('c1');
   const childNode: GameNode = {
     id: child, parent: board.rootNodeId, children: [], activeChildIndex: 0,
     properties: { B: ['aa'] }, move: { x: 0, y: 0, color: 'B', type: 'place' },

@@ -31,7 +31,8 @@ vi.mock('../../src/services/backend-service', async () => {
 });
 
 import { store, addBoard } from '../../src/store';
-import { createInitialBoard, asNodeId } from '../../src/store/board-factory';
+import { createInitialBoard } from '../../src/store/board-factory';
+import { nodeIdForTest } from '../helpers/node-id';
 import { serializeActivePath } from '../../src/engine/sgf-writer';
 import { i18n } from '../../src/i18n';
 import MintCardModal from '../../src/components/modals/MintCardModal.vue';
@@ -51,9 +52,9 @@ captureExpectedDiagnostics([], [], [
 
 function boardWithTwoChildren() {
   const board = createInitialBoard();
-  const c1 = asNodeId('c1');
-  const c2 = asNodeId('c2');
-  const mk = (id: ReturnType<typeof asNodeId>, x: number): GameNode => ({
+  const c1 = nodeIdForTest('c1');
+  const c2 = nodeIdForTest('c2');
+  const mk = (id: ReturnType<typeof nodeIdForTest>, x: number): GameNode => ({
     id, parent: board.rootNodeId, children: [], activeChildIndex: 0,
     properties: { B: [`${x}`] }, move: { x, y: 3, color: 'B', type: 'place' },
   });

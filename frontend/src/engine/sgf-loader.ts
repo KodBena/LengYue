@@ -30,8 +30,7 @@ import { generateUUID } from '../lib/utils';
 import { validateMove } from './rules';
 import { normalizeLeadingSetup } from './sgf-normalize';
 import type { BoardState, GameNode, NodeId, StoneColor, Point } from '../types';
-
-const uuid = () => Math.random().toString(36).substring(2, 7);
+import { allocateNodeId } from './node-id';
 
 /**
  * Thrown when an SGF's board-size (`SZ`) property is present but
@@ -163,7 +162,9 @@ function transform(
   // `node-` string into the Band-2 NodeId vocabulary (ADR-0003 band
   // boundary — Band 3 loader minting a Band 2 branded id). Safe by
   // construction: the id is created here and registered in `nodes` below.
-  const id = ('node-' + uuid()) as NodeId;
+  const id = allocateNodeId(parentId === null ? 'root' : 'node', candidate =>
+    Object.hasOwn(nodes, candidate),
+  );
   const props = sabakiNode.data;
 
   let move = null;

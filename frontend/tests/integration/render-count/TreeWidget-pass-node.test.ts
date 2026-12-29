@@ -42,7 +42,8 @@ import { mount, type VueWrapper } from '@vue/test-utils';
 import { nextTick } from 'vue';
 
 import { addBoard, resetWorkspace, store } from '../../../src/store';
-import { createInitialBoard, asNodeId } from '../../../src/store/board-factory';
+import { createInitialBoard } from '../../../src/store/board-factory';
+import { nodeIdForTest } from '../../helpers/node-id';
 import { i18n } from '../../../src/i18n';
 import type { BoardState, GameNode } from '../../../src/types';
 import TreeWidget from '../../../src/components/tree/TreeWidget.vue';
@@ -60,7 +61,7 @@ import { installRenderEnvStubs, removeRenderEnvStubs } from './jsdom-stubs';
  */
 function boardWithChildMove(color: 'B' | 'W', kind: 'pass' | 'stone'): BoardState {
   const board = createInitialBoard();
-  const childId = asNodeId(kind + '-' + color);
+  const childId = nodeIdForTest(kind + '-' + color);
   const move: GameNode['move'] =
     kind === 'pass'
       ? { x: 0, y: 0, color, type: 'pass' }
