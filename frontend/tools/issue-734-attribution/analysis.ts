@@ -202,6 +202,11 @@ export interface Distribution {
   readonly max: number | null;
 }
 
+/** A duration distribution with the sum of its individual samples (not an interval union). */
+export interface DurationDistribution extends Distribution {
+  readonly totalMs: number;
+}
+
 export interface GeckoFrameCount {
   readonly location: string;
   readonly samples: number;
@@ -262,6 +267,19 @@ export interface GeckoScopedGcMarkerCount {
   readonly count: number;
 }
 
+export interface GeckoScopedGcMarkerInterval {
+  readonly name: string;
+  readonly category: string | null;
+  /** Completed marker intervals intersecting this workload window. */
+  readonly matchedIntervalCount: number;
+  /** Intervals wholly contained in the workload window. */
+  readonly containedIntervalCount: number;
+  /** Intervals clipped at one or both workload-window boundaries. */
+  readonly boundaryClippedIntervalCount: number;
+  /** Per-interval duration after clipping; totalMs sums intervals and is not their wall-time union. */
+  readonly clippedDurationMs: DurationDistribution;
+}
+
 export interface GeckoThreadWorkloadWindowAnalysis {
   readonly window: GeckoWorkloadWindow;
   readonly sampleCount: number;
@@ -272,6 +290,7 @@ export interface GeckoThreadWorkloadWindowAnalysis {
   readonly topCallStacks: readonly GeckoCallStackCount[];
   readonly categorySamples: readonly GeckoCategorySamples[];
   readonly gcMarkerCounts: readonly GeckoScopedGcMarkerCount[];
+  readonly gcMarkerIntervals: readonly GeckoScopedGcMarkerInterval[];
 }
 
 export interface GeckoThreadAnalysis {
@@ -341,9 +360,17 @@ interface GeckoRawGcMarkerObservation {
   readonly legacyInterval: 'start' | 'end' | null;
 }
 
+interface GeckoRawGcMarkerIntervalObservation {
+  readonly name: string;
+  readonly category: string | null;
+  readonly startTimeMs: number;
+  readonly endTimeMs: number;
+}
+
 interface GeckoThreadAnalysisInternal extends GeckoThreadAnalysis {
   readonly sampleObservations: readonly GeckoSampleObservation[];
   readonly gcMarkerObservations: readonly GeckoRawGcMarkerObservation[];
+  readonly gcMarkerIntervalObservations: readonly GeckoRawGcMarkerIntervalObservation[];
   readonly firstSampleTimestampMs: number | null;
   readonly lastSampleTimestampMs: number | null;
 }
@@ -358,7 +385,7 @@ export interface ChromiumGcCollectorAnalysis {
   readonly pid: number | null;
   readonly name: 'MajorGC' | 'MinorGC' | 'GCEvent';
   readonly eventCount: number;
-  readonly durationMs: Distribution;
+  readonly durationMs: DurationDistribution;
   readonly usedHeapSizeBeforeBytes: Distribution;
   readonly usedHeapSizeAfterBytes: Distribution;
 }
@@ -734,6 +761,15 @@ export function summarizeNumbers(values: readonly number[]): Distribution {
   };
 }
 
+export function summarizeDurationMs(values: readonly number[]): DurationDistribution {
+  const finite = values.filter(Number.isFinite);
+  const totalMs = finite.reduce((total, duration) => total + duration, 0);
+  if (!Number.isFinite(totalMs)) {
+    throw new RangeError('Duration sample total exceeds the finite numeric range.');
+  }
+  return { ...summarizeNumbers(finite), totalMs };
+}
+
 function mapCounts(counts: Map<string, number>, limit: number): GeckoMarkerCount[] {
   return [...counts.entries()]
     .map(([name, count]) => ({ name, count }))
@@ -799,6 +835,7 @@ function analyzeGeckoThread(
   const eventDelays: number[] = [];
   const sampleObservations: GeckoSampleObservation[] = [];
   const gcMarkerObservations: GeckoRawGcMarkerObservation[] = [];
+  const gcMarkerIntervalObservations: GeckoRawGcMarkerIntervalObservation[] = [];
   const selfCounts = new Map<string, number>();
   const inclusiveCounts = new Map<string, number>();
   const selfSampledMs = new Map<string, number>();
@@ -1292,6 +1329,12 @@ function analyzeGeckoThread(
       const { key, group } = getGcIntervalGroup(markerName, category);
       if (markerTiming.kind === 'interval') {
         group.durations.push(markerTiming.endTimeMs - markerTiming.startTimeMs);
+        gcMarkerIntervalObservations.push({
+          name: markerName,
+          category,
+          startTimeMs: markerTiming.startTimeMs,
+          endTimeMs: markerTiming.endTimeMs,
+        });
       } else if (markerTiming.kind === 'interval-start') {
         group.starts.push(markerTiming.startTimeMs);
         const pending = gcOpenStartsByName.get(markerName) ?? [];
@@ -1309,6 +1352,12 @@ function analyzeGeckoThread(
             if (startIndex >= 0) startGroup.starts.splice(startIndex, 1);
           }
           group.durations.push(markerTiming.endTimeMs - matchingStart.startTimeMs);
+          gcMarkerIntervalObservations.push({
+            name: markerName,
+            category,
+            startTimeMs: matchingStart.startTimeMs,
+            endTimeMs: markerTiming.endTimeMs,
+          });
         }
         if (pending !== undefined && pending.length === 0) {
           gcOpenStartsByName.delete(markerName);
@@ -1323,6 +1372,12 @@ function analyzeGeckoThread(
             group.unmatchedEndCount += 1;
           } else {
             group.durations.push(markerTiming.timestampMs - startTime);
+            gcMarkerIntervalObservations.push({
+              name: markerName,
+              category,
+              startTimeMs: startTime,
+              endTimeMs: markerTiming.timestampMs,
+            });
           }
         }
       }
@@ -1345,6 +1400,7 @@ function analyzeGeckoThread(
     workloadWindows: [],
     sampleObservations,
     gcMarkerObservations,
+    gcMarkerIntervalObservations,
     firstSampleTimestampMs: firstSampleTimestamp ?? null,
     lastSampleTimestampMs: finalSampleTimestamp ?? null,
     processName: stringValue(threadValue.processName) ?? stringValue(meta.processName),
@@ -1698,6 +1754,55 @@ function summarizeGeckoThreadWorkloadWindow(
       String(left.category).localeCompare(String(right.category)) || left.phase.localeCompare(right.phase))
     .slice(0, topN);
 
+  const clippedGcIntervals = new Map<string, {
+    readonly name: string;
+    readonly category: string | null;
+    readonly clippedDurationsMs: number[];
+    containedIntervalCount: number;
+    boundaryClippedIntervalCount: number;
+  }>();
+  for (const interval of thread.gcMarkerIntervalObservations) {
+    const startMs = interval.startTimeMs + offsetMs;
+    const endMs = interval.endTimeMs + offsetMs;
+    if (startMs >= window.endMs || endMs <= window.startMs) continue;
+
+    const clippedStartMs = Math.max(startMs, window.startMs);
+    const clippedEndMs = Math.min(endMs, window.endMs);
+    const clippedDurationMs = clippedEndMs - clippedStartMs;
+    if (!(clippedDurationMs > 0) || !Number.isFinite(clippedDurationMs)) continue;
+
+    const key = JSON.stringify([interval.name, interval.category]);
+    const group = clippedGcIntervals.get(key) ?? {
+      name: interval.name,
+      category: interval.category,
+      clippedDurationsMs: [],
+      containedIntervalCount: 0,
+      boundaryClippedIntervalCount: 0,
+    };
+    group.clippedDurationsMs.push(clippedDurationMs);
+    if (startMs >= window.startMs && endMs <= window.endMs) {
+      group.containedIntervalCount += 1;
+    } else {
+      group.boundaryClippedIntervalCount += 1;
+    }
+    clippedGcIntervals.set(key, group);
+  }
+  const gcMarkerIntervals: GeckoScopedGcMarkerInterval[] = [...clippedGcIntervals.values()]
+    .map(group => ({
+      name: group.name,
+      category: group.category,
+      matchedIntervalCount: group.clippedDurationsMs.length,
+      containedIntervalCount: group.containedIntervalCount,
+      boundaryClippedIntervalCount: group.boundaryClippedIntervalCount,
+      clippedDurationMs: summarizeDurationMs(group.clippedDurationsMs),
+    }))
+    .sort((left, right) =>
+      right.matchedIntervalCount - left.matchedIntervalCount ||
+      left.name.localeCompare(right.name) ||
+      String(left.category).localeCompare(String(right.category)),
+    )
+    .slice(0, topN);
+
   return {
     window,
     sampleCount: selectedSamples.length,
@@ -1716,6 +1821,7 @@ function summarizeGeckoThreadWorkloadWindow(
         String(left.subcategory).localeCompare(String(right.subcategory)))
       .slice(0, topN),
     gcMarkerCounts,
+    gcMarkerIntervals,
   };
 }
 /**
@@ -1799,6 +1905,7 @@ export function analyzeGeckoProfile(
     const {
       sampleObservations: _sampleObservations,
       gcMarkerObservations: _gcMarkerObservations,
+      gcMarkerIntervalObservations: _gcMarkerIntervalObservations,
       firstSampleTimestampMs: _firstSampleTimestampMs,
       lastSampleTimestampMs: _lastSampleTimestampMs,
       ...publicThread
@@ -1860,7 +1967,7 @@ export function analyzeGeckoProfile(
     'Frame categories are attributed from the sampled leaf frame. GC/CC category sample counts are evidence of sampled execution in those categories, not complete pause durations.',
     'Raw profile markers are counted by their recorded name/type. GC marker-name matches are candidates, not measured GC pause durations.',
     'Workload scoping aligns each process-local sample/marker timestamp by its profile meta.startTime offset from the root profile; missing or ambiguous origins/windows reject workload attribution.',
-    'Per-window GC marker counts retain marker phase. Overlapping intervals are reported as overlap candidates and are not promoted to pause durations.',
+    'Per-window GC interval durations are derived only from matched marker endpoints and clipped to the workload-window intersection. They are marker spans, not necessarily exclusive main-thread pause time; overlapping marker families must not be summed as unique wall time.',
     'Multiple processes are included separately. Do not combine parent/content thread sample totals as if they were one execution thread.',
   ];
   return {
@@ -2846,7 +2953,7 @@ export function analyzeChromiumTrace(
         pid,
         name,
         eventCount,
-        durationMs: summarizeNumbers(durationMs),
+        durationMs: summarizeDurationMs(durationMs),
         usedHeapSizeBeforeBytes: summarizeNumbers(heapBefore),
         usedHeapSizeAfterBytes: summarizeNumbers(heapAfter),
       };
@@ -2905,7 +3012,7 @@ export function analyzeChromiumTrace(
                   hasCollectorCategory(event, name),
                 scopedWindow,
               );
-              const durationMs = summarizeNumbers(durationSamplesMs);
+              const durationMs = summarizeDurationMs(durationSamplesMs);
               const heapBefore = matchingEvents.flatMap(event => {
                 const timestamp = finiteNumber(event.ts);
                 const value = finiteNumber(eventArgs(event).usedHeapSizeBefore);
