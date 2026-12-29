@@ -69,23 +69,51 @@ interface LayoutWitness {
 class TreePhaseObserver implements TreeLayoutMeasurementObserver {
   private readonly samples = new Map<TreeLayoutMeasurementPhase, number[]>();
 
+  private recordDuration(phase: TreeLayoutMeasurementPhase, startedAt: number): void {
+    const durationMs = performance.now() - startedAt;
+    if (!Number.isFinite(durationMs) || durationMs < 0) {
+      throw new Error('Tree-layout observer produced an invalid duration.');
+    }
+    const values = this.samples.get(phase) ?? [];
+    values.push(durationMs);
+    this.samples.set(phase, values);
+  }
+
   measure<T>(phase: TreeLayoutMeasurementPhase, operation: () => T): T {
     const startedAt = performance.now();
     try {
       return operation();
     } finally {
-      const durationMs = performance.now() - startedAt;
-      if (!Number.isFinite(durationMs) || durationMs < 0) {
-        throw new Error('Tree-layout observer produced an invalid duration.');
-      }
-      const values = this.samples.get(phase) ?? [];
-      values.push(durationMs);
-      this.samples.set(phase, values);
+      this.recordDuration(phase, startedAt);
+    }
+  }
+
+  async measureAsync<T>(
+    phase: TreeLayoutMeasurementPhase,
+    operation: () => Promise<T>,
+  ): Promise<T> {
+    const startedAt = performance.now();
+    try {
+      return await operation();
+    } finally {
+      this.recordDuration(phase, startedAt);
     }
   }
 
   count(phase: TreeLayoutMeasurementPhase): number {
     return this.samples.get(phase)?.length ?? 0;
+  }
+
+  async waitForCount(phase: TreeLayoutMeasurementPhase, minimum: number, timeoutMs = 30_000): Promise<void> {
+    const deadline = performance.now() + timeoutMs;
+    while (this.count(phase) < minimum && performance.now() < deadline) {
+      await sleep(16);
+    }
+    if (this.count(phase) < minimum) {
+      throw new Error(
+        'Timed out waiting for ' + phase + ': observed ' + this.count(phase) + ', expected at least ' + minimum + '.',
+      );
+    }
   }
 
   takeExactlyOne(phase: TreeLayoutMeasurementPhase): number {
@@ -125,47 +153,6 @@ function sleep(ms: number): Promise<void> {
 
 function frame(): Promise<void> {
   return new Promise(resolve => requestAnimationFrame(() => resolve()));
-}
-
-interface HashFillBatchWaiter {
-  readonly completed: Promise<void>;
-  close(): void;
-}
-
-/** Wait for the browser to finish the variation-node hash batch started by the priming toggle. */
-function observeHashFillBatch(timeoutMs = 30_000): HashFillBatchWaiter {
-  let settled = false;
-  let timeout: number | undefined;
-  let resolveCompletion: (() => void) | undefined;
-  let rejectCompletion: ((reason: Error) => void) | undefined;
-  const completed = new Promise<void>((resolve, reject) => {
-    resolveCompletion = resolve;
-    rejectCompletion = reject;
-  });
-  const observer = new PerformanceObserver(list => {
-    const completedBatch = list.getEntriesByType('resource').some(entry =>
-      entry.name.includes('/positions/hash-batch'),
-    );
-    if (!completedBatch || settled) return;
-    settled = true;
-    if (timeout !== undefined) window.clearTimeout(timeout);
-    resolveCompletion?.();
-  });
-  observer.observe({ entryTypes: ['resource'] });
-  timeout = window.setTimeout(() => {
-    if (settled) return;
-    settled = true;
-    rejectCompletion?.(new Error(
-      'Timed out waiting for the variation-node POST /positions/hash-batch request to settle.',
-    ));
-  }, timeoutMs);
-  return {
-    completed,
-    close() {
-      observer.disconnect();
-      if (timeout !== undefined) window.clearTimeout(timeout);
-    },
-  };
 }
 
 async function settleTwoFrames(): Promise<void> {
@@ -455,24 +442,21 @@ export function rootedTreeExpansionScenario(): PerfScenario {
         assertToggleState(target, false);
         assertDomWitness(svg, collapsedTree, collapsedLayout, collapsedWitness, 'initial collapsed');
 
-        // Prime variation-only node hash filling. Observe the actual batch
-        // resource rather than sleeping for a guessed debounce/backend delay.
+        // Wait for the initial collapsed-tree fill to finish before priming
+        // variation-only ids. The observer records the whole owner-held flush,
+        // including every sequential backend chunk, not an individual request.
+        await observer.waitForCount('node-position-hash-fill', 1);
         observer.clear();
-        const hashFillBatch = observeHashFillBatch();
-        try {
-          await clickAndMeasure(
-            svg, forkId, true,
-            expandedTree, expandedLayout, expandedWitness, observer,
-          );
-          await clickAndMeasure(
-            svg, forkId, false,
-            collapsedTree, collapsedLayout, collapsedWitness, observer,
-          );
-          await hashFillBatch.completed;
-          await settleTwoFrames();
-        } finally {
-          hashFillBatch.close();
-        }
+        await clickAndMeasure(
+          svg, forkId, true,
+          expandedTree, expandedLayout, expandedWitness, observer,
+        );
+        await clickAndMeasure(
+          svg, forkId, false,
+          collapsedTree, collapsedLayout, collapsedWitness, observer,
+        );
+        await observer.waitForCount('node-position-hash-fill', 1);
+        await settleTwoFrames();
         observer.clear();
 
         for (let index = 0; index < WARMUP_REPETITIONS; index += 1) {

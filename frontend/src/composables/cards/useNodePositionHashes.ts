@@ -144,6 +144,11 @@ import { cacheNodeHash, hasCachedNodeHash } from '../../state/node-position-hash
 import { registerBoardCloseHandler } from '../../store/teardown-registry';
 import type { BoardId, BoardState, NodeId } from '../../types';
 import { i18n } from '../../i18n';
+import {
+  measureTreeLayoutPhaseAsync,
+  type TreeLayoutMeasurementObserver,
+} from '../../engine/tree-layout-observer';
+import { getTreeLayoutObserver } from '../perf/treeLayoutObserverRegistry';
 
 const DEBOUNCE_MS = 150; // ledger assumption row 535
 
@@ -152,6 +157,11 @@ const DEBOUNCE_MS = 150; // ledger assumption row 535
 // note for what drifting the two apart breaks (a 413 -> degraded
 // highlight fill, never data corruption).
 const HASH_BATCH_MAX_ITEMS = 200;
+
+// PERF-INSTRUMENTATION: optional board-scoped measurement of the complete debounced hash-fill flush; production has no registered observer and the operation runs directly without clock reads.
+const treeLayoutObserverLookup = import.meta.env.DEV
+  ? (boardId: BoardId): TreeLayoutMeasurementObserver | undefined => getTreeLayoutObserver(boardId)
+  : undefined;
 
 interface PerBoardFillState {
   pending: Set<NodeId>;
@@ -213,85 +223,91 @@ function partitionIntoChunks(ids: readonly NodeId[]): NodeId[][] {
 }
 
 async function flush(state: BoardState): Promise<void> {
-  const s = stateFor(state.id);
-  s.timer = null;
-  const ids = [...s.pending];
-  s.pending.clear();
-  if (ids.length === 0) return;
-
-  // Chunked flush (ledger row 637 — see file header): the backend caps
-  // a single hash-batch request at HASH_BATCH_MAX_ITEMS. Chunks are
-  // awaited SEQUENTIALLY (never Promise.all — the debounce above already
-  // coalesces a burst into one flush; firing every chunk concurrently
-  // would still hammer the backend for one huge fill). A chunk's results
-  // are cached immediately on landing, so a later chunk's failure never
-  // touches an earlier chunk's already-cached, correct results.
-  const chunks = partitionIntoChunks(ids);
-  for (let chunkIndex = 0; chunkIndex < chunks.length; chunkIndex++) {
-    // Per-chunk board-close guard: a board close can land between any
-    // two chunks (or during one's in-flight fetch), not just once per
-    // flush. Checking before EVERY chunk — not just once up front —
-    // stops issuing further requests for a closed board and discards
-    // whatever chunk was about to run, matching the single-request
-    // guard's discipline (re-review, eviction gap) at chunk granularity.
-    if (!perBoard.has(state.id)) return;
-
-    const chunk = chunks[chunkIndex];
-    try {
-      // Serialization can itself throw (getPath's fail-loud posture on a
-      // NodeId no longer present in `state.nodes`) — inside the try so a
-      // stale-NodeId race is treated as the same failure-honesty case as
-      // a network error, not an unhandled rejection. Per-board scoping
-      // (above) means `state` here is always the SAME board every id in
-      // `ids` was requested against, so this should not throw in
-      // practice — the try/catch is defense-in-depth, not a known gap.
-      const rawContents = chunk.map(id => serializeActivePath(state, id));
-      const hashes = await backendService.hashPositionsBatch(rawContents);
-
-      // Board-close guard (re-review, eviction gap): `closeBoard` may
-      // have run WHILE this fetch was in flight — a `clearTimeout` can't
-      // reach a fetch already past its `await`. The board-close handler
-      // below deletes `state.id`'s `perBoard` entry synchronously on
-      // close, so its absence here means the board closed under us;
-      // discard this chunk's result (and stop, via the loop-top check
-      // above) rather than writing a resurrected entry into the
-      // (already purged) `node-position-hashes.ts` cache for a closed
-      // board.
-      if (!perBoard.has(state.id)) return;
-
-      chunk.forEach((id, i) => cacheNodeHash(id, hashes[i]));
-      s.notifiedThisEpisode = false; // recovered — a future failure notifies again
-    } catch {
-      // Same board-close guard as the success path: don't surface a
-      // failure notice for a board the user already closed.
-      if (!perBoard.has(state.id)) return;
-
-      // Partial-failure semantics (ADR-0002, ledger row 637): every
-      // chunk before this one already landed and stays cached. THIS
-      // chunk's ids, and every chunk after it that was never sent, are
-      // deliberately NOT re-added to `s.pending` here — `s.pending` was
-      // already drained (and its timer cleared) at the top of `flush`,
-      // and re-adding them without also re-arming a timer would leave
-      // them stuck (`requestHashFill`'s own dedup treats "already in
-      // pending" as "already scheduled" and skips re-arming). Instead,
-      // the un-cached ids simply stay un-cached: the NEXT
-      // `requestHashFill` call for these ids — `TreeWidget`'s `watch`
-      // fires on every `nodeList` recompute, so this happens naturally —
-      // sees `hasCachedNodeHash` return false for them, re-adds them to
-      // a fresh `pending`, and arms a fresh timer. That retry request
-      // only re-covers the gap: ids the earlier chunks already cached
-      // are filtered out by that same `hasCachedNodeHash` check.
-      // ADR-0002 failure-honesty: nothing from this chunk (or any
-      // un-sent chunk after it) is cached — ABSENT highlight, never a
-      // partial/stale one. One notice per failure episode, per board;
-      // the loop then stops issuing further chunks for this flush.
-      if (!s.notifiedThisEpisode) {
-        s.notifiedThisEpisode = true;
-        pushSystemMessage('warning', i18n.global.t('cards.knownPositionHashFillFailed'));
+  await measureTreeLayoutPhaseAsync(
+    treeLayoutObserverLookup?.(state.id),
+    'node-position-hash-fill',
+    async () => {
+      const s = stateFor(state.id);
+      s.timer = null;
+      const ids = [...s.pending];
+      s.pending.clear();
+      if (ids.length === 0) return;
+    
+      // Chunked flush (ledger row 637 — see file header): the backend caps
+      // a single hash-batch request at HASH_BATCH_MAX_ITEMS. Chunks are
+      // awaited SEQUENTIALLY (never Promise.all — the debounce above already
+      // coalesces a burst into one flush; firing every chunk concurrently
+      // would still hammer the backend for one huge fill). A chunk's results
+      // are cached immediately on landing, so a later chunk's failure never
+      // touches an earlier chunk's already-cached, correct results.
+      const chunks = partitionIntoChunks(ids);
+      for (let chunkIndex = 0; chunkIndex < chunks.length; chunkIndex++) {
+        // Per-chunk board-close guard: a board close can land between any
+        // two chunks (or during one's in-flight fetch), not just once per
+        // flush. Checking before EVERY chunk — not just once up front —
+        // stops issuing further requests for a closed board and discards
+        // whatever chunk was about to run, matching the single-request
+        // guard's discipline (re-review, eviction gap) at chunk granularity.
+        if (!perBoard.has(state.id)) return;
+    
+        const chunk = chunks[chunkIndex];
+        try {
+          // Serialization can itself throw (getPath's fail-loud posture on a
+          // NodeId no longer present in `state.nodes`) — inside the try so a
+          // stale-NodeId race is treated as the same failure-honesty case as
+          // a network error, not an unhandled rejection. Per-board scoping
+          // (above) means `state` here is always the SAME board every id in
+          // `ids` was requested against, so this should not throw in
+          // practice — the try/catch is defense-in-depth, not a known gap.
+          const rawContents = chunk.map(id => serializeActivePath(state, id));
+          const hashes = await backendService.hashPositionsBatch(rawContents);
+    
+          // Board-close guard (re-review, eviction gap): `closeBoard` may
+          // have run WHILE this fetch was in flight — a `clearTimeout` can't
+          // reach a fetch already past its `await`. The board-close handler
+          // below deletes `state.id`'s `perBoard` entry synchronously on
+          // close, so its absence here means the board closed under us;
+          // discard this chunk's result (and stop, via the loop-top check
+          // above) rather than writing a resurrected entry into the
+          // (already purged) `node-position-hashes.ts` cache for a closed
+          // board.
+          if (!perBoard.has(state.id)) return;
+    
+          chunk.forEach((id, i) => cacheNodeHash(id, hashes[i]));
+          s.notifiedThisEpisode = false; // recovered — a future failure notifies again
+        } catch {
+          // Same board-close guard as the success path: don't surface a
+          // failure notice for a board the user already closed.
+          if (!perBoard.has(state.id)) return;
+    
+          // Partial-failure semantics (ADR-0002, ledger row 637): every
+          // chunk before this one already landed and stays cached. THIS
+          // chunk's ids, and every chunk after it that was never sent, are
+          // deliberately NOT re-added to `s.pending` here — `s.pending` was
+          // already drained (and its timer cleared) at the top of `flush`,
+          // and re-adding them without also re-arming a timer would leave
+          // them stuck (`requestHashFill`'s own dedup treats "already in
+          // pending" as "already scheduled" and skips re-arming). Instead,
+          // the un-cached ids simply stay un-cached: the NEXT
+          // `requestHashFill` call for these ids — `TreeWidget`'s `watch`
+          // fires on every `nodeList` recompute, so this happens naturally —
+          // sees `hasCachedNodeHash` return false for them, re-adds them to
+          // a fresh `pending`, and arms a fresh timer. That retry request
+          // only re-covers the gap: ids the earlier chunks already cached
+          // are filtered out by that same `hasCachedNodeHash` check.
+          // ADR-0002 failure-honesty: nothing from this chunk (or any
+          // un-sent chunk after it) is cached — ABSENT highlight, never a
+          // partial/stale one. One notice per failure episode, per board;
+          // the loop then stops issuing further chunks for this flush.
+          if (!s.notifiedThisEpisode) {
+            s.notifiedThisEpisode = true;
+            pushSystemMessage('warning', i18n.global.t('cards.knownPositionHashFillFailed'));
+          }
+          return;
+        }
       }
-      return;
-    }
-  }
+    },
+  );
 }
 
 export function useNodePositionHashes(): NodePositionHashFillHandle {
