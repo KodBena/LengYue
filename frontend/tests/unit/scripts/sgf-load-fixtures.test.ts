@@ -6,11 +6,29 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { parseAndLoadSgf } from '../../../src/engine/sgf-load';
+import type { SgfLoadObserver, SgfLoadPhase } from '../../../src/engine/sgf-load-observer';
 import { getSgfGraphWitness } from '../../../src/engine/sgf-load-witness';
 
 const frontendRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
 const generator = resolve(frontendRoot, 'scripts/generate-sgf-load-fixtures.mjs');
 const sharedFixtures = resolve(frontendRoot, 'performance/sgf-load/fixtures/shared');
+
+const structuralWitnessObserver: SgfLoadObserver = {
+  measure<T>(_phase: SgfLoadPhase, operation: () => T): T {
+    return operation();
+  },
+  measureAsync<T>(_phase: SgfLoadPhase, operation: () => Promise<T>): Promise<T> {
+    return operation();
+  },
+  record(): void {},
+};
+
+function requireAstNodeCount(loaded: ReturnType<typeof parseAndLoadSgf>): number {
+  if (loaded.astWitness.kind !== 'measured') {
+    throw new Error('Structural fixture assertions require an explicitly measured AST witness.');
+  }
+  return loaded.astWitness.firstGameTreeAstNodeCount;
+}
 
 function mainLineMoveTokens(board: ReturnType<typeof parseAndLoadSgf>['board']): string[] {
   const tokens: string[] = [];
@@ -45,15 +63,15 @@ describe('SGF load benchmark fixtures', () => {
       readFile(resolve(sharedFixtures, 'variation-rich.sgf'), 'utf8'),
       readFile(resolve(sharedFixtures, 'mainline-control.sgf'), 'utf8'),
     ]);
-    const variationLoaded = parseAndLoadSgf(variationText);
-    const controlLoaded = parseAndLoadSgf(controlText);
+    const variationLoaded = parseAndLoadSgf(variationText, structuralWitnessObserver);
+    const controlLoaded = parseAndLoadSgf(controlText, structuralWitnessObserver);
     const variation = getSgfGraphWitness(
       variationLoaded.board,
-      variationLoaded.firstGameTreeAstNodeCount,
+      requireAstNodeCount(variationLoaded),
     );
     const control = getSgfGraphWitness(
       controlLoaded.board,
-      controlLoaded.firstGameTreeAstNodeCount,
+      requireAstNodeCount(controlLoaded),
     );
 
     expect(variation).toMatchObject({
