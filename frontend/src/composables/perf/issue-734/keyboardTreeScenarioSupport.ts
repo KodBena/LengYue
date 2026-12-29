@@ -11,7 +11,9 @@ import { nextTick } from 'vue';
 import { activeBoard, acquireActiveBoardLease, boardsById, closeBoard } from '../../../store';
 import { getActiveVariationPath } from '../../../engine/util';
 import { getSgfGraphWitness } from '../../../engine/sgf-load-witness';
+import type { SgfLoadObserver, SgfLoadPhase } from '../../../engine/sgf-load-observer';
 import { loadSgfFile } from '../../sgf/loadSgfFile';
+import { unregisterSgfLoadObserver } from '../../sgf/sgfLoadObserverRegistry';
 import type { BoardId, BoardState } from '../../../types';
 import type { ScenarioContext } from '../types';
 
@@ -29,11 +31,69 @@ export interface KeyboardTreeScenarioOptions {
   readonly repetitions?: number;
 }
 
+export class TreePhaseObserver implements SgfLoadObserver {
+  private readonly samples = new Map<SgfLoadPhase, number[]>();
+
+  public measure<T>(phase: SgfLoadPhase, operation: () => T): T {
+    const startedAt = performance.now();
+    try {
+      return operation();
+    } finally {
+      this.record(phase, performance.now() - startedAt);
+    }
+  }
+
+  public async measureAsync<T>(
+    phase: SgfLoadPhase,
+    operation: () => Promise<T>,
+  ): Promise<T> {
+    const startedAt = performance.now();
+    try {
+      return await operation();
+    } finally {
+      this.record(phase, performance.now() - startedAt);
+    }
+  }
+
+  public record(phase: SgfLoadPhase, durationMs: number): void {
+    const values = this.samples.get(phase) ?? [];
+    values.push(durationMs);
+    this.samples.set(phase, values);
+  }
+
+  public count(phase: SgfLoadPhase): number {
+    return this.samples.get(phase)?.length ?? 0;
+  }
+
+  public take(phase: SgfLoadPhase): number[] {
+    const values = this.samples.get(phase) ?? [];
+    this.samples.delete(phase);
+    return values;
+  }
+
+  public clear(): void {
+    this.samples.clear();
+  }
+
+  public async waitFor(phase: SgfLoadPhase, minimum: number, timeoutMs = 10_000): Promise<void> {
+    const deadline = performance.now() + timeoutMs;
+    while (this.count(phase) < minimum && performance.now() < deadline) {
+      await new Promise<void>(resolve => window.setTimeout(resolve, 16));
+    }
+    if (this.count(phase) < minimum) {
+      throw new Error(
+        `Timed out waiting for ${phase}: observed ${this.count(phase)}, expected ${minimum}.`,
+      );
+    }
+  }
+}
+
 export interface BenchmarkFixture {
   readonly boardId: BoardId;
   readonly board: BoardState;
   readonly firstGameTreeAstNodeCount: number;
   readonly graphWitness: ReturnType<typeof getSgfGraphWitness>;
+  readonly treePhaseObserver: TreePhaseObserver | null;
 }
 
 export interface NumericSummary {
@@ -111,7 +171,10 @@ export async function waitUntil(deadline: number): Promise<void> {
   }
 }
 
-export async function loadVariationRichFixture(ctx: ScenarioContext): Promise<BenchmarkFixture> {
+export async function loadVariationRichFixture(
+  ctx: ScenarioContext,
+  observeTreePhases = false,
+): Promise<BenchmarkFixture> {
   if (ctx.store.workspaceLoadState.kind !== 'loaded') {
     throw new Error('#734 benchmark requires the workspace hydration gate to be loaded.');
   }
@@ -125,18 +188,30 @@ export async function loadVariationRichFixture(ctx: ScenarioContext): Promise<Be
   const file = new File([content], 'issue-734-variation-rich.sgf', {
     type: 'application/x-go-sgf',
   });
-  const receipt = await loadSgfFile(file, { workspaceOwnership: 'ephemeral' });
+  const treePhaseObserver = observeTreePhases ? new TreePhaseObserver() : null;
+  const receipt = await loadSgfFile(file, {
+    workspaceOwnership: 'ephemeral',
+    ...(treePhaseObserver ? { observer: treePhaseObserver } : {}),
+  });
   const board = boardsById.value[receipt.board.id];
   if (!board) {
+    if (treePhaseObserver) unregisterSgfLoadObserver(receipt.board.id, treePhaseObserver);
     closeBoard(receipt.board.id);
     throw new Error('#734 fixture publication did not produce an indexed board.');
   }
-  return {
-    boardId: board.id,
-    board,
-    firstGameTreeAstNodeCount: receipt.firstGameTreeAstNodeCount,
-    graphWitness: getSgfGraphWitness(board, receipt.firstGameTreeAstNodeCount),
-  };
+  try {
+    return {
+      boardId: board.id,
+      board,
+      firstGameTreeAstNodeCount: receipt.firstGameTreeAstNodeCount,
+      graphWitness: getSgfGraphWitness(board, receipt.firstGameTreeAstNodeCount),
+      treePhaseObserver,
+    };
+  } catch (error) {
+    if (treePhaseObserver) unregisterSgfLoadObserver(receipt.board.id, treePhaseObserver);
+    closeBoard(receipt.board.id);
+    throw error;
+  }
 }
 
 export function assertActiveBenchmarkBoard(board: BoardState, stage: string): void {
@@ -156,11 +231,13 @@ export function mainlinePath(board: BoardState) {
 export async function withFixture(
   ctx: ScenarioContext,
   run: (fixture: BenchmarkFixture) => Promise<void>,
+  options: { readonly observeTreePhases?: boolean } = {},
 ): Promise<void> {
+  let fixture: BenchmarkFixture | null = null;
   let boardId: BoardId | null = null;
   let releaseActiveBoardLease: (() => void) | null = null;
   try {
-    const fixture = await loadVariationRichFixture(ctx);
+    fixture = await loadVariationRichFixture(ctx, options.observeTreePhases ?? false);
     boardId = fixture.boardId;
     releaseActiveBoardLease = acquireActiveBoardLease(boardId);
     ctx.nav.home();
@@ -168,6 +245,9 @@ export async function withFixture(
     await run(fixture);
   } finally {
     releaseActiveBoardLease?.();
+    if (fixture?.treePhaseObserver && boardId !== null) {
+      unregisterSgfLoadObserver(boardId, fixture.treePhaseObserver);
+    }
     if (boardId !== null && boardsById.value[boardId] !== undefined) {
       try {
         closeBoard(boardId);
