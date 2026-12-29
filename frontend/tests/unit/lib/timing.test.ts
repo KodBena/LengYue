@@ -13,6 +13,7 @@ import {
   monotonicNow,
   monotonicDeadlineAfter,
   monotonicElapsedMilliseconds,
+  MONOTONIC_TIME_ORIGIN,
 } from '../../../src/lib/timing';
 
 afterEach(() => {
@@ -20,6 +21,10 @@ afterEach(() => {
 });
 
 describe('functional monotonic clock boundary', () => {
+  it('exposes the clock zero as a named branded origin instant', () => {
+    expect(MONOTONIC_TIME_ORIGIN).toBe(0);
+  });
+
   it('returns a finite instant from the required host clock', () => {
     vi.stubGlobal('performance', { now: () => 17.25 });
 

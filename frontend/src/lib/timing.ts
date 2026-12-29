@@ -73,6 +73,14 @@ export type DiagnosticTimestamp = number & {
   readonly [diagnosticTimestampBrand]: true;
 };
 
+/**
+ * The zero instant of performance.now()'s relative monotonic time origin.
+ * Use this only when preserving an explicit origin baseline; observed clock
+ * readings must come from monotonicNow().
+ */
+// This is a genuine instant in the monotonic domain, not an absence sentinel.
+export const MONOTONIC_TIME_ORIGIN: MonotonicInstant = 0 as MonotonicInstant;
+
 /** Read the required host monotonic clock for functional application timing. */
 export function monotonicNow(): MonotonicInstant {
   // Unlike the diagnostic clock boundary, this is required for application

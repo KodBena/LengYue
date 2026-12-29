@@ -30,6 +30,7 @@ import {
   CHART_RENDER_RETRY_TIMEOUT_MS,
   monotonicNow,
   monotonicElapsedMilliseconds,
+  MONOTONIC_TIME_ORIGIN,
   type MonotonicInstant,
 } from '../lib/timing';
 import { createTrailingThrottle } from './useThrottledSnapshot';
@@ -74,7 +75,7 @@ export function useBaseChart(
   let chartState: EChartsInstanceState = { kind: 'uninitialized' };
   let initRetry: CappedRetryHandle | null = null;
   let markerTimer: number | null = null;
-  let lastMarkerTime: MonotonicInstant | null = null;
+  let lastMarkerTime: MonotonicInstant = MONOTONIC_TIME_ORIGIN;
   let lastDataRefs: readonly (readonly CanonicalChartPoint[])[] = [];
   let lastZoomRange: string | undefined = '';
   let lastSeriesNames = '';
@@ -219,7 +220,7 @@ export function useBaseChart(
   const debouncedUpdateMarker = () => {
     const now = monotonicNow();
     if (markerTimer !== null) clearTimeout(markerTimer);
-    if (lastMarkerTime === null || monotonicElapsedMilliseconds(lastMarkerTime, now) > CHART_MARKER_DEBOUNCE_MS) {
+    if (monotonicElapsedMilliseconds(lastMarkerTime, now) > CHART_MARKER_DEBOUNCE_MS) {
       updateMarker();
       lastMarkerTime = now;
       return;
