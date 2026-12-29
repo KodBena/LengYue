@@ -442,17 +442,24 @@ for this marker—its population, exclusions, annotation requirements, and
 audit procedure—lives in `docs/PERFORMANCE.md`, not in a point-in-time
 worklog or in the current set of matches.
 
-**General rule.** A marker used to enumerate an auditable population is a
-source annotation and index, not proof about the item it marks. Before a
-marker is relied upon, its subject-matter owner document MUST define:
-(1) the exact token and annotation carrier/placement; (2) the population it
-indexes, including exclusions; (3) the required per-instance explanation or
-metadata; (4) a repeatable enumeration procedure; and (5) the substantive
-audit checks beyond marker presence. Every in-scope instance bears the
-marker at the specified location. The audit compares the enumerated set
-with the actual population, then checks the governing requirement
-independently. A missing marker does not exempt a relevant instance; a
-present marker does not certify conformance.
+**General rule.** An audit marker is a stable, machine-searchable label
+or annotation attached to an artifact or a location within it, identifying
+members of a defined population for audit. Its representation may be a
+comment token, metadata field, or equivalent; no programming language or
+document format is presumed. It is an index, not an attestation.
+
+The marker's contract belongs in the maintained, authoritative document
+that owns the subject matter being audited (the **owner document**), not
+solely in use-site comments, a generated hit list, or a point-in-time
+worklog. Before a marker is relied upon, the owner document MUST define:
+(1) the exact token and permitted carrier/placement; (2) the population it
+indexes, including exclusions; (3) the per-instance explanation or metadata
+required; (4) a repeatable enumeration procedure; and (5) the substantive
+audit checks independent of marker presence. Every in-scope artifact or
+location bears the marker at the specified location. The audit compares the
+enumerated set with the actual population, then checks the governing
+requirement independently. A missing marker does not exempt a relevant
+instance; a present marker does not certify conformance.
 
 **Rationale.** Without complete marker coverage, a source site that adds
 measurement or profiling work can escape an inventory and therefore escape
