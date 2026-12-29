@@ -21,6 +21,7 @@ import { useNavigation }    from '../../composables/useNavigation';
 import { useThumbnailCache } from '../../composables/cards/useThumbnailCache';
 import { warmSnapshotAccessor } from '../../composables/cards/usePreviewSnapshot';
 import { useNodePositionHashes } from '../../composables/cards/useNodePositionHashes';
+import { getTreeLayoutObserver } from '../../composables/perf/treeLayoutObserverRegistry';
 import { toggleNodeSelection } from '../../composables/cards/mint-selection';
 import { isReviewStartNode } from '../../composables/forest/tree-review-marker';
 import { themeColor }        from '../../utils/theme-color';
@@ -226,8 +227,12 @@ const expansion = useTreeExpansion();
 const { variationMarkerLabels } = useThumbnailCache();
 const { requestHashFill } = useNodePositionHashes();
 
-const treeRef   = toRef(props, 'tree');
-const { layout } = useTreeLayout(treeRef, undefined, expansion);
+const treeRef = toRef(props, 'tree');
+// PERF-INSTRUMENTATION: board-scoped measurement lookup exists only in DEV; production consumers receive no observer and perform no sampling.
+const treeLayoutObserverLookup = import.meta.env.DEV
+  ? () => getTreeLayoutObserver(props.boardId)
+  : undefined;
+const { layout } = useTreeLayout(treeRef, undefined, expansion, treeLayoutObserverLookup);
 
 // Self-sourced current node (Arc 2 / App-decouple). Reads the cursor
 // off the store's O(1) `boardsById` index keyed by the `boardId` prop
@@ -594,6 +599,7 @@ defineExpose({ contentDemandPx });
           v-for="item in nodeList"
           :key="item.id"
           v-memo="[item.isGameHead, item.isKnownPosition, item.isReviewStart, item.isSelectedForMint, item.isAnalyzing, item.move?.color, item.move?.type, item.isBranching, item.isExpanded, item.px, item.py]"
+          :data-tree-node-id="import.meta.env.DEV ? item.id : undefined"
         >
           <!-- Known-position marker (card-position-annotations Stage B).
                RADIUS NOTE (review REJECT finding 2,
@@ -696,7 +702,7 @@ defineExpose({ contentDemandPx });
                No `item.move?.type === 'pass'` branch here by design. -->
           <circle :cx="item.px" :cy="item.py" :r="NODE_R" :fill="nodeFill(item)" :stroke="nodeStroke(item)" stroke-width="1" class="node-circle" @click="onNodeClick($event, item.id)" />
 
-          <g v-if="item.isBranching" class="toggle-group" @click.stop="onToggleClick(item.parentIdForToggle as NodeId /* layout item's parent id is a NodeId */)" @mouseenter="e => onToggleEnter(e, item.parentIdForToggle as NodeId /* layout item's parent id is a NodeId */)" @mouseleave="onToggleLeave">
+          <g v-if="item.isBranching" class="toggle-group" :data-tree-parent-id="import.meta.env.DEV ? item.parentIdForToggle : undefined" @click.stop="onToggleClick(item.parentIdForToggle as NodeId /* layout item's parent id is a NodeId */)" @mouseenter="e => onToggleEnter(e, item.parentIdForToggle as NodeId /* layout item's parent id is a NodeId */)" @mouseleave="onToggleLeave">
             <line :x1="item.px" :y1="item.py" :x2="item.ix" :y2="item.iy" class="toggle-leader" stroke-width="1" stroke-dasharray="2,1" />
             <rect :x="item.ix - BOX_SIZE/2" :y="item.iy - BOX_SIZE/2" :width="BOX_SIZE" :height="BOX_SIZE" class="toggle-box" stroke-width="1" rx="1" />
             <line :x1="item.ix - 2.5" :y1="item.iy" :x2="item.ix + 2.5" :y2="item.iy" class="toggle-mark" stroke-width="1" />
