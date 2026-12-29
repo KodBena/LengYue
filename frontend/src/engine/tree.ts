@@ -5,7 +5,7 @@
  * License: Public Domain (The Unlicense)
  */
 
-import { deriveRootedGameTree, RootedGameTreeContractError } from '../types/game';
+import { deriveRootedGameTree, missingRootContractError } from '../types/game';
 import type { GameNode, GameNodeMap, NodeId, RootedGameTree } from '../types';
 
 export interface NodePosition {
@@ -225,10 +225,7 @@ export function computeLayout(tree: RootedGameTree): LayoutResult {
   const { nodes, rootNodeId } = tree;
   const relative = buildRelativeLayout(nodes, rootNodeId);
   if (!relative) {
-    throw new RootedGameTreeContractError(
-      'missing-root',
-      `Rooted game tree root ${rootNodeId} is absent from its node table.`,
-    );
+    throw missingRootContractError(rootNodeId);
   }
 
   const positions = new Map<NodeId, NodePosition>();

@@ -265,10 +265,9 @@ const activeBoardId = computed<BoardId | null>(() => activeBoard.value?.id ?? nu
 // This projection preserves BoardState's owner-held root/node relation while
 // exposing only the game-tree contract TreeWidget needs. It is stable across
 // cursor-only changes; construction performs only the root boundary checks.
-const activeBoardTree = computed<RootedGameTree>(() => {
+const activeBoardTree = computed<RootedGameTree | null>(() => {
   const board = activeBoard.value;
-  if (!board) throw new Error('Cannot construct the active tree without an active board.');
-  return createRootedGameTree(board);
+  return board ? createRootedGameTree(board) : null;
 });
 // Batch card-minting selection (commissioner-designed, ledger rows
 // 926/957/1008) — reads the module-scope registry both `TreeWidget`'s
@@ -1501,7 +1500,7 @@ const exclusiveHeaderOnlyByPath = computed<Record<string, boolean>>(() => ({
             ></div>
             <div id="tree-panel-header">{{ $t('app.chrome.gameTreePanelHeader') }}</div>
             <TreeWidget
-              v-if="activeBoard"
+              v-if="activeBoard && activeBoardTree"
               ref="treeWidgetRef"
               :tree="activeBoardTree"
               :board-id="activeBoard.id"

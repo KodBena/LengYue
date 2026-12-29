@@ -151,7 +151,6 @@ export type {
 } from './types/game';
 export {
   createRootedGameTree,
-  deriveRootedGameTree,
   RootedGameTreeContractError,
 } from './types/game';
 

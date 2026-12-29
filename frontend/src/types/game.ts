@@ -232,6 +232,14 @@ export class RootedGameTreeContractError extends Error {
   }
 }
 
+/** Keep the missing-root failure contract and diagnostic in one place. */
+export function missingRootContractError(rootNodeId: NodeId): RootedGameTreeContractError {
+  return new RootedGameTreeContractError(
+    'missing-root',
+    `Rooted game tree root ${rootNodeId} is absent from its node table.`,
+  );
+}
+
 /**
  * Validate a candidate root/node relation. This is intentionally private:
  * callers must either present the owning BoardState or derive from a value
@@ -243,10 +251,7 @@ function makeRootedGameTree(
 ): RootedGameTree {
   const root = nodes[rootNodeId];
   if (!root) {
-    throw new RootedGameTreeContractError(
-      'missing-root',
-      `Rooted game tree root ${rootNodeId} is absent from its node table.`,
-    );
+    throw missingRootContractError(rootNodeId);
   }
   if (root.id !== rootNodeId) {
     throw new RootedGameTreeContractError(

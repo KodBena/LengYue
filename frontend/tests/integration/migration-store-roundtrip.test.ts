@@ -87,12 +87,16 @@ vi.mock('../../src/composables/cards/board-card-trees', () => ({
 }));
 
 import {
+  addBoard,
   migrate,
   CURRENT_SCHEMA_VERSION,
+  updateBoardState,
   updateFromRemote,
   buildPersistencePayload,
   resetWorkspace,
+  store,
 } from '../../src/store';
+import { createInitialBoard } from '../../src/store/board-factory';
 
 // ── Key-path collection ─────────────────────────────────────────────
 
@@ -391,6 +395,53 @@ describe('review-session v80 → v81 migration', () => {
     expect(migrated.session.reviews.restoredBoard.visitedQueueIndices).toEqual([0, 1, 2]);
     expect(migrated.session.reviews.finishedBoard.status).toBe('REVIEWED');
     expect(migrated.session.reviews.finishedBoard.visitedQueueIndices).toEqual([0, 1]);
+  });
+});
+
+describe('rooted game-tree publication boundaries', () => {
+  it('refuses an incoherent persisted root before replacing the workspace', () => {
+    const invalidBoard = createInitialBoard();
+    invalidBoard.nodes = {};
+    const previousBoards = store.boards;
+    const blob = legacyV1Blob();
+    blob.boards = [invalidBoard];
+
+    expect(() => updateFromRemote(blob)).toThrowError(
+      expect.objectContaining({
+        name: 'RootedGameTreeContractError',
+        code: 'missing-root',
+      }),
+    );
+    expect(store.boards).toBe(previousBoards);
+  });
+
+  it('refuses incoherent boards before add or replacement publication', () => {
+    const invalidBoard = createInitialBoard();
+    invalidBoard.nodes = {};
+    const previousBoards = store.boards;
+
+    expect(() => addBoard(invalidBoard)).toThrowError(
+      expect.objectContaining({
+        name: 'RootedGameTreeContractError',
+        code: 'missing-root',
+      }),
+    );
+    expect(store.boards).toBe(previousBoards);
+
+    const validBoard = createInitialBoard();
+    addBoard(validBoard);
+    const index = store.boards.length - 1;
+    const previousBoard = store.boards[index];
+    const invalidReplacement = createInitialBoard();
+    invalidReplacement.nodes = {};
+
+    expect(() => updateBoardState(index, invalidReplacement)).toThrowError(
+      expect.objectContaining({
+        name: 'RootedGameTreeContractError',
+        code: 'missing-root',
+      }),
+    );
+    expect(store.boards[index]).toBe(previousBoard);
   });
 });
 
