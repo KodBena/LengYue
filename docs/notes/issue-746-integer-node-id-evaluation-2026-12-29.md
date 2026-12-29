@@ -171,3 +171,103 @@ The corrected #733 figures describe initial load/mount, not repeated expansion.
 No production representation change is adopted by this branch at this stage.
 #746 remains open until the integer comparison and observer-backed
 expand/collapse timings are recorded and the remaining candidates are decided.
+
+
+## 2026-12-29 ABBA expansion-phase timing addendum
+
+The four observer-backed captures were committed at
+`cf020bded01ad6b1ef1b83b8b294681d6b581a41` under
+`frontend/ephemera/tec/`. The four compressed blobs were verified against
+their Git blob SHA-1 values and all passed `zstd -t`.
+
+Capture order was Chromium 1, Firefox 1, Firefox 2, Chromium 2. All four
+sidecars have schema version 6, `valid: true`, completed scenarios, and no
+scenario, isolation, capture, profile or finalization failure. Both drivers
+used headed, visible pages on the same Linux/x64 host (same host fingerprint,
+four hardware threads), 1280×720 viewport and device scale factor 1.
+Chrome was Google Chrome 159.0.8154.112; Firefox was 162.0.1. All application
+API requests were stubbed, with zero real-backend requests. Both memory
+profilers were disabled.
+
+The four runs have identical structural witnesses:
+- SGF AST nodes: 9,303; engine nodes: 9,302; variation nodes: 9,000.
+- The selected fork has four children (three variations).
+- Collapsed: 302 visible nodes / 301 edges, layout checksum
+  `7ccb08d275a3ccfa`.
+- Expanded: 332 visible nodes / 331 edges, layout checksum
+  `23dcb8cb47424df5`.
+
+Each capture used one warmup, five measured repetitions and ten cycles per
+repetition: 50 expand and 50 collapse toggles per capture. The two captures
+per browser therefore contribute 100 samples in each direction.
+
+### Observer aggregation semantics
+
+Each measured toggle records two `node-edge-projection` observations:
+`edges` is read first in the SVG template, then `nodeList`. Consequently,
+the sidecar's 100 samples per direction per capture are individual computed
+durations, not 100 per-toggle projection totals. The per-toggle totals below
+pair adjacent `edges` and `nodeList` samples in their recorded order.
+
+The `vue-render-patch` observation spans TreeWidget's
+`onBeforeUpdate`→`onUpdated` interval. The computed projections run inside
+that render interval, so projection and render/patch values overlap. The
+`vueFlush` measurement also encloses that lifecycle interval. These values
+must not be added together.
+
+### Results
+
+Pooled distributions over both captures per browser:
+
+| Direction / phase | Chrome median / p90 (ms) | Firefox median / p90 (ms) |
+|---|---:|---:|
+| Expand: node + edge projection, paired per-toggle total | 3.6 / 3.9 | 6.0 / 7.0 |
+| Collapse: node + edge projection, paired per-toggle total | 3.4 / 3.6 | 6.0 / 7.0 |
+| Expand: Vue render/patch interval | 2.4 / 2.8 | 5.0 / 6.0 |
+| Collapse: Vue render/patch interval | 1.9 / 2.2 | 3.0 / 4.0 |
+| Combined directions: projection, paired per-toggle total | 3.5 / 3.8 | 6.0 / 7.0 |
+| Combined directions: Vue render/patch interval | 2.3 / 2.6 | 4.0 / 6.0 |
+
+Run-to-run medians were stable. Chrome's projection medians were 3.6 ms
+(expand) and 3.4 ms (collapse) in both captures; its render/patch medians
+were 2.4 ms (expand) and 1.8/1.9 ms (collapse). Firefox's projection medians
+were 6.0 ms in both directions and both captures; render/patch medians were
+5.0 ms (expand) and 3.0/3.5 ms (collapse).
+
+The capture configurations are not identical in their native instrumentation:
+Chromium recorded the CDP timeline trace without the V8 CPU-sampling category;
+Firefox ran its `MOZ_PROFILER_STARTUP` native profiler. This is a material
+qualification on engine-to-engine ratios. The repeated per-browser results
+are stable, but the ratio is descriptive of these capture configurations and
+must not be presented as a profiler-free engine-only comparison.
+
+### Final candidate decisions
+
+- **Runtime-local integer index with canonical string persistence:** reject
+  this half-migration. The measured registry, canonical restoration and
+  post-parse re-index boundaries outweigh the filter/layout-only advantage.
+- **Complete numeric scalar NodeId migration:** retain as deferred contract
+  work in [#767](https://github.com/KodBena/LengYue/issues/767), not rejected.
+  It must replace the representation through the wire and persistence
+  boundaries rather than translating at every boundary. #736 remains the
+  uniqueness invariant owner.
+- **TreeWidget node/edge projection reuse:** the observer now quantifies the
+  per-toggle projection cost. Retain the identity-cache candidate as deferred
+  implementation work in [#766](https://github.com/KodBena/LengYue/issues/766).
+  The captured figures are its before-state; any change must demonstrate
+  before/after allocation and end-to-end expansion improvement. This is not
+  authorization for a Vue renderer or identifier rewrite.
+- **Filtered-view cache and subtree-layout reuse:** retain as separate
+  deferred work in [#764](https://github.com/KodBena/LengYue/issues/764) and
+  [#765](https://github.com/KodBena/LengYue/issues/765). This observer does
+  not time the pure filter or layout phases; #670 retains measurement and
+  algorithm ownership, and those issues require their own phase-specific
+  before/after evidence.
+- **Root identity and NodeId allocation:** remain with #757 and #736
+  respectively. Hydration and node-position serialization remain with
+  #761/#762.
+
+The integer comparison and both outstanding SPA timing legs are now
+recorded. No production representation or rendering change is adopted under
+#746. The audit deliverable is complete; the separately owned implementation
+items remain open backlog work.
