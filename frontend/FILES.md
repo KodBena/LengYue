@@ -394,7 +394,7 @@ frontend/src/
 │   └── sgf/                                  SGF I/O.
 │       ├── loadIntoBoard.ts           [B2]  loadSgfIntoBoard — parse + overwrite an existing board + navigate-to-leaf. The bare load primitive (fail-loud); useDirtyBoardGuard wraps it with the confirm-modal, the perf context calls it directly.
 │       ├── useSgfDownload.ts          [B3]  Export the active board to an SGF file.
-│       └── useSgfLoader.ts            [B3]  SGF file-dialog loader; parse + create-board sequence.
+│       └── useSgfLoader.ts            [B3]  SGF file-dialog loader through the shared parseAndLoadSgf file-trust boundary; preserves filename, active-path and create-board semantics.
 │
 ├── engine/                                  Pure Go-engine code: rules, SGF, KataGo wire, board rendering.
 │   ├── analysis-config-curation.ts    [B3]  Bit-equivalent rewriter for KataGo `analysis_config` symbol bodies.
@@ -411,7 +411,11 @@ frontend/src/
 │   ├── rules.ts                       [B3]  Pure Go rules engine (legality, captures, ko).
 │   ├── rulesets.ts                    [B3]  The four ruling-mandated named rulesets (AGA/Chinese/Japanese/Tromp-Taylor): RulesetName, total case-insensitive normalizeRuleset (sole RulesetName construction site), and rulesetToWireName (display name → KataGo wire spelling, single home).
 │   ├── sgf-normalize.ts               [B3]  Load-time normalisation of the SGF initial position: hoists AB/AW (and PL) from leading move-less setup nodes into the root and infers PL[W] for a White-first handicap game, so root-only engine readers (getInitialStones → KataGo initialStones) match what the loader displays. Pure; type-only imports.
-│   ├── sgf-loader.ts                  [B3]  SGF parser → GameNode forest. Root turn seeded from getInitialPlayer (PL[W] override for a handicap board; defaults 'B').
+│   ├── sgf-load.ts                    [B3]  Single parser-to-engine entry point: narrows @sabaki/sgf output from unknown through the SGF file-trust boundary and supports optional phase observation.
+│   ├── sgf-load-benchmark-schema.ts   [B3]  Versioned schema id shared by serialized Node/SPA SGF-load reports.
+│   ├── sgf-load-observer.ts           [B3]  Typed optional measurement port for SGF-load phases; absent observer directly executes operations without timing.
+│   ├── sgf-load-witness.ts            [B3]  Stable structural graph witness excluding random identities and free-text properties.
+│   ├── sgf-loader.ts                  [B3]  SGF parser-output validation and typed GameNode forest construction. Root turn seeded from getInitialPlayer; optional phase observer; loadSgf remains board-only projection.
 │   ├── sgf-writer.ts                  [B3]  GameNode forest → SGF serialisation.
 │   ├── suggestion-colors.ts           [B3]  Pure colour utilities for move-suggestion overlays.
 │   ├── tree.ts                        [B2]  Go-tree visibility filter keyed by directed branch edges + compact occupied-track layout.
