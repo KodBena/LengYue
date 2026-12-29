@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { allocateNodeId } from '../../../src/engine/node-id';
 import { loadSgf } from '../../../src/engine/sgf-loader';
 import { applyGoMove, applyPass } from '../../../src/logic';
