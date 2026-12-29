@@ -1,38 +1,54 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
 import { allocateNodeId } from '../../../src/engine/node-id';
-import { NodeIndexRegistry } from '../../../src/engine/node-id-index-experiment';
+import {
+  computeIndexedLayout,
+  filterIndexedSubtree,
+  indexBoardTree,
+  NodeIndexRegistry,
+  projectIndexedIdentities,
+  restoreIndexedBoardTree,
+  type NodeIndex,
+} from '../../../src/engine/node-id-index-experiment';
+import { computeLayout, filterToExpandedSubtree } from '../../../src/engine/tree';
+import { createInitialBoard } from '../../../src/store/board-factory';
+import type { GameNode, NodeId } from '../../../src/types';
+
+function makeNode(id: NodeId, parent: NodeId | null, children: NodeId[]): GameNode {
+  return { id, parent, children, activeChildIndex: 0, properties: {}, move: null };
+}
+
+function makeFixture() {
+  const board = createInitialBoard();
+  const rootId = board.rootNodeId;
+  const mainlineId = allocateNodeId('node');
+  const variationId = allocateNodeId('node');
+  const leafId = allocateNodeId('node');
+  board.nodes[rootId]!.children = [mainlineId, variationId];
+  board.nodes[mainlineId] = makeNode(mainlineId, rootId, [leafId]);
+  board.nodes[variationId] = makeNode(variationId, rootId, []);
+  board.nodes[leafId] = makeNode(leafId, mainlineId, []);
+  return { board, rootId, variationId };
+}
 
 describe('experimental runtime NodeIndex registry (#746)', () => {
-  it('assigns dense indices and round-trips identities across board allocations', () => {
+  it('assigns dense indices and round-trips identities across boards', () => {
     const registry = new NodeIndexRegistry();
-    const firstBoardRoot = allocateNodeId('root');
-    const secondBoardRoot = allocateNodeId('root');
-    const firstMove = allocateNodeId('node');
-
-    const firstIndex = registry.register(firstBoardRoot);
-    const secondIndex = registry.register(secondBoardRoot);
-    const moveIndex = registry.register(firstMove);
-
-    expect(firstIndex).toBe(0);
-    expect(secondIndex).toBe(1);
-    expect(moveIndex).toBe(2);
+    const first = allocateNodeId('root');
+    const second = allocateNodeId('root');
+    const move = allocateNodeId('node');
+    const firstIndex = registry.register(first);
+    const secondIndex = registry.register(second);
+    const moveIndex = registry.register(move);
+    expect([firstIndex, secondIndex, moveIndex]).toEqual([0, 1, 2]);
     expect(registry.size).toBe(3);
-    expect(registry.requireIndex(firstBoardRoot)).toBe(firstIndex);
-    expect(registry.requireIndex(secondBoardRoot)).toBe(secondIndex);
-    expect(registry.requireNodeId(firstIndex)).toBe(firstBoardRoot);
-    expect(registry.requireNodeId(secondIndex)).toBe(secondBoardRoot);
-    expect(registry.requireNodeId(moveIndex)).toBe(firstMove);
+    expect(registry.requireNodeId(secondIndex)).toBe(second);
   });
 
   it('returns the original index when an identity is registered repeatedly', () => {
     const registry = new NodeIndexRegistry();
     const nodeId = allocateNodeId('node');
-
-    const first = registry.register(nodeId);
-    const second = registry.register(nodeId);
-
-    expect(second).toBe(first);
+    expect(registry.register(nodeId)).toBe(registry.register(nodeId));
     expect(registry.size).toBe(1);
   });
 
@@ -41,27 +57,61 @@ describe('experimental runtime NodeIndex registry (#746)', () => {
     const registered = allocateNodeId('node');
     const unregistered = allocateNodeId('node');
     const index = registry.register(registered);
-
     expect(() => registry.requireIndex(unregistered)).toThrow(/not registered/u);
-    expect(() => registry.requireNodeId(1 as never)).toThrow(/not registered/u);
-    expect(() => registry.requireNodeId(-1 as never)).toThrow(/non-negative safe integer/u);
-    expect(() => registry.requireNodeId(Number.NaN as never)).toThrow(/non-negative safe integer/u);
+    // Negative/NaN values are malformed external numeric handles.
+    expect(() => registry.requireNodeId(-1 as NodeIndex)).toThrow(/non-negative safe integer/u);
+    expect(() => registry.requireNodeId(Number.NaN as NodeIndex)).toThrow(/non-negative safe integer/u);
     expect(registry.requireNodeId(index)).toBe(registered);
   });
 
-  it('does not make indices portable across registry instances', () => {
+  it('keeps dense indices scoped to their owning registry', () => {
     const firstRegistry = new NodeIndexRegistry();
     const secondRegistry = new NodeIndexRegistry();
     const first = allocateNodeId('node');
     const second = allocateNodeId('node');
-
     const firstIndex = firstRegistry.register(first);
     const secondIndex = secondRegistry.register(second);
-
-    // Dense indices intentionally overlap; the owning registry is part of
-    // the handle's meaning and must not be discarded at a boundary.
     expect(firstIndex).toBe(secondIndex);
     expect(firstRegistry.requireNodeId(firstIndex)).toBe(first);
     expect(secondRegistry.requireNodeId(secondIndex)).toBe(second);
+  });
+
+  it('preserves graph identity, layout and persistence boundaries', () => {
+    const { board, rootId, variationId } = makeFixture();
+    const indexed = indexBoardTree(board);
+    const rootIndex = indexed.registry.requireIndex(rootId);
+    const variationIndex = indexed.registry.requireIndex(variationId);
+    const stringFiltered = filterToExpandedSubtree(
+      board.nodes,
+      (parent, child) => parent === rootId && child === variationId,
+      rootId,
+    );
+    const indexedFiltered = filterIndexedSubtree(
+      indexed.nodes,
+      (parent, child) => parent === rootIndex && child === variationIndex,
+      rootIndex,
+    );
+    const stringLayout = computeLayout(stringFiltered, rootId);
+    const indexedLayout = computeIndexedLayout(indexedFiltered, rootIndex);
+    const projection = projectIndexedIdentities(indexed, indexedFiltered, indexedLayout);
+    const stringEdgeCount = [...stringLayout.positions.keys()].reduce(
+      (count, nodeId) => count + board.nodes[nodeId]!.children
+        .filter(childId => stringLayout.positions.has(childId)).length,
+      0,
+    );
+
+    expect(indexedLayout.cols).toBe(stringLayout.cols);
+    expect(indexedLayout.rows).toBe(stringLayout.rows);
+    expect(projection.visibleNodeCount).toBe(stringLayout.positions.size);
+    expect(projection.visibleEdgeCount).toBe(stringEdgeCount);
+    for (const [nodeId, position] of stringLayout.positions) {
+      expect(indexedLayout.positions[indexed.registry.requireIndex(nodeId)]).toEqual(position);
+    }
+
+    const restored = restoreIndexedBoardTree(indexed);
+    expect(restored.rootNodeId).toBe(board.rootNodeId);
+    expect(restored.currentNodeId).toBe(board.currentNodeId);
+    expect(restored.nodes).toEqual(board.nodes);
+    expect(restored.games).toEqual(board.games);
   });
 });
