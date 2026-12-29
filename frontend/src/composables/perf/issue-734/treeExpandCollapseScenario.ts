@@ -340,12 +340,16 @@ export function createTreeExpandCollapseScenario(
         // nodeList; wait for their existing debounced hash-fill request to
         // settle before clearing the observer so the measured repetitions
         // report only projection/render work, not the one-time fill lifecycle.
+        const hashFillCountBeforePrime = observer.count('delayed-node-position-hash-fill');
         await runExpansionCycles(
           ctx, svg, target, calibration,
           witnesses.collapsedWitness, witnesses.expandedWitness,
           1, -cfg.warmups - 2, fixture.board, observer,
         );
-        await observer.waitFor('delayed-node-position-hash-fill', 2);
+        await observer.waitFor(
+          'delayed-node-position-hash-fill',
+          hashFillCountBeforePrime + 1,
+        );
         observer.clear();
 
         const warmups: ExpansionCycleSample[][] = [];
