@@ -17,9 +17,7 @@
  */
 
 import { errorToMessage } from '../../lib/error-message';
-// @ts-ignore — @sabaki/sgf has no type declarations
-import sgf from '@sabaki/sgf';
-import { loadSgf } from '../../engine/sgf-loader';
+import { parseAndLoadSgf } from '../../engine/sgf-load';
 import { navigateTo } from '../../engine/navigator';
 import { getActiveVariationPath } from '../../engine/util';
 import { addBoard, store, pushSystemMessage } from '../../store';
@@ -38,8 +36,7 @@ export function useSgfLoader(): SgfLoaderActions {
   async function loadFile(file: File): Promise<void> {
     try {
       const content = await file.text();
-      const sabakiTrees = sgf.parse(content);
-      const newBoard = loadSgf(sabakiTrees);
+      const newBoard = parseAndLoadSgf(content).board;
       // Stamp the source filename onto the board. `loadSgf` lives in
       // `engine/` and doesn't see the File API — this composable is the
       // boundary where the user's chosen filename is observable. Read

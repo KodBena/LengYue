@@ -30,6 +30,7 @@ import { generateUUID } from '../lib/utils';
 import { validateMove } from './rules';
 import { normalizeLeadingSetup } from './sgf-normalize';
 import type { BoardState, GameNode, NodeId, StoneColor, Point } from '../types';
+import { measureSgfLoadPhase, type SgfLoadObserver } from './sgf-load-observer';
 import { allocateNodeId } from './node-id';
 
 /**
@@ -84,25 +85,92 @@ function parseBoardSize(raw: string | undefined): number {
   return size;
 }
 
-export function loadSgf(sabakiOutput: any): BoardState {
-  const sabakiRoot = sabakiOutput[0];
+interface ParsedSgfNode {
+  readonly data: Record<string, string[]>;
+  readonly children?: readonly unknown[];
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function isStringListRecord(value: unknown): value is Record<string, string[]> {
+  if (!isRecord(value)) return false;
+  return Object.values(value).every(
+    values => Array.isArray(values) && values.every(item => typeof item === 'string'),
+  );
+}
+
+function isUnknownArray(value: unknown): value is readonly unknown[] {
+  return Array.isArray(value);
+}
+
+/** Refine the external parser's untyped output at the engine trust boundary. */
+function requireParsedSgfNode(value: unknown): ParsedSgfNode {
+  if (!isRecord(value) || !isStringListRecord(value.data)) {
+    throw new TypeError('Malformed SGF parser output: expected a node with string-list data.');
+  }
+  if (value.children !== undefined && !isUnknownArray(value.children)) {
+    throw new TypeError('Malformed SGF parser output: node children must be an array.');
+  }
+  return value.children === undefined
+    ? { data: value.data }
+    : { data: value.data, children: value.children };
+}
+
+function requireParsedSgfRoot(value: unknown): ParsedSgfNode {
+  if (!Array.isArray(value) || value.length === 0) {
+    throw new TypeError('Malformed SGF parser output: expected a non-empty collection.');
+  }
+  return requireParsedSgfNode(value[0]);
+}
+
+export interface SgfLoadResult {
+  readonly board: BoardState;
+  readonly firstGameTreeAstNodeCount: number;
+}
+
+export function loadSgfDetailed(
+  sabakiOutput: unknown,
+  observer?: SgfLoadObserver,
+): SgfLoadResult {
   const nodes: Record<NodeId, GameNode> = {};
-
-  const size = parseBoardSize(sabakiRoot.data['SZ']?.[0]);
-
-  const rootId = transform(sabakiRoot, null, nodes, size);
+  // PERF-INSTRUMENTATION: per-node AST visitation count supplies the stable structural witness for SGF benchmark workloads.
+  let firstGameTreeAstNodeCount = 0;
+  // PERF-INSTRUMENTATION: optional phase boundary for AST transformation; no clock/sampling occurs when observer is absent.
+  const { rootId, size } = measureSgfLoadPhase(observer, 'ast-to-engine-transform', () => {
+    const sabakiRoot = requireParsedSgfRoot(sabakiOutput);
+    const boardSize = parseBoardSize(sabakiRoot.data['SZ']?.[0]);
+    const transformedRootId = transform(
+      sabakiRoot,
+      null,
+      nodes,
+      boardSize,
+      () => { firstGameTreeAstNodeCount += 1; },
+    );
+    return { rootId: transformedRootId, size: boardSize };
+  });
 
   // 0. Make the root the single home of the initial position (ADR-0000
   // display/analysis-divergence class — see `sgf-normalize.ts`). Must
   // run before `hydrate` and before `getInitialPlayer` below, so the
   // projection and every root-only engine reader see the same data.
   // Each data-changing step is recorded prod-visibly (ADR-0002 level 5).
-  for (const notice of normalizeLeadingSetup(nodes, rootId)) {
+  // PERF-INSTRUMENTATION: optional phase boundary for leading setup normalization; no clock/sampling occurs when observer is absent.
+  const normalizationNotices = measureSgfLoadPhase(
+    observer,
+    'leading-setup-normalization',
+    () => normalizeLeadingSetup(nodes, rootId),
+  );
+  for (const notice of normalizationNotices) {
     console.info(`[SgfLoader] normalised (${notice.kind}): ${notice.detail}`);
   }
 
   // 1. Calculate the entire tree's deltas
-  hydrate(rootId, nodes, {}, null, size);
+  // PERF-INSTRUMENTATION: optional phase boundary for full graph hydration; no clock/sampling occurs when observer is absent.
+  measureSgfLoadPhase(observer, 'full-graph-hydration', () =>
+    hydrate(rootId, nodes, {}, null, size),
+  );
 
   // 2. Create the base state. Each loadSgf call mints a fresh
   // clientGameId — two loads of the same SGF produce two distinct
@@ -148,20 +216,27 @@ export function loadSgf(sabakiOutput: any): BoardState {
     }
   }
 
-  return state;
+  return { board: state, firstGameTreeAstNodeCount };
+}
+
+/** Backwards-compatible board-only projection for existing engine consumers. */
+export function loadSgf(sabakiOutput: unknown, observer?: SgfLoadObserver): BoardState {
+  return loadSgfDetailed(sabakiOutput, observer).board;
 }
 
 function transform(
-  sabakiNode: any,
+  sabakiNodeInput: unknown,
   parentId: NodeId | null,
   nodes: Record<NodeId, GameNode>,
-  size: number
+  size: number,
+  visit: () => void,
 ): NodeId {
-  // Justified brand mint (ADR-0002 Rule 2): this Band-3 SGF loader is the
-  // sole construction site for loader-minted node ids, branding the fresh
-  // `node-` string into the Band-2 NodeId vocabulary (ADR-0003 band
-  // boundary — Band 3 loader minting a Band 2 branded id). Safe by
-  // construction: the id is created here and registered in `nodes` below.
+  const sabakiNode = requireParsedSgfNode(sabakiNodeInput);
+  visit();
+  // ADR-0003 band boundary: this Band-3 transform asks the sole production
+  // NodeId allocator for a root/child identity. The session-wide sequence
+  // prevents cross-board aliasing; the occupied-key guard protects retained
+  // legacy graph entries before insertion into this board's node map.
   const id = allocateNodeId(parentId === null ? 'root' : 'node', candidate =>
     Object.hasOwn(nodes, candidate),
   );
@@ -184,7 +259,7 @@ function transform(
 
   if (sabakiNode.children) {
     for (const child of sabakiNode.children) {
-      const childId = transform(child, id, nodes, size);
+      const childId = transform(child, id, nodes, size, visit);
       node.children.push(childId);
     }
   }
