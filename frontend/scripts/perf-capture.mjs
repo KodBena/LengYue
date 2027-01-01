@@ -23,7 +23,7 @@
  *   node scripts/perf-capture.mjs <scenario> [--url U] [--out DIR]
  *        [--visits N] [--model SUBSTR] [--proxy-url WS] [--adapt] [--sgf FILE]
  *        [--popover-target queue|sliders] [--headed] [--connect CDP_URL] [--executable PATH] [--persist]
- *        [--wait-engine-ms N]
+ *        [--wait-engine-ms N] [--diagnostic] [--diagnostic-timeout-ms N]
  *
  * Faithfulness modes (rendering path):
  *   (default)   headless Chromium — fast, CI-friendly, but no real X11
@@ -59,7 +59,7 @@ import { createOwnedBenchmarkBrowserSession } from './perf-browser-session.ts';
 const argv = process.argv.slice(2);
 const scenario = argv[0];
 if (!scenario || scenario.startsWith('--')) {
-  console.error('usage: node scripts/perf-capture.mjs <scenario> [--url U] [--out DIR] [--visits N] [--model SUBSTR] [--proxy-url WS] [--adapt] [--sgf FILE] [--popover-target T] [--headed] [--connect CDP_URL] [--executable PATH] [--persist] [--wait-engine-ms N] [--cpu-profile]');
+  console.error('usage: node scripts/perf-capture.mjs <scenario> [--url U] [--out DIR] [--visits N] [--model SUBSTR] [--proxy-url WS] [--adapt] [--sgf FILE] [--popover-target T] [--headed] [--connect CDP_URL] [--executable PATH] [--persist] [--wait-engine-ms N] [--cpu-profile] [--diagnostic] [--diagnostic-timeout-ms N]');
   process.exit(2);
 }
 function flag(name, fallback) {
@@ -81,6 +81,16 @@ const persist = argv.includes('--persist');
 // this optional pre-wait is only for scenarios that assume an already-connected
 // engine. Default 0 (off).
 const waitEngineMs = Number(flag('wait-engine-ms', '0'));
+const diagnostic = argv.includes('--diagnostic');
+const diagnosticTimeoutMs = Number(flag('diagnostic-timeout-ms', '180000'));
+const diagnosticPollMs = 5_000;
+const diagnosticProbeTimeoutMs = 1_500;
+if (diagnostic && scenario !== 'tree-filter-layout-navigation') {
+  throw new Error('--diagnostic is currently defined only for tree-filter-layout-navigation.');
+}
+if (diagnostic && (!Number.isSafeInteger(diagnosticTimeoutMs) || diagnosticTimeoutMs <= 0)) {
+  throw new Error('--diagnostic-timeout-ms must be a positive safe integer.');
+}
 function gitValue(args) {
   try {
     return execFileSync('git', args, {
@@ -112,6 +122,7 @@ if (flag('proxy-url', undefined) !== undefined) cfg.proxyUrl = flag('proxy-url')
 if (flag('model', undefined) !== undefined) cfg.model = flag('model');
 // Adaptive defaults OFF in the scenarios (the green-arc protocol); --adapt opts in.
 if (argv.includes('--adapt')) cfg.adaptive = true;
+if (diagnostic) cfg.diagnostic = true;
 // Load a real SGF file as the fixture (e.g. capture a 342-turn game at its
 // real depth, rather than the generated 100-move grid fixture).
 const sgfPath = flag('sgf', undefined);
@@ -144,7 +155,7 @@ const TRACE_CATEGORIES = [
 const stamp = new Date().toISOString().replace(/[:.]/g, '-');
 const outPath = join(outDir, `${scenario}-${stamp}.json`);
 
-console.log(`[perf-capture] scenario=${scenario} url=${url} out=${outPath} ${connectUrl ? `connect=${connectUrl}` : `headed=${headed}`}`);
+console.log(`[perf-capture] scenario=${scenario} url=${url} ${diagnostic ? 'diagnostic=true' : `out=${outPath}`} ${connectUrl ? `connect=${connectUrl}` : `headed=${headed}`}`);
 
 // Attach to a user-launched Chromium or launch an owned one. In either mode,
 // the benchmark acquires a fresh context and never selects an ambient context.
@@ -169,14 +180,50 @@ try {
   }
   page = await context.newPage();
   const scenarioResultLines = [];
+  const scenarioProgress = [];
+  const pageErrors = [];
   page.on('console', (m) => {
     const message = m.text();
-    console.log(`  [page:${m.type()}] ${message}`);
+    if (diagnostic && message.startsWith('PERF670_NAVIGATION_PROGRESS=')) {
+      const record = message.slice('PERF670_NAVIGATION_PROGRESS='.length);
+      scenarioProgress.push(record);
+      if (scenarioProgress.length > 8) scenarioProgress.shift();
+      console.log('PERF670_CAPTURE_PROGRESS=' + record);
+      return;
+    }
     if (message.startsWith('PERF670_NAVIGATION_RESULT=')) {
       scenarioResultLines.push(message.slice('PERF670_NAVIGATION_RESULT='.length));
+      if (diagnostic) {
+        try {
+          const result = JSON.parse(scenarioResultLines[scenarioResultLines.length - 1]);
+          console.log('PERF670_CAPTURE_RESULT=' + JSON.stringify({
+            engineNodeCount: result.fixture?.engineNodeCount ?? null,
+            variationEdges: result.protocol?.totalVariationEdges ?? null,
+            measuredVariationEdges: result.protocol?.measuredVariationEdges ?? null,
+            variationDurationMs: result.protocol?.measuredDurationMs ?? null,
+            recomputes: result.treeLayoutPhases?.pairedRecomputeCount ?? null,
+            filterMedianMs: result.treeLayoutPhases?.visibleSubtreeFilter?.medianMs ?? null,
+            layoutMedianMs: result.treeLayoutPhases?.treeLayout?.medianMs ?? null,
+            navigationActions: result.scrolling?.actionCount ?? null,
+          }));
+        } catch (error) {
+          console.error('[capture-diagnostic] invalid scenario result: ' + String(error));
+        }
+      } else {
+        console.log(`  [page:${m.type()}] ${message}`);
+      }
+      return;
+    }
+    if (!diagnostic || m.type() === 'error' || m.type() === 'warning') {
+      console.log(`  [page:${m.type()}] ${message}`);
     }
   });
-  page.on('pageerror', (e) => console.error(`  [page:error] ${e.message}`));
+  page.on('pageerror', (e) => {
+    const message = e.message;
+    pageErrors.push(message);
+    if (pageErrors.length > 8) pageErrors.shift();
+    console.error(`  [page:error] ${message}`);
+  });
 
   console.log('[perf-capture] loading app…');
   await page.goto(url, { waitUntil: 'load', timeout: 30_000 });
@@ -207,41 +254,164 @@ try {
     console.log(`[perf-capture] engine connected: ${connected}`);
   }
 
-  const client = await context.newCDPSession(page);
-  console.log('[perf-capture] starting trace…');
-  await client.send('Tracing.start', {
-    transferMode: 'ReturnAsStream',
-    categories: TRACE_CATEGORIES,
-  });
+  let client = null;
+  let scenarioStatus = { kind: 'not-started' };
+  if (diagnostic) {
+    console.log('[perf-capture] diagnostic mode: trace recording disabled; output is bounded and pasteable.');
+    const diagnosticRunStartedAt = Date.now();
+    const scenarioPromise = page.evaluate(
+      ({ name, c }) => window.__perfScenario.run(name, c),
+      { name: scenario, c: cfg },
+    ).then(
+      () => ({ kind: 'completed' }),
+      error => ({ kind: 'failed', error: error?.message ?? String(error) }),
+    );
+    const deadline = diagnosticRunStartedAt + diagnosticTimeoutMs;
+    const watchdog = [];
+    let rendererResponsive = null;
+    let lastProbeError = null;
+    let pendingProbe = null;
+    let scenarioOutcome = null;
 
-  console.log('[perf-capture] running scenario…');
-  await page.evaluate(
-    ({ name, c }) => window.__perfScenario.run(name, c),
-    { name: scenario, c: cfg },
-  );
-  console.log('[perf-capture] scenario complete; ending trace…');
+    while (Date.now() < deadline) {
+      scenarioOutcome = await Promise.race([
+        scenarioPromise,
+        new Promise(resolve => setTimeout(() => resolve(null), diagnosticPollMs)),
+      ]);
+      if (scenarioOutcome !== null) break;
 
-  // Stop tracing and drain the trace stream (robust for large traces).
-  const completed = new Promise((resolve) =>
-    client.once('Tracing.tracingComplete', resolve),
-  );
-  await client.send('Tracing.end');
-  const { stream } = await completed;
+      let probeOutcome = null;
+      if (pendingProbe !== null) {
+        if (pendingProbe.settled) {
+          probeOutcome = await pendingProbe.promise;
+          pendingProbe = null;
+        } else {
+          // Keep one timed-out evaluation outstanding. Do not enqueue more
+          // CDP evaluations behind a renderer that has stopped servicing JS.
+          probeOutcome = {
+            kind: 'unresponsive',
+            startedAt: pendingProbe.startedAt,
+          };
+        }
+      }
 
-  let data = '';
-  for (;;) {
-    const { data: chunk, eof, base64Encoded } = await client.send('IO.read', { handle: stream });
-    data += base64Encoded ? Buffer.from(chunk, 'base64').toString('utf8') : chunk;
-    if (eof) break;
+      if (probeOutcome === null) {
+        const probeStartedAt = Date.now();
+        const probe = page.evaluate(() => {
+          const marks = performance.getEntriesByType('mark')
+            .filter(entry => entry.name.startsWith('scenario:tree-filter-layout-navigation:progress:'));
+          return {
+            pageNow: performance.now(),
+            documentReadyState: document.readyState,
+            visibilityState: document.visibilityState,
+            renderedTreeNodes: document.querySelectorAll('[data-tree-node-id]').length,
+            progressMarks: marks.slice(-6).map(entry => entry.name),
+          };
+        }).then(
+          value => ({ kind: 'responsive', value, startedAt: probeStartedAt }),
+          error => ({ kind: 'probe-error', error: error?.message ?? String(error), startedAt: probeStartedAt }),
+        );
+        const probeState = {
+          startedAt: probeStartedAt,
+          settled: false,
+          promise: null,
+        };
+        probeState.promise = probe.then(outcome => {
+          probeState.settled = true;
+          return outcome;
+        });
+        let probeTimer;
+        const probeTimeout = new Promise(resolve => {
+          probeTimer = setTimeout(
+            () => resolve({ kind: 'unresponsive', startedAt: probeStartedAt }),
+            diagnosticProbeTimeoutMs,
+          );
+        });
+        probeOutcome = await Promise.race([probeState.promise, probeTimeout]);
+        clearTimeout(probeTimer);
+        if (probeOutcome.kind === 'unresponsive' && !probeState.settled) {
+          pendingProbe = probeState;
+        }
+      }
+
+      rendererResponsive = probeOutcome.kind === 'responsive';
+      if (probeOutcome.kind === 'probe-error') lastProbeError = probeOutcome.error;
+      const sample = {
+        elapsedMs: Date.now() - diagnosticRunStartedAt,
+        rendererResponsive,
+        probeMs: rendererResponsive ? Date.now() - probeOutcome.startedAt : null,
+        pageNowMs: rendererResponsive ? probeOutcome.value.pageNow : null,
+        documentReadyState: rendererResponsive ? probeOutcome.value.documentReadyState : null,
+        visibilityState: rendererResponsive ? probeOutcome.value.visibilityState : null,
+        renderedTreeNodes: rendererResponsive ? probeOutcome.value.renderedTreeNodes : null,
+        progressMarks: rendererResponsive ? probeOutcome.value.progressMarks : [],
+        probeError: lastProbeError,
+      };
+      watchdog.push(sample);
+      if (watchdog.length > 5) watchdog.shift();
+      console.log('PERF670_CAPTURE_WATCHDOG=' + JSON.stringify(sample));
+    }
+
+    if (scenarioOutcome === null) {
+      scenarioStatus = { kind: 'timed-out', timeoutMs: diagnosticTimeoutMs };
+    } else {
+      scenarioStatus = scenarioOutcome;
+    }
+    const summary = {
+      status: scenarioStatus,
+      elapsedMs: Date.now() - diagnosticRunStartedAt,
+      browser: browserMetadata,
+      fixture: sgfPath === undefined ? null : resolve(sgfPath),
+      lastProgress: scenarioProgress,
+      watchdog,
+      pageErrors,
+    };
+    console.log('PERF670_CAPTURE_DIAGNOSTIC_SUMMARY=' + JSON.stringify(summary));
+    if (scenarioStatus.kind !== 'completed') {
+      throw new Error(
+        scenarioStatus.kind === 'timed-out'
+          ? 'Diagnostic scenario exceeded --diagnostic-timeout-ms.'
+          : 'Diagnostic scenario failed: ' + (scenarioStatus.error ?? scenarioStatus.kind),
+      );
+    }
+    console.log('[perf-capture] diagnostic scenario complete.');
+  } else {
+    client = await context.newCDPSession(page);
+    console.log('[perf-capture] starting trace…');
+    await client.send('Tracing.start', {
+      transferMode: 'ReturnAsStream',
+      categories: TRACE_CATEGORIES,
+    });
+
+    console.log('[perf-capture] running scenario…');
+    await page.evaluate(
+      ({ name, c }) => window.__perfScenario.run(name, c),
+      { name: scenario, c: cfg },
+    );
+    console.log('[perf-capture] scenario complete; ending trace…');
+
+    // Stop tracing and drain the trace stream (robust for large traces).
+    const completed = new Promise((resolve) =>
+      client.once('Tracing.tracingComplete', resolve),
+    );
+    await client.send('Tracing.end');
+    const { stream } = await completed;
+
+    let data = '';
+    for (;;) {
+      const { data: chunk, eof, base64Encoded } = await client.send('IO.read', { handle: stream });
+      data += base64Encoded ? Buffer.from(chunk, 'base64').toString('utf8') : chunk;
+      if (eof) break;
+    }
+    await client.send('IO.close', { handle: stream });
+
+    await mkdir(outDir, { recursive: true });
+    await writeFile(outPath, data);
+    const mb = (Buffer.byteLength(data) / (1024 * 1024)).toFixed(1);
+    console.log(`[perf-capture] wrote ${mb} MB → ${outPath}`);
   }
-  await client.send('IO.close', { handle: stream });
 
-  await mkdir(outDir, { recursive: true });
-  await writeFile(outPath, data);
-  const mb = (Buffer.byteLength(data) / (1024 * 1024)).toFixed(1);
-  console.log(`[perf-capture] wrote ${mb} MB → ${outPath}`);
-
-  if (scenario === 'tree-filter-layout-navigation') {
+  if (scenario === 'tree-filter-layout-navigation' && !diagnostic) {
     if (scenarioResultLines.length !== 1) {
       throw new Error(
         'Expected exactly one PERF670_NAVIGATION_RESULT console record; observed ' +
@@ -274,7 +444,9 @@ try {
     console.log(`[perf-capture] wrote #670 machine-readable summary → ${summaryPath}`);
   }
 
-  console.log(`[perf-capture] analyze: node scripts/perf-trace-parse.mjs ${outPath}`);
+  if (!diagnostic) {
+    console.log(`[perf-capture] analyze: node scripts/perf-trace-parse.mjs ${outPath}`);
+  }
 } finally {
   // Terminate any in-flight query before tearing down: disconnect implicitly
   // terminates every query on the WS, so a heavy range analysis (e.g. 1000
@@ -283,7 +455,23 @@ try {
   // the throw path (and a graceful close vs an abrupt WS drop). Best-effort —
   // the page may be unusable after a crash.
   try {
-    if (page) await page.evaluate(() => window.__perfScenario?.disconnect?.());
+    if (page) {
+      if (diagnostic) {
+        let teardownTimer;
+        await Promise.race([
+          page.evaluate(() => window.__perfScenario?.disconnect?.()),
+          new Promise((_, reject) => {
+            teardownTimer = setTimeout(
+              () => reject(new Error('diagnostic teardown probe timed out')),
+              diagnosticProbeTimeoutMs,
+            );
+          }),
+        ]);
+        clearTimeout(teardownTimer);
+      } else {
+        await page.evaluate(() => window.__perfScenario?.disconnect?.());
+      }
+    }
     console.log('[perf-capture] engine disconnected (queries terminated).');
   } catch (err) {
     console.warn(`[perf-capture] disconnect on teardown failed: ${err?.message ?? err}`);

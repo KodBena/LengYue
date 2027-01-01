@@ -6,7 +6,7 @@
  *
  * License: Public Domain (The Unlicense).
  */
-import { nextTick } from 'vue';
+import { computed, nextTick } from 'vue';
 import { loadSgfIntoBoard } from '../sgf/loadIntoBoard';
 import { getActiveVariationPath } from '../../engine/util';
 import { getEngineGraphWitness } from '../../engine/sgf-load-witness';
@@ -23,11 +23,25 @@ import type {
   TreeLayoutMeasurementObserver,
   TreeLayoutMeasurementPhase,
 } from '../../engine/tree-layout-observer';
+import { domAttributeReadiness, reactiveReadiness, scenarioWaitBudget } from './scenarioReadiness';
 
 const SCENARIO_NAME = 'tree-filter-layout-navigation';
 const OBSERVER_TIMEOUT_MS = 60_000;
 const WARMUP_BRANCHES = 5;
+const NAVIGATION_PROGRESS_INTERVAL = 100;
 const SCROLL_CHANGE_EPSILON_PX = 0.5;
+
+function reportProgress(
+  ctx: ScenarioContext,
+  enabled: boolean,
+  stage: string,
+  detail: Readonly<Record<string, number | string | boolean>> = {},
+): void {
+  if (!enabled) return;
+  const record = { stage, ...detail };
+  ctx.mark('progress:' + stage, record);
+  console.info('PERF670_NAVIGATION_PROGRESS=' + JSON.stringify(record));
+}
 
 interface VariationTarget {
   readonly forkNodeId: NodeId;
@@ -324,11 +338,18 @@ function browserEnvironment() {
   };
 }
 
-export function treeFilterLayoutNavigationScenario(sgf: string): PerfScenario {
+export function treeFilterLayoutNavigationScenario(
+  sgf: string,
+  diagnostic = false,
+): PerfScenario {
   return {
     name: SCENARIO_NAME,
     async run(ctx) {
-      await ctx.waitFor(() => ctx.store.workspaceLoadState.kind === 'loaded');
+      await ctx.waitFor(reactiveReadiness(
+        computed(() => ctx.store.workspaceLoadState.kind === 'loaded'),
+        scenarioWaitBudget('workspace hydration', OBSERVER_TIMEOUT_MS),
+      ));
+      reportProgress(ctx, diagnostic, 'workspace-ready');
       const observer = new TreePhaseObserver();
       const boardId = ctx.createBoard();
       registerTreeLayoutObserver(boardId, observer);
@@ -341,17 +362,35 @@ export function treeFilterLayoutNavigationScenario(sgf: string): PerfScenario {
         if (targets.length === 0) {
           throw new Error('The tree navigation workload requires at least one non-mainline variation edge.');
         }
+        reportProgress(ctx, diagnostic, 'fixture-loaded', {
+          engineNodes: graphWitness.engineNodeCount,
+          variationEdges: targets.length,
+          mainlineMoves: graphWitness.mainLineMoveCount,
+        });
 
         ctx.nav.home();
-        await ctx.waitFor(() =>
-          [...document.querySelectorAll<HTMLElement>('[data-tree-node-id]')].some(
-            element => element.dataset.treeNodeId === board.rootNodeId,
-          ),
-        );
+        reportProgress(ctx, diagnostic, 'waiting-for-tree-dom', {
+          rootNodePresent: false,
+        });
+        await ctx.waitFor(domAttributeReadiness(
+          document.documentElement,
+          '[data-tree-node-id]',
+          'data-tree-node-id',
+          board.rootNodeId,
+          scenarioWaitBudget('TreeWidget root node rendered', OBSERVER_TIMEOUT_MS),
+        ));
         const viewport = findTreeViewport(board.rootNodeId);
+        reportProgress(ctx, diagnostic, 'tree-dom-ready', {
+          renderedNodes: document.querySelectorAll('[data-tree-node-id]').length,
+        });
         await observer.waitForCount('visible-subtree-filter', 1);
         await observer.waitForCount('tree-layout', 1);
         await observer.waitForCount('node-position-hash-fill', 1);
+        reportProgress(ctx, diagnostic, 'initial-layout-ready', {
+          filterCount: observer.count('visible-subtree-filter'),
+          layoutCount: observer.count('tree-layout'),
+          hashFillCount: observer.count('node-position-hash-fill'),
+        });
 
         const warmupCount = Math.min(WARMUP_BRANCHES, Math.max(0, targets.length - 1));
         const warmups = targets.slice(0, warmupCount);
@@ -369,9 +408,17 @@ export function treeFilterLayoutNavigationScenario(sgf: string): PerfScenario {
           await observer.waitForCount('node-position-hash-fill', hashFillCountBeforeWarmup + 1);
         }
         observer.clearSynchronousPhases();
+        reportProgress(ctx, diagnostic, 'warmup-complete', {
+          warmupEdges: warmupCount,
+          measuredEdges: measuredTargets.length,
+        });
 
         const navigationSamples: NavigationSample[] = [];
         const measuredStartedAt = monotonicNow();
+        reportProgress(ctx, diagnostic, 'variation-navigation-start', {
+          total: measuredTargets.length,
+          completed: 0,
+        });
         await ctx.measure('variation-navigation', async () => {
           for (const target of measuredTargets) {
             const enter = await navigateAndSettle(ctx, viewport, target.leafNodeId);
@@ -383,11 +430,24 @@ export function treeFilterLayoutNavigationScenario(sgf: string): PerfScenario {
               enter,
               returnToFork,
             });
+            const completed = navigationSamples.length;
+            if (completed % NAVIGATION_PROGRESS_INTERVAL === 0 || completed === measuredTargets.length) {
+              reportProgress(ctx, diagnostic, 'variation-navigation-progress', {
+                completed,
+                total: measuredTargets.length,
+                elapsedMs: monotonicNow() - measuredStartedAt,
+                filterCount: observer.count('visible-subtree-filter'),
+                layoutCount: observer.count('tree-layout'),
+              });
+            }
           }
         });
         const measuredDurationMs = monotonicNow() - measuredStartedAt;
 
         await observer.waitForAsyncQuiescence('node-position-hash-fill');
+        reportProgress(ctx, diagnostic, 'hash-fill-quiescent', {
+          hashFillCount: observer.count('node-position-hash-fill'),
+        });
         // Snapshot the variation-navigation phase before the separate return
         // to root and mainline autonav pass; those operations must not pollute
         // the cursor-to-variation filter/layout distributions.
@@ -400,6 +460,10 @@ export function treeFilterLayoutNavigationScenario(sgf: string): PerfScenario {
         const activePathStartedAt = monotonicNow();
         await ctx.measure('active-line-navigation', () => ctx.autonav());
         const activePathDurationMs = monotonicNow() - activePathStartedAt;
+        reportProgress(ctx, diagnostic, 'mainline-navigation-complete', {
+          steps: mainlinePath.length > 0 ? mainlinePath.length - 1 : 0,
+          durationMs: activePathDurationMs,
+        });
 
         const filterSamples = phases['visible-subtree-filter'] ?? [];
         const layoutSamples = phases['tree-layout'] ?? [];
@@ -467,6 +531,11 @@ export function treeFilterLayoutNavigationScenario(sgf: string): PerfScenario {
           },
           renderedTreeNodeCount: document.querySelectorAll('[data-tree-node-id]').length,
         };
+        reportProgress(ctx, diagnostic, 'scenario-complete', {
+          measuredVariationEdges: navigationSamples.length,
+          measuredDurationMs,
+          pairedRecomputeCount: filterSamples.length,
+        });
         ctx.mark('tree-filter-layout-navigation-result', result);
         console.info('PERF670_NAVIGATION_RESULT=' + JSON.stringify(result));
       } finally {

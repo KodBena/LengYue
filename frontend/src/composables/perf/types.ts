@@ -25,6 +25,7 @@
 import type { BoardId, BoardState, GameSourceId, QueryId } from '../../types';
 import type { useNavigation } from '../useNavigation';
 import type { store } from '../../store';
+import type { ScenarioReadinessCondition } from './scenarioReadiness';
 
 /** Range-analysis parameters for `ScenarioContext.analyzeRange`. */
 export interface RangeOpts {
@@ -124,8 +125,8 @@ export interface ScenarioContext {
   // ── concurrency + lifecycle ──
   /** Start a background activity now; auto-stopped at scenario end. */
   spawn(stimulus: ScenarioStimulus): void;
-  /** Resolve once a reactive predicate holds (the shared settle-bridge). */
-  waitFor(predicate: () => boolean): Promise<void>;
+  /** Wait using a condition that carries its wake-up source and finite deadline. */
+  waitFor(condition: ScenarioReadinessCondition): Promise<void>;
   /** Bracket `fn` with `scenario:<name>:<label>:start/end` marks + measure. */
   measure(label: string, fn: () => Promise<void>): Promise<void>;
   /** Emit `scenario:<name>:<markName>` with optional detail. */

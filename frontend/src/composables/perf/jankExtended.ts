@@ -58,6 +58,7 @@
  *
  * License: Public Domain (The Unlicense)
  */
+import { computed } from 'vue';
 import { store, setActiveBoard, touchSession } from '../../store';
 import { mutateProfile } from '../../store/profile-owner';
 import { analysisService } from '../../services/analysis-service';
@@ -65,6 +66,7 @@ import { useQueryTelemetry } from '../useQueryTelemetry';
 import { runAutonav } from './autonav';
 import { popoverStress, DEFAULT_POPOVER_TARGET } from './stimuli';
 import { setUpRail, startHoverScrub } from './jankSubstrate';
+import { reactiveReadiness, scenarioWaitBudget } from './scenarioReadiness';
 import type { BoardId, QueryId } from '../../types';
 import type { PerfScenario, ScenarioContext } from './types';
 
@@ -285,7 +287,10 @@ export function jankExtendedScenario(opts: {
         // intentionally NOT stop()'d — the disconnect is the cancel under test.
         ctx.mark('disconnect:start');
         analysisService.disconnect();
-        await ctx.waitFor(() => store.engine.status === 'disconnected');
+        await ctx.waitFor(reactiveReadiness(
+          computed(() => store.engine.status === 'disconnected'),
+          scenarioWaitBudget('engine disconnect', 30_000),
+        ));
         ctx.mark('disconnect:end');
       } finally {
         // Clean up after the measured window so the cleanup churn is outside
