@@ -75,7 +75,7 @@ const WORKLOADS = [
       mainLineMoveCount: 301,
       variationNodeCount: 9000,
       branchingNodeCount: 300,
-      maximumDepth: 311,
+      maximumDepth: 310,
       fanOut: { '4': 300 },
     },
   },
