@@ -17,7 +17,7 @@ import sgf from '@sabaki/sgf';
 
 import { loadSgf } from '../../../src/engine/sgf-loader';
 import { navigateTo } from '../../../src/engine/navigator';
-import { addBoard, mutateBoard, resetWorkspace } from '../../../src/store';
+import { addBoard, mutateBoard, resetWorkspace, store } from '../../../src/store';
 import { i18n } from '../../../src/i18n';
 import type { BoardState, NodeId } from '../../../src/types';
 import type {
