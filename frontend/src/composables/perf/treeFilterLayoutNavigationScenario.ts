@@ -388,6 +388,10 @@ export function treeFilterLayoutNavigationScenario(sgf: string): PerfScenario {
         const measuredDurationMs = monotonicNow() - measuredStartedAt;
 
         await observer.waitForAsyncQuiescence('node-position-hash-fill');
+        // Snapshot the variation-navigation phase before the separate return
+        // to root and mainline autonav pass; those operations must not pollute
+        // the cursor-to-variation filter/layout distributions.
+        const phases = observer.snapshot();
 
         const mainlineLeafId = mainlinePath[mainlinePath.length - 1];
         if (!mainlineLeafId) throw new Error('SGF fixture has no active mainline leaf.');
@@ -397,7 +401,6 @@ export function treeFilterLayoutNavigationScenario(sgf: string): PerfScenario {
         await ctx.measure('active-line-navigation', () => ctx.autonav());
         const activePathDurationMs = monotonicNow() - activePathStartedAt;
 
-        const phases = observer.snapshot();
         const filterSamples = phases['visible-subtree-filter'] ?? [];
         const layoutSamples = phases['tree-layout'] ?? [];
         if (filterSamples.length === 0 || filterSamples.length !== layoutSamples.length) {
