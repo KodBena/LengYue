@@ -96,7 +96,8 @@ function gitValue(args) {
 function gitBlobShaFromText(content) {
   const bytes = Buffer.from(content, 'utf8');
   return createHash('sha1')
-    .update(Buffer.from('blob ' + bytes.length + '\\0'))
+    .update(Buffer.from('blob ' + bytes.length + ' '))
+    .update(Buffer.from([0]))
     .update(bytes)
     .digest('hex');
 }
