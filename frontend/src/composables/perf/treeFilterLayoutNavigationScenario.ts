@@ -6,7 +6,7 @@
  *
  * License: Public Domain (The Unlicense).
  */
-import { nextTick } from 'vue';
+import { computed, nextTick } from 'vue';
 import { loadSgfIntoBoard } from '../sgf/loadIntoBoard';
 import { getActiveVariationPath } from '../../engine/util';
 import { getEngineGraphWitness } from '../../engine/sgf-load-witness';
@@ -23,6 +23,7 @@ import type {
   TreeLayoutMeasurementObserver,
   TreeLayoutMeasurementPhase,
 } from '../../engine/tree-layout-observer';
+import { domReadiness, reactiveReadiness, scenarioWaitBudget } from './scenarioReadiness';
 
 const SCENARIO_NAME = 'tree-filter-layout-navigation';
 const OBSERVER_TIMEOUT_MS = 60_000;
@@ -328,7 +329,10 @@ export function treeFilterLayoutNavigationScenario(sgf: string): PerfScenario {
   return {
     name: SCENARIO_NAME,
     async run(ctx) {
-      await ctx.waitFor(() => ctx.store.workspaceLoadState.kind === 'loaded');
+      await ctx.waitFor(reactiveReadiness(
+        computed(() => ctx.store.workspaceLoadState.kind === 'loaded'),
+        scenarioWaitBudget('workspace hydration', OBSERVER_TIMEOUT_MS),
+      ));
       const observer = new TreePhaseObserver();
       const boardId = ctx.createBoard();
       registerTreeLayoutObserver(boardId, observer);
@@ -343,11 +347,13 @@ export function treeFilterLayoutNavigationScenario(sgf: string): PerfScenario {
         }
 
         ctx.nav.home();
-        await ctx.waitFor(() =>
-          [...document.querySelectorAll<HTMLElement>('[data-tree-node-id]')].some(
+        await ctx.waitFor(domReadiness(
+          document.documentElement,
+          () => [...document.querySelectorAll<HTMLElement>('[data-tree-node-id]')].some(
             element => element.dataset.treeNodeId === board.rootNodeId,
           ),
-        );
+          scenarioWaitBudget('TreeWidget root node rendered', OBSERVER_TIMEOUT_MS),
+        ));
         const viewport = findTreeViewport(board.rootNodeId);
         await observer.waitForCount('visible-subtree-filter', 1);
         await observer.waitForCount('tree-layout', 1);

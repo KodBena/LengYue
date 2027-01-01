@@ -29,6 +29,7 @@ import { analysisService } from '../../services/analysis-service';
 import { deriveBoardAnalysisViewContext } from '../../state/analysis-config';
 import { libraryService } from '../../services/library-service';
 import { runAutonav } from './autonav';
+import { waitForScenarioReadiness } from './scenarioReadiness';
 // PERF-INSTRUMENTATION: explicit DEV scenario boundary marks/measures; the scenario runner owns invocation.
 import { tryUserTimingMark, tryUserTimingMeasure } from '../../utils/user-timing';
 import type { BoardId, GameSourceId, QueryId } from '../../types';
@@ -203,7 +204,7 @@ function createScenarioContext(name: string): {
       stimulus.start(ctx);
     },
 
-    waitFor: waitForCondition,
+    waitFor: waitForScenarioReadiness,
 
     async measure(label, fn): Promise<void> {
       const startMark = `scenario:${name}:${label}:start`;
