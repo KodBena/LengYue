@@ -1,17 +1,18 @@
 /**
  * Real-SPA cursor navigation and tree-scroll evidence for issue #670.
- * The scenario visits every non-mainline child from the fixed SGF workload,
- * allowing TreeWidget's ordinary cursor watcher, visibility state, filter,
- * layout, node projection, render, and scroll-follow path to run.
+ * The scenario visits each non-mainline leaf and returns to its fork,
+ * allowing TreeWidget's ordinary cursor watcher, visibility state,
+ * filter/layout, projection/render, and scroll-follow path to execute.
  *
  * License: Public Domain (The Unlicense).
  */
 import { nextTick } from 'vue';
 import { loadSgfIntoBoard } from '../sgf/loadIntoBoard';
 import { getActiveVariationPath } from '../../engine/util';
-import { getSgfGraphWitness } from '../../engine/sgf-load-witness';
+import { getEngineGraphWitness } from '../../engine/sgf-load-witness';
 import { monotonicDeadlineAfter, monotonicNow } from '../../lib/timing';
 import { tryUserTimingNow } from '../../utils/user-timing';
+import { summarizeTimingSamples } from '../../lib/performance-statistics';
 import type { BoardId, BoardState, NodeId } from '../../types';
 import type { PerfScenario, ScenarioContext } from './types';
 import {
@@ -26,6 +27,7 @@ import type {
 const SCENARIO_NAME = 'tree-filter-layout-navigation';
 const OBSERVER_TIMEOUT_MS = 60_000;
 const WARMUP_BRANCHES = 5;
+const SCROLL_CHANGE_EPSILON_PX = 0.5;
 
 interface VariationTarget {
   readonly forkNodeId: NodeId;
@@ -33,14 +35,28 @@ interface VariationTarget {
   readonly leafNodeId: NodeId;
 }
 
+interface ScrollObservation {
+  readonly deltaLeftPx: number;
+  readonly deltaTopPx: number;
+  readonly scrollChanged: boolean;
+  readonly targetCenterVisible: boolean;
+  readonly targetCenterXWithinViewportPx: number;
+  readonly targetCenterYWithinViewportPx: number;
+}
+
+interface NavigationActionSample {
+  readonly targetNodeId: NodeId;
+  readonly dispatchMs: number;
+  readonly twoFrameMs: number;
+  readonly scroll: ScrollObservation;
+}
+
 interface NavigationSample {
   readonly forkNodeId: NodeId;
   readonly variationChildNodeId: NodeId;
   readonly leafNodeId: NodeId;
-  readonly enterDispatchMs: number;
-  readonly enterTwoFrameMs: number;
-  readonly returnDispatchMs: number;
-  readonly returnTwoFrameMs: number;
+  readonly enter: NavigationActionSample;
+  readonly returnToFork: NavigationActionSample;
 }
 
 class TreePhaseObserver implements TreeLayoutMeasurementObserver {
@@ -128,20 +144,18 @@ async function settleTwoFrames(): Promise<number> {
   return monotonicNow() - startedAt;
 }
 
-function percentile(values: readonly number[], fraction: number): number | null {
-  if (values.length === 0) return null;
-  const sorted = [...values].sort((left, right) => left - right);
-  return sorted[Math.max(0, Math.ceil(sorted.length * fraction) - 1)] ?? null;
-}
-
-function summarize(values: readonly number[]) {
-  return {
-    sampleCount: values.length,
-    medianMs: percentile(values, 0.5),
-    p90Ms: percentile(values, 0.9),
-    minimumMs: values.length > 0 ? Math.min(...values) : null,
-    maximumMs: values.length > 0 ? Math.max(...values) : null,
-  };
+function clockResolutionMs(): number | null {
+  let previous = tryUserTimingNow();
+  if (previous === undefined) return null;
+  let minimumPositiveDelta = Number.POSITIVE_INFINITY;
+  for (let index = 0; index < 10_000; index += 1) {
+    const current = tryUserTimingNow();
+    if (current === undefined) return null;
+    const delta = current - previous;
+    if (delta > 0) minimumPositiveDelta = Math.min(minimumPositiveDelta, delta);
+    previous = current;
+  }
+  return Number.isFinite(minimumPositiveDelta) ? minimumPositiveDelta : null;
 }
 
 function leafAlongMainline(nodes: BoardState['nodes'], startNodeId: NodeId): NodeId {
@@ -191,20 +205,93 @@ function requireBoard(ctx: ScenarioContext, boardId: BoardId): BoardState {
   return board;
 }
 
+function findRenderedNode(nodeId: NodeId): SVGGElement {
+  const element = [...document.querySelectorAll<SVGGElement>('[data-tree-node-id]')]
+    .find(candidate => candidate.dataset.treeNodeId === nodeId);
+  if (!element) {
+    throw new Error('Node ' + nodeId + ' was not present in the rendered TreeWidget projection.');
+  }
+  return element;
+}
+
+function findTreeViewport(rootNodeId: NodeId): HTMLElement {
+  const rootElement = findRenderedNode(rootNodeId);
+  const viewport = rootElement.closest<HTMLElement>('.tree-widget-outer');
+  if (!viewport) {
+    throw new Error('Rendered tree root is not inside the TreeWidget scroll viewport.');
+  }
+  return viewport;
+}
+
+function observeScrollAndTarget(
+  viewport: HTMLElement,
+  nodeId: NodeId,
+  beforeLeft: number,
+  beforeTop: number,
+): ScrollObservation {
+  const target = findRenderedNode(nodeId);
+  if (!viewport.contains(target)) {
+    throw new Error('Navigated node belongs to a different TreeWidget scroll viewport.');
+  }
+
+  const viewportRect = viewport.getBoundingClientRect();
+  const targetRect = target.getBoundingClientRect();
+  const contentLeft = viewportRect.left + viewport.clientLeft;
+  const contentTop = viewportRect.top + viewport.clientTop;
+  const centerX = (targetRect.left + targetRect.right) / 2;
+  const centerY = (targetRect.top + targetRect.bottom) / 2;
+  const targetCenterXWithinViewportPx = centerX - contentLeft;
+  const targetCenterYWithinViewportPx = centerY - contentTop;
+  const targetCenterVisible =
+    centerX >= contentLeft &&
+    centerX <= contentLeft + viewport.clientWidth &&
+    centerY >= contentTop &&
+    centerY <= contentTop + viewport.clientHeight;
+  const deltaLeftPx = viewport.scrollLeft - beforeLeft;
+  const deltaTopPx = viewport.scrollTop - beforeTop;
+
+  if (!targetCenterVisible) {
+    throw new Error(
+      'Navigated node ' + nodeId + ' is rendered but its center is outside the scroll viewport.',
+    );
+  }
+
+  return {
+    deltaLeftPx,
+    deltaTopPx,
+    scrollChanged:
+      Math.abs(deltaLeftPx) > SCROLL_CHANGE_EPSILON_PX ||
+      Math.abs(deltaTopPx) > SCROLL_CHANGE_EPSILON_PX,
+    targetCenterVisible,
+    targetCenterXWithinViewportPx,
+    targetCenterYWithinViewportPx,
+  };
+}
+
 async function navigateAndSettle(
   ctx: ScenarioContext,
+  viewport: HTMLElement,
   nodeId: NodeId,
-): Promise<{ dispatchMs: number; twoFrameMs: number }> {
+): Promise<NavigationActionSample> {
+  const beforeLeft = viewport.scrollLeft;
+  const beforeTop = viewport.scrollTop;
   const dispatchStartedAt = monotonicNow();
   ctx.nav.goTo(nodeId);
   const dispatchMs = monotonicNow() - dispatchStartedAt;
   const twoFrameMs = await settleTwoFrames();
-  const rendered = [...document.querySelectorAll<HTMLElement>('[data-tree-node-id]')]
-    .some(element => element.dataset.treeNodeId === nodeId);
-  if (!rendered) {
-    throw new Error('Navigated node ' + nodeId + ' was not present in the rendered TreeWidget projection.');
-  }
-  return { dispatchMs, twoFrameMs };
+  const scroll = observeScrollAndTarget(viewport, nodeId, beforeLeft, beforeTop);
+  return { targetNodeId: nodeId, dispatchMs, twoFrameMs, scroll };
+}
+
+function browserEnvironment() {
+  const userAgent = navigator.userAgent;
+  return {
+    userAgent,
+    platform: navigator.platform,
+    viewport: { width: window.innerWidth, height: window.innerHeight },
+    deviceScaleFactor: window.devicePixelRatio,
+    observedMonotonicClockResolutionMs: clockResolutionMs(),
+  };
 }
 
 export function treeFilterLayoutNavigationScenario(sgf: string): PerfScenario {
@@ -217,9 +304,8 @@ export function treeFilterLayoutNavigationScenario(sgf: string): PerfScenario {
       registerTreeLayoutObserver(boardId, observer);
       try {
         loadSgfIntoBoard(boardId, sgf);
-        const hashFillCountBeforeInitialRender = observer.count('node-position-hash-fill');
         const board = requireBoard(ctx, boardId);
-        const graphWitness = getSgfGraphWitness(board, 0);
+        const graphWitness = getEngineGraphWitness(board);
         const mainlinePath = getActiveVariationPath(board);
         const targets = collectVariationTargets(board);
 
@@ -229,20 +315,24 @@ export function treeFilterLayoutNavigationScenario(sgf: string): PerfScenario {
             element => element.dataset.treeNodeId === board.rootNodeId,
           ),
         );
+        const viewport = findTreeViewport(board.rootNodeId);
         await observer.waitForCount('visible-subtree-filter', 1);
         await observer.waitForCount('tree-layout', 1);
-        await observer.waitForCount('node-position-hash-fill', hashFillCountBeforeInitialRender + 1);
+        await observer.waitForCount('node-position-hash-fill', 1);
 
-        const warmupCount = Math.min(WARMUP_BRANCHES, Math.max(0, targets.length - 1));
+        const warmupCount = Math.min(WARMUP_BRANCHES, targets.length);
         const warmups = targets.slice(0, warmupCount);
         const measuredTargets = targets.slice(warmupCount);
         const hashFillCountBeforeWarmup = observer.count('node-position-hash-fill');
         for (const target of warmups) {
-          await navigateAndSettle(ctx, target.leafNodeId);
-          await navigateAndSettle(ctx, target.forkNodeId);
+          await navigateAndSettle(ctx, viewport, target.leafNodeId);
+          await navigateAndSettle(ctx, viewport, target.forkNodeId);
         }
 
-        if (warmups.length > 0 && observer.count('node-position-hash-fill') <= hashFillCountBeforeWarmup) {
+        if (
+          warmups.length > 0 &&
+          observer.count('node-position-hash-fill') <= hashFillCountBeforeWarmup
+        ) {
           await observer.waitForCount('node-position-hash-fill', hashFillCountBeforeWarmup + 1);
         }
         const warmupHashFillCount = observer.count('node-position-hash-fill');
@@ -252,40 +342,54 @@ export function treeFilterLayoutNavigationScenario(sgf: string): PerfScenario {
         const measuredStartedAt = monotonicNow();
         await ctx.measure('variation-navigation', async () => {
           for (const target of measuredTargets) {
-            const enter = await navigateAndSettle(ctx, target.leafNodeId);
-            const back = await navigateAndSettle(ctx, target.forkNodeId);
+            const enter = await navigateAndSettle(ctx, viewport, target.leafNodeId);
+            const returnToFork = await navigateAndSettle(ctx, viewport, target.forkNodeId);
             navigationSamples.push({
               forkNodeId: target.forkNodeId,
               variationChildNodeId: target.childNodeId,
               leafNodeId: target.leafNodeId,
-              enterDispatchMs: enter.dispatchMs,
-              enterTwoFrameMs: enter.twoFrameMs,
-              returnDispatchMs: back.dispatchMs,
-              returnTwoFrameMs: back.twoFrameMs,
+              enter,
+              returnToFork,
             });
           }
         });
         const measuredDurationMs = monotonicNow() - measuredStartedAt;
 
         const measuredHashFillCount = observer.count('node-position-hash-fill');
-        if (measuredTargets.length > 0 && measuredHashFillCount <= warmupHashFillCount) {
+        if (
+          measuredTargets.length > 0 &&
+          measuredHashFillCount <= warmupHashFillCount
+        ) {
           await observer.waitForCount('node-position-hash-fill', warmupHashFillCount + 1);
         }
-        await settleTwoFrames();
 
         const mainlineLeafId = mainlinePath[mainlinePath.length - 1];
         if (!mainlineLeafId) throw new Error('SGF fixture has no active mainline leaf.');
-        await navigateAndSettle(ctx, mainlineLeafId);
-        await navigateAndSettle(ctx, board.rootNodeId);
-        const activePathSamples: number[] = [];
+        await navigateAndSettle(ctx, viewport, mainlineLeafId);
+        await navigateAndSettle(ctx, viewport, board.rootNodeId);
         const activePathStartedAt = monotonicNow();
         await ctx.measure('active-line-navigation', () => ctx.autonav());
-        activePathSamples.push(monotonicNow() - activePathStartedAt);
+        const activePathDurationMs = monotonicNow() - activePathStartedAt;
 
         const phases = observer.snapshot();
+        const filterSamples = phases['visible-subtree-filter'] ?? [];
+        const layoutSamples = phases['tree-layout'] ?? [];
+        if (filterSamples.length === 0 || filterSamples.length !== layoutSamples.length) {
+          throw new Error(
+            'TreeWidget observer did not produce paired filter/layout samples: ' +
+            filterSamples.length + ' filter, ' + layoutSamples.length + ' layout.',
+          );
+        }
+
+        const actionSamples = navigationSamples.flatMap(sample => [
+          sample.enter,
+          sample.returnToFork,
+        ]);
+        const scrollChanges = actionSamples.filter(sample => sample.scroll.scrollChanged);
         const result = {
           schemaVersion: 1,
           scenario: SCENARIO_NAME,
+          environment: browserEnvironment(),
           fixture: {
             rootNodeId: board.rootNodeId,
             engineNodeCount: graphWitness.engineNodeCount,
@@ -305,22 +409,32 @@ export function treeFilterLayoutNavigationScenario(sgf: string): PerfScenario {
             settleFramesPerAction: 2,
             measuredDurationMs,
             hashFillIsConcurrentAndReportedSeparately: true,
+            scrollChangeThresholdPx: SCROLL_CHANGE_EPSILON_PX,
           },
           variationNavigation: {
             samples: navigationSamples,
-            enterDispatch: summarize(navigationSamples.map(sample => sample.enterDispatchMs)),
-            enterTwoFrame: summarize(navigationSamples.map(sample => sample.enterTwoFrameMs)),
-            returnDispatch: summarize(navigationSamples.map(sample => sample.returnDispatchMs)),
-            returnTwoFrame: summarize(navigationSamples.map(sample => sample.returnTwoFrameMs)),
+            enterDispatch: summarizeTimingSamples(navigationSamples.map(sample => sample.enter.dispatchMs)),
+            enterTwoFrame: summarizeTimingSamples(navigationSamples.map(sample => sample.enter.twoFrameMs)),
+            returnDispatch: summarizeTimingSamples(navigationSamples.map(sample => sample.returnToFork.dispatchMs)),
+            returnTwoFrame: summarizeTimingSamples(navigationSamples.map(sample => sample.returnToFork.twoFrameMs)),
+          },
+          scrolling: {
+            actionCount: actionSamples.length,
+            scrollChangeCount: scrollChanges.length,
+            scrollChangeRatio: actionSamples.length === 0 ? null : scrollChanges.length / actionSamples.length,
+            deltaLeft: summarizeTimingSamples(actionSamples.map(sample => Math.abs(sample.scroll.deltaLeftPx))),
+            deltaTop: summarizeTimingSamples(actionSamples.map(sample => Math.abs(sample.scroll.deltaTopPx))),
+            allNavigatedNodeCentersVisible: actionSamples.every(sample => sample.scroll.targetCenterVisible),
           },
           activeLineNavigation: {
-            autonavDurationMs: activePathSamples[0] ?? null,
+            durationMs: activePathDurationMs,
             steps: mainlinePath.length > 0 ? mainlinePath.length - 1 : 0,
           },
           treeLayoutPhases: {
-            visibleSubtreeFilter: summarize(phases['visible-subtree-filter'] ?? []),
-            treeLayout: summarize(phases['tree-layout'] ?? []),
-            nodePositionHashFill: summarize(phases['node-position-hash-fill'] ?? []),
+            pairedRecomputeCount: filterSamples.length,
+            visibleSubtreeFilter: summarizeTimingSamples(filterSamples),
+            treeLayout: summarizeTimingSamples(layoutSamples),
+            nodePositionHashFill: summarizeTimingSamples(phases['node-position-hash-fill'] ?? []),
           },
           renderedTreeNodeCount: document.querySelectorAll('[data-tree-node-id]').length,
         };
