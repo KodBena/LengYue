@@ -707,7 +707,7 @@ async function benchmarkWorkload(
           visibleSubtreeFilter: summarize(filterProcessCpuSamples),
           treeLayout: summarize(layoutProcessCpuSamples),
           combinedPurePath: summarize(combinedProcessCpuSamples),
-          meaning: 'Node process user+system CPU time sampled around each synchronous operation; excludes CPU consumed by other processes and is not a machine-wide CPU counter.',
+          meaning: 'Node process user+system CPU time charged during each synchronous-operation window; it is not thread-isolated and may include other concurrent activity within the same process, but excludes CPU consumed by other processes.',
         },
       },
       allocationProfile: allocation,
@@ -888,7 +888,7 @@ try {
       ],
       timeDomains: {
         wallClock: 'performance.now elapsed milliseconds',
-        processCpu: 'process.cpuUsage user+system milliseconds around each synchronous operation',
+        processCpu: 'process.cpuUsage user+system milliseconds charged to this Node process during each synchronous-operation window; not thread-isolated',
         median: 'conventional median; arithmetic mean of the two central observations for even sample counts',
         percentile: 'nearest-rank percentile',
       },
