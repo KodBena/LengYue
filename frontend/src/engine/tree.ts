@@ -7,6 +7,7 @@
 
 import { deriveRootedGameTree, missingRootContractError } from '../types/game';
 import type { GameNode, GameNodeMap, NodeId, RootedGameTree } from '../types';
+import type { Brand } from '../types/ids';
 
 export interface NodePosition {
   gx: number; 
@@ -115,9 +116,23 @@ interface RelativeSubtreeLayoutInput {
   readonly childResults: readonly RelativeChildLayout[];
 }
 
-/** The cache key adds the layout policy to every input that affects the result. */
-interface RelativeSubtreeLayoutKey extends RelativeSubtreeLayoutInput {
-  readonly policy: typeof GRID_LAYOUT_POLICY;
+/**
+ * Opaque composite key for a relative layout derivation. Its legs are the
+ * complete typed dependency set declared by RelativeSubtreeLayoutInput plus
+ * the layout policy. Consumers cannot construct one outside the sole mint.
+ */
+type RelativeSubtreeLayoutKey = Brand<
+  RelativeSubtreeLayoutInput & { readonly policy: typeof GRID_LAYOUT_POLICY },
+  'RelativeSubtreeLayoutKey'
+>;
+
+/** Sole mint for the complete relative-layout key. */
+function createRelativeSubtreeLayoutKey(
+  input: RelativeSubtreeLayoutInput,
+): RelativeSubtreeLayoutKey {
+  // The assertion introduces only the phantom brand; every runtime key leg
+  // is supplied here, at the single audited construction site.
+  return { ...input, policy: GRID_LAYOUT_POLICY } as RelativeSubtreeLayoutKey;
 }
 
 interface RelativeSubtreeLayoutCacheEntry {
@@ -243,7 +258,7 @@ function rememberGridRelativeLayout(
       childResults: layout.children,
     };
     cacheEntries.set(nodeId, {
-      key: { ...input, policy: GRID_LAYOUT_POLICY },
+      key: createRelativeSubtreeLayoutKey(input),
       layout,
     });
   }
