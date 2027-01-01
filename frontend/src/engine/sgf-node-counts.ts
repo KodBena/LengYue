@@ -35,3 +35,13 @@ export function makeSgfAstNodeCount(value: number): SgfAstNodeCount {
 export function makeEngineNodeCount(value: number): EngineNodeCount {
   return requirePositiveSafeCount(value, 'Engine graph node count') as EngineNodeCount;
 }
+
+// Compile-time invariant: these representation-layer counts must remain
+// mutually non-assignable even though both erase to JavaScript numbers.
+type IsAssignable<From, To> = [From] extends [To] ? true : false;
+type AssertFalse<T extends false> = T;
+export type SgfNodeCountRepresentationSeparation = readonly [
+  AssertFalse<IsAssignable<SgfAstNodeCount, EngineNodeCount>>,
+  AssertFalse<IsAssignable<EngineNodeCount, SgfAstNodeCount>>,
+];
+
