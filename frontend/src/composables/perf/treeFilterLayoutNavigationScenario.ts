@@ -217,6 +217,7 @@ export function treeFilterLayoutNavigationScenario(sgf: string): PerfScenario {
       registerTreeLayoutObserver(boardId, observer);
       try {
         loadSgfIntoBoard(boardId, sgf);
+        const hashFillCountBeforeInitialRender = observer.count('node-position-hash-fill');
         const board = requireBoard(ctx, boardId);
         const graphWitness = getSgfGraphWitness(board, 0);
         const mainlinePath = getActiveVariationPath(board);
@@ -230,21 +231,21 @@ export function treeFilterLayoutNavigationScenario(sgf: string): PerfScenario {
         );
         await observer.waitForCount('visible-subtree-filter', 1);
         await observer.waitForCount('tree-layout', 1);
-        const initialHashFillCount = observer.count('node-position-hash-fill');
-        await observer.waitForCount('node-position-hash-fill', initialHashFillCount + 1);
+        await observer.waitForCount('node-position-hash-fill', hashFillCountBeforeInitialRender + 1);
 
         const warmupCount = Math.min(WARMUP_BRANCHES, Math.max(0, targets.length - 1));
         const warmups = targets.slice(0, warmupCount);
         const measuredTargets = targets.slice(warmupCount);
+        const hashFillCountBeforeWarmup = observer.count('node-position-hash-fill');
         for (const target of warmups) {
           await navigateAndSettle(ctx, target.leafNodeId);
           await navigateAndSettle(ctx, target.forkNodeId);
         }
 
-        const warmupHashFillCount = observer.count('node-position-hash-fill');
-        if (warmups.length > 0) {
-          await observer.waitForCount('node-position-hash-fill', warmupHashFillCount + 1);
+        if (warmups.length > 0 && observer.count('node-position-hash-fill') <= hashFillCountBeforeWarmup) {
+          await observer.waitForCount('node-position-hash-fill', hashFillCountBeforeWarmup + 1);
         }
+        const warmupHashFillCount = observer.count('node-position-hash-fill');
         observer.clearSynchronousPhases();
 
         const navigationSamples: NavigationSample[] = [];
@@ -272,8 +273,10 @@ export function treeFilterLayoutNavigationScenario(sgf: string): PerfScenario {
         }
         await settleTwoFrames();
 
-        ctx.nav.home();
-        await settleTwoFrames();
+        const mainlineLeafId = mainlinePath[mainlinePath.length - 1];
+        if (!mainlineLeafId) throw new Error('SGF fixture has no active mainline leaf.');
+        await navigateAndSettle(ctx, mainlineLeafId);
+        await navigateAndSettle(ctx, board.rootNodeId);
         const activePathSamples: number[] = [];
         const activePathStartedAt = monotonicNow();
         await ctx.measure('active-line-navigation', () => ctx.autonav());
