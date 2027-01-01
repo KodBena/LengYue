@@ -60,6 +60,7 @@ interface TreeEdgeGeometry {
   startY: number;
   endX: number;
   endY: number;
+  elbowOffset: number;
   sameTrack: boolean;
   orientation: 'vertical' | 'horizontal';
 }
@@ -275,6 +276,7 @@ export class TreeWidgetProjectionCache {
     startY: number,
     endX: number,
     endY: number,
+    elbowOffset: number,
     sameTrack: boolean,
     orientation: 'vertical' | 'horizontal',
   ): TreeEdgeProjection {
@@ -291,6 +293,7 @@ export class TreeWidgetProjectionCache {
         cached.startY === startY &&
         cached.endX === endX &&
         cached.endY === endY &&
+        cached.elbowOffset === elbowOffset &&
         cached.sameTrack === sameTrack &&
         cached.orientation === orientation
       ) {
@@ -302,7 +305,7 @@ export class TreeWidgetProjectionCache {
     if (sameTrack) {
       d = 'M' + startX + ',' + startY + ' L' + endX + ',' + endY;
     } else if (orientation === 'horizontal') {
-      const elbowX = startX + 12;
+      const elbowX = startX + elbowOffset;
       d = 'M' + startX + ',' + startY +
         ' L' + elbowX + ',' + startY +
         ' L' + elbowX + ',' + endY +
@@ -329,6 +332,7 @@ export class TreeWidgetProjectionCache {
       cached.startY = startY;
       cached.endX = endX;
       cached.endY = endY;
+      cached.elbowOffset = elbowOffset;
       cached.sameTrack = sameTrack;
       cached.orientation = orientation;
       cached.projection = projection;
@@ -339,6 +343,7 @@ export class TreeWidgetProjectionCache {
         startY,
         endX,
         endY,
+        elbowOffset,
         sameTrack,
         orientation,
       };

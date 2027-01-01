@@ -560,6 +560,7 @@ const edges = computed<readonly TreeEdgeProjection[]>(() => {
           startY,
           endX,
           endY,
+          CELL / 2,
           childPos.gx === pos.gx,
           orientation,
         ));
