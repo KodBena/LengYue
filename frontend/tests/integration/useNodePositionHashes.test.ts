@@ -99,7 +99,7 @@ function addSiblingNodes(board: BoardState, count: number): NodeId[] {
       properties: {},
       move: { color: i % 2 === 0 ? 'B' : 'W', type: 'pass', x: 0, y: 0 },
     };
-    root.children.push(id);
+    root.children = [...root.children, id];
     ids.push(id);
   }
   return ids;

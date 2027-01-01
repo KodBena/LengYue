@@ -14,6 +14,7 @@ import type { RootedGameTree } from '../../types';
 import {
   computeLayout,
   filterToExpandedSubtree,
+  GridTreeLayoutReuseCache,
   type LayoutResult,
 } from '../../engine/tree';
 import {
@@ -50,6 +51,10 @@ export function useTreeLayout(
 ): TreeLayoutState {
   const layout = shallowRef<LayoutResult>(markRaw({ ...EMPTY_LAYOUT }));
 
+  // One owner-held grid reuse cache per rooted graph. Alternative layout
+  // algorithms never receive the grid-specific cache capability.
+  let reuseCache: GridTreeLayoutReuseCache | undefined;
+
   watchEffect(() => {
     const tree = treeRef.value;
 
@@ -69,11 +74,16 @@ export function useTreeLayout(
     );
 
     layout.value = markRaw(
-      measureTreeLayoutPhase(
-        observer,
-        'tree-layout',
-        () => algorithm(treeToLayout),
-      ),
+      measureTreeLayoutPhase(observer, 'tree-layout', () => {
+        if (algorithm !== gridTreeLayout) {
+          return algorithm(treeToLayout);
+        }
+
+        if (!reuseCache || reuseCache.rootNodeId !== tree.rootNodeId) {
+          reuseCache = new GridTreeLayoutReuseCache(tree);
+        }
+        return computeLayout(treeToLayout, reuseCache);
+      }),
     );
   });
 

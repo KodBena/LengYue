@@ -163,7 +163,12 @@ export interface NodeDelta {
 export interface GameNode {
   id: NodeId;
   parent: NodeId | null;
-  children: NodeId[];
+  /**
+   * Ordered child edges. The collection is immutable: structural edits replace
+   * the array (copy-on-write), so a captured edge list cannot change underneath
+   * a derived tree-layout key.
+   */
+  children: readonly NodeId[];
   activeChildIndex: number;
   // Per-branch cursor memory (2026-08-06 branch-switch-semantics veto):
   // when this node is itself a fork's child (a branch root), the last
