@@ -36,7 +36,7 @@ function reportProgress(
   stage: string,
   detail: Readonly<Record<string, number | string | boolean>> = {},
 ): void {
-  if (!diagnostic) return;
+  if (!enabled) return;
   const record = { stage, ...detail };
   ctx.mark('progress:' + stage, record);
   console.info('PERF670_NAVIGATION_PROGRESS=' + JSON.stringify(record));
