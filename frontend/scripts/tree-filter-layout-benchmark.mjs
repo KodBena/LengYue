@@ -25,6 +25,7 @@ import inspector from 'node:inspector';
 import { PerformanceObserver } from 'node:perf_hooks';
 import { errorToMessage } from '../src/lib/error-message.ts';
 import { summarizeAllocationProfile } from './sgf-load-allocation-profile.mjs';
+import { summarizeTimingSamples } from '../src/lib/performance-statistics.ts';
 
 const frontendRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const args = process.argv.slice(2);
@@ -151,21 +152,32 @@ function forceGc() {
   return true;
 }
 
-function percentile(values, fraction) {
-  if (values.length === 0) return null;
-  const sorted = [...values].sort((left, right) => left - right);
-  return sorted[Math.max(0, Math.ceil(sorted.length * fraction) - 1)] ?? null;
-}
-
 function summarize(values) {
   return {
-    sampleCount: values.length,
-    medianMs: percentile(values, 0.5),
-    p90Ms: percentile(values, 0.9),
-    minimumMs: values.length > 0 ? Math.min(...values) : null,
-    maximumMs: values.length > 0 ? Math.max(...values) : null,
+    ...summarizeTimingSamples(values),
     rawSamplesMs: values,
   };
+}
+
+function processCpuElapsedMs(startedAt) {
+  const elapsed = process.cpuUsage(startedAt);
+  return {
+    totalMs: (elapsed.user + elapsed.system) / 1000,
+    userMs: elapsed.user / 1000,
+    systemMs: elapsed.system / 1000,
+  };
+}
+
+function observedMonotonicClockResolutionMs() {
+  let previous = performance.now();
+  let minimumPositiveDelta = Number.POSITIVE_INFINITY;
+  for (let index = 0; index < 10_000; index += 1) {
+    const current = performance.now();
+    const delta = current - previous;
+    if (delta > 0) minimumPositiveDelta = Math.min(minimumPositiveDelta, delta);
+    previous = current;
+  }
+  return Number.isFinite(minimumPositiveDelta) ? minimumPositiveDelta : null;
 }
 
 function gitValue(args) {
@@ -422,27 +434,40 @@ function runBatch(tree, reveal, filterToExpandedSubtree, computeLayout, iteratio
   const filterSamples = [];
   const layoutSamples = [];
   const combinedSamples = [];
+  const filterProcessCpuSamples = [];
+  const layoutProcessCpuSamples = [];
+  const combinedProcessCpuSamples = [];
   let lastFiltered;
   let lastLayout;
 
   for (let index = 0; index < iterations; index += 1) {
+    const filterCpuStart = process.cpuUsage();
     const filterStartedAt = performance.now();
     lastFiltered = filterToExpandedSubtree(tree, reveal);
     const filterDuration = performance.now() - filterStartedAt;
+    const filterCpu = processCpuElapsedMs(filterCpuStart);
 
+    const layoutCpuStart = process.cpuUsage();
     const layoutStartedAt = performance.now();
     lastLayout = computeLayout(lastFiltered);
     const layoutDuration = performance.now() - layoutStartedAt;
+    const layoutCpu = processCpuElapsedMs(layoutCpuStart);
 
     filterSamples.push(filterDuration);
     layoutSamples.push(layoutDuration);
     combinedSamples.push(filterDuration + layoutDuration);
+    filterProcessCpuSamples.push(filterCpu.totalMs);
+    layoutProcessCpuSamples.push(layoutCpu.totalMs);
+    combinedProcessCpuSamples.push(filterCpu.totalMs + layoutCpu.totalMs);
   }
 
   return {
     filterSamples,
     layoutSamples,
     combinedSamples,
+    filterProcessCpuSamples,
+    layoutProcessCpuSamples,
+    combinedProcessCpuSamples,
     lastFiltered,
     lastLayout,
   };
@@ -606,14 +631,19 @@ async function benchmarkWorkload(
         throw new Error(workload.id + '/' + state.id + ' changed its graph/layout witness during warm-up.');
       }
       warmups.push({
-        filterMedianMs: percentile(result.filterSamples, 0.5),
-        layoutMedianMs: percentile(result.layoutSamples, 0.5),
+        filterWallMedianMs: summarize(result.filterSamples).medianMs,
+        layoutWallMedianMs: summarize(result.layoutSamples).medianMs,
+        filterProcessCpuMedianMs: summarize(result.filterProcessCpuSamples).medianMs,
+        layoutProcessCpuMedianMs: summarize(result.layoutProcessCpuSamples).medianMs,
       });
     }
 
     const filterSamples = [];
     const layoutSamples = [];
     const combinedSamples = [];
+    const filterProcessCpuSamples = [];
+    const layoutProcessCpuSamples = [];
+    const combinedProcessCpuSamples = [];
     const repetitionReports = [];
     for (let repetition = 0; repetition < settings.repetitions; repetition += 1) {
       forceGc();
@@ -628,12 +658,18 @@ async function benchmarkWorkload(
       filterSamples.push(...result.filterSamples);
       layoutSamples.push(...result.layoutSamples);
       combinedSamples.push(...result.combinedSamples);
+      filterProcessCpuSamples.push(...result.filterProcessCpuSamples);
+      layoutProcessCpuSamples.push(...result.layoutProcessCpuSamples);
+      combinedProcessCpuSamples.push(...result.combinedProcessCpuSamples);
       repetitionReports.push({
         repetition: repetition + 1,
         iterations: settings.iterations,
-        filterMedianMs: percentile(result.filterSamples, 0.5),
-        layoutMedianMs: percentile(result.layoutSamples, 0.5),
-        combinedMedianMs: percentile(result.combinedSamples, 0.5),
+        visibleSubtreeFilterWall: summarize(result.filterSamples),
+        treeLayoutWall: summarize(result.layoutSamples),
+        combinedPurePathWall: summarize(result.combinedSamples),
+        visibleSubtreeFilterProcessCpu: summarize(result.filterProcessCpuSamples),
+        treeLayoutProcessCpu: summarize(result.layoutProcessCpuSamples),
+        combinedPurePathProcessCpu: summarize(result.combinedProcessCpuSamples),
       });
     }
 
@@ -662,9 +698,17 @@ async function benchmarkWorkload(
       visibleGraph: expectedLayoutWitness,
       repetitions: repetitionReports,
       phases: {
-        visibleSubtreeFilter: summarize(filterSamples),
-        treeLayout: summarize(layoutSamples),
-        combinedPurePath: summarize(combinedSamples),
+        wallClock: {
+          visibleSubtreeFilter: summarize(filterSamples),
+          treeLayout: summarize(layoutSamples),
+          combinedPurePath: summarize(combinedSamples),
+        },
+        processCpu: {
+          visibleSubtreeFilter: summarize(filterProcessCpuSamples),
+          treeLayout: summarize(layoutProcessCpuSamples),
+          combinedPurePath: summarize(combinedProcessCpuSamples),
+          meaning: 'Node process user+system CPU time sampled around each synchronous operation; excludes CPU consumed by other processes and is not a machine-wide CPU counter.',
+        },
       },
       allocationProfile: allocation,
       allocationProfileScope: allocation === null
@@ -767,8 +811,9 @@ try {
     for (const state of report.states) {
       console.log(
         '  ' + state.id.padEnd(30) +
-        ' filter=' + String(state.phases.visibleSubtreeFilter.medianMs?.toFixed(3) ?? 'n/a') + 'ms' +
-        ' layout=' + String(state.phases.treeLayout.medianMs?.toFixed(3) ?? 'n/a') + 'ms' +
+        ' filter=' + String(state.phases.wallClock.visibleSubtreeFilter.medianMs?.toFixed(3) ?? 'n/a') + 'ms' +
+        ' layout=' + String(state.phases.wallClock.treeLayout.medianMs?.toFixed(3) ?? 'n/a') + 'ms' +
+        ' cpu=' + String(state.phases.processCpu.combinedPurePath.medianMs?.toFixed(3) ?? 'n/a') + 'ms' +
         ' nodes=' + state.visibleGraph.visibleNodeCount,
       );
     }
@@ -810,7 +855,7 @@ try {
         filterAndLayout: gitBlobSha(resolve(frontendRoot, 'src/engine/tree.ts')),
         visibilityState: gitBlobSha(resolve(frontendRoot, 'src/composables/forest/useTreeExpansion.ts')),
       },
-      workingTreeClean: (gitValue(['status', '--porcelain', '--untracked-files=no']) ?? null) === '',
+      workingTreeClean: (gitValue(['status', '--porcelain', '--untracked-files=all']) ?? null) === '',
       meaning: 'This report is the pre-optimization #670 baseline. It is not a before/after comparison against #668 pre-merge.',
     },
     generatedAt: new Date().toISOString(),
@@ -821,6 +866,7 @@ try {
       architecture: process.arch,
       cpuModel: cpus()[0]?.model ?? null,
       cpuCount: cpus().length,
+      observedMonotonicClockResolutionMs: observedMonotonicClockResolutionMs(),
       gcExposed: typeof globalThis.gc === 'function',
     },
     protocol: {
@@ -840,6 +886,12 @@ try {
         'tree-layout',
         'combinedPurePath',
       ],
+      timeDomains: {
+        wallClock: 'performance.now elapsed milliseconds',
+        processCpu: 'process.cpuUsage user+system milliseconds around each synchronous operation',
+        median: 'conventional median; arithmetic mean of the two central observations for even sample counts',
+        percentile: 'nearest-rank percentile',
+      },
       browserNavigation: 'Not measured by this Node runner; use the companion real-SPA scenario and capture driver.',
       retainedVisibility: 'Same-owner state retained across graph replacement; this does not stand in for an undo/redo lifecycle measurement.',
     },
