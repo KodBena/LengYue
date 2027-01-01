@@ -231,7 +231,7 @@ try {
     } catch (error) {
       throw new Error('PERF670_NAVIGATION_RESULT was not valid JSON: ' + String(error));
     }
-    const summaryPath = outPath.replace(/\\.json$/u, '.summary.json');
+    const summaryPath = outPath.endsWith('.json') ? outPath.slice(0, -5) + '.summary.json' : outPath + '.summary.json';
     const summary = {
       schemaVersion: 1,
       capturedAt: new Date().toISOString(),
@@ -239,7 +239,7 @@ try {
       tracePath: outPath,
       result: scenarioResult,
     };
-    await writeFile(summaryPath, JSON.stringify(summary, null, 2) + '\\n', 'utf8');
+    await writeFile(summaryPath, JSON.stringify(summary, null, 2) + '\n', 'utf8');
     console.log(`[perf-capture] wrote #670 machine-readable summary → ${summaryPath}`);
   }
 
