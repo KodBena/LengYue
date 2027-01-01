@@ -552,11 +552,11 @@ to ignore this tenet's text and hope a possibly-incomplete net catches the viola
 especially since ADRs are by their nature somewhat fuzzy. The text binds; the mechanism
 assists.*
 
-## Amendment — 2027-01-01: proportionate evidence is not an artificial acceptance gate
+## Amendment — 2027-01-01: evidence collection must have decision leverage
 
-*(Dated append per ADR-0005 Rule 8. Provenance: the #670/#787 investigation initially allowed an exhaustive all-variation browser capture to function as a prerequisite for a correction, despite the available first-visit characterization and the disproportionate cost of that traversal. The maintainer clarified that the correction should proceed on the existing evidence, with a bounded post-change measurement and an honest record of the omitted exhaustive baseline.)*
+*(Dated append per ADR-0005 Rule 8. Provenance: during #670/#787, the maintainer/executive failed to ask whether the proposed exhaustive all-variation benchmark could change the engineering decision. The correction was already warranted by the demonstrated defect and available engineering analysis, but the benchmark was allowed to become a prerequisite. This was a failure to bound evidence collection, not a deficiency in the correction's warrant.)*
 
-An exhaustive measurement listed in an investigation plan is not, by itself, a ratified acceptance condition: preserve evidence already obtained, record any disproportionate or infeasible baseline as **N/A (not completed)** with its reason, and use bounded, reproducible verification that can inform the correction. A correction independently justified by the evidence is not held hostage to that exhaustive baseline unless the ratifier expressly made it a condition of acceptance; equally, the executor may neither silently drop a ratified condition nor promote an unratified measurement into a gate, and must not claim that bounded evidence establishes more than it measures.
+A proposed measurement must justify its cost by its value of information: before commissioning or continuing it, ask which decision — or which specific assurance claim — its plausible outcomes could change, and estimate that leverage against its cost at least by order of magnitude. A measurement whose result cannot change whether or how a correction proceeds must not become a prerequisite to that correction; if it remains useful for quantifying an outcome, scope it to that claim. The maintainer is subject to this check as much as the executor: an investigation plan does not justify a measurement merely by listing it. Use bounded verification proportionate to the claim made, and record omitted measurements and reasons honestly.
 
 ## License
 
