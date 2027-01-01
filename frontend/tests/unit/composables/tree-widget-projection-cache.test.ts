@@ -144,15 +144,15 @@ describe('TreeWidgetProjectionCache — edge records', () => {
   });
 
   it.each([
-    ['child identity', variation, 10, 40, true, 'vertical'],
-    ['start x', main, 11, 40, true, 'vertical'],
-    ['start y', main, 10, 41, true, 'vertical'],
-    ['end x', main, 11, 40, 12, true, 'vertical'],
-    ['end y', main, 10, 42, 12, true, 'vertical'],
-    ['elbow offset', main, 10, 40, 13, true, 'vertical'],
-    ['orientation', main, 10, 40, 12, true, 'horizontal'],
-    ['track relation', main, 10, 40, false, 'vertical'],
-  ] as const)('invalidates when %s changes', (_name, childId, startX, endY, elbowOffset, sameTrack, orientation) => {
+    ['child identity', variation, 10, 10, 10, 40, 12, true, 'vertical'],
+    ['start x', main, 11, 10, 10, 40, 12, true, 'vertical'],
+    ['start y', main, 10, 11, 10, 40, 12, true, 'vertical'],
+    ['end x', main, 10, 10, 11, 40, 12, true, 'vertical'],
+    ['end y', main, 10, 10, 10, 42, 12, true, 'vertical'],
+    ['elbow offset', main, 10, 10, 10, 40, 13, true, 'vertical'],
+    ['orientation', main, 10, 10, 10, 40, 12, true, 'horizontal'],
+    ['track relation', main, 10, 10, 10, 40, 12, false, 'vertical'],
+  ] as const)('invalidates when %s changes', (_name, childId, startX, startY, endX, endY, elbowOffset, sameTrack, orientation) => {
     const cache = new TreeWidgetProjectionCache();
     const firstPass = cache.beginEdgePass();
     const first = cache.projectEdge(firstPass, root, main, 10, 10, 10, 40, 12, true, 'vertical');
@@ -160,7 +160,7 @@ describe('TreeWidgetProjectionCache — edge records', () => {
 
     const secondPass = cache.beginEdgePass();
     const second = cache.projectEdge(
-      secondPass, root, childId, startX, 10, 10, endY, elbowOffset, sameTrack, orientation,
+      secondPass, root, childId, startX, startY, endX, endY, elbowOffset, sameTrack, orientation,
     );
     cache.finishEdgePass(secondPass, [second]);
 
