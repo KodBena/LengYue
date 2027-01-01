@@ -28,6 +28,9 @@
  *                             bare jank test omits, ending in an indirect cancel
  *                             by proxy disconnect. Built in `jankExtended.ts`;
  *                             builds its own rail and manages its own cleanup.
+ *   - `tree-filter-layout-navigation` — visit every non-mainline leaf and return
+ *                             to its fork in the real TreeWidget, recording
+ *                             cursor-follow scroll and tree phase costs.
  *   - `close-at-scale`      — build ~230 boards (each forwarded to move 50),
  *                             then close every board in the heaviest order
  *                             (front/active board, one per frame) while the
