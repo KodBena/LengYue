@@ -56,12 +56,12 @@ interface TreeNodeProjectionEntry {
  * identities are the nested map key; these fields determine its SVG path.
  */
 interface TreeEdgeGeometry {
-  readonly startX: number;
-  readonly startY: number;
-  readonly endX: number;
-  readonly endY: number;
-  readonly sameTrack: boolean;
-  readonly orientation: 'vertical' | 'horizontal';
+  startX: number;
+  startY: number;
+  endX: number;
+  endY: number;
+  sameTrack: boolean;
+  orientation: 'vertical' | 'horizontal';
 }
 
 interface TreeEdgeProjectionEntry extends TreeEdgeGeometry {
@@ -248,7 +248,8 @@ export class TreeWidgetProjectionCache {
     }
     this.activeNodePass = null;
 
-    if (sameReferences(this.lastNodeList, candidates)) return this.lastNodeList;
+    const previous = this.lastNodeList;
+    if (sameReferences(previous, candidates)) return previous;
     this.lastNodeList = candidates;
     return candidates;
   }
@@ -361,7 +362,8 @@ export class TreeWidgetProjectionCache {
     }
     this.activeEdgePass = null;
 
-    if (sameReferences(this.lastEdgeList, candidates)) return this.lastEdgeList;
+    const previous = this.lastEdgeList;
+    if (sameReferences(previous, candidates)) return previous;
     this.lastEdgeList = candidates;
     return candidates;
   }

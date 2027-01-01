@@ -22,6 +22,11 @@ import { useThumbnailCache } from '../../composables/cards/useThumbnailCache';
 import { warmSnapshotAccessor } from '../../composables/cards/usePreviewSnapshot';
 import { useNodePositionHashes } from '../../composables/cards/useNodePositionHashes';
 import { getTreeLayoutObserver } from '../../composables/perf/treeLayoutObserverRegistry';
+import {
+  TreeWidgetProjectionCache,
+  type TreeNodeProjection,
+  type TreeEdgeProjection,
+} from '../../composables/forest/treeWidgetProjectionCache';
 import { toggleNodeSelection } from '../../composables/cards/mint-selection';
 import { isReviewStartNode } from '../../composables/forest/tree-review-marker';
 import { themeColor }        from '../../utils/theme-color';
@@ -114,6 +119,13 @@ const props = withDefaults(
 const emit = defineEmits<{
   (e: 'select-node', nodeId: NodeId): void;
 }>();
+
+// One projection cache belongs to this mounted board widget. Cache entries
+// carry every field that affects their output and are pruned on each completed
+// projection pass; changing board/root owner clears the retained generation.
+const projectionCache = new TreeWidgetProjectionCache();
+watch(() => props.boardId, () => projectionCache.clear(), { flush: 'sync' });
+watch(() => props.tree.rootNodeId, () => projectionCache.clear(), { flush: 'sync' });
 
 // ── Rendering constants ───────────────────────────────────────────────────────
 
@@ -372,13 +384,6 @@ function toPixels(gx: number, gy: number): { x: number; y: number } {
     : { x: PAD + gx * CELL, y: PAD + gy * CELL };
 }
 
-function indicatorPixels(gx: number, gy: number): { x: number; y: number } {
-  const base = toPixels(gx, gy);
-  return props.orientation === 'horizontal'
-    ? { x: base.x, y: base.y + SIDE_OFFSET }
-    : { x: base.x + SIDE_OFFSET, y: base.y };
-}
-
 const svgWidth = computed(() =>
   props.orientation === 'horizontal'
     ? layout.value.rows * CELL + PAD * 2
@@ -455,59 +460,58 @@ watch(currentNodeId, async (newId, _oldId) => {
 
 // ── Derived display lists ─────────────────────────────────────────────────────
 
-const nodeList = computed(() => {
-  // `parentIdForToggle` is added to the type literal because the loop
-  // unconditionally assigns it (line below). The previous omission was
-  // a partial type that the strict-mode typecheck flagged as a missing
-  // property in the array element literal at the items.push site.
-  // It's NodeId | '' (the empty string is the sentinel "no toggle owner";
-  // when isBranching is true, the value is a real NodeId).
-  const items: Array<{
-    id: NodeId; px: number; py: number; ix: number; iy: number;
-    move: GameNode['move']; isBranching: boolean; isExpanded: boolean;
-    parentIdForToggle: NodeId | '';
-    isGameHead: boolean;
-    isKnownPosition: boolean;
-    isReviewStart: boolean;
-    isSelectedForMint: boolean;
-    isAnalyzing: boolean;
-  }> = [];
+const nodeList = computed<readonly TreeNodeProjection[]>(() => {
+  const pass = projectionCache.beginNodePass();
+  const items: TreeNodeProjection[] = [];
+  const horizontal = props.orientation === 'horizontal';
+  try {
+    layout.value.positions.forEach((pos, id) => {
+      const node = props.tree.nodes[id];
+      if (!node) return;
 
-  layout.value.positions.forEach((pos, id) => {
-    const node = props.tree.nodes[id];
-    if (!node) return;
-    const { x: px, y: py } = toPixels(pos.gx, pos.gy);
-    const { x: ix, y: iy } = indicatorPixels(pos.gx, pos.gy);
+      // Compute scalar geometry directly. The old toPixels/indicatorPixels
+      // pair allocated two short-lived coordinate objects per visible node.
+      const px = PAD + (horizontal ? pos.gy : pos.gx) * CELL;
+      const py = PAD + (horizontal ? pos.gx : pos.gy) * CELL;
+      const ix = horizontal ? px : px + SIDE_OFFSET;
+      const iy = horizontal ? py + SIDE_OFFSET : py;
 
-    // --- NEW LOGIC: Attach to the mainline child instead of the parent ---
-    let hasSiblings = false;
-    let parentIdForToggle: NodeId | '' = '';
-    let isParentExpanded = false;
+      let hasSiblings = false;
+      let parentIdForToggle: NodeId | '' = '';
+      let isParentExpanded = false;
 
-    if (node.parent) {
-      const parentNode = props.tree.nodes[node.parent];
-      // If this node is the FIRST child (mainline) and its parent has variations
-      if (parentNode && parentNode.children.length > 1 && parentNode.children[0] === id) {
-        hasSiblings = true;
-        parentIdForToggle = node.parent;
-        isParentExpanded = expansion.isBranchExpanded(props.tree.nodes, node.parent);
+      if (node.parent) {
+        const parentNode = props.tree.nodes[node.parent];
+        if (parentNode && parentNode.children.length > 1 && parentNode.children[0] === id) {
+          hasSiblings = true;
+          parentIdForToggle = node.parent;
+          isParentExpanded = expansion.isBranchExpanded(props.tree.nodes, node.parent);
+        }
       }
-    }
 
-    items.push({
-      id, px, py, ix, iy,
-      move: node.move,
-      isBranching: hasSiblings,
-      isExpanded: isParentExpanded,
-      parentIdForToggle, // Pass to template
-      isGameHead: !!props.gameHeadIds?.has(id),
-      isKnownPosition: !!props.knownPositionNodeIds?.has(id),
-      isReviewStart: isReviewStartNode(id, props.reviewStartNodeId),
-      isSelectedForMint: !!props.selectedForMintIds?.has(id),
-      isAnalyzing: props.analyzingNodeId != null && props.analyzingNodeId === id,
+      items.push(projectionCache.projectNode(
+        pass,
+        id,
+        px,
+        py,
+        ix,
+        iy,
+        node.move,
+        hasSiblings,
+        isParentExpanded,
+        parentIdForToggle,
+        !!props.gameHeadIds?.has(id),
+        !!props.knownPositionNodeIds?.has(id),
+        isReviewStartNode(id, props.reviewStartNodeId),
+        !!props.selectedForMintIds?.has(id),
+        props.analyzingNodeId != null && props.analyzingNodeId === id,
+      ));
     });
-  });
-  return items;
+    return projectionCache.finishNodePass(pass, items);
+  } catch (error) {
+    projectionCache.abortNodePass(pass);
+    throw error;
+  }
 });
 
 // card-position-annotations Stage B: viewport-driven hash-fill trigger.
@@ -530,23 +534,42 @@ watch(nodeList, (items) => {
 // until the tree structure changes again (found via the Stage B live
 // witness: the marker never appeared on a fresh board's root).
 
-const edges = computed(() => {
-  const result: Array<{ d: string; id: string }> = [];
-  layout.value.positions.forEach((pos, nodeId) => {
-    const node = props.tree.nodes[nodeId];
-    if (!node) return;
-    const start = toPixels(pos.gx, pos.gy);
-    for (const childId of node.children) {
-      const childPos = layout.value.positions.get(childId);
-      if (!childPos) continue; 
-      const end = toPixels(childPos.gx, childPos.gy);
-      let d = childPos.gx === pos.gx ? `M${start.x},${start.y} L${end.x},${end.y}` :
-             (props.orientation === 'horizontal' ? `M${start.x},${start.y} L${start.x + CELL/2},${start.y} L${start.x + CELL/2},${end.y} L${end.x},${end.y}` :
-             `M${start.x},${start.y} L${start.x},${(start.y+end.y)/2} L${end.x},${(start.y+end.y)/2} L${end.x},${end.y}`);
-      result.push({ d, id: `${nodeId}-${childId}` });
-    }
-  });
-  return result;
+const edges = computed<readonly TreeEdgeProjection[]>(() => {
+  const pass = projectionCache.beginEdgePass();
+  const result: TreeEdgeProjection[] = [];
+  const orientation = props.orientation ?? 'vertical';
+  const horizontal = orientation === 'horizontal';
+  try {
+    layout.value.positions.forEach((pos, nodeId) => {
+      const node = props.tree.nodes[nodeId];
+      if (!node) return;
+      const startX = PAD + (horizontal ? pos.gy : pos.gx) * CELL;
+      const startY = PAD + (horizontal ? pos.gx : pos.gy) * CELL;
+
+      for (const childId of node.children) {
+        const childPos = layout.value.positions.get(childId);
+        if (!childPos) continue;
+
+        const endX = PAD + (horizontal ? childPos.gy : childPos.gx) * CELL;
+        const endY = PAD + (horizontal ? childPos.gx : childPos.gy) * CELL;
+        result.push(projectionCache.projectEdge(
+          pass,
+          nodeId,
+          childId,
+          startX,
+          startY,
+          endX,
+          endY,
+          childPos.gx === pos.gx,
+          orientation,
+        ));
+      }
+    });
+    return projectionCache.finishEdgePass(pass, result);
+  } catch (error) {
+    projectionCache.abortEdgePass(pass);
+    throw error;
+  }
 });
 
 // Dispatch L2b: exposes the tree's own live content demand (see
