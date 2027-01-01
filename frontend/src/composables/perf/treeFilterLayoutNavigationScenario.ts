@@ -61,6 +61,7 @@ interface NavigationSample {
 
 class TreePhaseObserver implements TreeLayoutMeasurementObserver {
   private readonly samples = new Map<TreeLayoutMeasurementPhase, number[]>();
+  private readonly activeAsyncSamples = new Map<TreeLayoutMeasurementPhase, number>();
 
   private timestamp(): number {
     const value = tryUserTimingNow();
@@ -91,8 +92,12 @@ class TreePhaseObserver implements TreeLayoutMeasurementObserver {
     operation: () => Promise<T>,
   ): Promise<T> {
     const startedAt = this.timestamp();
+    this.activeAsyncSamples.set(phase, (this.activeAsyncSamples.get(phase) ?? 0) + 1);
     try { return await operation(); }
-    finally { this.record(phase, startedAt); }
+    finally {
+      this.record(phase, startedAt);
+      this.activeAsyncSamples.set(phase, Math.max(0, (this.activeAsyncSamples.get(phase) ?? 1) - 1));
+    }
   }
 
   count(phase: TreeLayoutMeasurementPhase): number {
@@ -125,6 +130,31 @@ class TreePhaseObserver implements TreeLayoutMeasurementObserver {
         ', expected at least ' + minimum + '.',
       );
     }
+  }
+
+  /**
+   * Wait through the hash-fill debounce window and any active flush. The
+   * quiet interval starts again after every completion, so the final report
+   * cannot race a still-running owner-held async observation.
+   */
+  async waitForAsyncQuiescence(
+    phase: TreeLayoutMeasurementPhase,
+    quietMs = 300,
+    timeoutMs = OBSERVER_TIMEOUT_MS,
+  ): Promise<void> {
+    const deadline = monotonicDeadlineAfter(monotonicNow(), timeoutMs);
+    let lastCount = this.count(phase);
+    let quietSince = monotonicNow();
+    while (monotonicNow() < deadline) {
+      await sleep(20);
+      const now = monotonicNow();
+      const count = this.count(phase);
+      const active = this.activeAsyncSamples.get(phase) ?? 0;
+      if (count !== lastCount || active > 0) quietSince = now;
+      lastCount = count;
+      if (active === 0 && now - quietSince >= quietMs) return;
+    }
+    throw new Error('Timed out waiting for ' + phase + ' to become quiescent.');
   }
 }
 
@@ -355,13 +385,8 @@ export function treeFilterLayoutNavigationScenario(sgf: string): PerfScenario {
         });
         const measuredDurationMs = monotonicNow() - measuredStartedAt;
 
+        await observer.waitForAsyncQuiescence('node-position-hash-fill');
         const measuredHashFillCount = observer.count('node-position-hash-fill');
-        if (
-          measuredTargets.length > 0 &&
-          measuredHashFillCount <= warmupHashFillCount
-        ) {
-          await observer.waitForCount('node-position-hash-fill', warmupHashFillCount + 1);
-        }
 
         const mainlineLeafId = mainlinePath[mainlinePath.length - 1];
         if (!mainlineLeafId) throw new Error('SGF fixture has no active mainline leaf.');
