@@ -176,7 +176,7 @@ describe('computeLayout relative-subtree reuse', () => {
       ['independent-leaf', 'independent'],
     ]);
     const tree = rootedTree(nodes);
-    const cache = new GridTreeLayoutReuseCache(tree.rootNodeId);
+    const cache = new GridTreeLayoutReuseCache(tree);
     computeLayout(tree, cache);
 
     const previousRoot = cache.relativeLayoutIdentity(nodeId('root'));
@@ -212,7 +212,7 @@ describe('computeLayout relative-subtree reuse', () => {
 
   it('refuses a cache scoped to a different rooted graph', () => {
     const firstTree = rootedTree(makeGraph([['root', null]]));
-    const cache = new GridTreeLayoutReuseCache(firstTree.rootNodeId);
+    const cache = new GridTreeLayoutReuseCache(firstTree);
     const otherTree = rootedTree(makeGraph([['other-root', null]]), nodeId('other-root'));
 
     expect(() => computeLayout(otherTree, cache)).toThrow(

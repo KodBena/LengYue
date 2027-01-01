@@ -229,6 +229,63 @@ function mergeProfiles(
   };
 }
 
+
+function rememberGridRelativeLayout(
+  cacheEntries: Map<NodeId, RelativeSubtreeLayoutCacheEntry> | undefined,
+  nodeId: NodeId,
+  sourceChildren: readonly NodeId[],
+  layout: RelativeSubtreeLayout,
+): RelativeSubtreeLayout {
+  if (cacheEntries) {
+    const input: RelativeSubtreeLayoutInput = {
+      nodeId,
+      sourceChildren,
+      childResults: layout.children,
+    };
+    cacheEntries.set(nodeId, {
+      key: { ...input, policy: GRID_LAYOUT_POLICY },
+      layout,
+    });
+  }
+  return layout;
+}
+
+function buildRelativeLayoutFromChildResults(
+  nodeId: NodeId,
+  sourceChildren: readonly NodeId[],
+  childResults: readonly RelativeSubtreeLayout[],
+  cacheEntries: Map<NodeId, RelativeSubtreeLayoutCacheEntry>,
+): RelativeSubtreeLayout {
+  if (childResults.length === 0) {
+    return rememberGridRelativeLayout(cacheEntries, nodeId, sourceChildren, {
+      nodeId,
+      children: EMPTY_RELATIVE_CHILDREN,
+      occupancy: SINGLE_NODE_PROFILE,
+    });
+  }
+
+  let childrenOccupancy: TrackProfile | null = null;
+  const children: RelativeChildLayout[] = [];
+
+  for (let index = 0; index < childResults.length; index++) {
+    const childLayout = childResults[index];
+    const trackOffset = index === 0
+      ? 0
+      : firstAvailableOffset(childLayout.occupancy, childrenOccupancy);
+    children.push({ layout: childLayout, trackOffset });
+    childrenOccupancy = index === 0 && childrenOccupancy === null
+      ? childLayout.occupancy
+      : mergeProfiles(childrenOccupancy, childLayout.occupancy, trackOffset);
+  }
+
+  return rememberGridRelativeLayout(cacheEntries, nodeId, sourceChildren, {
+    nodeId,
+    children,
+    occupancy: { tracks: SINGLE_TRACK_SET, next: childrenOccupancy },
+  });
+}
+
+
 function buildRelativeLayout(
   nodes: GameNodeMap,
   nodeId: NodeId,
@@ -243,21 +300,68 @@ function buildRelativeLayout(
   const cached = cacheEntries?.get(nodeId);
   const cachedKey = cached?.key;
 
-  // The direct-edge array is immutable by GameNode's type contract. Compare
-  // its ordered NodeIds so an equal filtered copy remains reusable; the
-  // recursively returned child-layout identities prove that no deeper
-  // descendant input changed even when ancestor edge values stay the same.
-  //
-  // A null list means every child derivation still matches the complete,
-  // policy-scoped key. Allocate the replacement list only at the first mismatch.
-  let childLayouts: RelativeSubtreeLayout[] | null =
+  // A cache candidate needs the same policy and edge/result arity. The
+  // ordered edge values and child-layout identities are checked recursively.
+  // This admits equal filtered copies while rejecting a deeper changed node.
+  const canCheckCache =
     cachedKey !== undefined &&
     cachedKey.policy === GRID_LAYOUT_POLICY &&
     cachedKey.nodeId === nodeId &&
     cachedKey.sourceChildren.length === node.children.length &&
-    cachedKey.childResults.length === node.children.length
-      ? null
-      : [];
+    cachedKey.childResults.length === node.children.length;
+
+  if (canCheckCache) {
+    // Keep this list unallocated on a hit. It is materialized only after the
+    // first child differs, seeded with the already-verified cached prefix.
+    let changedChildResults: RelativeSubtreeLayout[] | null = null;
+
+    for (let index = 0; index < node.children.length; index++) {
+      const childId = node.children[index];
+      const childLayout = buildRelativeLayout(nodes, childId, reuseCache);
+      if (!childLayout) {
+        throw new Error(
+          'Game tree node ' + nodeId + ' references missing child ' + childId,
+        );
+      }
+
+      if (changedChildResults === null) {
+        if (
+          cachedKey!.sourceChildren[index] === childId &&
+          cachedKey!.childResults[index]?.layout === childLayout
+        ) continue;
+
+        changedChildResults = cachedKey!.childResults
+          .slice(0, index)
+          .map(child => child.layout);
+      }
+
+      changedChildResults.push(childLayout);
+    }
+
+    if (changedChildResults === null) {
+      return cached!.layout;
+    }
+
+    return buildRelativeLayoutFromChildResults(
+      nodeId,
+      node.children,
+      changedChildResults,
+      cacheEntries!,
+    );
+  }
+
+  // Cold nodes and nodes whose direct-edge arity changed retain the original
+  // one-pass construction: no intermediate child-result array is allocated.
+  if (node.children.length === 0) {
+    return rememberGridRelativeLayout(cacheEntries, nodeId, node.children, {
+      nodeId,
+      children: EMPTY_RELATIVE_CHILDREN,
+      occupancy: SINGLE_NODE_PROFILE,
+    });
+  }
+
+  let childrenOccupancy: TrackProfile | null = null;
+  const children: RelativeChildLayout[] = [];
 
   for (let index = 0; index < node.children.length; index++) {
     const childId = node.children[index];
@@ -272,47 +376,6 @@ function buildRelativeLayout(
       );
     }
 
-    if (childLayouts === null) {
-      if (
-        cachedKey!.sourceChildren[index] === childId &&
-        cachedKey!.childResults[index]?.layout === childLayout
-      ) continue;
-      childLayouts = cachedKey!.childResults
-        .slice(0, index)
-        .map(child => child.layout);
-    }
-
-    childLayouts.push(childLayout);
-  }
-
-  if (childLayouts === null) {
-    return cached!.layout;
-  }
-
-  if (childLayouts.length === 0) {
-    const input: RelativeSubtreeLayoutInput = {
-      nodeId,
-      sourceChildren: node.children,
-      childResults: EMPTY_RELATIVE_CHILDREN,
-    };
-    const leaf: RelativeSubtreeLayout = {
-      nodeId,
-      children: EMPTY_RELATIVE_CHILDREN,
-      occupancy: SINGLE_NODE_PROFILE,
-    };
-    cacheEntries?.set(nodeId, {
-      key: { ...input, policy: GRID_LAYOUT_POLICY },
-      layout: leaf,
-    });
-    return leaf;
-  }
-
-  let childrenOccupancy: TrackProfile | null = null;
-  const children: RelativeChildLayout[] = [];
-
-  for (let index = 0; index < childLayouts.length; index++) {
-    const childLayout = childLayouts[index];
-
     // The mainline child continues in its parent's track and can share its
     // whole profile. Each variation starts to the right, but may reuse a
     // track that is free at every depth its subtree actually occupies.
@@ -325,21 +388,11 @@ function buildRelativeLayout(
       : mergeProfiles(childrenOccupancy, childLayout.occupancy, trackOffset);
   }
 
-  const input: RelativeSubtreeLayoutInput = {
-    nodeId,
-    sourceChildren: node.children,
-    childResults: children,
-  };
-  const result: RelativeSubtreeLayout = {
+  return rememberGridRelativeLayout(cacheEntries, nodeId, node.children, {
     nodeId,
     children,
     occupancy: { tracks: SINGLE_TRACK_SET, next: childrenOccupancy },
-  };
-  cacheEntries?.set(nodeId, {
-    key: { ...input, policy: GRID_LAYOUT_POLICY },
-    layout: result,
   });
-  return result;
 }
 /**
  * Standard grid layout. Each variation subtree receives the first track
