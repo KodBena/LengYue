@@ -552,6 +552,12 @@ to ignore this tenet's text and hope a possibly-incomplete net catches the viola
 especially since ADRs are by their nature somewhat fuzzy. The text binds; the mechanism
 assists.*
 
+## Amendment — 2027-01-01: proportionate evidence is not an artificial acceptance gate
+
+*(Dated append per ADR-0005 Rule 8. Provenance: the #670/#787 investigation initially allowed an exhaustive all-variation browser capture to function as a prerequisite for a correction, despite the available first-visit characterization and the disproportionate cost of that traversal. The maintainer clarified that the correction should proceed on the existing evidence, with a bounded post-change measurement and an honest record of the omitted exhaustive baseline.)*
+
+An exhaustive measurement listed in an investigation plan is not, by itself, a ratified acceptance condition: preserve evidence already obtained, record any disproportionate or infeasible baseline as **N/A (not completed)** with its reason, and use bounded, reproducible verification that can inform the correction. A correction independently justified by the evidence is not held hostage to that exhaustive baseline unless the ratifier expressly made it a condition of acceptance; equally, the executor may neither silently drop a ratified condition nor promote an unratified measurement into a gate, and must not claim that bounded evidence establishes more than it measures.
+
 ## License
 
 Public Domain (The Unlicense).
