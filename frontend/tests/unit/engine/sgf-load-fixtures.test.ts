@@ -7,7 +7,10 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { parseAndLoadSgf } from '../../../src/engine/sgf-load';
-import { getSgfGraphWitness } from '../../../src/engine/sgf-load-witness';
+import {
+  getEngineGraphWitness,
+  getSgfGraphWitness,
+} from '../../../src/engine/sgf-load-witness';
 import type { SgfLoadObserver, SgfLoadPhase } from '../../../src/engine/sgf-load-observer';
 
 const observer: SgfLoadObserver = {
@@ -37,7 +40,11 @@ describe('SGF layout benchmark fixtures', () => {
       loaded.astWitness.firstGameTreeAstNodeCount,
     );
 
+    const engineWitness = getEngineGraphWitness(loaded.board);
+
     expect(witness.engineNodeCount).toBe(1049);
+    expect(engineWitness.engineNodeCount).toBe(1049);
+    expect(engineWitness.structuralChecksum).toBe(witness.structuralChecksum);
     expect(witness.firstGameTreeAstNodeCount).toBe(1050);
     expect(witness.mainLineMoveCount).toBe(24);
     expect(witness.variationNodeCount).toBe(1024);
