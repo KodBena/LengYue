@@ -218,7 +218,7 @@ export function treeFilterLayoutNavigationScenario(sgf: string): PerfScenario {
       try {
         loadSgfIntoBoard(boardId, sgf);
         const board = requireBoard(ctx, boardId);
-        const graphWitness = getSgfGraphWitness(board, Object.keys(board.nodes).length);
+        const graphWitness = getSgfGraphWitness(board, 0);
         const mainlinePath = getActiveVariationPath(board);
         const targets = collectVariationTargets(board);
 
@@ -266,12 +266,14 @@ export function treeFilterLayoutNavigationScenario(sgf: string): PerfScenario {
         });
         const measuredDurationMs = monotonicNow() - measuredStartedAt;
 
-        const finalHashFillCount = observer.count('node-position-hash-fill');
-        if (measuredTargets.length > 0) {
-          await observer.waitForCount('node-position-hash-fill', finalHashFillCount + 1);
+        const measuredHashFillCount = observer.count('node-position-hash-fill');
+        if (measuredTargets.length > 0 && measuredHashFillCount <= warmupHashFillCount) {
+          await observer.waitForCount('node-position-hash-fill', warmupHashFillCount + 1);
         }
         await settleTwoFrames();
 
+        ctx.nav.home();
+        await settleTwoFrames();
         const activePathSamples: number[] = [];
         const activePathStartedAt = monotonicNow();
         await ctx.measure('active-line-navigation', () => ctx.autonav());
@@ -317,11 +319,7 @@ export function treeFilterLayoutNavigationScenario(sgf: string): PerfScenario {
             treeLayout: summarize(phases['tree-layout'] ?? []),
             nodePositionHashFill: summarize(phases['node-position-hash-fill'] ?? []),
           },
-          visibilityState: {
-            parentEntryCount: ctx.store.boards.find(candidate => candidate.id === boardId)
-              ? 'observed via TreeWidget's board-scoped expansion state; phase counts above are authoritative'
-              : 'board no longer present',
-          },
+          renderedTreeNodeCount: document.querySelectorAll('[data-tree-node-id]').length,
         };
         ctx.mark('tree-filter-layout-navigation-result', result);
         console.info('PERF670_NAVIGATION_RESULT=' + JSON.stringify(result));
