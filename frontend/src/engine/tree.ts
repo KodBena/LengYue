@@ -101,6 +101,50 @@ interface RelativeSubtreeLayout {
   readonly occupancy: TrackProfile;
 }
 
+interface RelativeSubtreeLayoutCacheEntry {
+  /** Immutable, ordered direct edges at the time this derivation was built. */
+  readonly sourceChildren: readonly NodeId[];
+  readonly layout: RelativeSubtreeLayout;
+}
+
+/**
+ * Per-owner cache for the grid algorithm. The root identity scopes the cache;
+ * each entry is reusable only when its immutable direct-edge array and every
+ * recursively derived child-layout identity still match.
+ *
+ * The cache is deliberately instance-owned (normally by useTreeLayout), not
+ * process-global. It retains one current relative derivation per visited
+ * NodeId for the owner's rooted-graph lifetime.
+ */
+const gridLayoutReuseEntries = new WeakMap<
+  GridTreeLayoutReuseCache,
+  Map<NodeId, RelativeSubtreeLayoutCacheEntry>
+>();
+
+export class GridTreeLayoutReuseCache {
+  constructor(readonly rootNodeId: NodeId) {
+    gridLayoutReuseEntries.set(this, new Map());
+  }
+
+  /**
+   * Opaque identity witness for deterministic reuse tests. The cached layout
+   * object and its mutable implementation details are not exposed.
+   */
+  relativeLayoutIdentity(nodeId: NodeId): object | undefined {
+    return gridLayoutReuseEntries.get(this)?.get(nodeId)?.layout;
+  }
+}
+
+function entriesForGridLayoutReuse(
+  cache: GridTreeLayoutReuseCache,
+): Map<NodeId, RelativeSubtreeLayoutCacheEntry> {
+  const entries = gridLayoutReuseEntries.get(cache);
+  if (!entries) {
+    throw new Error('Grid tree layout reuse cache was not constructed by its owner.');
+  }
+  return entries;
+}
+
 /**
  * The single-node profile is immutable and shared across all leaves. Parent
  * profiles never mutate a child's track sets; merges always allocate their
@@ -167,24 +211,33 @@ function mergeProfiles(
 function buildRelativeLayout(
   nodes: GameNodeMap,
   nodeId: NodeId,
+  reuseCache?: GridTreeLayoutReuseCache,
 ): RelativeSubtreeLayout | null {
   const node = nodes[nodeId];
   if (!node) return null;
 
-  if (node.children.length === 0) {
-    return {
-      nodeId,
-      children: EMPTY_RELATIVE_CHILDREN,
-      occupancy: SINGLE_NODE_PROFILE,
-    };
-  }
+  const cacheEntries = reuseCache
+    ? entriesForGridLayoutReuse(reuseCache)
+    : undefined;
+  const cached = cacheEntries?.get(nodeId);
 
-  let childrenOccupancy: TrackProfile | null = null;
-  const children: RelativeChildLayout[] = [];
+  // The direct-edge array is immutable by GameNode's type contract. Its
+  // identity therefore proves the same ordered child identities at this node;
+  // the recursively returned child-layout identities prove that no deeper
+  // descendant input changed while an ancestor kept that same array.
+  //
+  // A null list means every child derivation still matches the cached result.
+  // Allocate the replacement list only when the first child differs.
+  let childLayouts: RelativeSubtreeLayout[] | null =
+    cached !== undefined &&
+    cached.sourceChildren === node.children &&
+    cached.layout.children.length === node.children.length
+      ? null
+      : [];
 
   for (let index = 0; index < node.children.length; index++) {
     const childId = node.children[index];
-    const childLayout = buildRelativeLayout(nodes, childId);
+    const childLayout = buildRelativeLayout(nodes, childId, reuseCache);
     if (!childLayout) {
       // A child id in the graph is a reference, not an optional suggestion.
       // Silently skipping a missing mainline child would allocate later
@@ -194,6 +247,36 @@ function buildRelativeLayout(
         'Game tree node ' + nodeId + ' references missing child ' + childId,
       );
     }
+
+    if (childLayouts === null) {
+      if (cached!.layout.children[index]?.layout === childLayout) continue;
+      childLayouts = cached!.layout.children
+        .slice(0, index)
+        .map(child => child.layout);
+    }
+
+    childLayouts.push(childLayout);
+  }
+
+  if (childLayouts === null) {
+    return cached!.layout;
+  }
+
+  if (childLayouts.length === 0) {
+    const leaf: RelativeSubtreeLayout = {
+      nodeId,
+      children: EMPTY_RELATIVE_CHILDREN,
+      occupancy: SINGLE_NODE_PROFILE,
+    };
+    cacheEntries?.set(nodeId, { sourceChildren: node.children, layout: leaf });
+    return leaf;
+  }
+
+  let childrenOccupancy: TrackProfile | null = null;
+  const children: RelativeChildLayout[] = [];
+
+  for (let index = 0; index < childLayouts.length; index++) {
+    const childLayout = childLayouts[index];
 
     // The mainline child continues in its parent's track and can share its
     // whole profile. Each variation starts to the right, but may reuse a
@@ -207,13 +290,14 @@ function buildRelativeLayout(
       : mergeProfiles(childrenOccupancy, childLayout.occupancy, trackOffset);
   }
 
-  return {
+  const result: RelativeSubtreeLayout = {
     nodeId,
     children,
     occupancy: { tracks: SINGLE_TRACK_SET, next: childrenOccupancy },
   };
+  cacheEntries?.set(nodeId, { sourceChildren: node.children, layout: result });
+  return result;
 }
-
 /**
  * Standard grid layout. Each variation subtree receives the first track
  * offset that is collision-free against its siblings at every shared depth.
@@ -221,9 +305,17 @@ function buildRelativeLayout(
  * top-down; no DFS-global counter can strand tracks or move an unrelated
  * branch merely because another subtree has more variation edges.
  */
-export function computeLayout(tree: RootedGameTree): LayoutResult {
+export function computeLayout(
+  tree: RootedGameTree,
+  reuseCache?: GridTreeLayoutReuseCache,
+): LayoutResult {
   const { nodes, rootNodeId } = tree;
-  const relative = buildRelativeLayout(nodes, rootNodeId);
+  if (reuseCache && reuseCache.rootNodeId !== rootNodeId) {
+    throw new Error(
+      `Grid tree layout cache belongs to root ${reuseCache.rootNodeId}, not ${rootNodeId}.`,
+    );
+  }
+  const relative = buildRelativeLayout(nodes, rootNodeId, reuseCache);
   if (!relative) {
     throw missingRootContractError(rootNodeId);
   }
