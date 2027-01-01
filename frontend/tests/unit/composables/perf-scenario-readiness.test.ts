@@ -56,7 +56,9 @@ describe('performance scenario readiness', () => {
 
   it('resolves immediately when the condition is already satisfied', async () => {
     const root = document.createElement('div');
-    root.dataset.ready = 'true';
+    const child = document.createElement('span');
+    child.dataset.ready = 'true';
+    root.append(child);
 
     await expect(
       waitForScenarioReadiness(
