@@ -57,7 +57,7 @@ import { createOwnedBenchmarkBrowserSession } from './perf-browser-session.ts';
 const argv = process.argv.slice(2);
 const scenario = argv[0];
 if (!scenario || scenario.startsWith('--')) {
-  console.error('usage: node scripts/perf-capture.mjs <scenario> [--url U] [--out DIR] [--visits N] [--model SUBSTR] [--proxy-url WS] [--adapt] [--sgf FILE] [--popover-target T] [--headed] [--connect CDP_URL] [--persist] [--wait-engine-ms N]');
+  console.error('usage: node scripts/perf-capture.mjs <scenario> [--url U] [--out DIR] [--visits N] [--model SUBSTR] [--proxy-url WS] [--adapt] [--sgf FILE] [--popover-target T] [--headed] [--connect CDP_URL] [--executable PATH] [--persist] [--wait-engine-ms N] [--cpu-profile]');
   process.exit(2);
 }
 function flag(name, fallback) {
@@ -128,7 +128,7 @@ console.log(`[perf-capture] scenario=${scenario} url=${url} out=${outPath} ${con
 const browser = connectUrl
   ? await chromium.connectOverCDP(connectUrl)
   : await chromium.launch({ executablePath, headless: !headed });
-console.log('PERF782_BROWSER_METADATA=' + JSON.stringify({
+console.log('PERF_BROWSER_METADATA=' + JSON.stringify({
   browser: 'chromium',
   version: browser.version(),
 }));
