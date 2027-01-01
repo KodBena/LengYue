@@ -28,11 +28,13 @@ function requirePositiveSafeCount(value: number, label: string): number {
 
 /** Sole constructor for a syntactic node count in the parsed SGF AST. */
 export function makeSgfAstNodeCount(value: number): SgfAstNodeCount {
+  // Brand mint, justified: the validated integer is counted from the parsed AST at the Band 2 SGF-loader boundary; only this constructor can mint SgfAstNodeCount.
   return requirePositiveSafeCount(value, 'SGF AST node count') as SgfAstNodeCount;
 }
 
 /** Sole constructor for a node count in the normalized engine graph. */
 export function makeEngineNodeCount(value: number): EngineNodeCount {
+  // Brand mint, justified: the validated integer is counted from the normalized BoardState node table at the Band 2 engine boundary; only this constructor can mint EngineNodeCount.
   return requirePositiveSafeCount(value, 'Engine graph node count') as EngineNodeCount;
 }
 
