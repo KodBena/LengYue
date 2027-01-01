@@ -54,6 +54,7 @@ import { mkdir, writeFile, readFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { createOwnedBenchmarkBrowserSession } from './perf-browser-session.ts';
+import { createBrowserMetadata, formatBrowserMetadataRecord } from './perf-browser-metadata.ts';
 
 // ── arg parsing (minimal; fail loud on the obvious mistakes) ──────────────────
 const argv = process.argv.slice(2);
@@ -162,11 +163,8 @@ console.log(`[perf-capture] scenario=${scenario} url=${url} ${diagnostic ? 'diag
 const browser = connectUrl
   ? await chromium.connectOverCDP(connectUrl)
   : await chromium.launch({ executablePath, headless: !headed });
-const browserMetadata = {
-  browser: 'chromium',
-  version: browser.version(),
-};
-console.log('PERF_BROWSER_METADATA=' + JSON.stringify(browserMetadata));
+const browserMetadata = createBrowserMetadata('chromium', browser.version());
+console.log(formatBrowserMetadataRecord(browserMetadata));
 
 let benchmarkSession = null;
 let page = null;
