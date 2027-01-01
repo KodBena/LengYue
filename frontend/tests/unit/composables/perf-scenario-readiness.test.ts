@@ -54,6 +54,25 @@ describe('performance scenario readiness', () => {
     root.remove();
   });
 
+  it('wakes when an observed element receives the expected attribute', async () => {
+    const root = document.createElement('div');
+    const node = document.createElement('div');
+    root.append(node);
+    const pending = waitForScenarioReadiness(
+      domAttributeReadiness(
+        root,
+        '[data-tree-node-id]',
+        'data-tree-node-id',
+        'root',
+        scenarioWaitBudget('rendered tree root attribute', 250),
+      ),
+    );
+
+    node.dataset.treeNodeId = 'root';
+
+    await expect(pending).resolves.toBeUndefined();
+  });
+
   it('resolves immediately when the condition is already satisfied', async () => {
     const root = document.createElement('div');
     const child = document.createElement('span');
