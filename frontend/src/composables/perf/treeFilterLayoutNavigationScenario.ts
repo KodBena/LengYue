@@ -338,6 +338,9 @@ export function treeFilterLayoutNavigationScenario(sgf: string): PerfScenario {
         const graphWitness = getEngineGraphWitness(board);
         const mainlinePath = getActiveVariationPath(board);
         const targets = collectVariationTargets(board);
+        if (targets.length === 0) {
+          throw new Error('The tree navigation workload requires at least one non-mainline variation edge.');
+        }
 
         ctx.nav.home();
         await ctx.waitFor(() =>
@@ -350,7 +353,7 @@ export function treeFilterLayoutNavigationScenario(sgf: string): PerfScenario {
         await observer.waitForCount('tree-layout', 1);
         await observer.waitForCount('node-position-hash-fill', 1);
 
-        const warmupCount = Math.min(WARMUP_BRANCHES, targets.length);
+        const warmupCount = Math.min(WARMUP_BRANCHES, Math.max(0, targets.length - 1));
         const warmups = targets.slice(0, warmupCount);
         const measuredTargets = targets.slice(warmupCount);
         const hashFillCountBeforeWarmup = observer.count('node-position-hash-fill');
