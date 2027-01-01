@@ -157,11 +157,32 @@ describe('TreeWidget — live filter/layout observer wiring', () => {
     expect(count('visible-subtree-filter')).toBe(1);
     expect(count('tree-layout')).toBe(1);
 
-    // Mainline navigation leaves expansion state unchanged. The current
-    // implementation nevertheless recomputes because filtering a collapsed
-    // fork spreads the full reactive GameNode, subscribing the layout effect
-    // to non-layout metadata such as lastVisitedDescendant.
+    // Mainline navigation leaves expansion state unchanged. The structural
+    // layout projection reads only child edges, so cursor-only metadata changes
+    // must not invalidate the layout effect.
     const mainlineLeafId = mainlineLeaf(board);
+    mutateTo(board, mainlineLeafId);
+    await nextTick();
+
+    expect(board.currentNodeId).toBe(mainlineLeafId);
+    expect(count('visible-subtree-filter')).toBe(1);
+    expect(count('tree-layout')).toBe(1);
+
+    // Entering a hidden variation changes the reveal-edge map exactly once.
+    // Cursor metadata is outside the structural projection and contributes no
+    // second invalidation.
+    mutateTo(board, variationLeafId);
+    await nextTick();
+
+    expect(board.currentNodeId).toBe(variationLeafId);
+    expect(count('visible-subtree-filter')).toBe(2);
+    expect(count('tree-layout')).toBe(2);
+    expect(wrapper?.find(`[data-tree-node-id="${stillHiddenVariationId}"]`).exists()).toBe(false);
+
+    // #787 first-visit versus warm-revisit witness:
+    // returning to the mainline and re-entering the same variation leaves
+    // the reveal set unchanged. Neither cursor movement changes structural
+    // layout inputs, so neither should cause another filter/layout pass.
     mutateTo(board, mainlineLeafId);
     await nextTick();
 
@@ -169,37 +190,12 @@ describe('TreeWidget — live filter/layout observer wiring', () => {
     expect(count('visible-subtree-filter')).toBe(2);
     expect(count('tree-layout')).toBe(2);
 
-    // Entering a hidden variation introduces a second, independent trigger:
-    // cursor metadata invalidates the reactive full-node projection, then
-    // ensureVisible publishes the variation-edge map. Pin both recomputes;
-    // a later structural-only projection can change this baseline with its
-    // own measured evidence and contract review.
     mutateTo(board, variationLeafId);
     await nextTick();
 
     expect(board.currentNodeId).toBe(variationLeafId);
-    expect(count('visible-subtree-filter')).toBe(4);
-    expect(count('tree-layout')).toBe(4);
-    expect(wrapper?.find(`[data-tree-node-id="${stillHiddenVariationId}"]`).exists()).toBe(false);
-
-    // #787 first-visit versus warm-revisit witness:
-    // returning to the mainline and re-entering the same variation leaves
-    // the reveal set unchanged. Each cursor movement still causes the
-    // separate metadata invalidation recorded by GDC #795, but the warm
-    // revisit must not cause another visibility-map invalidation.
-    mutateTo(board, mainlineLeafId);
-    await nextTick();
-
-    expect(board.currentNodeId).toBe(mainlineLeafId);
-    expect(count('visible-subtree-filter')).toBe(5);
-    expect(count('tree-layout')).toBe(5);
-
-    mutateTo(board, variationLeafId);
-    await nextTick();
-
-    expect(board.currentNodeId).toBe(variationLeafId);
-    expect(count('visible-subtree-filter')).toBe(6);
-    expect(count('tree-layout')).toBe(6);
+    expect(count('visible-subtree-filter')).toBe(2);
+    expect(count('tree-layout')).toBe(2);
   });
 });
 

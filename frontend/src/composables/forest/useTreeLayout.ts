@@ -15,7 +15,9 @@ import {
   computeLayout,
   filterToExpandedSubtree,
   GridTreeLayoutReuseCache,
+  rootedLayoutGraphOf,
   type LayoutResult,
+  type RootedLayoutGraph,
 } from '../../engine/tree';
 import {
   measureTreeLayoutPhase,
@@ -24,7 +26,7 @@ import {
 import type { TreeExpansionState } from './useTreeExpansion';
 
 /** A pure layout algorithm over one coherent, validated rooted graph. */
-export type TreeLayoutAlgorithm = (tree: RootedGameTree) => LayoutResult;
+export type TreeLayoutAlgorithm = (tree: RootedLayoutGraph) => LayoutResult;
 
 export interface TreeLayoutState {
   readonly layout: Ref<LayoutResult>;
@@ -70,7 +72,7 @@ export function useTreeLayout(
       'visible-subtree-filter',
       () => expansion
         ? filterToExpandedSubtree(tree, expansion.isBranchRevealed)
-        : tree,
+        : rootedLayoutGraphOf(tree),
     );
 
     layout.value = markRaw(
