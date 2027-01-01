@@ -59,7 +59,7 @@ import { createOwnedBenchmarkBrowserSession } from './perf-browser-session.ts';
 const argv = process.argv.slice(2);
 const scenario = argv[0];
 if (!scenario || scenario.startsWith('--')) {
-  console.error('usage: node scripts/perf-capture.mjs <scenario> [--url U] [--out DIR] [--visits N] [--model SUBSTR] [--proxy-url WS] [--adapt] [--sgf FILE] [--popover-target T] [--headed] [--connect CDP_URL] [--executable PATH] [--persist] [--wait-engine-ms N] [--cpu-profile]');
+  console.error('usage: node scripts/perf-capture.mjs <scenario> [--url U] [--out DIR] [--visits N] [--model SUBSTR] [--proxy-url WS] [--adapt] [--sgf FILE] [--popover-target T] [--headed] [--connect CDP_URL] [--executable PATH] [--persist] [--wait-engine-ms N] [--cpu-profile] [--diagnostic] [--diagnostic-timeout-ms N]');
   process.exit(2);
 }
 function flag(name, fallback) {
@@ -155,7 +155,7 @@ const TRACE_CATEGORIES = [
 const stamp = new Date().toISOString().replace(/[:.]/g, '-');
 const outPath = join(outDir, `${scenario}-${stamp}.json`);
 
-console.log(`[perf-capture] scenario=${scenario} url=${url} out=${outPath} ${connectUrl ? `connect=${connectUrl}` : `headed=${headed}`}`);
+console.log(`[perf-capture] scenario=${scenario} url=${url} ${diagnostic ? 'diagnostic=true' : `out=${outPath}`} ${connectUrl ? `connect=${connectUrl}` : `headed=${headed}`}`);
 
 // Attach to a user-launched Chromium or launch an owned one. In either mode,
 // the benchmark acquires a fresh context and never selects an ambient context.
@@ -182,7 +182,7 @@ try {
   const scenarioResultLines = [];
   const scenarioProgress = [];
   const pageErrors = [];
-  const diagnosticStartedAt = Date.now();
+  const diagnosticCaptureStartedAt = Date.now();
   page.on('console', (m) => {
     const message = m.text();
     if (diagnostic && message.startsWith('PERF670_NAVIGATION_PROGRESS=')) {
@@ -259,6 +259,7 @@ try {
   let scenarioStatus = { kind: 'not-started' };
   if (diagnostic) {
     console.log('[perf-capture] diagnostic mode: trace recording disabled; output is bounded and pasteable.');
+    const diagnosticRunStartedAt = Date.now();
     const scenarioPromise = page.evaluate(
       ({ name, c }) => window.__perfScenario.run(name, c),
       { name: scenario, c: cfg },
@@ -266,7 +267,7 @@ try {
       () => ({ kind: 'completed' }),
       error => ({ kind: 'failed', error: error?.message ?? String(error) }),
     );
-    const deadline = diagnosticStartedAt + diagnosticTimeoutMs;
+    const deadline = diagnosticRunStartedAt + diagnosticTimeoutMs;
     const watchdog = [];
     let rendererResponsive = null;
     let lastProbeError = null;
@@ -304,7 +305,7 @@ try {
         rendererResponsive = probeOutcome.kind === 'responsive';
         if (probeOutcome.kind === 'probe-error') lastProbeError = probeOutcome.error;
         const sample = {
-          elapsedMs: Date.now() - diagnosticStartedAt,
+          elapsedMs: Date.now() - diagnosticRunStartedAt,
           rendererResponsive,
           probeMs: rendererResponsive ? Date.now() - probeStartedAt : null,
           renderedTreeNodes: rendererResponsive ? probeOutcome.value.renderedTreeNodes : null,
@@ -324,7 +325,7 @@ try {
     }
     const summary = {
       status: scenarioStatus,
-      elapsedMs: Date.now() - diagnosticStartedAt,
+      elapsedMs: Date.now() - diagnosticRunStartedAt,
       browser: browserMetadata,
       fixture: sgfPath === undefined ? null : resolve(sgfPath),
       lastProgress: scenarioProgress,
@@ -409,7 +410,9 @@ try {
     console.log(`[perf-capture] wrote #670 machine-readable summary → ${summaryPath}`);
   }
 
-  console.log(`[perf-capture] analyze: node scripts/perf-trace-parse.mjs ${outPath}`);
+  if (!diagnostic) {
+    console.log(`[perf-capture] analyze: node scripts/perf-trace-parse.mjs ${outPath}`);
+  }
 } finally {
   // Terminate any in-flight query before tearing down: disconnect implicitly
   // terminates every query on the WS, so a heavy range analysis (e.g. 1000
