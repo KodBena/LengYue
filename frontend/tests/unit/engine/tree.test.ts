@@ -112,6 +112,43 @@ describe('filterToExpandedSubtree', () => {
 
 describe('computeLayout relative-subtree reuse', () => {
 
+  it('invalidates a parent derivation when same-length child edges are reordered', () => {
+    const nodes = makeGraph([
+      ['root', null, ['main', 'left', 'right']],
+      ['main', 'root'],
+      ['left', 'root', ['left-main', 'left-variation']],
+      ['left-main', 'left'],
+      ['left-variation', 'left'],
+      ['right', 'root', ['right-main', 'right-variation-a', 'right-variation-b']],
+      ['right-main', 'right'],
+      ['right-variation-a', 'right'],
+      ['right-variation-b', 'right'],
+    ]);
+    const tree = rootedTree(nodes);
+    const cache = new GridTreeLayoutReuseCache(tree);
+    const initial = computeLayout(tree, cache);
+    const initialRootLayout = cache.relativeLayoutIdentity(nodeId('root'));
+
+    const reorderedNodes: Record<NodeId, GameNode> = {
+      ...nodes,
+      [nodeId('root')]: {
+        ...nodes[nodeId('root')],
+        children: [nodeId('main'), nodeId('right'), nodeId('left')],
+      },
+    };
+    const reorderedTree = rootedTree(reorderedNodes);
+    const cached = computeLayout(reorderedTree, cache);
+    const fresh = computeLayout(reorderedTree);
+
+    expect(cache.relativeLayoutIdentity(nodeId('root'))).not.toBe(initialRootLayout);
+    expect(cached.positions).toEqual(fresh.positions);
+    expect(cached.cols).toBe(fresh.cols);
+    expect(cached.rows).toBe(fresh.rows);
+    expect(cached.positions.get(nodeId('left'))).not.toEqual(
+      initial.positions.get(nodeId('left')),
+    );
+  });
+
   it('reuses a parent derivation when filtering recreates an equal edge array', () => {
     const tree = rootedTree(makeGraph([
       ['root', null, ['main', 'variation']],

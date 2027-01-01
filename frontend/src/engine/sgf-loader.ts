@@ -275,6 +275,8 @@ function transform(
   if (props.B) move = sgfToMove(props.B[0], 'B', size);
   else if (props.W) move = sgfToMove(props.W[0], 'W', size);
 
+  // This mutable builder alias remains local to SGF loading. GameNode exposes
+  // the completed edge collection as readonly when the rooted graph is returned.
   const children: NodeId[] = [];
   const node: GameNode = {
     id,

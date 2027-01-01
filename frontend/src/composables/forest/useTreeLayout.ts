@@ -24,10 +24,7 @@ import {
 import type { TreeExpansionState } from './useTreeExpansion';
 
 /** A pure layout algorithm over one coherent, validated rooted graph. */
-export type TreeLayoutAlgorithm = (
-  tree: RootedGameTree,
-  reuseCache?: GridTreeLayoutReuseCache,
-) => LayoutResult;
+export type TreeLayoutAlgorithm = (tree: RootedGameTree) => LayoutResult;
 
 export interface TreeLayoutState {
   readonly layout: Ref<LayoutResult>;
@@ -54,15 +51,12 @@ export function useTreeLayout(
 ): TreeLayoutState {
   const layout = shallowRef<LayoutResult>(markRaw({ ...EMPTY_LAYOUT }));
 
-  // One owner-held reuse cache per rooted graph. A new root identity starts
-  // a new cache generation; unmount drops the cache with this composable.
+  // One owner-held grid reuse cache per rooted graph. Alternative layout
+  // algorithms never receive the grid-specific cache capability.
   let reuseCache: GridTreeLayoutReuseCache | undefined;
 
   watchEffect(() => {
     const tree = treeRef.value;
-    if (!reuseCache || reuseCache.rootNodeId !== tree.rootNodeId) {
-      reuseCache = new GridTreeLayoutReuseCache(tree);
-    }
 
     // Read the shallow visibility-map ref to register the dependency.
     // The composable mutates only affected parent sets, then triggerRef
@@ -80,11 +74,16 @@ export function useTreeLayout(
     );
 
     layout.value = markRaw(
-      measureTreeLayoutPhase(
-        observer,
-        'tree-layout',
-        () => algorithm(treeToLayout, reuseCache),
-      ),
+      measureTreeLayoutPhase(observer, 'tree-layout', () => {
+        if (algorithm !== gridTreeLayout) {
+          return algorithm(treeToLayout);
+        }
+
+        if (!reuseCache || reuseCache.rootNodeId !== tree.rootNodeId) {
+          reuseCache = new GridTreeLayoutReuseCache(tree);
+        }
+        return computeLayout(treeToLayout, reuseCache);
+      }),
     );
   });
 
