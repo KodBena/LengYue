@@ -284,7 +284,7 @@ function buildRelativeLayoutFromChildResults(
 
   for (let index = 0; index < childResults.length; index++) {
     const childLayout = childResults[index];
-    const trackOffset = index === 0
+    const trackOffset: number = index === 0
       ? 0
       : firstAvailableOffset(childLayout.occupancy, childrenOccupancy);
     children.push({ layout: childLayout, trackOffset });
