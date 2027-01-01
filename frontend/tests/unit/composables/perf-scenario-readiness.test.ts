@@ -6,7 +6,7 @@
 import { computed, ref } from 'vue';
 import { describe, expect, it } from 'vitest';
 import {
-  domReadiness,
+  domAttributeReadiness,
   reactiveReadiness,
   scenarioWaitBudget,
   waitForScenarioReadiness,
@@ -37,9 +37,11 @@ describe('performance scenario readiness', () => {
     const root = document.createElement('div');
     document.body.append(root);
     const pending = waitForScenarioReadiness(
-      domReadiness(
+      domAttributeReadiness(
         root,
-        () => root.querySelector('[data-tree-node-id="root"]') !== null,
+        '[data-tree-node-id]',
+        'data-tree-node-id',
+        'root',
         scenarioWaitBudget('rendered tree root', 250),
       ),
     );
@@ -58,9 +60,11 @@ describe('performance scenario readiness', () => {
 
     await expect(
       waitForScenarioReadiness(
-        domReadiness(
+        domAttributeReadiness(
           root,
-          () => root.dataset.ready === 'true',
+          '[data-ready]',
+          'data-ready',
+          'true',
           scenarioWaitBudget('already-rendered root', 250),
         ),
       ),
@@ -72,20 +76,22 @@ describe('performance scenario readiness', () => {
 
     await expect(
       waitForScenarioReadiness(
-        domReadiness(
+        domAttributeReadiness(
           root,
-          () => root.querySelector('[data-tree-node-id="missing"]') !== null,
+          '[data-tree-node-id]',
+          'data-tree-node-id',
+          'missing',
           scenarioWaitBudget('missing tree root', 25),
         ),
       ),
     ).rejects.toThrow('Timed out waiting for missing tree root after 25 ms.');
   });
 
-  it.each([0, -1, Number.NaN, Number.POSITIVE_INFINITY, Number.MAX_SAFE_INTEGER + 1])(
+  it.each([0, -1, Number.NaN, Number.POSITIVE_INFINITY, 2_147_483_648, Number.MAX_SAFE_INTEGER])(
     'refuses an invalid wait budget: %s',
     invalid => {
       expect(() => scenarioWaitBudget('invalid budget', invalid)).toThrow(
-        'Scenario readiness timeout must be a positive safe integer in milliseconds.',
+        'Scenario readiness timeout must be an integer from 1 through 2147483647 milliseconds.',
       );
     },
   );
@@ -94,5 +100,27 @@ describe('performance scenario readiness', () => {
     expect(() => scenarioWaitBudget(' ', 100)).toThrow(
       'Scenario readiness description must not be empty.',
     );
+  });
+
+  it('refuses an invalid DOM selector at condition construction', () => {
+    const root = document.createElement('div');
+    expect(() => domAttributeReadiness(
+      root,
+      '[',
+      'data-tree-node-id',
+      'root',
+      scenarioWaitBudget('invalid selector', 100),
+    )).toThrow('DOM readiness selector is invalid.');
+  });
+
+  it('refuses an empty DOM selector or attribute', () => {
+    const root = document.createElement('div');
+    expect(() => domAttributeReadiness(
+      root,
+      ' ',
+      'data-tree-node-id',
+      'root',
+      scenarioWaitBudget('empty selector', 100),
+    )).toThrow('DOM readiness selector and attribute must not be empty.');
   });
 });

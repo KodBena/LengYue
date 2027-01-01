@@ -23,7 +23,7 @@ import type {
   TreeLayoutMeasurementObserver,
   TreeLayoutMeasurementPhase,
 } from '../../engine/tree-layout-observer';
-import { domReadiness, reactiveReadiness, scenarioWaitBudget } from './scenarioReadiness';
+import { domAttributeReadiness, reactiveReadiness, scenarioWaitBudget } from './scenarioReadiness';
 
 const SCENARIO_NAME = 'tree-filter-layout-navigation';
 const OBSERVER_TIMEOUT_MS = 60_000;
@@ -371,11 +371,11 @@ export function treeFilterLayoutNavigationScenario(
         reportProgress(ctx, diagnostic, 'waiting-for-tree-dom', {
           rootNodePresent: false,
         });
-        await ctx.waitFor(domReadiness(
+        await ctx.waitFor(domAttributeReadiness(
           document.documentElement,
-          () => [...document.querySelectorAll<HTMLElement>('[data-tree-node-id]')].some(
-            element => element.dataset.treeNodeId === board.rootNodeId,
-          ),
+          '[data-tree-node-id]',
+          'data-tree-node-id',
+          board.rootNodeId,
           scenarioWaitBudget('TreeWidget root node rendered', OBSERVER_TIMEOUT_MS),
         ));
         const viewport = findTreeViewport(board.rootNodeId);

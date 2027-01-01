@@ -10,6 +10,7 @@
 import { watch, type Ref } from 'vue';
 
 const scenarioWaitBudgetBrand: unique symbol = Symbol('scenario-wait-budget');
+const MAX_SCENARIO_WAIT_MS = 2_147_483_647;
 
 export interface ScenarioWaitBudget {
   readonly description: string;
@@ -23,16 +24,18 @@ export interface ReactiveScenarioReadiness {
   readonly budget: ScenarioWaitBudget;
 }
 
-export interface DomScenarioReadiness {
-  readonly kind: 'dom';
-  readonly root: Node;
-  readonly isReady: () => boolean;
+export interface DomAttributeScenarioReadiness {
+  readonly kind: 'dom-attribute';
+  readonly root: ParentNode;
+  readonly selector: string;
+  readonly attribute: string;
+  readonly expectedValue: string;
   readonly budget: ScenarioWaitBudget;
 }
 
 export type ScenarioReadinessCondition =
   | ReactiveScenarioReadiness
-  | DomScenarioReadiness;
+  | DomAttributeScenarioReadiness;
 
 /** Construct a finite, positive, safe-integer wait budget at the boundary. */
 export function scenarioWaitBudget(
@@ -42,8 +45,11 @@ export function scenarioWaitBudget(
   if (description.trim().length === 0) {
     throw new Error('Scenario readiness description must not be empty.');
   }
-  if (!Number.isSafeInteger(timeoutMs) || timeoutMs <= 0) {
-    throw new Error('Scenario readiness timeout must be a positive safe integer in milliseconds.');
+  if (!Number.isSafeInteger(timeoutMs) || timeoutMs <= 0 || timeoutMs > MAX_SCENARIO_WAIT_MS) {
+    throw new Error(
+      'Scenario readiness timeout must be an integer from 1 through ' +
+      MAX_SCENARIO_WAIT_MS + ' milliseconds.',
+    );
   }
   return Object.freeze({
     description,
@@ -60,26 +66,48 @@ export function reactiveReadiness(
   return Object.freeze({ kind: 'reactive', signal, budget });
 }
 
-/** DOM mutations under root are the explicit wake-up source for this condition. */
-export function domReadiness(
-  root: Node,
-  isReady: () => boolean,
+/**
+ * DOM mutations under root are the explicit wake-up source. The readiness
+ * predicate is a selector/attribute comparison owned by this module, so it
+ * cannot silently read from a different state domain.
+ */
+export function domAttributeReadiness(
+  root: ParentNode,
+  selector: string,
+  attribute: string,
+  expectedValue: string,
   budget: ScenarioWaitBudget,
-): DomScenarioReadiness {
-  return Object.freeze({ kind: 'dom', root, isReady, budget });
+): DomAttributeScenarioReadiness {
+  if (selector.trim().length === 0 || attribute.trim().length === 0) {
+    throw new Error('DOM readiness selector and attribute must not be empty.');
+  }
+  try {
+    root.querySelector(selector);
+  } catch {
+    throw new Error('DOM readiness selector is invalid.');
+  }
+  return Object.freeze({
+    kind: 'dom-attribute',
+    root,
+    selector,
+    attribute,
+    expectedValue,
+    budget,
+  });
 }
 
 function evaluate(condition: ScenarioReadinessCondition): boolean {
-  return condition.kind === 'reactive'
-    ? condition.signal.value
-    : condition.isReady();
+  if (condition.kind === 'reactive') return condition.signal.value;
+  return [...condition.root.querySelectorAll(condition.selector)].some(
+    element => element.getAttribute(condition.attribute) === condition.expectedValue,
+  );
 }
 
 /**
  * Wait until a declared readiness condition is true.
  *
  * Reactive conditions subscribe to the supplied Ref. DOM conditions observe
- * child, attribute, and subtree mutations under their supplied root. Every
+ * child, attribute, and subtree mutations under their supplied root, with the module evaluating the declared selector/attribute match. Every
  * wait has a validated finite budget and rejects loudly when it expires.
  */
 export function waitForScenarioReadiness(
