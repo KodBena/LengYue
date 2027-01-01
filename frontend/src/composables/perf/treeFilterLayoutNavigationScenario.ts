@@ -32,6 +32,7 @@ const SCROLL_CHANGE_EPSILON_PX = 0.5;
 
 function reportProgress(
   ctx: ScenarioContext,
+  enabled: boolean,
   stage: string,
   detail: Readonly<Record<string, number | string | boolean>> = {},
 ): void {
@@ -347,7 +348,7 @@ export function treeFilterLayoutNavigationScenario(
         computed(() => ctx.store.workspaceLoadState.kind === 'loaded'),
         scenarioWaitBudget('workspace hydration', OBSERVER_TIMEOUT_MS),
       ));
-      reportProgress(ctx, 'workspace-ready');
+      reportProgress(ctx, diagnostic, 'workspace-ready');
       const observer = new TreePhaseObserver();
       const boardId = ctx.createBoard();
       registerTreeLayoutObserver(boardId, observer);
@@ -360,14 +361,14 @@ export function treeFilterLayoutNavigationScenario(
         if (targets.length === 0) {
           throw new Error('The tree navigation workload requires at least one non-mainline variation edge.');
         }
-        reportProgress(ctx, 'fixture-loaded', {
+        reportProgress(ctx, diagnostic, 'fixture-loaded', {
           engineNodes: graphWitness.engineNodeCount,
           variationEdges: targets.length,
           mainlineMoves: graphWitness.mainLineMoveCount,
         });
 
         ctx.nav.home();
-        reportProgress(ctx, 'waiting-for-tree-dom', {
+        reportProgress(ctx, diagnostic, 'waiting-for-tree-dom', {
           rootNodePresent: false,
         });
         await ctx.waitFor(domReadiness(
@@ -378,13 +379,13 @@ export function treeFilterLayoutNavigationScenario(
           scenarioWaitBudget('TreeWidget root node rendered', OBSERVER_TIMEOUT_MS),
         ));
         const viewport = findTreeViewport(board.rootNodeId);
-        reportProgress(ctx, 'tree-dom-ready', {
+        reportProgress(ctx, diagnostic, 'tree-dom-ready', {
           renderedNodes: document.querySelectorAll('[data-tree-node-id]').length,
         });
         await observer.waitForCount('visible-subtree-filter', 1);
         await observer.waitForCount('tree-layout', 1);
         await observer.waitForCount('node-position-hash-fill', 1);
-        reportProgress(ctx, 'initial-layout-ready', {
+        reportProgress(ctx, diagnostic, 'initial-layout-ready', {
           filterCount: observer.count('visible-subtree-filter'),
           layoutCount: observer.count('tree-layout'),
           hashFillCount: observer.count('node-position-hash-fill'),
@@ -406,14 +407,14 @@ export function treeFilterLayoutNavigationScenario(
           await observer.waitForCount('node-position-hash-fill', hashFillCountBeforeWarmup + 1);
         }
         observer.clearSynchronousPhases();
-        reportProgress(ctx, 'warmup-complete', {
+        reportProgress(ctx, diagnostic, 'warmup-complete', {
           warmupEdges: warmupCount,
           measuredEdges: measuredTargets.length,
         });
 
         const navigationSamples: NavigationSample[] = [];
         const measuredStartedAt = monotonicNow();
-        reportProgress(ctx, 'variation-navigation-start', {
+        reportProgress(ctx, diagnostic, 'variation-navigation-start', {
           total: measuredTargets.length,
           completed: 0,
         });
@@ -430,7 +431,7 @@ export function treeFilterLayoutNavigationScenario(
             });
             const completed = navigationSamples.length;
             if (completed % 25 === 0 || completed === measuredTargets.length) {
-              reportProgress(ctx, 'variation-navigation-progress', {
+              reportProgress(ctx, diagnostic, 'variation-navigation-progress', {
                 completed,
                 total: measuredTargets.length,
                 elapsedMs: monotonicNow() - measuredStartedAt,
@@ -443,7 +444,7 @@ export function treeFilterLayoutNavigationScenario(
         const measuredDurationMs = monotonicNow() - measuredStartedAt;
 
         await observer.waitForAsyncQuiescence('node-position-hash-fill');
-        reportProgress(ctx, 'hash-fill-quiescent', {
+        reportProgress(ctx, diagnostic, 'hash-fill-quiescent', {
           hashFillCount: observer.count('node-position-hash-fill'),
         });
         // Snapshot the variation-navigation phase before the separate return
@@ -458,7 +459,7 @@ export function treeFilterLayoutNavigationScenario(
         const activePathStartedAt = monotonicNow();
         await ctx.measure('active-line-navigation', () => ctx.autonav());
         const activePathDurationMs = monotonicNow() - activePathStartedAt;
-        reportProgress(ctx, 'mainline-navigation-complete', {
+        reportProgress(ctx, diagnostic, 'mainline-navigation-complete', {
           steps: mainlinePath.length > 0 ? mainlinePath.length - 1 : 0,
           durationMs: activePathDurationMs,
         });
@@ -529,7 +530,7 @@ export function treeFilterLayoutNavigationScenario(
           },
           renderedTreeNodeCount: document.querySelectorAll('[data-tree-node-id]').length,
         };
-        reportProgress(ctx, 'scenario-complete', {
+        reportProgress(ctx, diagnostic, 'scenario-complete', {
           measuredVariationEdges: navigationSamples.length,
           measuredDurationMs,
           pairedRecomputeCount: filterSamples.length,
