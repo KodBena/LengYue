@@ -270,6 +270,7 @@ try {
     const watchdog = [];
     let rendererResponsive = null;
     let lastProbeError = null;
+    let pendingProbe = null;
     let scenarioOutcome = null;
 
     while (Date.now() < deadline) {
@@ -279,12 +280,23 @@ try {
       ]);
       if (scenarioOutcome !== null) break;
 
-      if (rendererResponsive !== false) {
+      let probeOutcome = null;
+      if (pendingProbe !== null) {
+        if (pendingProbe.settled) {
+          probeOutcome = await pendingProbe.promise;
+          pendingProbe = null;
+        } else {
+          // Keep one timed-out evaluation outstanding. Do not enqueue more
+          // CDP evaluations behind a renderer that has stopped servicing JS.
+          probeOutcome = {
+            kind: 'unresponsive',
+            startedAt: pendingProbe.startedAt,
+          };
+        }
+      }
+
+      if (probeOutcome === null) {
         const probeStartedAt = Date.now();
-        let probeTimer;
-        const probeTimeout = new Promise(resolve => {
-          probeTimer = setTimeout(() => resolve({ kind: 'unresponsive' }), diagnosticProbeTimeoutMs);
-        });
         const probe = page.evaluate(() => {
           const marks = performance.getEntriesByType('mark')
             .filter(entry => entry.name.startsWith('scenario:tree-filter-layout-navigation:progress:'));
@@ -296,28 +308,48 @@ try {
             progressMarks: marks.slice(-6).map(entry => entry.name),
           };
         }).then(
-          value => ({ kind: 'responsive', value }),
-          error => ({ kind: 'probe-error', error: error?.message ?? String(error) }),
+          value => ({ kind: 'responsive', value, startedAt: probeStartedAt }),
+          error => ({ kind: 'probe-error', error: error?.message ?? String(error), startedAt: probeStartedAt }),
         );
-        const probeOutcome = await Promise.race([probe, probeTimeout]);
-        clearTimeout(probeTimer);
-        rendererResponsive = probeOutcome.kind === 'responsive';
-        if (probeOutcome.kind === 'probe-error') lastProbeError = probeOutcome.error;
-        const sample = {
-          elapsedMs: Date.now() - diagnosticRunStartedAt,
-          rendererResponsive,
-          probeMs: rendererResponsive ? Date.now() - probeStartedAt : null,
-          pageNowMs: rendererResponsive ? probeOutcome.value.pageNow : null,
-          documentReadyState: rendererResponsive ? probeOutcome.value.documentReadyState : null,
-          visibilityState: rendererResponsive ? probeOutcome.value.visibilityState : null,
-          renderedTreeNodes: rendererResponsive ? probeOutcome.value.renderedTreeNodes : null,
-          progressMarks: rendererResponsive ? probeOutcome.value.progressMarks : [],
-          probeError: lastProbeError,
+        const probeState = {
+          startedAt: probeStartedAt,
+          settled: false,
+          promise: null,
         };
-        watchdog.push(sample);
-        if (watchdog.length > 5) watchdog.shift();
-        console.log('PERF670_CAPTURE_WATCHDOG=' + JSON.stringify(sample));
+        probeState.promise = probe.then(outcome => {
+          probeState.settled = true;
+          return outcome;
+        });
+        let probeTimer;
+        const probeTimeout = new Promise(resolve => {
+          probeTimer = setTimeout(
+            () => resolve({ kind: 'unresponsive', startedAt: probeStartedAt }),
+            diagnosticProbeTimeoutMs,
+          );
+        });
+        probeOutcome = await Promise.race([probeState.promise, probeTimeout]);
+        clearTimeout(probeTimer);
+        if (probeOutcome.kind === 'unresponsive' && !probeState.settled) {
+          pendingProbe = probeState;
+        }
       }
+
+      rendererResponsive = probeOutcome.kind === 'responsive';
+      if (probeOutcome.kind === 'probe-error') lastProbeError = probeOutcome.error;
+      const sample = {
+        elapsedMs: Date.now() - diagnosticRunStartedAt,
+        rendererResponsive,
+        probeMs: rendererResponsive ? Date.now() - probeOutcome.startedAt : null,
+        pageNowMs: rendererResponsive ? probeOutcome.value.pageNow : null,
+        documentReadyState: rendererResponsive ? probeOutcome.value.documentReadyState : null,
+        visibilityState: rendererResponsive ? probeOutcome.value.visibilityState : null,
+        renderedTreeNodes: rendererResponsive ? probeOutcome.value.renderedTreeNodes : null,
+        progressMarks: rendererResponsive ? probeOutcome.value.progressMarks : [],
+        probeError: lastProbeError,
+      };
+      watchdog.push(sample);
+      if (watchdog.length > 5) watchdog.shift();
+      console.log('PERF670_CAPTURE_WATCHDOG=' + JSON.stringify(sample));
     }
 
     if (scenarioOutcome === null) {
