@@ -45,3 +45,19 @@ This is the narrow #782 rooted-input comparison. It does not replace #670's repr
 The opt-in observer contract is typed and board-scoped. When absent, synchronous and asynchronous helpers invoke the original operation directly without clock reads or sample recording. The measurement adapter is dev-only, lazily loaded with the scenario, and has no static fixture import from the main application entry point.
 
 Production-path measurement scaffolding is tagged with `PERF-INSTRUMENTATION:` in `useTreeLayout.ts`, `TreeWidget.vue`, and `useNodePositionHashes.ts`. The current registry is not a cache of application state; it owns only temporary observer references keyed by `BoardId`, and unregisters only the observer instance that registered that key.
+
+
+## Failure analysis and browser-selection correction — 2027-01-01
+
+The first user-run attempt used:
+
+`/usr/bin/firefox` → Playwright launch with `-juggler-pipe` → Firefox exited before the control channel was established. The run stopped after one completed Chromium capture; its partial artifacts remain valid, but the campaign is incomplete.
+
+This exposed two defects in the runner:
+
+1. **General defect class:** filesystem executability was treated as equivalent to Playwright protocol compatibility. A path is not a browser capability. The boundary now uses a discriminated `FirefoxExecutableSelection` (`playwright-managed` by default, `explicit` only for an override) and a launch-preflight operation that establishes the Playwright handshake and verifies the exact c5 version before any capture begins.
+2. **Operational lapse:** the runner replaced the prior Firefox driver's Playwright-managed `firefox.executablePath()` fallback with implicit discovery of `/usr/bin/firefox`. The wrapper now restores the managed default and does not search for a system Firefox. An explicit `FIREFOX_EXECUTABLE` / `--firefox-executable` override is treated as untrusted and must pass preflight.
+
+The Chromium capture also exposed an identity-observation flaw: `navigator.userAgent` may report a reduced version (for example `159.0.0.0`) rather than the full engine build. Both capture drivers now emit Playwright's `browser.version()` value as machine-readable metadata; the runner uses that value and cross-checks it against the preflight identity. It no longer derives a full version from UA text.
+
+Preflight now occurs before Vite starts and before capture 1, so a missing, unpatched, or wrong-version browser fails without spending any measurement capture. Exact-head CI is required for this correction; the user's partial capture has not been used as comparative evidence.

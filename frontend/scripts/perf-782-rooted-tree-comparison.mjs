@@ -12,9 +12,11 @@
  *   npm run perf:782:compare -- --headless
  *   npm run perf:782:compare -- --out "$HOME/w/capture_output/782"
  *
- * Prerequisites: Node 26, installed frontend dependencies, system Chromium and
- * Firefox, a working display unless --headless, and the configured backend/API.
- * This command starts and stops Vite only; it does not start backend services.
+ * Prerequisites: Node 26, installed frontend dependencies, Chrome/Chromium,
+ * Playwright-managed Firefox (`npx playwright install firefox`), a working
+ * display unless --headless, and the configured backend/API. A custom Firefox
+ * executable is accepted only if its Playwright handshake and exact baseline
+ * version pass preflight. This command starts/stops Vite only.
  *
  * License: Public Domain (The Unlicense)
  */
