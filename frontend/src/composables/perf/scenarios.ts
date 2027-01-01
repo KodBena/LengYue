@@ -72,6 +72,8 @@ export interface ScenarioConfig {
   readonly adaptive?: boolean;
   /** Target board count for `close-at-scale`. Default MANY_BOARDS_TARGET (230). */
   readonly boards?: number;
+  /** Emit bounded progress records for headed-browser capture diagnostics. */
+  readonly diagnostic?: boolean;
 }
 
 // magic-literal: default per-turn visit budget. 1000 visits/move is the
@@ -144,7 +146,7 @@ function analysisNavRangeScenario(name: string, subTab: string): ScenarioFactory
 const REGISTRY: ReadonlyMap<string, ScenarioFactory> = new Map<string, ScenarioFactory>([
   [
     'tree-filter-layout-navigation',
-    (cfg) => treeFilterLayoutNavigationScenario(cfg.sgf ?? DEFAULT_FIXTURE_SGF),
+    (cfg) => treeFilterLayoutNavigationScenario(cfg.sgf ?? DEFAULT_FIXTURE_SGF, cfg.diagnostic ?? false),
   ],
   [
     'nav-only',
