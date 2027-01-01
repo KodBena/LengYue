@@ -182,7 +182,6 @@ try {
   const scenarioResultLines = [];
   const scenarioProgress = [];
   const pageErrors = [];
-  const diagnosticCaptureStartedAt = Date.now();
   page.on('console', (m) => {
     const message = m.text();
     if (diagnostic && message.startsWith('PERF670_NAVIGATION_PROGRESS=')) {
