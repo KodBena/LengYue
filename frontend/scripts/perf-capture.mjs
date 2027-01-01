@@ -256,15 +256,15 @@ try {
   }
 
   let client = null;
-  let scenarioStatus = { kind: 'not-started' as const };
+  let scenarioStatus = { kind: 'not-started' };
   if (diagnostic) {
     console.log('[perf-capture] diagnostic mode: trace recording disabled; output is bounded and pasteable.');
     const scenarioPromise = page.evaluate(
       ({ name, c }) => window.__perfScenario.run(name, c),
       { name: scenario, c: cfg },
     ).then(
-      () => ({ kind: 'completed' as const }),
-      error => ({ kind: 'failed' as const, error: error?.message ?? String(error) }),
+      () => ({ kind: 'completed' }),
+      error => ({ kind: 'failed', error: error?.message ?? String(error) }),
     );
     const deadline = diagnosticStartedAt + diagnosticTimeoutMs;
     const watchdog = [];
