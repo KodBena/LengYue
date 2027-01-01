@@ -120,7 +120,7 @@ describe('computeLayout relative-subtree reuse', () => {
       ['variation-leaf', 'variation'],
     ]);
     const tree = rootedTree(nodes);
-    const cache = new GridTreeLayoutReuseCache(tree.rootNodeId);
+    const cache = new GridTreeLayoutReuseCache(tree);
 
     const collapsed = filterToExpandedSubtree(tree, () => false);
     computeLayout(collapsed, cache);

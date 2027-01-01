@@ -61,7 +61,7 @@ export function useTreeLayout(
   watchEffect(() => {
     const tree = treeRef.value;
     if (!reuseCache || reuseCache.rootNodeId !== tree.rootNodeId) {
-      reuseCache = new GridTreeLayoutReuseCache(tree.rootNodeId);
+      reuseCache = new GridTreeLayoutReuseCache(tree);
     }
 
     // Read the shallow visibility-map ref to register the dependency.
