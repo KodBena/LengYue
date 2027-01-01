@@ -8,9 +8,10 @@
  */
 
 import type { BoardState, GameNode, NodeId } from '../types';
+import { makeEngineNodeCount, type EngineNodeCount, type SgfAstNodeCount } from './sgf-node-counts';
 
 export interface EngineGraphWitness {
-  readonly engineNodeCount: number;
+  readonly engineNodeCount: EngineNodeCount;
   readonly mainLineMoveCount: number;
   readonly mainLineNodeCount: number;
   readonly variationNodeCount: number;
@@ -25,7 +26,7 @@ export interface EngineGraphWitness {
 
 export interface SgfGraphWitness extends EngineGraphWitness {
   /** Syntactic node count before loader normalization; not an engine-node count. */
-  readonly firstGameTreeAstNodeCount: number;
+  readonly firstGameTreeAstNodeCount: SgfAstNodeCount;
 }
 
 function canonicalNodeToken(node: GameNode): string {
@@ -97,7 +98,7 @@ export function getEngineGraphWitness(board: BoardState): EngineGraphWitness {
     }
   }
 
-  const engineNodeCount = Object.keys(board.nodes).length;
+  const engineNodeCount = makeEngineNodeCount(Object.keys(board.nodes).length);
   if (visited.size !== engineNodeCount) {
     throw new Error(
       `Engine graph witness: reached ${visited.size} of ${engineNodeCount} engine nodes.`,
@@ -140,11 +141,8 @@ export function getEngineGraphWitness(board: BoardState): EngineGraphWitness {
  */
 export function getSgfGraphWitness(
   board: BoardState,
-  firstGameTreeAstNodeCount: number,
+  firstGameTreeAstNodeCount: SgfAstNodeCount,
 ): SgfGraphWitness {
-  if (!Number.isSafeInteger(firstGameTreeAstNodeCount) || firstGameTreeAstNodeCount <= 0) {
-    throw new RangeError('First-game-tree AST node count must be a positive safe integer.');
-  }
   return {
     firstGameTreeAstNodeCount,
     ...getEngineGraphWitness(board),
