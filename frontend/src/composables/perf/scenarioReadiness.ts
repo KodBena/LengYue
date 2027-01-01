@@ -10,6 +10,7 @@
 import { watch, type Ref } from 'vue';
 
 const scenarioWaitBudgetBrand: unique symbol = Symbol('scenario-wait-budget');
+const scenarioReadinessConditionBrand: unique symbol = Symbol('scenario-readiness-condition');
 const MAX_SCENARIO_WAIT_MS = 2_147_483_647;
 
 export interface ScenarioWaitBudget {
@@ -19,12 +20,14 @@ export interface ScenarioWaitBudget {
 }
 
 export interface ReactiveScenarioReadiness {
+  readonly [scenarioReadinessConditionBrand]: true;
   readonly kind: 'reactive';
   readonly signal: Readonly<Ref<boolean>>;
   readonly budget: ScenarioWaitBudget;
 }
 
 export interface DomAttributeScenarioReadiness {
+  readonly [scenarioReadinessConditionBrand]: true;
   readonly kind: 'dom-attribute';
   readonly root: Node & ParentNode;
   readonly selector: string;
@@ -63,7 +66,12 @@ export function reactiveReadiness(
   signal: Readonly<Ref<boolean>>,
   budget: ScenarioWaitBudget,
 ): ReactiveScenarioReadiness {
-  return Object.freeze({ kind: 'reactive', signal, budget });
+  return Object.freeze({
+    kind: 'reactive',
+    signal,
+    budget,
+    [scenarioReadinessConditionBrand]: true as const,
+  });
 }
 
 /**
@@ -93,6 +101,7 @@ export function domAttributeReadiness(
     attribute,
     expectedValue,
     budget,
+    [scenarioReadinessConditionBrand]: true as const,
   });
 }
 

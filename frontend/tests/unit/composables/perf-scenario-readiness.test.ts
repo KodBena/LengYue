@@ -18,6 +18,18 @@ import {
 const callbackOnlyCondition: ScenarioReadinessCondition = () => true;
 void callbackOnlyCondition;
 
+const unvalidatedBudget = scenarioWaitBudget('unvalidated DOM selector', 250);
+// @ts-expect-error readiness variants must be minted by their validating constructors
+const unvalidatedDomCondition: ScenarioReadinessCondition = {
+  kind: 'dom-attribute',
+  root: document.createElement('div'),
+  selector: '[',
+  attribute: 'data-tree-node-id',
+  expectedValue: 'root',
+  budget: unvalidatedBudget,
+};
+void unvalidatedDomCondition;
+
 describe('performance scenario readiness', () => {
   it('wakes when the declared reactive signal becomes true', async () => {
     const state = ref(false);
