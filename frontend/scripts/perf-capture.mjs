@@ -128,10 +128,11 @@ console.log(`[perf-capture] scenario=${scenario} url=${url} out=${outPath} ${con
 const browser = connectUrl
   ? await chromium.connectOverCDP(connectUrl)
   : await chromium.launch({ executablePath, headless: !headed });
-console.log('PERF_BROWSER_METADATA=' + JSON.stringify({
+const browserMetadata = {
   browser: 'chromium',
   version: browser.version(),
-}));
+};
+console.log('PERF_BROWSER_METADATA=' + JSON.stringify(browserMetadata));
 
 let benchmarkSession = null;
 let page = null;
@@ -144,7 +145,14 @@ try {
     console.log('[perf-capture] workspace-document writes blocked (--persist to allow)');
   }
   page = await context.newPage();
-  page.on('console', (m) => console.log(`  [page:${m.type()}] ${m.text()}`));
+  const scenarioResultLines = [];
+  page.on('console', (m) => {
+    const message = m.text();
+    console.log(`  [page:${m.type()}] ${message}`);
+    if (message.startsWith('PERF670_NAVIGATION_RESULT=')) {
+      scenarioResultLines.push(message.slice('PERF670_NAVIGATION_RESULT='.length));
+    }
+  });
   page.on('pageerror', (e) => console.error(`  [page:error] ${e.message}`));
 
   console.log('[perf-capture] loading app…');
@@ -209,6 +217,32 @@ try {
   await writeFile(outPath, data);
   const mb = (Buffer.byteLength(data) / (1024 * 1024)).toFixed(1);
   console.log(`[perf-capture] wrote ${mb} MB → ${outPath}`);
+
+  if (scenario === 'tree-filter-layout-navigation') {
+    if (scenarioResultLines.length !== 1) {
+      throw new Error(
+        'Expected exactly one PERF670_NAVIGATION_RESULT console record; observed ' +
+        scenarioResultLines.length + '.',
+      );
+    }
+    let scenarioResult;
+    try {
+      scenarioResult = JSON.parse(scenarioResultLines[0]);
+    } catch (error) {
+      throw new Error('PERF670_NAVIGATION_RESULT was not valid JSON: ' + String(error));
+    }
+    const summaryPath = outPath.replace(/\\.json$/u, '.summary.json');
+    const summary = {
+      schemaVersion: 1,
+      capturedAt: new Date().toISOString(),
+      browser: browserMetadata,
+      tracePath: outPath,
+      result: scenarioResult,
+    };
+    await writeFile(summaryPath, JSON.stringify(summary, null, 2) + '\\n', 'utf8');
+    console.log(`[perf-capture] wrote #670 machine-readable summary → ${summaryPath}`);
+  }
+
   console.log(`[perf-capture] analyze: node scripts/perf-trace-parse.mjs ${outPath}`);
 } finally {
   // Terminate any in-flight query before tearing down: disconnect implicitly
