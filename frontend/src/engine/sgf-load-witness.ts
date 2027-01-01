@@ -144,7 +144,7 @@ export function getSgfGraphWitness(
   firstGameTreeAstNodeCount: SgfAstNodeCount,
 ): SgfGraphWitness {
   return {
-    firstGameTreeAstNodeCount,
+    firstGameTreeAstNodeCount: makeSgfAstNodeCount(firstGameTreeAstNodeCount),
     ...getEngineGraphWitness(board),
   };
 }
