@@ -22,6 +22,37 @@ export interface TreeEdgeProjectionPass {
   readonly [edgePassBrand]: true;
 }
 
+/** Complete named input contract for one node projection. */
+export interface TreeNodeProjectionInput {
+  readonly id: NodeId;
+  readonly px: number;
+  readonly py: number;
+  readonly ix: number;
+  readonly iy: number;
+  readonly move: GameNode['move'];
+  readonly isBranching: boolean;
+  readonly isExpanded: boolean;
+  readonly parentIdForToggle: NodeId | '';
+  readonly isGameHead: boolean;
+  readonly isKnownPosition: boolean;
+  readonly isReviewStart: boolean;
+  readonly isSelectedForMint: boolean;
+  readonly isAnalyzing: boolean;
+}
+
+/** Complete named geometry contract for one parent/child edge. */
+export interface TreeEdgeProjectionInput {
+  readonly parentId: NodeId;
+  readonly childId: NodeId;
+  readonly startX: number;
+  readonly startY: number;
+  readonly endX: number;
+  readonly endY: number;
+  readonly elbowOffset: number;
+  readonly sameTrack: boolean;
+  readonly orientation: 'vertical' | 'horizontal';
+}
+
 export interface TreeNodeProjection {
   readonly [treeNodeProjectionBrand]: true;
   readonly id: NodeId;
@@ -70,72 +101,44 @@ interface TreeEdgeProjectionEntry extends TreeEdgeGeometry {
   lastSeenPass: TreeEdgeProjectionPass;
 }
 
-function createTreeNodeProjection(
-  id: NodeId,
-  px: number,
-  py: number,
-  ix: number,
-  iy: number,
-  move: GameNode['move'],
-  isBranching: boolean,
-  isExpanded: boolean,
-  parentIdForToggle: NodeId | '',
-  isGameHead: boolean,
-  isKnownPosition: boolean,
-  isReviewStart: boolean,
-  isSelectedForMint: boolean,
-  isAnalyzing: boolean,
-): TreeNodeProjection {
+function createTreeNodeProjection(input: TreeNodeProjectionInput): TreeNodeProjection {
   return {
     [treeNodeProjectionBrand]: true,
-    id,
-    px,
-    py,
-    ix,
-    iy,
-    move,
-    isBranching,
-    isExpanded,
-    parentIdForToggle,
-    isGameHead,
-    isKnownPosition,
-    isReviewStart,
-    isSelectedForMint,
-    isAnalyzing,
+    id: input.id,
+    px: input.px,
+    py: input.py,
+    ix: input.ix,
+    iy: input.iy,
+    move: input.move,
+    isBranching: input.isBranching,
+    isExpanded: input.isExpanded,
+    parentIdForToggle: input.parentIdForToggle,
+    isGameHead: input.isGameHead,
+    isKnownPosition: input.isKnownPosition,
+    isReviewStart: input.isReviewStart,
+    isSelectedForMint: input.isSelectedForMint,
+    isAnalyzing: input.isAnalyzing,
   };
 }
 
 function sameNodeProjection(
   cached: TreeNodeProjection,
-  id: NodeId,
-  px: number,
-  py: number,
-  ix: number,
-  iy: number,
-  move: GameNode['move'],
-  isBranching: boolean,
-  isExpanded: boolean,
-  parentIdForToggle: NodeId | '',
-  isGameHead: boolean,
-  isKnownPosition: boolean,
-  isReviewStart: boolean,
-  isSelectedForMint: boolean,
-  isAnalyzing: boolean,
+  input: TreeNodeProjectionInput,
 ): boolean {
-  return cached.id === id &&
-    cached.px === px &&
-    cached.py === py &&
-    cached.ix === ix &&
-    cached.iy === iy &&
-    cached.move === move &&
-    cached.isBranching === isBranching &&
-    cached.isExpanded === isExpanded &&
-    cached.parentIdForToggle === parentIdForToggle &&
-    cached.isGameHead === isGameHead &&
-    cached.isKnownPosition === isKnownPosition &&
-    cached.isReviewStart === isReviewStart &&
-    cached.isSelectedForMint === isSelectedForMint &&
-    cached.isAnalyzing === isAnalyzing;
+  return cached.id === input.id &&
+    cached.px === input.px &&
+    cached.py === input.py &&
+    cached.ix === input.ix &&
+    cached.iy === input.iy &&
+    cached.move === input.move &&
+    cached.isBranching === input.isBranching &&
+    cached.isExpanded === input.isExpanded &&
+    cached.parentIdForToggle === input.parentIdForToggle &&
+    cached.isGameHead === input.isGameHead &&
+    cached.isKnownPosition === input.isKnownPosition &&
+    cached.isReviewStart === input.isReviewStart &&
+    cached.isSelectedForMint === input.isSelectedForMint &&
+    cached.isAnalyzing === input.isAnalyzing;
 }
 
 function sameReferences<T extends object>(
@@ -173,67 +176,23 @@ export class TreeWidgetProjectionCache {
 
   projectNode(
     pass: TreeNodeProjectionPass,
-    id: NodeId,
-    px: number,
-    py: number,
-    ix: number,
-    iy: number,
-    move: GameNode['move'],
-    isBranching: boolean,
-    isExpanded: boolean,
-    parentIdForToggle: NodeId | '',
-    isGameHead: boolean,
-    isKnownPosition: boolean,
-    isReviewStart: boolean,
-    isSelectedForMint: boolean,
-    isAnalyzing: boolean,
+    input: TreeNodeProjectionInput,
   ): TreeNodeProjection {
     if (this.activeNodePass !== pass) {
       throw new Error('TreeWidget node projection used outside its active pass.');
     }
 
-    const cached = this.nodeEntries.get(id);
+    const cached = this.nodeEntries.get(input.id);
     if (cached) {
       cached.lastSeenPass = pass;
-      if (sameNodeProjection(
-        cached.projection,
-        id,
-        px,
-        py,
-        ix,
-        iy,
-        move,
-        isBranching,
-        isExpanded,
-        parentIdForToggle,
-        isGameHead,
-        isKnownPosition,
-        isReviewStart,
-        isSelectedForMint,
-        isAnalyzing,
-      )) {
-        return cached.projection;
-      }
+      if (sameNodeProjection(cached.projection, input)) return cached.projection;
     }
 
-    const projection = createTreeNodeProjection(
-      id,
-      px,
-      py,
-      ix,
-      iy,
-      move,
-      isBranching,
-      isExpanded,
-      parentIdForToggle,
-      isGameHead,
-      isKnownPosition,
-      isReviewStart,
-      isSelectedForMint,
-      isAnalyzing,
-    );
+    // Snapshot the input: callers may reuse one scratch record per
+    // synchronous projection pass to avoid a per-node allocation.
+    const projection = createTreeNodeProjection(input);
     if (cached) cached.projection = projection;
-    else this.nodeEntries.set(id, { projection, lastSeenPass: pass });
+    else this.nodeEntries.set(input.id, { projection, lastSeenPass: pass });
     return projection;
   }
 
@@ -270,20 +229,23 @@ export class TreeWidgetProjectionCache {
 
   projectEdge(
     pass: TreeEdgeProjectionPass,
-    parentId: NodeId,
-    childId: NodeId,
-    startX: number,
-    startY: number,
-    endX: number,
-    endY: number,
-    elbowOffset: number,
-    sameTrack: boolean,
-    orientation: 'vertical' | 'horizontal',
+    input: TreeEdgeProjectionInput,
   ): TreeEdgeProjection {
     if (this.activeEdgePass !== pass) {
       throw new Error('TreeWidget edge projection used outside its active pass.');
     }
 
+    const {
+      parentId,
+      childId,
+      startX,
+      startY,
+      endX,
+      endY,
+      elbowOffset,
+      sameTrack,
+      orientation,
+    } = input;
     let children = this.edgeEntries.get(parentId);
     const cached = children?.get(childId);
     if (cached) {

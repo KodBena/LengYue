@@ -362,6 +362,7 @@ frontend/src/
 │   │   ├── useForestNavigation.ts     [B2]  Tree-shaping for the file-manager-style navigator (games → roots).
 │   │   ├── useTreeExpansion.ts        [B2]  Per-edge variation visibility; cursor reveal is path-local and explicit fork toggles remain aggregate.
 │   │   ├── useTreeLayout.ts           [B2]  Pluggable tree-layout composable (watchEffect-driven).
+│   │   ├── treeWidgetProjectionCache.ts [B2] Owner-scoped, complete-input identity cache for TreeWidget's node and edge projections; prunes on completed passes.
 │   │   └── tree-review-marker.ts      [B2]  Pure `isReviewStartNode` derivation for TreeWidget's review-start marker ring (sourced from `useReviewSession.startingNodeId`, zero I/O).
 │   │
 │   ├── library/                              SGF library surface composables.
