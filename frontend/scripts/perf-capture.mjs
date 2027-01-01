@@ -357,11 +357,19 @@ try {
     } else {
       scenarioStatus = scenarioOutcome;
     }
+    const workingTreeStatus = gitValue(['status', '--porcelain', '--untracked-files=all']);
     const summary = {
       status: scenarioStatus,
       elapsedMs: Date.now() - diagnosticRunStartedAt,
       browser: browserMetadata,
-      fixture: sgfPath === undefined ? null : resolve(sgfPath),
+      source: {
+        commitSha: gitValue(['rev-parse', 'HEAD']),
+        workingTreeClean: workingTreeStatus === null ? null : workingTreeStatus === '',
+        fixture: sgfPath === undefined ? null : {
+          path: resolve(sgfPath),
+          gitBlobSha: gitBlobShaFromText(cfg.sgf),
+        },
+      },
       lastProgress: scenarioProgress,
       watchdog,
       pageErrors,

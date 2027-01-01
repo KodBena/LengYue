@@ -12,9 +12,10 @@
  *
  * The context is a façade over functions that already exist (store
  * `createBoard`, `analysisService.analyzeRange`, `useNavigation`) plus
- * the two extracted shared primitives (`waitForCondition`,
- * `loadSgfIntoBoard`) — NOT a new logic layer. Those primitives are the
- * SSOT shared with the autonomous-SRS driver; the orchestration differs
+ * the extracted SGF loader and reactive settlement helper, with scenario
+ * readiness governed by the source-aware `ScenarioReadinessCondition`
+ * contract — NOT a new domain-logic layer. The shared SGF loader and reactive
+ * helper remain the SSOT with the autonomous-SRS driver; orchestration differs
  * per consumer (review-session state machine there, render-stress here).
  *
  * Domain band (ADR-0003): game-tree-coupled (B2) — speaks `BoardId`,
