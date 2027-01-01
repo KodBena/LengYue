@@ -236,7 +236,7 @@ const REGISTRY: ReadonlyMap<string, ScenarioFactory> = new Map<string, ScenarioF
 
 /** Names of the registered scenarios, for pickers and diagnostics. */
 export function listScenarios(): string[] {
-  return [...REGISTRY.keys()];
+  return [...REGISTRY.keys(), 'tree-expand-collapse'];
 }
 
 /**
@@ -278,7 +278,14 @@ declare global {
 export function installPerfScenarios(): void {
   if (!import.meta.env.DEV) return;
   window.__perfScenario = {
-    run: (name, cfg) => runScenarioByName(name, cfg),
+    run: async (name, cfg) => {
+      if (name === 'tree-expand-collapse') {
+        const { rootedTreeExpansionScenario } = await import('./rootedTreeExpansionScenario');
+        await runScenario(rootedTreeExpansionScenario());
+        return;
+      }
+      await runScenarioByName(name, cfg);
+    },
     list: () => listScenarios(),
     disconnect: () => analysisService.disconnect(),
   };

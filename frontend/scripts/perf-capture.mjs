@@ -22,7 +22,7 @@
  * Usage:
  *   node scripts/perf-capture.mjs <scenario> [--url U] [--out DIR]
  *        [--visits N] [--model SUBSTR] [--proxy-url WS] [--adapt] [--sgf FILE]
- *        [--popover-target queue|sliders] [--headed] [--connect CDP_URL] [--persist]
+ *        [--popover-target queue|sliders] [--headed] [--connect CDP_URL] [--executable PATH] [--persist]
  *        [--wait-engine-ms N]
  *
  * Faithfulness modes (rendering path):
@@ -50,7 +50,7 @@
 import { chromium } from 'playwright-core';
 import { mkdir, writeFile, readFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { createOwnedBenchmarkBrowserSession } from './perf-browser-session.ts';
 
 // ── arg parsing (minimal; fail loud on the obvious mistakes) ──────────────────
@@ -72,6 +72,8 @@ const headed = argv.includes('--headed');
 // in a real desktop/X11 session — the faithful "what the user observes"
 // rendering path (real compositor + vsync + paint), vs the headless default.
 const connectUrl = flag('connect', undefined);
+const executableArgument = flag('executable', undefined);
+const executablePath = executableArgument === undefined ? '/usr/bin/chromium' : resolve(executableArgument);
 const persist = argv.includes('--persist');
 // The analysis scenarios connect the engine themselves (ctx.connectEngine);
 // this optional pre-wait is only for scenarios that assume an already-connected
@@ -125,7 +127,11 @@ console.log(`[perf-capture] scenario=${scenario} url=${url} out=${outPath} ${con
 // the benchmark acquires a fresh context and never selects an ambient context.
 const browser = connectUrl
   ? await chromium.connectOverCDP(connectUrl)
-  : await chromium.launch({ executablePath: '/usr/bin/chromium', headless: !headed });
+  : await chromium.launch({ executablePath, headless: !headed });
+console.log('PERF782_BROWSER_METADATA=' + JSON.stringify({
+  browser: 'chromium',
+  version: browser.version(),
+}));
 
 let benchmarkSession = null;
 let page = null;
