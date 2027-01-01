@@ -86,7 +86,7 @@ export function rootedLayoutGraphOf(tree: RootedGameTree): RootedLayoutGraph {
 export function filterToExpandedSubtree(
   tree: RootedGameTree,
   isBranchRevealed: (parentId: NodeId, childId: NodeId) => boolean,
-): RootedGameTree {
+): RootedLayoutGraph {
   const { nodes, rootNodeId } = tree;
   const result: Record<NodeId, LayoutNode> = {};
 
