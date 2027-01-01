@@ -45,3 +45,29 @@ These are direct timings from the new observer on the rooted-tree implementation
 - The c5 native profiles repeatedly attributed root discovery through Object.values(nodes), but did not isolate per-call CPU time.
 - The c5 report contains no numeric visible-subtree-filter or tree-layout phase baseline; current phase values are post-change measurements only.
 - Chromium CDP traces and Firefox native profiler files are not treated as equivalent profile formats. The cross-browser comparison uses the common scenario User Timing measurements.
+
+## Provenance and comparative interpretation addendum — 2027-01-01
+
+This addendum supersedes the earlier "percentages withheld" wording above. The c5 report did not record a host fingerprint, so the repository cannot independently verify host identity. The user has explicitly attested that the c5 campaign and this rerun used the same host. Treat same-host identity as an externally attested provenance fact, not a machine-verified fingerprint. The browser versions, headed mode, viewport, fixture, and workload match as recorded above.
+
+Using that attestation, the Vue-flush medians admit the following comparative percentages:
+
+| Browser / operation | c5 median (ms) | Current median (ms) | Change |
+|---|---:|---:|---:|
+| Chromium expand — Vue flush | 23.85 | 11.50 | -51.8% |
+| Chromium collapse — Vue flush | 22.95 | 10.60 | -53.8% |
+| Firefox expand — Vue flush | 25.50 | 17.00 | -33.3% |
+| Firefox collapse — Vue flush | 24.00 | 14.00 | -41.7% |
+
+The two-frame settling measurements remain separate and mixed:
+
+| Browser / operation | c5 median (ms) | Current median (ms) | Change |
+|---|---:|---:|---:|
+| Chromium expand — two-frame settling | 12.40 | 13.60 | +9.7% (+1.20 ms) |
+| Chromium collapse — two-frame settling | 12.90 | 14.40 | +11.6% (+1.50 ms) |
+| Firefox expand — two-frame settling | 13.00 | 8.00 | -38.5% (-5.00 ms) |
+| Firefox collapse — two-frame settling | 15.00 | 10.00 | -33.3% (-5.00 ms) |
+
+The comparison therefore shows consistent reductions in the Vue-flush medians (33.3–53.8%), Firefox improvements in both two-frame measures, and modest Chromium regressions in the two-frame measures. These are distinct observations; they do not establish that every component of end-to-end settling improved.
+
+The historical c5 capture still contains no numeric per-call visible-subtree-filter or tree-layout baseline. The current phase timings remain post-change measurements only; no numeric before/after phase delta or isolated CPU saving for the removed root-discovery scan is claimed.
