@@ -48,6 +48,8 @@
  * License: Public Domain (The Unlicense)
  */
 import { chromium } from 'playwright-core';
+import { createHash } from 'node:crypto';
+import { execFileSync } from 'node:child_process';
 import { mkdir, writeFile, readFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -79,6 +81,26 @@ const persist = argv.includes('--persist');
 // this optional pre-wait is only for scenarios that assume an already-connected
 // engine. Default 0 (off).
 const waitEngineMs = Number(flag('wait-engine-ms', '0'));
+function gitValue(args) {
+  try {
+    return execFileSync('git', args, {
+      cwd: process.cwd(),
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+    }).trim();
+  } catch {
+    return null;
+  }
+}
+
+function gitBlobShaFromText(content) {
+  const bytes = Buffer.from(content, 'utf8');
+  return createHash('sha1')
+    .update(Buffer.from('blob ' + bytes.length + '\\0'))
+    .update(bytes)
+    .digest('hex');
+}
+
 const cfg = {};
 if (flag('visits', undefined) !== undefined) cfg.visits = Number(flag('visits'));
 // close-at-scale: target board count (default 230 in the scenario). Ignored by
@@ -235,6 +257,14 @@ try {
     const summary = {
       schemaVersion: 1,
       capturedAt: new Date().toISOString(),
+      source: {
+        commitSha: gitValue(['rev-parse', 'HEAD']),
+        workingTreeClean: (gitValue(['status', '--porcelain', '--untracked-files=all']) ?? null) === '',
+        fixture: sgfPath === undefined ? null : {
+          path: resolve(sgfPath),
+          gitBlobSha: gitBlobShaFromText(cfg.sgf),
+        },
+      },
       browser: browserMetadata,
       tracePath: outPath,
       result: scenarioResult,
