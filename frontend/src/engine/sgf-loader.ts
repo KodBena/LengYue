@@ -32,6 +32,7 @@ import { normalizeLeadingSetup } from './sgf-normalize';
 import type { BoardState, GameNode, NodeId, StoneColor, Point } from '../types';
 import { measureSgfLoadPhase, type SgfLoadObserver } from './sgf-load-observer';
 import { allocateNodeId } from './node-id';
+import { makeSgfAstNodeCount, type SgfAstNodeCount } from './sgf-node-counts';
 
 /**
  * Thrown when an SGF's board-size (`SZ`) property is present but
@@ -127,7 +128,7 @@ function requireParsedSgfRoot(value: unknown): ParsedSgfNode {
 
 export type SgfAstWitness =
   | { readonly kind: 'not-requested' }
-  | { readonly kind: 'measured'; readonly firstGameTreeAstNodeCount: number };
+  | { readonly kind: 'measured'; readonly firstGameTreeAstNodeCount: SgfAstNodeCount };
 
 export interface SgfLoadResult {
   readonly board: BoardState;
@@ -139,7 +140,7 @@ export interface SgfLoadResult {
  * explicitly supplied. This is a separate traversal, isolated from the
  * production transform and reported as its own phase.
  */
-function countFirstGameTreeAstNodes(root: ParsedSgfNode): number {
+function countFirstGameTreeAstNodes(root: ParsedSgfNode): SgfAstNodeCount {
   let count = 0;
   const pending: ParsedSgfNode[] = [root];
   while (pending.length > 0) {
@@ -150,7 +151,7 @@ function countFirstGameTreeAstNodes(root: ParsedSgfNode): number {
       pending.push(requireParsedSgfNode(child));
     }
   }
-  return count;
+  return makeSgfAstNodeCount(count);
 }
 
 export function loadSgfDetailed(
