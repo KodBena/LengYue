@@ -82,7 +82,7 @@ export function useTreeLayout(
         }
 
         if (!reuseCache || reuseCache.rootNodeId !== tree.rootNodeId) {
-          reuseCache = new GridTreeLayoutReuseCache(tree);
+          reuseCache = new GridTreeLayoutReuseCache(treeToLayout);
         }
         return computeLayout(treeToLayout, reuseCache);
       }),
