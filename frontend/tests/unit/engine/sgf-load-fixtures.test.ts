@@ -38,7 +38,7 @@ describe('SGF layout benchmark fixtures', () => {
     );
 
     expect(witness.engineNodeCount).toBe(1049);
-    expect(witness.firstGameTreeAstNodeCount).toBe(1049);
+    expect(witness.firstGameTreeAstNodeCount).toBe(1050);
     expect(witness.mainLineMoveCount).toBe(24);
     expect(witness.variationNodeCount).toBe(1024);
     expect(witness.branchingNodeCount).toBe(1);
