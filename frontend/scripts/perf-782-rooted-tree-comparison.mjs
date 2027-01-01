@@ -25,6 +25,11 @@ import { homedir } from 'node:os';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { errorToMessage } from '../src/lib/error-message.ts';
+import { chromium, firefox } from 'playwright-core';
+import {
+  preflightBrowserBuild,
+  selectFirefoxExecutable,
+} from './perf-browser-executable.mjs';
 
 const FRONTEND_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const REPOSITORY_ROOT = resolve(FRONTEND_ROOT, '..');
@@ -233,12 +238,28 @@ async function waitForVite(server) {
   );
 }
 
-function browserVersion(userAgent, browser) {
-  if (typeof userAgent !== 'string') return null;
-  const pattern = browser === 'chromium'
-    ? /(?:Chrome|Chromium)\/([\d.]+)/
-    : /Firefox\/([\d.]+)/;
-  return pattern.exec(userAgent)?.[1] ?? null;
+function parseBrowserMetadata(stdout, expectedBrowser) {
+  const records = [...stdout.matchAll(/^PERF782_BROWSER_METADATA=(\{[^\r\n]*\})$/gmu)];
+  if (records.length !== 1) {
+    throw new Error(
+      expectedBrowser + ' capture emitted ' + records.length +
+      ' browser metadata records; exactly one is required.',
+    );
+  }
+  let metadata;
+  try {
+    metadata = JSON.parse(records[0][1]);
+  } catch (error) {
+    throw new Error('Could not parse ' + expectedBrowser + ' browser metadata: ' + errorToMessage(error));
+  }
+  if (
+    metadata?.browser !== expectedBrowser ||
+    typeof metadata.version !== 'string' ||
+    metadata.version.length === 0
+  ) {
+    throw new Error(expectedBrowser + ' capture emitted invalid browser build metadata.');
+  }
+  return metadata;
 }
 
 function percentile(values, fraction) {
@@ -541,12 +562,14 @@ async function main() {
     'Chromium',
     'chromium',
   );
-  const firefoxExecutable = await locateExecutable(
+  const firefoxSelection = selectFirefoxExecutable(
     options.firefoxExecutable,
     process.env.FIREFOX_EXECUTABLE,
-    ['/usr/bin/firefox', '/usr/bin/firefox-esr', '/usr/lib/firefox/firefox'],
+    firefox.executablePath(),
+  );
+  const firefoxExecutable = await requireExecutable(
+    firefoxSelection.executablePath,
     'Firefox',
-    'firefox',
   );
 
   const outputRoot = resolve(
@@ -572,6 +595,7 @@ async function main() {
       viewport: { width: 1280, height: 720 },
       chromiumExecutable,
       firefoxExecutable,
+      firefoxExecutableKind: firefoxSelection.kind,
       workspaceDocumentWrites: 'blocked',
     },
     baseline: {
@@ -579,6 +603,7 @@ async function main() {
       source: baseline.source,
       fixtureGitBlobSha: actualFixtureGitBlobSha,
     },
+    browserPreflight: null,
     captureOrder: CAPTURE_ORDER,
     captures: [],
     failures: [],
@@ -601,6 +626,32 @@ async function main() {
   console.log('[perf:782] source: ' + (source.branch || '(detached)') + ' @ ' + source.commit);
 
   try {
+    // Refuse browser incompatibility or version drift before Vite starts or
+    // any measured capture is spent. The same resolved executable paths are
+    // passed to all eight capture drivers below.
+    currentStage = 'browser-preflight';
+    const chromiumBuild = await preflightBrowserBuild(
+      chromium,
+      chromiumExecutable,
+      'chromium',
+      baseline.browserVersions.chromium,
+      'explicit',
+    );
+    const firefoxBuild = await preflightBrowserBuild(
+      firefox,
+      firefoxExecutable,
+      'firefox',
+      baseline.browserVersions.firefox,
+      firefoxSelection.kind,
+    );
+    manifest.browserPreflight = {
+      chromium: chromiumBuild,
+      firefox: firefoxBuild,
+      protocolHandshake: 'passed',
+      baselineVersionsMatch: true,
+    };
+    await writeJsonAtomic(manifestPath, manifest);
+
     currentStage = 'vite-start';
     server = startVite();
     const url = await waitForVite(server);
@@ -684,15 +735,20 @@ async function main() {
         if (!resultText) throw new Error(browser + ' did not emit PERF782_RESULT.\n' + stdout);
         const result = JSON.parse(resultText);
         validateScenarioResult(result, browser);
+        const browserMetadata = parseBrowserMetadata(stdout, browser);
+        const expectedBuild = manifest.browserPreflight[browser];
+        if (browserMetadata.version !== expectedBuild.version) {
+          throw new Error(
+            browser + ' capture build changed after preflight: expected ' +
+            expectedBuild.version + ', capture reported ' + browserMetadata.version + '.',
+          );
+        }
         await writeJsonAtomic(join(captureDirectory, 'scenario-result.json'), result);
         capture = {
           result,
-          browserVersion: browserVersion(result.environment.userAgent, browser),
+          browserVersion: browserMetadata.version,
           artifactFiles: await readdir(captureDirectory),
         };
-        if (!capture.browserVersion) {
-          throw new Error(browser + ' user-agent did not expose a parseable browser version.');
-        }
       } catch (error) {
         await stopChild(child, browser + ' capture').catch(() => undefined);
         await writeFile(join(captureDirectory, 'driver.stdout.log'), stdout, 'utf8').catch(() => undefined);

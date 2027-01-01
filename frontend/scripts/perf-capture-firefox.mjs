@@ -140,6 +140,10 @@ try {
     ...(executablePath === undefined ? {} : { executablePath: resolve(executablePath) }),
   });
   browserVersion = browser.version();
+  console.log('PERF782_BROWSER_METADATA=' + JSON.stringify({
+    browser: 'firefox',
+    version: browserVersion,
+  }));
 
   benchmarkSession = await createOwnedBenchmarkBrowserSession(browser, {
     workspaceWrites: persist ? 'allowed' : 'blocked',

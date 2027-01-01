@@ -128,6 +128,10 @@ console.log(`[perf-capture] scenario=${scenario} url=${url} out=${outPath} ${con
 const browser = connectUrl
   ? await chromium.connectOverCDP(connectUrl)
   : await chromium.launch({ executablePath, headless: !headed });
+console.log('PERF782_BROWSER_METADATA=' + JSON.stringify({
+  browser: 'chromium',
+  version: browser.version(),
+}));
 
 let benchmarkSession = null;
 let page = null;
