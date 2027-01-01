@@ -8,6 +8,8 @@
  *
  * License: Public Domain (The Unlicense)
  */
+import { errorToMessage } from '../src/lib/error-message.ts';
+
 export type CaptureBrowser = 'chromium' | 'firefox';
 
 const browserMetadataBrand: unique symbol = Symbol('BrowserMetadata');
@@ -82,7 +84,7 @@ export function parseBrowserMetadataRecord(
   } catch (error) {
     throw new Error(
       'Could not parse ' + expectedBrowser + ' browser metadata: ' +
-      (error instanceof Error ? error.message : String(error)),
+      errorToMessage(error),
     );
   }
   if (typeof parsed !== 'object' || parsed === null) {
