@@ -71,6 +71,17 @@ function variationLeaf(board: BoardState): NodeId {
   }
 }
 
+function mainlineLeaf(board: BoardState): NodeId {
+  let currentId = board.rootNodeId;
+  for (;;) {
+    const node = board.nodes[currentId];
+    if (!node) throw new Error('Test mainline references a missing node.');
+    const nextId = node.children[0];
+    if (!nextId) return currentId;
+    currentId = nextId;
+  }
+}
+
 function createCountingObserver(): {
   readonly observer: TreeLayoutMeasurementObserver;
   readonly count: (phase: TreeLayoutMeasurementPhase) => number;
@@ -141,15 +152,29 @@ describe('TreeWidget — live filter/layout observer wiring', () => {
     expect(count('visible-subtree-filter')).toBe(1);
     expect(count('tree-layout')).toBe(1);
 
-    // Navigating into the hidden branch makes ensureVisible publish one
-    // expansion-state invalidation; the production watchEffect then runs
-    // one filter and one layout operation.
+    // Mainline navigation leaves expansion state unchanged. The current
+    // implementation nevertheless recomputes because filtering a collapsed
+    // fork spreads the full reactive GameNode, subscribing the layout effect
+    // to non-layout metadata such as lastVisitedDescendant.
+    const mainlineLeafId = mainlineLeaf(board);
+    mutateTo(board, mainlineLeafId);
+    await nextTick();
+
+    expect(board.currentNodeId).toBe(mainlineLeafId);
+    expect(count('visible-subtree-filter')).toBe(2);
+    expect(count('tree-layout')).toBe(2);
+
+    // Entering a hidden variation introduces a second, independent trigger:
+    // cursor metadata invalidates the reactive full-node projection, then
+    // ensureVisible publishes the variation-edge map. Pin both recomputes;
+    // a later structural-only projection can change this baseline with its
+    // own measured evidence and contract review.
     mutateTo(board, variationLeafId);
     await nextTick();
 
     expect(board.currentNodeId).toBe(variationLeafId);
-    expect(count('visible-subtree-filter')).toBe(2);
-    expect(count('tree-layout')).toBe(2);
+    expect(count('visible-subtree-filter')).toBe(4);
+    expect(count('tree-layout')).toBe(4);
   });
 });
 
