@@ -83,7 +83,7 @@ const persist = argv.includes('--persist');
 const waitEngineMs = Number(flag('wait-engine-ms', '0'));
 const diagnostic = argv.includes('--diagnostic');
 const diagnosticTimeoutMs = Number(flag('diagnostic-timeout-ms', '180000'));
-const diagnosticPollMs = 2_000;
+const diagnosticPollMs = 5_000;
 const diagnosticProbeTimeoutMs = 1_500;
 if (diagnostic && scenario !== 'tree-filter-layout-navigation') {
   throw new Error('--diagnostic is currently defined only for tree-filter-layout-navigation.');

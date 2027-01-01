@@ -28,6 +28,7 @@ import { domAttributeReadiness, reactiveReadiness, scenarioWaitBudget } from './
 const SCENARIO_NAME = 'tree-filter-layout-navigation';
 const OBSERVER_TIMEOUT_MS = 60_000;
 const WARMUP_BRANCHES = 5;
+const NAVIGATION_PROGRESS_INTERVAL = 100;
 const SCROLL_CHANGE_EPSILON_PX = 0.5;
 
 function reportProgress(
@@ -430,7 +431,7 @@ export function treeFilterLayoutNavigationScenario(
               returnToFork,
             });
             const completed = navigationSamples.length;
-            if (completed % 25 === 0 || completed === measuredTargets.length) {
+            if (completed % NAVIGATION_PROGRESS_INTERVAL === 0 || completed === measuredTargets.length) {
               reportProgress(ctx, diagnostic, 'variation-navigation-progress', {
                 completed,
                 total: measuredTargets.length,
