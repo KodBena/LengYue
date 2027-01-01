@@ -12,9 +12,10 @@
  *
  * The context is a façade over functions that already exist (store
  * `createBoard`, `analysisService.analyzeRange`, `useNavigation`) plus
- * the two extracted shared primitives (`waitForCondition`,
- * `loadSgfIntoBoard`) — NOT a new logic layer. Those primitives are the
- * SSOT shared with the autonomous-SRS driver; the orchestration differs
+ * the extracted SGF loader and reactive settlement helper, with scenario
+ * readiness governed by the source-aware `ScenarioReadinessCondition`
+ * contract — NOT a new domain-logic layer. The shared SGF loader and reactive
+ * helper remain the SSOT with the autonomous-SRS driver; orchestration differs
  * per consumer (review-session state machine there, render-stress here).
  *
  * Domain band (ADR-0003): game-tree-coupled (B2) — speaks `BoardId`,
@@ -25,6 +26,7 @@
 import type { BoardId, BoardState, GameSourceId, QueryId } from '../../types';
 import type { useNavigation } from '../useNavigation';
 import type { store } from '../../store';
+import type { ScenarioReadinessCondition } from './scenarioReadiness';
 
 /** Range-analysis parameters for `ScenarioContext.analyzeRange`. */
 export interface RangeOpts {
@@ -124,8 +126,8 @@ export interface ScenarioContext {
   // ── concurrency + lifecycle ──
   /** Start a background activity now; auto-stopped at scenario end. */
   spawn(stimulus: ScenarioStimulus): void;
-  /** Resolve once a reactive predicate holds (the shared settle-bridge). */
-  waitFor(predicate: () => boolean): Promise<void>;
+  /** Wait using a condition that carries its wake-up source and finite deadline. */
+  waitFor(condition: ScenarioReadinessCondition): Promise<void>;
   /** Bracket `fn` with `scenario:<name>:<label>:start/end` marks + measure. */
   measure(label: string, fn: () => Promise<void>): Promise<void>;
   /** Emit `scenario:<name>:<markName>` with optional detail. */

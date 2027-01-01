@@ -32,6 +32,7 @@ import {
   preflightBrowserBuild,
   selectFirefoxExecutable,
 } from './perf-browser-executable.mjs';
+import { parseBrowserMetadataRecord } from './perf-browser-metadata.ts';
 
 const FRONTEND_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const REPOSITORY_ROOT = resolve(FRONTEND_ROOT, '..');
@@ -238,30 +239,6 @@ async function waitForVite(server) {
     'Timed out waiting for the owned Vite server after ' + VITE_START_TIMEOUT_MS +
     ' ms.\n' + server.output,
   );
-}
-
-function parseBrowserMetadata(stdout, expectedBrowser) {
-  const records = [...stdout.matchAll(/^PERF782_BROWSER_METADATA=(\{[^\r\n]*\})$/gmu)];
-  if (records.length !== 1) {
-    throw new Error(
-      expectedBrowser + ' capture emitted ' + records.length +
-      ' browser metadata records; exactly one is required.',
-    );
-  }
-  let metadata;
-  try {
-    metadata = JSON.parse(records[0][1]);
-  } catch (error) {
-    throw new Error('Could not parse ' + expectedBrowser + ' browser metadata: ' + errorToMessage(error));
-  }
-  if (
-    metadata?.browser !== expectedBrowser ||
-    typeof metadata.version !== 'string' ||
-    metadata.version.length === 0
-  ) {
-    throw new Error(expectedBrowser + ' capture emitted invalid browser build metadata.');
-  }
-  return metadata;
 }
 
 function percentile(values, fraction) {
@@ -737,7 +714,7 @@ async function main() {
         if (!resultText) throw new Error(browser + ' did not emit PERF782_RESULT.\n' + stdout);
         const result = JSON.parse(resultText);
         validateScenarioResult(result, browser);
-        const browserMetadata = parseBrowserMetadata(stdout, browser);
+        const browserMetadata = parseBrowserMetadataRecord(stdout, browser);
         const expectedBuild = manifest.browserPreflight[browser];
         if (browserMetadata.version !== expectedBuild.version) {
           throw new Error(

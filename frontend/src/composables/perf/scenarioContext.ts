@@ -8,10 +8,11 @@
  *
  * The context is a thin façade: each action delegates to an existing
  * single function (store `createBoard`, `analysisService.analyzeRange`,
- * `useNavigation`, the shared `loadSgfIntoBoard` / `waitForCondition`
- * primitives). It holds no domain logic of its own — only the
- * mark-namespacing, the `QueryHandle` wrapping, and the spawned-stimulus
- * registry for cleanup.
+ * `useNavigation`, the shared `loadSgfIntoBoard` / reactive `waitForCondition`
+ * primitives, and the source-aware `waitForScenarioReadiness` boundary for
+ * scenario readiness). It holds no domain logic of its own — only mark-
+ * namespacing, `QueryHandle` wrapping, and the spawned-stimulus registry for
+ * cleanup.
  *
  * Domain band (ADR-0003): game-tree-coupled (B2). Dev-only; makes no
  * perf *claim* (ADR-0009).
@@ -29,6 +30,7 @@ import { analysisService } from '../../services/analysis-service';
 import { deriveBoardAnalysisViewContext } from '../../state/analysis-config';
 import { libraryService } from '../../services/library-service';
 import { runAutonav } from './autonav';
+import { waitForScenarioReadiness } from './scenarioReadiness';
 // PERF-INSTRUMENTATION: explicit DEV scenario boundary marks/measures; the scenario runner owns invocation.
 import { tryUserTimingMark, tryUserTimingMeasure } from '../../utils/user-timing';
 import type { BoardId, GameSourceId, QueryId } from '../../types';
@@ -203,7 +205,7 @@ function createScenarioContext(name: string): {
       stimulus.start(ctx);
     },
 
-    waitFor: waitForCondition,
+    waitFor: waitForScenarioReadiness,
 
     async measure(label, fn): Promise<void> {
       const startMark = `scenario:${name}:${label}:start`;
