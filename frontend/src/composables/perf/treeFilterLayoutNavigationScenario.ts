@@ -365,7 +365,6 @@ export function treeFilterLayoutNavigationScenario(sgf: string): PerfScenario {
         ) {
           await observer.waitForCount('node-position-hash-fill', hashFillCountBeforeWarmup + 1);
         }
-        const warmupHashFillCount = observer.count('node-position-hash-fill');
         observer.clearSynchronousPhases();
 
         const navigationSamples: NavigationSample[] = [];
@@ -386,7 +385,6 @@ export function treeFilterLayoutNavigationScenario(sgf: string): PerfScenario {
         const measuredDurationMs = monotonicNow() - measuredStartedAt;
 
         await observer.waitForAsyncQuiescence('node-position-hash-fill');
-        const measuredHashFillCount = observer.count('node-position-hash-fill');
 
         const mainlineLeafId = mainlinePath[mainlinePath.length - 1];
         if (!mainlineLeafId) throw new Error('SGF fixture has no active mainline leaf.');
