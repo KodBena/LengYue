@@ -26,7 +26,7 @@ export interface ReactiveScenarioReadiness {
 
 export interface DomAttributeScenarioReadiness {
   readonly kind: 'dom-attribute';
-  readonly root: ParentNode;
+  readonly root: Node & ParentNode;
   readonly selector: string;
   readonly attribute: string;
   readonly expectedValue: string;
@@ -72,7 +72,7 @@ export function reactiveReadiness(
  * cannot silently read from a different state domain.
  */
 export function domAttributeReadiness(
-  root: ParentNode,
+  root: Node & ParentNode,
   selector: string,
   attribute: string,
   expectedValue: string,
