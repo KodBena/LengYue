@@ -19,7 +19,7 @@ describe('summarizeTimingSamples', () => {
   it('averages the two central observations for an even sample count', () => {
     expect(summarizeTimingSamples([23.85, 11.5, 23.85, 10.6])).toEqual({
       sampleCount: 4,
-      medianMs: 17.8,
+      medianMs: 17.675,
       p90Ms: 23.85,
       minimumMs: 10.6,
       maximumMs: 23.85,
