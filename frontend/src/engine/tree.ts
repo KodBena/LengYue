@@ -101,9 +101,27 @@ interface RelativeSubtreeLayout {
   readonly occupancy: TrackProfile;
 }
 
-interface RelativeSubtreeLayoutCacheEntry {
-  /** Immutable, ordered direct edges at the time this derivation was built. */
+const GRID_LAYOUT_POLICY = 'grid-track-profile-v1' as const;
+
+/**
+ * Complete semantic input to one relative-subtree derivation:
+ * - the node identity;
+ * - the immutable ordered direct-edge collection;
+ * - the ordered child relative-layout results and their track offsets.
+ */
+interface RelativeSubtreeLayoutInput {
+  readonly nodeId: NodeId;
   readonly sourceChildren: readonly NodeId[];
+  readonly childResults: readonly RelativeChildLayout[];
+}
+
+/** The cache key adds the layout policy to every input that affects the result. */
+interface RelativeSubtreeLayoutKey extends RelativeSubtreeLayoutInput {
+  readonly policy: typeof GRID_LAYOUT_POLICY;
+}
+
+interface RelativeSubtreeLayoutCacheEntry {
+  readonly key: RelativeSubtreeLayoutKey;
   readonly layout: RelativeSubtreeLayout;
 }
 
@@ -122,7 +140,10 @@ const gridLayoutReuseEntries = new WeakMap<
 >();
 
 export class GridTreeLayoutReuseCache {
-  constructor(readonly rootNodeId: NodeId) {
+  readonly rootNodeId: NodeId;
+
+  constructor(tree: RootedGameTree) {
+    this.rootNodeId = tree.rootNodeId;
     gridLayoutReuseEntries.set(this, new Map());
   }
 
@@ -220,18 +241,21 @@ function buildRelativeLayout(
     ? entriesForGridLayoutReuse(reuseCache)
     : undefined;
   const cached = cacheEntries?.get(nodeId);
+  const cachedKey = cached?.key;
 
   // The direct-edge array is immutable by GameNode's type contract. Its
   // identity therefore proves the same ordered child identities at this node;
   // the recursively returned child-layout identities prove that no deeper
   // descendant input changed while an ancestor kept that same array.
   //
-  // A null list means every child derivation still matches the cached result.
-  // Allocate the replacement list only when the first child differs.
+  // A null list means every child derivation still matches the complete,
+  // policy-scoped key. Allocate the replacement list only at the first mismatch.
   let childLayouts: RelativeSubtreeLayout[] | null =
-    cached !== undefined &&
-    cached.sourceChildren === node.children &&
-    cached.layout.children.length === node.children.length
+    cachedKey !== undefined &&
+    cachedKey.policy === GRID_LAYOUT_POLICY &&
+    cachedKey.nodeId === nodeId &&
+    cachedKey.sourceChildren === node.children &&
+    cachedKey.childResults.length === node.children.length
       ? null
       : [];
 
@@ -249,8 +273,8 @@ function buildRelativeLayout(
     }
 
     if (childLayouts === null) {
-      if (cached!.layout.children[index]?.layout === childLayout) continue;
-      childLayouts = cached!.layout.children
+      if (cachedKey!.childResults[index]?.layout === childLayout) continue;
+      childLayouts = cachedKey!.childResults
         .slice(0, index)
         .map(child => child.layout);
     }
@@ -263,12 +287,20 @@ function buildRelativeLayout(
   }
 
   if (childLayouts.length === 0) {
+    const input: RelativeSubtreeLayoutInput = {
+      nodeId,
+      sourceChildren: node.children,
+      childResults: EMPTY_RELATIVE_CHILDREN,
+    };
     const leaf: RelativeSubtreeLayout = {
       nodeId,
       children: EMPTY_RELATIVE_CHILDREN,
       occupancy: SINGLE_NODE_PROFILE,
     };
-    cacheEntries?.set(nodeId, { sourceChildren: node.children, layout: leaf });
+    cacheEntries?.set(nodeId, {
+      key: { ...input, policy: GRID_LAYOUT_POLICY },
+      layout: leaf,
+    });
     return leaf;
   }
 
@@ -290,12 +322,20 @@ function buildRelativeLayout(
       : mergeProfiles(childrenOccupancy, childLayout.occupancy, trackOffset);
   }
 
+  const input: RelativeSubtreeLayoutInput = {
+    nodeId,
+    sourceChildren: node.children,
+    childResults: children,
+  };
   const result: RelativeSubtreeLayout = {
     nodeId,
     children,
     occupancy: { tracks: SINGLE_TRACK_SET, next: childrenOccupancy },
   };
-  cacheEntries?.set(nodeId, { sourceChildren: node.children, layout: result });
+  cacheEntries?.set(nodeId, {
+    key: { ...input, policy: GRID_LAYOUT_POLICY },
+    layout: result,
+  });
   return result;
 }
 /**
