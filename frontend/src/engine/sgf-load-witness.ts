@@ -8,7 +8,7 @@
  */
 
 import type { BoardState, GameNode, NodeId } from '../types';
-import { makeEngineNodeCount, type EngineNodeCount, type SgfAstNodeCount } from './sgf-node-counts';
+import { makeEngineNodeCount, makeSgfAstNodeCount, type EngineNodeCount, type SgfAstNodeCount } from './sgf-node-counts';
 
 export interface EngineGraphWitness {
   readonly engineNodeCount: EngineNodeCount;
