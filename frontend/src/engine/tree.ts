@@ -243,10 +243,10 @@ function buildRelativeLayout(
   const cached = cacheEntries?.get(nodeId);
   const cachedKey = cached?.key;
 
-  // The direct-edge array is immutable by GameNode's type contract. Its
-  // identity therefore proves the same ordered child identities at this node;
-  // the recursively returned child-layout identities prove that no deeper
-  // descendant input changed while an ancestor kept that same array.
+  // The direct-edge array is immutable by GameNode's type contract. Compare
+  // its ordered NodeIds so an equal filtered copy remains reusable; the
+  // recursively returned child-layout identities prove that no deeper
+  // descendant input changed even when ancestor edge values stay the same.
   //
   // A null list means every child derivation still matches the complete,
   // policy-scoped key. Allocate the replacement list only at the first mismatch.
@@ -254,7 +254,7 @@ function buildRelativeLayout(
     cachedKey !== undefined &&
     cachedKey.policy === GRID_LAYOUT_POLICY &&
     cachedKey.nodeId === nodeId &&
-    cachedKey.sourceChildren === node.children &&
+    cachedKey.sourceChildren.length === node.children.length &&
     cachedKey.childResults.length === node.children.length
       ? null
       : [];
@@ -273,7 +273,10 @@ function buildRelativeLayout(
     }
 
     if (childLayouts === null) {
-      if (cachedKey!.childResults[index]?.layout === childLayout) continue;
+      if (
+        cachedKey!.sourceChildren[index] === childId &&
+        cachedKey!.childResults[index]?.layout === childLayout
+      ) continue;
       childLayouts = cachedKey!.childResults
         .slice(0, index)
         .map(child => child.layout);

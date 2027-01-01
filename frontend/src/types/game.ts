@@ -165,8 +165,8 @@ export interface GameNode {
   parent: NodeId | null;
   /**
    * Ordered child edges. The collection is immutable: structural edits replace
-   * the array (copy-on-write), so reference identity is a sound direct-edge
-   * witness for derived tree-layout inputs.
+   * the array (copy-on-write), so a captured edge list cannot change underneath
+   * a derived tree-layout key.
    */
   children: readonly NodeId[];
   activeChildIndex: number;

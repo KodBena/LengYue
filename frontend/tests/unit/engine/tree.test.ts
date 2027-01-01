@@ -111,6 +111,30 @@ describe('filterToExpandedSubtree', () => {
 });
 
 describe('computeLayout relative-subtree reuse', () => {
+
+  it('reuses a parent derivation when filtering recreates an equal edge array', () => {
+    const tree = rootedTree(makeGraph([
+      ['root', null, ['main', 'variation']],
+      ['main', 'root', ['main-leaf']],
+      ['main-leaf', 'main'],
+      ['variation', 'root'],
+    ]));
+    const cache = new GridTreeLayoutReuseCache(tree);
+
+    const firstFiltered = filterToExpandedSubtree(tree, () => false);
+    computeLayout(firstFiltered, cache);
+    const rootLayout = cache.relativeLayoutIdentity(nodeId('root'));
+
+    const secondFiltered = filterToExpandedSubtree(tree, () => false);
+    expect(secondFiltered.nodes[nodeId('root')].children)
+      .not.toBe(firstFiltered.nodes[nodeId('root')].children);
+    expect(secondFiltered.nodes[nodeId('root')].children)
+      .toEqual(firstFiltered.nodes[nodeId('root')].children);
+
+    computeLayout(secondFiltered, cache);
+    expect(cache.relativeLayoutIdentity(nodeId('root'))).toBe(rootLayout);
+  });
+
   it('reuses unchanged sibling derivations after revealing a variation', () => {
     const nodes = makeGraph([
       ['root', null, ['main', 'variation']],
