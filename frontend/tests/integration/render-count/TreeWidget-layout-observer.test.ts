@@ -17,7 +17,7 @@ import sgf from '@sabaki/sgf';
 
 import { loadSgf } from '../../../src/engine/sgf-loader';
 import { navigateTo } from '../../../src/engine/navigator';
-import { addBoard, resetWorkspace, store } from '../../../src/store';
+import { addBoard, mutateBoard, resetWorkspace } from '../../../src/store';
 import { i18n } from '../../../src/i18n';
 import type { BoardState, NodeId } from '../../../src/types';
 import type {
@@ -154,12 +154,7 @@ describe('TreeWidget — live filter/layout observer wiring', () => {
 });
 
 function mutateTo(board: BoardState, nodeId: NodeId): void {
-  // The board in store.boards is reactive; mutate its owned cursor through
-  // the store's mutation gateway so the component observes the same object.
-  const index = store.boards.findIndex(candidate => candidate.id === board.id);
-  if (index < 0) throw new Error('Observer test board disappeared from the store.');
-  store.boards[index] = {
-    ...store.boards[index]!,
-    currentNodeId: nodeId,
-  };
+  // Use the production cursor mutation path; replacing the store slot would
+  // bypass the owner contract and test a different reactivity discipline.
+  mutateBoard(board.id, draft => navigateTo(draft, nodeId));
 }
