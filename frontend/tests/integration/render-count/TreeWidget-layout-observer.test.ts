@@ -47,7 +47,7 @@ import {
 import type { ContentHash } from '../../../src/types';
 
 const FORKED_SGF =
-  '(;FF[4]GM[1]SZ[19];B[pd](;W[dd];B[pp])(;W[dp];B[qq]))';
+  '(;FF[4]GM[1]SZ[19];B[pd](;W[dd];B[pp])(;W[dp];B[qq])(;W[qp];B[rr]))';
 
 function loadBoardIntoStore(source: string): BoardState {
   const board = loadSgf(sgf.parse(source));
@@ -138,6 +138,11 @@ describe('TreeWidget — live filter/layout observer wiring', () => {
   it('records one filter and one layout phase per real TreeWidget recomputation', async () => {
     const board = loadBoardIntoStore(FORKED_SGF);
     const variationLeafId = variationLeaf(board);
+    const variationFork = Object.values(board.nodes).find(node => node.children.length > 2);
+    const stillHiddenVariationId = variationFork?.children[2];
+    if (!stillHiddenVariationId) {
+      throw new Error('Test SGF must retain a second hidden variation after the first visit.');
+    }
     const { observer, count } = createCountingObserver();
 
     registerTreeLayoutObserver(board.id, observer);
@@ -175,6 +180,26 @@ describe('TreeWidget — live filter/layout observer wiring', () => {
     expect(board.currentNodeId).toBe(variationLeafId);
     expect(count('visible-subtree-filter')).toBe(4);
     expect(count('tree-layout')).toBe(4);
+    expect(wrapper?.find(`[data-tree-node-id="${stillHiddenVariationId}"]`).exists()).toBe(false);
+
+    // #787 first-visit versus warm-revisit witness:
+    // returning to the mainline and re-entering the same variation leaves
+    // the reveal set unchanged. Each cursor movement still causes the
+    // separate metadata invalidation recorded by GDC #795, but the warm
+    // revisit must not cause another visibility-map invalidation.
+    mutateTo(board, mainlineLeafId);
+    await nextTick();
+
+    expect(board.currentNodeId).toBe(mainlineLeafId);
+    expect(count('visible-subtree-filter')).toBe(5);
+    expect(count('tree-layout')).toBe(5);
+
+    mutateTo(board, variationLeafId);
+    await nextTick();
+
+    expect(board.currentNodeId).toBe(variationLeafId);
+    expect(count('visible-subtree-filter')).toBe(6);
+    expect(count('tree-layout')).toBe(6);
   });
 });
 
