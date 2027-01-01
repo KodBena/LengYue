@@ -17,7 +17,7 @@
  */
 import { createServer } from 'vite';
 import { readFile, mkdir, writeFile } from 'node:fs/promises';
-import { dirname, resolve, relative, sep } from 'node:path';
+import { dirname, resolve, relative } from 'node:path';
 import { homedir, cpus } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
@@ -513,6 +513,7 @@ async function measureRetainedVisibilityState(
   if (!replacementTarget) throw new Error('Replacement graph has no active-path leaf.');
 
   const emptyControl = useTreeExpansion();
+  void emptyControl; // Keep the empty-control owner alive through the post-GC comparison.
   const gcAvailable = forceGc();
   const controlHeapUsedBytes = gcAvailable ? process.memoryUsage().heapUsed : null;
 
@@ -672,6 +673,7 @@ async function benchmarkWorkload(
     });
   }
 
+  await new Promise(resolvePromise => setImmediate(resolvePromise));
   const workloadGc = gcEntries.slice(workloadGcStart);
   return {
     id: workload.id,
@@ -802,7 +804,12 @@ try {
     benchmark: 'issue-670-pure-tree-filter-layout',
     baseline: {
       implementation: 'merged PR #668 plus rooted-game-tree contract from #782',
-      branchParent: gitValue(['rev-parse', 'HEAD']),
+      sourceCommitSha: gitValue(['rev-parse', 'HEAD']),
+      measuredSourceModules: {
+        rootedGameTreeContract: gitBlobSha(resolve(frontendRoot, 'src/types/game.ts')),
+        filterAndLayout: gitBlobSha(resolve(frontendRoot, 'src/engine/tree.ts')),
+        visibilityState: gitBlobSha(resolve(frontendRoot, 'src/composables/forest/useTreeExpansion.ts')),
+      },
       workingTreeClean: (gitValue(['status', '--porcelain', '--untracked-files=no']) ?? null) === '',
       meaning: 'This report is the pre-optimization #670 baseline. It is not a before/after comparison against #668 pre-merge.',
     },
