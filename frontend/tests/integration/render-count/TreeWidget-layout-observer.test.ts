@@ -175,6 +175,25 @@ describe('TreeWidget — live filter/layout observer wiring', () => {
     expect(board.currentNodeId).toBe(variationLeafId);
     expect(count('visible-subtree-filter')).toBe(4);
     expect(count('tree-layout')).toBe(4);
+
+    // #787 first-visit versus warm-revisit witness:
+    // returning to the mainline and re-entering the same variation leaves
+    // the reveal set unchanged. Each cursor movement still causes the
+    // separate metadata invalidation recorded by GDC #795, but the warm
+    // revisit must not cause another visibility-map invalidation.
+    mutateTo(board, mainlineLeafId);
+    await nextTick();
+
+    expect(board.currentNodeId).toBe(mainlineLeafId);
+    expect(count('visible-subtree-filter')).toBe(5);
+    expect(count('tree-layout')).toBe(5);
+
+    mutateTo(board, variationLeafId);
+    await nextTick();
+
+    expect(board.currentNodeId).toBe(variationLeafId);
+    expect(count('visible-subtree-filter')).toBe(6);
+    expect(count('tree-layout')).toBe(6);
   });
 });
 
