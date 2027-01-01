@@ -18,7 +18,7 @@
 import { createServer } from 'vite';
 import { readFile, mkdir, writeFile } from 'node:fs/promises';
 import { dirname, resolve, relative, sep } from 'node:path';
-import { homedir } from 'node:os';
+import { homedir, cpus } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
 import inspector from 'node:inspector';
@@ -812,8 +812,8 @@ try {
       v8: process.versions.v8,
       platform: process.platform,
       architecture: process.arch,
-      cpuModel: gitValue(['config', 'user.name']),
-      cpuCount: globalThis.navigator?.hardwareConcurrency ?? null,
+      cpuModel: cpus()[0]?.model ?? null,
+      cpuCount: cpus().length,
       gcExposed: typeof globalThis.gc === 'function',
     },
     protocol: {
