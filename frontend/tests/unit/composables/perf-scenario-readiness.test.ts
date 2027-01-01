@@ -33,7 +33,7 @@ describe('performance scenario readiness', () => {
     await expect(pending).resolves.toBeUndefined();
   });
 
-  it('wakes when a DOM mutation makes the observed predicate true', async () => {
+  it('wakes when a DOM mutation satisfies the declared attribute match', async () => {
     const root = document.createElement('div');
     document.body.append(root);
     const pending = waitForScenarioReadiness(

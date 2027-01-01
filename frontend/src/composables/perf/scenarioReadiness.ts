@@ -107,8 +107,9 @@ function evaluate(condition: ScenarioReadinessCondition): boolean {
  * Wait until a declared readiness condition is true.
  *
  * Reactive conditions subscribe to the supplied Ref. DOM conditions observe
- * child, attribute, and subtree mutations under their supplied root, with the module evaluating the declared selector/attribute match. Every
- * wait has a validated finite budget and rejects loudly when it expires.
+ * child, attribute, and subtree mutations under their supplied root. The module
+ * evaluates the declared selector/attribute match. Every wait has a validated
+ * finite budget and rejects loudly when it expires.
  */
 export function waitForScenarioReadiness(
   condition: ScenarioReadinessCondition,
