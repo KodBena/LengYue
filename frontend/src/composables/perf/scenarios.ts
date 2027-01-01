@@ -49,6 +49,7 @@ import { popoverStress, DEFAULT_POPOVER_TARGET } from './stimuli';
 import { DEFAULT_FIXTURE_SGF } from './fixtures';
 import { jankExtendedScenario } from './jankExtended';
 import { closeAtScaleScenario } from './closeAtScale';
+import { treeFilterLayoutNavigationScenario } from './treeFilterLayoutNavigationScenario';
 import type { BoardId } from '../../types';
 import type { PerfScenario, ScenarioContext } from './types';
 
@@ -138,6 +139,10 @@ function analysisNavRangeScenario(name: string, subTab: string): ScenarioFactory
 }
 
 const REGISTRY: ReadonlyMap<string, ScenarioFactory> = new Map<string, ScenarioFactory>([
+  [
+    'tree-filter-layout-navigation',
+    (cfg) => treeFilterLayoutNavigationScenario(cfg.sgf ?? DEFAULT_FIXTURE_SGF),
+  ],
   [
     'nav-only',
     (_cfg) => ({
