@@ -519,11 +519,9 @@ const nodeList = computed<readonly TreeNodeProjection[]>(() => {
 // nodes — collapsed variations never appear there) and the board state
 // needed to serialize each node's root->node path. This is a `watch`
 // side effect, not a template read, so it does not add to TreeWidget's
-// render cost (ADR-0010) — it fires once per genuine nodeList change
-// (tree structure / expansion change), not per render, and
-// `useNodePositionHashes` itself dedupes against already-cached and
-// already-pending NodeIds so a nav-only nodeList re-identity (same ids,
-// new array) is a cheap no-op past the first pass.
+// render cost (ADR-0010). It admits newly-visible IDs; retry timing and
+// ownership remain inside `useNodePositionHashes`, so a failed fill
+// does not depend on another computed-list change to recover.
 watch(nodeList, (items) => {
   const board = boardsById.value[props.boardId];
   if (!board || items.length === 0) return;
