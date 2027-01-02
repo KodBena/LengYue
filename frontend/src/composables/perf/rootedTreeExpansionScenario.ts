@@ -15,12 +15,13 @@ import {
   computeLayout,
   filterToExpandedSubtree,
   type LayoutResult,
+  type RootedLayoutGraph,
 } from '../../engine/tree';
 import { getActiveVariationPath } from '../../engine/util';
 import { loadSgfIntoBoard } from '../sgf/loadIntoBoard';
 import { createRootedGameTree } from '../../types/game';
 import { boardsById } from '../../store';
-import type { BoardId, BoardState, NodeId, RootedGameTree } from '../../types';
+import type { BoardId, BoardState, NodeId } from '../../types';
 import { monotonicDeadlineAfter, monotonicNow } from '../../lib/timing';
 import { tryUserTimingNow } from '../../utils/user-timing';
 import type { PerfScenario, ScenarioContext } from './types';
@@ -203,7 +204,7 @@ function fnv1a64(value: string): string {
   return hash.toString(16).padStart(16, '0');
 }
 
-function witnessFor(tree: RootedGameTree, layout: LayoutResult): LayoutWitness {
+function witnessFor(tree: RootedLayoutGraph, layout: LayoutResult): LayoutWitness {
   const coordinates: string[] = [];
   let visibleEdgeCount = 0;
 
@@ -285,7 +286,7 @@ function circleCenter(
 
 function assertDomWitness(
   svg: SVGSVGElement,
-  expectedTree: RootedGameTree,
+  expectedTree: RootedLayoutGraph,
   expectedLayout: LayoutResult,
   expected: LayoutWitness,
   stage: string,
@@ -390,7 +391,7 @@ async function clickAndMeasure(
   svg: SVGSVGElement,
   forkId: NodeId,
   expanded: boolean,
-  tree: RootedGameTree,
+  tree: RootedLayoutGraph,
   layout: LayoutResult,
   witness: LayoutWitness,
   observer: TreePhaseObserver,
@@ -428,10 +429,10 @@ async function runExpansionCycles(
   ctx: ScenarioContext,
   svg: SVGSVGElement,
   forkId: NodeId,
-  collapsedTree: RootedGameTree,
+  collapsedTree: RootedLayoutGraph,
   collapsedLayout: LayoutResult,
   collapsedWitness: LayoutWitness,
-  expandedTree: RootedGameTree,
+  expandedTree: RootedLayoutGraph,
   expandedLayout: LayoutResult,
   expandedWitness: LayoutWitness,
   observer: TreePhaseObserver,

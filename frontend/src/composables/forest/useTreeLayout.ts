@@ -14,7 +14,10 @@ import type { RootedGameTree } from '../../types';
 import {
   computeLayout,
   filterToExpandedSubtree,
+  GridTreeLayoutReuseCache,
+  rootedLayoutGraphOf,
   type LayoutResult,
+  type RootedLayoutGraph,
 } from '../../engine/tree';
 import {
   measureTreeLayoutPhase,
@@ -23,7 +26,7 @@ import {
 import type { TreeExpansionState } from './useTreeExpansion';
 
 /** A pure layout algorithm over one coherent, validated rooted graph. */
-export type TreeLayoutAlgorithm = (tree: RootedGameTree) => LayoutResult;
+export type TreeLayoutAlgorithm = (tree: RootedLayoutGraph) => LayoutResult;
 
 export interface TreeLayoutState {
   readonly layout: Ref<LayoutResult>;
@@ -50,6 +53,10 @@ export function useTreeLayout(
 ): TreeLayoutState {
   const layout = shallowRef<LayoutResult>(markRaw({ ...EMPTY_LAYOUT }));
 
+  // One owner-held grid reuse cache per rooted graph. Alternative layout
+  // algorithms never receive the grid-specific cache capability.
+  let reuseCache: GridTreeLayoutReuseCache | undefined;
+
   watchEffect(() => {
     const tree = treeRef.value;
 
@@ -65,15 +72,20 @@ export function useTreeLayout(
       'visible-subtree-filter',
       () => expansion
         ? filterToExpandedSubtree(tree, expansion.isBranchRevealed)
-        : tree,
+        : rootedLayoutGraphOf(tree),
     );
 
     layout.value = markRaw(
-      measureTreeLayoutPhase(
-        observer,
-        'tree-layout',
-        () => algorithm(treeToLayout),
-      ),
+      measureTreeLayoutPhase(observer, 'tree-layout', () => {
+        if (algorithm !== gridTreeLayout) {
+          return algorithm(treeToLayout);
+        }
+
+        if (!reuseCache || reuseCache.rootNodeId !== tree.rootNodeId) {
+          reuseCache = new GridTreeLayoutReuseCache(treeToLayout);
+        }
+        return computeLayout(treeToLayout, reuseCache);
+      }),
     );
   });
 
