@@ -68,7 +68,7 @@ All values are UTF-8 body bytes, not character counts. The backend enforces the 
 | `board-tree-change` un-compacted log | 1 MiB **or** 128 events | Compaction is required at whichever bound is reached first. Recovery never replays more than 1 MiB or 128 events. |
 | `board-view` | 64 KiB | Current cursor and Go-position projection are small. At the measured node-equivalent rate this is approximately 0.4 ms. |
 | `board-navigation` record | 192 B | A fork-selection or branch-head-memory record carries at most two NodeIds (each bounded to 64 UTF-8 bytes) plus its discriminator and envelope. |
-| `board-analysis-range` record | 256 KiB | One record per BranchRangeKey. The prior decision deliberately leaves the number of visited branch ranges uncapped; each record remains individually bounded. |
+| `board-analysis-range` record | 2 MiB | One record per BranchRangeKey. A maximum 9,302-node path with NodeIds bounded to 64 bytes yields at most about 1.2 MB of fork/child pairs plus envelope; the prior decision deliberately leaves the number of visited branch ranges uncapped. |
 | `engine-play-session` | 512 B | One document per engine game session; configuration plus current head pointer only. |
 | `session-ui` | 1 MiB | Workspace-global UI preferences and navigator expansion; no per-move writer. |
 | `board-ui` | 256 KiB | One board's navigator selection and card-tree expansion state. |
