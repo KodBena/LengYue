@@ -456,17 +456,14 @@ offline_api_helper = '\n'.join([
 "}",
 ])
 rep("const cpuProfile = argv.includes('--cpu-profile');",
-    offline_api_helper + '\nconst cpuProfile = argv.includes('--cpu-profile');',
-    'inject offline API fixture runtime')
+    offline_api_helper + "\nconst cpuProfile = argv.includes('--cpu-profile');\nconst allocationProfileEnabled = argv.includes('--allocation-profile');",
+    'inject offline API fixture runtime and allocation mode flag')
 rep('  const context = benchmarkSession.context;\n  if (!persist) {',
     '  const context = benchmarkSession.context;\n  await installCaptureApiSandbox(context);\n  if (!persist) {',
     'install offline API fixture before navigation')
 rep("  await page.waitForLoadState('networkidle', { timeout: 15_000 }).catch(() => {});",
     "  await page.waitForLoadState('networkidle', { timeout: 15_000 }).catch(() => {});\n  assertCaptureApiIsolation('SPA bootstrap');",
     'fail closed after SPA bootstrap')
-rep("const cpuProfile = argv.includes('--cpu-profile');",
-    "const cpuProfile = argv.includes('--cpu-profile');\nconst allocationProfileEnabled = argv.includes('--allocation-profile');",
-    'allocation mode flag')
 
 profile_helper = '\n'.join([
 "function summarizeAllocationProfile(profile) {",
