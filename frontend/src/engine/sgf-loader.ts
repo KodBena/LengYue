@@ -32,6 +32,7 @@ import { normalizeLeadingSetup } from './sgf-normalize';
 import type { BoardState, GameNode, NodeId, StoneColor, Point } from '../types';
 import { measureSgfLoadPhase, type SgfLoadObserver } from './sgf-load-observer';
 import { allocateNodeId } from './node-id';
+import { makeSgfAstNodeCount, type SgfAstNodeCount } from './sgf-node-counts';
 
 /**
  * Thrown when an SGF's board-size (`SZ`) property is present but
@@ -127,7 +128,7 @@ function requireParsedSgfRoot(value: unknown): ParsedSgfNode {
 
 export type SgfAstWitness =
   | { readonly kind: 'not-requested' }
-  | { readonly kind: 'measured'; readonly firstGameTreeAstNodeCount: number };
+  | { readonly kind: 'measured'; readonly firstGameTreeAstNodeCount: SgfAstNodeCount };
 
 export interface SgfLoadResult {
   readonly board: BoardState;
@@ -139,7 +140,7 @@ export interface SgfLoadResult {
  * explicitly supplied. This is a separate traversal, isolated from the
  * production transform and reported as its own phase.
  */
-function countFirstGameTreeAstNodes(root: ParsedSgfNode): number {
+function countFirstGameTreeAstNodes(root: ParsedSgfNode): SgfAstNodeCount {
   let count = 0;
   const pending: ParsedSgfNode[] = [root];
   while (pending.length > 0) {
@@ -150,7 +151,7 @@ function countFirstGameTreeAstNodes(root: ParsedSgfNode): number {
       pending.push(requireParsedSgfNode(child));
     }
   }
-  return count;
+  return makeSgfAstNodeCount(count);
 }
 
 export function loadSgfDetailed(
@@ -274,10 +275,13 @@ function transform(
   if (props.B) move = sgfToMove(props.B[0], 'B', size);
   else if (props.W) move = sgfToMove(props.W[0], 'W', size);
 
+  // This mutable builder alias remains local to SGF loading. GameNode exposes
+  // the completed edge collection as readonly when the rooted graph is returned.
+  const children: NodeId[] = [];
   const node: GameNode = {
     id,
     parent: parentId,
-    children: [],
+    children,
     activeChildIndex: 0,
     properties: props,
     move
@@ -288,7 +292,7 @@ function transform(
   if (sabakiNode.children) {
     for (const child of sabakiNode.children) {
       const childId = transform(requireParsedSgfNode(child), id, nodes, size);
-      node.children.push(childId);
+      children.push(childId);
     }
   }
 

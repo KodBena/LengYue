@@ -47,6 +47,7 @@ import { nodeIdForTest } from '../../helpers/node-id';
 import { i18n } from '../../../src/i18n';
 import type { BoardState, GameNode } from '../../../src/types';
 import TreeWidget from '../../../src/components/tree/TreeWidget.vue';
+import { rootedGameTreeOf } from '../../helpers/rooted-game-tree';
 import { installRenderEnvStubs, removeRenderEnvStubs } from './jsdom-stubs';
 
 /**
@@ -90,7 +91,7 @@ function loadBoardIntoStore(board: BoardState): BoardState {
 
 async function mountTreeFor(board: BoardState): Promise<VueWrapper<InstanceType<typeof TreeWidget>>> {
   const wrapper = mount(TreeWidget, {
-    props: { nodes: board.nodes, boardId: board.id },
+    props: { tree: rootedGameTreeOf(board), boardId: board.id },
     global: { plugins: [i18n] },
   });
   await nextTick();

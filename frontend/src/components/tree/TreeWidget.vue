@@ -21,26 +21,32 @@ import { useNavigation }    from '../../composables/useNavigation';
 import { useThumbnailCache } from '../../composables/cards/useThumbnailCache';
 import { warmSnapshotAccessor } from '../../composables/cards/usePreviewSnapshot';
 import { useNodePositionHashes } from '../../composables/cards/useNodePositionHashes';
+import { getTreeLayoutObserver } from '../../composables/perf/treeLayoutObserverRegistry';
+import {
+  TreeWidgetProjectionCache,
+  type TreeNodeProjection,
+  type TreeEdgeProjection,
+  type TreeNodeProjectionScratch,
+  type TreeEdgeProjectionScratch,
+} from '../../composables/forest/treeWidgetProjectionCache';
 import { toggleNodeSelection } from '../../composables/cards/mint-selection';
 import { isReviewStartNode } from '../../composables/forest/tree-review-marker';
 import { themeColor }        from '../../utils/theme-color';
 import FloatingThumbnail    from '../chrome/FloatingThumbnail.vue';
 import { boardsById }        from '../../store';
 import { px, type Px }       from '../../state/feasible-layout';
-import type { GameNode, NodeId, BoardId } from '../../types';
+import type { GameNode, NodeId, BoardId, RootedGameTree } from '../../types';
 
 /**
  * ─── Branded-type signature discipline (Commit 2-extension) ──────────────────
- * The previous prop and emit signatures used loose `string` and
- * `Record<string, GameNode>` for what are always branded values from the
- * store. The branded forms (NodeId, BoardId, Record<NodeId, GameNode>)
- * match the actual upstream types and propagate compile-time honesty
- * through to the consumer (App.vue).
+ * The tree input is a validated `RootedGameTree`, preserving the owning
+ * BoardState's root identity and canonical node table as one branded value.
+ * The separate BoardId and NodeId contracts remain branded at their
+ * respective component and event boundaries.
  *
- * Caller side: App.vue passes `activeBoard.nodes` (already
- * Record<NodeId, GameNode>) and `activeBoard.id` (BoardId). Both are
- * nav-stable, so App's template reading them does not re-render on
- * navigation.
+ * Caller side: App.vue passes a validated `RootedGameTree` projection
+ * of the active BoardState. Its root identity and canonical node table
+ * cross this boundary together; neither is rediscovered by the widget.
  *
  * `currentNodeId` is NOT a prop (Arc 2 / App-decouple —
  * docs/notes/perf-audit-game-scroll-2026-05-28.md): it is self-sourced
@@ -55,7 +61,7 @@ import type { GameNode, NodeId, BoardId } from '../../types';
  */
 const props = withDefaults(
   defineProps<{
-    nodes: Record<NodeId, GameNode>;
+    tree: RootedGameTree;
     boardId: BoardId;
     orientation?: 'vertical' | 'horizontal';
     // Set of NodeIds that are current "game heads" — the single
@@ -115,6 +121,13 @@ const props = withDefaults(
 const emit = defineEmits<{
   (e: 'select-node', nodeId: NodeId): void;
 }>();
+
+// One projection cache belongs to this mounted board widget. Cache entries
+// carry every field that affects their output and are pruned on each completed
+// projection pass; changing board/root owner clears the retained generation.
+const projectionCache = new TreeWidgetProjectionCache();
+watch(() => props.boardId, () => projectionCache.clear(), { flush: 'sync' });
+watch(() => props.tree.rootNodeId, () => projectionCache.clear(), { flush: 'sync' });
 
 // ── Rendering constants ───────────────────────────────────────────────────────
 
@@ -228,8 +241,14 @@ const expansion = useTreeExpansion();
 const { variationMarkerLabels } = useThumbnailCache();
 const { requestHashFill } = useNodePositionHashes();
 
-const nodesRef  = toRef(props, 'nodes');
-const { layout } = useTreeLayout(nodesRef, undefined, expansion);
+const treeRef = toRef(props, 'tree');
+// PERF-INSTRUMENTATION: dev-only node identity witness attributes support measurement admission without entering production DOM output.
+const exposeTreeMeasurementWitnesses = import.meta.env.DEV;
+// PERF-INSTRUMENTATION: board-scoped measurement lookup exists only in DEV; production consumers receive no observer and perform no sampling.
+const treeLayoutObserverLookup = import.meta.env.DEV
+  ? () => getTreeLayoutObserver(props.boardId)
+  : undefined;
+const { layout } = useTreeLayout(treeRef, undefined, expansion, treeLayoutObserverLookup);
 
 // Self-sourced current node (Arc 2 / App-decouple). Reads the cursor
 // off the store's O(1) `boardsById` index keyed by the `boardId` prop
@@ -277,9 +296,9 @@ function onToggleLeave() {
 // before Vue's next render/observer flush.
 function onToggleClick(parentId: NodeId): void {
   const cursorPath = currentNodeId.value
-    ? getPath(props.nodes, currentNodeId.value)
+    ? getPath(props.tree.nodes, currentNodeId.value)
     : null;
-  const outcome = expansion.toggle(props.nodes, parentId, cursorPath);
+  const outcome = expansion.toggle(props.tree.nodes, parentId, cursorPath);
   if (outcome.kind === 'collapsed' && outcome.cursor.kind === 'relocated-to-fork') {
     // NodeId is board-local. The BoardId must travel with it; using the
     // active-board navigation shortcut here would mutate a different board
@@ -367,13 +386,6 @@ function toPixels(gx: number, gy: number): { x: number; y: number } {
     : { x: PAD + gx * CELL, y: PAD + gy * CELL };
 }
 
-function indicatorPixels(gx: number, gy: number): { x: number; y: number } {
-  const base = toPixels(gx, gy);
-  return props.orientation === 'horizontal'
-    ? { x: base.x, y: base.y + SIDE_OFFSET }
-    : { x: base.x + SIDE_OFFSET, y: base.y };
-}
-
 const svgWidth = computed(() =>
   props.orientation === 'horizontal'
     ? layout.value.rows * CELL + PAD * 2
@@ -432,7 +444,7 @@ onMounted(() => updateActiveRing(activeRingPos.value)); // seed (the ref is null
 
 watch(currentNodeId, async (newId, _oldId) => {
   if (!newId) return;
-  expansion.ensureVisible(props.nodes, newId);
+  expansion.ensureVisible(props.tree.nodes, newId);
 
   // Wait for Vue to trigger useTreeLayout and patch the DOM.
   await nextTick();
@@ -450,59 +462,74 @@ watch(currentNodeId, async (newId, _oldId) => {
 
 // ── Derived display lists ─────────────────────────────────────────────────────
 
-const nodeList = computed(() => {
-  // `parentIdForToggle` is added to the type literal because the loop
-  // unconditionally assigns it (line below). The previous omission was
-  // a partial type that the strict-mode typecheck flagged as a missing
-  // property in the array element literal at the items.push site.
-  // It's NodeId | '' (the empty string is the sentinel "no toggle owner";
-  // when isBranching is true, the value is a real NodeId).
-  const items: Array<{
-    id: NodeId; px: number; py: number; ix: number; iy: number;
-    move: GameNode['move']; isBranching: boolean; isExpanded: boolean;
-    parentIdForToggle: NodeId | '';
-    isGameHead: boolean;
-    isKnownPosition: boolean;
-    isReviewStart: boolean;
-    isSelectedForMint: boolean;
-    isAnalyzing: boolean;
-  }> = [];
+const nodeList = computed<readonly TreeNodeProjection[]>(() => {
+  const pass = projectionCache.beginNodePass();
+  const items: TreeNodeProjection[] = [];
+  const horizontal = props.orientation === 'horizontal';
+  // Reuse a single named input record inside this synchronous pass. The
+  // cache snapshots its fields and never retains this borrowed record.
+  const input: TreeNodeProjectionScratch = {
+    id: props.tree.rootNodeId,
+    px: 0,
+    py: 0,
+    ix: 0,
+    iy: 0,
+    move: null,
+    isBranching: false,
+    isExpanded: false,
+    parentIdForToggle: '',
+    isGameHead: false,
+    isKnownPosition: false,
+    isReviewStart: false,
+    isSelectedForMint: false,
+    isAnalyzing: false,
+  };
+  try {
+    layout.value.positions.forEach((pos, id) => {
+      const node = props.tree.nodes[id];
+      if (!node) return;
 
-  layout.value.positions.forEach((pos, id) => {
-    const node = props.nodes[id];
-    if (!node) return;
-    const { x: px, y: py } = toPixels(pos.gx, pos.gy);
-    const { x: ix, y: iy } = indicatorPixels(pos.gx, pos.gy);
+      // Compute scalar geometry directly. The old toPixels/indicatorPixels
+      // pair allocated two short-lived coordinate objects per visible node.
+      const px = PAD + (horizontal ? pos.gy : pos.gx) * CELL;
+      const py = PAD + (horizontal ? pos.gx : pos.gy) * CELL;
+      const ix = horizontal ? px : px + SIDE_OFFSET;
+      const iy = horizontal ? py + SIDE_OFFSET : py;
 
-    // --- NEW LOGIC: Attach to the mainline child instead of the parent ---
-    let hasSiblings = false;
-    let parentIdForToggle: NodeId | '' = '';
-    let isParentExpanded = false;
+      let hasSiblings = false;
+      let parentIdForToggle: NodeId | '' = '';
+      let isParentExpanded = false;
 
-    if (node.parent) {
-      const parentNode = props.nodes[node.parent];
-      // If this node is the FIRST child (mainline) and its parent has variations
-      if (parentNode && parentNode.children.length > 1 && parentNode.children[0] === id) {
-        hasSiblings = true;
-        parentIdForToggle = node.parent;
-        isParentExpanded = expansion.isBranchExpanded(props.nodes, node.parent);
+      if (node.parent) {
+        const parentNode = props.tree.nodes[node.parent];
+        if (parentNode && parentNode.children.length > 1 && parentNode.children[0] === id) {
+          hasSiblings = true;
+          parentIdForToggle = node.parent;
+          isParentExpanded = expansion.isBranchExpanded(props.tree.nodes, node.parent);
+        }
       }
-    }
 
-    items.push({
-      id, px, py, ix, iy,
-      move: node.move,
-      isBranching: hasSiblings,
-      isExpanded: isParentExpanded,
-      parentIdForToggle, // Pass to template
-      isGameHead: !!props.gameHeadIds?.has(id),
-      isKnownPosition: !!props.knownPositionNodeIds?.has(id),
-      isReviewStart: isReviewStartNode(id, props.reviewStartNodeId),
-      isSelectedForMint: !!props.selectedForMintIds?.has(id),
-      isAnalyzing: props.analyzingNodeId != null && props.analyzingNodeId === id,
+      input.id = id;
+      input.px = px;
+      input.py = py;
+      input.ix = ix;
+      input.iy = iy;
+      input.move = node.move;
+      input.isBranching = hasSiblings;
+      input.isExpanded = isParentExpanded;
+      input.parentIdForToggle = parentIdForToggle;
+      input.isGameHead = !!props.gameHeadIds?.has(id);
+      input.isKnownPosition = !!props.knownPositionNodeIds?.has(id);
+      input.isReviewStart = isReviewStartNode(id, props.reviewStartNodeId);
+      input.isSelectedForMint = !!props.selectedForMintIds?.has(id);
+      input.isAnalyzing = props.analyzingNodeId != null && props.analyzingNodeId === id;
+      items.push(projectionCache.projectNode(pass, input));
     });
-  });
-  return items;
+    return projectionCache.finishNodePass(pass, items);
+  } catch (error) {
+    projectionCache.abortNodePass(pass);
+    throw error;
+  }
 });
 
 // card-position-annotations Stage B: viewport-driven hash-fill trigger.
@@ -510,11 +537,9 @@ const nodeList = computed(() => {
 // nodes — collapsed variations never appear there) and the board state
 // needed to serialize each node's root->node path. This is a `watch`
 // side effect, not a template read, so it does not add to TreeWidget's
-// render cost (ADR-0010) — it fires once per genuine nodeList change
-// (tree structure / expansion change), not per render, and
-// `useNodePositionHashes` itself dedupes against already-cached and
-// already-pending NodeIds so a nav-only nodeList re-identity (same ids,
-// new array) is a cheap no-op past the first pass.
+// render cost (ADR-0010). It admits newly-visible IDs; retry timing and
+// ownership remain inside `useNodePositionHashes`, so a failed fill
+// does not depend on another computed-list change to recover.
 watch(nodeList, (items) => {
   const board = boardsById.value[props.boardId];
   if (!board || items.length === 0) return;
@@ -525,23 +550,54 @@ watch(nodeList, (items) => {
 // until the tree structure changes again (found via the Stage B live
 // witness: the marker never appeared on a fresh board's root).
 
-const edges = computed(() => {
-  const result: Array<{ d: string; id: string }> = [];
-  layout.value.positions.forEach((pos, nodeId) => {
-    const node = props.nodes[nodeId];
-    if (!node) return;
-    const start = toPixels(pos.gx, pos.gy);
-    for (const childId of node.children) {
-      const childPos = layout.value.positions.get(childId);
-      if (!childPos) continue; 
-      const end = toPixels(childPos.gx, childPos.gy);
-      let d = childPos.gx === pos.gx ? `M${start.x},${start.y} L${end.x},${end.y}` :
-             (props.orientation === 'horizontal' ? `M${start.x},${start.y} L${start.x + CELL/2},${start.y} L${start.x + CELL/2},${end.y} L${end.x},${end.y}` :
-             `M${start.x},${start.y} L${start.x},${(start.y+end.y)/2} L${end.x},${(start.y+end.y)/2} L${end.x},${end.y}`);
-      result.push({ d, id: `${nodeId}-${childId}` });
-    }
-  });
-  return result;
+const edges = computed<readonly TreeEdgeProjection[]>(() => {
+  const pass = projectionCache.beginEdgePass();
+  const result: TreeEdgeProjection[] = [];
+  const orientation = props.orientation ?? 'vertical';
+  const horizontal = orientation === 'horizontal';
+  // As with node projections, this scratch record is consumed synchronously
+  // and snapshotted by the cache, avoiding one input allocation per edge.
+  const input: TreeEdgeProjectionScratch = {
+    parentId: props.tree.rootNodeId,
+    childId: props.tree.rootNodeId,
+    startX: 0,
+    startY: 0,
+    endX: 0,
+    endY: 0,
+    elbowOffset: CELL / 2,
+    sameTrack: false,
+    orientation,
+  };
+  try {
+    layout.value.positions.forEach((pos, nodeId) => {
+      const node = props.tree.nodes[nodeId];
+      if (!node) return;
+      const startX = PAD + (horizontal ? pos.gy : pos.gx) * CELL;
+      const startY = PAD + (horizontal ? pos.gx : pos.gy) * CELL;
+
+      for (const childId of node.children) {
+        const childPos = layout.value.positions.get(childId);
+        if (!childPos) continue;
+
+        const endX = PAD + (horizontal ? childPos.gy : childPos.gx) * CELL;
+        const endY = PAD + (horizontal ? childPos.gx : childPos.gy) * CELL;
+        input.parentId = nodeId;
+        input.childId = childId;
+        input.startX = startX;
+        input.startY = startY;
+        input.endX = endX;
+        input.endY = endY;
+        input.elbowOffset = CELL / 2;
+        input.sameTrack = childPos.gx === pos.gx;
+        input.orientation = orientation;
+        result.push(projectionCache.projectEdge(pass, input));
+      }
+    });
+    return projectionCache.finishEdgePass(pass, result);
+  } catch (error) {
+    projectionCache.abortEdgePass(pass);
+    throw error;
+  }
 });
 
 // Dispatch L2b: exposes the tree's own live content demand (see
@@ -596,6 +652,7 @@ defineExpose({ contentDemandPx });
           v-for="item in nodeList"
           :key="item.id"
           v-memo="[item.isGameHead, item.isKnownPosition, item.isReviewStart, item.isSelectedForMint, item.isAnalyzing, item.move?.color, item.move?.type, item.isBranching, item.isExpanded, item.px, item.py]"
+          :data-tree-node-id="exposeTreeMeasurementWitnesses ? item.id : undefined"
         >
           <!-- Known-position marker (card-position-annotations Stage B).
                RADIUS NOTE (review REJECT finding 2,
@@ -698,7 +755,7 @@ defineExpose({ contentDemandPx });
                No `item.move?.type === 'pass'` branch here by design. -->
           <circle :cx="item.px" :cy="item.py" :r="NODE_R" :fill="nodeFill(item)" :stroke="nodeStroke(item)" stroke-width="1" class="node-circle" @click="onNodeClick($event, item.id)" />
 
-          <g v-if="item.isBranching" class="toggle-group" @click.stop="onToggleClick(item.parentIdForToggle as NodeId /* layout item's parent id is a NodeId */)" @mouseenter="e => onToggleEnter(e, item.parentIdForToggle as NodeId /* layout item's parent id is a NodeId */)" @mouseleave="onToggleLeave">
+          <g v-if="item.isBranching" class="toggle-group" :data-tree-parent-id="exposeTreeMeasurementWitnesses ? item.parentIdForToggle : undefined" @click.stop="onToggleClick(item.parentIdForToggle as NodeId /* layout item's parent id is a NodeId */)" @mouseenter="e => onToggleEnter(e, item.parentIdForToggle as NodeId /* layout item's parent id is a NodeId */)" @mouseleave="onToggleLeave">
             <line :x1="item.px" :y1="item.py" :x2="item.ix" :y2="item.iy" class="toggle-leader" stroke-width="1" stroke-dasharray="2,1" />
             <rect :x="item.ix - BOX_SIZE/2" :y="item.iy - BOX_SIZE/2" :width="BOX_SIZE" :height="BOX_SIZE" class="toggle-box" stroke-width="1" rx="1" />
             <line :x1="item.ix - 2.5" :y1="item.iy" :x2="item.ix + 2.5" :y2="item.iy" class="toggle-mark" stroke-width="1" />

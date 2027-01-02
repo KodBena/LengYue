@@ -40,6 +40,7 @@ import { addBoard, mutateBoard, resetWorkspace, store } from '../../src/store';
 import { i18n } from '../../src/i18n';
 import type { BoardState } from '../../src/types';
 import TreeWidget from '../../src/components/tree/TreeWidget.vue';
+import { rootedGameTreeOf } from '../helpers/rooted-game-tree';
 import { installRenderEnvStubs, removeRenderEnvStubs } from './render-count/jsdom-stubs';
 
 function loadBoardIntoStore(source: string): BoardState {
@@ -78,7 +79,7 @@ describe('TreeWidget.vue — contentDemandPx is tree-structure-derived, not box-
   it('a root-only (single-column) tree reports exactly 60px (+ the scrollbar-gutter buffer) — the review\'s own cited figure for this shape', () => {
     const board = loadBoardIntoStore('(;FF[4]GM[1]SZ[19])'); // root only, no moves
     wrapper = mount(TreeWidget, {
-      props: { nodes: board.nodes, boardId: board.id },
+      props: { tree: rootedGameTreeOf(board), boardId: board.id },
       global: { plugins: [i18n] },
     });
     expect(wrapper.vm.contentDemandPx).toBe(60 + JSDOM_GUTTER_BUFFER_PX);
@@ -86,9 +87,9 @@ describe('TreeWidget.vue — contentDemandPx is tree-structure-derived, not box-
 
   it('is identical across two independently-mounted instances of the SAME tree shape — no dependency on whatever (jsdom-inert) box each happens to sit in', () => {
     const boardA = loadBoardIntoStore('(;FF[4]GM[1]SZ[19])');
-    const wrapperA = mount(TreeWidget, { props: { nodes: boardA.nodes, boardId: boardA.id }, global: { plugins: [i18n] } });
+    const wrapperA = mount(TreeWidget, { props: { tree: rootedGameTreeOf(boardA), boardId: boardA.id }, global: { plugins: [i18n] } });
     const boardB = loadBoardIntoStore('(;FF[4]GM[1]SZ[19])');
-    const wrapperB = mount(TreeWidget, { props: { nodes: boardB.nodes, boardId: boardB.id }, global: { plugins: [i18n] } });
+    const wrapperB = mount(TreeWidget, { props: { tree: rootedGameTreeOf(boardB), boardId: boardB.id }, global: { plugins: [i18n] } });
 
     expect(wrapperA.vm.contentDemandPx).toBe(wrapperB.vm.contentDemandPx);
 
@@ -98,7 +99,7 @@ describe('TreeWidget.vue — contentDemandPx is tree-structure-derived, not box-
 
   it('a tree with an ADDITIONAL EXPANDED branch column reports a correspondingly LARGER value — proving the number tracks the tree\'s laid-out shape, not a constant placeholder', async () => {
     const smallBoard = loadBoardIntoStore('(;FF[4]GM[1]SZ[19])');
-    const small = mount(TreeWidget, { props: { nodes: smallBoard.nodes, boardId: smallBoard.id }, global: { plugins: [i18n] } });
+    const small = mount(TreeWidget, { props: { tree: rootedGameTreeOf(smallBoard), boardId: smallBoard.id }, global: { plugins: [i18n] } });
 
     // Default orientation is 'vertical' (svgWidth = cols*CELL + PAD*2) —
     // only the ACTIVE/expanded branch columns are laid out
@@ -109,7 +110,7 @@ describe('TreeWidget.vue — contentDemandPx is tree-structure-derived, not box-
     // `TreeWidget.render-count.test.ts` drives) — before it widens the
     // tree, not merely being present in the SGF.
     const branchingBoard = loadBoardIntoStore('(;FF[4]GM[1]SZ[19];B[pd](;W[dp])(;W[dd]))');
-    const branching = mount(TreeWidget, { props: { nodes: branchingBoard.nodes, boardId: branchingBoard.id }, global: { plugins: [i18n] } });
+    const branching = mount(TreeWidget, { props: { tree: rootedGameTreeOf(branchingBoard), boardId: branchingBoard.id }, global: { plugins: [i18n] } });
     const beforeNav = branching.vm.contentDemandPx;
 
     const pdId = branchingBoard.nodes[branchingBoard.rootNodeId].children[0]!;

@@ -24,6 +24,7 @@ import { reactive, computed, ref } from 'vue';
 import { pauseTracking, resetTracking } from '@vue/reactivity';
 import { deepMerge } from '../lib/utils';
 import { parseReviewSessionMode } from '../types/cards';
+import { createRootedGameTree } from '../types/game';
 
 import type {
   GlobalStore,
@@ -500,6 +501,7 @@ export function setCardTreeManualExpand(boardId: BoardId, keys: readonly CardTre
 }
 
 export function addBoard(boardState: BoardState): void {
+  createRootedGameTree(boardState);
   store.boards.push(boardState);
   store.activeBoardIndex = store.boards.length - 1;
   boardsVersion.value++;
@@ -782,6 +784,7 @@ export function closeBoard(boardId: BoardId): void {
 
 export function updateBoardState(index: number, newState: BoardState): void {
   if (store.boards[index]) {
+    createRootedGameTree(newState);
     store.boards[index] = newState;
     boardsVersion.value++;
     // Conservative: bump the set-version even though most callers
@@ -1052,12 +1055,16 @@ export function dismissSystemMessage(id: string) {
 }
 
 function normalizeBoard(raw: any): BoardState {
-  return {
+  const board: BoardState = {
     ...raw,
     maxVisitsTarget: raw.maxVisitsTarget ?? 1000,
     nodes:           raw.nodes           ?? {},
     games:           normalizeGames(raw.games),
   };
+  // Persisted JSON is an external boundary. Refuse an incoherent root/node
+  // pair before updateFromRemote publishes the normalized board to the store.
+  createRootedGameTree(board);
+  return board;
 }
 
 // Drop legacy `games` entries that don't conform to the current

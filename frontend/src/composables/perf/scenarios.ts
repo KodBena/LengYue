@@ -28,6 +28,9 @@
  *                             bare jank test omits, ending in an indirect cancel
  *                             by proxy disconnect. Built in `jankExtended.ts`;
  *                             builds its own rail and manages its own cleanup.
+ *   - `tree-filter-layout-navigation` — visit every non-mainline leaf and return
+ *                             to its fork in the real TreeWidget, recording
+ *                             cursor-follow scroll and tree phase costs.
  *   - `close-at-scale`      — build ~230 boards (each forwarded to move 50),
  *                             then close every board in the heaviest order
  *                             (front/active board, one per frame) while the
@@ -49,6 +52,7 @@ import { popoverStress, DEFAULT_POPOVER_TARGET } from './stimuli';
 import { DEFAULT_FIXTURE_SGF } from './fixtures';
 import { jankExtendedScenario } from './jankExtended';
 import { closeAtScaleScenario } from './closeAtScale';
+import { treeFilterLayoutNavigationScenario } from './treeFilterLayoutNavigationScenario';
 import type { BoardId } from '../../types';
 import type { PerfScenario, ScenarioContext } from './types';
 
@@ -68,6 +72,8 @@ export interface ScenarioConfig {
   readonly adaptive?: boolean;
   /** Target board count for `close-at-scale`. Default MANY_BOARDS_TARGET (230). */
   readonly boards?: number;
+  /** Emit bounded progress records for headed-browser capture diagnostics. */
+  readonly diagnostic?: boolean;
 }
 
 // magic-literal: default per-turn visit budget. 1000 visits/move is the
@@ -138,6 +144,10 @@ function analysisNavRangeScenario(name: string, subTab: string): ScenarioFactory
 }
 
 const REGISTRY: ReadonlyMap<string, ScenarioFactory> = new Map<string, ScenarioFactory>([
+  [
+    'tree-filter-layout-navigation',
+    (cfg) => treeFilterLayoutNavigationScenario(cfg.sgf ?? DEFAULT_FIXTURE_SGF, cfg.diagnostic ?? false),
+  ],
   [
     'nav-only',
     (_cfg) => ({
@@ -236,7 +246,7 @@ const REGISTRY: ReadonlyMap<string, ScenarioFactory> = new Map<string, ScenarioF
 
 /** Names of the registered scenarios, for pickers and diagnostics. */
 export function listScenarios(): string[] {
-  return [...REGISTRY.keys()];
+  return [...REGISTRY.keys(), 'tree-expand-collapse'];
 }
 
 /**
@@ -278,7 +288,14 @@ declare global {
 export function installPerfScenarios(): void {
   if (!import.meta.env.DEV) return;
   window.__perfScenario = {
-    run: (name, cfg) => runScenarioByName(name, cfg),
+    run: async (name, cfg) => {
+      if (name === 'tree-expand-collapse') {
+        const { rootedTreeExpansionScenario } = await import('./rootedTreeExpansionScenario');
+        await runScenario(rootedTreeExpansionScenario());
+        return;
+      }
+      await runScenarioByName(name, cfg);
+    },
     list: () => listScenarios(),
     disconnect: () => analysisService.disconnect(),
   };

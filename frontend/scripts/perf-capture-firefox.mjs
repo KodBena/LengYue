@@ -24,6 +24,7 @@ import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createOwnedBenchmarkBrowserSession } from './perf-browser-session.ts';
+import { createBrowserMetadata, formatBrowserMetadataRecord } from './perf-browser-metadata.ts';
 import {
   assertFirefoxProfileJson,
   createFirefoxProfilerEnvironment,
@@ -140,6 +141,7 @@ try {
     ...(executablePath === undefined ? {} : { executablePath: resolve(executablePath) }),
   });
   browserVersion = browser.version();
+  console.log(formatBrowserMetadataRecord(createBrowserMetadata('firefox', browserVersion)));
 
   benchmarkSession = await createOwnedBenchmarkBrowserSession(browser, {
     workspaceWrites: persist ? 'allowed' : 'blocked',
