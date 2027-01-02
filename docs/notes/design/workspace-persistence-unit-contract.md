@@ -73,7 +73,7 @@ All values are UTF-8 body bytes, not character counts. The backend enforces the 
 | `session-ui` | 1 MiB | Workspace-global UI preferences and navigator expansion; no per-move writer. |
 | `board-ui` | 256 KiB | One board's navigator selection and card-tree expansion state. |
 | `review-plan` | 2 MiB | Holds at most 65,536 CardIds in the queue, plus review mode and plan metadata. At 20 bytes per maximum-width integer plus separators the identifiers consume about 1.25 MiB. |
-| `review-cursor` | 64 KiB | Small mutable cursor/status/attempt state; one write per review move is comfortably below 1 ms. |
+| `review-cursor` | 64 KiB | Small mutable cursor/status/attempt state; persisted failure-detail text is capped at 16 KiB within this envelope. One write per review move is comfortably below 1 ms. |
 | `review-score` | 128 B | One numeric score event per move, keyed by attempt and score ordinal; no growing score array is rewritten. |
 | `review-visit` | 128 B | One record per queue index; the old growing `visitedQueueIndices` array is not rewritten on each transition. |
 | `review-grind-state` | 128 B | One record per CardId, with independent reviewed/pending flags. |
@@ -174,6 +174,7 @@ The assignment rule applies to every persisted leaf path of `buildPersistencePay
 | `session.id`, `session.profileId` | `workspace-manifest` | Session/profile identity references live with the workspace manifest. |
 | Workspace-global `session.ui` fields: `activeTab`, `lytPresence`, `railStyle`, `treeExpanded`, `systemLogExpanded`, `treeControlRegionWidthPx`, `treePanelWidthPx`, `moveFilterThreshold`, `moveFilterExpression`, `analysisLayout`, `showMoveSuggestions`, `showStoneMoveNumbers`, `loadSgfAtLastNode`, `pvAnimation`, `ownershipScope`, `ownershipDeltaThreshold`, `conservativeDelta`, `overlayLayers`, `activeCardSetId`, `cardsContextIds`, `cardsContextGameSourceOrdinals`, `qeuboToolbarView`, `deltaViewMode`, `boardVariations`, `showActiveNextMove`, `showTranspositionRings`, `watchdogColorTransition`, `moveDeltaAnnotation`, `settingsTabsOrientation`, `showGhostStone`, `cardTreeOrientationOverride`, and `forestNav.expanded` | `session-ui` | One bounded workspace-global UI document. |
 | `session.ui.forestNav.selection[BoardId]` and `session.ui.cardTreeNav[BoardId]` | `board-ui` | One per-board UI state record; keyed by BoardId and removed with that board. |
+| `session.ui.cardsContextIds[]` | `session-ui` | Numeric CardIds passed as `context_ids` to the forest query. This is a CardId array, not an opaque preference; declare it in the canonical CardId path table. |
 | `session.ui.cardTreeNav[BoardId].manuallyExpanded[]` | `board-ui` with the CardId codec in §6 | Existing `CardTreeExpandKey` values use string encodings of numeric CardIds; they are not opaque UUIDs. |
 | `session.reviews[BoardId].queue`, `reviewMode` | `review-plan` | Immutable or session-plan data; CardId references are declared in the central path table. |
 | `session.reviews[BoardId].status`, `currentIndex`, `startingNodeId`, `userMovesCount`, `feedback`, `persistence`, `loadFailure`, `grindRound`, `reviewAttemptId`, `visitsOverride` | `review-cursor` | Small active review cursor/status record. `startingNodeId` is a NodeId reference; `loadFailure.cardId` is a CardId reference. |
@@ -190,12 +191,13 @@ The top-level `boards`, `profile` and `session` values are therefore aggregate p
 The contract declares both the reference target and the expected owner:
 
 - **BoardId:** manifest board membership/order; every board descriptor, view, navigation, analysis, engine session, board UI, review plan and review cursor document is keyed by one BoardId. `session.reviews`, `session.ui.cardTreeNav` and `session.ui.forestNav.selection` cannot outlive that board in the published manifest.
+- **Profile/CardSet:** `session.profileId` references `profile.id`; `session.ui.activeCardSetId` references one entry in `profile.cardSets`. A missing active CardSet is a typed `MissingCardSetReference`, not a silent fallback to another set.
 - **NodeId:** descriptor root; current view cursor; tree parent and sibling relationships; fork-selection and branch-head-memory records; engine session start/head; review starting node. All must resolve in the same board's tree generation. A NodeId from another board is not a valid match even if the opaque strings happen to be equal.
-- **CardId:** board source card; review queue; grind reviewed/pending state; load-failure card; and card-tree expansion keys. The existing #715 CardId path authority remains the only traversal authority.
+- **CardId:** board source card; review queue; grind reviewed/pending state; load-failure card; `session.ui.cardsContextIds[]` (the numeric `context_ids` supplied to the forest query); and card-tree expansion keys. The current #715 table omits `cardsContextIds` as well as card-tree expansion keys; add both to the same canonical path authority. `cardsContextGameSourceOrdinals` is a distinct GameSource display-ordinal reference and must not be transformed as a CardId.
 - **Public card/game references:** navigator selection retains its declared CardPublicId / GameSource display-identity meaning; those are not numeric CardIds and must not be fed through the numeric CardId codec.
 - **BranchRangeKey:** its NodeId sequence is retained as the opaque key required by the existing analysis-range contract. A range whose historical branch no longer exists remains an allowed orphan under the prior deliberate no-eviction adjudication; it is not used as a live graph pointer. Do not silently reinterpret or evict it.
 
-Required typed hydrate/restore outcomes include `MissingBoardReference`, `MissingNodeReference`, `CrossBoardNodeReference`, `MissingCardReference`, `MissingProfileReference`, `InvalidForkSelection`, `DanglingBranchMemory` and `StaleNavigatorSelection`. A stale branch-range key is the specifically documented exception above. None of these conditions may be silently rebound to a different object.
+Required typed hydrate/restore outcomes include `MissingBoardReference`, `MissingNodeReference`, `CrossBoardNodeReference`, `MissingCardReference`, `MissingProfileReference`, `MissingCardSetReference`, `InvalidForkSelection`, `DanglingBranchMemory` and `StaleNavigatorSelection`. A stale branch-range key is the specifically documented exception above. None of these conditions may be silently rebound to a different object.
 
 ### 6.2 Card-tree expansion keys (#815)
 
