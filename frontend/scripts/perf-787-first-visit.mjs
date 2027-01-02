@@ -213,8 +213,8 @@ try {
     for (const [name, value] of Object.entries(api)) {
       if (typeof value !== 'function') throw new Error('Candidate lacks required API: ' + name + '.');
     }
-    const previousSvg = document.querySelector('.tree-svg');
-    if (!previousSvg) throw new Error('No active TreeWidget is mounted.');
+    const treeViewport = () => document.querySelector('.tree-svg');
+    if (!treeViewport()) throw new Error('No active TreeWidget is mounted.');
 
     let boardId;
     let registered = false;
@@ -339,13 +339,16 @@ try {
       };
 
       await waitUntil(() => {
-        const svg = document.querySelector('.tree-svg');
-        if (!svg) return false;
-        const witnesses = [...svg.querySelectorAll('[data-tree-node-id]')];
-        if (witnesses.length) return witnesses.some(el => el.getAttribute('data-tree-node-id') === loaded.rootNodeId);
-        return svg !== previousSvg && svg.querySelector('.node-circle') !== null;
-      }, 'the newly-selected board TreeWidget root');
+        const active = storeModule.store.boards[storeModule.store.activeBoardIndex];
+        return active?.id === boardId && treeViewport() !== null;
+      }, 'the temporary board becoming the active TreeWidget owner');
       await settle();
+      await waitUntil(() => {
+        const svg = treeViewport();
+        if (!svg || !svg.querySelector('.node-circle')) return false;
+        const witnesses = [...svg.querySelectorAll('[data-tree-node-id]')];
+        return witnesses.length === 0 || witnesses.some(el => el.getAttribute('data-tree-node-id') === loaded.rootNodeId);
+      }, 'the temporary board root appearing in the TreeWidget');
       const state = getBoard();
       if (!state) throw new Error('Temporary board disappeared after loading.');
       const line = mainline(state);
