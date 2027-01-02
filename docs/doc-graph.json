@@ -1,6 +1,6 @@
 {
-  "node_count": 557,
-  "edge_count": 2669,
+  "node_count": 563,
+  "edge_count": 2673,
   "age_buckets": [
     {
       "name": "fresh",
@@ -42,7 +42,7 @@
       "is_hub": false,
       "first_committed": "2026-04-26",
       "last_committed": "2026-12-25",
-      "age_bucket": "fresh"
+      "age_bucket": "recent"
     },
     {
       "path": "REQUIREMENTS.md",
@@ -50,7 +50,7 @@
       "is_hub": false,
       "first_committed": "2026-12-25",
       "last_committed": "2026-12-25",
-      "age_bucket": "fresh"
+      "age_bucket": "recent"
     },
     {
       "path": "backend/CLAUDE.md",
@@ -66,7 +66,7 @@
       "is_hub": false,
       "first_committed": "2026-04-26",
       "last_committed": "2026-12-25",
-      "age_bucket": "fresh"
+      "age_bucket": "recent"
     },
     {
       "path": "backend/docs/redis-local-resource.md",
@@ -93,6 +93,14 @@
       "age_bucket": "stale"
     },
     {
+      "path": "docs/PERFORMANCE.md",
+      "genre": "doc-root",
+      "is_hub": false,
+      "first_committed": "2026-12-29",
+      "last_committed": "2026-12-29",
+      "age_bucket": "fresh"
+    },
+    {
       "path": "docs/TODO.md",
       "genre": "doc-root",
       "is_hub": true,
@@ -105,8 +113,8 @@
       "genre": "doc-root",
       "is_hub": true,
       "first_committed": "2026-04-26",
-      "last_committed": "2026-12-16",
-      "age_bucket": "stale"
+      "last_committed": "2026-12-29",
+      "age_bucket": "fresh"
     },
     {
       "path": "docs/adr/0000-the-alpha-and-the-omega-type-driven-design.md",
@@ -169,8 +177,8 @@
       "genre": "adr",
       "is_hub": false,
       "first_committed": "2026-04-26",
-      "last_committed": "2026-06-11",
-      "age_bucket": "stale"
+      "last_committed": "2026-12-29",
+      "age_bucket": "fresh"
     },
     {
       "path": "docs/adr/0006-source-file-headers.md",
@@ -233,8 +241,8 @@
       "genre": "adr",
       "is_hub": false,
       "first_committed": "2026-08-10",
-      "last_committed": "2026-08-10",
-      "age_bucket": "stale"
+      "last_committed": "2026-12-29",
+      "age_bucket": "fresh"
     },
     {
       "path": "docs/adr/0013-execution-integrity.md",
@@ -1882,7 +1890,7 @@
       "is_hub": false,
       "first_committed": "2026-12-21",
       "last_committed": "2026-12-23",
-      "age_bucket": "aging"
+      "age_bucket": "stale"
     },
     {
       "path": "docs/card-tag-stats-representative.md",
@@ -2058,7 +2066,7 @@
       "is_hub": false,
       "first_committed": "2026-08-07",
       "last_committed": "2026-12-22",
-      "age_bucket": "aging"
+      "age_bucket": "stale"
     },
     {
       "path": "docs/handoff-current.md",
@@ -4394,7 +4402,7 @@
       "is_hub": false,
       "first_committed": "2026-12-21",
       "last_committed": "2026-12-24",
-      "age_bucket": "fresh"
+      "age_bucket": "aging"
     },
     {
       "path": "docs/worklog/2026-12-21-issue-612-613-tree-expansion-layout-locality.md",
@@ -4442,7 +4450,47 @@
       "is_hub": false,
       "first_committed": "2026-12-25",
       "last_committed": "2026-12-25",
-      "age_bucket": "fresh"
+      "age_bucket": "recent"
+    },
+    {
+      "path": "docs/worklog/2026-12-29-issue-736-node-id-allocator-integration.md",
+      "genre": "worklog",
+      "is_hub": false,
+      "first_committed": "2026-12-29",
+      "last_committed": "2026-12-29",
+      "age_bucket": "recent"
+    },
+    {
+      "path": "docs/worklog/2026-12-29-issue-769-firefox-capture.md",
+      "genre": "worklog",
+      "is_hub": false,
+      "first_committed": "2026-12-29",
+      "last_committed": "2026-12-29",
+      "age_bucket": "recent"
+    },
+    {
+      "path": "docs/worklog/2026-12-29-issue-769-performance-instrumentation-markers.md",
+      "genre": "worklog",
+      "is_hub": false,
+      "first_committed": "2026-12-29",
+      "last_committed": "2026-12-29",
+      "age_bucket": "recent"
+    },
+    {
+      "path": "docs/worklog/2026-12-29-issue-769-sgf-loader-node-benchmark.md",
+      "genre": "worklog",
+      "is_hub": false,
+      "first_committed": "2026-12-29",
+      "last_committed": "2026-12-29",
+      "age_bucket": "recent"
+    },
+    {
+      "path": "docs/worklog/2027-01-02-first-visit-sweep.md",
+      "genre": "worklog",
+      "is_hub": false,
+      "first_committed": null,
+      "last_committed": null,
+      "age_bucket": "uncommitted"
     },
     {
       "path": "frontend/CLAUDE.md",
@@ -4457,16 +4505,16 @@
       "genre": "subproject-frontend",
       "is_hub": false,
       "first_committed": "2026-05-11",
-      "last_committed": "2026-12-21",
-      "age_bucket": "stale"
+      "last_committed": "2026-12-29",
+      "age_bucket": "recent"
     },
     {
       "path": "frontend/IDENTIFIERS.md",
       "genre": "subproject-frontend",
       "is_hub": false,
       "first_committed": "2026-05-31",
-      "last_committed": "2026-12-21",
-      "age_bucket": "stale"
+      "last_committed": "2026-12-29",
+      "age_bucket": "recent"
     },
     {
       "path": "frontend/README.md",
@@ -4844,6 +4892,13 @@
     },
     {
       "from": "docs/adr-synopsis.md",
+      "to": "docs/PERFORMANCE.md",
+      "kind": "path-mention",
+      "site": "`docs/PERFORMANCE.md`",
+      "resolved": "resolved"
+    },
+    {
+      "from": "docs/adr-synopsis.md",
       "to": "docs/archive/notes/perf-investigation-tooling-comparison-2026-05-27.md",
       "kind": "path-mention",
       "site": "`docs/archive/notes/perf-investigation-tooling-comparison-2026-05-27.md`",
@@ -5180,6 +5235,13 @@
     },
     {
       "from": "docs/adr/0005-documentation-discipline.md",
+      "to": "docs/adr/0011-mechanization-discipline.md",
+      "kind": "adr-related",
+      "site": "ADR-0011",
+      "resolved": "resolved"
+    },
+    {
+      "from": "docs/adr/0005-documentation-discipline.md",
       "to": "docs/adr/0006-source-file-headers.md",
       "kind": "adr-related",
       "site": "ADR-0006",
@@ -5197,6 +5259,13 @@
       "to": "docs/pre-merge-checklist.md",
       "kind": "path-mention",
       "site": "`docs/pre-merge-checklist.md`",
+      "resolved": "resolved"
+    },
+    {
+      "from": "docs/adr/0005-documentation-discipline.md",
+      "to": "docs/PERFORMANCE.md",
+      "kind": "path-mention",
+      "site": "`docs/PERFORMANCE.md`",
       "resolved": "resolved"
     },
     {
@@ -22768,6 +22837,13 @@
       "kind": "path-mention",
       "site": "`frontend/tests/CLAUDE.md`",
       "resolved": "dangling"
+    },
+    {
+      "from": "docs/worklog/2026-12-25-sqlite-runtime-policy-727.md",
+      "to": "docs/doc-graph.md",
+      "kind": "path-mention",
+      "site": "`docs/doc-graph.md`",
+      "resolved": "resolved"
     },
     {
       "from": "frontend/CLAUDE.md",

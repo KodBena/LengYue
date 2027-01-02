@@ -41,8 +41,8 @@ explicit root/sub-project file list — not reference rot).
 - **Dangling from EXECUTED playbooks** (reference-only records): **26**.
 - **Dangling from FROZEN documents** (archive + worklogs; expected drift): **307**.
 - **Directory references missing on disk**: **13** from live
-  documents, **9** from frozen/executed
-  (269 directory references scanned in total).
+  documents, **10** from frozen/executed
+  (274 directory references scanned in total).
 - **Ambiguous references** (bare filename matches more than one node — never
   silently resolved, per ADR-0002): **0**.
 
@@ -170,6 +170,7 @@ reference. Resolved directory references are scanned but not listed.
 - `docs/playbooks/monorepo/monorepo-plan.md` → `docs/old-todos/` *(directory-ref)* — directory does not exist on disk.
 - `docs/worklog/2026-06-10-reviewcard-canonical-content.md` → `backend/data/` *(directory-ref)* — directory does not exist on disk.
 - `docs/worklog/2026-06-11-adr-corpus-amendments.md` → `backend/data/` *(directory-ref)* — directory does not exist on disk.
+- `docs/worklog/2026-12-29-issue-769-sgf-loader-node-benchmark.md` → `frontend/public/performance/sgf-load/fixtures/` *(directory-ref)* — directory does not exist on disk.
 
 ## Ambiguous references
 

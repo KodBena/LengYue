@@ -20,9 +20,9 @@ of truth and the picture is a projection of it.
 
 ## At a glance
 
-- **Nodes:** 557 documents.
-- **Edges:** 2669 cross-references
-  (2269 resolved, 400 dangling, 0 ambiguous).
+- **Nodes:** 563 documents.
+- **Edges:** 2673 cross-references
+  (2273 resolved, 400 dangling, 0 ambiguous).
 
 ## Staleness heatmap (buckets)
 
@@ -178,6 +178,7 @@ flowchart LR
   n9 --> n8
   n9 --> n12
   n9 --> n13
+  n9 --> n16
   n9 --> n10
   n10 --> n5
   n10 --> n8
