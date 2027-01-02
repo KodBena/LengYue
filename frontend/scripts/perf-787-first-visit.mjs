@@ -287,14 +287,15 @@ try {
         }
         return continuationMemo.get(start);
       };
-      const cursorBeforeFork = (state, line, depth) => {
-        for (let index = depth + 1; index < line.length; index += 1) {
-          const id = line[index];
-          if (node(state, id).children.length > 1) return id;
+      const mainlineChildAfterFork = (line, depth) => {
+        // navigateVariation searches from currentNodeId's PARENT, so the
+        // cursor must be on the fork's mainline child. Starting deeper could
+        // select a nearer nested fork instead of the fork under test.
+        const id = line[depth + 1];
+        if (id === undefined) {
+          throw new Error('Selected fork has no mainline child.');
         }
-        const leaf = line[line.length - 1];
-        if (leaf === undefined) throw new Error('SGF mainline is empty.');
-        return leaf;
+        return id;
       };
       const select = (state, line) => {
         if (path !== null) {
@@ -311,7 +312,7 @@ try {
           }
           return {
             path: path.join('.'), depth, variationIndex: 1, forkId, targetId,
-            cursorId: cursorBeforeFork(state, line, depth),
+            cursorId: mainlineChildAfterFork(line, depth),
             continuationNodes: continuationLength(state, targetId),
             targetMove: node(state, targetId).move ?? null,
             selection: 'explicit',
@@ -325,7 +326,7 @@ try {
           const candidate = {
             path: [...Array(depth).fill(0), 1].join('.'),
             depth, variationIndex: 1, forkId, targetId,
-            cursorId: cursorBeforeFork(state, line, depth),
+            cursorId: mainlineChildAfterFork(line, depth),
             continuationNodes: continuationLength(state, targetId),
             targetMove: node(state, targetId).move ?? null,
             selection: 'longest-mainline-continuation',
