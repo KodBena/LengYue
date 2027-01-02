@@ -81,7 +81,7 @@ All values are UTF-8 body bytes, not character counts. The backend enforces the 
 | `profile-card-set` | 256 KiB | One document per CardSet, so editing one set does not reserialize every set. |
 | `profile-bookmark` | 64 KiB | One document per pinned bookmark. |
 | **Atomic mutation batch** | **4 MiB** | Covers the worst supported cursor-path update, board-view replacement and a tree-change event. At the #806 plain-object rate this is approximately 23.5–28.1 ms, below the 40 ms task budget. |
-| **Snapshot read page** | **16 MiB** | Pages are read under one pinned workspace revision. Larger workspaces use more pages at the same revision; a page boundary must not become a generation boundary. |
+| **Snapshot read page** | **4 MiB** | Matches the atomic-batch ceiling and the 40 ms serialization-task budget. Larger workspaces use more pages at the same pinned revision; a page boundary must not become a generation boundary. |
 
 The worst-case navigation estimate is explicit. A target path of 9,302 nodes can touch at most one fork-selection record and one branch-head-memory record per path node. At 192 bytes each:
 
@@ -102,7 +102,7 @@ Three shapes were compared.
 | Shape | Bytes per move | Bytes per load | Recovery / operational complexity |
 |---|---|---|---|
 | Whole-board replacement | Rewrites the 3.75 MB fixture for a one-position change; about 21 ms even after plain-object serialization, before transfer and backend work. This is the exact amplification to remove. | One 3.75 MB body for the fixture. | Lowest recovery complexity (one atomic row), but it leaves the per-move/large-payload defect intact and has no sibling-unit isolation. Reject. |
-| Base tree + bounded change log + view/navigation state | Ordinary linear move: one tree event (normally far below 256 KiB) plus a 64 KiB view at most. Cursor-only moves do not write the tree base. Branch/navigation writes are bounded by the 4 MiB transaction calculation above. | The fixture's 3.75 MB base is chunked; add at most 1 MiB of structural log and the board's bounded navigation records. Pages are capped at 16 MiB under one revision. Compaction writes an 8 MiB-maximum base in 256 KiB chunks, not on every move. | Highest of the three: ordered/idempotent log replay, generation-staged compaction, tombstones and orphan GC must be correct. Recovery is nevertheless bounded to 128 events / 1 MiB. Recommended. |
+| Base tree + bounded change log + view/navigation state | Ordinary linear move: one tree event (normally far below 256 KiB) plus a 64 KiB view at most. Cursor-only moves do not write the tree base. Branch/navigation writes are bounded by the 4 MiB transaction calculation above. | The fixture's 3.75 MB base is chunked; add at most 1 MiB of structural log and the board's bounded navigation records. Pages are capped at 4 MiB under one revision. Compaction writes an 8 MiB-maximum base in 256 KiB chunks, not on every move. | Highest of the three: ordered/idempotent log replay, generation-staged compaction, tombstones and orphan GC must be correct. Recovery is nevertheless bounded to 128 events / 1 MiB. Recommended. |
 | Per-node documents | One bounded node record for a new node plus the view/navigation records. It avoids resending the corpus and has the cleanest write-size bound. | Approximately the same 3.75 MB node content for the fixture, plus per-row key/envelope/index overhead; one batched query can fetch it, but there are 9,302 records instead of a small number of chunks. Overhead has not been measured. | No log replay or compaction, but 9,302-row creation, restoration and deletion; whole-graph validation is still required. More database/API objects and transaction bookkeeping. Viable alternative, not recommended for the first cut. |
 
 **Recommendation: base tree + bounded structural change log + view/navigation state.**
@@ -319,7 +319,7 @@ The maintainer is asked to ratify or amend these three binding choices before im
 
 1. The 18-kind field ownership table and the base-tree + bounded change-log + view/navigation cut.
 2. The single workspace revision / ETag authority model, transaction semantics and staged compaction publication.
-3. The numeric limits in §2, especially the 4 MiB atomic mutation batch, 8 MiB per-board base, 1 MiB / 128-event log, 9,302-node-path navigation bound and 16 MiB snapshot page.
+3. The numeric limits in §2, especially the 4 MiB atomic mutation batch, 8 MiB per-board base, 1 MiB / 128-event log, 9,302-node-path navigation bound and 4 MiB snapshot page.
 
 After ratification, implement the canonical contract, generators, tests and wire documentation in one #811 PR, with no runtime changes.
 
