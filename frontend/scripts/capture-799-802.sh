@@ -98,7 +98,9 @@ cleanup() {
   fi
   exit "$status"
 }
-trap cleanup EXIT INT TERM
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
 
 log() { printf '\n[%s] %s\n' "$(date +%H:%M:%S)" "$*"; }
 fail() { echo "ERROR: $*" >&2; exit 1; }
@@ -552,9 +554,21 @@ run_capture() {
   [[ "$mode" == "allocation" ]] && args+=(--allocation-profile)
 
   log "RUN $label ($mode; $scenario; source $(git -C "$wt" rev-parse --short HEAD))"
-  if ! (cd "$wt/frontend" && "$NODE_BIN" scripts/.capture-one-shot.mjs "${args[@]}") >"$log_file" 2>&1; then
-    cat "$log_file" >&2
-    fail "capture failed: $label"
+  local -a pipeline_status=()
+  set +e
+  (
+    cd "$wt/frontend" &&
+    exec "$NODE_BIN" scripts/.capture-one-shot.mjs "${args[@]}"
+  ) 2>&1 | tee "$log_file"
+  pipeline_status=("${PIPESTATUS[@]}")
+  set -e
+  local capture_status="${pipeline_status[0]:-1}"
+  local tee_status="${pipeline_status[1]:-1}"
+  if [[ "$capture_status" -ne 0 ]]; then
+    fail "capture failed with exit $capture_status: $label (full log: $log_file)"
+  fi
+  if [[ "$tee_status" -ne 0 ]]; then
+    fail "could not write/stream capture log (tee exit $tee_status): $label"
   fi
 
   local summary
