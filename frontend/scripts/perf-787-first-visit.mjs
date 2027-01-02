@@ -264,6 +264,9 @@ try {
           id = next;
         }
       };
+      const state = getBoard();
+      if (!state) throw new Error('Temporary board disappeared after SGF load.');
+      const line = mainline(state);
       const continuationMemo = new Map();
       const continuationLength = (state, start) => {
         const known = continuationMemo.get(start);
@@ -347,11 +350,14 @@ try {
         const svg = treeViewport();
         if (!svg || !svg.querySelector('.node-circle')) return false;
         const witnesses = [...svg.querySelectorAll('[data-tree-node-id]')];
-        return witnesses.length === 0 || witnesses.some(el => el.getAttribute('data-tree-node-id') === loaded.rootNodeId);
+        if (witnesses.length > 0) {
+          return witnesses.some(el => el.getAttribute('data-tree-node-id') === loaded.rootNodeId);
+        }
+        // Older revisions lack the node-id witness. At a root cursor, the
+        // visible tree is exactly the mainline, so its node count is a
+        // structural readiness witness rather than a stale-SVG identity guess.
+        return svg.querySelectorAll('.node-circle').length === line.length;
       }, 'the temporary board root appearing in the TreeWidget');
-      const state = getBoard();
-      if (!state) throw new Error('Temporary board disappeared after loading.');
-      const line = mainline(state);
       const branch = select(state, line);
       api.mutateBoard(boardId, draft => api.navigateTo(draft, branch.cursorId));
       await settle();
