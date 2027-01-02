@@ -4,8 +4,12 @@
  * License: Public Domain (The Unlicense)
  */
 import { describe, expect, it } from 'vitest';
-import type { GameNode, NodeId } from '../../../src/types';
+import type {
+  TreeEdgeProjectionInput,
+  TreeNodeProjectionInput,
+} from '../../../src/composables/forest/treeWidgetProjectionCache';
 import { TreeWidgetProjectionCache } from '../../../src/composables/forest/treeWidgetProjectionCache';
+import type { NodeId } from '../../../src/types';
 
 function id(value: string): NodeId {
   return value as NodeId;
@@ -18,40 +22,42 @@ const variation = id('variation');
 function projectNode(
   cache: TreeWidgetProjectionCache,
   pass: ReturnType<TreeWidgetProjectionCache['beginNodePass']>,
-  overrides: Partial<{
-    id: NodeId;
-    px: number;
-    py: number;
-    ix: number;
-    iy: number;
-    move: GameNode['move'];
-    isBranching: boolean;
-    isExpanded: boolean;
-    parentIdForToggle: NodeId | '';
-    isGameHead: boolean;
-    isKnownPosition: boolean;
-    isReviewStart: boolean;
-    isSelectedForMint: boolean;
-    isAnalyzing: boolean;
-  }> = {},
+  overrides: Partial<TreeNodeProjectionInput> = {},
 ) {
-  return cache.projectNode(
-    pass,
-    overrides.id ?? main,
-    overrides.px ?? 42,
-    overrides.py ?? 66,
-    overrides.ix ?? 54,
-    overrides.iy ?? 66,
-    overrides.move === undefined ? null : overrides.move,
-    overrides.isBranching ?? false,
-    overrides.isExpanded ?? false,
-    overrides.parentIdForToggle ?? '',
-    overrides.isGameHead ?? false,
-    overrides.isKnownPosition ?? false,
-    overrides.isReviewStart ?? false,
-    overrides.isSelectedForMint ?? false,
-    overrides.isAnalyzing ?? false,
-  );
+  return cache.projectNode(pass, {
+    id: overrides.id ?? main,
+    px: overrides.px ?? 42,
+    py: overrides.py ?? 66,
+    ix: overrides.ix ?? 54,
+    iy: overrides.iy ?? 66,
+    move: overrides.move === undefined ? null : overrides.move,
+    isBranching: overrides.isBranching ?? false,
+    isExpanded: overrides.isExpanded ?? false,
+    parentIdForToggle: overrides.parentIdForToggle ?? '',
+    isGameHead: overrides.isGameHead ?? false,
+    isKnownPosition: overrides.isKnownPosition ?? false,
+    isReviewStart: overrides.isReviewStart ?? false,
+    isSelectedForMint: overrides.isSelectedForMint ?? false,
+    isAnalyzing: overrides.isAnalyzing ?? false,
+  });
+}
+
+function projectEdge(
+  cache: TreeWidgetProjectionCache,
+  pass: ReturnType<TreeWidgetProjectionCache['beginEdgePass']>,
+  overrides: Partial<TreeEdgeProjectionInput> = {},
+) {
+  return cache.projectEdge(pass, {
+    parentId: overrides.parentId ?? root,
+    childId: overrides.childId ?? main,
+    startX: overrides.startX ?? 10,
+    startY: overrides.startY ?? 10,
+    endX: overrides.endX ?? 10,
+    endY: overrides.endY ?? 40,
+    elbowOffset: overrides.elbowOffset ?? 12,
+    sameTrack: overrides.sameTrack ?? true,
+    orientation: overrides.orientation ?? 'vertical',
+  });
 }
 
 describe('TreeWidgetProjectionCache — node records', () => {
@@ -132,11 +138,11 @@ describe('TreeWidgetProjectionCache — edge records', () => {
   it('reuses path records and the entire list for identical geometry', () => {
     const cache = new TreeWidgetProjectionCache();
     const firstPass = cache.beginEdgePass();
-    const first = cache.projectEdge(firstPass, root, main, 10, 10, 10, 40, 12, true, 'vertical');
+    const first = projectEdge(cache, firstPass);
     const firstList = cache.finishEdgePass(firstPass, [first]);
 
     const secondPass = cache.beginEdgePass();
-    const second = cache.projectEdge(secondPass, root, main, 10, 10, 10, 40, 12, true, 'vertical');
+    const second = projectEdge(cache, secondPass);
     const secondList = cache.finishEdgePass(secondPass, [second]);
 
     expect(second).toBe(first);
@@ -144,25 +150,23 @@ describe('TreeWidgetProjectionCache — edge records', () => {
   });
 
   it.each([
-    ['parent identity', id('other-root'), main, 10, 10, 10, 40, 12, true, 'vertical'],
-    ['child identity', root, variation, 10, 10, 10, 40, 12, true, 'vertical'],
-    ['start x', root, main, 11, 10, 10, 40, 12, true, 'vertical'],
-    ['start y', root, main, 10, 11, 10, 40, 12, true, 'vertical'],
-    ['end x', root, main, 10, 10, 11, 40, 12, true, 'vertical'],
-    ['end y', root, main, 10, 10, 10, 42, 12, true, 'vertical'],
-    ['elbow offset', root, main, 10, 10, 10, 40, 13, true, 'vertical'],
-    ['orientation', root, main, 10, 10, 10, 40, 12, true, 'horizontal'],
-    ['track relation', root, main, 10, 10, 10, 40, 12, false, 'vertical'],
-  ] as const)('invalidates when %s changes', (_name, parentId, childId, startX, startY, endX, endY, elbowOffset, sameTrack, orientation) => {
+    ['parent identity', { parentId: id('other-root') }],
+    ['child identity', { childId: variation }],
+    ['start x', { startX: 11 }],
+    ['start y', { startY: 11 }],
+    ['end x', { endX: 11 }],
+    ['end y', { endY: 42 }],
+    ['elbow offset', { elbowOffset: 13 }],
+    ['orientation', { orientation: 'horizontal' as const }],
+    ['track relation', { sameTrack: false }],
+  ] as const)('invalidates when %s changes', (_name, overrides) => {
     const cache = new TreeWidgetProjectionCache();
     const firstPass = cache.beginEdgePass();
-    const first = cache.projectEdge(firstPass, root, main, 10, 10, 10, 40, 12, true, 'vertical');
+    const first = projectEdge(cache, firstPass);
     cache.finishEdgePass(firstPass, [first]);
 
     const secondPass = cache.beginEdgePass();
-    const second = cache.projectEdge(
-      secondPass, parentId, childId, startX, startY, endX, endY, elbowOffset, sameTrack, orientation,
-    );
+    const second = projectEdge(cache, secondPass, overrides);
     cache.finishEdgePass(secondPass, [second]);
 
     expect(second).not.toBe(first);
@@ -171,12 +175,16 @@ describe('TreeWidgetProjectionCache — edge records', () => {
   it('prunes deleted edges and empty parent entries', () => {
     const cache = new TreeWidgetProjectionCache();
     const firstPass = cache.beginEdgePass();
-    const first = cache.projectEdge(firstPass, root, main, 10, 10, 10, 40, 12, true, 'vertical');
-    const removed = cache.projectEdge(firstPass, root, variation, 10, 10, 20, 40, 12, false, 'vertical');
+    const first = projectEdge(cache, firstPass);
+    const removed = projectEdge(cache, firstPass, {
+      childId: variation,
+      endX: 20,
+      sameTrack: false,
+    });
     cache.finishEdgePass(firstPass, [first, removed]);
 
     const nextPass = cache.beginEdgePass();
-    const retained = cache.projectEdge(nextPass, root, main, 10, 10, 10, 40, 12, true, 'vertical');
+    const retained = projectEdge(cache, nextPass);
     cache.finishEdgePass(nextPass, [retained]);
 
     expect(cache.edgeProjectionIdentity(root, variation)).toBeUndefined();
@@ -189,7 +197,7 @@ describe('TreeWidgetProjectionCache — edge records', () => {
     const node = projectNode(cache, nodePass);
     cache.finishNodePass(nodePass, [node]);
     const edgePass = cache.beginEdgePass();
-    const edge = cache.projectEdge(edgePass, root, main, 10, 10, 10, 40, 12, true, 'vertical');
+    const edge = projectEdge(cache, edgePass);
     cache.finishEdgePass(edgePass, [edge]);
 
     cache.clear();

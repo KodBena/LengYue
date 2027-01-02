@@ -22,10 +22,13 @@ import { useThumbnailCache } from '../../composables/cards/useThumbnailCache';
 import { warmSnapshotAccessor } from '../../composables/cards/usePreviewSnapshot';
 import { useNodePositionHashes } from '../../composables/cards/useNodePositionHashes';
 import { getTreeLayoutObserver } from '../../composables/perf/treeLayoutObserverRegistry';
+import type { MutableInput } from '../../lib/mutable-input';
 import {
   TreeWidgetProjectionCache,
   type TreeNodeProjection,
   type TreeEdgeProjection,
+  type TreeNodeProjectionInput,
+  type TreeEdgeProjectionInput,
 } from '../../composables/forest/treeWidgetProjectionCache';
 import { toggleNodeSelection } from '../../composables/cards/mint-selection';
 import { isReviewStartNode } from '../../composables/forest/tree-review-marker';
@@ -464,6 +467,24 @@ const nodeList = computed<readonly TreeNodeProjection[]>(() => {
   const pass = projectionCache.beginNodePass();
   const items: TreeNodeProjection[] = [];
   const horizontal = props.orientation === 'horizontal';
+  // Reuse a single named input record inside this synchronous pass. The
+  // cache snapshots its fields and never retains this borrowed record.
+  const input: MutableInput<TreeNodeProjectionInput> = {
+    id: props.tree.rootNodeId,
+    px: 0,
+    py: 0,
+    ix: 0,
+    iy: 0,
+    move: null,
+    isBranching: false,
+    isExpanded: false,
+    parentIdForToggle: '',
+    isGameHead: false,
+    isKnownPosition: false,
+    isReviewStart: false,
+    isSelectedForMint: false,
+    isAnalyzing: false,
+  };
   try {
     layout.value.positions.forEach((pos, id) => {
       const node = props.tree.nodes[id];
@@ -489,23 +510,21 @@ const nodeList = computed<readonly TreeNodeProjection[]>(() => {
         }
       }
 
-      items.push(projectionCache.projectNode(
-        pass,
-        id,
-        px,
-        py,
-        ix,
-        iy,
-        node.move,
-        hasSiblings,
-        isParentExpanded,
-        parentIdForToggle,
-        !!props.gameHeadIds?.has(id),
-        !!props.knownPositionNodeIds?.has(id),
-        isReviewStartNode(id, props.reviewStartNodeId),
-        !!props.selectedForMintIds?.has(id),
-        props.analyzingNodeId != null && props.analyzingNodeId === id,
-      ));
+      input.id = id;
+      input.px = px;
+      input.py = py;
+      input.ix = ix;
+      input.iy = iy;
+      input.move = node.move;
+      input.isBranching = hasSiblings;
+      input.isExpanded = isParentExpanded;
+      input.parentIdForToggle = parentIdForToggle;
+      input.isGameHead = !!props.gameHeadIds?.has(id);
+      input.isKnownPosition = !!props.knownPositionNodeIds?.has(id);
+      input.isReviewStart = isReviewStartNode(id, props.reviewStartNodeId);
+      input.isSelectedForMint = !!props.selectedForMintIds?.has(id);
+      input.isAnalyzing = props.analyzingNodeId != null && props.analyzingNodeId === id;
+      items.push(projectionCache.projectNode(pass, input));
     });
     return projectionCache.finishNodePass(pass, items);
   } catch (error) {
@@ -519,11 +538,9 @@ const nodeList = computed<readonly TreeNodeProjection[]>(() => {
 // nodes — collapsed variations never appear there) and the board state
 // needed to serialize each node's root->node path. This is a `watch`
 // side effect, not a template read, so it does not add to TreeWidget's
-// render cost (ADR-0010) — it fires once per genuine nodeList change
-// (tree structure / expansion change), not per render, and
-// `useNodePositionHashes` itself dedupes against already-cached and
-// already-pending NodeIds so a nav-only nodeList re-identity (same ids,
-// new array) is a cheap no-op past the first pass.
+// render cost (ADR-0010). It admits newly-visible IDs; retry timing and
+// ownership remain inside `useNodePositionHashes`, so a failed fill
+// does not depend on another computed-list change to recover.
 watch(nodeList, (items) => {
   const board = boardsById.value[props.boardId];
   if (!board || items.length === 0) return;
@@ -539,6 +556,19 @@ const edges = computed<readonly TreeEdgeProjection[]>(() => {
   const result: TreeEdgeProjection[] = [];
   const orientation = props.orientation ?? 'vertical';
   const horizontal = orientation === 'horizontal';
+  // As with node projections, this scratch record is consumed synchronously
+  // and snapshotted by the cache, avoiding one input allocation per edge.
+  const input: MutableInput<TreeEdgeProjectionInput> = {
+    parentId: props.tree.rootNodeId,
+    childId: props.tree.rootNodeId,
+    startX: 0,
+    startY: 0,
+    endX: 0,
+    endY: 0,
+    elbowOffset: CELL / 2,
+    sameTrack: false,
+    orientation,
+  };
   try {
     layout.value.positions.forEach((pos, nodeId) => {
       const node = props.tree.nodes[nodeId];
@@ -552,18 +582,16 @@ const edges = computed<readonly TreeEdgeProjection[]>(() => {
 
         const endX = PAD + (horizontal ? childPos.gy : childPos.gx) * CELL;
         const endY = PAD + (horizontal ? childPos.gx : childPos.gy) * CELL;
-        result.push(projectionCache.projectEdge(
-          pass,
-          nodeId,
-          childId,
-          startX,
-          startY,
-          endX,
-          endY,
-          CELL / 2,
-          childPos.gx === pos.gx,
-          orientation,
-        ));
+        input.parentId = nodeId;
+        input.childId = childId;
+        input.startX = startX;
+        input.startY = startY;
+        input.endX = endX;
+        input.endY = endY;
+        input.elbowOffset = CELL / 2;
+        input.sameTrack = childPos.gx === pos.gx;
+        input.orientation = orientation;
+        result.push(projectionCache.projectEdge(pass, input));
       }
     });
     return projectionCache.finishEdgePass(pass, result);
