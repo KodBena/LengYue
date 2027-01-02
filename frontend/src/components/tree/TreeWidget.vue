@@ -22,6 +22,7 @@ import { useThumbnailCache } from '../../composables/cards/useThumbnailCache';
 import { warmSnapshotAccessor } from '../../composables/cards/usePreviewSnapshot';
 import { useNodePositionHashes } from '../../composables/cards/useNodePositionHashes';
 import { getTreeLayoutObserver } from '../../composables/perf/treeLayoutObserverRegistry';
+import type { MutableInput } from '../../lib/mutable-input';
 import {
   TreeWidgetProjectionCache,
   type TreeNodeProjection,
@@ -461,8 +462,6 @@ watch(currentNodeId, async (newId, _oldId) => {
 }, { immediate: true });
 
 // ── Derived display lists ─────────────────────────────────────────────────────
-
-type MutableInput<T> = { -readonly [Key in keyof T]: T[Key] };
 
 const nodeList = computed<readonly TreeNodeProjection[]>(() => {
   const pass = projectionCache.beginNodePass();

@@ -40,6 +40,10 @@
  * flush resets both the notice throttle and retry delay. The throttle
  * and schedule are per-board — board A does not suppress or delay
  * board B's own fill.
+ * Sticky retry: once a retry is scheduled, later `requestHashFill` calls
+ * may add new IDs to `pending`, but do not accelerate, postpone, or
+ * replace that retry's deadline. This deliberately differs from debounce,
+ * whose deadline follows the latest burst of newly-visible IDs.
  *
  * ── Per-board scoping (review REJECT finding 1 repair) ────────────────────
  * `useNodePositionHashes()` is instantiated ONCE in `TreeWidget.vue`'s
