@@ -189,7 +189,7 @@ The assignment rule applies to every persisted leaf path of `buildPersistencePay
 | profile.qeuboPinnedBookmarks[BookmarkId] | profile-bookmark | One document per bookmark. |
 | session.id, session.profileId | workspace-manifest | Session/profile identity references. |
 | session.ui.activeTab, lytPresence, railStyle, treeExpanded, systemLogExpanded, treeControlRegionWidthPx, treePanelWidthPx, moveFilterThreshold, moveFilterExpression, analysisLayout, showMoveSuggestions, showStoneMoveNumbers, loadSgfAtLastNode, pvAnimation, ownershipScope, ownershipDeltaThreshold, conservativeDelta, overlayLayers, activeCardSetId, cardsContextGameSourceOrdinals, qeuboToolbarView, deltaViewMode, boardVariations, showActiveNextMove, showTranspositionRings, watchdogColorTransition, moveDeltaAnnotation, settingsTabsOrientation, showGhostStone, cardTreeOrientationOverride, and forestNav.expanded | session-ui | Each listed persisted UI leaf has one owner. activeCardSetId is a typed profile/CardSet reference; cardsContextGameSourceOrdinals is a distinct GameSource display-ordinal reference, not a CardId. |
-| session.ui.forestNav.selection[BoardId] and session.ui.cardTreeNav[BoardId] UI state | board-ui | One record per board, removed with its BoardId. |
+| session.ui.forestNav.selection[BoardId] and session.ui.cardTreeNav[BoardId] UI state excluding manuallyExpanded[] | board-ui | One record per board, removed with its BoardId. The expansion keys have their own row and codec below. |
 | session.ui.cardsContextIds[] | session-ui | Numeric CardIds passed as forest-query context_ids; included once in the canonical CardId path authority. |
 | session.ui.cardTreeNav[BoardId].manuallyExpanded[] | board-ui | CardTreeExpandKey codec preserves card-row vs bucket: discriminator while remapping its CardId. |
 | session.reviews[BoardId].queue, reviewMode | review-plan | Queue and plan metadata; CardId references use central path authority. |
@@ -299,7 +299,7 @@ There is one conversion for each user, not an additive compatibility rollout:
 4. From that commit onward, every old-key read/write request for that user receives a typed retired-key result. In particular, already-open legacy tabs cannot write through to the new unit state. No read-only legacy projection and no optional-authority-token phase exist. The unit protocol requires the revision and write ID immediately.
 5. If any conversion step fails, the transaction publishes nothing; the old key remains authoritative and exportable/retryable for that user, and other users' conversion continues. No partial unit set or mixed-generation workspace is exposed.
 
-The analysis-bundle purge is not sufficient by itself to prevent stale clients recreating bundles. #767 requires every analysis-bundle write boundary to decode the new numeric NodeId wire schema and reject legacy string NodeIds with typed validation failure. The bundle route must not use a permissive generic JSON path for NodeId-bearing payloads.
+The analysis-bundle purge is not sufficient by itself to prevent stale clients recreating bundles. #767 requires every PUT /analysis-bundles/{board_id} write to decode the new numeric NodeId wire schema and reject legacy string NodeIds with typed validation failure. The route must not use a permissive generic JSON path for NodeId-bearing payloads, including requests from already-open legacy tabs.
 
 R8 is therefore a per-user hard retirement boundary, not a compatibility phase. A client that has not switched to the new protocol cannot write a converted user's Workspace.
 
