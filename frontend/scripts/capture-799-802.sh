@@ -455,6 +455,9 @@ offline_api_helper = '\n'.join([
 "  });",
 "}",
 ])
+rep("const cpuProfile = argv.includes('--cpu-profile');",
+    offline_api_helper + '\nconst cpuProfile = argv.includes('--cpu-profile');',
+    'inject offline API fixture runtime')
 rep('  const context = benchmarkSession.context;\n  if (!persist) {',
     '  const context = benchmarkSession.context;\n  await installCaptureApiSandbox(context);\n  if (!persist) {',
     'install offline API fixture before navigation')
