@@ -29,15 +29,21 @@
  * pending set (already-requested-this-window nodes).
  *
  * ── Failure honesty (ADR-0002) ────────────────────────────────────────────
- * A failed batch call leaves every requested node's cache entry
- * ABSENT — never a stale or partial write — and surfaces one
- * non-blocking `pushSystemMessage` notice. The notice is deliberately
- * throttled to at most once per failure *episode*: repeated debounce
- * ticks against a still-down backend do not re-notify (a 150ms retry
- * storm would otherwise spam the message log); a later SUCCESSFUL
- * flush resets the throttle, so a fresh failure after a recovery
- * notifies again. The throttle is per-board (see below) — a failure on
- * board A does not suppress board B's own first notice.
+ * A failed batch leaves every unfilled node hash ABSENT — never a
+ * stale or partial write — and surfaces one non-blocking
+ * `pushSystemMessage` notice. Failed and unsent IDs remain owned by
+ * the board's pending set and are retried by this composable with
+ * capped exponential backoff (1s to 30s), independently of any future
+ * `nodeList` recompute. New IDs arriving during backoff join the same
+ * pending set without pulling the retry forward. The notice is
+ * throttled to once per failure episode; a completely successful
+ * flush resets both the notice throttle and retry delay. The throttle
+ * and schedule are per-board — board A does not suppress or delay
+ * board B's own fill.
+ * Sticky retry: once a retry is scheduled, later `requestHashFill` calls
+ * may add new IDs to `pending`, but do not accelerate, postpone, or
+ * replace that retry's deadline. This deliberately differs from debounce,
+ * whose deadline follows the latest burst of newly-visible IDs.
  *
  * ── Per-board scoping (review REJECT finding 1 repair) ────────────────────
  * `useNodePositionHashes()` is instantiated ONCE in `TreeWidget.vue`'s
@@ -53,8 +59,9 @@
  * even called, the whole flush failed — silently dropping highlights
  * for the CURRENTLY-VIEWED board too, not just the stale one.
  *
- * Fix: every piece of per-flush state (`pending`, `timer`,
- * `notifiedThisEpisode`) is now keyed by `BoardId` in `perBoard`, so
+ * Fix: every piece of per-board fill state (pending IDs, schedule,
+ * in-flight ownership, retry delay and failure-notice throttle) is
+ * keyed by `BoardId` in `perBoard`, so
  * two boards requested within the same debounce window each get their
  * own independent timer and flush — a board switch can never merge
  * another board's NodeIds into the active board's batch call, and one
@@ -123,18 +130,13 @@
  * A chunk that succeeds before a later chunk fails keeps its cached
  * results — they are correct, and discarding them on a later chunk's
  * failure would be dishonest in the other direction (silently throwing
- * away known-good data). The failure notice still fires at most once per
- * episode (the existing per-board throttle, unchanged): the first
- * failing chunk in a flush trips it, and the loop then stops issuing
- * further chunks for that flush — a flush that hit a down backend does
- * not try three more chunks against the same down backend. The
- * remaining un-cached ids (the failed chunk's own ids, plus every chunk
- * after it that was never sent) are deliberately NOT re-added to
- * `s.pending` (they would sit there with no live timer); instead the
- * NEXT `requestHashFill` call (the tree's nodeList watch fires on every
- * recompute) naturally re-requests exactly the gap: already-
- * cached ids are filtered by `hasCachedNodeHash`, so a retry never
- * re-covers ground the earlier chunks already won.
+ * away known-good data). The failure notice fires at most once per
+ * episode. On the first failing chunk, the loop stops issuing further
+ * chunks against the same unavailable backend. The failed chunk and
+ * every unsent chunk are returned to the board's pending set; the
+ * retry timer is owned here, not by an incidental `nodeList`
+ * recompute. Cached IDs are filtered before each retry, so the retry
+ * covers only the gap the earlier chunks did not fill.
  */
 
 import { backendService } from '../../services/backend-service';
@@ -144,8 +146,15 @@ import { cacheNodeHash, hasCachedNodeHash } from '../../state/node-position-hash
 import { registerBoardCloseHandler } from '../../store/teardown-registry';
 import type { BoardId, BoardState, NodeId } from '../../types';
 import { i18n } from '../../i18n';
+import {
+  measureTreeLayoutPhaseAsync,
+  type TreeLayoutMeasurementObserver,
+} from '../../engine/tree-layout-observer';
+import { getTreeLayoutObserver } from '../perf/treeLayoutObserverRegistry';
 
 const DEBOUNCE_MS = 150; // ledger assumption row 535
+const INITIAL_RETRY_DELAY_MS = 1_000;
+const MAX_RETRY_DELAY_MS = 30_000;
 
 // Mirrors backend `config.POSITIONS_HASH_BATCH_MAX`
 // (backend/core/config.py:211). See the file header's "Chunked flush"
@@ -153,9 +162,23 @@ const DEBOUNCE_MS = 150; // ledger assumption row 535
 // highlight fill, never data corruption).
 const HASH_BATCH_MAX_ITEMS = 200;
 
+// PERF-INSTRUMENTATION: optional board-scoped measurement of the complete debounced hash-fill flush; production has no registered observer and the operation runs directly without clock reads.
+const treeLayoutObserverLookup = import.meta.env.DEV
+  ? (boardId: BoardId): TreeLayoutMeasurementObserver | undefined => getTreeLayoutObserver(boardId)
+  : undefined;
+
+type ScheduledFlush =
+  | { readonly kind: 'idle' }
+  | {
+      readonly kind: 'debounce' | 'retry';
+      readonly handle: ReturnType<typeof setTimeout>;
+    };
+
 interface PerBoardFillState {
-  pending: Set<NodeId>;
-  timer: ReturnType<typeof setTimeout> | null;
+  readonly pending: Set<NodeId>;
+  scheduled: ScheduledFlush;
+  isFlushing: boolean;
+  retryDelayMs: number;
   notifiedThisEpisode: boolean;
 }
 
@@ -165,8 +188,10 @@ export interface NodePositionHashFillHandle {
    * belong to). Already-cached and already-pending ids are filtered
    * out before scheduling; a no-op call (everything already known)
    * schedules nothing. Safe to call on every `nodeList` recompute —
-   * the debounce + dedup make repeated calls cheap. Scoped internally
-   * by `state.id` — calls for different boards never interfere with
+   * the debounce + dedup make repeated calls cheap. A scheduled retry
+   * is retained across recomputes; this composable owns the retry
+   * lifecycle and backoff. Scoped internally by `state.id` — calls for
+   * different boards never interfere with
    * each other, even from the same composable instance within the
    * same debounce window (see the file header's "Per-board scoping").
    */
@@ -181,10 +206,39 @@ const perBoard = new Map<BoardId, PerBoardFillState>();
 function stateFor(boardId: BoardId): PerBoardFillState {
   let s = perBoard.get(boardId);
   if (!s) {
-    s = { pending: new Set<NodeId>(), timer: null, notifiedThisEpisode: false };
+    s = {
+      pending: new Set<NodeId>(),
+      scheduled: { kind: 'idle' },
+      isFlushing: false,
+      retryDelayMs: INITIAL_RETRY_DELAY_MS,
+      notifiedThisEpisode: false,
+    };
     perBoard.set(boardId, s);
   }
   return s;
+}
+
+function clearScheduledFlush(s: PerBoardFillState): void {
+  if (s.scheduled.kind !== 'idle') {
+    clearTimeout(s.scheduled.handle);
+    s.scheduled = { kind: 'idle' };
+  }
+}
+
+function scheduleFlush(
+  state: BoardState,
+  s: PerBoardFillState,
+  kind: 'debounce' | 'retry',
+  delayMs: number,
+): void {
+  if (perBoard.get(state.id) !== s || s.isFlushing || s.pending.size === 0) return;
+  clearScheduledFlush(s);
+  const handle = setTimeout(() => {
+    if (perBoard.get(state.id) !== s) return;
+    s.scheduled = { kind: 'idle' };
+    void flush(state, s);
+  }, delayMs);
+  s.scheduled = { kind, handle };
 }
 
 function requestHashFill(nodeIds: readonly NodeId[], state: BoardState): void {
@@ -195,10 +249,11 @@ function requestHashFill(nodeIds: readonly NodeId[], state: BoardState): void {
     s.pending.add(id);
     scheduledAny = true;
   }
-  if (!scheduledAny) return;
+  if (!scheduledAny || s.isFlushing || s.scheduled.kind === 'retry') return;
 
-  if (s.timer !== null) clearTimeout(s.timer);
-  s.timer = setTimeout(() => { void flush(state); }, DEBOUNCE_MS);
+  // New work joins an existing retry without resetting its backoff. A
+  // debounce, on the other hand, follows the latest burst of visible IDs.
+  scheduleFlush(state, s, 'debounce', DEBOUNCE_MS);
 }
 
 // Splits `ids` into consecutive chunks of at most `HASH_BATCH_MAX_ITEMS`
@@ -212,86 +267,96 @@ function partitionIntoChunks(ids: readonly NodeId[]): NodeId[][] {
   return chunks;
 }
 
-async function flush(state: BoardState): Promise<void> {
-  const s = stateFor(state.id);
-  s.timer = null;
-  const ids = [...s.pending];
-  s.pending.clear();
-  if (ids.length === 0) return;
+async function flush(state: BoardState, s: PerBoardFillState): Promise<void> {
+  if (perBoard.get(state.id) !== s || s.isFlushing) return;
+  s.isFlushing = true;
 
-  // Chunked flush (ledger row 637 — see file header): the backend caps
-  // a single hash-batch request at HASH_BATCH_MAX_ITEMS. Chunks are
-  // awaited SEQUENTIALLY (never Promise.all — the debounce above already
-  // coalesces a burst into one flush; firing every chunk concurrently
-  // would still hammer the backend for one huge fill). A chunk's results
-  // are cached immediately on landing, so a later chunk's failure never
-  // touches an earlier chunk's already-cached, correct results.
-  const chunks = partitionIntoChunks(ids);
-  for (let chunkIndex = 0; chunkIndex < chunks.length; chunkIndex++) {
-    // Per-chunk board-close guard: a board close can land between any
-    // two chunks (or during one's in-flight fetch), not just once per
-    // flush. Checking before EVERY chunk — not just once up front —
-    // stops issuing further requests for a closed board and discards
-    // whatever chunk was about to run, matching the single-request
-    // guard's discipline (re-review, eviction gap) at chunk granularity.
-    if (!perBoard.has(state.id)) return;
+  let batchIds: NodeId[] = [];
+  let failedIds: NodeId[] = [];
+  let completed = false;
+  let escapedError: { readonly value: unknown } | null = null;
 
-    const chunk = chunks[chunkIndex];
-    try {
-      // Serialization can itself throw (getPath's fail-loud posture on a
-      // NodeId no longer present in `state.nodes`) — inside the try so a
-      // stale-NodeId race is treated as the same failure-honesty case as
-      // a network error, not an unhandled rejection. Per-board scoping
-      // (above) means `state` here is always the SAME board every id in
-      // `ids` was requested against, so this should not throw in
-      // practice — the try/catch is defense-in-depth, not a known gap.
-      const rawContents = chunk.map(id => serializeActivePath(state, id));
-      const hashes = await backendService.hashPositionsBatch(rawContents);
+  try {
+    await measureTreeLayoutPhaseAsync(
+      treeLayoutObserverLookup?.(state.id),
+      'node-position-hash-fill',
+      async () => {
+        batchIds = [...s.pending];
+        s.pending.clear();
+        if (batchIds.length === 0) {
+          completed = true;
+          return;
+        }
 
-      // Board-close guard (re-review, eviction gap): `closeBoard` may
-      // have run WHILE this fetch was in flight — a `clearTimeout` can't
-      // reach a fetch already past its `await`. The board-close handler
-      // below deletes `state.id`'s `perBoard` entry synchronously on
-      // close, so its absence here means the board closed under us;
-      // discard this chunk's result (and stop, via the loop-top check
-      // above) rather than writing a resurrected entry into the
-      // (already purged) `node-position-hashes.ts` cache for a closed
-      // board.
-      if (!perBoard.has(state.id)) return;
+        // Chunks are awaited sequentially. Results from completed chunks
+        // remain cached if a later chunk fails; only the failed chunk and
+        // unsent tail become retry work.
+        const chunks = partitionIntoChunks(batchIds);
+        for (let chunkIndex = 0; chunkIndex < chunks.length; chunkIndex++) {
+          if (perBoard.get(state.id) !== s) return;
 
-      chunk.forEach((id, i) => cacheNodeHash(id, hashes[i]));
-      s.notifiedThisEpisode = false; // recovered — a future failure notifies again
-    } catch {
-      // Same board-close guard as the success path: don't surface a
-      // failure notice for a board the user already closed.
-      if (!perBoard.has(state.id)) return;
+          const chunk = chunks[chunkIndex];
+          try {
+            const rawContents = chunk.map(id => serializeActivePath(state, id));
+            const hashes = await backendService.hashPositionsBatch(rawContents);
+            if (perBoard.get(state.id) !== s) return;
 
-      // Partial-failure semantics (ADR-0002, ledger row 637): every
-      // chunk before this one already landed and stays cached. THIS
-      // chunk's ids, and every chunk after it that was never sent, are
-      // deliberately NOT re-added to `s.pending` here — `s.pending` was
-      // already drained (and its timer cleared) at the top of `flush`,
-      // and re-adding them without also re-arming a timer would leave
-      // them stuck (`requestHashFill`'s own dedup treats "already in
-      // pending" as "already scheduled" and skips re-arming). Instead,
-      // the un-cached ids simply stay un-cached: the NEXT
-      // `requestHashFill` call for these ids — `TreeWidget`'s `watch`
-      // fires on every `nodeList` recompute, so this happens naturally —
-      // sees `hasCachedNodeHash` return false for them, re-adds them to
-      // a fresh `pending`, and arms a fresh timer. That retry request
-      // only re-covers the gap: ids the earlier chunks already cached
-      // are filtered out by that same `hasCachedNodeHash` check.
-      // ADR-0002 failure-honesty: nothing from this chunk (or any
-      // un-sent chunk after it) is cached — ABSENT highlight, never a
-      // partial/stale one. One notice per failure episode, per board;
-      // the loop then stops issuing further chunks for this flush.
-      if (!s.notifiedThisEpisode) {
-        s.notifiedThisEpisode = true;
-        pushSystemMessage('warning', i18n.global.t('cards.knownPositionHashFillFailed'));
+            chunk.forEach((id, i) => cacheNodeHash(id, hashes[i]));
+          } catch {
+            if (perBoard.get(state.id) !== s) return;
+
+            // Preserve the failed chunk and every chunk never dispatched.
+            // Earlier chunks are already cached and are filtered below.
+            failedIds = batchIds.slice(chunkIndex * HASH_BATCH_MAX_ITEMS);
+            if (!s.notifiedThisEpisode) {
+              s.notifiedThisEpisode = true;
+              pushSystemMessage('warning', i18n.global.t('cards.knownPositionHashFillFailed'));
+            }
+            return;
+          }
+        }
+        completed = true;
+      },
+    );
+  } catch (error) {
+    // The operation wrapper is normally transparent, but if its observer
+    // fails before the callback runs (or outside a chunk), retain every
+    // still-uncached ID before propagating the observer failure.
+    escapedError = { value: error };
+    if (perBoard.get(state.id) === s && !completed) {
+      failedIds = [...batchIds, ...s.pending];
+    }
+  } finally {
+    s.isFlushing = false;
+    if (perBoard.get(state.id) === s) {
+      for (const id of failedIds) {
+        if (!hasCachedNodeHash(id)) s.pending.add(id);
       }
-      return;
+
+      const hasRetryWork = failedIds.some(id => !hasCachedNodeHash(id));
+      if (hasRetryWork) {
+        const delayMs = s.retryDelayMs;
+        s.retryDelayMs = Math.min(s.retryDelayMs * 2, MAX_RETRY_DELAY_MS);
+        scheduleFlush(state, s, 'retry', delayMs);
+      } else {
+        if (completed && batchIds.length > 0) {
+          // A complete fill ends the failure episode; partial chunk
+          // success alone does not reset the warning throttle.
+          s.retryDelayMs = INITIAL_RETRY_DELAY_MS;
+          s.notifiedThisEpisode = false;
+        }
+        if (s.pending.size > 0) {
+          scheduleFlush(state, s, 'debounce', DEBOUNCE_MS);
+        } else if (completed) {
+          // Idle boards need no retained module state. A later request
+          // starts a fresh episode with the initial retry delay.
+          perBoard.delete(state.id);
+        }
+      }
     }
   }
+
+  if (escapedError !== null) throw escapedError.value;
 }
 
 export function useNodePositionHashes(): NodePositionHashFillHandle {
@@ -311,7 +376,7 @@ registerBoardCloseHandler({
   label: 'node-position-hash-fill:cancel-pending',
   run: (boardId) => {
     const s = perBoard.get(boardId);
-    if (s?.timer !== null && s?.timer !== undefined) clearTimeout(s.timer);
+    if (s) clearScheduledFlush(s);
     perBoard.delete(boardId);
   },
 });

@@ -163,7 +163,12 @@ export interface NodeDelta {
 export interface GameNode {
   id: NodeId;
   parent: NodeId | null;
-  children: NodeId[];
+  /**
+   * Ordered child edges. The collection is immutable: structural edits replace
+   * the array (copy-on-write), so a captured edge list cannot change underneath
+   * a derived tree-layout key.
+   */
+  children: readonly NodeId[];
   activeChildIndex: number;
   // Per-branch cursor memory (2026-08-06 branch-switch-semantics veto):
   // when this node is itself a fork's child (a branch root), the last
@@ -202,6 +207,97 @@ export interface GameNode {
  * application's mutable state container.
  */
 export type GameNodeMap = Readonly<Record<NodeId, GameNode>>;
+
+/**
+ * The coherent input contract for operations that need both a game graph
+ * and its authoritative root. The private symbol brand prevents callers
+ * from pairing an arbitrary node table with an unrelated root identity.
+ */
+const rootedGameTreeBrand: unique symbol = Symbol('RootedGameTree');
+
+export interface RootedGameTree {
+  readonly [rootedGameTreeBrand]: true;
+  readonly rootNodeId: NodeId;
+  readonly nodes: GameNodeMap;
+}
+
+export type RootedGameTreeContractErrorCode =
+  | 'missing-root'
+  | 'root-id-mismatch'
+  | 'root-has-parent';
+
+/** A rooted graph that fails its boundary invariants is not a layout input. */
+export class RootedGameTreeContractError extends Error {
+  readonly code: RootedGameTreeContractErrorCode;
+
+  constructor(code: RootedGameTreeContractErrorCode, message: string) {
+    super(message);
+    this.name = 'RootedGameTreeContractError';
+    this.code = code;
+  }
+}
+
+/** Keep the missing-root failure contract and diagnostic in one place. */
+export function missingRootContractError(rootNodeId: NodeId): RootedGameTreeContractError {
+  return new RootedGameTreeContractError(
+    'missing-root',
+    `Rooted game tree root ${rootNodeId} is absent from its node table.`,
+  );
+}
+
+/**
+ * Validate a candidate root/node relation. This is intentionally private:
+ * callers must either present the owning BoardState or derive from a value
+ * whose root identity has already been validated.
+ */
+function makeRootedGameTree(
+  rootNodeId: NodeId,
+  nodes: GameNodeMap,
+): RootedGameTree {
+  const root = nodes[rootNodeId];
+  if (!root) {
+    throw missingRootContractError(rootNodeId);
+  }
+  if (root.id !== rootNodeId) {
+    throw new RootedGameTreeContractError(
+      'root-id-mismatch',
+      `Rooted game tree entry ${rootNodeId} identifies node ${root.id}.`,
+    );
+  }
+  if (root.parent !== null) {
+    throw new RootedGameTreeContractError(
+      'root-has-parent',
+      `Rooted game tree root ${rootNodeId} has parent ${root.parent}.`,
+    );
+  }
+
+  return Object.freeze({
+    [rootedGameTreeBrand]: true as const,
+    rootNodeId,
+    nodes,
+  });
+}
+
+/**
+ * Construct the initial rooted-game-tree view from its state owner.
+ * The owner supplies root identity and node table as one coherent value.
+ */
+export function createRootedGameTree(board: BoardState): RootedGameTree {
+  return makeRootedGameTree(board.rootNodeId, board.nodes);
+}
+
+/**
+ * Derive a rooted view from an already-validated tree and a transformed node
+ * table. The root identity comes only from the source value, never from a
+ * second caller-supplied argument. Used for visibility projections.
+ */
+export function deriveRootedGameTree(
+  source: RootedGameTree,
+  nodes: GameNodeMap,
+): RootedGameTree {
+  return makeRootedGameTree(source.rootNodeId, nodes);
+}
+
 export interface BoardState {
   id: BoardId;
   rootNodeId: NodeId;

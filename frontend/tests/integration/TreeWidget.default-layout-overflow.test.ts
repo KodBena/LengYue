@@ -62,6 +62,7 @@ import { addBoard, resetWorkspace, store } from '../../src/store';
 import { i18n } from '../../src/i18n';
 import type { BoardState, NodeId } from '../../src/types';
 import TreeWidget from '../../src/components/tree/TreeWidget.vue';
+import { rootedGameTreeOf } from '../helpers/rooted-game-tree';
 import { installRenderEnvStubs, removeRenderEnvStubs } from './render-count/jsdom-stubs';
 
 // Mirrors TreeWidget.vue's own rendering constants (CELL/PAD). Kept
@@ -134,7 +135,7 @@ function mountTreeWidget(board: BoardState): VueWrapper {
     throw new Error('TreeWidget fixture already owns a mounted wrapper');
   }
   mountedWrapper = mount(TreeWidget, {
-    props: { nodes: board.nodes, boardId: board.id },
+    props: { tree: rootedGameTreeOf(board), boardId: board.id },
     global: { plugins: [i18n] },
   });
   return mountedWrapper;

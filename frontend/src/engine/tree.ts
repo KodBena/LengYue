@@ -1,9 +1,13 @@
 /**
  * src/engine/tree.ts
  * Grid-based tree layout logic and tree graph transformations.
+ *
+ * License: Public Domain (The Unlicense)
  */
 
-import type { GameNode, NodeId } from '../types';
+import { missingRootContractError } from '../types/game';
+import type { NodeId, RootedGameTree } from '../types';
+import type { Brand } from '../types/ids';
 
 export interface NodePosition {
   gx: number; 
@@ -19,7 +23,7 @@ export interface NodePosition {
 
 // Branded-type signature discipline (Commit 5a-extension): the positions
 // Map's key type was `string`, which forced the consumer (TreeWidget) into
-// type errors when indexing `props.nodes` (Record<NodeId, GameNode>) with
+// type errors when indexing `props.tree.nodes` (GameNodeMap) with
 // the Map's keys. Tightening the key type to NodeId here propagates honesty
 // to the consumer with no consumer-side change required.
 export interface LayoutResult {
@@ -29,16 +33,62 @@ export interface LayoutResult {
 }
 
 /**
+ * The layout algorithm's complete node input. Game-node metadata (cursor
+ * memory, SGF properties, move and annotations) is deliberately absent.
+ */
+interface LayoutNode {
+  readonly children: readonly NodeId[];
+}
+
+type LayoutNodeMap = Readonly<Record<NodeId, LayoutNode>>;
+
+const rootedLayoutGraphBrand: unique symbol = Symbol('RootedLayoutGraph');
+
+/**
+ * A validated root identity paired with only the structural graph consumed
+ * by filtering and layout. The private brand prevents arbitrary node maps
+ * from entering the layout algorithm.
+ */
+export interface RootedLayoutGraph {
+  readonly [rootedLayoutGraphBrand]: true;
+  readonly rootNodeId: NodeId;
+  readonly nodes: LayoutNodeMap;
+}
+
+function makeRootedLayoutGraph(
+  rootNodeId: NodeId,
+  nodes: LayoutNodeMap,
+): RootedLayoutGraph {
+  if (!nodes[rootNodeId]) {
+    throw missingRootContractError(rootNodeId);
+  }
+  return Object.freeze({
+    [rootedLayoutGraphBrand]: true as const,
+    rootNodeId,
+    nodes,
+  });
+}
+
+/**
+ * Give a previously validated game graph its structural layout view without
+ * copying or enumerating node records. The narrower type makes unrelated
+ * metadata unavailable to the derived computation.
+ */
+export function rootedLayoutGraphOf(tree: RootedGameTree): RootedLayoutGraph {
+  return makeRootedLayoutGraph(tree.rootNodeId, tree.nodes);
+}
+
+/**
  * Produces the visible node graph. The first child (index 0) is the
  * always-visible mainline; every later child is an independently visible
  * variation edge keyed by both its parent and child identities.
  */
 export function filterToExpandedSubtree(
-  nodes: Record<NodeId, GameNode>,
+  tree: RootedGameTree,
   isBranchRevealed: (parentId: NodeId, childId: NodeId) => boolean,
-  rootId: NodeId,
-): Record<NodeId, GameNode> {
-  const result: Record<NodeId, GameNode> = {};
+): RootedLayoutGraph {
+  const { nodes, rootNodeId } = tree;
+  const result: Record<NodeId, LayoutNode> = {};
 
   function visit(nodeId: NodeId): void {
     const node = nodes[nodeId];
@@ -66,15 +116,17 @@ export function filterToExpandedSubtree(
     }
 
     const childrenToVisit = visibleChildren ?? children;
+    // Do not spread the reactive GameNode: that would read unrelated
+    // metadata and subscribe this derived effect to cursor-only changes.
     result[nodeId] = visibleChildren === null
       ? node
-      : { ...node, children: visibleChildren };
+      : { children: visibleChildren };
 
     for (const childId of childrenToVisit) visit(childId);
   }
 
-  visit(rootId);
-  return result;
+  visit(rootNodeId);
+  return makeRootedLayoutGraph(rootNodeId, result);
 }
 /**
  * A persistent per-depth occupancy profile. Each level contains the exact
@@ -96,6 +148,85 @@ interface RelativeSubtreeLayout {
   readonly children: readonly RelativeChildLayout[];
   /** Occupied tracks by depth relative to this subtree's root. */
   readonly occupancy: TrackProfile;
+}
+
+const GRID_LAYOUT_POLICY = 'grid-track-profile-v1' as const;
+
+/**
+ * Complete semantic input to one relative-subtree derivation:
+ * - the node identity;
+ * - the immutable ordered direct-edge collection;
+ * - the ordered child relative-layout results and their track offsets.
+ */
+interface RelativeSubtreeLayoutInput {
+  readonly nodeId: NodeId;
+  readonly sourceChildren: readonly NodeId[];
+  readonly childResults: readonly RelativeChildLayout[];
+}
+
+/**
+ * Opaque composite key for a relative layout derivation. Its legs are the
+ * complete typed dependency set declared by RelativeSubtreeLayoutInput plus
+ * the layout policy. Consumers cannot construct one outside the sole mint.
+ */
+type RelativeSubtreeLayoutKey = Brand<
+  RelativeSubtreeLayoutInput & { readonly policy: typeof GRID_LAYOUT_POLICY },
+  'RelativeSubtreeLayoutKey'
+>;
+
+/** Sole mint for the complete relative-layout key. */
+function createRelativeSubtreeLayoutKey(
+  input: RelativeSubtreeLayoutInput,
+): RelativeSubtreeLayoutKey {
+  // The assertion introduces only the phantom brand; every runtime key leg
+  // is supplied here, at the single audited construction site.
+  return { ...input, policy: GRID_LAYOUT_POLICY } as RelativeSubtreeLayoutKey;
+}
+
+interface RelativeSubtreeLayoutCacheEntry {
+  readonly key: RelativeSubtreeLayoutKey;
+  readonly layout: RelativeSubtreeLayout;
+}
+
+/**
+ * Per-owner cache for the grid algorithm. The root identity scopes the cache;
+ * each entry is reusable only when its immutable direct-edge array and every
+ * recursively derived child-layout identity still match.
+ *
+ * The cache is deliberately instance-owned (normally by useTreeLayout), not
+ * process-global. It retains one current relative derivation per visited
+ * NodeId for the owner's rooted-graph lifetime.
+ */
+const gridLayoutReuseEntries = new WeakMap<
+  GridTreeLayoutReuseCache,
+  Map<NodeId, RelativeSubtreeLayoutCacheEntry>
+>();
+
+export class GridTreeLayoutReuseCache {
+  readonly rootNodeId: NodeId;
+
+  constructor(tree: RootedLayoutGraph) {
+    this.rootNodeId = tree.rootNodeId;
+    gridLayoutReuseEntries.set(this, new Map());
+  }
+
+  /**
+   * Opaque identity witness for deterministic reuse tests. The cached layout
+   * object and its mutable implementation details are not exposed.
+   */
+  relativeLayoutIdentity(nodeId: NodeId): object | undefined {
+    return gridLayoutReuseEntries.get(this)?.get(nodeId)?.layout;
+  }
+}
+
+function entriesForGridLayoutReuse(
+  cache: GridTreeLayoutReuseCache,
+): Map<NodeId, RelativeSubtreeLayoutCacheEntry> {
+  const entries = gridLayoutReuseEntries.get(cache);
+  if (!entries) {
+    throw new Error('Grid tree layout reuse cache was not constructed by its owner.');
+  }
+  return entries;
 }
 
 /**
@@ -161,19 +292,135 @@ function mergeProfiles(
   };
 }
 
-function buildRelativeLayout(
-  nodes: Record<NodeId, GameNode>,
+
+function rememberGridRelativeLayout(
+  cacheEntries: Map<NodeId, RelativeSubtreeLayoutCacheEntry> | undefined,
   nodeId: NodeId,
+  sourceChildren: readonly NodeId[],
+  layout: RelativeSubtreeLayout,
+): RelativeSubtreeLayout {
+  if (cacheEntries) {
+    const input: RelativeSubtreeLayoutInput = {
+      nodeId,
+      sourceChildren,
+      childResults: layout.children,
+    };
+    cacheEntries.set(nodeId, {
+      key: createRelativeSubtreeLayoutKey(input),
+      layout,
+    });
+  }
+  return layout;
+}
+
+function buildRelativeLayoutFromChildResults(
+  nodeId: NodeId,
+  sourceChildren: readonly NodeId[],
+  childResults: readonly RelativeSubtreeLayout[],
+  cacheEntries: Map<NodeId, RelativeSubtreeLayoutCacheEntry>,
+): RelativeSubtreeLayout {
+  if (childResults.length === 0) {
+    return rememberGridRelativeLayout(cacheEntries, nodeId, sourceChildren, {
+      nodeId,
+      children: EMPTY_RELATIVE_CHILDREN,
+      occupancy: SINGLE_NODE_PROFILE,
+    });
+  }
+
+  let childrenOccupancy: TrackProfile | null = null;
+  const children: RelativeChildLayout[] = [];
+
+  for (let index = 0; index < childResults.length; index++) {
+    const childLayout = childResults[index];
+    const trackOffset: number = index === 0
+      ? 0
+      : firstAvailableOffset(childLayout.occupancy, childrenOccupancy);
+    children.push({ layout: childLayout, trackOffset });
+    childrenOccupancy = index === 0 && childrenOccupancy === null
+      ? childLayout.occupancy
+      : mergeProfiles(childrenOccupancy, childLayout.occupancy, trackOffset);
+  }
+
+  return rememberGridRelativeLayout(cacheEntries, nodeId, sourceChildren, {
+    nodeId,
+    children,
+    occupancy: { tracks: SINGLE_TRACK_SET, next: childrenOccupancy },
+  });
+}
+
+
+function buildRelativeLayout(
+  nodes: LayoutNodeMap,
+  nodeId: NodeId,
+  reuseCache?: GridTreeLayoutReuseCache,
 ): RelativeSubtreeLayout | null {
   const node = nodes[nodeId];
   if (!node) return null;
 
+  const cacheEntries = reuseCache
+    ? entriesForGridLayoutReuse(reuseCache)
+    : undefined;
+  const cached = cacheEntries?.get(nodeId);
+  const cachedKey = cached?.key;
+
+  // A cache candidate needs the same policy and edge/result arity. The
+  // ordered edge values and child-layout identities are checked recursively.
+  // This admits equal filtered copies while rejecting a deeper changed node.
+  const canCheckCache =
+    cachedKey !== undefined &&
+    cachedKey.policy === GRID_LAYOUT_POLICY &&
+    cachedKey.nodeId === nodeId &&
+    cachedKey.sourceChildren.length === node.children.length &&
+    cachedKey.childResults.length === node.children.length;
+
+  if (canCheckCache) {
+    // Keep this list unallocated on a hit. It is materialized only after the
+    // first child differs, seeded with the already-verified cached prefix.
+    let changedChildResults: RelativeSubtreeLayout[] | null = null;
+
+    for (let index = 0; index < node.children.length; index++) {
+      const childId = node.children[index];
+      const childLayout = buildRelativeLayout(nodes, childId, reuseCache);
+      if (!childLayout) {
+        throw new Error(
+          'Game tree node ' + nodeId + ' references missing child ' + childId,
+        );
+      }
+
+      if (changedChildResults === null) {
+        if (
+          cachedKey!.sourceChildren[index] === childId &&
+          cachedKey!.childResults[index]?.layout === childLayout
+        ) continue;
+
+        changedChildResults = cachedKey!.childResults
+          .slice(0, index)
+          .map(child => child.layout);
+      }
+
+      changedChildResults.push(childLayout);
+    }
+
+    if (changedChildResults === null) {
+      return cached!.layout;
+    }
+
+    return buildRelativeLayoutFromChildResults(
+      nodeId,
+      node.children,
+      changedChildResults,
+      cacheEntries!,
+    );
+  }
+
+  // Cold nodes and nodes whose direct-edge arity changed retain the original
+  // one-pass construction: no intermediate child-result array is allocated.
   if (node.children.length === 0) {
-    return {
+    return rememberGridRelativeLayout(cacheEntries, nodeId, node.children, {
       nodeId,
       children: EMPTY_RELATIVE_CHILDREN,
       occupancy: SINGLE_NODE_PROFILE,
-    };
+    });
   }
 
   let childrenOccupancy: TrackProfile | null = null;
@@ -181,7 +428,7 @@ function buildRelativeLayout(
 
   for (let index = 0; index < node.children.length; index++) {
     const childId = node.children[index];
-    const childLayout = buildRelativeLayout(nodes, childId);
+    const childLayout = buildRelativeLayout(nodes, childId, reuseCache);
     if (!childLayout) {
       // A child id in the graph is a reference, not an optional suggestion.
       // Silently skipping a missing mainline child would allocate later
@@ -204,13 +451,12 @@ function buildRelativeLayout(
       : mergeProfiles(childrenOccupancy, childLayout.occupancy, trackOffset);
   }
 
-  return {
+  return rememberGridRelativeLayout(cacheEntries, nodeId, node.children, {
     nodeId,
     children,
     occupancy: { tracks: SINGLE_TRACK_SET, next: childrenOccupancy },
-  };
+  });
 }
-
 /**
  * Standard grid layout. Each variation subtree receives the first track
  * offset that is collision-free against its siblings at every shared depth.
@@ -219,11 +465,19 @@ function buildRelativeLayout(
  * branch merely because another subtree has more variation edges.
  */
 export function computeLayout(
-  nodes: Record<NodeId, GameNode>,
-  rootId: NodeId,
+  tree: RootedLayoutGraph,
+  reuseCache?: GridTreeLayoutReuseCache,
 ): LayoutResult {
-  const relative = buildRelativeLayout(nodes, rootId);
-  if (!relative) return { positions: new Map(), cols: 1, rows: 1 };
+  const { nodes, rootNodeId } = tree;
+  if (reuseCache && reuseCache.rootNodeId !== rootNodeId) {
+    throw new Error(
+      `Grid tree layout cache belongs to root ${reuseCache.rootNodeId}, not ${rootNodeId}.`,
+    );
+  }
+  const relative = buildRelativeLayout(nodes, rootNodeId, reuseCache);
+  if (!relative) {
+    throw missingRootContractError(rootNodeId);
+  }
 
   const positions = new Map<NodeId, NodePosition>();
   let highestOccupiedTrack = 0;

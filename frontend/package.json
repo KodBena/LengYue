@@ -13,6 +13,7 @@
     "lint": "eslint .",
     "gen:api": "openapi-typescript ${GENAPI_BASE_URL:-http://127.0.0.1:8764}/openapi.json -o src/types/backend.ts",
     "perf:capture": "node scripts/perf-capture.mjs",
+    "perf:782:compare": "node scripts/perf-782-rooted-tree-comparison.mjs",
     "perf:capture:firefox": "node scripts/perf-capture-firefox.mjs",
     "perf:trace": "node scripts/perf-trace-parse.mjs",
     "perf:heap": "node scripts/perf-heap.mjs",
@@ -28,7 +29,8 @@
     "style-tokens-audit": "node scripts/style-tokens-audit.mjs --check",
     "tauri": "tauri",
     "tauri:dev": "tauri dev",
-    "tauri:build": "tauri build"
+    "tauri:build": "tauri build",
+    "perf:tree-layout": "node scripts/tree-filter-layout-benchmark.mjs"
   },
   "dependencies": {
     "@codemirror/lang-python": "^6.2.1",

@@ -19,6 +19,10 @@ const BOARD_SIZE = 19;
 const MAINLINE_DECISIONS = 300;
 const VARIATION_BRANCHES = 3;
 const VARIATION_LENGTH = 10;
+const HIGH_FANOUT_PREFIX_MOVES = 16;
+const HIGH_FANOUT_MAINLINE_TAIL_MOVES = 8;
+const HIGH_FANOUT_VARIATION_MOVES = 8;
+const HIGH_FANOUT_VARIATION_BRANCHES = 128;
 
 function point(index) {
   const x = index % BOARD_SIZE;
@@ -30,6 +34,59 @@ function point(index) {
 
 function move(color, index) {
   return `;${color}[${point(index)}]`;
+}
+/** Coordinates on an even-spaced 10×10 lattice; each branch is legal in isolation. */
+function spacedPoint(index) {
+  const x = (index % 10) * 2;
+  const y = Math.floor(index / 10) * 2;
+  const column = String.fromCharCode(97 + x);
+  const row = String.fromCharCode(97 + (BOARD_SIZE - 1 - y));
+  return column + row;
+}
+
+function spacedMove(color, index) {
+  return ';' + color + '[' + spacedPoint(index) + ']';
+}
+
+/**
+ * A single fork with many sibling variations. Every sibling deliberately uses
+ * the same legal coordinate sequence: siblings are mutually exclusive paths,
+ * so the fixture isolates fan-out and layout occupancy rather than position
+ * legality or variation-content diversity.
+ */
+function highFanoutVariation(decision) {
+  const firstColor = decision % 2 === 1 ? 'W' : 'B';
+  let result = '';
+  for (let offset = 0; offset < HIGH_FANOUT_VARIATION_MOVES; offset += 1) {
+    const color = offset % 2 === 0
+      ? firstColor
+      : firstColor === 'B' ? 'W' : 'B';
+    result += spacedMove(
+      color,
+      HIGH_FANOUT_PREFIX_MOVES + HIGH_FANOUT_MAINLINE_TAIL_MOVES + offset,
+    );
+  }
+  return '(' + result + ')';
+}
+
+function highFanoutMainline(decision = 1) {
+  const color = decision % 2 === 1 ? 'B' : 'W';
+  let result = spacedMove(color, decision - 1);
+  if (decision < HIGH_FANOUT_PREFIX_MOVES) {
+    return result + '(' + highFanoutMainline(decision + 1) + ')';
+  }
+
+  let mainlineTail = '';
+  for (let offset = 0; offset < HIGH_FANOUT_MAINLINE_TAIL_MOVES; offset += 1) {
+    const tailDecision = decision + offset + 1;
+    const tailColor = tailDecision % 2 === 1 ? 'B' : 'W';
+    mainlineTail += spacedMove(tailColor, HIGH_FANOUT_PREFIX_MOVES + offset);
+  }
+  result += '(' + mainlineTail + ')';
+  for (let branch = 0; branch < HIGH_FANOUT_VARIATION_BRANCHES; branch += 1) {
+    result += highFanoutVariation(decision);
+  }
+  return result;
 }
 
 function variation(decision, branch) {
@@ -68,11 +125,13 @@ for (let decision = 1; decision <= MAINLINE_DECISIONS + 1; decision += 1) {
   controlBody += move(color, decision - 1);
 }
 const mainlineControl = makeRoot(controlBody);
+const highFanout = makeRoot(highFanoutMainline());
 const small = '(;FF[4]GM[1]CA[UTF-8]SZ[9]KM[6.5]RU[Japanese];AB[ee]PL[B];B[aa](;W[bb];B[cc])(;W[bc];B[cb]))';
 
 const fixtures = new Map([
   ['shared/variation-rich.sgf', variationRich],
   ['shared/mainline-control.sgf', mainlineControl],
+  ['shared/high-fanout.sgf', highFanout],
   ['self-test/small.sgf', small],
 ]);
 

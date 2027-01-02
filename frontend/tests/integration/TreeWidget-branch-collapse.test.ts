@@ -18,6 +18,7 @@ import { nodeIdForTest } from '../helpers/node-id';
 import { i18n } from '../../src/i18n';
 import type { BoardId, BoardState, GameNode, NodeId } from '../../src/types';
 import TreeWidget from '../../src/components/tree/TreeWidget.vue';
+import { rootedGameTreeOf } from '../helpers/rooted-game-tree';
 import { useNavigation } from '../../src/composables/useNavigation';
 import { installRenderEnvStubs, removeRenderEnvStubs } from './render-count/jsdom-stubs';
 
@@ -120,7 +121,7 @@ describe('TreeWidget — collapsing a fork containing the active cursor', () => 
     if (!board) throw new Error('Test board was not installed in the workspace.');
 
     wrapper = mount(TreeWidget, {
-      props: { nodes: board.nodes, boardId: board.id },
+      props: { tree: rootedGameTreeOf(board), boardId: board.id },
       global: { plugins: [i18n] },
     });
     await nextTick();

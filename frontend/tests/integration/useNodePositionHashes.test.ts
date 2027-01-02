@@ -46,8 +46,9 @@
  *     split into `ceil(N/200)` sequential `hashPositionsBatch` calls,
  *     each correctly partitioned. A chunk that fails leaves every
  *     EARLIER chunk's results cached (they're correct), fires the
- *     existing once-per-episode notice, and stops the loop; a later
- *     fill naturally retries only the still-uncached gap. A board close
+ *     existing once-per-episode notice, and stops the loop; the
+ *     composable retries only the still-uncached gap with capped
+ *     backoff, without waiting for another TreeWidget recompute. A board close
  *     mid-sequence stops the loop (no further chunks issued) and
  *     discards results the same way the single-request eviction guard
  *     already did.
@@ -82,6 +83,15 @@ const HASH_ROOT = 'a'.repeat(64) as ContentHash;
 // shows up as a test failure rather than a tautology).
 const HASH_BATCH_MAX_ITEMS = 200;
 
+const trackedBoards: BoardState[] = [];
+
+function createTrackedBoard(): BoardState {
+  const board = createInitialBoard();
+  addBoard(board);
+  trackedBoards.push(board);
+  return board;
+}
+
 // Extends `board` with `count` extra nodes, all direct children of the
 // root, so `serializeActivePath`/`getPath` resolves each one (a short
 // root->node path) without needing a deep chain. Returns the full list
@@ -99,7 +109,7 @@ function addSiblingNodes(board: BoardState, count: number): NodeId[] {
       properties: {},
       move: { color: i % 2 === 0 ? 'B' : 'W', type: 'pass', x: 0, y: 0 },
     };
-    root.children.push(id);
+    root.children = [...root.children, id];
     ids.push(id);
   }
   return ids;
@@ -107,18 +117,23 @@ function addSiblingNodes(board: BoardState, count: number): NodeId[] {
 
 beforeEach(() => {
   vi.useFakeTimers();
+  trackedBoards.length = 0;
   resetFakeBackendService();
   purgeAllNodeHashes();
   store.engine.messages.length = 0;
 });
 
 afterEach(() => {
+  // Close every test-owned board so the module-scope retry scheduler
+  // releases both debounce and retry timers through the production path.
+  for (const board of trackedBoards) closeBoard(board.id);
+  trackedBoards.length = 0;
   vi.useRealTimers();
 });
 
 describe('useNodePositionHashes — debounce / coalesce', () => {
   it('several requestHashFill calls within the debounce window produce one batch call', async () => {
-    const board = createInitialBoard();
+    const board = createTrackedBoard();
     fakeBackendService.hashPositionsBatch.mockResolvedValue([HASH_ROOT]);
 
     const { requestHashFill } = useNodePositionHashes();
@@ -131,7 +146,7 @@ describe('useNodePositionHashes — debounce / coalesce', () => {
   });
 
   it('does not request a NodeId whose hash is already cached', async () => {
-    const board = createInitialBoard();
+    const board = createTrackedBoard();
     cacheNodeHash(board.rootNodeId, HASH_ROOT);
 
     const { requestHashFill } = useNodePositionHashes();
@@ -144,7 +159,7 @@ describe('useNodePositionHashes — debounce / coalesce', () => {
 
 describe('useNodePositionHashes — failure honesty (ADR-0002)', () => {
   it('a failed batch call caches nothing and surfaces exactly one notice', async () => {
-    const board = createInitialBoard();
+    const board = createTrackedBoard();
     fakeBackendService.hashPositionsBatch.mockRejectedValue(new Error('network down'));
 
     const { requestHashFill } = useNodePositionHashes();
@@ -156,39 +171,52 @@ describe('useNodePositionHashes — failure honesty (ADR-0002)', () => {
     expect(store.engine.messages[0]?.type).toBe('warning');
   });
 
-  it('does not re-notify across repeated failing windows, but does after a recovery', async () => {
-    const board = createInitialBoard();
+  it('retries a failed batch automatically after backoff without another request', async () => {
+    const board = createTrackedBoard();
+    fakeBackendService.hashPositionsBatch
+      .mockRejectedValueOnce(new Error('transient network failure'))
+      .mockResolvedValueOnce([HASH_ROOT]);
+
+    const { requestHashFill } = useNodePositionHashes();
+    requestHashFill([board.rootNodeId], board);
+    await vi.advanceTimersByTimeAsync(150);
+
+    expect(fakeBackendService.hashPositionsBatch).toHaveBeenCalledTimes(1);
+    expect(getCachedNodeHash(board.rootNodeId)).toBeUndefined();
+    await vi.advanceTimersByTimeAsync(999);
+    expect(fakeBackendService.hashPositionsBatch).toHaveBeenCalledTimes(1);
+
+    await vi.advanceTimersByTimeAsync(1);
+    expect(fakeBackendService.hashPositionsBatch).toHaveBeenCalledTimes(2);
+    expect(getCachedNodeHash(board.rootNodeId)).toBe(HASH_ROOT);
+  });
+
+  it('does not re-notify across automatic retries, and resets after recovery', async () => {
+    const board = createTrackedBoard();
     fakeBackendService.hashPositionsBatch.mockRejectedValue(new Error('still down'));
 
     const { requestHashFill } = useNodePositionHashes();
     requestHashFill([board.rootNodeId], board);
     await vi.advanceTimersByTimeAsync(150);
-    expect(store.engine.messages.length).toBe(1); // first failure notifies
+    expect(store.engine.messages.length).toBe(1);
 
-    // A second, still-uncached node fails in a later window — still
-    // within the same unresolved episode, so no second notice. (Reuses
-    // rootNodeId — the cache write never happened, so it's still a
-    // valid "uncached" request.)
-    requestHashFill([board.rootNodeId], board);
-    await vi.advanceTimersByTimeAsync(150);
-    expect(store.engine.messages.length).toBe(1); // throttled
+    // The second attempt is owned by the composable, not by a new
+    // requestHashFill call. Its delay doubles after each failure.
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(fakeBackendService.hashPositionsBatch).toHaveBeenCalledTimes(2);
+    expect(store.engine.messages.length).toBe(1);
 
-    // Recovery: a successful flush resets the throttle.
+    // A successful retry ends the episode and resets the backoff.
     fakeBackendService.hashPositionsBatch.mockResolvedValueOnce([HASH_ROOT]);
-    purgeAllNodeHashes(); // undo the successful cache write so the next request isn't skipped
-    requestHashFill([board.rootNodeId], board);
-    await vi.advanceTimersByTimeAsync(150);
-    expect(store.engine.messages.length).toBe(1); // unchanged — this window succeeded
+    await vi.advanceTimersByTimeAsync(2_000);
+    expect(fakeBackendService.hashPositionsBatch).toHaveBeenCalledTimes(3);
     expect(getCachedNodeHash(board.rootNodeId)).toBe(HASH_ROOT);
+    expect(store.engine.messages.length).toBe(1);
 
-    // A fresh failure after the recovery notifies again. Show-once dedup at
-    // the sink (system-message-sink's `push`): the notice text is a fixed
-    // i18n string (not the raw Error's own message), so this re-notification
-    // is byte-identical to the still-present prior entry — with nothing else
-    // logged in between, it collapses into that SAME row (count bumped)
-    // rather than adding a second near-duplicate row.
+    // A fresh failure after recovery is a new episode. The sink folds
+    // the identical warning into the existing row and increments count.
     purgeAllNodeHashes();
-    fakeBackendService.hashPositionsBatch.mockRejectedValue(new Error('down again'));
+    fakeBackendService.hashPositionsBatch.mockRejectedValueOnce(new Error('down again'));
     requestHashFill([board.rootNodeId], board);
     await vi.advanceTimersByTimeAsync(150);
     expect(store.engine.messages.length).toBe(1);
@@ -202,8 +230,8 @@ describe('useNodePositionHashes — cross-board isolation (review finding 1)', (
     // objects, both requested through the SAME composable instance (as
     // TreeWidget's long-lived setup() does across a tab switch) within
     // one 150ms debounce window.
-    const boardA = createInitialBoard();
-    const boardB = createInitialBoard();
+    const boardA = createTrackedBoard();
+    const boardB = createTrackedBoard();
     const HASH_A = 'a'.repeat(64) as ContentHash;
     const HASH_B = 'b'.repeat(64) as ContentHash;
     fakeBackendService.hashPositionsBatch.mockImplementation(async (rawContents: string[]) => {
@@ -238,8 +266,8 @@ describe('useNodePositionHashes — cross-board isolation (review finding 1)', (
     // by CALL SHAPE (each call carries exactly one item) rather than by
     // parsing the SGF back out — a merged flush would instead produce
     // one call with two items (or, pre-fix, throw before any call).
-    const boardA = createInitialBoard();
-    const boardB = createInitialBoard();
+    const boardA = createTrackedBoard();
+    const boardB = createTrackedBoard();
     fakeBackendService.hashPositionsBatch.mockImplementation(
       async (rawContents: string[]) => rawContents.map(() => 'a'.repeat(64) as ContentHash),
     );
@@ -265,8 +293,7 @@ describe('useNodePositionHashes — eviction on board close (re-review REJECT, e
     // §3): a board closed WHILE its fill is still inside the 150ms
     // debounce window must not have its orphaned timer later write back
     // into the (already purged) node-position-hashes.ts cache.
-    const board = createInitialBoard();
-    addBoard(board);
+    const board = createTrackedBoard();
     fakeBackendService.hashPositionsBatch.mockResolvedValue([HASH_ROOT]);
 
     const { requestHashFill } = useNodePositionHashes();
@@ -285,13 +312,28 @@ describe('useNodePositionHashes — eviction on board close (re-review REJECT, e
     expect(getCachedNodeHash(board.rootNodeId)).toBeUndefined();
   });
 
+  it('cancels a scheduled retry on board close', async () => {
+    const board = createTrackedBoard();
+    fakeBackendService.hashPositionsBatch.mockRejectedValueOnce(new Error('network down'));
+
+    const { requestHashFill } = useNodePositionHashes();
+    requestHashFill([board.rootNodeId], board);
+    await vi.advanceTimersByTimeAsync(150);
+    expect(fakeBackendService.hashPositionsBatch).toHaveBeenCalledTimes(1);
+
+    closeBoard(board.id);
+    await vi.advanceTimersByTimeAsync(30_000);
+
+    expect(fakeBackendService.hashPositionsBatch).toHaveBeenCalledTimes(1);
+    expect(getCachedNodeHash(board.rootNodeId)).toBeUndefined();
+  });
+
   it('discards an in-flight fetch\'s result for a board that closed while the fetch was outstanding (in-flight variant)', async () => {
     // The disclosed gap's async-landing half: `clearTimeout` alone
     // cannot reach a fetch already past its `await` when the board
     // closes. The `flush` continuation must itself notice the board is
     // gone and discard the result rather than caching it.
-    const board = createInitialBoard();
-    addBoard(board);
+    const board = createTrackedBoard();
     let resolveBatch!: (hashes: ContentHash[]) => void;
     fakeBackendService.hashPositionsBatch.mockImplementation(
       () => new Promise<ContentHash[]>((resolve) => { resolveBatch = resolve; }),
@@ -320,7 +362,7 @@ describe('useNodePositionHashes — chunked flush (ledger row 637)', () => {
     // 250 total ids (root + 249 siblings) -> ceil(250/200) = 2 chunks:
     // 200 + 50. Before this fix, this was ONE request of 250 items,
     // which the real backend would 413 (over config.POSITIONS_HASH_BATCH_MAX).
-    const board = createInitialBoard();
+    const board = createTrackedBoard();
     const ids = addSiblingNodes(board, HASH_BATCH_MAX_ITEMS + 49); // 250 total
     expect(ids.length).toBe(250);
 
@@ -347,8 +389,8 @@ describe('useNodePositionHashes — chunked flush (ledger row 637)', () => {
     }
   });
 
-  it('a mid-sequence chunk failure keeps the earlier chunk\'s results, notifies once, and a later fill retries only the gap', async () => {
-    const board = createInitialBoard();
+  it('a mid-sequence chunk failure keeps earlier results and automatically retries only the gap', async () => {
+    const board = createTrackedBoard();
     const ids = addSiblingNodes(board, HASH_BATCH_MAX_ITEMS + 49); // 250 total: chunks of 200, 50
 
     fakeBackendService.hashPositionsBatch
@@ -370,14 +412,14 @@ describe('useNodePositionHashes — chunked flush (ledger row 637)', () => {
     }
     expect(store.engine.messages.length).toBe(1); // notice fires once for the episode
 
-    // A later fill (TreeWidget's watch re-firing with the same node
-    // list, as it does on every nodeList recompute) must retry ONLY the
-    // uncached gap — the 50 ids from the failed second chunk.
+    // The scheduler retries independently of TreeWidget's watcher.
+    // Wait just short of the backoff, then the final millisecond.
     fakeBackendService.hashPositionsBatch.mockImplementationOnce(
       async (raw: string[]) => raw.map(() => HASH_ROOT),
     );
-    requestHashFill(ids, board);
-    await vi.advanceTimersByTimeAsync(150);
+    await vi.advanceTimersByTimeAsync(999);
+    expect(fakeBackendService.hashPositionsBatch).toHaveBeenCalledTimes(2);
+    await vi.advanceTimersByTimeAsync(1);
 
     expect(fakeBackendService.hashPositionsBatch).toHaveBeenCalledTimes(3);
     const retryCall = fakeBackendService.hashPositionsBatch.mock.calls[2][0] as string[];
@@ -400,8 +442,7 @@ describe('useNodePositionHashes — chunked flush (ledger row 637)', () => {
     // board. What this fix is responsible for: chunk 2's late result
     // must not be written back over the purge, and chunk 3 — the
     // "remaining chunk" — must never be dispatched at all.
-    const board = createInitialBoard();
-    addBoard(board);
+    const board = createTrackedBoard();
     const ids = addSiblingNodes(board, 2 * HASH_BATCH_MAX_ITEMS + 49); // 450 total
 
     fakeBackendService.hashPositionsBatch

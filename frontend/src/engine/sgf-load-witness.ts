@@ -8,10 +8,10 @@
  */
 
 import type { BoardState, GameNode, NodeId } from '../types';
+import { makeEngineNodeCount, makeSgfAstNodeCount, type EngineNodeCount, type SgfAstNodeCount } from './sgf-node-counts';
 
-export interface SgfGraphWitness {
-  readonly firstGameTreeAstNodeCount: number;
-  readonly engineNodeCount: number;
+export interface EngineGraphWitness {
+  readonly engineNodeCount: EngineNodeCount;
   readonly mainLineMoveCount: number;
   readonly mainLineNodeCount: number;
   readonly variationNodeCount: number;
@@ -22,6 +22,11 @@ export interface SgfGraphWitness {
   readonly setupOnlyNodeCount: number;
   readonly otherNodeCount: number;
   readonly structuralChecksum: string;
+}
+
+export interface SgfGraphWitness extends EngineGraphWitness {
+  /** Syntactic node count before loader normalization; not an engine-node count. */
+  readonly firstGameTreeAstNodeCount: SgfAstNodeCount;
 }
 
 function canonicalNodeToken(node: GameNode): string {
@@ -48,12 +53,14 @@ function fnv1a64(value: string): string {
   return hash.toString(16).padStart(16, '0');
 }
 
-export function getSgfGraphWitness(
-  board: BoardState,
-  firstGameTreeAstNodeCount: number,
-): SgfGraphWitness {
+/**
+ * Witness the normalized engine graph without inventing a parser-layer count.
+ * This is the correct boundary for SPA scenarios whose board already exists
+ * and whose SGF AST has intentionally been discarded.
+ */
+export function getEngineGraphWitness(board: BoardState): EngineGraphWitness {
   const root = board.nodes[board.rootNodeId];
-  if (!root) throw new Error('SGF graph witness: BoardState root node is missing.');
+  if (!root) throw new Error('Engine graph witness: BoardState root node is missing.');
 
   const visited = new Set<NodeId>();
   const fanOut: Record<string, number> = {};
@@ -69,12 +76,12 @@ export function getSgfGraphWitness(
 
   while (stack.length > 0) {
     const current = stack.pop();
-    if (!current) throw new Error('SGF graph witness: traversal stack underflow.');
+    if (!current) throw new Error('Engine graph witness: traversal stack underflow.');
     if (visited.has(current.id)) {
-      throw new Error(`SGF graph witness: cycle or shared child at ${current.id}.`);
+      throw new Error(`Engine graph witness: cycle or shared child at ${current.id}.`);
     }
     const node = board.nodes[current.id];
-    if (!node) throw new Error(`SGF graph witness: missing child node ${current.id}.`);
+    if (!node) throw new Error(`Engine graph witness: missing child node ${current.id}.`);
     visited.add(current.id);
     maximumDepth = Math.max(maximumDepth, current.depth);
     const childCount = node.children.length;
@@ -86,15 +93,15 @@ export function getSgfGraphWitness(
     canonicalGraph += canonicalNodeToken(node);
     for (let index = node.children.length - 1; index >= 0; index -= 1) {
       const childId = node.children[index];
-      if (!childId) throw new Error(`SGF graph witness: empty child id at ${current.id}.`);
+      if (!childId) throw new Error(`Engine graph witness: empty child id at ${current.id}.`);
       stack.push({ id: childId, depth: current.depth + 1 });
     }
   }
 
-  const engineNodeCount = Object.keys(board.nodes).length;
+  const engineNodeCount = makeEngineNodeCount(Object.keys(board.nodes).length);
   if (visited.size !== engineNodeCount) {
     throw new Error(
-      `SGF graph witness: reached ${visited.size} of ${engineNodeCount} engine nodes.`,
+      `Engine graph witness: reached ${visited.size} of ${engineNodeCount} engine nodes.`,
     );
   }
 
@@ -113,7 +120,6 @@ export function getSgfGraphWitness(
   );
 
   return {
-    firstGameTreeAstNodeCount,
     engineNodeCount,
     mainLineMoveCount,
     mainLineNodeCount,
@@ -125,5 +131,20 @@ export function getSgfGraphWitness(
     setupOnlyNodeCount,
     otherNodeCount,
     structuralChecksum: fnv1a64(canonicalGraph),
+  };
+}
+
+/**
+ * Add the parser's pre-normalization AST count to an engine graph witness.
+ * The count is a different representation-layer quantity and is validated
+ * independently; callers cannot silently substitute engineNodeCount.
+ */
+export function getSgfGraphWitness(
+  board: BoardState,
+  firstGameTreeAstNodeCount: SgfAstNodeCount,
+): SgfGraphWitness {
+  return {
+    firstGameTreeAstNodeCount: makeSgfAstNodeCount(firstGameTreeAstNodeCount),
+    ...getEngineGraphWitness(board),
   };
 }

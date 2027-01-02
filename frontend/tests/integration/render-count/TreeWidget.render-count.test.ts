@@ -9,7 +9,7 @@
  * TreeWidget: the active-node ring is set imperatively (`activeRingEl`
  * ref + `watch(activeRingPos, …)`), and the template `<circle>` carries
  * no nav-reactive binding. So the render function reads tree *structure*
- * (`props.nodes`, the layout, the expansion set) but NOT the move cursor
+ * (`props.tree.nodes`, the layout, the expansion set) but NOT the move cursor
  * — and a navigation step *within already-visible territory* must
  * therefore re-run the render function ZERO times.
  *
@@ -48,6 +48,7 @@ import { addBoard, mutateBoard, resetWorkspace, store } from '../../../src/store
 import { i18n } from '../../../src/i18n';
 import type { BoardState, NodeId } from '../../../src/types';
 import TreeWidget from '../../../src/components/tree/TreeWidget.vue';
+import { rootedGameTreeOf } from '../../helpers/rooted-game-tree';
 import { mountWithRenderCount, type RenderCountHarness } from './render-count';
 import { installRenderEnvStubs, removeRenderEnvStubs } from './jsdom-stubs';
 
@@ -118,7 +119,7 @@ describe('TreeWidget — render-count regression guard', () => {
     expect(line.length).toBeGreaterThanOrEqual(6); // 10 moves + root
 
     harness = mountWithRenderCount(TreeWidget, {
-      props: { nodes: board.nodes, boardId: board.id },
+      props: { tree: rootedGameTreeOf(board), boardId: board.id },
       global: { plugins: [i18n] },
     });
     await nextTick();
@@ -164,7 +165,7 @@ describe('TreeWidget — render-count regression guard', () => {
     const board = loadBoardIntoStore(TEN_MOVE_SGF);
 
     harness = mountWithRenderCount(TreeWidget, {
-      props: { nodes: board.nodes, boardId: board.id },
+      props: { tree: rootedGameTreeOf(board), boardId: board.id },
       global: { plugins: [i18n] },
     });
     await nextTick();
@@ -177,7 +178,7 @@ describe('TreeWidget — render-count regression guard', () => {
     const longer = loadSgf(
       sgf.parse(TEN_MOVE_SGF.replace(/\)$/, ';B[od];W[oc];B[nc])')),
     );
-    await harness.wrapper.setProps({ nodes: longer.nodes });
+    await harness.wrapper.setProps({ tree: rootedGameTreeOf(longer) });
     await nextTick();
 
     expect(harness.renderCount()).toBeGreaterThanOrEqual(1);
