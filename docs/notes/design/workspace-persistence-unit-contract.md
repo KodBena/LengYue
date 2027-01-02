@@ -14,6 +14,12 @@ This note is the working design reference for #811 and supersedes the four chron
 
 Use one workspace revision as the write-authority token. Keep one workspace schema version and one migration/suppression scope. Every mutation is an atomic batch against the expected workspace revision, with an idempotency key. A frontend writer also carries the existing local `WorkspaceGenerationCapability`; that capability retires local work but does not prove that the server revision is current.
 
+**#767 is the fifth, separately-owned unit of #810.** It remains its own implementation issue and PR; its cross-layer numeric `NodeId` work is not folded into the #811 contract PR, #812 backend PR or #813 frontend PR. This proposal declares the new scalar identity contract. The stored workspace is converted **once**, in the backend cutover that also partitions it into the declared kinds: that one conversion maps legacy string NodeIds to numeric NodeIds and rewrites every workspace reference. It does not first convert the monolithic workspace and then split it in a second migration.
+
+The same backend cutover **purges stored Analysis bundles**. They are not decoded, converted, or assigned an old-to-new NodeId map. This is distinct from `boards[].analysisRanges`, which is workspace-owned branch-range memory and remains in the workspace conversion; its `BranchRangeKey` members must be rewritten through the NodeId map.
+
+Backward compatibility is not a blocker. There is no additive legacy-client period, no optional-authority-token period, and no read-only projection of the old monolithic key. The old key is retired at the single switch-over and writes to it are refused, including writes from already-open legacy tabs.
+
 The closed document-kind vocabulary proposed here is:
 
 1. `workspace-manifest`
@@ -35,7 +41,7 @@ The closed document-kind vocabulary proposed here is:
 17. `profile-card-set`
 18. `profile-bookmark`
 
-The names above are kinds, not independently maintained schemas. Each kind has a closed payload type and key grammar declared in the existing canonical Workspace contract. The JSON contract remains the sole authority; backend models, frontend declarations, CardId transformation paths and budget constants are generated from it.
+The names above are kinds, not independently maintained schemas. Each kind has a closed payload type and key grammar declared in the existing canonical Workspace contract. The JSON contract remains the sole authority; backend models, frontend declarations, NodeId and CardId reference paths/codecs, and budget constants are generated from it. The numeric NodeId scalar declaration and its bounds are part of that same source; #767 consumes the declaration rather than defining a parallel identity policy.
 
 This is a proposal, not a claim that the selected cut or authority model has already been ratified. Stop after presenting it for maintainer sign-off. No runtime, route, SyncService, store, backup implementation or generated-artifact change belongs in #811 before that sign-off.
 
@@ -67,8 +73,8 @@ All values are UTF-8 body bytes, not character counts. The backend enforces the 
 | `board-tree-change` event | 256 KiB | One bounded append/edit/prune event or one segment of a larger node-content operation. A logical mutation still obeys the 4 MiB aggregate batch cap. |
 | `board-tree-change` un-compacted log | 1 MiB **or** 128 events | Compaction is required at whichever bound is reached first. Recovery never replays more than 1 MiB or 128 events. |
 | `board-view` | 64 KiB | Current cursor and Go-position projection are small. At the measured node-equivalent rate this is approximately 0.4 ms. |
-| `board-navigation` record | 192 B | A fork-selection or branch-head-memory record carries at most two NodeIds (each bounded to 64 UTF-8 bytes) plus its discriminator and envelope. |
-| `board-analysis-range` record | 2 MiB | One record per BranchRangeKey. A maximum 9,302-node path with NodeIds bounded to 64 bytes yields at most about 1.2 MB of fork/child pairs plus envelope; the prior decision deliberately leaves the number of visited branch ranges uncapped. |
+| `board-navigation` record | 192 B | A fork-selection or branch-head-memory record carries at most two NodeIds (each at most 16 decimal UTF-8 bytes) plus its discriminator and envelope. |
+| `board-analysis-range` record | 2 MiB | One record per BranchRangeKey. A maximum 9,302-node path has at most 9,301 fork/child pairs; at 16 decimal bytes per NodeId, one colon per pair and one pipe between pairs, the canonical key is bounded at 316,233 UTF-8 bytes before its small record envelope. The 2 MiB ceiling remains a conservative per-record bound; the prior decision deliberately leaves the number of visited branch ranges uncapped. |
 | `engine-play-session` | 512 B | One document per engine game session; configuration plus current head pointer only. |
 | `session-ui` | 1 MiB | Workspace-global UI preferences and navigator expansion; no per-move writer. |
 | `board-ui` | 256 KiB | One board's navigator selection and card-tree expansion state. |
@@ -94,6 +100,25 @@ Add the 64 KiB board view and one 256 KiB tree event:
 which is below the 4 MiB atomic-batch ceiling (4,194,304 bytes). This is a deliberately pessimistic all-forks-on-the-path bound; ordinary linear navigation changes only the view, and typical branched navigation changes substantially fewer records.
 
 The 9,302-node fixture is a supported baseline, not a claim that arbitrary unbounded SGF input is safe. A single tree path longer than 9,302 nodes, a per-board base above 8 MiB, a logical mutation above the batch ceiling, an individual property segment above its declared bound, a queue above 65,536 entries, or any other body over its kind's limit must produce a typed capacity refusal. The UI/backup boundary must surface the exact limit and preserve the prior committed generation. No partial import, truncation or silent fallback is permitted.
+
+### 2.2 Numeric NodeId identity and allocation (#767)
+
+The new-format `NodeId` is a branded **positive JavaScript safe integer**, not a string:
+
+- Domain: integers `1..9_007_199_254_740_991` inclusive (`Number.MAX_SAFE_INTEGER`).
+- Wire and persisted representation: a JSON number that is finite, integral, positive and within that domain. Do not accept decimal strings, fractions, NaN, infinities, zero, negatives or values above the safe-integer ceiling as NodeIds.
+- Backend representation: a signed 64-bit integer column/value with an explicit check against the narrower JavaScript safe-integer domain. Python integers are exact; SQLite and PostgreSQL integer storage both cover the declared range. The JSON/JavaScript limit, not the database's wider integer capacity, is authoritative.
+- TypeScript representation: `Brand<number, 'NodeId'>`, minted only by the allocator boundary or a validating decode boundary. A brand does not establish uniqueness by itself.
+
+**Global uniqueness is proved by a durable database allocator, not by a board-local counter or a random runtime prefix.** One allocator high-water mark is shared by every tenant, board, backend worker and frontend runtime namespace using the application database. The allocator reserves non-overlapping inclusive ranges of 65,536 values in one database transaction. A runtime's sole NodeId allocator owns one current range and increments within it; when exhausted, it must reserve another range before minting further IDs. Database transaction serialization makes concurrent reservations disjoint.
+
+A process restart abandons the unused tail of its range. Those values are never recycled: the next runtime reserves above the durable high-water mark. This establishes uniqueness across boards, runtime namespaces, backend workers and restarts without encoding a probabilistic namespace into each scalar. The range is an allocation capability, not a second NodeId representation. At full-domain exhaustion the allocator returns typed `NodeIdSpaceExhausted`; it never wraps, reuses, truncates or falls back to random IDs. If no range is available (for example, an offline runtime has exhausted its reserved range), creation fails with typed `NodeIdReservationUnavailable`, not a locally fabricated value. Occupancy checks remain mandatory at graph boundaries that accept retained or externally supplied IDs.
+
+The runtime node table and engine-session registry must be keyed by numeric identity without JavaScript object-key coercion: use typed `Map<NodeId, GameNode>` and `Map<NodeId, EnginePlayGameSession>`-equivalent containers, not `Record<NodeId, ...>`. The new tree-base representation is a collection of records with numeric `id` and `parentNodeId` fields; `engine-play-session` carries a numeric `startNodeId` field rather than depending on a JSON object property name. All ordinary NodeId fields and APIs remain numeric end to end.
+
+`BranchRangeKey` remains a distinct composite identity, not a NodeId. Its sole factory accepts numeric NodeIds and emits canonical decimal components in the documented `nodeId:childNodeId|...` grammar. The legacy-workspace converter decodes that grammar strictly, applies the old-to-new NodeId map to each component, and rebuilds the key through the same canonical factory. This is the one intentional string-composed key containing NodeIds; it does not permit strings to flow as scalar NodeIds elsewhere.
+
+#736 remains the generalized uniqueness invariant owner. #767 owns the numeric scalar migration and must preserve or strengthen #736's single allocator, global uniqueness, exhaustion and occupied-key refusal properties.
 
 ## 3. Tree representation
 
@@ -141,16 +166,18 @@ The current in-memory `GameNode` shape has two navigation fields that must not r
 
 A `board-navigation` record is at most 192 bytes. Navigation updates all changed fork-selection and branch-head-memory records in one atomic batch with the `board-view` cursor/position. The maximum supported target path for this batch is 9,302 nodes, as bounded from the largest #806 tree fixture; a path beyond that receives a typed `NavigationPathBudgetExceeded` refusal, not a partial navigation save. The 4 MiB batch calculation in §2 includes the worst-case two records per path node.
 
-**Legacy monolithic-Workspace migration:**
+**One-time monolithic-Workspace conversion (shared with #767):**
 
-1. Read the old BoardState as one validated source snapshot.
-2. For each node, preserve its ordered child relation by assigning each child its old index as sibling ordinal.
-3. For each fork (`children.length > 1`), translate `activeChildIndex` to the selected child NodeId. Refuse an out-of-range index with `InvalidForkSelection`; do not clamp it during migration.
-4. For each branch-head node (its parent has more than one child), translate an existing `lastVisitedDescendant` to one branch-head-memory record. Validate that the target exists and is inside that branch head's subtree. A missing or cross-subtree value produces a typed `DanglingBranchMemory` migration diagnostic and uses the existing safe branch-head fallback only after that diagnostic is surfaced.
-5. Drop `activeChildIndex` from non-forks and `lastVisitedDescendant` from non-branch-head nodes: their values have no reader and are not semantic state.
-6. Write the base, view, navigation records and descriptors into a staging generation. Publish only after all referenced records and the manifest are complete.
+1. Enter the backend's exclusive cutover boundary and read the complete old workspace as one validated source snapshot. No legacy write may race the conversion.
+2. Enumerate node definitions across the entire workspace, not per board. Verify that every legacy NodeId definition is unique in the old workspace and that every reference resolves to exactly one definition. Allocate one fresh numeric NodeId for each old identity using the durable allocator in §2.2; retain this old-string-to-new-number map for the duration of this conversion only. Duplicate definitions or unresolved/ambiguous references produce typed migration failures; they are not guessed or rebound.
+3. Apply that same map to every workspace NodeId field: tree node identity and parent/child relations, root and current cursor, navigation memory, review starting positions, engine-session start/head positions and all other declared references. Convert `games` entries to individual `engine-play-session` records with numeric `startNodeId` payloads; do not retain NodeIds as JSON object property names.
+4. Rewrite each legacy `BranchRangeKey` by strictly decoding its `nodeId:childNodeId|...` components, mapping both IDs in every pair, and rebuilding the canonical numeric key. Malformed keys produce `InvalidLegacyBranchRangeKey`; they are not partially string-replaced or silently dropped. This preserves the existing no-eviction semantics of analysis-range memory.
+5. For each node, preserve its ordered child relation by assigning each child its old index as sibling ordinal. For each fork (`children.length > 1`), translate `activeChildIndex` to the mapped selected child NodeId. Refuse an out-of-range index with `InvalidForkSelection`; do not clamp it during migration.
+6. For each branch-head node (its parent has more than one child), translate an existing `lastVisitedDescendant` to one branch-head-memory record. Validate that the mapped target exists and is inside that branch head's subtree. A missing or cross-subtree value produces typed `DanglingBranchMemory`; it does not silently select a different node.
+7. Drop `activeChildIndex` from non-forks and `lastVisitedDescendant` from non-branch-head nodes: their values have no reader and are not semantic state.
+8. Partition all converted fields into the declared kinds in one staging generation. Validate the complete graph and every cross-unit reference, then publish the manifest and converted workspace generation atomically. The same cutover transaction deletes pre-cutover saved Analysis bundles; it does not decode or remap their NodeIds.
 
-The migration preserves every branch-selection and branch-head cursor fact the current reader consumes. It does not preserve write-amplification artifacts that have no read-side meaning.
+There is no intermediate persisted state containing the old monolithic shape with numeric NodeIds. The single conversion produces the final unit format and numeric identity representation together. The conversion preserves every branch-selection, branch-head cursor and analysis-range fact the current workspace reader consumes; it does not preserve write-amplification artifacts that have no read-side meaning.
 
 ## 5. Closed field ownership
 
@@ -160,14 +187,14 @@ The assignment rule applies to every persisted leaf path of `buildPersistencePay
 |---|---|---|
 | `schemaVersion` | `workspace-manifest` | One workspace schema version for the entire unit set. |
 | `boards[]` membership and order; `boards[].id`; `activeBoardIndex` | `workspace-manifest` | Store the ordered BoardId list and `activeBoardId`; never persist positional board identity. `boards[].id` is the same BoardId as the key-space identity, not a second board payload. |
-| `boards[].rootNodeId`, `clientGameId`, `sourceFileName`, `sourceCardId` | `board-descriptor` | One board descriptor. `rootNodeId` references the tree; `sourceCardId` is a tenant CardId reference. |
-| `boards[].nodes[*].id`, `parent`, `properties`, `move`, `delta` | `board-tree-base` / `board-tree-change` | Base snapshot plus the bounded structural log. |
+| `boards[].rootNodeId`, `clientGameId`, `sourceFileName`, `sourceCardId` | `board-descriptor` | One board descriptor. `rootNodeId` is a numeric NodeId reference to the tree; `sourceCardId` is a tenant CardId reference. |
+| `boards[].nodes[*].id`, `parent`, `properties`, `move`, `delta` | `board-tree-base` / `board-tree-change` | Base snapshot plus the bounded structural log; `id` and non-null `parent` are numeric NodeIds in the new format. |
 | `boards[].nodes[*].children` | `board-tree-base` | Not stored as a growing parent array; represented by each child's parent and sibling ordinal and reconstructed on hydrate. |
 | `boards[].nodes[*].activeChildIndex` | `board-navigation` | Stored as selected child NodeId only for forks. |
 | `boards[].nodes[*].lastVisitedDescendant` | `board-navigation` | Stored only for branch heads as a last-visited NodeId. |
 | `boards[].currentNodeId`, `stones`, `captures`, `koPoint`, `turn`, `maxVisitsTarget` | `board-view` | Current position, Go projection and analysis visit target. |
 | `boards[].analysisRanges[BranchRangeKey]` | `board-analysis-range` | One bounded document per branch key; retain the existing deliberate no-eviction decision. Store the original branch key in the body and use a safe encoded/hash key in the document key. |
-| `boards[].games[startNodeId].config`, `currentHeadNodeId` | `engine-play-session` | One document per engine-play session, keyed by its starting NodeId. The current head is a NodeId reference. |
+| `boards[].games` entries: `startNodeId`, `config`, `currentHeadNodeId` | `engine-play-session` | One document per engine-play session. Both NodeId values are numeric payload fields; runtime storage is a numeric-keyed Map, not a string-keyed JSON object. |
 | `profile.id`, `username`, `settings`, `thumbnailSettings` | `profile-core` | One bounded profile core. |
 | `profile.cardSets[CardSetId]` | `profile-card-set` | One document per CardSet; its id is carried by the key and checked against the body. |
 | `profile.qeuboPinnedBookmarks[BookmarkId]` | `profile-bookmark` | One bounded document per bookmark. |
@@ -192,10 +219,10 @@ The contract declares both the reference target and the expected owner:
 
 - **BoardId:** manifest board membership/order; every board descriptor, view, navigation, analysis, engine session, board UI, review plan and review cursor document is keyed by one BoardId. `session.reviews`, `session.ui.cardTreeNav` and `session.ui.forestNav.selection` cannot outlive that board in the published manifest.
 - **Profile/CardSet:** `session.profileId` references `profile.id`; `session.ui.activeCardSetId` references one entry in `profile.cardSets`. A missing active CardSet is a typed `MissingCardSetReference`, not a silent fallback to another set.
-- **NodeId:** descriptor root; current view cursor; tree parent and sibling relationships; fork-selection and branch-head-memory records; engine session start/head; review starting node. All must resolve in the same board's tree generation. A NodeId from another board is not a valid match even if the opaque strings happen to be equal.
+- **NodeId:** descriptor root; current view cursor; tree record identity/parent; fork-selection and branch-head-memory records; engine-session start/head; and review starting node. Every value is a positive safe-integer scalar under §2.2 and must resolve in the same BoardId's tree generation. The database-wide allocator makes identities unique across boards, runtimes and restarts; board ownership is still checked at every graph/reference boundary. Runtime node/session tables use numeric-keyed Maps, never object-property coercion.
 - **CardId:** board source card; review queue; grind reviewed/pending state; load-failure card; `session.ui.cardsContextIds[]` (the numeric `context_ids` supplied to the forest query); and card-tree expansion keys. The current #715 table omits `cardsContextIds` as well as card-tree expansion keys; add both to the same canonical path authority. `cardsContextGameSourceOrdinals` is a distinct GameSource display-ordinal reference and must not be transformed as a CardId.
 - **Public card/game references:** navigator selection retains its declared CardPublicId / GameSource display-identity meaning; those are not numeric CardIds and must not be fed through the numeric CardId codec.
-- **BranchRangeKey:** its NodeId sequence is retained as the opaque key required by the existing analysis-range contract. A range whose historical branch no longer exists remains an allowed orphan under the prior deliberate no-eviction adjudication; it is not used as a live graph pointer. Do not silently reinterpret or evict it.
+- **BranchRangeKey:** its canonical composite string is built only by the typed factory from numeric NodeIds; the legacy converter uses the strict decoder and old-to-new map in §4. A range whose historical branch no longer exists remains an allowed orphan under the prior deliberate no-eviction adjudication; it is not used as a live graph pointer. Do not silently reinterpret or evict it.
 
 Required typed hydrate/restore outcomes include `MissingBoardReference`, `MissingNodeReference`, `CrossBoardNodeReference`, `MissingCardReference`, `MissingProfileReference`, `MissingCardSetReference`, `InvalidForkSelection`, `DanglingBranchMemory` and `StaleNavigatorSelection`. A stale branch-range key is the specifically documented exception above. None of these conditions may be silently rebound to a different object.
 
@@ -212,10 +239,9 @@ The CardId traversal path is the existing `session!.ui!.cardTreeNav!.*?.manually
 
 Archive behavior:
 
-- Live legacy workspaces keep working with their current numeric-string keys. Export transforms both forms to `<CardPublicId>` and `bucket:<CardPublicId>`.
-- New archives preserve the discriminant and contain stable public UUIDs. Restore remaps only the identifier portion to the target tenant's CardId.
-- An older archive made before this codec may contain the original numeric strings. Those numbers have no stable public identity in that archive and must not be treated as target-tenant IDs or matched by numeric coincidence. Recognize such an entry as `LegacyCardTreeExpansionNotPortable`, report the loss, and drop only that UI expansion hint. Board/game/card content remains intact. If an older archive already contains a UUID-shaped value, preserve and remap it normally.
-- The incorrect UUID claim in `docs/backup-restore.md` is corrected alongside the contract change. #815's restore regression test covers both card rows and bucket headers.
+- New-format export transforms both live key forms to `<CardPublicId>` and `bucket:<CardPublicId>`; restore remaps only the identifier portion to the target tenant's CardId.
+- Conversion of pre-cutover archive formats is not a compatibility requirement. The importer may reject an older Workspace archive with a typed unsupported-format outcome. Where an explicitly supported import path elects to retain the rest of an older archive, it may drop only legacy card-tree expansion hints with a typed warning; it must never treat an old numeric string as a target-tenant CardId or infer identity by numeric coincidence. There is no requirement to preserve UUID-shaped expansion hints from an older format.
+- The incorrect UUID claim in `docs/backup-restore.md` is corrected for the new format. #815's regression test covers both card rows and bucket headers in new-format export/restore.
 
 ## 7. Write authority, consistency and versioning
 
@@ -260,18 +286,18 @@ Physical cleanup is garbage collection, not the logical delete. It may delete on
 
 R9 covers the complete declared kind set, not just the manifest or current active board. Export reads one revision snapshot and writes all units plus archive identities. The same canonical path plan transforms every numeric CardId, including the CardTreeExpandKey codec.
 
-Restore stages the complete unit set, remaps stable public CardIds to target-tenant numeric IDs, validates BoardId/NodeId/CardId references, and publishes one replacement manifest in one transaction. Cards-only restore must preflight the live Workspace references before changing Card identities. A failed stage leaves the prior published workspace intact.
+Restore stages the complete unit set, remaps stable public CardIds to target-tenant numeric IDs, and remaps every archived NodeId to fresh IDs from the target database's allocator. It applies the same source-to-target NodeId map to tree records, navigation, engine sessions, review cursors and BranchRangeKeys before validating BoardId/NodeId/CardId references and publishing one replacement manifest. Source NodeId numbers are database-namespace identities and must never be copied into a different target allocator namespace unchanged. Cards-only restore must preflight the live Workspace references before changing Card identities. A failed stage leaves the prior published workspace intact. Any post-cutover Analysis payload that contains NodeIds must declare its reference paths and use the same map when restored with Workspace; otherwise that combined restore is refused rather than leaving dangling references.
 
-### 8.3 Old-client cutover
+### 8.3 Single switch-over; no legacy-client compatibility
 
-Use the sequencing already required by #810:
+There is one cutover, not an additive rollout:
 
-1. **Before #812:** only the existing single-key client is active.
-2. **Additive backend phase (#812):** add the typed unit routes and atomic batch writer beside the legacy route. Keep legacy GET/PUT behavior working for the current frontend. The authority token may be accepted but is not yet required; it is not enforced during this compatibility phase.
-3. **Frontend transition (#813):** switch the client to the unit batch protocol, the workspace revision and the local generation capability. The compatibility tests prove old single-key workspaces hydrate into the new unit projection.
-4. **Cutover:** only after #813 is deployed does the backend require the authority token and refuse unconditional legacy writes. The legacy key is then a read-only projection of the published unit set; it is never a second write authority.
+1. Quiesce legacy writers and enter the backend's exclusive migration boundary. The cutover must serialize against in-flight writes so no old-key write can land between the conversion snapshot and publication.
+2. In one backend migration operation, convert the old monolithic workspace directly to the final unit set, including the global old-to-new numeric NodeId map from §4, all BranchRangeKey rewrites, validation and manifest publication. In that same operation, purge the pre-cutover saved Analysis bundles. Do not create an intermediate persisted representation.
+3. Activate the unit protocol at that boundary. From its first accepted request, every unit mutation requires the workspace revision and write ID; there is no optional-token phase. The server-side compare-and-swap remains mandatory.
+4. Retire the old `user_workspace_01` key. It is not a read-only projection. Any subsequent legacy-key read/write request receives a typed retired-key outcome; in particular, every legacy PUT is refused and must never mutate the new unit set. This refusal remains in force for already-open old tabs.
 
-A legacy single-key PUT must not silently overwrite the new units after cutover. The compatibility window is ordered deployment, not dual-writer conflict resolution.
+R8 is therefore a hard refusal boundary, not a compatibility rollout. A client that has not switched to the new protocol cannot write the workspace.
 
 ## 9. R1–R11 disposition
 
@@ -284,30 +310,34 @@ A legacy single-key PUT must not silently overwrite the new units after cutover.
 | **R5 — One save-state truth** | Decided: preserve one `workspaceSaveState`. Derive it from per-unit/in-flight results (all saved → synced; any unsaved failure → error; future-version protection → suppressed). Do not add a separately mutable aggregate state. |
 | **R6 — Board close and workspace reset are implicit deletes** | Decided: explicit manifest tombstone/deletion in the same transaction; deferred physical GC uses published-manifest reachability and typed orphan classes. |
 | **R7 — Write authority is single-key** | Decided: one workspace revision/ETag with server-side CAS; write IDs for lost responses; the existing local `WorkspaceGenerationCapability` for client lifetime. Stale writes are refused, not merged. |
-| **R8 — Old clients are harmless by construction** | Decided: additive backend rollout, legacy behavior retained until #813 cutover, then legacy projection read-only and authority mandatory. |
-| **R9 — Backup and restore see one document** | Decided: archive the complete unit set from one snapshot; transform all CardIds through #715's canonical path plan and publish restore atomically. |
+| **R8 — Old clients are harmless by construction** | Decided: one switch-over; no legacy projection or optional-token phase. The retired key returns a typed refusal, including for already-open tabs; the new protocol requires authority immediately. |
+| **R9 — Backup and restore see one document** | Decided: archive the complete unit set from one snapshot; transform CardIds and remap NodeIds through canonical typed paths before atomic publication. Pre-cutover archive conversion is not required. |
 | **R10 — Strict validation is keyed on one key** | Decided: dispatch by the closed kind/key grammar before generic JSON validation. Unknown keys in the reserved `user_workspace_` namespace are refused, never sent through the generic JSON path. |
 | **R11 — The tests pin the current shape** | Decided: re-express save-coverage, key-ownership, model generation, parity, concurrency, migration, backup/restore and atomicity tests for every kind. Do not delete the old nets without replacement witnesses. |
 
 ## 10. Contract and test consequences after ratification
 
-After sign-off, the one implementation PR for #811 will:
+After sign-off, the #811 contract PR will:
 
-1. Extend `backend/resources_data/workspace-document-contract.json` with the closed kind vocabulary, per-kind key grammar, structural field declarations, CardId reference paths/codecs, reference relations, body ceilings, base/log limits and aggregate batch/page budgets.
-2. Extend the existing contract parser and typed traversal compiler. Ordinary CardId and `cardTreeExpandKey` must be variants of one compiled path authority, not independent backup walkers.
-3. Regenerate backend per-kind runtime/archive models and frontend generated constants/types from the canonical declaration.
+1. Extend `backend/resources_data/workspace-document-contract.json` with the closed kind vocabulary, per-kind key grammar, structural field declarations, NodeId scalar domain/allocation contract, NodeId and CardId reference paths/codecs, BranchRangeKey codec, reference relations, body ceilings, base/log limits and aggregate batch/page budgets.
+2. Extend the existing contract parser and typed traversal compiler. NodeId, ordinary CardId and `cardTreeExpandKey` must be variants of one compiled path authority, not independent backup walkers. BranchRangeKey gets one strict decoder/rebuilder at its declared composite-key boundary.
+3. Regenerate the Python models per kind and the frontend constants/types; extend generation-freshness and cross-language parity tests over every kind and the numeric NodeId domain.
 4. Add an exhaustive recursive field-assignment test: every persisted leaf of `buildPersistencePayload()` has exactly one declared owner; missing and duplicate ownership both fail.
-5. Extend generation freshness and cross-language parity tests over every kind, key grammar, body budget and reference path.
+5. Extend generation freshness and parity tests over every kind, key grammar, body budget, scalar domain and reference path.
 6. Re-express the current key-ownership tests so no consumer invents a second `/documents` address or bypasses the typed unit contract.
-7. Add the `/documents` section to `docs/wire-schemas.md`, documenting producer, consumers, kind/key grammars, revision/ETag, atomicity, pagination, budgets, error outcomes and the compatibility phase.
-8. Correct `docs/backup-restore.md` and add the CardTreeExpandKey archive regression coverage required by #815.
+7. Add the `/documents` section to `docs/wire-schemas.md`, documenting producer, consumers, kind/key grammars, numeric NodeId, revision/ETag, atomicity, pagination, budgets and typed refusal outcomes.
+8. Correct `docs/backup-restore.md` for the new archive semantics and add the CardTreeExpandKey archive regression coverage required by #815; do not add a legacy-archive compatibility converter.
 
 The budget witness across cursor step, analysis-query start, review write, session UI flag, tab switch, profile write, board add/close and SGF load is owned by #813's runtime save-coverage suite. #811 declares its source-of-truth ceilings; it does not alter runtime writers or attempt to fabricate those witnesses in a contract-only PR.
+
+#767 remains a distinct fifth unit/PR in #810. It owns the numeric NodeId scalar across frontend runtime, API/wire, backend domain/repository and persisted columns, the durable range allocator, and the typed NodeId/BranchRangeKey conversion logic. #812 owns the one backend cutover operation that invokes that conversion while publishing the new units and purging old Analysis bundles. The two PRs must be coordinated so that this one conversion executes once; #767 must not introduce a preceding persisted-ID-only migration.
 
 ## 11. Explicit non-goals and remaining class obligations
 
 - No backend route, SyncService, store mutator, schema migration implementation or runtime persistence behavior change in #811.
 - No multi-tab merging, collaborative editing or CRDT. A stale workspace writer receives a conflict.
+- No compatibility guarantee for pre-cutover clients or pre-cutover Workspace archive formats. The old single key is refused; older archive expansion hints may be dropped if an explicitly supported path retains the rest of an archive.
+- Pre-cutover saved Analysis bundles are purged by the backend migration; they are not converted. This does not purge workspace `analysisRanges`, whose NodeId-bearing BranchRangeKeys are converted.
 - No change to the prior decision that `analysisRanges` has no eviction policy; only its physical document granularity changes.
 - No claim that chunking closes the read-side #761 cost (`migrate` + `deepMerge` over the current workspace). #761 remains a separately tracked interaction and must not be silently declared solved by this split.
 - No claim that #814's authenticated capture obligation is discharged by #806's sandbox measurements.
@@ -315,12 +345,13 @@ The budget witness across cursor step, analysis-query start, review write, sessi
 
 ## 12. Ratification requested
 
-The maintainer is asked to ratify or amend these three binding choices before implementation:
+The maintainer is asked to ratify or amend these four binding choices before implementation:
 
 1. The 18-kind field ownership table and the base-tree + bounded change-log + view/navigation cut.
-2. The single workspace revision / ETag authority model, transaction semantics and staged compaction publication.
-3. The numeric limits in §2, especially the 4 MiB atomic mutation batch, 8 MiB per-board base, 1 MiB / 128-event log, 9,302-node-path navigation bound and 4 MiB snapshot page.
+2. The numeric NodeId domain, durable database-wide range allocator, no-reuse/exhaustion behavior, numeric-keyed runtime representation and one-time mapping of all workspace NodeId references (#767).
+3. The single workspace revision / ETag authority model, atomic transaction semantics, single switch-over, retired-key refusal and staged compaction publication.
+4. The numeric limits in §2, especially the 4 MiB atomic mutation batch, 8 MiB per-board base, 1 MiB / 128-event log, 9,302-node-path navigation bound and 4 MiB snapshot page.
 
-After ratification, implement the canonical contract, generators, tests and wire documentation in one #811 PR, with no runtime changes.
+After ratification, implement the canonical #811 contract, generators, tests and wire documentation in its own PR, with no runtime changes. #767 remains its own fifth implementation PR; #812 invokes its NodeId conversion as part of the one backend workspace cutover, never as a separate earlier data migration.
 
 Signed by: ChatGPT (GPT-6)
