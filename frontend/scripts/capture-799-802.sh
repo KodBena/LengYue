@@ -551,6 +551,8 @@ PY
 }
 
 patch_capture_driver "$TMP_DIR/capture-one-shot.mjs"
+log "Checking generated one-shot Playwright driver syntax"
+"$NODE_BIN" --check "$TMP_DIR/capture-one-shot.mjs"
 for wt in "$WT_PRE799" "$WT_POST799" "$WT_POST802"; do
   cp "$TMP_DIR/capture-one-shot.mjs" "$wt/frontend/scripts/.capture-one-shot.mjs"
   cp "$TMP_DIR/perf-browser-metadata.ts" "$wt/frontend/scripts/perf-browser-metadata.ts"
