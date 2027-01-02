@@ -230,7 +230,7 @@ Required typed hydrate/restore outcomes include `MissingBoardReference`, `Missin
 
 #815 is the owner of the concrete defect report; #811's contract must make the reference transform possible.
 
-Keep the UI-facing string key for compatibility, but declare its scalar shape in the canonical contract as a typed `cardTreeExpandKey` leaf:
+Keep the UI-facing string key as a distinct presentation/selection value, not as a legacy identity representation; declare its scalar shape in the canonical contract as a typed `cardTreeExpandKey` leaf:
 
 - card row: `<numeric CardId>`
 - bucket header: `bucket:<numeric CardId>`
@@ -274,7 +274,7 @@ Keep the existing single `CURRENT_SCHEMA_VERSION` declaration and one contiguous
 
 A future/unknown workspace schema version suppresses **all** writes for that workspace. It is not safe to suppress one unit while permitting another unit from the same unknown generation to be rewritten. A migration publishes the complete next workspace generation atomically. The existing non-destructive future-version recovery posture remains workspace-wide.
 
-## 8. Deletion, backup and legacy rollout
+## 8. Deletion, backup and single cutover
 
 ### 8.1 Board close and workspace reset
 
