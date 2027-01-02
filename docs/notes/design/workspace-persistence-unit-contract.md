@@ -171,65 +171,64 @@ The converter's normalized-view equivalence check is a correctness witness, not 
 
 The assignment rule applies to every persisted leaf path of `buildPersistencePayload()`, not merely the five top-level property names. Container properties (`boards`, `profile`, `session`) are projections over disjoint leaf owners; the field-assignment test recursively enumerates the persisted shape and proves that every leaf has exactly one owner and no leaf is assigned twice.
 
+
 | Existing persisted path | Owning kind | Representation / note |
 |---|---|---|
-| `schemaVersion` | `workspace-manifest` | One workspace schema version for the entire unit set. |
-| `boards[]` membership and order; `boards[].id`; `activeBoardIndex` | `workspace-manifest` | Store the ordered BoardId list and `activeBoardId`; never persist positional board identity. `boards[].id` is the same BoardId as the key-space identity, not a second board payload. |
-| `boards[].rootNodeId`, `clientGameId`, `sourceFileName`, `sourceCardId` | `board-descriptor` | One board descriptor. `rootNodeId` is a numeric NodeId reference to the tree; `sourceCardId` is a tenant CardId reference. |
-| `boards[].nodes[*].id`, `parent`, `properties`, `move`, `delta` | `board-tree-base` / `board-tree-change` | Base snapshot plus the bounded structural log; `id` and non-null `parent` are numeric NodeIds in the new format. |
-| `boards[].nodes[*].children` | `board-tree-base` | Not stored as a growing parent array; represented by each child's parent and sibling ordinal and reconstructed on hydrate. |
-| `boards[].nodes[*].activeChildIndex` | `board-navigation` | Stored as selected child NodeId only for forks. |
-| `boards[].nodes[*].lastVisitedDescendant` | `board-navigation` | Stored only for branch heads as a last-visited NodeId. |
-| `boards[].currentNodeId`, `stones`, `captures`, `koPoint`, `turn`, `maxVisitsTarget` | `board-view` | Current position, Go projection and analysis visit target. |
-| `boards[].analysisRanges[BranchRangeKey]` | `board-analysis-range` | One bounded document per branch key; retain the existing deliberate no-eviction decision. Store the original branch key in the body and use a safe encoded/hash key in the document key. |
-| `boards[].games` entries: `startNodeId`, `config`, `currentHeadNodeId` | `engine-play-session` | One document per engine-play session. Both NodeId values are numeric payload fields; runtime storage is a numeric-keyed Map, not a string-keyed JSON object. |
-| `profile.id`, `username`, `settings`, `thumbnailSettings` | `profile-core` | One bounded profile core. |
-| `profile.cardSets[CardSetId]` | `profile-card-set` | One document per CardSet; its id is carried by the key and checked against the body. |
-| `profile.qeuboPinnedBookmarks[BookmarkId]` | `profile-bookmark` | One bounded document per bookmark. |
-| `session.id`, `session.profileId` | `workspace-manifest` | Session/profile identity references live with the workspace manifest. |
-| Workspace-global `session.ui` fields: `activeTab`, `lytPresence`, `railStyle`, `treeExpanded`, `systemLogExpanded`, `treeControlRegionWidthPx`, `treePanelWidthPx`, `moveFilterThreshold`, `moveFilterExpression`, `analysisLayout`, `showMoveSuggestions`, `showStoneMoveNumbers`, `loadSgfAtLastNode`, `pvAnimation`, `ownershipScope`, `ownershipDeltaThreshold`, `conservativeDelta`, `overlayLayers`, `activeCardSetId`, `cardsContextIds`, `cardsContextGameSourceOrdinals`, `qeuboToolbarView`, `deltaViewMode`, `boardVariations`, `showActiveNextMove`, `showTranspositionRings`, `watchdogColorTransition`, `moveDeltaAnnotation`, `settingsTabsOrientation`, `showGhostStone`, `cardTreeOrientationOverride`, and `forestNav.expanded` | `session-ui` | One bounded workspace-global UI document. |
-| `session.ui.forestNav.selection[BoardId]` and `session.ui.cardTreeNav[BoardId]` | `board-ui` | One per-board UI state record; keyed by BoardId and removed with that board. |
-| `session.ui.cardsContextIds[]` | `session-ui` | Numeric CardIds passed as `context_ids` to the forest query. This is a CardId array, not an opaque preference; declare it in the canonical CardId path table. |
-| `session.ui.cardTreeNav[BoardId].manuallyExpanded[]` | `board-ui` with the CardId codec in §6 | Existing `CardTreeExpandKey` values use string encodings of numeric CardIds; they are not opaque UUIDs. |
-| `session.reviews[BoardId].queue`, `reviewMode` | `review-plan` | Immutable or session-plan data; CardId references are declared in the central path table. |
-| `session.reviews[BoardId].status`, `currentIndex`, `startingNodeId`, `userMovesCount`, `feedback`, `persistence`, `loadFailure`, `grindRound`, `reviewAttemptId`, `visitsOverride` | `review-cursor` | Small active review cursor/status record. `startingNodeId` is a NodeId reference; `loadFailure.cardId` is a CardId reference. |
-| `session.reviews[BoardId].userMoveScores[]` | `review-score` | One immutable score record per score ordinal/attempt; no growing array rewrite per move. |
-| `session.reviews[BoardId].visitedQueueIndices[]` | `review-visit` | One record per queue index; derived back to the legacy array at the store boundary. |
-| `session.reviews[BoardId].grindReviewedCardIds[]`, `grindPendingCardIds[]` | `review-grind-state` | One record per CardId with independent `reviewed` and `pending` flags; both may be true. |
+| schemaVersion | workspace-manifest | One schema version for the entire published unit set. |
+| boards[] membership/order; boards[].id; activeBoardIndex | workspace-manifest | Ordered BoardIds plus activeBoardId; no positional identity is persisted. |
+| boards[].rootNodeId, clientGameId, sourceFileName, sourceCardId | board-descriptor | One board descriptor; root is numeric NodeId, source card is tenant CardId. |
+| boards[].nodes[*].id, parent, properties, move, delta | board-tree-base / board-tree-change | Immutable base plus bounded structural events; NodeIds are numeric. |
+| boards[].nodes[*].children | board-tree-base | Derived from parent and stable sibling ordinal; no growing parent array is persisted. |
+| boards[].nodes[*].activeChildIndex | board-navigation | Persist selected child NodeId for forks, not an array index. |
+| boards[].nodes[*].lastVisitedDescendant | board-navigation | Persist only semantically consumed branch-head memory. |
+| boards[].currentNodeId, stones, captures, koPoint, turn, maxVisitsTarget | board-view | Current position, Go projection and analysis visit target. |
+| boards[].analysisRanges[BranchRangeKey] | board-analysis-range | One record per canonical composite key; retain the deliberate no-eviction decision. |
+| boards[].games entries: startNodeId, config, currentHeadNodeId | engine-play-session | Numeric NodeId payload fields; runtime storage is a numeric-keyed Map. |
+| profile.id, username, settings, thumbnailSettings | profile-core | One profile core, chunked if required by measured transport tuning. |
+| profile.cardSets[CardSetId] | profile-card-set | One document per CardSet; key and body identity must agree. |
+| profile.qeuboPinnedBookmarks[BookmarkId] | profile-bookmark | One document per bookmark. |
+| session.id, session.profileId | workspace-manifest | Session/profile identity references. |
+| Workspace-global session UI preferences (all session.ui leaves except cardsContextIds, per-board UI state and card-tree expansion keys) | session-ui | Workspace-global UI preferences; each leaf assigned exactly once in the canonical field table. |
+| session.ui.forestNav.selection[BoardId] and session.ui.cardTreeNav[BoardId] UI state | board-ui | One record per board, removed with its BoardId. |
+| session.ui.cardsContextIds[] | session-ui | Numeric CardIds passed as forest-query context_ids; included once in the canonical CardId path authority. |
+| session.ui.cardTreeNav[BoardId].manuallyExpanded[] | board-ui | CardTreeExpandKey codec preserves card-row vs bucket: discriminator while remapping its CardId. |
+| session.reviews[BoardId].queue, reviewMode | review-plan | Queue and plan metadata; CardId references use central path authority. |
+| session.reviews[BoardId].status, currentIndex, startingNodeId, userMovesCount, feedback, persistence, loadFailure, grindRound, reviewAttemptId, visitsOverride | review-cursor | Small active cursor; reviewAttemptId is a typed ReviewAttemptId. |
+| session.reviews[BoardId].userMoveScores[] | review-score | Bounded score chunks keyed by ReviewAttemptId and ordinal range; no one-row-per-node or growing-array rewrite. |
+| session.reviews[BoardId].visitedQueueIndices[] | review-visit | Packed bitset pages keyed by ReviewAttemptId and queue-index range. |
+| session.reviews[BoardId].grindReviewedCardIds[], grindPendingCardIds[] | review-grind-state | One bounded CardId set with independent reviewed/pending flags. |
 
-The top-level `boards`, `profile` and `session` values are therefore aggregate projections, not monolithic document bodies. The manifest owns membership and ordering; no persisted BoardState leaf is copied into it as a second authority.
+The top-level boards, profile and session values are aggregate projections, not monolithic document bodies. The manifest owns membership and ordering; no persisted BoardState leaf is copied into it as a second authority.
+
 
 ## 6. References, CardId archive semantics and typed outcomes
 
-### 6.1 Reference ownership
+### 6.1 Reference ownership and key grammars
 
 The contract declares both the reference target and the expected owner:
 
-- **BoardId:** manifest board membership/order; every board descriptor, view, navigation, analysis, engine session, board UI, review plan and review cursor document is keyed by one BoardId. `session.reviews`, `session.ui.cardTreeNav` and `session.ui.forestNav.selection` cannot outlive that board in the published manifest.
-- **Profile/CardSet:** `session.profileId` references `profile.id`; `session.ui.activeCardSetId` references one entry in `profile.cardSets`. A missing active CardSet is a typed `MissingCardSetReference`, not a silent fallback to another set.
-- **NodeId:** descriptor root; current view cursor; tree record identity/parent; fork-selection and branch-head-memory records; engine-session start/head; and review starting node. Every value is a positive safe-integer scalar under §2.2 and must resolve in the same BoardId's tree generation. The database-wide allocator makes identities unique across boards, runtimes and restarts; board ownership is still checked at every graph/reference boundary. Runtime node/session tables use numeric-keyed Maps, never object-property coercion.
-- **CardId:** board source card; review queue; grind reviewed/pending state; load-failure card; `session.ui.cardsContextIds[]` (the numeric `context_ids` supplied to the forest query); and card-tree expansion keys. The current #715 table omits `cardsContextIds` as well as card-tree expansion keys; add both to the same canonical path authority. `cardsContextGameSourceOrdinals` is a distinct GameSource display-ordinal reference and must not be transformed as a CardId.
-- **Public card/game references:** navigator selection retains its declared CardPublicId / GameSource display-identity meaning; those are not numeric CardIds and must not be fed through the numeric CardId codec.
-- **BranchRangeKey:** its canonical composite string is built only by the typed factory from numeric NodeIds; the legacy converter uses the strict decoder and old-to-new map in §4. A range whose historical branch no longer exists remains an allowed orphan under the prior deliberate no-eviction adjudication; it is not used as a live graph pointer. Do not silently reinterpret or evict it.
+- **BoardId:** manifest membership/order. Every descriptor, view, navigation, analysis, engine session, board UI, review plan and review cursor document belongs to one BoardId. Per-board session dictionaries cannot outlive that board in the published manifest.
+- **Profile/CardSet:** session.profileId references profile.id; session.ui.activeCardSetId references one profile.cardSets entry. Missing active CardSet is typed MissingCardSetReference.
+- **NodeId:** descriptor root; current view cursor; tree record identity/parent; fork-selection and branch-head-memory; engine-session start/head; and review starting node. Each is a positive safe integer under `2.2 and resolves within the same BoardId tree. New identifiers must be covered by a range issued to the authenticated user. Ownership validation does not replace user_id filtering.
+- **CardId:** board source card; review queue; grind state; load-failure card; session.ui.cardsContextIds[]; and the identifier portion of card-tree expansion keys. Both CardId paths are declared once in the canonical path authority. cardsContextGameSourceOrdinals is a distinct GameSource display-ordinal reference, not a CardId.
+- **Public card/game references:** navigator selection retains its declared CardPublicId / GameSource display-identity meaning; those values are not numeric CardIds.
+- **BranchRangeKey:** its exact grammar is <nodeId>:<childNodeId>(|<nodeId>:<childNodeId>)* where every component is a canonical positive decimal NodeId under `2.2. One typed factory and one strict decoder own the grammar. The old-to-new converter maps each parsed component and rebuilds through the factory. A historically visited range whose branch no longer exists remains the previously adjudicated allowed orphan; it is not used as a live graph pointer and is not silently rebound.
+- **CardTreeExpandKey:** the presentation grammar is either a canonical positive decimal CardId (card row) or bucket:<cardId> (bucket header). Its codec preserves the discriminant and transforms only the CardId.
 
-Required typed hydrate/restore outcomes include `MissingBoardReference`, `MissingNodeReference`, `CrossBoardNodeReference`, `MissingCardReference`, `MissingProfileReference`, `MissingCardSetReference`, `InvalidForkSelection`, `DanglingBranchMemory` and `StaleNavigatorSelection`. A stale branch-range key is the specifically documented exception above. None of these conditions may be silently rebound to a different object.
+Required typed hydrate/restore/write outcomes include MissingBoardReference, MissingNodeReference, CrossBoardNodeReference, NodeIdRangeNotOwned, MissingCardReference, MissingProfileReference, MissingCardSetReference, InvalidForkSelection, DanglingBranchMemory, StaleNavigatorSelection, SnapshotLeaseExpired, CompactionRequired and NodeIdReservationUnavailable. None may silently bind to a different object.
 
 ### 6.2 Card-tree expansion keys (#815)
 
-#815 is the owner of the concrete defect report; #811's contract must make the reference transform possible.
+#815 owns the concrete defect report; #811 makes the reference transformation expressible in the canonical contract.
 
-Keep the UI-facing string key as a distinct presentation/selection value, not as a legacy identity representation; declare its scalar shape in the canonical contract as a typed `cardTreeExpandKey` leaf:
+Keep the UI-facing string key as a distinct presentation value, not as a legacy identity representation. Declare one typed cardTreeExpandKey leaf codec:
 
-- card row: `<numeric CardId>`
-- bucket header: `bucket:<numeric CardId>`
+- card row: <numeric CardId>
+- bucket header: bucket:<numeric CardId>
 
-The CardId traversal path is the existing `session!.ui!.cardTreeNav!.*?.manuallyExpanded![]!` location, declared once in the canonical Workspace contract. Its structural leaf type selects a `cardTreeExpandKey` codec in the same compiled traversal plan as ordinary numeric CardId paths. The codec parses the discriminant, sends only the CardId portion through the existing runtime/archive identity transform, then restores the exact discriminant. There is no separate backup-only string parser and no second hand-maintained path list.
+The CardId traversal path is session!.ui!.cardTreeNav!.*?.manuallyExpanded![]! and is declared once in the canonical Workspace path authority. Its structural leaf type selects the codec in the same compiled traversal plan as ordinary numeric CardId paths. The codec parses the discriminant, transforms only its CardId portion, then restores the exact discriminant. There is no backup-only parser or second hand-maintained path list.
 
-Archive behavior:
-
-- New-format export transforms both live key forms to `<CardPublicId>` and `bucket:<CardPublicId>`; restore remaps only the identifier portion to the target tenant's CardId.
-- Conversion of pre-cutover archive formats is not a compatibility requirement. The importer may reject an older Workspace archive with a typed unsupported-format outcome. Where an explicitly supported import path elects to retain the rest of an older archive, it may drop only legacy card-tree expansion hints with a typed warning; it must never treat an old numeric string as a target-tenant CardId or infer identity by numeric coincidence. There is no requirement to preserve UUID-shaped expansion hints from an older format.
-- The incorrect UUID claim in `docs/backup-restore.md` is corrected for the new format. #815's regression test covers both card rows and bucket headers in new-format export/restore.
+New-format export transforms both key forms to the corresponding public CardId form; restore maps only the identifier portion to the target tenant's CardId. Conversion of pre-cutover archive formats is not required. An importer may reject an unsupported older format; where an explicitly supported path retains the rest of an older archive, it may drop only the legacy expansion hints with a typed warning and must never infer identity by numeric coincidence. The incorrect UUID claim in docs/backup-restore.md is corrected for the new format; #815 covers card rows and bucket headers.
 
 ## 7. Write authority, consistency and versioning
 
@@ -248,13 +247,22 @@ This follows the #806 prior-art conclusion: compare-and-swap is the server-side 
 
 On the frontend, each unit writer holds the existing `WorkspaceGenerationCapability` from #594 and the current server revision privately. It coalesces later edits behind one in-flight write for the workspace batch, advances the revision only on success, and is retired on board close, workspace reset or identity change. A retired writer sends nothing and ignores late replies. This closes the local continuation lifetime and server freshness problems separately.
 
+
 ### 7.2 Atomic batches and coherent reads
 
-R1 is preserved: a committed mutation is either wholly visible or not visible. The server transaction covers all unit upserts, replacements, deletions, idempotency record and revision increment touched by that mutation.
+R1 is preserved: a committed mutation is either wholly visible or not visible. The server transaction covers all logical unit operations, deletes/tombstones, idempotency record and workspace-revision increment. Large immutable payloads are staged under an unpublished generation; the small publication transaction changes the manifest pointer only after complete validation.
 
-R2 is preserved: hydrate and backup export pin one workspace revision and read every page and every referenced unit from that same snapshot. A pagination boundary is not permission to read a later revision. SQLite and PostgreSQL must provide the same observable snapshot contract.
+R2 is implemented by **server-issued snapshot leases**, not by a promise that separate page requests happen to see the same revision:
 
-Compaction may write multiple staging requests, but staged base chunks are invisible until the manifest generation pointer is compare-and-swapped in one publish transaction. The old generation remains authoritative until that transaction succeeds.
+1. The first hydrate/export request creates a lease bound to authenticated user, immutable workspace revision, manifest generation, lease ID and expiry. The server returns an opaque signed token; clients cannot choose or alter its revision.
+2. Every page request presents that token. Reads select record versions whose validity interval contains the pinned revision (or read the immutable materialized generation named by the token). A page may not substitute the current revision.
+3. Superseded and deleted record versions remain available while any unexpired lease can reference them. The client renews the lease during active pagination; the server enforces per-user lease count, maximum lease duration and retained-version/storage quota.
+4. When a lease expires or its retained generation is no longer available, the server returns typed SnapshotLeaseExpired and the client restarts hydrate/export from one new revision. It never stitches pages from two revisions.
+5. Garbage collection removes an old version only after it is unreachable from all published manifests and all live leases. Backup export holds a lease for its full read and emits the pinned revision in the archive metadata.
+
+SQLite and PostgreSQL must provide the same observable revision semantics. An implementation may use versioned rows or an immutable materialized snapshot, but it must demonstrate the above lifecycle and bounded retention; an unpinned multi-request read is not acceptable.
+
+Compaction may write multiple staging requests, but staged base chunks remain invisible until one atomic manifest publication. Old generations remain authoritative until publication succeeds.
 
 ### 7.3 One schema version and one suppression scope
 
@@ -276,32 +284,41 @@ R9 covers the complete declared kind set, not just the manifest or current activ
 
 Restore stages the complete unit set, remaps stable public CardIds to target-tenant numeric IDs, and remaps every archived NodeId to fresh IDs from the target database's allocator. It applies the same source-to-target NodeId map to tree records, navigation, engine sessions, review cursors and BranchRangeKeys before validating BoardId/NodeId/CardId references and publishing one replacement manifest. Source NodeId numbers are database-namespace identities and must never be copied into a different target allocator namespace unchanged. Cards-only restore must preflight the live Workspace references before changing Card identities. A failed stage leaves the prior published workspace intact. Any post-cutover Analysis payload that contains NodeIds must declare its reference paths and use the same map when restored with Workspace; otherwise that combined restore is refused rather than leaving dangling references.
 
-### 8.3 Single switch-over; no legacy-client compatibility
 
-There is one cutover, not an additive rollout:
+### 8.3 Single per-user switch-over; no legacy-client compatibility
 
-1. Quiesce legacy writers and enter the backend's exclusive migration boundary. The cutover must serialize against in-flight writes so no old-key write can land between the conversion snapshot and publication.
-2. In one backend migration operation, convert the old monolithic workspace directly to the final unit set, including the global old-to-new numeric NodeId map from §4, all BranchRangeKey rewrites, validation and manifest publication. In that same operation, purge the pre-cutover saved Analysis bundles. Do not create an intermediate persisted representation.
-3. Activate the unit protocol at that boundary. From its first accepted request, every unit mutation requires the workspace revision and write ID; there is no optional-token phase. The server-side compare-and-swap remains mandatory.
-4. Retire the old `user_workspace_01` key. It is not a read-only projection. Any subsequent legacy-key read/write request receives a typed retired-key outcome; in particular, every legacy PUT is refused and must never mutate the new unit set. This refusal remains in force for already-open old tabs.
+There is one conversion for each user, not an additive compatibility rollout:
 
-R8 is therefore a hard refusal boundary, not a compatibility rollout. A client that has not switched to the new protocol cannot write the workspace.
+1. Acquire that user's migration fence. Serialize against its in-flight legacy writes. Other users continue independently.
+2. Convert that user's legacy Workspace directly to the final unit set using the normalized-reader and equivalence procedure in `4. The old key remains authoritative and exportable while conversion is staged.
+3. In one per-user transaction, publish the complete unit generation and revision, mark that user's legacy key retired, and purge that user's pre-cutover saved Analysis bundles. The retirement state is committed with the new manifest.
+4. From that commit onward, every old-key read/write request for that user receives a typed retired-key result. In particular, already-open legacy tabs cannot write through to the new unit state. No read-only legacy projection and no optional-authority-token phase exist. The unit protocol requires the revision and write ID immediately.
+5. If any conversion step fails, the transaction publishes nothing; the old key remains authoritative and exportable/retryable for that user, and other users' conversion continues. No partial unit set or mixed-generation workspace is exposed.
+
+The analysis-bundle purge is not sufficient by itself to prevent stale clients recreating bundles. #767 requires every analysis-bundle write boundary to decode the new numeric NodeId wire schema and reject legacy string NodeIds with typed validation failure. The bundle route must not use a permissive generic JSON path for NodeId-bearing payloads.
+
+R8 is therefore a per-user hard retirement boundary, not a compatibility phase. A client that has not switched to the new protocol cannot write a converted user's Workspace.
+
 
 ## 9. R1–R11 disposition
 
 | Risk | Disposition in this proposal |
 |---|---|
-| **R1 — All-or-nothing save** | Decided: one revision-checked atomic batch transaction. Staged compaction is invisible until one atomic manifest publish. No partially committed visible batch. |
-| **R2 — Consistent read** | Decided: hydrate and backup export read one pinned workspace revision, including all pages. |
-| **R3 — Cross-unit references never dangle** | Decided: stable BoardId manifest references; typed NodeId, CardId, profile and navigator reference validation; typed recoverable outcomes in §6. The existing analysis-range orphan is retained only under its previously adjudicated no-eviction semantics. |
-| **R4 — One schema version, one migration chain, one suppression scope** | Decided: one manifest schemaVersion, one existing migration chain, and workspace-wide future-version suppression. |
-| **R5 — One save-state truth** | Decided: preserve one `workspaceSaveState`. Derive it from per-unit/in-flight results (all saved → synced; any unsaved failure → error; future-version protection → suppressed). Do not add a separately mutable aggregate state. |
-| **R6 — Board close and workspace reset are implicit deletes** | Decided: explicit manifest tombstone/deletion in the same transaction; deferred physical GC uses published-manifest reachability and typed orphan classes. |
-| **R7 — Write authority is single-key** | Decided: one workspace revision/ETag with server-side CAS; write IDs for lost responses; the existing local `WorkspaceGenerationCapability` for client lifetime. Stale writes are refused, not merged. |
-| **R8 — Old clients are harmless by construction** | Decided: one switch-over; no legacy projection or optional-token phase. The retired key returns a typed refusal, including for already-open tabs; the new protocol requires authority immediately. |
-| **R9 — Backup and restore see one document** | Decided: archive the complete unit set from one snapshot; transform CardIds and remap NodeIds through canonical typed paths before atomic publication. Pre-cutover archive conversion is not required. |
-| **R10 — Strict validation is keyed on one key** | Decided: dispatch by the closed kind/key grammar before generic JSON validation. Unknown keys in the reserved `user_workspace_` namespace are refused, never sent through the generic JSON path. |
-| **R11 — The tests pin the current shape** | Decided: re-express save-coverage, key-ownership, model generation, parity, concurrency, migration, backup/restore and atomicity tests for every kind. Do not delete the old nets without replacement witnesses. |
+| **R1 — All-or-nothing save** | Decided: one revision-checked atomic publication transaction for every logical batch. Large payloads are staged invisibly; no partial generation is visible. |
+| **R2 — Consistent read** | Decided: opaque server-issued snapshot lease bound to one immutable workspace revision; old record versions retained while leases live; expiry is typed and forces a complete restart. |
+| **R3 — Cross-unit references never dangle** | Decided: stable BoardId membership, per-user NodeId range ownership, typed NodeId/CardId/profile/navigation validation and typed recovery outcomes. Historical analysis-range orphans remain only under the prior no-eviction adjudication. |
+| **R4 — One schema version, one migration chain, one suppression scope** | Decided: one manifest schemaVersion, one contiguous migration chain and workspace-wide future-version suppression. |
+| **R5 — One save-state truth** | Decided: aggregate workspaceSaveState is derived from per-unit/outbox state; no separately mutable aggregate fact. |
+| **R6 — Board close and workspace reset are implicit deletes** | Decided: explicit manifest deletion/tombstone in the same transaction; physical GC waits for reachability and snapshot-lease rules. |
+| **R7 — Write authority is single-key** | Decided: one workspace revision/ETag with server CAS, idempotent write IDs and existing local WorkspaceGenerationCapability. Stale writes are refused; unsent outbox edits are retained for explicit recovery. |
+| **R8 — Old clients are harmless by construction** | Decided: per-user one-time conversion and hard retirement. No read-only projection, no optional token period and no legacy write path for a converted user, including already-open tabs. |
+| **R9 — Backup and restore see one document** | Decided: archive the entire unit set under one snapshot lease; remap target-tenant CardIds and allocate fresh target-user NodeIds before atomic publication. |
+| **R10 — Strict validation is keyed on one key** | Decided: closed kind/key dispatch before generic JSON validation. Unknown reserved Workspace keys and legacy string NodeIds in numeric-only APIs are refused. |
+| **R11 — The tests pin the current shape** | Decided: replace, never delete, save-coverage, key-ownership, parity/freshness, range ownership, snapshot lease, migration equivalence, backup/restore, concurrency and atomicity witnesses. |
+
+### #810 class closure statement
+
+The generalized defect is closed only when **every persisted writer** names the changed unit; serialization, wire bytes and backend decode/validation work are bounded by that changed unit rather than sibling units or the workspace; write authority is carried and checked by the server; and the per-kind/aggregate budgets are enforced from the same generated contract. The witness quantifies over writer categories and includes the synthetic non-production database conversion/cutover, snapshot consistency, old-writer refusal, range ownership and restore-recovery tests. A faster whole-workspace write, a successful happy-path split or #814 capture alone does not close #810.
 
 ## 10. Contract and test consequences after ratification
 
