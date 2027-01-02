@@ -22,36 +22,51 @@ export interface TreeEdgeProjectionPass {
   readonly [edgePassBrand]: true;
 }
 
-/** Complete named input contract for one node projection. */
-export interface TreeNodeProjectionInput {
-  readonly id: NodeId;
-  readonly px: number;
-  readonly py: number;
-  readonly ix: number;
-  readonly iy: number;
-  readonly move: GameNode['move'];
-  readonly isBranching: boolean;
-  readonly isExpanded: boolean;
-  readonly parentIdForToggle: NodeId | '';
-  readonly isGameHead: boolean;
-  readonly isKnownPosition: boolean;
-  readonly isReviewStart: boolean;
-  readonly isSelectedForMint: boolean;
-  readonly isAnalyzing: boolean;
+/**
+ * Mutable scratch record owned by TreeWidget for one synchronous projection
+ * pass. The producer may reuse this record while walking the tree.
+ */
+export interface TreeNodeProjectionScratch {
+  id: NodeId;
+  px: number;
+  py: number;
+  ix: number;
+  iy: number;
+  move: GameNode['move'];
+  isBranching: boolean;
+  isExpanded: boolean;
+  parentIdForToggle: NodeId | '';
+  isGameHead: boolean;
+  isKnownPosition: boolean;
+  isReviewStart: boolean;
+  isSelectedForMint: boolean;
+  isAnalyzing: boolean;
 }
 
-/** Complete named geometry contract for one parent/child edge. */
-export interface TreeEdgeProjectionInput {
-  readonly parentId: NodeId;
-  readonly childId: NodeId;
-  readonly startX: number;
-  readonly startY: number;
-  readonly endX: number;
-  readonly endY: number;
-  readonly elbowOffset: number;
-  readonly sameTrack: boolean;
-  readonly orientation: 'vertical' | 'horizontal';
+/**
+ * Read-only cache-side view of a producer-owned scratch record. This is a
+ * compile-time view only: no cast, wrapper, or runtime allocation is involved.
+ */
+export type TreeNodeProjectionInput = Readonly<TreeNodeProjectionScratch>;
+
+/**
+ * Mutable edge-geometry scratch record owned by TreeWidget for one synchronous
+ * projection pass.
+ */
+export interface TreeEdgeProjectionScratch {
+  parentId: NodeId;
+  childId: NodeId;
+  startX: number;
+  startY: number;
+  endX: number;
+  endY: number;
+  elbowOffset: number;
+  sameTrack: boolean;
+  orientation: 'vertical' | 'horizontal';
 }
+
+/** Read-only cache-side view of an edge scratch record. */
+export type TreeEdgeProjectionInput = Readonly<TreeEdgeProjectionScratch>;
 
 export interface TreeNodeProjection {
   readonly [treeNodeProjectionBrand]: true;

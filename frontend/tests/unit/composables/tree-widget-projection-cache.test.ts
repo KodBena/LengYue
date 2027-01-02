@@ -6,7 +6,9 @@
 import { describe, expect, it } from 'vitest';
 import type {
   TreeEdgeProjectionInput,
+  TreeEdgeProjectionScratch,
   TreeNodeProjectionInput,
+  TreeNodeProjectionScratch,
 } from '../../../src/composables/forest/treeWidgetProjectionCache';
 import { TreeWidgetProjectionCache } from '../../../src/composables/forest/treeWidgetProjectionCache';
 import type { NodeId } from '../../../src/types';
@@ -103,6 +105,43 @@ describe('TreeWidgetProjectionCache — node records', () => {
     expect(second).not.toBe(first);
   });
 
+  it('snapshots a producer-owned mutable scratch record through its readonly input view', () => {
+    const cache = new TreeWidgetProjectionCache();
+    const scratch: TreeNodeProjectionScratch = {
+      id: main,
+      px: 42,
+      py: 66,
+      ix: 54,
+      iy: 66,
+      move: null,
+      isBranching: false,
+      isExpanded: false,
+      parentIdForToggle: '',
+      isGameHead: false,
+      isKnownPosition: false,
+      isReviewStart: false,
+      isSelectedForMint: false,
+      isAnalyzing: false,
+    };
+    const input: TreeNodeProjectionInput = scratch;
+
+    const firstPass = cache.beginNodePass();
+    const first = cache.projectNode(firstPass, input);
+    cache.finishNodePass(firstPass, [first]);
+
+    // Reusing the producer's record cannot mutate an already-published
+    // projection: the cache consumes the readonly view and snapshots fields.
+    scratch.px = 43;
+    expect(first.px).toBe(42);
+
+    const secondPass = cache.beginNodePass();
+    const second = cache.projectNode(secondPass, scratch);
+    cache.finishNodePass(secondPass, [second]);
+
+    expect(second).not.toBe(first);
+    expect(second.px).toBe(43);
+  });
+
   it('releases records absent from a completed projection generation', () => {
     const cache = new TreeWidgetProjectionCache();
     const firstPass = cache.beginNodePass();
@@ -170,6 +209,36 @@ describe('TreeWidgetProjectionCache — edge records', () => {
     cache.finishEdgePass(secondPass, [second]);
 
     expect(second).not.toBe(first);
+  });
+
+  it('snapshots producer-owned edge geometry before the scratch record is reused', () => {
+    const cache = new TreeWidgetProjectionCache();
+    const scratch: TreeEdgeProjectionScratch = {
+      parentId: root,
+      childId: main,
+      startX: 10,
+      startY: 10,
+      endX: 10,
+      endY: 40,
+      elbowOffset: 12,
+      sameTrack: true,
+      orientation: 'vertical',
+    };
+    const input: TreeEdgeProjectionInput = scratch;
+
+    const firstPass = cache.beginEdgePass();
+    const first = cache.projectEdge(firstPass, input);
+    cache.finishEdgePass(firstPass, [first]);
+
+    scratch.startX = 20;
+    expect(first.d).toBe('M10,10 L10,40');
+
+    const secondPass = cache.beginEdgePass();
+    const second = cache.projectEdge(secondPass, scratch);
+    cache.finishEdgePass(secondPass, [second]);
+
+    expect(second).not.toBe(first);
+    expect(second.d).toBe('M20,10 L10,40');
   });
 
   it('prunes deleted edges and empty parent entries', () => {

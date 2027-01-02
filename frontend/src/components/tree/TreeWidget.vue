@@ -22,13 +22,12 @@ import { useThumbnailCache } from '../../composables/cards/useThumbnailCache';
 import { warmSnapshotAccessor } from '../../composables/cards/usePreviewSnapshot';
 import { useNodePositionHashes } from '../../composables/cards/useNodePositionHashes';
 import { getTreeLayoutObserver } from '../../composables/perf/treeLayoutObserverRegistry';
-import type { MutableInput } from '../../lib/mutable-input';
 import {
   TreeWidgetProjectionCache,
   type TreeNodeProjection,
   type TreeEdgeProjection,
-  type TreeNodeProjectionInput,
-  type TreeEdgeProjectionInput,
+  type TreeNodeProjectionScratch,
+  type TreeEdgeProjectionScratch,
 } from '../../composables/forest/treeWidgetProjectionCache';
 import { toggleNodeSelection } from '../../composables/cards/mint-selection';
 import { isReviewStartNode } from '../../composables/forest/tree-review-marker';
@@ -469,7 +468,7 @@ const nodeList = computed<readonly TreeNodeProjection[]>(() => {
   const horizontal = props.orientation === 'horizontal';
   // Reuse a single named input record inside this synchronous pass. The
   // cache snapshots its fields and never retains this borrowed record.
-  const input: MutableInput<TreeNodeProjectionInput> = {
+  const input: TreeNodeProjectionScratch = {
     id: props.tree.rootNodeId,
     px: 0,
     py: 0,
@@ -558,7 +557,7 @@ const edges = computed<readonly TreeEdgeProjection[]>(() => {
   const horizontal = orientation === 'horizontal';
   // As with node projections, this scratch record is consumed synchronously
   // and snapshotted by the cache, avoiding one input allocation per edge.
-  const input: MutableInput<TreeEdgeProjectionInput> = {
+  const input: TreeEdgeProjectionScratch = {
     parentId: props.tree.rootNodeId,
     childId: props.tree.rootNodeId,
     startX: 0,
