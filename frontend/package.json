@@ -30,7 +30,8 @@
     "tauri": "tauri",
     "tauri:dev": "tauri dev",
     "tauri:build": "tauri build",
-    "perf:tree-layout": "node scripts/tree-filter-layout-benchmark.mjs"
+    "perf:tree-layout": "node scripts/tree-filter-layout-benchmark.mjs",
+    "perf:787:first-visit": "node scripts/perf-787-first-visit.mjs"
   },
   "dependencies": {
     "@codemirror/lang-python": "^6.2.1",

@@ -383,6 +383,64 @@ npx -y @firefox-devtools/profiler-cli marker info m-1192
 Multiple profiles can be loaded simultaneously; `session use <id>`
 switches the active session for side-by-side comparison.
 
+### First-visit variation latency (#787)
+
+Use the browser-backed reproducer when investigating the delay on the first
+navigation into a previously unrevealed SGF variation. Unlike the pure
+filter/layout benchmark, this runs the real SPA's SGF loader, cursor watcher,
+tree layout, TreeWidget projections, and Vue render path. It creates a
+temporary board and closes it before returning; workspace-document writes
+are blocked.
+
+Run against a candidate checkout's Vite development server:
+
+```sh
+npm run perf:787:first-visit -- --sgf /absolute/path/game.sgf
+```
+
+By default, the script selects the mainline variation with the longest
+mainline continuation and prints its structural branch path. Pin that path
+for comparisons across revisions:
+
+```sh
+npm run perf:787:first-visit -- --sgf /absolute/path/game.sgf --branch-path 0.0.1
+```
+
+A branch path is a dot-separated sequence of zero-based child indices from
+the SGF root. All indices before the final one must be `0` (mainline); the
+final index must be `1` (the first variation), matching one ArrowRight-style
+`navigateVariation(1)` action. Use the same SGF bytes and branch path for
+every candidate revision. A path that no longer exists is an unmeasurable
+candidate, not a good result.
+
+The timed first visit starts after application startup, SGF loading, initial
+tree rendering, and positioning the cursor on the selected fork's mainline
+child. It measures the navigation dispatch and subsequent two-frame/DOM
+settlement until the newly revealed nodes render. Browser startup, app
+startup, SGF parsing, and initial tree rendering are excluded. Filter/layout
+and asynchronous position-hash-fill timings are reported separately; the
+warm revisit is a control measurement.
+
+The runner can live in a stable worktree while `--url` points at the
+candidate worktree's dev server and `--repo-root` identifies the candidate
+checkout for provenance. For repeated runs without browser-launch overhead,
+start Chromium with a CDP debugging port and pass `--connect`.
+
+For a thresholded result suitable for `git bisect run`, first calibrate a
+threshold using one known-good and one known-bad revision under the same
+host/browser conditions:
+
+```sh
+npm run perf:787:first-visit -- --sgf /absolute/path/game.sgf \
+  --branch-path 0.0.1 --threshold-ms 700 --bisect
+```
+
+Exit status is `0` below the threshold, `1` at or above it, and `125`
+when the candidate cannot be measured. The example threshold is illustrative;
+do not use it until calibrated against the known-good and known-bad trees.
+Raw JSON reports are written outside Git by default under
+`~/w/capture_output/787/`.
+
 ### When to reach for these
 
 Per ADR-0009: before claiming a perf improvement landed, when
