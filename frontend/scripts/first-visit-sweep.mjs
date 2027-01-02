@@ -3,7 +3,7 @@
  * frontend/scripts/first-visit-sweep.mjs
  *
  * Time the first visit to a secondary branch of a given SGF, in a real
- * browser, at a given commit and every descendant of it on any ref (#787).
+ * browser, at a given commit and every descendant of it on any ref or reflog (#787).
  *
  *   node frontend/scripts/first-visit-sweep.mjs <file.sgf> <commit> [options]
  *
@@ -78,11 +78,11 @@ const git = (cwd, ...args) => run('git', args, cwd);
 const sgfText = readFileSync(resolve(positionals[0]), 'utf8');
 const repo = git(resolve(opt.repo), 'rev-parse', '--show-toplevel');
 const base = git(repo, 'rev-parse', '--verify', `${positionals[1]}^{commit}`);
-const descendants = git(repo, 'rev-list', '--all', '--ancestry-path', '--topo-order', '--reverse', `^${base}`)
+const descendants = git(repo, 'rev-list', '--all', '--reflog', '--ancestry-path', '--topo-order', '--reverse', `^${base}`)
   .split('\n').filter(Boolean);
 const commits = [base, ...descendants];
 
-log(`${commits.length} commits (${base.slice(0, 8)} and its descendants on all refs)`);
+log(`${commits.length} commits (${base.slice(0, 8)} and its descendants on all refs and reflogs)`);
 if (opt.list) {
   for (const sha of commits) console.log(git(repo, 'log', '-1', '--format=%h\t%s', sha));
   process.exit(0);
