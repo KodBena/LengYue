@@ -175,32 +175,38 @@ for repo_path, output_name in [
 PYRUNNER
 
 # -------------------------- instrumentation plugin ------------------------
-cat > "$TMP_DIR/vite-capture-config-template.mjs" <<'JS'
-import { pathToFileURL } from 'node:url';
+cat > "$TMP_DIR/capture-transform.mjs" <<'JS'
+export function createCapturePlugin() {
+  function replaceExactlyOnce(source, anchor, replacement, description) {
+    const count = source.split(anchor).length - 1;
+    if (count !== 1) {
+      throw new Error(description + ': expected exactly one source anchor, found ' + count + '.');
+    }
+    return source.replace(anchor, replacement);
+  }
 
-const baseConfigPath = process.env.CAPTURE_BASE_CONFIG;
-if (!baseConfigPath) throw new Error('CAPTURE_BASE_CONFIG is required.');
-const imported = await import(pathToFileURL(baseConfigPath).href);
-const base = imported.default;
-if (!base || !Array.isArray(base.plugins)) throw new Error('Could not load the source worktree Vite configuration.');
-
-function instrumentComputed(source, name, endMarker) {
-  const start = source.indexOf(`const ${name} = computed`);
-  if (start < 0) throw new Error(`TreeWidget projection computed not found: ${name}`);
-  const end = source.indexOf(endMarker, start);
-  if (end < 0) throw new Error(`TreeWidget projection end marker not found: ${name}`);
-  const segment = source.slice(start, end);
-  const arrow = segment.indexOf('=> {');
-  if (arrow < 0) throw new Error(`Could not locate ${name} computed callback body.`);
-
-  const trimmed = segment.trimEnd();
-  const suffix = trimmed.endsWith('}));') ? '}));' : trimmed.endsWith('});') ? '});' : null;
-  if (suffix === null) throw new Error(`Unrecognized ${name} computed closure; refusing partial instrumentation.`);
-  const closeAt = trimmed.lastIndexOf(suffix);
-  const prefix = segment.slice(0, arrow + '=> {'.length);
-  const body = segment.slice(arrow + '=> {'.length, closeAt);
-  const tail = segment.slice(trimmed.length);
-  const instrumented = prefix + `
+  function instrumentComputed(source, name, endMarker) {
+    const declaration = 'const ' + name + ' = computed';
+    const declarationCount = source.split(declaration).length - 1;
+    if (declarationCount !== 1) {
+      throw new Error('TreeWidget ' + name + ': expected one computed declaration, found ' + declarationCount + '.');
+    }
+    const start = source.indexOf(declaration);
+    const end = source.indexOf(endMarker, start + declaration.length);
+    if (end < 0) throw new Error('TreeWidget ' + name + ': computed end marker absent after declaration.');
+    const segment = source.slice(start, end);
+    const arrow = segment.indexOf('=> {');
+    if (arrow < 0) throw new Error('TreeWidget ' + name + ': callback body absent.');
+    const trimmed = segment.trimEnd();
+    const suffix = trimmed.endsWith('}));') ? '}));' : trimmed.endsWith('});') ? '});' : null;
+    if (suffix === null) {
+      throw new Error('TreeWidget ' + name + ': unsupported computed terminator; refusing partial instrumentation.');
+    }
+    const closeAt = trimmed.lastIndexOf(suffix);
+    const prefix = segment.slice(0, arrow + '=> {'.length);
+    const body = segment.slice(arrow + '=> {'.length, closeAt);
+    const tail = segment.slice(trimmed.length);
+    const instrumented = prefix + `
   const __captureProjectionSink = globalThis.__captureProjectionMetrics;
   const __captureProjectionEnabled = __captureProjectionSink?.isEnabled?.() === true;
   const __captureProjectionStartedAt = __captureProjectionEnabled ? performance.now() : 0;
@@ -211,10 +217,10 @@ function instrumentComputed(source, name, endMarker) {
     }
   }
 ` + suffix + tail;
-  return source.slice(0, start) + instrumented + source.slice(end);
-}
+    return source.slice(0, start) + instrumented + source.slice(end);
+  }
 
-const captureRuntime = `<script>
+  const captureRuntime = `<script>
 (() => {
   const samples = { nodeList: [], edges: [] };
   let enabled = true;
@@ -251,51 +257,129 @@ const captureRuntime = `<script>
 })();
 </script>`;
 
-const capturePlugin = {
-  name: 'lengyue-one-shot-799-802-evidence',
-  enforce: 'pre',
-  transformIndexHtml(html) {
-    if (!html.includes('<head>')) throw new Error('Could not inject capture metrics into index.html.');
-    return html.replace('<head>', '<head>' + captureRuntime);
-  },
-  transform(code, id) {
-    if (id.includes('/components/tree/TreeWidget.vue') && !id.includes('?')) {
-      let transformed = code;
-      transformed = instrumentComputed(transformed, 'nodeList', '// card-position-annotations Stage B');
-      transformed = instrumentComputed(transformed, 'edges', 'defineExpose({ contentDemandPx })');
-      return { code: transformed, map: null };
-    }
-    if (id.endsWith('/treeFilterLayoutNavigationScenario.ts')) {
-      const anchor = "        observer.clearSynchronousPhases();\n        reportProgress(ctx, diagnostic, 'warmup-complete', {";
-      if (!code.includes(anchor)) throw new Error('Could not locate #799 measured-window start.');
-      let transformed = code.replace(anchor,
-        "        observer.clearSynchronousPhases();\n        globalThis.__captureProjectionMetrics?.reset();\n        await globalThis.__captureStartAllocationProfile?.();\n        reportProgress(ctx, diagnostic, 'warmup-complete', {");
-      const endAnchor = '        const measuredDurationMs = monotonicNow() - measuredStartedAt;';
-      if (transformed.split(endAnchor).length !== 2) throw new Error('Could not locate #799 measured-window stop.');
-      transformed = transformed.replace(endAnchor,
-        endAnchor + "\n        globalThis.__captureProjectionMetrics?.stop();\n        await globalThis.__captureStopAllocationProfile?.();");
-      const rawAnchor = "          renderedTreeNodeCount: document.querySelectorAll('[data-tree-node-id]').length,";
-      if (transformed.split(rawAnchor).length !== 2) throw new Error('Could not locate #799 raw phase result insertion point.');
-      transformed = transformed.replace(rawAnchor,
-        "          rawTreeLayoutSamples: { visibleSubtreeFilter: filterSamples, treeLayout: layoutSamples },\n" + rawAnchor);
-      return { code: transformed, map: null };
-    }
-    if (id.endsWith('/rootedTreeExpansionScenario.ts')) {
-      const anchor = '        observer.clear();\n        const measuredByRepetition: CycleMeasurement[][] = [];';
-      if (!code.includes(anchor)) throw new Error('Could not locate #802 measured-window start.');
-      let transformed = code.replace(anchor,
-        '        observer.clear();\n        globalThis.__captureProjectionMetrics?.reset();\n        await globalThis.__captureStartAllocationProfile?.();\n        const measuredByRepetition: CycleMeasurement[][] = [];');
-      const endAnchor = '        const measured = measuredByRepetition.flat();';
-      if (transformed.split(endAnchor).length !== 2) throw new Error('Could not locate #802 measured-window stop.');
-      transformed = transformed.replace(endAnchor,
-        endAnchor + "\n        globalThis.__captureProjectionMetrics?.stop();\n        await globalThis.__captureStopAllocationProfile?.();");
-      return { code: transformed, map: null };
-    }
-    return null;
-  },
-};
+  const capturePlugin = {
+    name: 'lengyue-one-shot-799-802-evidence',
+    enforce: 'pre',
+    transformIndexHtml(html) {
+      if (!html.includes('<head>')) throw new Error('Could not inject capture metrics into index.html.');
+      return html.replace('<head>', '<head>' + captureRuntime);
+    },
+    transform(code, id) {
+      if (id.includes('/components/tree/TreeWidget.vue') && !id.includes('?')) {
+        let transformed = code;
+        transformed = instrumentComputed(transformed, 'nodeList', '// card-position-annotations Stage B');
+        transformed = instrumentComputed(transformed, 'edges', '// Dispatch L2b');
+        return { code: transformed, map: null };
+      }
+      if (id.endsWith('/treeFilterLayoutNavigationScenario.ts')) {
+        const start = '        observer.clearSynchronousPhases();';
+        let transformed = replaceExactlyOnce(
+          code,
+          start,
+          start + "\n        globalThis.__captureProjectionMetrics?.reset();\n        await globalThis.__captureStartAllocationProfile?.();",
+          '#799 measured-window start',
+        );
+        const endAnchor = '        const measuredDurationMs = monotonicNow() - measuredStartedAt;';
+        transformed = replaceExactlyOnce(
+          transformed,
+          endAnchor,
+          endAnchor + "\n        globalThis.__captureProjectionMetrics?.stop();\n        await globalThis.__captureStopAllocationProfile?.();",
+          '#799 measured-window stop',
+        );
+        const rawAnchor = "          renderedTreeNodeCount: document.querySelectorAll('[data-tree-node-id]').length,";
+        transformed = replaceExactlyOnce(
+          transformed,
+          rawAnchor,
+          "          rawTreeLayoutSamples: { visibleSubtreeFilter: filterSamples, treeLayout: layoutSamples },\n" + rawAnchor,
+          '#799 raw phase insertion',
+        );
+        return { code: transformed, map: null };
+      }
+      if (id.endsWith('/rootedTreeExpansionScenario.ts')) {
+        const startAnchor = '        observer.clear();\n        const measuredByRepetition: CycleMeasurement[][] = [];';
+        let transformed = replaceExactlyOnce(
+          code,
+          startAnchor,
+          '        observer.clear();\n        globalThis.__captureProjectionMetrics?.reset();\n        await globalThis.__captureStartAllocationProfile?.();\n        const measuredByRepetition: CycleMeasurement[][] = [];',
+          '#802 measured-window start',
+        );
+        const endAnchor = '        const measured = measuredByRepetition.flat();';
+        transformed = replaceExactlyOnce(
+          transformed,
+          endAnchor,
+          endAnchor + "\n        globalThis.__captureProjectionMetrics?.stop();\n        await globalThis.__captureStopAllocationProfile?.();",
+          '#802 measured-window stop',
+        );
+        return { code: transformed, map: null };
+      }
+      return null;
+    },
+  };
+  return capturePlugin;
+}
 
-export default { ...base, plugins: [capturePlugin, ...base.plugins] };
+JS
+
+cat > "$TMP_DIR/vite-capture-config-template.mjs" <<'JS'
+import { pathToFileURL } from 'node:url';
+import { createCapturePlugin } from './capture-transform.mjs';
+
+const baseConfigPath = process.env.CAPTURE_BASE_CONFIG;
+if (!baseConfigPath) throw new Error('CAPTURE_BASE_CONFIG is required.');
+const imported = await import(pathToFileURL(baseConfigPath).href);
+const base = imported.default;
+if (!base || !Array.isArray(base.plugins)) throw new Error('Could not load the source worktree Vite configuration.');
+
+export default { ...base, plugins: [createCapturePlugin(), ...base.plugins] };
+
+JS
+
+cat > "$TMP_DIR/preflight-capture-sources.mjs" <<'JS'
+import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { createCapturePlugin } from './capture-transform.mjs';
+
+const [pre799, post799, post802] = process.argv.slice(2);
+if (!pre799 || !post799 || !post802) throw new Error('Three source worktree paths are required.');
+const plugin = createCapturePlugin();
+const cases = [
+  { label: '#799 pre TreeWidget', root: pre799, path: 'frontend/src/components/tree/TreeWidget.vue', kind: 'tree' },
+  { label: '#799 post TreeWidget', root: post799, path: 'frontend/src/components/tree/TreeWidget.vue', kind: 'tree' },
+  { label: '#802 post TreeWidget', root: post802, path: 'frontend/src/components/tree/TreeWidget.vue', kind: 'tree' },
+  { label: '#799 pre scenario', root: pre799, path: 'frontend/src/composables/perf/treeFilterLayoutNavigationScenario.ts', kind: 'navigation' },
+  { label: '#799 post scenario', root: post799, path: 'frontend/src/composables/perf/treeFilterLayoutNavigationScenario.ts', kind: 'navigation' },
+  { label: '#802 pre scenario', root: post799, path: 'frontend/src/composables/perf/rootedTreeExpansionScenario.ts', kind: 'expansion' },
+  { label: '#802 post scenario', root: post802, path: 'frontend/src/composables/perf/rootedTreeExpansionScenario.ts', kind: 'expansion' },
+];
+for (const item of cases) {
+  const source = await readFile(join(item.root, item.path), 'utf8');
+  const id = join(item.root, item.path);
+  const result = plugin.transform(source, id);
+  if (!result || typeof result.code !== 'string' || result.code.length <= source.length) {
+    throw new Error(item.label + ': transform did not produce instrumented source.');
+  }
+  if (item.kind === 'tree') {
+    for (const name of ['nodeList', 'edges']) {
+      if (!result.code.includes("__captureProjectionSink.record('" + name + "'")) {
+        throw new Error(item.label + ': missing ' + name + ' timing wrapper.');
+      }
+    }
+  } else {
+    if (!result.code.includes('__captureProjectionMetrics?.reset()') ||
+        !result.code.includes('__captureProjectionMetrics?.stop()')) {
+      throw new Error(item.label + ': missing bounded measurement-window hooks.');
+    }
+    if (item.kind === 'navigation' && !result.code.includes('rawTreeLayoutSamples')) {
+      throw new Error(item.label + ': missing raw filter/layout sample export.');
+    }
+  }
+}
+const injectedHtml = plugin.transformIndexHtml('<html><head></head><body></body></html>');
+if (!injectedHtml.includes('__captureProjectionMetrics')) {
+  throw new Error('Capture metrics runtime was not injected into index.html.');
+}
+console.log('Capture source preflight passed: all seven revision/source combinations and HTML injection.');
+
 JS
 
 make_vite_config() {
@@ -306,6 +390,9 @@ make_vite_config() {
 make_vite_config "$WT_PRE799" "$CONFIG_PRE799"
 make_vite_config "$WT_POST799" "$CONFIG_POST799"
 make_vite_config "$WT_POST802" "$CONFIG_POST802"
+
+log "Preflighting instrumentation against every pinned source revision"
+"$NODE_BIN" "$TMP_DIR/preflight-capture-sources.mjs" "$WT_PRE799" "$WT_POST799" "$WT_POST802"
 
 # ---------------------- patch isolated capture driver ---------------------
 patch_capture_driver() {
@@ -423,21 +510,24 @@ start_server() {
   log "Starting Vite server for $key on port $port"
   (
     cd "$wt/frontend"
-    CAPTURE_BASE_CONFIG="$wt/frontend/vite.config.ts" \
-    VITE_API_BASE_URL="$API_URL" \
-    "$NODE_BIN" node_modules/vite/bin/vite.js --host 127.0.0.1 --port "$port" --strictPort --config "$config"
+    export CAPTURE_BASE_CONFIG="$wt/frontend/vite.config.ts"
+    export VITE_API_BASE_URL="$API_URL"
+    exec "$NODE_BIN" node_modules/vite/bin/vite.js --host 127.0.0.1 --port "$port" --strictPort --config "$config"
   ) >"$log_file" 2>&1 &
   local pid=$!
   SERVER_PIDS+=("$pid")
   local ready=0
   for _ in $(seq 1 90); do
-    if "$CURL_BIN" -fsS "http://127.0.0.1:$port/" >/dev/null 2>&1; then
-      ready=1
-      break
-    fi
     if ! kill -0 "$pid" >/dev/null 2>&1; then
       cat "$log_file" >&2
-      fail "Vite server $key exited during startup."
+      fail "Vite server $key exited during startup (port collision or configuration error)."
+    fi
+    local command_line
+    command_line="$(ps -p "$pid" -o args= 2>/dev/null || true)"
+    [[ "$command_line" == *"$config"* ]] || fail "Vite process identity mismatch for $key; refusing to capture against an ambient server."
+    if "$CURL_BIN" -fsS "http://127.0.0.1:$port/" | grep -q '__captureProjectionMetrics'; then
+      ready=1
+      break
     fi
     sleep 1
   done
