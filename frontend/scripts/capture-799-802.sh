@@ -13,7 +13,7 @@ readonly POST_799="5a97b0502498355b86781301c6ef5ce454a20761"
 readonly PRE_802="5a97b0502498355b86781301c6ef5ce454a20761"
 readonly POST_802="fd883e90bbbe5b7fb835cf33303e68f45e892658"
 readonly HIGH_FANOUT="frontend/performance/sgf-load/fixtures/shared/high-fanout.sgf"
-readonly API_URL="${API_URL:-http://localhost:8764}"
+readonly CAPTURE_API_ORIGIN="http://lengyue-capture.invalid"
 readonly PORT_PRE799="5174"
 readonly PORT_POST799="5175"
 readonly PORT_POST802="5176"
@@ -412,6 +412,55 @@ def rep(old, new, description):
         raise SystemExit(f"capture-driver patch refused: {description}: expected one anchor, found {count}")
     s = s.replace(old, new, 1)
 
+
+offline_api_helper = '\n'.join([
+"const CAPTURE_API_ORIGIN = 'http://lengyue-capture.invalid';",
+"const CAPTURE_API_POLICY = new Map([",
+"  ['GET /auth/me', { status: 200, body: { id: 424242, username: 'capture-user', has_password: false } }],",
+"  ['GET /documents/user_workspace_01', { status: 200, body: { data: {} } }],",
+"  ['GET /stats/tags', { status: 200, body: [] }],",
+"  ['GET /cards/hashes', { status: 200, body: [] }],",
+"  ['GET /analysis-bundles', { status: 200, body: [] }],",
+"  ['GET /resources/visit-distribution', { status: 200, body: { name: 'visit-distribution', content: { quantiles: [0, 1] } } }],",
+"  ['GET /qeubo/experiment/status', { status: 404, body: { detail: 'No experiment exists in the offline capture fixture.' } }],",
+"]);",
+"const captureApiRequests = [];",
+"const blockedWorkspaceWrites = [];",
+"const unexpectedOutboundRequests = [];",
+"const captureAppOrigin = new URL(url).origin;",
+"function captureApiSandboxSnapshot() {",
+"  return { origin: CAPTURE_API_ORIGIN, mode: 'offline-fixtures-fail-closed', handledRequests: [...captureApiRequests], blockedWorkspaceWrites: [...blockedWorkspaceWrites], unexpectedOutboundRequests: [...unexpectedOutboundRequests] };",
+"}",
+"function assertCaptureApiIsolation(stage) {",
+"  if (blockedWorkspaceWrites.length > 0) throw new Error('Offline capture refused workspace writes during ' + stage + ': ' + JSON.stringify(blockedWorkspaceWrites));",
+"  if (unexpectedOutboundRequests.length > 0) throw new Error('Offline capture blocked unexpected outbound requests during ' + stage + ': ' + JSON.stringify(unexpectedOutboundRequests));",
+"}",
+"async function installCaptureApiSandbox(context) {",
+"  await context.addInitScript(() => { localStorage.setItem('auth_token', 'offline-capture-token'); localStorage.setItem('auth_username', 'capture-user'); });",
+"  await context.route('**/*', async route => {",
+"    const request = route.request();",
+"    const requestUrl = new URL(request.url());",
+"    const method = request.method().toUpperCase();",
+"    const path = requestUrl.pathname;",
+"    if (requestUrl.origin === captureAppOrigin) { await route.continue(); return; }",
+"    if (requestUrl.origin !== CAPTURE_API_ORIGIN) { unexpectedOutboundRequests.push({ method, url: request.url(), reason: 'outside app/API origins' }); await route.abort('blockedbyclient'); return; }",
+"    const requestHeaders = request.headers();",
+"    const corsHeaders = { 'access-control-allow-origin': requestHeaders.origin ?? captureAppOrigin, 'access-control-allow-credentials': 'true', 'access-control-allow-methods': 'GET,HEAD,POST,PUT,PATCH,DELETE,OPTIONS', 'access-control-allow-headers': requestHeaders['access-control-request-headers'] ?? 'authorization,content-type', vary: 'Origin' };",
+"    if (method === 'OPTIONS') { captureApiRequests.push({ method, path, status: 204, fixture: 'cors-preflight' }); await route.fulfill({ status: 204, headers: corsHeaders, body: '' }); return; }",
+"    if (path.startsWith('/documents/') && !['GET', 'HEAD'].includes(method)) { blockedWorkspaceWrites.push({ method, path }); await route.fulfill({ status: 403, contentType: 'application/json', headers: corsHeaders, body: JSON.stringify({ detail: 'Workspace writes are blocked by the offline performance-capture fixture.' }) }); return; }",
+"    const fixture = CAPTURE_API_POLICY.get(method + ' ' + path);",
+"    if (!fixture) { unexpectedOutboundRequests.push({ method, url: request.url(), reason: 'unmapped API request' }); await route.fulfill({ status: 501, contentType: 'application/json', headers: corsHeaders, body: JSON.stringify({ detail: 'Unmapped API request refused by offline capture fixture.' }) }); return; }",
+"    captureApiRequests.push({ method, path, status: fixture.status });",
+"    await route.fulfill({ status: fixture.status, contentType: 'application/json', headers: corsHeaders, body: JSON.stringify(fixture.body) });",
+"  });",
+"}",
+])
+rep('  const context = benchmarkSession.context;\n  if (!persist) {',
+    '  const context = benchmarkSession.context;\n  await installCaptureApiSandbox(context);\n  if (!persist) {',
+    'install offline API fixture before navigation')
+rep("  await page.waitForLoadState('networkidle', { timeout: 15_000 }).catch(() => {});",
+    "  await page.waitForLoadState('networkidle', { timeout: 15_000 }).catch(() => {});\n  assertCaptureApiIsolation('SPA bootstrap');",
+    'fail closed after SPA bootstrap')
 rep("const cpuProfile = argv.includes('--cpu-profile');",
     "const cpuProfile = argv.includes('--cpu-profile');\nconst allocationProfileEnabled = argv.includes('--allocation-profile');",
     'allocation mode flag')
@@ -462,6 +511,9 @@ rep("    console.log('[perf-capture] starting trace…');\n    await client.send
 rep("    console.log('[perf-capture] running scenario…');\n    await page.evaluate(\n      ({ name, c }) => window.__perfScenario.run(name, c),\n      { name: scenario, c: cfg },\n    );\n    console.log('[perf-capture] scenario complete; ending trace…');",
     "    console.log('[perf-capture] running scenario…');\n    await page.evaluate(\n      enabled => globalThis.__captureProjectionMetrics?.setEnabled?.(enabled),\n      !allocationProfileEnabled,\n    );\n    await page.evaluate(\n      ({ name, c }) => window.__perfScenario.run(name, c),\n      { name: scenario, c: cfg },\n    );\n    projectionMetrics = await page.evaluate(() => globalThis.__captureProjectionMetrics?.snapshot?.() ?? null);\n    if (!projectionMetrics) throw new Error('Capture projection instrumentation was not installed.');\n    console.log('CAPTURE_PROJECTION_METRICS=' + JSON.stringify(projectionMetrics));\n    if (allocationProfileEnabled && (allocationSamplingStarted || !allocationProfileArtifact)) {\n      throw new Error('Scenario did not close its bounded allocation-sampling window.');\n    }\n    console.log('[perf-capture] scenario complete; ending trace…');",
     'normal capture completion')
+rep("      { name: scenario, c: cfg },\n    );\n    projectionMetrics = await page.evaluate(() => globalThis.__captureProjectionMetrics?.snapshot?.() ?? null);",
+    "      { name: scenario, c: cfg },\n    );\n    assertCaptureApiIsolation('scenario execution');\n    console.log('CAPTURE_API_SANDBOX=' + JSON.stringify(captureApiSandboxSnapshot()));\n    projectionMetrics = await page.evaluate(() => globalThis.__captureProjectionMetrics?.snapshot?.() ?? null);",
+    'audit all browser requests after scenario')
 
 # The eight allocation captures use the bounded HeapProfiler window only; do not emit
 # eight redundant timeline traces or pay tracing overhead in allocation attribution.
@@ -471,7 +523,7 @@ trace_block = s[trace_start:trace_end]
 s = s[:trace_start] + "    if (!allocationProfileEnabled) {\n" + trace_block + "\n    }\n" + s[trace_end:]
 
 rep('      result: scenarioResult,\n    };',
-    '      result: scenarioResult,\n      projectionMetrics,\n      allocationProfile: allocationProfileArtifact,\n    };',
+    '      result: scenarioResult,\n      projectionMetrics,\n      allocationProfile: allocationProfileArtifact,\n      captureApiSandbox: captureApiSandboxSnapshot(),\n    };',
     '#670 summary enrichment')
 rep('      tracePath: outPath,', '      tracePath: allocationProfileEnabled ? null : outPath,', '#670 optional trace path')
 
@@ -485,7 +537,7 @@ root_summary = '\n'.join([
 "    const workingTreeStatus = gitValue(['status', '--porcelain', '--untracked-files=all']);",
 "    const summary = { schemaVersion: 1, capturedAt: new Date().toISOString(), scenario: 'tree-expand-collapse',",
 "      source: { commitSha: gitValue(['rev-parse', 'HEAD']), workingTreeClean: (workingTreeStatus ?? null) === '' },",
-"      browser: browserMetadata, tracePath: allocationProfileEnabled ? null : outPath, result: scenarioResult, projectionMetrics, allocationProfile: allocationProfileArtifact };",
+"      browser: browserMetadata, tracePath: allocationProfileEnabled ? null : outPath, result: scenarioResult, projectionMetrics, allocationProfile: allocationProfileArtifact, captureApiSandbox: captureApiSandboxSnapshot() };",
 "    await mkdir(outDir, { recursive: true });",
 "    await writeFile(summaryPath, JSON.stringify(summary, null, 2) + String.fromCharCode(10), 'utf8');",
 "    console.log('[perf-capture] wrote rooted-tree expansion summary → ' + summaryPath);",
@@ -513,7 +565,7 @@ start_server() {
   (
     cd "$wt/frontend"
     export CAPTURE_BASE_CONFIG="$wt/frontend/vite.config.ts"
-    export VITE_API_BASE_URL="$API_URL"
+    export VITE_API_BASE_URL="$CAPTURE_API_ORIGIN"
     exec "$NODE_BIN" node_modules/vite/bin/vite.js --host 127.0.0.1 --port "$port" --strictPort --config "$config"
   ) >"$log_file" 2>&1 &
   local pid=$!
@@ -536,8 +588,7 @@ start_server() {
   [[ $ready -eq 1 ]] || { cat "$log_file" >&2; fail "Vite server $key did not become ready."; }
 }
 
-log "Checking backend API at $API_URL"
-"$CURL_BIN" -fsS "$API_URL/openapi.json" >/dev/null || fail "backend API is not reachable at $API_URL (set API_URL if needed)."
+log "Using isolated browser-side fixtures at $CAPTURE_API_ORIGIN; no backend process or endpoint is used."
 
 start_server pre799 "$WT_PRE799" "$PORT_PRE799" "$CONFIG_PRE799"
 start_server post799 "$WT_POST799" "$PORT_POST799" "$CONFIG_POST799"
@@ -627,6 +678,9 @@ const run = label => {
   const row = rows.find(item => item.label === label);
   assert(row, 'Missing capture: ' + label);
   assert(row.summary.source?.commitSha === row.sha, 'Summary source SHA disagrees with manifest: ' + label);
+  assert(row.summary.captureApiSandbox?.mode === 'offline-fixtures-fail-closed', 'Offline API sandbox provenance missing: ' + label);
+  assert(row.summary.captureApiSandbox?.unexpectedOutboundRequests?.length === 0, 'Unexpected outbound requests were attempted: ' + label);
+  assert(row.summary.captureApiSandbox?.blockedWorkspaceWrites?.length === 0, 'Workspace writes were attempted during capture: ' + label);
   const issueAndSide = label.split('-').slice(0, 2).join('-');
   assert(row.summary.source?.commitSha === expected[issueAndSide], 'Wrong source revision in ' + label);
   if (row.mode === 'timing') {
