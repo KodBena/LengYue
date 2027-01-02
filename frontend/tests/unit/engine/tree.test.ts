@@ -15,6 +15,7 @@ import {
   computeLayout,
   filterToExpandedSubtree,
   GridTreeLayoutReuseCache,
+  rootedLayoutGraphOf,
 } from '../../../src/engine/tree';
 
 function nodeId(value: string): NodeId {
@@ -51,6 +52,10 @@ function rootedTree(
   board.rootNodeId = rootId;
   board.nodes = nodes;
   return createRootedGameTree(board);
+}
+
+function layoutGraph(tree: RootedGameTree) {
+  return rootedLayoutGraphOf(tree);
 }
 
 function expectNoCellCollisions(positions: ReadonlyMap<NodeId, { gx: number; gy: number }>): void {
@@ -108,6 +113,40 @@ describe('filterToExpandedSubtree', () => {
     expect(visible.nodes[nodeId('branch-hidden')]).toBeUndefined();
     expect(visible.nodes[nodeId('branch-b')]).toBeUndefined();
   });
+
+  it('filters and lays out through the structural read-set only', () => {
+    const nodes = makeGraph([
+      ['root', null, ['main', 'variation']],
+      ['main', 'root'],
+      ['variation', 'root'],
+    ]);
+    const tree = rootedTree(nodes);
+    const metadataReads: string[] = [];
+
+    // Install proxies only after the rooted-game boundary has validated the
+    // root's id and parent. Thereafter, layout may read only child edges.
+    for (const id of [nodeId('root'), nodeId('main')]) {
+      const original = nodes[id];
+      if (!original) throw new Error('Missing structural read-set test node.');
+      nodes[id] = new Proxy(original, {
+        get(target, property, receiver) {
+          if (property !== 'children') metadataReads.push(id + '.' + String(property));
+          return Reflect.get(target, property, receiver) as unknown;
+        },
+        ownKeys(target) {
+          metadataReads.push(id + '.[[OwnKeys]]');
+          return Reflect.ownKeys(target);
+        },
+      });
+    }
+
+    const visible = filterToExpandedSubtree(tree, () => false);
+    const layout = computeLayout(visible);
+
+    expect(layout.positions.size).toBe(2);
+    expect(metadataReads).toEqual([]);
+  });
+
 });
 
 describe('computeLayout relative-subtree reuse', () => {
@@ -125,8 +164,9 @@ describe('computeLayout relative-subtree reuse', () => {
       ['right-variation-b', 'right'],
     ]);
     const tree = rootedTree(nodes);
-    const cache = new GridTreeLayoutReuseCache(tree);
-    const initial = computeLayout(tree, cache);
+    const layoutTree = layoutGraph(tree);
+    const cache = new GridTreeLayoutReuseCache(layoutTree);
+    const initial = computeLayout(layoutTree, cache);
     const initialRootLayout = cache.relativeLayoutIdentity(nodeId('root'));
 
     const reorderedNodes: Record<NodeId, GameNode> = {
@@ -136,7 +176,7 @@ describe('computeLayout relative-subtree reuse', () => {
         children: [nodeId('main'), nodeId('right'), nodeId('left')],
       },
     };
-    const reorderedTree = rootedTree(reorderedNodes);
+    const reorderedTree = layoutGraph(rootedTree(reorderedNodes));
     const cached = computeLayout(reorderedTree, cache);
     const fresh = computeLayout(reorderedTree);
 
@@ -156,7 +196,7 @@ describe('computeLayout relative-subtree reuse', () => {
       ['main-leaf', 'main'],
       ['variation', 'root'],
     ]));
-    const cache = new GridTreeLayoutReuseCache(tree);
+    const cache = new GridTreeLayoutReuseCache(layoutGraph(tree));
 
     const firstFiltered = filterToExpandedSubtree(tree, () => false);
     computeLayout(firstFiltered, cache);
@@ -181,7 +221,7 @@ describe('computeLayout relative-subtree reuse', () => {
       ['variation-leaf', 'variation'],
     ]);
     const tree = rootedTree(nodes);
-    const cache = new GridTreeLayoutReuseCache(tree);
+    const cache = new GridTreeLayoutReuseCache(layoutGraph(tree));
 
     const collapsed = filterToExpandedSubtree(tree, () => false);
     computeLayout(collapsed, cache);
@@ -213,8 +253,8 @@ describe('computeLayout relative-subtree reuse', () => {
       ['independent-leaf', 'independent'],
     ]);
     const tree = rootedTree(nodes);
-    const cache = new GridTreeLayoutReuseCache(tree);
-    computeLayout(tree, cache);
+    const cache = new GridTreeLayoutReuseCache(layoutGraph(tree));
+    computeLayout(layoutGraph(tree), cache);
 
     const previousRoot = cache.relativeLayoutIdentity(nodeId('root'));
     const previousMain = cache.relativeLayoutIdentity(nodeId('main'));
@@ -234,7 +274,7 @@ describe('computeLayout relative-subtree reuse', () => {
     expect(changedNodes[nodeId('root')].children).toBe(nodes[nodeId('root')].children);
     expect(changedNodes[nodeId('main')].children).toBe(nodes[nodeId('main')].children);
 
-    const changedTree = rootedTree(changedNodes);
+    const changedTree = layoutGraph(rootedTree(changedNodes));
     const changedLayout = computeLayout(changedTree, cache);
     const freshLayout = computeLayout(changedTree);
 
@@ -249,8 +289,8 @@ describe('computeLayout relative-subtree reuse', () => {
 
   it('refuses a cache scoped to a different rooted graph', () => {
     const firstTree = rootedTree(makeGraph([['root', null]]));
-    const cache = new GridTreeLayoutReuseCache(firstTree);
-    const otherTree = rootedTree(makeGraph([['other-root', null]]), nodeId('other-root'));
+    const cache = new GridTreeLayoutReuseCache(layoutGraph(firstTree));
+    const otherTree = layoutGraph(rootedTree(makeGraph([['other-root', null]]), nodeId('other-root')));
 
     expect(() => computeLayout(otherTree, cache)).toThrow(
       'Grid tree layout cache belongs to root root, not other-root.',
@@ -266,7 +306,7 @@ describe('computeLayout', () => {
       ['variation-child', 'variation'],
     ]);
 
-    expect(() => computeLayout(rootedTree(nodes))).toThrow(
+    expect(() => computeLayout(layoutGraph(rootedTree(nodes)))).toThrow(
       'Game tree node root references missing child missing-mainline',
     );
   });
@@ -286,7 +326,7 @@ describe('computeLayout', () => {
       ['independent-child', 'independent'],
     ]);
 
-    const full = computeLayout(rootedTree(nodes));
+    const full = computeLayout(layoutGraph(rootedTree(nodes)));
     expect(full.cols).toBe(6);
     expect(full.positions.get(nodeId('v1'))?.gx).toBe(1);
     expect(full.positions.get(nodeId('v5'))?.gx).toBe(5);
@@ -305,7 +345,7 @@ describe('computeLayout', () => {
     };
     delete reduced[nodeId('v5')];
 
-    const withoutV5 = computeLayout(rootedTree(reduced));
+    const withoutV5 = computeLayout(layoutGraph(rootedTree(reduced)));
     expect(withoutV5.cols).toBe(5);
     expect(withoutV5.positions.get(nodeId('independent'))?.gx).toBe(1);
     expect(withoutV5.positions.get(nodeId('independent-child'))?.gx).toBe(1);
@@ -322,7 +362,7 @@ describe('computeLayout', () => {
       ['variation-b', 'root', ['b-child']],
       ['b-child', 'variation-b'],
     ]);
-    const layout = computeLayout(rootedTree(nodes));
+    const layout = computeLayout(layoutGraph(rootedTree(nodes)));
     expect(layout.positions.get(nodeId('main'))?.gx).toBe(0);
     expect(layout.positions.get(nodeId('variation-a'))?.gx).toBe(1);
     expect(layout.positions.get(nodeId('variation-b'))?.gx).toBe(2);

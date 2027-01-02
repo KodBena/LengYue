@@ -5,8 +5,8 @@
  * License: Public Domain (The Unlicense)
  */
 
-import { deriveRootedGameTree, missingRootContractError } from '../types/game';
-import type { GameNode, GameNodeMap, NodeId, RootedGameTree } from '../types';
+import { missingRootContractError } from '../types/game';
+import type { NodeId, RootedGameTree } from '../types';
 import type { Brand } from '../types/ids';
 
 export interface NodePosition {
@@ -33,6 +33,52 @@ export interface LayoutResult {
 }
 
 /**
+ * The layout algorithm's complete node input. Game-node metadata (cursor
+ * memory, SGF properties, move and annotations) is deliberately absent.
+ */
+interface LayoutNode {
+  readonly children: readonly NodeId[];
+}
+
+type LayoutNodeMap = Readonly<Record<NodeId, LayoutNode>>;
+
+const rootedLayoutGraphBrand: unique symbol = Symbol('RootedLayoutGraph');
+
+/**
+ * A validated root identity paired with only the structural graph consumed
+ * by filtering and layout. The private brand prevents arbitrary node maps
+ * from entering the layout algorithm.
+ */
+export interface RootedLayoutGraph {
+  readonly [rootedLayoutGraphBrand]: true;
+  readonly rootNodeId: NodeId;
+  readonly nodes: LayoutNodeMap;
+}
+
+function makeRootedLayoutGraph(
+  rootNodeId: NodeId,
+  nodes: LayoutNodeMap,
+): RootedLayoutGraph {
+  if (!nodes[rootNodeId]) {
+    throw missingRootContractError(rootNodeId);
+  }
+  return Object.freeze({
+    [rootedLayoutGraphBrand]: true as const,
+    rootNodeId,
+    nodes,
+  });
+}
+
+/**
+ * Give a previously validated game graph its structural layout view without
+ * copying or enumerating node records. The narrower type makes unrelated
+ * metadata unavailable to the derived computation.
+ */
+export function rootedLayoutGraphOf(tree: RootedGameTree): RootedLayoutGraph {
+  return makeRootedLayoutGraph(tree.rootNodeId, tree.nodes);
+}
+
+/**
  * Produces the visible node graph. The first child (index 0) is the
  * always-visible mainline; every later child is an independently visible
  * variation edge keyed by both its parent and child identities.
@@ -40,9 +86,9 @@ export interface LayoutResult {
 export function filterToExpandedSubtree(
   tree: RootedGameTree,
   isBranchRevealed: (parentId: NodeId, childId: NodeId) => boolean,
-): RootedGameTree {
+): RootedLayoutGraph {
   const { nodes, rootNodeId } = tree;
-  const result: Record<NodeId, GameNode> = {};
+  const result: Record<NodeId, LayoutNode> = {};
 
   function visit(nodeId: NodeId): void {
     const node = nodes[nodeId];
@@ -70,15 +116,17 @@ export function filterToExpandedSubtree(
     }
 
     const childrenToVisit = visibleChildren ?? children;
+    // Do not spread the reactive GameNode: that would read unrelated
+    // metadata and subscribe this derived effect to cursor-only changes.
     result[nodeId] = visibleChildren === null
       ? node
-      : { ...node, children: visibleChildren };
+      : { children: visibleChildren };
 
     for (const childId of childrenToVisit) visit(childId);
   }
 
   visit(rootNodeId);
-  return deriveRootedGameTree(tree, result);
+  return makeRootedLayoutGraph(rootNodeId, result);
 }
 /**
  * A persistent per-depth occupancy profile. Each level contains the exact
@@ -157,7 +205,7 @@ const gridLayoutReuseEntries = new WeakMap<
 export class GridTreeLayoutReuseCache {
   readonly rootNodeId: NodeId;
 
-  constructor(tree: RootedGameTree) {
+  constructor(tree: RootedLayoutGraph) {
     this.rootNodeId = tree.rootNodeId;
     gridLayoutReuseEntries.set(this, new Map());
   }
@@ -302,7 +350,7 @@ function buildRelativeLayoutFromChildResults(
 
 
 function buildRelativeLayout(
-  nodes: GameNodeMap,
+  nodes: LayoutNodeMap,
   nodeId: NodeId,
   reuseCache?: GridTreeLayoutReuseCache,
 ): RelativeSubtreeLayout | null {
@@ -417,7 +465,7 @@ function buildRelativeLayout(
  * branch merely because another subtree has more variation edges.
  */
 export function computeLayout(
-  tree: RootedGameTree,
+  tree: RootedLayoutGraph,
   reuseCache?: GridTreeLayoutReuseCache,
 ): LayoutResult {
   const { nodes, rootNodeId } = tree;
