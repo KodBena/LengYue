@@ -103,64 +103,69 @@ BranchRangeKey is a distinct composite identity, not a NodeId. Its exact canonic
 
 #736 remains the generalized uniqueness invariant owner. #767 is the distinct fifth implementation unit of #810: it owns the numeric scalar, allocator, range-ownership validation and cross-layer identity migration code. It does not run a standalone persisted-ID migration. #812 invokes the NodeId mapper inside the one-time per-user Workspace conversion and saved-Analysis purge.
 
+
 ## 3. Tree representation
 
 Three shapes were compared.
 
 | Shape | Bytes per move | Bytes per load | Recovery / operational complexity |
 |---|---|---|---|
-| Whole-board replacement | Rewrites the 3.75 MB fixture for a one-position change; about 21 ms even after plain-object serialization, before transfer and backend work. This is the exact amplification to remove. | One 3.75 MB body for the fixture. | Lowest recovery complexity (one atomic row), but it leaves the per-move/large-payload defect intact and has no sibling-unit isolation. Reject. |
-| Base tree + bounded change log + view/navigation state | Ordinary linear move: one tree event (normally far below 256 KiB) plus a 64 KiB view at most. Cursor-only moves do not write the tree base. Branch/navigation writes are bounded by the 4 MiB transaction calculation above. | The fixture's 3.75 MB base is chunked; add at most 1 MiB of structural log and the board's bounded navigation records. Pages are capped at 4 MiB under one revision. Compaction writes an 8 MiB-maximum base in 256 KiB chunks, not on every move. | Highest of the three: ordered/idempotent log replay, generation-staged compaction, tombstones and orphan GC must be correct. Recovery is nevertheless bounded to 128 events / 1 MiB. Recommended. |
-| Per-node documents | One bounded node record for a new node plus the view/navigation records. It avoids resending the corpus and has the cleanest write-size bound. | Approximately the same 3.75 MB node content for the fixture, plus per-row key/envelope/index overhead; one batched query can fetch it, but there are 9,302 records instead of a small number of chunks. Overhead has not been measured. | No log replay or compaction, but 9,302-row creation, restoration and deletion; whole-graph validation is still required. More database/API objects and transaction bookkeeping. Viable alternative, not recommended for the first cut. |
+| Whole-board replacement | Rewrites the 3.75 MB legacy fixture for a one-position change; about 21 ms for plain-object serialization alone, before transfer/backend work. | One 3.75 MB body for the fixture. | One atomic row, but preserves the defect class and re-emits every sibling fact. Reject. |
+| Base tree + bounded structural change log + view/navigation | Ordinary move appends one bounded change event; cursor-only work writes only view/navigation. Imports stage chunks then atomically publish a new generation. | Immutable base chunks plus the tail log and the bounded current view/navigation records. | Requires ordered/idempotent replay, generation-staged server compaction, tombstones, leases and orphan GC. Recommended. |
+| Per-node documents | One bounded node record for a new node plus view/navigation. | Same node content plus unmeasured row/key/index overhead and many more records. | No replay/compaction; substantially more database/API objects and transaction/GC bookkeeping. Viable alternative, not recommended for first cut. |
 
-**Recommendation: base tree + bounded structural change log + view/navigation state.**
+**Recommendation: base tree + bounded structural change log + separate view/navigation state.**
 
-The tree base stores node-local immutable or infrequently edited content and topology: NodeId, parent NodeId, stable sibling-order ordinal, SGF properties, move and delta. The base is created on SGF load/import and on compaction. It does not store a growing parent `children[]` array.
+The tree base stores node-local content and topology: NodeId, parent NodeId, stable sibling-order ordinal, SGF properties, move and delta. The base is created on SGF load/import and by server compaction. It does not store a growing parent children[] array. The change log is a closed discriminated union:
 
-A structural log contains a closed discriminated union of operations:
+- append-node: one new NodeId, parent NodeId, sibling ordinal and node content or a reference to staged content;
+- replace-node-content: one existing NodeId and its bounded changed properties/move/delta;
+- delete-subtree: one subtree-root NodeId; derive membership from parent links instead of serializing thousands of IDs;
+- reorder-sibling: one child NodeId and its new sibling ordinal.
 
-- `append-node`: one new NodeId, parent NodeId, sibling ordinal and node content;
-- `replace-node-content`: one existing NodeId and its bounded changed properties/move/delta;
-- `delete-subtree`: one subtree-root NodeId (the subtree is derived from parent links; no thousands-of-IDs tombstone list);
-- `reorder-sibling`: one child NodeId and its new sibling ordinal.
+Each event has a monotonically increasing sequence within the base generation and an immutable write ID. Applying the same write ID and digest twice is idempotent. A sequence gap, or duplicate sequence with a different digest, is typed integrity failure. Sibling ordinals preserve the current ordered-children semantics; new children receive the next ordinal, and deletion leaves gaps rather than renumbering siblings. Hydration groups by parent and sorts by ordinal. Duplicate ordinals, absent parents, multiple roots, cycles, disconnected nodes, root mismatch and missing references are typed tree-integrity failures.
 
-Each event has a monotonically increasing sequence within the base generation and an immutable write ID. Applying it twice is idempotent; a sequence gap or duplicate sequence with a different event digest is a typed integrity failure.
-
-The sibling ordinal preserves the existing `children[]` ordering. New children receive the next ordinal for their parent. Deletion leaves gaps; it does not renumber every sibling. Hydration reconstructs `children[]` by grouping child records by parent and sorting on ordinal. A duplicate ordinal, absent parent, multiple roots, cycle, disconnected node, root mismatch or missing referenced NodeId is a typed tree-integrity refusal.
-
-A node's SGF payload can be segmented into 256 KiB chunks when necessary, but one logical mutation still fits the 4 MiB aggregate batch. An over-limit node is explicitly refused. Base creation and compaction publish a new generation only after every chunk has been written and verified.
+A payload larger than one upload chunk is staged in multiple chunks under an unpublished generation. The publication operation validates the complete graph/reference set and changes the manifest pointer under the current workspace revision in one transaction. This keeps a large SGF load atomic without requiring the whole corpus to fit in one HTTP request or one in-memory mutation body. No content is truncated to satisfy a chunk bound.
 
 ### 3.1 Compaction and recovery protocol
 
-1. A reader pins the workspace revision and tree-base generation from the manifest.
-2. It reads all base chunks for that generation and the ordered structural log through the snapshot's declared final sequence, plus view/navigation records at the same workspace revision.
-3. It validates the base graph, applies at most 128 change events / 1 MiB, then validates the resulting graph and every live cross-unit reference.
-4. Compaction starts from one pinned generation. It materializes the base-plus-log into a new staging generation, writes and verifies all 256 KiB chunks, and atomically compare-and-swaps the manifest to publish the new base generation and reset the log sequence.
-5. Old chunks/log records are garbage-collected only after no published manifest or pinned snapshot can reference them. A crash before publication leaves the old generation authoritative; a crash after publication leaves the new generation authoritative and old records collectible.
+1. A writer appends a structurally valid event to the current generation under workspace revision/sequence authority. It does not rewrite or re-upload the base.
+2. The backend schedules compaction based on measured log bytes, replay CPU/latency and storage amplification. There is no fixed 128-event or 1 MiB trigger in this proposal. #812 must benchmark the numeric-ID format and set a documented operational threshold and a separate hard storage/abuse ceiling. Those thresholds are not product path/node limits.
+3. The backend compactor pins one committed base generation and a final log sequence, materializes base-plus-log into a new immutable staging generation, writes and verifies its chunks server-side, then atomically compare-and-swaps the manifest pointer. The client never downloads and re-uploads a full base to compact it.
+4. A hard operational log ceiling is enforced before accepting an append that would exceed it. The typed result is CompactionRequired; readable committed state remains available, no event is dropped, and the server schedules/continues compaction. Retry is safe under the write ID after compaction publishes.
+5. Old chunks/log records are garbage-collected only when no published manifest or live snapshot lease can reference them. A crash before publication leaves the old generation authoritative; a crash after publication leaves the new generation authoritative and old records collectible.
 
-The tree log is not the cursor-memory store. Navigation records are updated as part of the same workspace write batch, not replayed as structural tree changes. This keeps tree compaction independent of every cursor movement.
+The tree log is not the cursor-memory store. Navigation records are updated with the board-view cursor/position in the same logical workspace mutation. They are not replayed as structural tree changes, so cursor movement does not grow the tree log.
+
 
 ## 4. Cursor memory and migration
 
-The current in-memory `GameNode` shape has two navigation fields that must not remain in the tree base:
+The current in-memory GameNode shape has two navigation fields that do not belong in the persisted tree base:
 
-- `activeChildIndex` is the selected child on a fork. Persist a `fork-selection` record keyed by (BoardId, fork NodeId), containing the selected child NodeId. On hydrate, find that child in the reconstructed ordered children list and derive the in-memory index. For a single-child node, selection is derived and no record is required.
-- `lastVisitedDescendant` is semantically read from a branch head (a node whose parent is a fork) by `resolveBranchTarget`. Persist a `branch-head-memory` record keyed by (BoardId, branch-head NodeId), containing the last NodeId actually visited in that branch. Do not persist the current write-all-ancestors behavior literally: only branch heads have readers for this fact.
+- activeChildIndex selects a child at a fork. Persist a fork-selection record keyed by (BoardId, fork NodeId), containing the selected child NodeId. On hydrate, locate the selected child in reconstructed sibling order and derive the in-memory index. For a single-child node, selection is derived and no record is required.
+- lastVisitedDescendant is read only from a branch head (a node whose parent is a fork) by resolveBranchTarget. Persist a branch-head-memory record keyed by (BoardId, branch-head NodeId), containing the last NodeId actually visited in that branch. Do not preserve the old write-all-ancestors behavior: only branch heads have readers for this fact.
 
-A `board-navigation` record is at most 192 bytes. Navigation updates all changed fork-selection and branch-head-memory records in one atomic batch with the `board-view` cursor/position. The maximum supported target path for this batch is 9,302 nodes, as bounded from the largest #806 tree fixture; a path beyond that receives a typed `NavigationPathBudgetExceeded` refusal, not a partial navigation save. The 4 MiB batch calculation in §2 includes the worst-case two records per path node.
+The maximum navigation-record count is a function of actual forks, not total nodes. In a tree of 9,302 nodes, at most floor((9,302 - 1) / 2) = 4,650 forks can lie on one root-to-target path: every path fork requires at least one off-path sibling. With one fork-selection and one branch-head-memory record per such fork, the pessimistic envelope is 2 × 4,650 × 192 = 1,785,600 bytes. Add a 64 KiB board view and one 256 KiB tree event: 2,113,280 bytes (about 2.02 MiB), below the former 4 MiB working estimate. This corrects the former assumption that every node on the path is a fork. **9,302 remains a fixture dimension, not a maximum path or product limit.** The navigation write is paged/staged as necessary and no partially updated path is published.
 
-**One-time monolithic-Workspace conversion (shared with #767):**
+### 4.1 One-time per-user Workspace conversion (shared with #767 and #812)
 
-1. Enter the backend's exclusive cutover boundary and read the complete old workspace as one validated source snapshot. No legacy write may race the conversion.
-2. Enumerate node definitions across the entire workspace, not per board. Verify that every legacy NodeId definition is unique in the old workspace and that every reference resolves to exactly one definition. Allocate one fresh numeric NodeId for each old identity using the durable allocator in §2.2; retain this old-string-to-new-number map for the duration of this conversion only. Duplicate definitions or unresolved/ambiguous references produce typed migration failures; they are not guessed or rebound.
-3. Apply that same map to every workspace NodeId field: tree node identity and parent/child relations, root and current cursor, navigation memory, review starting positions, engine-session start/head positions and all other declared references. Convert `games` entries to individual `engine-play-session` records with numeric `startNodeId` payloads; do not retain NodeIds as JSON object property names.
-4. Rewrite each legacy `BranchRangeKey` by strictly decoding its `nodeId:childNodeId|...` components, mapping both IDs in every pair, and rebuilding the canonical numeric key. Malformed keys produce `InvalidLegacyBranchRangeKey`; they are not partially string-replaced or silently dropped. This preserves the existing no-eviction semantics of analysis-range memory.
-5. For each node, preserve its ordered child relation by assigning each child its old index as sibling ordinal. For each fork (`children.length > 1`), translate `activeChildIndex` to the mapped selected child NodeId. Refuse an out-of-range index with `InvalidForkSelection`; do not clamp it during migration.
-6. For each branch-head node (its parent has more than one child), translate an existing `lastVisitedDescendant` to one branch-head-memory record. Validate that the mapped target exists and is inside that branch head's subtree. A missing or cross-subtree value produces typed `DanglingBranchMemory`; it does not silently select a different node.
-7. Drop `activeChildIndex` from non-forks and `lastVisitedDescendant` from non-branch-head nodes: their values have no reader and are not semantic state.
-8. Partition all converted fields into the declared kinds in one staging generation. Validate the complete graph and every cross-unit reference, then publish the manifest and converted workspace generation atomically. The same cutover transaction deletes pre-cutover saved Analysis bundles; it does not decode or remap their NodeIds.
+The migration is one conversion from the old monolithic key directly to the final unit format and numeric NodeId representation. It is performed independently for each user. One user's invalid document must not block other users from converting.
 
-There is no intermediate persisted state containing the old monolithic shape with numeric NodeIds. The single conversion produces the final unit format and numeric identity representation together. The conversion preserves every branch-selection, branch-head cursor and analysis-range fact the current workspace reader consumes; it does not preserve write-amplification artifacts that have no read-side meaning.
+1. Acquire a per-user migration fence that serializes against all legacy writes for that user. Keep that user's legacy document authoritative and exportable until the converted unit set is validated and atomically published.
+2. Read the complete old document using the exact normalized view the current reader exposes. This is not a stricter reinterpretation of source JSON:
+   - An out-of-range activeChildIndex follows the current reader's fallback to children[0]; convert that effective selected child and report a counted normalization diagnostic.
+   - A dangling lastVisitedDescendant follows the current reader's fallback to the branch head; persist the effective branch-head value (or absence where no semantic memory exists) and report a counted normalization diagnostic.
+   - normalizeGames-dropped malformed engine sessions remain dropped; report counts and stable reason categories.
+3. Enumerate node definitions across the user's entire Workspace. Require each legacy identity to map unambiguously to one definition and each required reference to resolve under the current reader's normalized graph. Allocate fresh numeric NodeIds from ranges owned by that user. Keep the old-string-to-new-number map for the duration of this user's conversion only.
+4. Apply the same map to all workspace NodeId fields: tree identity/parent relations, roots/current cursor, navigation memory, review starting positions, engine-session start/head positions and every other declared reference. Convert legacy games object entries to numeric payload fields in engine-play-session records.
+5. Strictly decode every BranchRangeKey, map both components of every pair, and rebuild through the canonical factory in `2.2. A malformed or ambiguous key is an identity-level conversion failure; never partially replace substrings.
+6. Assign each child its old index as sibling ordinal. Persist the effective fork selection as the mapped selected child NodeId. Persist only semantically effective branch-head memory.
+7. Partition all fields into the declared kinds in one unpublished per-user generation. Validate the complete graph, range ownership and all cross-unit references. Reconstruct the old monolithic projection from the staged units using the inverse NodeId map and compare it with the current reader's normalized source view. The diff must account explicitly for the documented normalizations and dropped malformed engine sessions; unexplained differences fail migration.
+8. In the same per-user transaction, publish the complete unit generation, update its revision/migration state, mark the legacy key retired for that user, and purge that user's pre-cutover saved Analysis bundles. No Analysis bundle is decoded or remapped. Workspace analysisRanges are not bundles: retain them and rewrite their BranchRangeKeys through the map.
+
+**Failure posture:** duplicate legacy node definitions, unparseable/ambiguous NodeId-bearing keys, unresolved required identity/reference relations, range-ownership failure or unexplained equivalence diff produce typed migration failure. The failed transaction publishes no unit state; the untouched legacy document remains authoritative, exportable and retryable, and other users' migrations proceed independently. A consumed but uncommitted NodeId range is burned and never reused. After successful publication, every legacy-key write from an already-open tab is refused for that user; there is no read-only legacy projection or additive client phase.
+
+The converter's normalized-view equivalence check is a correctness witness, not a serving compatibility projection. Pre-cutover archive conversion remains out of scope.
 
 ## 5. Closed field ownership
 
